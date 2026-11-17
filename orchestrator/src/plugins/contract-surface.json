@@ -1,5 +1,5 @@
 {
-  "apiVersion": 24,
+  "apiVersion": 25,
   "members": {
     "accountProvider": {
       "type": "object",
@@ -141,6 +141,25 @@
       "type": "function",
       "arity": 2,
       "since": 7
+    },
+    "approvals": {
+      "type": "object",
+      "since": 25
+    },
+    "approvals.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 25
+    },
+    "approvals.list": {
+      "type": "function",
+      "arity": 1,
+      "since": 25
+    },
+    "approvals.resolve": {
+      "type": "function",
+      "arity": 2,
+      "since": 25
     },
     "assert": {
       "type": "function",

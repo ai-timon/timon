@@ -284,6 +284,12 @@ The picture's URL, or `null` once removed.
 
 ***
 
+### approvals
+
+> **approvals**: [`PluginApprovals`](PluginApprovals.md)
+
+***
+
 ### backendAccounts
 
 > **backendAccounts**: `object`
@@ -900,6 +906,30 @@ them (`origin`); they run as the plugin itself.
 ###### K
 
 `K` *extends* [`PluginQuestionEventKind`](PluginQuestionEventKind.md)
+
+###### Parameters
+
+###### kind
+
+`K`
+
+###### handler
+
+(`ev`) => `void` \| `Promise`\<`void`\>
+
+###### Returns
+
+() => `void`
+
+##### Call Signature
+
+> **on**\<`K`\>(`kind`, `handler`): () => `void`
+
+###### Type Parameters
+
+###### K
+
+`K` *extends* [`PluginApprovalEventKind`](PluginApprovalEventKind.md)
 
 ###### Parameters
 

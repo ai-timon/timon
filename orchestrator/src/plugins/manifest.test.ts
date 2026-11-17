@@ -380,7 +380,7 @@ test('every plugin permission is classified sensitive or ordinary, once', () => 
 
 test('the permissions that act on other people\'s work or validate an action are sensitive', () => {
   for (const permission of [
-    'questions:answer', 'missions:control', 'missions:transcript', 'kanban:delete', 'kanban:read:project', 'triggers:write', 'triggers:execute',
+    'questions:answer', 'approvals:read', 'approvals:resolve', 'missions:control', 'missions:transcript', 'kanban:delete', 'kanban:read:project', 'triggers:write', 'triggers:execute',
     'routines:write', 'pipelines:write', 'pipelines:run', 'workflows:run', 'memory:write', 'chat:command', 'agents:manage', 'messages:send', 'host:exec',
     'projects:manage', 'memory:read', 'chat:media', 'secrets:read', 'mcp:issue', 'connections:users:read', 'accounts:manage', 'plugins:manage',
     'browser:control', 'browser:annotations:read', 'browser:annotations:write', 'dictation:engine',
@@ -807,6 +807,18 @@ test('the project.signal slot opens with API 24', () => {
   const res = readManifest(pkg({ apiVersion: 24, client: { slots: ['project.signal'] } }));
   assert.ok(res.ok, res.ok ? '' : res.message);
   assert.equal(SLOT_API_VERSIONS['project.signal'], 24);
+});
+
+test('ctx.approvals needs API 25: a released host 24 refuses the permissions as unknown', () => {
+  // Without the guard a host 24 answers with an unknown-permission error that hides the cause.
+  assert.match(refusal(pkg({ apiVersion: 24, permissions: ['approvals:read'] })),
+    /permission `approvals:read` needs `apiVersion: 25` or later/);
+  assert.match(refusal(pkg({ apiVersion: 24, permissions: ['approvals:resolve'] })),
+    /permission `approvals:resolve` needs `apiVersion: 25` or later/);
+  const res = readManifest(pkg({ apiVersion: 25, permissions: ['approvals:read', 'approvals:resolve'] }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('approvals:read'));
+  assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('approvals:resolve'));
 });
 
 test('http:public-images needs API 20 and is shown apart at install', () => {

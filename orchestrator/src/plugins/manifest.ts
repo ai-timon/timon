@@ -191,8 +191,18 @@ import { parseIntegrationId } from './integration-primitives.js';
  * problems a line reports for the project's health, its main action and the
  * Projects view's "To do" band. A manifest naming the slot must declare 24:
  * a host 23 has neither the slot nor the hook (docs/SDK-COMPAT.md §148).
+ *
+ * 25 — pending tool-use approvals: `ctx.approvals` (`list`, `get`, `resolve`)
+ * under the sensitive permissions `approvals:read` and `approvals:resolve`,
+ * and the events `approval_pending` / `approval_resolved`. `ctx.questions.resolve`
+ * and `ctx.approvals.resolve` take an optional `relayedVia`, journaled next to
+ * `resolved_by` with the account of the request. API 24 shipped in 0.1.14, so a
+ * new member of `PluginContext` opens a new wave. No browser member changes.
  */
-export const PLUGIN_API_VERSION = 24;
+export const PLUGIN_API_VERSION = 25;
+
+/** First contract that knows `ctx.approvals` and the `approvals:read` / `approvals:resolve` permissions. */
+export const APPROVALS_API_VERSION = 25;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
@@ -387,6 +397,10 @@ export const PLUGIN_PERMISSIONS = [
   'ui-documents:write',
   'questions:read',
   'questions:answer',
+  // API 25 — tool-use approvals (Allow / Deny). Both sensitive: reading one
+  // shows what an agent wants to run, resolving one lets it run.
+  'approvals:read',
+  'approvals:resolve',
   'notifications:read',
   'notifications:write',
   'memory:read',
@@ -451,6 +465,8 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'mcp-servers:write', // the tools agents load
   // What the owner trusted Timon with
   'questions:answer', // validates dangerous tool requests on the owner's behalf
+  'approvals:read', // reads pending tool-use cards, including a bounded view of what the agent wants to run
+  'approvals:resolve', // allows or denies a tool use on the owner's behalf
   'chat:media', // puts a picture or video in the owner's conversation; an https source makes the daemon fetch it
   'chat:command', // proposes a command the owner may paste into their terminal
   'agents:docs:read', // an agent's instructions
@@ -1345,6 +1361,11 @@ export function readManifest(
   // `ctx.fetchPublicImage` is contract 20: a manifest written for an older one cannot know it.
   if (manifest.permissions.includes('http:public-images') && manifest.apiVersion < PUBLIC_IMAGES_API_VERSION) {
     return fail('manifest', `permission \`http:public-images\` needs \`apiVersion: ${PUBLIC_IMAGES_API_VERSION}\` or later`);
+  }
+  // `ctx.approvals` is contract 25: a released host 24 refuses these names as unknown permissions.
+  const approval = manifest.permissions.find((permission) => permission === 'approvals:read' || permission === 'approvals:resolve');
+  if (approval && manifest.apiVersion < APPROVALS_API_VERSION) {
+    return fail('manifest', `permission \`${approval}\` needs \`apiVersion: ${APPROVALS_API_VERSION}\` or later`);
   }
   // A format other than `standard` is contract 8: a daemon that predates it
   // refuses the manifest on its apiVersion, with a message naming the cause.
