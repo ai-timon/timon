@@ -932,7 +932,7 @@
     "copyFailed": "Не вдалося скопіювати (браузер заборонив доступ до буфера обміну)",
     "archiveTitle": "Сповіщення — архів",
     "loading": "Завантаження…",
-    "empty": "Сповіщень немає.",
+    "empty": "Сповіщень немає",
     "emptyFiltered": "Немає сповіщень тих типів, що показуються тут.",
     "prefs": {
       "title": "Меню дзвіночка",
@@ -1047,6 +1047,9 @@
     "glassTintReset": "Колір поверхні",
     "glassTuningReset": "Типові розмиття й прозорість",
     "glassTuningTitle": "Налаштування скла",
+    "glassTuningAdjust": "Налаштувати",
+    "glassTuningClose": "Готово",
+    "glassTuningStatus": "Розмиття {blur} px · прозорість {transparency} %",
     "glassZones": {
       "general": "Загальне",
       "chrome": "Рамка",
@@ -1055,6 +1058,7 @@
       "bubbles": "Бульбашки"
     },
     "glassZoneFollow": "Як у загальному налаштуванні",
+    "glassZoneFollows": "Як у загальному",
     "glassFloor": "Поріг читабельності",
     "glassFloorOff": "Вимк.",
     "glassProfiles": {
@@ -1815,7 +1819,12 @@
     "interruptionUnknown": "місію зупинено: причину не встановлено (немає придатного сигналу)",
     "interruptionDefault": "місію перервано",
     "runBy": {
+      "assigned": "призначено {named}",
       "title": "Призначено {named}, виконує {agent}: {reason}",
+      "titlePlanned": "Призначено {named}, виконуватиме {agent}: {reason}",
+      "detail": "Виконує {agent}",
+      "detailPlanned": "Виконуватиме {agent}",
+      "on": "{agent} на {model}",
       "reasonPinned": "проєкт закріплює цю роль за {agent} (roles.json)",
       "reasonMissing": "{named} не існує",
       "reasonOtherProject": "{named} не належить до проєкту задачі",
@@ -1872,7 +1881,12 @@
       "openMission": "Відкрити місію",
       "stop": "Зупинити місію",
       "stopConfirm": "Зупинити місію цієї задачі?",
-      "stopFailed": "Не вдалося зупинити місію (HTTP {status})."
+      "stopFailed": "Не вдалося зупинити місію (HTTP {status}).",
+      "underMinute": "< 1 хв",
+      "pendingPermission": "Чекає на дозвіл ({tool}) уже {age}",
+      "pendingQuestion": "Чекає на відповідь уже {age}",
+      "pendingDeadline": "автовідмова через {left}",
+      "pendingOthers": "{count, plural, one {ще # картка чекає} few {ще # картки чекають} many {ще # карток чекають} other {ще # картки чекають}}"
     }
   },
   "agentsPage": {
@@ -2026,6 +2040,7 @@
     "fenceRefusedTimonHome": "{stage, select, launch {Місію не запущено: огорожа} other {Огорожа}} місій ({mechanism, select, seatbelt {пісочниця macOS} other {Landlock}}) не дає цій місії {access, select, write {записувати в} other {читати}} {path}, а це потрібно її CLI {backend}. Це вада Timon, а не ваших налаштувань: будь ласка, повідомте про неї. Обхідний шлях: вимкніть «Ізоляцію місій» у {settingsPath}, потім запустіть місію знову.",
     "fenceRefusedGrantable": "{stage, select, launch {Місію не запущено: огорожа} other {Огорожа}} місій ({mechanism, select, seatbelt {пісочниця macOS} other {Landlock}}) не дає цій місії {access, select, write {записувати в} other {читати}} {path}, а це потрібно її CLI {backend}. Щоб дозволити, додайте теку до винятків запису цього агента в {settingsPath}; це діятиме з наступної місії.",
     "fenceRefusedProtected": "{stage, select, launch {Місію не запущено: огорожа} other {Огорожа}} місій ({mechanism, select, seatbelt {пісочниця macOS} other {Landlock}}) не дає цій місії {access, select, write {записувати в} other {читати}} {path}, а це потрібно її CLI {backend}. Огорожа завжди закриває цю теку від місій (облікові дані або шлях зі списку host.isolation.deny); див. {settingsPath}.",
+    "fenceSuspected": "CLI {backend} зупинився на «{said}», не назвавши шляху. Ця місія працює в огорожі місій ({mechanism, select, seatbelt {пісочниця macOS} other {Landlock}}), яка могла це заборонити: додайте потрібну агенту теку до його додаткових тек на сторінці агента або дивіться «Ізоляцію місій» у {settingsPath}.",
     "backendFailed": "Бекенд {backend} зупинився без відповіді (код виходу {code}). Перевірте, що в ньому виконано вхід і що йому дозволено працювати на цій машині.",
     "backendFailedDetail": "Його останні слова: {detail}",
     "backendFailedMission": "Місія {missionId}",
@@ -2912,6 +2927,7 @@
     "notInLicence": "Не входить у вашу ліцензію",
     "coreLocked": "Модуль ядра — без нього демон не працює.",
     "themeLocked": "Містить усі токени кольорів — без нього застосунок залишиться без палітри. Змініть тему в розділі «Вигляд».",
+    "layoutLocked": "Малює весь інтерфейс — якщо його вимкнути, застосунок стане порожнім. Розкладку змінюють в «Оформленні».",
     "toggleFailed": "Не вдалося змінити «{plugin}»",
     "toggleFailedStatus": "Демон відхилив зміну (HTTP {status}).",
     "toggleForbidden": "Вашому обліковому запису не дозволено змінювати цей плагін.",
@@ -3255,6 +3271,14 @@
         "pending": "Очікує"
       },
       "hiddenComment": "Цей коментар приховано на GitHub.",
+      "event": {
+        "labeled": "додає мітку",
+        "unlabeled": "прибирає мітку",
+        "forcePushed": "примусово оновлює гілку (force-push)",
+        "compare": "Порівняти дві версії на GitHub"
+      },
+      "reactions": "Реакції",
+      "reaction": "{count, plural, one {# реакція {emoji}} few {# реакції {emoji}} many {# реакцій {emoji}} other {# реакції {emoji}}}",
       "thread": {
         "resolved": "Розв’язано",
         "open": "Не розв’язано",
@@ -4433,6 +4457,29 @@
       "laterHint": "Без проблем — почніть екскурсію будь-коли з меню вигляду (значок палітри на верхній панелі) › Екскурсія."
     }
   },
+  "computerProposal": {
+    "badge": "керування комп’ютером",
+    "titleApps": "Дозволити {target} керувати {apps} через керування комп’ютером",
+    "titleEnable": "Дозволити {target} керувати комп’ютером",
+    "titleChange": "Змінити, чим {target} може керувати на комп’ютері",
+    "now": "Зараз",
+    "after": "Після",
+    "on": "Керування комп’ютером увімкнено",
+    "off": "Керування комп’ютером вимкнено",
+    "apps": "Дозволені застосунки: {apps}",
+    "noApps": "жодного",
+    "modeForeground": "передній план",
+    "modeBackground": "фон",
+    "removed": "прибрано: {apps}",
+    "openAs": "«{typed}» відкрито на цьому комп’ютері як «{name}».",
+    "reminder": "Агент зможе керувати кожним застосунком у показаному режимі: на передньому плані — клацати й друкувати, коли застосунок попереду; у фоні — лише читати й натискати елементи через спеціальні можливості.",
+    "allow": "Дозволити",
+    "refuse": "Відмовити",
+    "applied": "Керування комп’ютером оновлено",
+    "stateApplied": "Дозволено — доступ оновлено",
+    "stale": "Цей запит не можна застосувати: {reasons}",
+    "expired": "Строк цього запиту минув: попросіть агента запропонувати його ще раз."
+  },
   "triggerProposal": {
     "badge": "скрипт",
     "title": "{agent} просить запустити скрипт",
@@ -4566,13 +4613,18 @@
     "title": "{stage, select, launch {Місію не запущено: огорожа} other {Огорожа}} місії ({mechanism, select, seatbelt {пісочниця macOS} other {Landlock}}) не дозволяє цій місії {access, select, write {записувати в} other {читати}} {path}.",
     "question": "Дозволити {agent} {mode, select, write {читати й записувати} other {читати}} {folder}?",
     "detail": "Тека додається до додаткових тек цього агента, і місія запускається знову з відкритим доступом до неї. Прибрати її можна будь-коли на сторінці агента.",
+    "detailProject": "Для агента тека додається до його додаткових тек; для проєкту її отримує кожен агент {project}. Місія запускається знову з відкритим доступом до теки. Прибрати її можна будь-коли на сторінці агента або в налаштуваннях проєкту.",
     "allow": "Дозволити для цього агента",
+    "allowProject": "Дозволити для проєкту",
+    "allowProjectTitle": "Відкрити теку кожному агенту {project}",
     "refuse": "Відмовити",
     "state": {
       "allowed": "Дозволено: {folder} відкрито для {agent}",
-      "refused": "Відмовлено"
+      "refused": "Відмовлено",
+      "allowedProject": "Дозволено: {folder} відкрито агентам {project}"
     },
     "relaunchFailed": "Теку відкрито, але місія не запустилася знову: надішліть їй повідомлення, щоб продовжити.",
+    "requeued": "Задача знову в черзі: вона запуститься з відкритим доступом до теки.",
     "failed": "Не вдалося надіслати відповідь. Спробуйте ще раз."
   },
   "uiDocument": {
@@ -4936,15 +4988,19 @@
       "done": "Довготривалий токен створено й збережено в зашифрованому вигляді.",
       "create": "Створити",
       "renew": "Поновити",
-      "paste": "Вставити токен"
+      "paste": "Вставити токен",
+      "createAction": "Створити токен"
     },
     "status": {
-      "kept": "Вхід через Timon виконано як {identity}"
+      "kept": "Вхід через Timon виконано як {identity}",
+      "tokenOnly": "Поза вашим сеансом: потрібен довготривалий токен",
+      "tokenOnlySet": "Працює на довготривалому токені"
     },
     "useTerminal": "Натомість використати сесію термінала",
     "useBrowser": "Натомість увійти через браузер",
     "reconnectTerminal": "Увійти знову з термінала",
-    "forgotten": "Місії знову використовують сесію термінала."
+    "forgotten": "Місії знову використовують сесію термінала.",
+    "tokenOnlyHint": "Timon працює як служба поза вашим сеансом, де цей вхід прочитати неможливо: місії працюють на довготривалому токені."
   },
   "landings": {
     "title": "Роботи",
@@ -5092,7 +5148,11 @@
       "conflict": "Гілка конфліктує з {target} у {files}: розв’яжіть конфлікт у гілці й злийте знову. Нічого не злито.",
       "merged": "{branch} злито в {target}",
       "prOpened": "Pull request відкрито",
-      "titleLabel": "Назва pull request"
+      "titleLabel": "Назва pull request",
+      "reopenPr": "Відкрити новий PR",
+      "confirmReopen": "Відкрити новий pull request з {branch} у {target}?",
+      "prTitle": "Назва: {title}",
+      "editTitle": "Щоб спершу змінити назву, оберіть {preview} у меню рядка."
     }
   },
   "contributorConflicts": {
@@ -5273,7 +5333,9 @@
     "toApprove": "{count, plural, one {# на схвалення} few {# на схвалення} many {# на схвалення} other {# на схвалення}}",
     "heading": {
       "update_branch": "Оновити гілку {where}",
-      "conflict_push": "Надіслати в гілку контриб’ютора {where}"
+      "conflict_push": "Надіслати в гілку контриб’ютора {where}",
+      "close_issue": "Закрити {where}",
+      "delete_branch": "Видалити гілку {where}"
     },
     "update": {
       "branch": "Гілка",
@@ -5295,12 +5357,31 @@
     "discardKind": {
       "comment": "Не публікувати",
       "update_branch": "Не оновлювати",
-      "conflict_push": "Не надсилати"
+      "conflict_push": "Не надсилати",
+      "close_issue": "Лишити відкритим",
+      "delete_branch": "Лишити гілку"
     },
     "publishKind": {
       "comment": "Опублікувати",
       "update_branch": "Оновити гілку",
-      "conflict_push": "Надіслати й прокоментувати"
+      "conflict_push": "Надіслати й прокоментувати",
+      "close_issue": "Закрити issue",
+      "delete_branch": "Видалити гілку"
+    },
+    "closeIssue": {
+      "as": "Закривається як",
+      "reason": {
+        "not_planned": "не заплановано",
+        "duplicate": "дублікат"
+      },
+      "comment": "Коментар",
+      "commentValue": "немає, відповідь пропонується окремо"
+    },
+    "deleteBranch": {
+      "branch": "Гілка",
+      "head": "Закінчується на",
+      "condition": "Умова",
+      "conditionValue": "видаляється, лише поки ще закінчується на цьому коміті"
     }
   },
   "agentFolders": {
@@ -5312,6 +5393,9 @@
     "emptyTitle": "Немає додаткових тек",
     "emptyStatus": "Його місії мають доступ лише до своєї робочої теки",
     "dropped": "Вилучено з його місій: цю теку більше не можна для них відкрити",
+    "copyPath": "Копіювати шлях",
+    "pathCopied": "Шлях скопійовано",
+    "copyFailed": "Не вдалося скопіювати шлях",
     "saved": "Теки збережено",
     "savedNextMission": "Теки збережено: вони діятимуть з наступної місії агента",
     "makeRead": "Зробити лише для читання",
@@ -5331,7 +5415,8 @@
       "notAbsolute": "Вкажіть повний шлях до теки від кореня диска.",
       "access": "Доступ",
       "cancel": "Скасувати",
-      "add": "Додати"
+      "add": "Додати",
+      "owner": "Для"
     },
     "project": {
       "title": "Теки агентів",
@@ -5341,6 +5426,8 @@
       "dialogTitle": "Теки агентів · {project}",
       "dialogDescription": "Теки поза робочою текою, які весь проєкт або кожен із його агентів може читати чи записувати.",
       "emptyStatus": "Ні проєкт, ні його агенти не мають додаткових тек"
-    }
+    },
+    "projectOwner": "Увесь проєкт · {project}",
+    "savedProject": "Теки збережено: вони діють з наступних місій проєкту"
   }
 }

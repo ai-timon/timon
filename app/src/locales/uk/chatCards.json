@@ -4,6 +4,8 @@
     "mcpExternalToggle": "вимкніть, щоб заборонити його через --disallowedTools",
     "skillsEmpty": "Скілів не встановлено. Створіть скіл із",
     "toolError": "помилка",
+    "toolInterrupted": "перервано",
+    "toolInterruptedLabel": "{label} (перервано)",
     "thinking": "мислення"
   },
   "composerUsage": {
