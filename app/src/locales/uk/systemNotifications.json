@@ -1,0 +1,12 @@
+{
+  "systemNotifications": {
+    "backendBinary": {
+      "title": "Бекенд {backends}: CLI {cmd} не знайдено",
+      "description": "Timon не може запустити {cmd} на цій машині, тож кожна місія на {backends} падає одразу після старту.",
+      "recheck": "Перевірити знову",
+      "repairPinned": "Потрібна дія: шлях, закріплений для {cmd} ({configKey}), не вказує на виконуваний файл. Виправте його в {settings} або очистьте, щоб Timon сам знайшов CLI.",
+      "repairMissing": "Потрібна дія: установіть його, потім натисніть {recheck} у {settings} — або закріпіть там повний шлях до виконуваного файлу {cmd} ({configKey}).",
+      "installCommand": "Команда встановлення на цій машині: {command}"
+    }
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "missionsPage": {
+    "title": "Місії",
+    "description": "Усі задачі, які ви доручили агентам. Торкніться рядка, щоб побачити повний слід.",
+    "notFound": "Місію {id} не знайдено",
+    "terminated": "Місію завершено",
+    "terminateFailed": "Не вдалося завершити місію: {status}",
+    "missionCount": "{count, plural, one {місія} few {місії} many {місій} other {місії}}",
+    "empty": "Жодна місія не відповідає поточним фільтрам.",
+    "duration": {
+      "seconds": "{seconds} с",
+      "minutes": "{minutes} хв",
+      "minutesSeconds": "{minutes} хв {seconds} с",
+      "hoursMinutes": "{hours} год {minutes} хв",
+      "compactMinutesSeconds": "{minutes}хв{seconds}с",
+      "compactHoursMinutes": "{hours}г{minutes}хв"
+    },
+    "stats": {
+      "totalCost": "Загальна вартість",
+      "tokens": "Використано токенів",
+      "inOut": "вхід / вихід",
+      "successRate": "Частка успішних",
+      "failed": "{count, plural, one {{formattedCount} невдала} few {{formattedCount} невдалі} many {{formattedCount} невдалих} other {{formattedCount} невдалої}}",
+      "allGreen": "усе зелене"
+    },
+    "filters": {
+      "project": "Проєкт",
+      "agent": "Агент",
+      "status": "Стан",
+      "all": "усі",
+      "noProject": "· без проєкту",
+      "search": "Пошук за назвою чи ID…",
+      "clear": "Очистити"
+    },
+    "status": {
+      "running": "виконується",
+      "done": "готово",
+      "terminated": "завершено",
+      "failed": "невдало",
+      "queued": "у черзі",
+      "backlog": "беклог"
+    },
+    "table": {
+      "id": "ID",
+      "title": "Назва",
+      "started": "Почато",
+      "duration": "Тривалість",
+      "cost": "Вартість",
+      "tokens": "Токени (вхід/вихід)"
+    },
+    "eventType": {
+      "user": "Користувач",
+      "assistant": "Асистент",
+      "system": "Система",
+      "result": "Результат",
+      "tool_use": "Виклик інструмента",
+      "tool_result": "Результат інструмента"
+    },
+    "detail": {
+      "openChat": "Відкрити в чаті →",
+      "kill": "Зупинити",
+      "spawnedBy": "↑ Запущено з",
+      "task": "↑ Задача",
+      "spawned": "{count, plural, one {↓ Запущено {formattedCount}:} few {↓ Запущено {formattedCount}:} many {↓ Запущено {formattedCount}:} other {↓ Запущено {formattedCount}:}}",
+      "tokensIn": "Токени на вході",
+      "tokensOut": "Токени на виході",
+      "events": "Події",
+      "timeline": "Хронологія",
+      "output": "Вивід",
+      "logs": "Журнали",
+      "trace": "Слід",
+      "toolUse": "Виклик інструмента ({name})",
+      "resultCost": "Результат · вартість={cost}",
+      "noTrace": "Слід ще не записано.",
+      "noOutput": "Для цієї місії вивід асистента не записано.",
+      "noLogs": "Сирих журналів не записано."
+    },
+    "dashboard": {
+      "activeMissions": "Активні місії",
+      "runningCount": "{count, plural, one {{formattedCount} виконується} few {{formattedCount} виконуються} many {{formattedCount} виконуються} other {{formattedCount} виконується}}",
+      "noActiveMissions": "Активних місій немає",
+      "kanbanActivity": "Канбан + активність",
+      "tasksLive": "задачі · наживо",
+      "inProgress": "У роботі",
+      "blockedCount": "{count, plural, one {заблоковано: {formattedCount}} few {заблоковано: {formattedCount}} many {заблоковано: {formattedCount}} other {заблоковано: {formattedCount}}}",
+      "pending": "Очікують",
+      "completed": "завершено",
+      "messagesPerSecond": "Пов/с",
+      "perSecond": "/с",
+      "rollingMinute": "останні 60 с",
+      "events24Hours": "Події за 24 год",
+      "hourlyPoints": "одна точка на годину",
+      "activityByAgent": "Активність за агентами",
+      "topFiveToday": "топ-5 · сьогодні",
+      "noEventsToday": "Сьогодні подій немає",
+      "eventUnit": "под."
+    }
+  }
+}

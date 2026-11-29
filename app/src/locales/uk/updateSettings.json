@@ -1,0 +1,39 @@
+{
+  "updates": {
+    "settings": {
+      "section": "Версія",
+      "title": "Timon {version}",
+      "titleAvailable": "Доступний Timon {version}",
+      "titleUnknown": "Timon",
+      "status": {
+        "upToDate": "Остання версія",
+        "upToDateAt": "Остання версія · перевірено {ago}",
+        "installed": "Встановлено {installed}",
+        "installedAt": "Встановлено {installed} · перевірено {ago}",
+        "unchecked": "Ще не перевірено",
+        "checking": "Перевірка…",
+        "failed": "Не вдалося перевірити",
+        "off": "Автоперевірку вимкнено",
+        "dev": "Збірка з коду, не перевіряється",
+        "unknown": "Стан недоступний"
+      },
+      "check": "Перевірити",
+      "retry": "Повторити",
+      "checking": "Перевірка…",
+      "update": "Оновити",
+      "more": "Інші дії з оновленням",
+      "notes": "Примітки до випуску",
+      "download": "Завантажити інсталятор",
+      "allInstallers": "Усі інсталятори",
+      "automaticOff": "Вимкнути автоперевірку",
+      "automaticOn": "Увімкнути автоперевірку",
+      "notices": "Оголошення",
+      "saveFailed": "Не вдалося зберегти налаштування.",
+      "lockedEnv": "Це визначає змінна середовища {key}.",
+      "lockedConfig": "Це визначає timon.config.json.",
+      "showClosedNotices": "Знову показати закриті картки",
+      "closedNoticesShown": "Закриті картки знову показуватимуться.",
+      "closedNoticesFailed": "Не вдалося знову показати закриті картки."
+    }
+  }
+}

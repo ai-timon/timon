@@ -1,0 +1,9 @@
+{
+  "triggersPage": {
+    "samples": {
+      "todoText": "Баг: {field}",
+      "taskTitle": "Розібрати {field}",
+      "notifyTitle": "{field} заблоковано"
+    }
+  }
+}

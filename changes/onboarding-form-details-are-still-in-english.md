@@ -1,4 +1,4 @@
 ---
 type: known-issue
 ---
-Onboarding form details are still in English outside English, French and Simplified Chinese; the step titles are translated.
+Onboarding form details are still in English outside English, French, Simplified Chinese and Ukrainian; the step titles are translated.
