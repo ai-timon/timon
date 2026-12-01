@@ -5,7 +5,7 @@ import { isAbsolute, join, posix, win32 } from 'node:path';
 import { TIMON_HOME } from '../paths.js';
 import { installedByNpm } from './machine.js';
 import { resolveNpmShim, windowsShimLaunch } from './windows-shell.js';
-import { fencedSystemFolders, missionWritableProblem, pathWithin } from './mission-writable.js';
+import { fencedSystemFolders, missionWritableCause, missionWritableProblem, pathWithin, type MissionWritableCause } from './mission-writable.js';
 import { untrustedPathProblem, type TrustedTreeDeps } from './trusted-tree.js';
 import { declaredBinaries, declaredBinary } from './declared-binaries.js';
 import { runsOnNode } from './launch-path.js';
@@ -509,14 +509,38 @@ function firstExecutable(
   for (const candidate of candidates) {
     if (missionWritableProblem(candidate, { platform, ...(timonHome ? { timonHome } : {}) })) continue;
     if (refused(candidate)) continue;
-    try {
-      if (!statSync(candidate).isFile()) continue;
-      accessSync(candidate, platform === 'win32' ? constants.F_OK : constants.X_OK);
-      return candidate;
-    } catch (error) {
-      if (isAppExecutionAlias(candidate, error, platform)) return candidate;
-      /* try the next known location */
-    }
+    if (isExecutableFile(candidate, platform)) return candidate;
+  }
+  return null;
+}
+
+function isExecutableFile(candidate: string, platform: NodeJS.Platform): boolean {
+  try {
+    if (!statSync(candidate).isFile()) return false;
+    accessSync(candidate, platform === 'win32' ? constants.F_OK : constants.X_OK);
+    return true;
+  } catch (error) {
+    return isAppExecutionAlias(candidate, error, platform);
+  }
+}
+
+/**
+ * The program `findExecutableBinary` passed over for `name` because a mission
+ * can write where it lies, and why: a name that resolves to nothing must not
+ * be reported as "no program" when the program is there and refused (TODO
+ * #1277). Read only after the resolution failed, to explain it; it never
+ * makes the file usable. A relative location is not reported (it names no
+ * file of its own), and npm is not asked: on Windows that costs a process.
+ */
+export function missionWritableExecutable(
+  name: string,
+  options: BinarySearchOptions = {},
+): { file: string; cause: Exclude<MissionWritableCause, { kind: 'relative' }> } | null {
+  const platform = options.platform ?? process.platform;
+  for (const candidate of binaryCandidates(name, options)) {
+    const cause = missionWritableCause(candidate, { platform, ...(options.timonHome ? { timonHome: options.timonHome } : {}) });
+    if (!cause || cause.kind === 'relative') continue;
+    if (isExecutableFile(candidate, platform)) return { file: candidate, cause };
   }
   return null;
 }
@@ -786,4 +810,61 @@ export function pinnedBinaryCandidates(name: string, pin: string, options: Binar
     return unique([...binaryCandidates(pin, options), ...binaryCandidates(name, options)]);
   }
   return binaryCandidates(pin, options);
+}
+
+/* ── which install a resolved copy comes from ─────────────────────────────── */
+
+/**
+ * The npm package among `packages` that `file`, a resolved CLI, belongs to, and the real folder of
+ * that package: `file` is its native build (C1 `npmNative`), its npm shim on Windows, or a link to
+ * its Node launcher. Null for any other file, a standalone build first of all.
+ */
+export function npmPackageRoot(
+  file: string,
+  packages: readonly string[],
+  options: BinarySearchOptions = {},
+): { package: string; root: string } | null {
+  const platform = options.platform ?? process.platform;
+  const fs: NpmNativeFs = { ...diskNpmFs, ...options.npmFs };
+  const native = npmNativeOrigin(file, options);
+  const script = native ? pathsFor(platform, native.packageRoot).join(native.packageRoot, 'package.json')
+    : launcherScript(file, platform, fs, options.readHead);
+  if (!script) return null;
+  for (const pkg of packages) {
+    const root = enclosingPackage(script, pkg, platform, fs);
+    if (root) return { package: pkg, root };
+  }
+  return null;
+}
+
+/** One key per file, whatever the link or the case a Windows path is written in. */
+function fileKey(file: string, platform: NodeJS.Platform): string {
+  const real = diskNpmFs.realpath(file) ?? file;
+  return platform === 'win32' ? real.toLowerCase() : real;
+}
+
+/**
+ * The copies of `name` this machine has besides `resolved`, the one the daemon runs, in the order
+ * the resolution would try them: what explains an update that "did not take" (an installer that put
+ * its copy in a folder the resolution reaches later). Held to the same checks as the resolution (no
+ * folder a mission writes, no desktop app's own build), each named by what a launch of it would run.
+ */
+export function otherBinaryCopies(name: string, resolved: string, options: BinarySearchOptions = {}): string[] {
+  const platform = options.platform ?? process.platform;
+  const seen = new Set([fileKey(resolved, platform)]);
+  const out: string[] = [];
+  for (const candidate of binaryCandidates(name, options)) {
+    // Windows runs only what PATHEXT names: an extensionless npm shim is a shell script for Git Bash.
+    if (platform === 'win32' && !/\.(exe|cmd|bat)$/i.test(candidate)) continue;
+    if (isDesktopBuildPath(name, candidate, options)) continue;
+    // The macOS apps ship their CLI inside the bundle, declared or not (`onboarding.ts` `desktopBundled`).
+    if (platform === 'darwin' && candidate.includes('.app/Contents/')) continue;
+    if (!firstExecutable([candidate], platform, options.timonHome)) continue;
+    const file = preferNpmNative(name, candidate, options);
+    const key = fileKey(file, platform);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(file);
+  }
+  return out;
 }

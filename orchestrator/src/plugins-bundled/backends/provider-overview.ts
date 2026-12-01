@@ -34,6 +34,7 @@ import { LOCAL_BACKEND_ID_RE, listLocalBackends, secretNamesOf } from '../../bac
 import { probeProfileEnv } from '../../backends/credentials.js';
 import { dbApi, type BackendOverlayRow } from '../../db.js';
 import { providerClis, setupBackends, type SetupBackend } from '../../onboarding.js';
+import type { OtherCopy } from '../../provider-cli-versions.js';
 import { providerBinaryRequests, type ProviderBinaryRequest } from '../../plugins/exec-grants.js';
 import { canonicalPath } from '../../plugins/policy.js';
 import type { PluginStatus } from '../../plugins/loader.js';
@@ -83,6 +84,8 @@ export type ProviderProgramView = {
   latest: string | null;
   updateAvailable: boolean;
   unsupportedVersion: boolean;
+  /** A newer copy elsewhere on the machine, which launches do not run (`CliVersionInfo.otherCopy`). */
+  otherCopy: OtherCopy | null;
   /** Found inside a desktop application rather than installed on its own. */
   bundled: boolean;
   installable: boolean;
@@ -450,6 +453,7 @@ function buildProgram(
     latest: card?.latest ?? null,
     updateAvailable: card?.updateAvailable ?? false,
     unsupportedVersion: card?.unsupportedVersion ?? false,
+    otherCopy: card?.otherCopy ?? null,
     bundled: card?.bundled ?? false,
     installable: card?.installable ?? false,
     installCommand: card?.installCommand ?? null,
@@ -578,11 +582,25 @@ function overviewOf(group: Group, snap: Snapshot, viewer: DbViewer): ProviderOve
 }
 
 /** Every provider, the default one first, then in the order of the backends' ranks. */
+/**
+ * A row is named by its vendor, so two providers of one vendor (the Hermes agent and a gateway of Nous Research, a
+ * file a person wrote for a vendor a plugin already brings) would read the same and look like a duplicate. Those
+ * rows take the label of their backend instead; a vendor with a single provider keeps its name.
+ */
+function apart<T extends { view: ProviderOverview }>(rows: T[]): T[] {
+  const count = new Map<string, number>();
+  for (const { view } of rows) count.set(view.name, (count.get(view.name) ?? 0) + 1);
+  return rows.map((row) => {
+    const label = row.view.backends.length === 1 ? row.view.backends[0]!.label : null;
+    if ((count.get(row.view.name) ?? 0) < 2 || !label || label === row.view.name) return row;
+    return { ...row, view: { ...row.view, name: label } };
+  });
+}
+
 export function providersOverview(sources: OverviewSources): ProvidersOverview {
   const snap = snapshot(sources.viewer);
   const list = groups(sources, snap).map((group) => ({ group, rank: rankOf(group, snap) }));
-  const providers = list
-    .map(({ group, rank }) => ({ rank, view: overviewOf(group, snap, sources.viewer) }))
+  const providers = apart(list.map(({ group, rank }) => ({ rank, view: overviewOf(group, snap, sources.viewer) })))
     .sort((a, b) => Number(b.view.isDefault) - Number(a.view.isDefault)
       || a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.view.name.localeCompare(b.view.name))
     .map(({ view }) => view);

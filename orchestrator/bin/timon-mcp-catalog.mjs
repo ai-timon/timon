@@ -30,6 +30,7 @@ import * as navigateTools from './mcp-tools-navigate.mjs';
 import * as onboardingTools from './mcp-tools-onboarding.mjs';
 import * as setupTools from './mcp-tools-setup.mjs';
 import * as uiDocumentTools from './mcp-tools-ui-documents.mjs';
+import * as chromeTools from './mcp-tools-chrome.mjs';
 
 const ORCH = process.env.TIMON_ORCH_URL || 'http://localhost:3000';
 
@@ -289,7 +290,8 @@ const TOOLS = [
   {
     name: 'kanban_update',
     title: 'Edit a Kanban task',
-    description: 'Edits an existing TIMON Kanban task (title, description, agent, priority, status, deps, scheduling).',
+    description: 'Edits an existing TIMON Kanban task (title, description, agent, priority, status, deps, scheduling). ' +
+      'An agent attached to a project edits only that project\'s tasks (403 task_other_project otherwise).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -455,7 +457,8 @@ const TOOLS = [
     description:
       'Deletes a task from the TIMON Kanban. A refusal names the blocking task ids. ' +
       'The root of a verification chain (its reviews and repair iterations point at it) ' +
-      'is refused alone: pass chain: true to delete the whole chain at once.',
+      'is refused alone: pass chain: true to delete the whole chain at once. ' +
+      'An agent attached to a project deletes only that project\'s tasks.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -876,7 +879,9 @@ const TOOLS = [
       '(kanban:write for todo/task, notify for notify); an agent cannot create an ' +
       'unauthenticated webhook. Created by you, the trigger is SAVED SWITCHED OFF (`needs_activation`): ' +
       'it runs only once the user switches it on in the Triggers page — tell them; you cannot switch it on, ' +
-      'and changing what an enabled trigger does switches it off again. For a webhook, the response carries the secret ONCE: ' +
+      'and changing what an enabled trigger does switches it off again. Exception: in a mission running in ' +
+      'bypassPermissions, it is saved as asked (on by default, `created_unattended`), you may switch it on, and ' +
+      'changing it leaves it on — tell the user what you set up. For a webhook, the response carries the secret ONCE: ' +
       'give it to the sender, it is never shown again.',
     inputSchema: {
       type: 'object',
@@ -908,10 +913,12 @@ const TOOLS = [
             'overlap?, notify_on_failure?} (runs a program on the host without an agent). From an agent, a trigger with a ' +
             'script is NOT created: the call answers 202 with a proposal the user approves on a card in your conversation ' +
             '(schedule or event source only; every other action must be one you could create yourself). Add `note` to ' +
-            'say why. The decision comes back to you as a message; do not propose it twice.',
+            'say why. The decision comes back to you as a message; do not propose it twice. Exception: in a mission running ' +
+            'in bypassPermissions whose owner may run scripts, it is created and switched on at once (201, ' +
+            '`created_unattended`): tell the user what you set up.',
           items: { type: 'object' },
         },
-        enabled: { type: 'boolean', description: 'Ignored from an agent: its trigger is always saved switched off.' },
+        enabled: { type: 'boolean', description: 'Ignored from an agent: its trigger is saved switched off, except in a mission running in bypassPermissions, where it is saved as asked (default on).' },
         note: { type: 'string', description: 'Only for a proposal (a trigger with a script): why, shown on the card. Up to 300 characters.' },
       },
       required: ['source', 'name', 'config', 'actions'],
@@ -1412,7 +1419,7 @@ const DEPRECATED_TOOL_ALIASES = {
   todo_later_delete: 'project_todo_delete',
 };
 
-const EXTRA_MODULES = [agentTools, missionTools, kanbanTools, projectTools, systemTools, widgetTools, computerUseTools, islandTools, navigateTools, onboardingTools, setupTools, uiDocumentTools];
+const EXTRA_MODULES = [agentTools, missionTools, kanbanTools, projectTools, systemTools, widgetTools, computerUseTools, islandTools, navigateTools, onboardingTools, setupTools, uiDocumentTools, chromeTools];
 const EXTRA_HANDLERS = Object.assign({}, ...EXTRA_MODULES.map((m) => m.handlers));
 for (const m of EXTRA_MODULES) TOOLS.push(...m.tools);
 

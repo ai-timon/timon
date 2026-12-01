@@ -38,7 +38,7 @@ const TITLED = [
   'project_list', 'project_roles', 'project_set_role', 'project_integration_get', 'project_integration_set', 'memory_rule_rm', 'memory_search', 'memory_overview',
   'memory_show', 'notify', 'agent_reply',
   // mcp-tools-system.mjs
-  'browser_status', 'browser_start', 'browser_stop', 'browser_list', 'browser_recording_get',
+  'browser_recording_get',
   'browser_annotations_get', 'browser_annotations_resolve', 'plugin_list', 'plugin_set_enabled', 'doctor',
   'health', 'backup_status', 'backup_enable',
   // mcp-tools-widgets.mjs
@@ -53,6 +53,8 @@ const TITLED = [
   'setup_request_avatar', 'setup_set_soul', 'setup_recruit_team', 'setup_create_tim', 'setup_finish',
   // mcp-tools-ui-documents.mjs
   'ui_render', 'ui_document_get',
+  // mcp-tools-chrome.mjs
+  'chrome_tabs', 'chrome_tab_act',
   // timon-mcp-catalog.mjs
   'agent_list', 'kanban_add', 'kanban_update', 'kanban_mark_as_done', 'kanban_mark_as_failed', 'kanban_list',
   'kanban_delete', 'series_fallback_set', 'series_role_set', 'series_role_list', 'series_fallback_list',

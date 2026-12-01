@@ -24,6 +24,14 @@ export function computerErrorBody(error: unknown): ApiErrorBody {
   return apiError('computer_command_failed', message, { detail: message });
 }
 
+/** What both "the desktop is not there" refusals start with: `isDesktopMissing` reads it back. */
+const NO_DESKTOP = 'Computer use is unavailable: the Timon desktop app must be running on the host machine.';
+
+/** True for the refusal of a command that found no desktop app at all (not one that found it not ready). */
+export function isDesktopMissing(error: unknown): boolean {
+  return error instanceof NativeComputerError && error.body.code === 'computer_unavailable' && error.body.error.startsWith(NO_DESKTOP);
+}
+
 export type ComputerProvider = { version: 1; origin: string; token: string; pid: number };
 export type ComputerActor = 'agent' | 'human';
 
@@ -88,6 +96,11 @@ function desktopRefusal(body: { error?: unknown; code?: unknown }, status: numbe
     const found = message ?? 'The foreground application is excluded for this agent.';
     return new NativeComputerError(apiError('computer_app_excluded', `${found} Do not work around it: bring another application to the front, or ask the user to do this step themselves.`, { detail: found }), 403);
   }
+  if (code === 'computer_timon_page') {
+    // Approving a card or a permission is the user's alone, and an injected click would carry their session.
+    return new NativeComputerError(apiError('computer_timon_page', 'The window in front shows a Timon page: an agent may never click, type or act in Timon, where only the user approves a card or a permission. '
+      + 'Do not work around it: bring another window to the front, or ask the user to do this step themselves.'), 403);
+  }
   if (code === 'computer_background_only') {
     return new NativeComputerError(apiError('computer_background_only', 'This agent works in the background: use a11y_tree and a11y_action. Screenshots, the mouse, the keyboard and focusing a window are refused, so the user keeps their screen.'), 403);
   }
@@ -143,7 +156,7 @@ export async function callNativeComputer(
   } = {},
 ): Promise<unknown> {
   const provider = readComputerProvider(options.home);
-  if (!provider) throw new NativeComputerError(apiError('computer_unavailable', 'Computer use is unavailable: the Timon desktop app must be running on the host machine. Ask the user to open it.'), 503);
+  if (!provider) throw new NativeComputerError(apiError('computer_unavailable', `${NO_DESKTOP} Ask the user to open it.`), 503);
   const typed = typeof args.text === 'string' ? [args.text] : [];
   let response: Response;
   try {
@@ -153,7 +166,7 @@ export async function callNativeComputer(
       redirect: 'error',
     });
   } catch {
-    throw new NativeComputerError(apiError('computer_unavailable', 'Computer use is unavailable: the Timon desktop app must be running on the host machine. Ask the user to reopen it.'), 503);
+    throw new NativeComputerError(apiError('computer_unavailable', `${NO_DESKTOP} Ask the user to reopen it.`), 503);
   }
   let body: { ok?: unknown; result?: unknown; error?: unknown; code?: unknown };
   try { body = await response.json() as typeof body; } catch { body = {}; }

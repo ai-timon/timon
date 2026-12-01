@@ -8,7 +8,7 @@ import type { FencePolicy, IsolationTarget, LauncherKind } from './isolation.js'
 import type { ListenPortState } from './listen-port.js';
 import type { DesktopSession } from './desktop-session.js';
 
-export type Capability = 'systemd' | 'containers' | 'traefik' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring';
+export type Capability = 'systemd' | 'containers' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring';
 
 /** The lane a reveal actually took — what the UI can tell a user when nothing opened. */
 export type RevealVia = 'filemanager1' | 'xdg-open' | 'explorer' | 'finder';
@@ -31,6 +31,13 @@ export type SpawnOpts = SpawnOptions & {
    * accepts scopes: elsewhere it is ignored.
    */
   scope?: string;
+  /**
+   * Windows: the job launcher (`timon-job-run.exe`, `job-run.ts`) to start the
+   * command through. Everything it starts stays in a kill-on-close Job Object,
+   * so the caller can end it all at once (`kill-tree.ts`). Only for a caller
+   * that checked the launcher runs here: elsewhere it is ignored.
+   */
+  jobRun?: string;
 };
 
 /**
@@ -125,6 +132,10 @@ export interface Host {
     start(unit: string, cmd: string, args: string[], cwd: string): void;
     stop(unit: string): void;
     status(unit: string): 'running' | 'stopped';
+    /** The live pid of a unit this host started, null when none. Only the
+     *  hosts that track their units through a pid file have it: on the
+     *  others the OS answers for its own units. */
+    pid?(unit: string): number | null;
     self(): { status: string; since?: number };
     selfRestart(): void;
   };

@@ -11,11 +11,13 @@ sidebar_position: 10
 | UI cannot reach the daemon | Address, port and authentication | Compare the app's daemon URL with the actual listener |
 | Web interface does not open from another computer or phone | It listens on the loopback by default | See [Remote access to the web interface](remote-access.md) |
 | Address already in use | Host app and Compose app both enabled | Keep one web-app serving mode |
+| Desktop app says "Another service is using `http://127.0.0.1:…`" | What answers on that port: the diagnostic report names it | Timon checks the port again for a few seconds first, so a daemon that is only restarting is not reported. If the box still shows, another program holds the port: stop it, or change `daemon.listen.port` in `timon.config.json` |
 | Configuration rejected | Error names a key | Correct that key or restore the last working file |
 | Plugin visible but refused | Reason on its gallery card | Check API version, licence and signature; repeatedly toggling cannot fix admission |
 | Feature or model missing | Host capabilities, enabled plugins and backend catalogue | Inspect `timon doctor`, `timon module list` and `timon backends` |
 | Scheduled task did not run overnight | Whether the computer slept, and `timon service status` | Turn off automatic sleep; see [Running in the background](background.md) |
 | Timon takes a minute to open on a work PC, or shows "Checking the installation…" | Antivirus scanning every file Timon reads | Exclude the Timon folders from real-time scanning; see [Slow start behind an antivirus](#slow-start-behind-an-antivirus) |
+| Windows: installing the background service fails (EPERM on a task file, or "Access denied") | The `last install:` line of `timon service status` | See [Windows: the background service cannot be installed](#windows-the-background-service-cannot-be-installed) |
 | Windows installer ends with code -1073741819 | Whether it was started from a PowerShell window opened with **Run as administrator** | Run the command again in a normal PowerShell window, or open the installer from File Explorer; see [The installer ends with code -1073741819](#windows-the-installer-ends-with-code--1073741819) |
 | Windows installer says Timon cannot be closed | Whether you allowed the permission prompt when the installer opened | Choose **Quit and stop the background service** in the tray icon menu before installing; or, in an administrator PowerShell, run `schtasks /End /TN TimonOrchestrator; Stop-Process -Name Timon -Force`, then choose Retry |
 | Windows installer says Timon is still running in the background or that its check did not run, or Timon says the running daemon is not the installed version | Whether you allowed the permission prompt | Choose **Retry** and allow the prompt, or restart the computer and install again; see [Updating while the background service runs](#windows-updating-while-the-background-service-runs) |
@@ -81,7 +83,19 @@ It names who runs the browser (the Timon app, or the browser host of a server), 
 
 Without any font, pages still load and agents still read them, but screenshots and the live view show them with no text at all. A server image often has none; `install.sh` adds them when it installs Timon on such a server.
 
+When a page of the built-in browser crashes (the page's own process ends, killed or out of memory), Timon reloads the tab by itself, and an agent's command that was waiting on that page fails at once with *The page crashed and is reloading* instead of a time-out: it can try again a moment later. The same goes for an element you point at to annotate the page from the app. A page that crashes more than three times within a minute is not reloaded again (*The page keeps crashing*): open it again (navigate to it) once its cause is fixed. Each crash is logged by the Timon app, or by the browser host on a server (`journalctl --user -u <unit>`).
+
 **Sign in with Chrome** is refused on a server: it opens a Chrome window, which a machine with no screen cannot show. Sign in to the site directly in the built-in browser.
+
+### Containers left by the old project browser
+
+Versions up to 0.1.12 could start a Docker container per project for the browser (`timon-browser-<project>`, with `timon-cdp-<project>` and `timon-web-<project>` next to it), routed through Traefik. That browser is gone: Timon removes those containers itself when it starts, if Docker answers. `timon doctor` lists any that remain, with the command that removes them.
+
+It never removes the `traefik_network` Docker network that browser created when it was missing, since your own Traefik or Compose stack may use a network of that name. When `timon doctor` reports it unused and nothing of yours needs it, remove it yourself:
+
+```bash
+docker network rm traefik_network
+```
 
 ## Reading a 403 refusal
 
@@ -263,6 +277,31 @@ sessionStorage.removeItem('timon:diagnostic:agent-editor')
 The flag belongs to the current window session. No diagnostic is collected
 unless explicitly enabled.
 
+## macOS: the Claude sign-in of the terminal is revoked
+
+On macOS, with [mission isolation](../usage/mission-isolation.md) on, Claude
+Code in your terminal says *OAuth token revoked*, or a Claude mission stops
+with *can't save to the Keychain*, some hours after missions ran on the sign-in
+you made in a terminal. Claude Code keeps that sign-in in your login keychain.
+A fenced mission can read the keychain but not update it: when it renews the
+expired sign-in, it cannot save the new one, and the one left in the keychain
+no longer works. Timon does not move that sign-in out of your keychain, since
+it belongs to your terminal.
+
+Sign in again in a terminal if you keep using Claude Code there (`claude`, then
+`/login`), then give missions a sign-in they never have to save in the keychain:
+
+- **A long-lived token**: **Settings › AI models › Providers › Claude**, row
+  **Long-lived token** under **Settings**, then **Create**. Valid for a year,
+  missions use it and never renew a sign-in.
+- **A sign-in made in the app**: on the same page, the **…** menu of the
+  **This computer** row, **Sign in with the browser instead**. Timon keeps that
+  sign-in in its own folder, where missions renew it.
+
+A Claude subscription account added in Timon is not concerned: Timon moves its
+sign-in into the account's folder before each fenced mission
+([Subscription accounts](../usage/subscription-accounts.md#sign-in)).
+
 ## Codex is not connected
 
 Run `codex login` under the same OS account that runs Timon, then retry your
@@ -442,6 +481,15 @@ The versions that follow start the task without any script, which these antiviru
 
 To check the result, open **Task Scheduler**: `TimonOrchestrator` is listed and **Running**. `%USERPROFILE%\.timon\tmp\daemon.log` then ends with a `starting the daemon` line.
 
+## Windows: the background service cannot be installed
+
+To register its background service, Timon writes the definition of the `TimonOrchestrator` scheduled task to a file in a folder of its own under your temporary folder (`%TEMP%\timon-task-…`), then asks Task Scheduler to register it, with one Windows permission prompt. The folder is removed once the task is registered. Two different things can stop it, and the setup screen and `timon service install` say which one:
+
+- **The task file could not be written or read.** The error names the file, often with `EPERM: operation not permitted`. Security software that quarantines or locks files is the usual cause. Open its quarantine and its list of blocked items, look for a file in a `timon-task-` folder, allow Timon, then install the service again.
+- **Task Scheduler refused the registration.** The file was intact, and Windows answered with a refusal such as "Access denied". This is a question of rights or policy: allow the permission prompt with an account that may create scheduled tasks, or, on a PC managed by your organisation, ask the IT department whether a policy blocks Task Scheduler. If security software is installed, also check whether it blocked `schtasks.exe`.
+
+To see which one happened after the fact, run `timon service status` in Timon's terminal or in PowerShell. After a failed install, it prints a `last install:` line with the date, the side that refused and what Windows said, for example `last install: failed 2026-12-01T10:00:00.000Z - Task Scheduler refused the registration (rights or policy): ERROR: Access is denied.` The diagnostic report (**Copy diagnostic** in the tray icon menu) includes the same line. It goes away once an install registers the task.
+
 ## Windows: a console window opens every few minutes
 
 A black console window (Command Prompt, PowerShell or `node.exe`) opens on its own, about every five minutes, and closing it stops Timon. The `TimonOrchestrator` task was changed after Timon registered it, usually with **Run only when user is logged on** selected in Task Scheduler: it then starts a console program in your session.
@@ -451,6 +499,10 @@ A black console window (Command Prompt, PowerShell or `node.exe`) opens on its o
 3. Choose when the task runs with `timon service session-mode session` (it starts when you sign in and stops when you sign out) or `timon service session-mode always` (it starts at boot and keeps running after you sign out). If Windows does not keep `always` for your account, as on some work or school PCs, Timon registers the session task instead and says so; see [Windows](windows.md#desktop-installer).
 
 Do not change the task in Task Scheduler afterwards: switch with `timon service session-mode` or **Settings › System › Installation** instead.
+
+## Timon says its installation is incomplete
+
+Timon checks at launch that the files of its window engine are the ones of its version. When some are missing or come from another version, usually after an update that did not finish, it says "Timon's installation is incomplete" instead of opening, since every page would show as raw text such as `Timon :root{color-scheme:light}…`. Choose **Download Timon**, install it again over the current installation (on Windows, with the installer or `irm https://timon-ai.com/install.ps1 | iex`, see [Install with one command](overview.md#install-with-one-command)), then open Timon. Your data are kept. The line after the message says which file differs; send it with the diagnostic report if reinstalling does not help.
 
 ## Windows: updating while the background service runs
 
@@ -462,6 +514,8 @@ Before it replaces anything, the installer checks that nothing of Timon still ru
 - **From Timon's update window** (no installer window), Timon opens again on the current version and tells you the update was not installed. Install it again and allow the permission prompt.
 
 The installer stops the same way when it could not make that check at all: "The check that Timon is stopped in the background did not run: Windows PowerShell failed". It uses Windows PowerShell for it, and installs nothing over a Timon it could not look at. Choose **Retry**, or restart the computer and run the installer again. If the message comes back every time, Windows PowerShell (`powershell.exe`) or its scripts are blocked on this computer, usually by your organisation's policy: ask its administrator to allow the Timon installer, and send the diagnostic report. This also stops a new installation when an earlier Timon left its `timon-service.*` files in `%USERPROFILE%\.timon\run` on the computer: removing the `TimonOrchestrator` task with administrator rights, then those files, lets it through.
+
+Right before it replaces the files, the installer also closes every program that runs from the installation folder, Timon's window included, and checks that none of its files is still open. When one stays open, for example held by another program, it says "Some of Timon's files are still in use", or, from Timon's update window, Timon tells you the update was not installed: close that program or restart the computer, then install again. It never installs over a file still in use, which would mix two versions (see [Timon says its installation is incomplete](#timon-says-its-installation-is-incomplete)).
 
 What the installer found and ended is written to `%USERPROFILE%\.timon\tmp\timon-service-pause.log`, and the diagnostic report includes it.
 

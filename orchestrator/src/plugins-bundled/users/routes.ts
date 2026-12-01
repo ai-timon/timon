@@ -54,7 +54,7 @@ import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';
 import { onboardingStep } from '../../onboarding-events.js';
 import { PLAN_PRESET_NAME_MAX, PLAN_PRESETS_MAX, PlanPresetsBodySchema } from '../../users/plan-presets.js';
-import { DismissNoticeBodySchema } from '../../users/dismissed-notices.js';
+import { DismissNoticeBodySchema, NoticesFirstOpenedBodySchema } from '../../users/dismissed-notices.js';
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -64,6 +64,7 @@ import {
 } from '../../users/session.js';
 import { cookieOpts, cookieSecure, setSession } from '../../users/session-open.js';
 import { accountProviderHolder } from '../../users/account-provider-state.js';
+import { resolveDirectory } from '../../users/directory.js';
 import { apiError } from '../../api-error.js';
 import type { EmailCodeStore } from '../../users/email-code.js';
 import type { MailRelayOptions } from '../../users/mail-relay.js';
@@ -465,6 +466,28 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
       return;
     }
     res.json({ dismissed: dbApi.userDismissedNoticesClear(userId) });
+  });
+
+  /**
+   * When the caller first opened the app: the notices scheduled "after N
+   * days" (`afterDays`, docs/NOTICES.md) count from it, the same on the
+   * desktop and in a browser. Set at the first call by the server's clock,
+   * then returned unchanged; the body is empty, so a client cannot move it.
+   * Same authentication as the closings: an account is required to write.
+   */
+  app.post('/api/prefs/notices-first-opened', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    if (!NoticesFirstOpenedBodySchema.safeParse(req.body ?? {}).success) {
+      res.status(400).json({ error: 'this request takes no body' });
+      return;
+    }
+    res.json({ firstOpenedAt: new Date(dbApi.userNoticesFirstOpenedMark(userId)).toISOString() });
   });
 
   /**
@@ -988,11 +1011,14 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
    * is shared with): a signed-in superadmin, or the daemon token. Id and display
    * name only, never an e-mail, a status or a date: the core owns the accounts
    * table whatever plugin serves the accounts, and a Free install lists its one
-   * account without needing that plugin.
+   * account without needing that plugin. The account provider may serve it
+   * (`accountProvider.serveDirectory`, API 20): the access check stays here, and
+   * `resolveDirectory` keeps only existing accounts, as `{ id, name }`.
    */
   app.get('/api/users/directory', (req, res) => {
-    if (!requireSuperadmin(req, res)) return;
-    res.json({ users: dbApi.listUsers().map((user) => ({ id: user.id, name: user.name })) });
+    const auth = requireSuperadmin(req, res);
+    if (!auth) return;
+    res.json({ users: resolveDirectory(auth.user?.id ?? null) });
   });
 
   app.post('/api/users/:id/reset-password', operatorOnly, async (req, res) => {

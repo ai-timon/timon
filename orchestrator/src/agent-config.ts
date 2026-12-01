@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { AGENTS_DIR, agentConfig, agentDir, agentSystemPrompt } from './paths.js';
 import { agentNameKey, isValidAgentName } from './agent-name.js';
 import type { BackendName } from './backends/types.js';
+import { baseBackendId } from './backends/instance-id.js';
+import { implicitBackendName } from './backends/index.js';
 import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
 
@@ -46,6 +48,9 @@ export type AgentConfig = {
   /** How the agent drives the screen: `background` = accessibility only, never the user's screen,
    *  mouse or keyboard. Absent = `foreground`. Changing it is a person's act, like `computer_use_apps`. */
   computer_use_mode?: ComputerUseMode;
+  /** Device id of the host (a machine of the fleet that shares its screen) this agent controls, or absent
+   *  for the machine the agent runs on. Pointing an agent at another computer is a person's act. */
+  computer_use_machine?: string | null;
   /** Every application is allowed, the unlisted ones in `computer_use_mode`, minus `computer_use_excluded_apps`.
    *  Absent = off. Only a person at the screen (a session or a paired device) turns it on: an agent's,
    *  a mission's and the daemon's token cannot (`personOnlyComputerRefusal`). */
@@ -59,7 +64,8 @@ export type AgentConfig = {
    *  The agent is AGNOSTIC: this field is only a default, overridable per
    *  mission AND per task. Single resolution chain (symmetrical with model):
    *    backend = task.backend_override ?? roleSpec.backend ?? cfg.backend ?? 'claude'
-   *    model   = task.model_override   ?? roleSpec.model   ?? cfg.model   ?? default(backend)
+   *    model   = task.model_override   ?? roleSpec.model   ?? agentModelOn(cfg, backend) ?? default(backend)
+   *  where the agent's own `model` only counts on the agent's own backend.
    *  → an Opus mission and a GPT-5.5 mission can run on the SAME agent
    *  in parallel (through mission.backend_override / fork) without touching this config. */
   backend?: BackendName;
@@ -220,6 +226,38 @@ export type AgentConfig = {
 const PROTECTED_CONFIG_KEYS = ['ephemeral', 'orchestrator', 'orchestrates', 'created_by', 'uid', 'extra_dirs'] as const;
 
 
+/**
+ * The agent's configured model, for a mission or a task running on `backend`.
+ *
+ * An agent's `model` belongs to the backend of its config: once an override
+ * moves the run elsewhere, sending it along would hand `opus` to Codex, whose
+ * CLI then refuses to start (TODO #1259). The arriving backend's default takes
+ * its place (null). The comparison is on the base backend, so an account
+ * instance (`claude@<id>`) of the agent's own backend keeps the model. An agent
+ * that names no backend runs on the default one, so its model is compared with
+ * that default; with no active provider there is nothing to compare, and the
+ * model is kept.
+ */
+export function agentModelOn(
+  cfg: Pick<AgentConfig, 'backend' | 'model'>,
+  backend: string | null | undefined,
+): string | null {
+  if (!cfg.model) return null;
+  if (!backend) return cfg.model;
+  const own = cfg.backend || implicitBackendName();
+  if (!own) return cfg.model;
+  return baseBackendId(backend) === baseBackendId(own) ? cfg.model : null;
+}
+
+/** A mission's model: its own override, else the agent's model when the
+ *  mission still runs on the agent's backend (`agentModelOn`). */
+export function missionModel(
+  cfg: Pick<AgentConfig, 'backend' | 'model'>,
+  mission: { backend_override?: string | null; model_override?: string | null },
+): string | null {
+  return mission.model_override || agentModelOn(cfg, mission.backend_override);
+}
+
 export function stripProtectedKeys(cfg: AgentConfig): AgentConfig {
   const out: AgentConfig = { ...cfg };
   for (const k of PROTECTED_CONFIG_KEYS) {
@@ -369,6 +407,19 @@ export function storedComputerUseMode(cfg: Pick<AgentConfig, 'computer_use_mode'
 /** Why a `computer_use_mode` value is not acceptable, or null. */
 export function computerUseModeRefusal(value: unknown): string | null {
   return value === 'foreground' || value === 'background' ? null : "computer_use_mode must be 'foreground' or 'background'";
+}
+
+/** The target machine as stored, read defensively: a non-empty id, or null for this machine. */
+export function storedComputerUseMachine(cfg: Pick<AgentConfig, 'computer_use_machine'>): string | null {
+  const raw: unknown = cfg.computer_use_machine;
+  return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
+}
+
+/** Why a `computer_use_machine` value is not acceptable, or null. Null or an empty string clears it. */
+export function computerUseMachineRefusal(value: unknown): string | null {
+  if (value === null || value === '') return null;
+  if (typeof value === 'string' && value.trim() !== '' && value.length <= 200 && /^[A-Za-z0-9:_.-]+$/.test(value.trim())) return null;
+  return 'computer_use_machine must be the id of a machine (letters, digits, - _ . :), or null for this machine';
 }
 
 export const COMPUTER_USE_APPS_MAX = 100;

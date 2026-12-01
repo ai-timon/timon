@@ -18,6 +18,7 @@ import { detectDesktopSession, type DesktopSession } from './desktop-session.js'
 import { opensAsFolder, revealInFileManager } from './reveal.js';
 import { windowsDirectLaunch, windowsShimLaunch } from './windows-shell.js';
 import { chooseLaunchNode } from './launch-path.js';
+import { jobRunSpawn } from './job-run.js';
 import {
   fixedGitConfig, gitmodulesScanArgs, gitScanArgs, gitToplevelArgs, neutralGitCall, neutralGitEnv, parseGitConfigList,
   parseSubmoduleNames, type GitConfigEntry,
@@ -57,6 +58,16 @@ export function unresolvedBinaryPath(name: string, platform: NodeJS.Platform, ru
   return platform === 'win32'
     ? win32.join(runtime, 'unresolved-binary', file)
     : posix.join('/', '.timon-unresolved-binary', file);
+}
+
+/**
+ * How the generic host starts a service: detached so it outlives the daemon,
+ * no stdio to hold the daemon's pipes, and no console window. `detached` gives
+ * a Windows child a console of its own, shown unless hidden: every service
+ * start flashed a window (#230). Ignored elsewhere.
+ */
+export function serviceSpawnOptions(cwd: string): SpawnOptions {
+  return { cwd, detached: true, stdio: 'ignore', windowsHide: true };
 }
 
 function resultOf(r: ReturnType<typeof spawnSync>): ExecResult {
@@ -220,8 +231,10 @@ export function createGenericHost(
   // finalise cleanly. Unresolved binary → a path that cannot exist is passed
   // and node reports the ENOENT through that channel.
   const spawn = (name: string, args: string[], spawnOpts: SpawnOpts = {}): ChildProcess => {
-    const { scope, ...opts } = spawnOpts;
-    const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin) : nodeSpawn;
+    const { scope, jobRun, ...opts } = spawnOpts;
+    const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin)
+      : jobRun && process.platform === 'win32' ? jobRunSpawn(jobRun)
+        : nodeSpawn;
     let resolved: string | null = null;
     try { resolved = bin(name); } catch { /* ENOENT through the `error` event */ }
     if (resolved === null) {
@@ -297,8 +310,6 @@ export function createGenericHost(
   const capabilities = (): Capability[] => {
     const out: Capability[] = [];
     if (docker) out.push('containers');
-    // Traefik is reached as a container: without Docker the flag claims nothing.
-    if (docker && config.host.traefik) out.push('traefik');
     if (gui) out.push('gui');
     for (const capability of ['git', 'grepai', 'uvx'] as const) {
       try { bin(capability); out.push(capability); } catch { /* capability missing */ }
@@ -317,8 +328,15 @@ export function createGenericHost(
     confine: (cmd, args) => ({ cmd, args }),
     services: {
       start(unit, cmd, args, cwd) {
+        // Refused before any process: a missing binary is a plain answer
+        // to the caller, which logs it and counts the attempt (#230).
+        bin(cmd);
         mkdirSync(unitsDir, { recursive: true });
-        const child = spawn(cmd, args, { cwd, detached: true, stdio: 'ignore' });
+        const child = spawn(cmd, args, serviceSpawnOptions(cwd));
+        // Without a listener, a spawn failure (ENOENT, EACCES) node reports
+        // through `error` is an uncaught exception that ends the daemon. The
+        // caller already hears of it through the throw below.
+        child.on('error', (err) => console.warn(`[services] unit "${unit}" failed to start: ${err.message}`));
         if (!child.pid) throw new Error(`cannot start unit "${unit}"`);
         writeFileSync(pidFile(unit), String(child.pid));
         child.unref();
@@ -331,6 +349,10 @@ export function createGenericHost(
       status(unit) {
         const pid = readPid(unit);
         return pid !== null && alive(pid) ? 'running' : 'stopped';
+      },
+      pid(unit) {
+        const pid = readPid(unit);
+        return pid !== null && alive(pid) ? pid : null;
       },
       self: () => ({ status: 'running' }),
       selfRestart: () => {},
