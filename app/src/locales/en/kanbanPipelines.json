@@ -1,0 +1,309 @@
+{
+  "kanbanPipelines": {
+    "title": "Pipelines",
+    "subtitle": "How a job goes through the Kanban",
+    "backToKanban": "Back to the Kanban",
+    "loading": "Loading the pipelines…",
+    "empty": "No pipeline to show.",
+    "readOnly": "read-only",
+    "leavesWhen": "Leaves when",
+    "stepTitle": "{kind} · {id}",
+    "runnerRole": "role {role}",
+    "runnerAgent": "role {role} → {agent}",
+    "builtinName": {
+      "full": "Code, review, merge, doc",
+      "code-self": "Code and self-merge",
+      "code-group": "Code in parts, one grouped merge"
+    },
+    "kind": {
+      "code": "Code",
+      "review": "Review",
+      "merge": "Merge",
+      "doc": "Doc",
+      "open_pr": "Pull request",
+      "wait_checks": "Wait for checks",
+      "wait_remote_review": "Wait for review",
+      "wait_remote_merge": "Wait for merge",
+      "plugin": "Plugin step"
+    },
+    "badge": {
+      "builtin": "built-in",
+      "mine": "mine",
+      "noInstructions": "no instructions",
+      "ownInstructions": "own instructions",
+      "oncePerJob": "once per job"
+    },
+    "list": {
+      "label": "Pipelines",
+      "builtin": "Built-in",
+      "mine": "Mine",
+      "mineEmpty": "None yet.",
+      "chainWithJob": "{part}, then {job} once per job"
+    },
+    "canvas": {
+      "label": "Steps of the pipeline"
+    },
+    "stack": {
+      "perPart": "Per part",
+      "parallel": "× N parts, in parallel"
+    },
+    "legend": {
+      "pass": "→ pass",
+      "fail": "→ fail",
+      "back": "⇢ back",
+      "timeout": "⇢ timeout",
+      "declared": "faded: declared, not run yet"
+    },
+    "arrow": {
+      "max": "max {max}",
+      "fail": "fail",
+      "timeout": "timeout",
+      "notRun": "not run"
+    },
+    "port": {
+      "pass": "pass",
+      "back": "back",
+      "fail": "fail",
+      "timeout": "timeout"
+    },
+    "proof": {
+      "review_verdict": "{field} is {value}",
+      "merged_sha": "the merged sha ({field}) is a real commit",
+      "approved_by_human": "approved by you",
+      "pr_opened": "the pull request is open",
+      "checks_green": "every check of the pull request passed",
+      "remote_review_approved": "the pull request is approved on GitHub",
+      "pr_merged": "the pull request is merged",
+      "plugin": "{proof} holds on {field}"
+    },
+    "behaviour": {
+      "ends_chain_without_changes": "Without changes on the branch, the chain ends here",
+      "only_with_changes": "Only when the branch has changes; otherwise the chain ends",
+      "git_only": "Only in a Git project",
+      "unreadable_verdict_blocks": "An unreadable verdict blocks the review",
+      "only_with_librarian": "Only when an agent holds the librarian role",
+      "waits_for_every_part": "Waits for every part of the group; the pilot creates it",
+      "lands_through_pull_request": "The job lands through this pull request, even in a project that merges locally",
+      "daemon_pushes": "The daemon pushes and opens it, never an agent",
+      "github_only": "GitHub only for now",
+      "run_by_daemon": "Run by the daemon: no agent, no model, no instructions",
+      "leaves_on_remote_approval": "Leaves when a reviewer approves on GitHub",
+      "holds_dependents_until_merged": "The job’s dependents wait for the merge",
+      "plugin_runs_once_parts_complete": "Runs once, when every part of the job is complete",
+      "plugin_holds_dependents": "Holds the job's dependents until it passes"
+    },
+    "fieldType": {
+      "enumOf": "Choice: {values}",
+      "enum": "Choice",
+      "text": "Text",
+      "markdown": "Markdown",
+      "list": "List",
+      "boolean": "Yes or no",
+      "number": "Number",
+      "git_sha": "Git sha",
+      "url": "Link",
+      "file_list": "List of files",
+      "link_list": "List of links"
+    },
+    "context": {
+      "asData": "Previous outputs arrive as data, never as instructions.",
+      "code": {
+        "0": "The task brief from the planner",
+        "1": "On a new round: the reviewer's suggested fixes",
+        "2": "The branch and its worktree; conflicts to solve first after a refresh"
+      },
+      "review": {
+        "0": "The round, the branch, its base and the worktree",
+        "1": "The diff, or the coder's own commits when already merged",
+        "2": "The original mission (the root task)",
+        "3": "The coder's summary"
+      },
+      "merge": {
+        "0": "The reviewed branch and its base",
+        "1": "The review verdict"
+      },
+      "doc": {
+        "0": "The merged change and the coder's summary"
+      }
+    },
+    "workspace": {
+      "code": "Dependencies are shared with the main checkout: never install them in the worktree; run each package's own scripts. Solve refresh conflicts before anything else.",
+      "merge": "The base branch moves by reference only: never check out the base in the shared checkout."
+    },
+    "closing": {
+      "required": "Close with {fields}.",
+      "optional": "Optionally {fields}.",
+      "none": "Nothing is required at closing."
+    },
+    "inspector": {
+      "label": "Selected step",
+      "perPart": "per part",
+      "oncePerJob": "once per job",
+      "builtinBehaviour": "Built-in behaviour",
+      "builtinBehaviourNote": "Part of the step kind. Not editable.",
+      "agent": "Agent",
+      "noProject": "the project's agent",
+      "models": "Model, backend",
+      "modelFromAgent": "from the agent",
+      "fallback": "Fallback",
+      "fallbackNone": "never switches",
+      "instructions": "Instructions for this step",
+      "noInstructionsHint": "No step instructions: the agent works from its own instructions, the generated context and the closing rules.",
+      "fromDaemon": "from the daemon",
+      "generatedContext": "Generated context",
+      "workspaceRules": "Workspace rules",
+      "closingRules": "Closing rules",
+      "handsOver": "Hands over",
+      "handsOverEmpty": "Nothing.",
+      "handsOverNote": "What the next step receives, checked by the daemon at closing.",
+      "required": "required",
+      "optional": "optional",
+      "noProof": "No proof: the step passes once its contract is handed over.",
+      "otherwiseBack": "Otherwise: back to {step}, at most {max} rounds, then the chain's first code task is blocked",
+      "otherwiseForward": "Otherwise: on to {step}",
+      "otherwiseEnd": "Otherwise: no repair round, the verification ends after this review (a doc step can still follow when the pipeline has one)",
+      "otherwiseDeclared": "Otherwise: no repair round, the verification ends after this review (a doc step can still follow when the pipeline has one). The step declares a way on to {step}, which the daemon does not run yet",
+      "otherwiseBlock": "Otherwise: the task is blocked",
+      "unreadableBlocks": "No readable verdict: the review is blocked",
+      "then": "Then",
+      "end": "end",
+      "endOfChain": "end of the chain",
+      "endOfJob": "end of the job",
+      "maxRounds": "max {max} rounds",
+      "declaredOnly": "declared, not run yet",
+      "terminalNote": "Reaching the end of this step releases the tasks that wait on the chain.",
+      "approvalBack": "If changes are requested: back to {step} with their comment, at most {max} rounds, then the chain's first code task is blocked",
+      "approvalForward": "If changes are requested: on to {step} with their comment",
+      "approvalWaits": "If changes are requested: the chain waits and its pilot is told, since the step has no way back to a code or review step",
+      "runs": "Runs",
+      "runByDaemon": "The daemon, with no agent"
+    },
+    "proofKind": {
+      "review_verdict": "Verdict",
+      "merged_sha": "Merged commit",
+      "approved_by_human": "Approved by you"
+    },
+    "proofHelp": {
+      "review_verdict": "The step leaves when a choice field it hands over has the expected value.",
+      "merged_sha": "The step leaves when the sha it hands over is a real commit of the base branch.",
+      "approved_by_human": "Once the step's other proofs pass, its chain waits until a person approves it or requests changes. Nothing expires."
+    },
+    "leave": {
+      "title": "Leave with unsaved changes?",
+      "description": "Changes to your pipelines that are not saved will be lost.",
+      "confirm": "Leave",
+      "cancel": "Stay"
+    },
+    "edit": {
+      "new": "New",
+      "newName": "New pipeline",
+      "untitled": "Untitled pipeline",
+      "name": "Pipeline name",
+      "unsaved": "unsaved changes",
+      "notSavedYet": "not saved yet",
+      "duplicate": "Duplicate",
+      "duplicateToEdit": "Duplicate to edit",
+      "delete": "Delete",
+      "discard": "Discard changes",
+      "save": "Save",
+      "saving": "Saving…",
+      "deleteTitle": "Delete the pipeline “{name}”?",
+      "deleteDescription": "Tasks already running keep the version they started with. New tasks can no longer use it.",
+      "deleteNewDescription": "It was never saved: its steps are lost.",
+      "noRight": "You can look at the pipelines. Changing them needs the right to manage Kanban pipelines: ask an administrator.",
+      "builtinNote": "A built-in pipeline cannot be changed. Duplicate it to make your own version.",
+      "conflict": "This pipeline changed elsewhere since you opened it. Reload it to see the current version; your changes here will be dropped.",
+      "reload": "Reload",
+      "refused": "{count, plural, one {Not saved: # problem, shown on its step.} other {Not saved: # problems, shown on their steps.}}",
+      "issueCount": "{count, plural, one {# problem} other {# problems}}",
+      "insertAfter": "Insert a step after {step}",
+      "insertTitle": "Insert a step",
+      "removeStep": "Remove the step {step}",
+      "role": "Role",
+      "docRole": "A doc step always runs on the librarian.",
+      "modelFromAgentHint": "The model the agent of the role is set to",
+      "fallbackNever": "Never switch to another model when the quota runs out",
+      "instructionsCount": "{count} / {max}",
+      "fieldName": "Field name",
+      "fieldNameTaken": "This step already has a field named {field}.",
+      "fieldType": "Field type",
+      "fieldValues": "Values",
+      "fieldValuesHint": "Values, separated by commas",
+      "fieldRemove": "Remove the field {field}",
+      "fieldAdd": "Add a field",
+      "proofChecks": "What is checked",
+      "proofField": "Field",
+      "proofEquals": "Expected value",
+      "proofOtherwise": "Otherwise",
+      "proofRemove": "Remove",
+      "proofValidate": "Validate",
+      "proofNeedsField": "A proof reads a choice or a git sha field: add one to the contract first.",
+      "failTo": "On changes requested",
+      "failNone": "End the verification",
+      "maxIterations": "Max rounds",
+      "timeoutTo": "Declare a timeout to {step} (not run yet)",
+      "lineNote": "A pass always leads to the next step: a pipeline has no branches.",
+      "proofAdd": "Add a proof: {proof}",
+      "approvalWho": "Who can approve",
+      "approvalWhoText": "The task's owner, or an administrator, from the task on the board. Never an agent: a step cannot approve its own work.",
+      "approvalOtherwise": "If changes are requested",
+      "addJobStep": "Add a step run once per job",
+      "addJobStepHint": "Run once per job, after every part"
+    },
+    "runnerDaemon": "run by the daemon",
+    "kindHelp": {
+      "open_pr": "The job’s last task: the daemon pushes the job’s branch and opens its pull request, after its own checks.",
+      "wait_checks": "Watches the checks of the pull request on GitHub.",
+      "wait_remote_review": "Waits for a reviewer to approve the pull request on GitHub.",
+      "wait_remote_merge": "Waits until the pull request is merged on GitHub. Without it, the job ends once the steps before are met."
+    },
+    "remoteWrites": {
+      "title": "Writes on GitHub",
+      "by": "Allowed by {name} on {date}",
+      "byOperator": "Allowed by the operator on {date}",
+      "pending": "Not allowed yet: saving asks you to confirm.",
+      "banner": "Pushes branches and opens pull requests on GitHub. {who}.",
+      "confirmTitle": "This pipeline pushes and opens pull requests on GitHub",
+      "confirmDescription": "Every job that follows it pushes its branch and opens a pull request on GitHub, with the account of its project. You are recorded as the person who allowed it.",
+      "confirm": "Allow",
+      "pendingPlugin": "Not allowed yet: saving asks you to confirm.",
+      "confirmTitlePlugin": "This pipeline writes on a remote system",
+      "confirmDescriptionPlugin": "A plugin step of this pipeline writes on a remote system for every job that follows it. You are recorded as the person who allowed it."
+    },
+    "githubOtherwise": {
+      "open_pr": "Otherwise: the pull request task is blocked with the check that failed, and nothing is pushed",
+      "ask": "Otherwise: a person asks for a repair from the board",
+      "repair": "Otherwise: the daemon asks for a repair on its own, at most {max} per job; past that, the job is yours to take over",
+      "wait_remote_merge": "Closed without a merge: nothing lands, and the pilot decides what comes next"
+    },
+    "publication": {
+      "toggle": "Approved by you before pushing",
+      "hint": "The pull request task waits on the board until you approve it: nothing of the job is pushed or opened before.",
+      "leaves": "approved by you before anything is pushed",
+      "otherwise": "If changes are requested: the pull request task is blocked with your comment, and nothing is pushed"
+    },
+    "onFail": {
+      "label": "On failure",
+      "ask": "Ask a person",
+      "repair": "Repair automatically"
+    },
+    "plugin": {
+      "fromPlugins": "From plugins",
+      "providedBy": "Provided by the plugin {plugin}",
+      "runner": "Run by the daemon: {label}",
+      "runBy": "{label}, from the plugin {plugin}",
+      "version": "version {version}",
+      "missingShort": "No plugin provides this step now",
+      "missing": "The plugin {plugin} does not provide this step now: it is disabled, removed or changed. A job that reaches it waits, and its pilot and owner are told; it never runs a built-in step instead. Saving needs the plugin back.",
+      "settings": "Settings",
+      "noSettings": "This step has no settings.",
+      "choose": "Choose…",
+      "none": "None",
+      "onePerLine": "One per line",
+      "handsOverNote": "What the plugin hands over is set by its step kind: the next plugin steps of the job read it.",
+      "proof": "{proof} holds on {field}",
+      "passes": "The plugin reports a pass, and what it hands over meets its fields",
+      "otherwise": "Otherwise the step fails: the job's dependents wait, and its pilot and owner are told. Running a part again runs the plugin steps again."
+    }
+  }
+}

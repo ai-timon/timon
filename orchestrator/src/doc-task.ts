@@ -21,12 +21,16 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { dbApi, isCodeOnlyPipeline, type TaskRow } from './db.js';
+import { dbApi, type TaskRow } from './db.js';
+import { isCodeOnlyPipeline } from './pipeline-modes.js';
+import { isDaemonChainStep, type ChainDefinition } from './pipeline-chain.js';
+import { documentsStep } from './pipeline-evaluator.js';
 import { listAgents, loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { agentDir } from './paths.js';
 import { apiBaseUrl } from './api-url.js';
 import { pendingLanding } from './chain-landing.js';
+import { awaitsApproval } from './chain-approval.js';
 
 /** The name the librarian used to be REQUIRED to carry. Kept as a last
  *  resort for installs whose librarian predates roles. */
@@ -40,8 +44,11 @@ const LEGACY_LIBRARIAN = 'TIMON.librarian';
  * It was hard-coded to `TIMON.librarian`. An install whose librarian was
  * called anything else simply got no doc task, with a warning naming an agent
  * the user had never heard of.
+ *
+ * Exported for the project roles preview: a screen that says who documents a
+ * project's tasks must give the agent this function would pick.
  */
-function librarianFor(slug: string | null): string | null {
+export function librarianFor(slug: string | null): string | null {
   const librarians = listAgents().filter((a) => a.role === 'librarian');
   const onProject = slug
     ? librarians.find((a) => a.project?.toLowerCase() === slug.toLowerCase())
@@ -118,11 +125,26 @@ function buildDocDescription(task: TaskRow, projectSlug: string | null): string 
 }
 
 /**
+ * Does the task's chain document it? A step the daemon created for a code
+ * chain asks the evaluator: its definition must have a doc step. Any other
+ * task (a `chore`, a follow-up created by hand, a job's grouped or landing
+ * merge, a root since deleted) and every step of a chain with no frozen copy
+ * (started before copies existed) keep the rule they always had on their own
+ * `pipeline`: those rows name their mode themselves.
+ */
+function chainDocuments(task: TaskRow, chain: ChainDefinition): boolean {
+  if (chain.source !== 'frozen' || chain.rootId === null || !isDaemonChainStep(task, chain.rootId, !chain.definition.builtin, (id) => dbApi.getTask(id))) {
+    return !isCodeOnlyPipeline(task.pipeline);
+  }
+  return documentsStep(chain.definition, task.type);
+}
+
+/**
  * Creates the `doc` task of a freshly closed terminal task. Called by
  * `task-chain.ts` AFTER the verification-loop, so that terminality is
  * evaluated on a Kanban where the follow-up review/merge already exists.
  */
-export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
+export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition): Promise<void> {
   // The `doc` task never generates a doc (no recursion).
   if (task.type === 'doc') return;
 
@@ -148,7 +170,11 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
 
   // "Code only" pipelines: day mode explicitly chosen by the user to
   // go fast, the doc does not have to slot in.
-  if (isCodeOnlyPipeline(task.pipeline)) return;
+  if (!chainDocuments(task, chain ?? dbApi.chainDefinitionOf(task))) return;
+
+  // A step waiting for a person's approval has not ended its chain: the doc
+  // comes once the decision lets the chain end.
+  if (awaitsApproval(task)) return;
 
   // Only create a doc if the task is terminal: no non-doc task depends on it.
   // Covers every pipeline: code→review→merge, code→review (without git), code only, chore, research.

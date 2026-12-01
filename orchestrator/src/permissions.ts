@@ -30,6 +30,11 @@
 import { randomUUID } from 'node:crypto';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi } from './db.js';
+import { getKanbanPipelineForAccount } from './kanban-pipelines.js';
+import { combineGithubSteps, freezeSteps, githubPolicyText, parseFrozenSteps, type JobGithubSteps } from './job-landing-policy.js';
+import type { PipelineDefinition } from './pipeline-definition.js';
+import { missionOverrideAuthority, pipelineLlmRefusal } from './users/privileged-overrides.js';
+import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
 import { getTurnState, respawnWithResume, sendToAgent, isAutonomousMission } from './agent.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage } from './daemon-message.js';
@@ -40,13 +45,20 @@ import {
   validateSeriesPlanAnswer,
   seriesPlanCommands,
   planGroupNames,
+  planPipelineIds,
+  planPartPipelineIds,
+  partPipeline,
+  pipelineRoleBindings,
+  usableFormPipelines,
   PIPELINE_BY_MODE,
+  type PlanPipelineLookup,
+  type PlanPipelineRole,
   type SeriesPlanAnswer,
   type SeriesPlanRoleConfig,
   type SeriesPlanVolet,
 } from './series-plan.js';
 import { seriesPlanDefaults } from './series-plan-defaults.js';
-import { planLanding, planLandingForm } from './plan-landing.js';
+import { planLanding, planLandingForm, type PlanLanding } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
 import { approvalMotif, findApproval, motifLabel, rememberApproval, rememberableScopes, shellCommandOfTool } from './approval-rules.js';
 import { loadConfig } from './agent-config.js';
@@ -727,11 +739,38 @@ function withSeriesPlanDefaults(input: RequestInput): unknown {
   if (!isRecord(form) || form.kind !== 'series_plan') return input.input;
   try {
     const defaults = seriesPlanDefaults(input.mission_id, input.agent);
-    return { ...(input.input as Record<string, unknown>), form: { ...form, defaults, ...formLanding(input, form) } };
+    return {
+      ...(input.input as Record<string, unknown>),
+      form: { ...formWithUsablePipelines(input.mission_id, form), defaults, ...formLanding(input, form) },
+    };
   } catch (err) {
     console.error(`[permissions] series plan defaults unavailable: ${(err as Error).message}`);
     return input.input;
   }
+}
+
+/**
+ * The form as the card opens it: the pipelines the agent proposed, kept only
+ * when the account the card is for sees them and may use them (the same judge
+ * as the answer's, `planPipelineRefusal`). One it may not is dropped without a
+ * word, and the card opens on `full`: it must not tell which pipelines exist.
+ */
+function formWithUsablePipelines(missionId: string, form: Record<string, unknown>): Record<string, unknown> {
+  const { pipeline, group_pipelines: groupPipelines, ...rest } = form;
+  if (pipeline === undefined && groupPipelines === undefined) return form;
+  const usable = (id: string) => {
+    if (isBuiltinPipelineId(id)) return true;
+    try {
+      return planPipelineRefusal(missionId, id) === null;
+    } catch {
+      return false;
+    }
+  };
+  const kept = usableFormPipelines(
+    { pipeline: pipeline as string | undefined, group_pipelines: groupPipelines as Record<string, string> | undefined },
+    usable,
+  );
+  return { ...rest, ...kept };
 }
 
 /**
@@ -1315,6 +1354,72 @@ export function startPermissionExpiry(): () => void {
  *   rendered. `'unknown'` is reserved for clients that don't pass it.
  */
 /**
+ * Why the account a series plan was answered for may not run the Kanban
+ * pipeline `id`, or null: unknown or not visible to the mission's owner (read
+ * like a request of theirs would be; no owning account reads unscoped), or
+ * its steps select a backend that account may not (`pipelineLlmRefusal`, the
+ * grid of a task's own overrides).
+ */
+function planPipelineRefusal(missionId: string, id: string): string | null {
+  const pipeline = getKanbanPipelineForAccount(id, dbApi.getMission(missionId)?.owner_user_id ?? null);
+  if (!pipeline) return 'is unknown or not visible to this account';
+  const refusal = pipelineLlmRefusal(pipeline.definition.steps, missionOverrideAuthority(missionId));
+  return refusal ? `selects a model this account may not use (${refusal})` : null;
+}
+
+/**
+ * The steps of a pipeline as the account a series plan was answered for sees
+ * it: a built-in's definition, else that account's pipeline, else null. The
+ * plan reads its roles from them, so a role the chosen pipeline never runs is
+ * refused rather than set for nothing.
+ */
+function planPipelineLookup(missionId: string): PlanPipelineLookup {
+  const owner = dbApi.getMission(missionId)?.owner_user_id ?? null;
+  return (id) => {
+    if (isBuiltinPipelineId(id)) return builtinDefinitionFor(id);
+    try {
+      return getKanbanPipelineForAccount(id, owner)?.definition ?? null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** The pipelines a plan named, with the project roles their steps run on and
+ *  the models each step sets, handed back to the pilot. Absent when the plan
+ *  named none, so an answer that does not use the field reads as before. */
+type PlanPipelinesSummary = {
+  series: { id: string; roles: PlanPipelineRole[] } | null;
+  groups: Record<string, { id: string; roles: PlanPipelineRole[] }>;
+};
+
+function planPipelinesSummary(
+  plan: SeriesPlanAnswer, volets: readonly SeriesPlanVolet[], lookup: PlanPipelineLookup,
+): PlanPipelinesSummary | null {
+  if (planPipelineIds(plan, volets).length === 0) return null;
+  const describe = (id: string) => ({ id, roles: pipelineRoleBindings(lookup(id)?.steps ?? []) });
+  const series = partPipeline(plan, undefined);
+  const groups: PlanPipelinesSummary['groups'] = {};
+  for (const name of planGroupNames(volets)) {
+    const id = plan.groups?.[name]?.pipeline;
+    if (id !== undefined) groups[name] = describe(id);
+  }
+  return { series: series ? describe(series) : null, groups };
+}
+
+/**
+ * The GitHub steps the planner froze for the job a plan lands on, if any: the
+ * record of its branch (`job-landing-policy.ts`). Only the job under way or a
+ * branch the answer named can have one; a name not chosen yet has none.
+ */
+function frozenPolicyOf(landing: PlanLanding | null): { branch: string; steps: JobGithubSteps } | null {
+  if (!landing || landing.branch.includes('<')) return null;
+  const record = dbApi.getJobPullRequestPlan(landing.project, landing.repo, landing.branch);
+  const steps = record ? parseFrozenSteps(record.github_steps) : null;
+  return steps ? { branch: landing.branch, steps } : null;
+}
+
+/**
  * Completes a `series_plan` form's decision before it goes to the agent:
  * validates the answer, then ADDS the exact `timon` commands that materialize
  * the plan.
@@ -1333,7 +1438,8 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
   const volets = (Array.isArray(form.volets) ? form.volets : []) as SeriesPlanVolet[];
   // A group the form never showed is a setting the user never saw: refused
   // like an unknown mode, not dropped.
-  const defect = validateSeriesPlanAnswer(updated.plan, planGroupNames(volets));
+  const lookup = planPipelineLookup(p.mission_id);
+  const defect = validateSeriesPlanAnswer(updated.plan, planGroupNames(volets), lookup);
   if (defect) {
     console.log(`[permissions] invalid series plan (mission ${p.mission_id.slice(0, 8)}) — ${defect}`);
     return {
@@ -1345,6 +1451,23 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
     };
   }
   const plan = updated.plan as SeriesPlanAnswer;
+  // A pipeline of the person's own: its shape passed above, whether they may
+  // use it is judged here, with the account the card was answered for. The
+  // task creation judges it again against the pilot's token.
+  // Every pipeline it names, the series one and each group's.
+  const pipelineRefusal = planPipelineIds(plan, volets)
+    .filter((id) => !isBuiltinPipelineId(id))
+    .map((id) => planPipelineRefusal(p.mission_id, id))
+    .find((refusal) => refusal !== null) ?? null;
+  if (pipelineRefusal) {
+    console.log(`[permissions] series plan pipeline refused (mission ${p.mission_id.slice(0, 8)}) — ${pipelineRefusal}`);
+    return {
+      behavior: 'deny',
+      message:
+        `The Kanban pipeline chosen in the planner ${pipelineRefusal}. Nothing was applied: `
+        + 'call `kanban_plan` again, with a pipeline from `kanban_pipeline_list` or none.',
+    };
+  }
   // A project that lands through pull requests: every task on the job's
   // integration branch, and a last task that opens the pull request (or none,
   // `finish: 'keep'`). A project that merges locally gets the same branch only
@@ -1356,11 +1479,85 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
   const proposed = plan.branch ?? (typeof form.branch === 'string' ? form.branch : null);
   // A sequential job lands the same way: its pilot asks for the branch, codes
   // on it, and ends on the same last task.
-  const landing = planLanding(p.agent, chantier, {
+  // A pipeline that opens a pull request (`open_pr`) lands the job through
+  // one, even in a project that merges locally; one that cannot (no project,
+  // no forge setting) is refused now rather than at the end of the job.
+  // The job's GitHub steps are decided once, for the whole job, from every
+  // pipeline its parts follow: they must agree, whatever order the groups run.
+  const owner = dbApi.getMission(p.mission_id)?.owner_user_id ?? null;
+  const partDefinitions = planPartPipelineIds(plan, volets)
+    .map((id): PipelineDefinition | null => {
+      try { return getKanbanPipelineForAccount(id, owner)?.definition ?? null; } catch { return null; }
+    })
+    .filter((def): def is PipelineDefinition => def !== null);
+  const github = combineGithubSteps(partDefinitions);
+  if (!github.ok) {
+    console.log(`[permissions] series plan GitHub steps refused (mission ${p.mission_id.slice(0, 8)}) — ${github.conflict}`);
+    return {
+      behavior: 'deny',
+      message:
+        `The Kanban pipelines chosen in the planner land the same job differently: ${github.conflict}. A job has one `
+        + 'pull request, so one set of GitHub steps. Nothing was applied: call `kanban_plan` again with pipelines whose '
+        + 'GitHub steps are the same (or that have none, except one), or plan the groups as separate jobs.',
+    };
+  }
+  const landingFor = (pullRequest: boolean) => planLanding(p.agent, chantier, {
     branch: proposed, finish: plan.finish, seriesId: p.mission_id, sequential: !PIPELINE_BY_MODE[plan.mode],
+    ...(pullRequest ? { pullRequest } : {}),
   });
+  let jobSteps = github.steps;
+  let landing = landingFor(jobSteps !== null);
+  // A job already planned keeps the GitHub steps it was planned with: what
+  // its dependents, its repairs and its pull request already follow. Read
+  // before anything is generated or recorded: a plan that goes on with that
+  // job (its branch named again, or the job under way of a project that
+  // merges locally, which names none) carries them forward when its own
+  // pipelines have none, and is refused when they differ. A project that
+  // merges locally gives a plan without GitHub steps no branch unless the
+  // answer named one: the job under way is the only one it can still be
+  // going on with.
+  const underWay = landing === null && jobSteps === null ? landingFor(true) : null;
+  const frozen = frozenPolicyOf(landing ?? (underWay?.continues ? underWay : null));
+  if (frozen) {
+    if (jobSteps && githubPolicyText(frozen.steps) !== githubPolicyText(jobSteps)) {
+      const was = githubPolicyText(frozen.steps);
+      console.log(`[permissions] series plan GitHub steps refused (mission ${p.mission_id.slice(0, 8)}) — ${frozen.branch} keeps ${was}`);
+      return {
+        behavior: 'deny',
+        message:
+          `The job on ${frozen.branch} was planned to end with ${was}, and the pipeline chosen now ends it with `
+          + `${githubPolicyText(jobSteps)}. Nothing was applied: call \`kanban_plan\` again with a pipeline whose GitHub `
+          + 'steps are the same (or none), or plan the work as a new job on another branch.',
+      };
+    }
+    if (!jobSteps) {
+      jobSteps = frozen.steps;
+      landing = landingFor(true);
+    }
+  }
+  const pullRequest = jobSteps !== null;
+  if (pullRequest && !landing) {
+    console.log(`[permissions] series plan pull request refused (mission ${p.mission_id.slice(0, 8)}) — no project`);
+    return {
+      behavior: 'deny',
+      message:
+        'The Kanban pipeline chosen in the planner opens a pull request, but this job belongs to no project, so no '
+        + 'forge setting applies. Nothing was applied: run the job from a project whose integration setting names its '
+        + 'GitHub account and push URL, or call `kanban_plan` again with another pipeline.',
+    };
+  }
   // Another branch than the job under way is a new job of the series: judged
   // like any other name, never refused for its difference.
+  if (landing?.forgeRefusal) {
+    console.log(`[permissions] series plan pull request refused (mission ${p.mission_id.slice(0, 8)}) — ${landing.forgeRefusal}`);
+    return {
+      behavior: 'deny',
+      message:
+        `The Kanban pipeline chosen in the planner opens a pull request, which this project cannot do yet: `
+        + `${landing.forgeRefusal}. Nothing was applied: ask the user to fill that setting, then call \`kanban_plan\` `
+        + 'again, or call it again with another pipeline.',
+    };
+  }
   const branchDefect = landing?.refusal ?? null;
   if (branchDefect) {
     console.log(`[permissions] series plan branch refused (mission ${p.mission_id.slice(0, 8)}) — ${branchDefect}`);
@@ -1371,16 +1568,21 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
         + `call \`kanban_plan\` again, with another \`branch\` or none.`,
     };
   }
-  const commands = seriesPlanCommands(plan, volets, landing);
+  const commands = seriesPlanCommands(plan, volets, landing, lookup);
+  const pipelines = planPipelinesSummary(plan, volets, lookup);
+  const withPipelines = pipelines ? { pipelines } : {};
   // Read again by the pull request's `Fixes`/`Refs` (`issue-closing.ts`).
-  if (landing && landing.projectMode === 'pr' && typeof plan.resolves_issues === 'boolean') {
+  if (landing && (landing.projectMode === 'pr' || landing.forced) && typeof plan.resolves_issues === 'boolean') {
     try { dbApi.setSeriesResolvesIssues(p.mission_id, plan.resolves_issues); } catch (err) {
       console.error(`[permissions] series plan issue closing not recorded: ${(err as Error).message}`);
     }
   }
   // What the dispatcher and `timon pr branch` read to cut or find the branch.
   // A branch named with its kind, a project that merges locally, or a job kept
-  // on its branch; the earlier bare name keeps the earlier path.
+  // on its branch; the earlier bare name keeps the earlier path. A job a
+  // pipeline lands through a pull request in a project that merges locally
+  // is recorded too (as a project that merges locally always is): it is what
+  // tells the dispatcher and the pull request opening it lands as `pr`.
   if (landing && (landing.explicit || landing.projectMode === 'local' || landing.finish === 'keep')) {
     try {
       dbApi.setSeriesPlanLanding(p.mission_id, {
@@ -1392,20 +1594,33 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
       console.error(`[permissions] series plan branch not recorded: ${(err as Error).message}`);
     }
   }
+  // The job's own record, keyed by its branch: a later plan of the series on
+  // another branch never takes its pull request or its GitHub steps away. A
+  // branch not named yet (`feat/<topic>`) has nothing to key it by.
+  if (landing && jobSteps && !landing.branch.includes('<')) {
+    try {
+      dbApi.setJobPullRequestPlan({
+        project: landing.project, branch: landing.branch, repo: landing.repo, series_id: p.mission_id,
+        base_ref: landing.baseRef, forced: landing.forced ? 1 : 0, github_steps: freezeSteps(jobSteps),
+      });
+    } catch (err) {
+      console.error(`[permissions] job pull request plan not recorded: ${(err as Error).message}`);
+    }
+  }
   return {
     behavior: 'allow',
     updatedInput: landing
       ? {
-        ...updated, plan, commands,
+        ...updated, plan, commands, ...withPipelines,
         integration: {
-          mode: landing.projectMode === 'local' ? 'branch' : 'pr',
+          mode: landing.projectMode === 'local' && !landing.forced ? 'branch' : 'pr',
           branch: landing.branch, base_ref: landing.baseRef, note: landing.note,
           ...(landing.explicit || landing.finish === 'keep' || landing.projectMode === 'local'
             ? { kind: landing.kind, finish: landing.finish, target: landing.target }
             : {}),
         },
       }
-      : { ...updated, plan, commands },
+      : { ...updated, plan, commands, ...withPipelines },
   };
 }
 
@@ -1560,13 +1775,22 @@ export function buildContinuation(p: Omit<Pending, 'resolve'>, final: Permission
         ...Object.entries(updated.plan.roles ?? {}).map(([role, cfg]) => describe(role, cfg, 'inherits from the project role')),
         // Per-group settings (TODO #433): the series role is their default.
         ...Object.entries(updated.plan.groups ?? {}).flatMap(([group, cfgs]) =>
-          Object.entries(cfgs).map(([role, cfg]) => describe(`group \`${group}\`, ${role}`, cfg, 'inherits from the series role'))),
+          Object.entries(cfgs).flatMap(([role, cfg]) => (role === 'pipeline' || typeof cfg !== 'object'
+            ? []
+            : [describe(`group \`${group}\`, ${role}`, cfg, 'inherits from the series role')]))),
       ].join('\n');
+      // The pipelines named in the card: which one each part runs through.
+      const pipelineLines = [
+        ...(updated.plan.pipeline ? [`Kanban pipeline: \`${updated.plan.pipeline}\``] : []),
+        ...Object.entries(updated.plan.groups ?? {}).flatMap(([group, cfgs]) =>
+          (cfgs.pipeline ? [`Kanban pipeline of group \`${group}\`: \`${cfgs.pipeline}\``] : [])),
+      ].map((line) => `${line}\n`).join('');
       const cmds = (updated.commands ?? []).map((c) => `  ${c}`).join('\n');
       const note = updated.note?.trim();
       return (
         `[series plan] The user chose mode \`${updated.plan.mode}\`.\n`
         + `${roles || '- (no explicit setting: everything inherits)'}\n`
+        + pipelineLines
         + (note ? `Note: ${note}\n` : '')
         + (updated.integration?.note
           ? `${updated.integration.mode === 'branch' ? 'Branch' : 'Pull request'}: ${updated.integration.note}\n`

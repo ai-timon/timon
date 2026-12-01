@@ -20,6 +20,7 @@ import { startDispatcher } from '../../dispatcher.js';
 import { startTaskChain } from '../../task-chain.js';
 import { startWake } from '../../wake.js';
 import { startIntegrationPoller } from '../../integration-poller.js';
+import { startPluginJobSteps } from '../../plugin-job-steps.js';
 import { watchIssueOutcomes } from '../../issue-outcome.js';
 import { watchLocalLandings } from '../../local-landing.js';
 import { settingInt } from '../../settings.js';
@@ -34,6 +35,8 @@ import { registerLandingRoutes } from './landing-routes.js';
 import { registerForgeProposalRoutes } from './forge-proposal-routes.js';
 import { registerForgeBranchRoutes } from './forge-branch-routes.js';
 import { registerForgeAvatarRoutes } from './forge-avatar-routes.js';
+import { registerKanbanPipelineRoutes } from './kanban-pipeline-routes.js';
+import { registerApprovalRoutes } from './approval-routes.js';
 import { recoverInterruptedPublications } from '../../forge-proposals.js';
 import { sweepConflictScratch } from '../../forge-conflicts.js';
 import { dbApi } from '../../db.js';
@@ -70,6 +73,8 @@ export function apply(ctx: Context): void {
   registerForgeProposalRoutes(ctx.http.router());
   registerForgeBranchRoutes(ctx.http.router());
   registerForgeAvatarRoutes(ctx.http.router());
+  registerKanbanPipelineRoutes(ctx.http.router());
+  registerApprovalRoutes(ctx.http.router());
 
   // `kanban` service: ordering token for the modules that create tasks
   // (`routines`) or extend the pipeline (`kanban-code`). It will carry the
@@ -90,6 +95,9 @@ export function apply(ctx: Context): void {
   // Learns when the pull request of a job is merged or closed; reaches the
   // network only while one is open.
   ctx.effect(() => startIntegrationPoller());
+  // Runs the plugin steps of a job once its parts are complete
+  // (`plugin-job-steps.ts`); holds its dependents until they pass.
+  ctx.effect(() => startPluginJobSteps());
   // A job of a project that merges locally lands when its `--landing local`
   // task is DONE, not through the forge.
   ctx.effect(() => watchLocalLandings());

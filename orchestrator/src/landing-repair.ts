@@ -32,6 +32,7 @@ import {
 import { readConflict, type IntegrationView } from './integration-preview.js';
 import { codeAwaitsMerge } from './merge-gate.js';
 import { notifyUser } from './notify.js';
+import { DEFAULT_PIPELINE } from './pipeline-modes.js';
 import { pullRequestSetting, pushIntegrationUpdate, type PrOpenDeps } from './pr-open.js';
 import { readRoles } from './projects.js';
 import { refreshMergeMessage } from './worktree.js';
@@ -387,7 +388,9 @@ export async function requestRepair(
       description: repairBrief(row, number, data),
       priority: Math.max(lastCode?.priority ?? 3, 4),
       type: 'code',
-      pipeline: 'full',
+      // The default definition (code, review, merge): a repair goes through
+      // the whole chain, whatever pipeline the job's parts used.
+      pipeline: DEFAULT_PIPELINE,
       project,
       baseBranch: row.branch,
       integrationMode: 'pr',
@@ -427,7 +430,7 @@ function chainState(task: TaskRow, now: number): ChainState {
   const chain = dbApi.listVerificationChain(task.id);
   if (chain.some((t) => t.status === 'BLOCKED')) return 'blocked';
   if (task.status !== 'DONE') return 'running';
-  if (!codeAwaitsMerge(task, (root) => dbApi.listVerificationChain(root))) return 'integrated';
+  if (!codeAwaitsMerge(task, (root) => dbApi.listVerificationChain(root), (dep) => dbApi.gateDefinitionOf(dep))) return 'integrated';
   if (chain.some((t) => t.type === 'review')) return 'running';
   return now - task.updated_at > CHAIN_SETTLE_MS ? 'nothing' : 'running';
 }

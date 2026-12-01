@@ -74,6 +74,7 @@ import { CRASH_LOOP_HARD_CEILING, MAX_SYSTEM_REQUEUES, dbApi, type TaskRow, type
 import { diedOfSystemCause } from './crash-loop.js';
 import { isRequeueableInterruption, requeueBackoffMs, toInterruptionReason } from './interruption.js';
 import { presentInboxDigest, isUrgentReturn, returnPayloadOf, type ReturnPayload } from './wake-digest.js';
+import type { PipelineDefinition } from './pipeline-definition.js';
 import { planTodoClosure } from './todo-closure.js';
 import { originOfDigest, type UserEventOrigin } from './user-origin.js';
 import { completeRequestReplies, latestRequestMission, reconcileRequestReplies, requestDeliveryBatch } from './agent-request-replies.js';
@@ -107,6 +108,7 @@ import { settingNum } from './settings.js';
 import { admitAgentMessage, clearAgentPairs, isHumanInput, resetAgentPairs } from './agent-pair-breaker.js';
 import { isMirrorTask } from './task-mirror.js';
 import { integrationOfTask } from './chain-landing.js';
+import { approvalUnsettled, awaitsApproval } from './chain-approval.js';
 import { integrationTargetLabel, usesIntegrationBranch } from './git-integration.js';
 
 /** Aggregation window before a wake — absorbs bursts of task completions.
@@ -833,6 +835,22 @@ async function deliverViaFallbackIfExhausted(
 }
 
 /**
+ * The definition a returned review's code chain follows, so the urgency of a
+ * passing review agrees with the verification loop (which reads the chain
+ * root's frozen copy, not the review's own `pipeline`). Only a review the
+ * daemon created for a chain (`verification_root_id`): any other return keeps
+ * its payload's `pipeline`, as before, and so does a chain with no frozen copy
+ * (started before copies existed), so a historical chain classifies as it did.
+ */
+export function reviewChainDefinition(ret: ReturnPayload): PipelineDefinition | undefined {
+  if (ret.task_type !== 'review' || !ret.task_id) return undefined;
+  const task = dbApi.getTask(ret.task_id);
+  if (!task?.verification_root_id) return undefined;
+  const chain = dbApi.chainDefinitionOf(task);
+  return chain.source === 'frozen' ? chain.definition : undefined;
+}
+
+/**
  * A wake = one orchestrator turn. Split pending messages into those that
  * justify a turn RIGHT NOW and those that can ride along with the next one.
  *
@@ -857,7 +875,7 @@ function splitByUrgency(messages: AgentMessageRow[]): {
     const ret = returnPayloadOf(m);
     if (!ret) { urgent.push(m); continue; }
     const followUp = ret.task_id ? dbApi.hasFollowUpTask(ret.task_id) : false;
-    if (!isUrgentReturn(ret, followUp)) { held.push(m); continue; }
+    if (!isUrgentReturn(ret, followUp, reviewChainDefinition(ret))) { held.push(m); continue; }
     // Task of a BATCH still in progress: the wake-loop will send a
     // consolidated recap anyway when the whole group is finished (evaluateGroupComplete).
     // Waking on top of that for every slice is N turns for a batch of N — the
@@ -1486,6 +1504,9 @@ export function handleTaskDone(taskId: string): void {
       // Its code, for the screen to read the reason in the reader's language.
       blocked_reason_code: decodeDaemonMessage(task.blocked_reason_code),
       group_id: task.group_id,
+      // Its chain waits for a person: the pilot reads it, and must not try
+      // to approve (an agent never can).
+      ...(awaitsApproval(task) ? { awaiting_approval: true } : {}),
       ...todoReturnFields(task),
     }),
   });
@@ -1623,8 +1644,11 @@ function handleGroupMaybeComplete(missionId: string): void {
  * mission's `mission_complete`: up to 10 min after the batch's real end
  * (`TIMON_REAP_IDLE_MS`). The `mission_complete` path remains as a safety net;
  * `isGroupNotified` makes it harmless (no-op once the recap has gone out).
+ *
+ * `opts.chainRan`: the caller is the chain run of `taskId`, which has just
+ * carried out whatever a person decided on it.
  */
-export function evaluateGroupCompleteForTask(taskId: string): void {
+export function evaluateGroupCompleteForTask(taskId: string, opts: { chainRan?: boolean } = {}): void {
   const task = dbApi.getTask(taskId);
   if (!task?.group_id) return;
   const gid = task.group_id;
@@ -1634,9 +1658,14 @@ export function evaluateGroupCompleteForTask(taskId: string): void {
   // and the synchronous check below + markGroupNotified avoids a double-notify
   // on near-simultaneous completions in the same tick).
   if (dbApi.isGroupNotified(gid)) return;
+  const tasks = dbApi.listTasksByGroup(gid);
+  // A step waiting for a person, or whose decision has not been carried out
+  // yet, still has work ahead of it: whichever path got here (this chain, a
+  // sibling's, the reap of a mission), the recap waits for that chain, which
+  // evaluates the group again once it has run.
+  if (tasks.some((t) => approvalUnsettled(t, opts.chainRan === true && t.id === taskId))) return;
   dbApi.markGroupNotified(gid);
 
-  const tasks = dbApi.listTasksByGroup(gid);
   const done = tasks.filter((t) => t.status === 'DONE');
   const blocked = tasks.filter((t) => t.status === 'BLOCKED');
   const { agent, toMission, standIn } = recipientForTask(task);
@@ -1805,6 +1834,46 @@ export function notifyIntegrationOutcome(
     console.error(`[wake] ${outcome} card of ${row.branch} not created: ${(err as Error).message}`);
   }
   return true;
+}
+
+/**
+ * Tells the pilot and the owner of a job that its pull request is theirs to
+ * take over (`job-github-steps.ts`: its pipeline used every automatic repair).
+ * The same two channels as `notifyIntegrationOutcome`, without its claim: the
+ * caller claims the notice itself, once per job. `lines` says why.
+ */
+export function notifyJobTakeover(
+  row: IntegrationRow, lines: readonly string[], wake: (agent: string) => void = scheduleWake,
+): void {
+  const pr = row.pr_url ?? (row.pr_number ? `#${row.pr_number}` : row.branch);
+  const title = `Pull request to take over: ${row.branch}`;
+  const tasks = tasksOfIntegration(row);
+  const anchor = tasks.find((t) => t.mission_id && t.series_id) ?? tasks.find((t) => t.mission_id) ?? tasks[0];
+  const owner = tasks.find((t) => t.owner_user_id)?.owner_user_id ?? null;
+  try {
+    const agent = integrationPilot(tasks, anchor, row.series_id);
+    if (agent) {
+      enqueueRecap(agent, anchor?.mission_id ?? null, title, [`Pull request to take over: ${pr}`, ...lines].join('\n'), anchor?.id ?? null, owner);
+      wake(agent);
+    }
+  } catch (err) {
+    console.error(`[wake] takeover recap of ${row.branch} not sent: ${(err as Error).message}`);
+  }
+  try {
+    createNotification({
+      type: 'alert',
+      urgent: false,
+      title,
+      body: `The pipeline of ${row.branch} used every automatic repair of its pull request ${pr}: take the job over by hand.`,
+      message: daemonMessage('integration_takeover', { branch: row.branch, pr }),
+      taskId: anchor?.id ?? null,
+      missionId: anchor?.mission_id ?? null,
+      anchor: `integration:${row.id}:takeover`,
+      ownerUserId: owner,
+    });
+  } catch (err) {
+    console.error(`[wake] takeover card of ${row.branch} not created: ${(err as Error).message}`);
+  }
 }
 
 function handleMissionComplete(missionId: string, status: 'completed' | 'failed' | 'terminated'): void {

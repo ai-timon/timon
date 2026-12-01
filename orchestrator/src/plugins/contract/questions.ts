@@ -7,8 +7,10 @@ export type SeriesPlanMode =
   | 'kanban-full'
   | 'kanban-code-self'
   | 'kanban-code-group';
-export type SeriesPlanRole = 'orchestrator' | 'mission' | 'code' | 'review' | 'merge' | 'doc';
-export type SeriesPlanGroupRole = 'code' | 'review' | 'merge' | 'doc';
+/** `research` and `chore`: only for a step of a pipeline of the person's own
+ *  that runs on that project role. */
+export type SeriesPlanRole = 'orchestrator' | 'mission' | 'code' | 'review' | 'merge' | 'doc' | 'research' | 'chore';
+export type SeriesPlanGroupRole = 'code' | 'review' | 'merge' | 'doc' | 'research' | 'chore';
 
 // Moved from `series-plan.ts`, which re-exports it (TODO #512, volet 3).
 /** What the UI sends back once the form is submitted. */
@@ -38,6 +40,11 @@ export type SeriesPlanAnswer = {
    *  ideas' issues entirely, so its pull request closes them (`Fixes`) even
    *  when an idea is carried by several jobs. Absent = not said. */
   resolves_issues?: boolean;
+  /** The id of a Kanban pipeline a person wrote, for the parts of a
+   *  `kanban-full` job: the code task commands name it instead of `full`, and
+   *  the daemon chains each part through its steps. Absent: the mode's
+   *  built-in pipeline, as before the field existed. */
+  pipeline?: string;
 };
 
 /** The branch a planned job works on (`SeriesPlanAnswer.branch`). */
@@ -46,8 +53,11 @@ export type SeriesPlanBranch = { kind: 'new' | 'existing'; name: string };
 export type SeriesPlanFinish = 'merge' | 'keep';
 
 /** Settings of a group of volets: per role, the same fields as a global row.
- *  Absent = the role's global setting (then the project role) applies. */
-export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>>;
+ *  Absent = the role's global setting (then the project role) applies.
+ *  `pipeline`: the Kanban pipeline the group's parts run through instead of
+ *  the series one (`kanban-full` or `kanban-code-self` only, never
+ *  `code-group`); its roles are the ones the group may set. */
+export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>> & { pipeline?: string };
 
 /** Setting of one row. Every field is optional: absent = inherit
  *  (project role for the model, Timon's global fallback for the fallback).

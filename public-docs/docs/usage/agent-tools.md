@@ -50,7 +50,8 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Follow a mission and write to it: `mission_send` never stops the running turn, `mission_steer` redirects it now ([Writing while the agent works](missions.md#writing-while-the-agent-works)) | `mission_wait`, `mission_status`, `mission_send`, `mission_steer`, `mission_kill`, `stop_scope`, `mission_summarize`, `mission_fork`, `mission_permission_mode_get`, `mission_permission_mode_set` |
 | Read the browser recording a **Learn** mission was started for ([Teach an agent by recording a browser flow](browser-recording.md)) | `browser_recording_get` |
 | Read the annotations you sent from the built-in browser, and mark each one resolved or dismissed ([Point at a page and tell the agent what to change](browser-annotations.md)) | `browser_annotations_get`, `browser_annotations_resolve` |
-| Run multi-agent pipeline templates | `pipeline_list`, `pipeline_get`, `pipeline_create`, `pipeline_run`, `pipeline_run_status`, `pipeline_delete` |
+| Run legacy multi-agent pipeline templates (deprecated: use the Kanban pipelines below) | `pipeline_list`, `pipeline_get`, `pipeline_create`, `pipeline_run`, `pipeline_run_status`, `pipeline_delete` |
+| Read the Kanban pipelines, the steps that follow a task; write them from outside a mission ([Custom pipelines](kanban.md#custom-pipelines)) | `kanban_pipeline_list`, `kanban_pipeline_get`, `kanban_pipeline_create`, `kanban_pipeline_update`, `kanban_pipeline_duplicate`, `kanban_pipeline_delete` |
 | Schedule a recurring task with a routine | `routine_list`, `routine_create`, `routine_update`, `routine_delete` |
 | React to a schedule, a webhook or an event ([Triggers](triggers.md)) | `trigger_create`, `trigger_list`, `trigger_test`, `trigger_remove` |
 | Run workflows, follow their runs, propose changes to them | `workflow_list`, `workflow_get`, `workflow_node_types`, `workflow_propose`, `workflow_run`, `workflow_status`, `workflow_node_done` |
@@ -298,7 +299,13 @@ When the project's roles will hand the task to another agent than the
 
 ### Pipelines and routines
 
+:::caution Deprecated
+The `pipeline_*` tools and `timon pipeline` are deprecated: use `kanban_pipeline_*` and `timon task pipeline`, the [Kanban pipelines](kanban.md#custom-pipelines) that replace them. The legacy templates keep working as before; `timon pipeline` says so once on stderr, and the `/api/pipelines` routes answer with a `Deprecation` header.
+:::
+
 A **pipeline** is a reusable template of steps for several agents. `pipeline_create` takes a `name`, an optional `description` and a `definition` of the form `{ steps: [...] }`; `pipeline_run` runs one (optionally with an `input` object) and produces Kanban tasks wired together by their dependencies, and `pipeline_run_status` follows a run by its `run_id`. `pipeline_list`, `pipeline_get` and `pipeline_delete` do what they say. The CLI equivalents are `timon pipeline list|get|create|run|run-status|delete`.
+
+A **Kanban pipeline** is something else: the line of steps that follows a task on its own (review, merge, doc). `kanban_pipeline_list` and `kanban_pipeline_get` read them, the built-ins first; `kanban_pipeline_create` (a `name`, the `steps`, an optional `id`), `kanban_pipeline_update` (the `name` and/or the `steps`, and the `version` your change starts from), `kanban_pipeline_duplicate` (an optional `new_id` and `name`) and `kanban_pipeline_delete` write them. Writing needs `kanban-pipelines:manage` and is always refused inside a mission: an agent reads the pipelines, a person changes them. A refusal names the faulty step and field. The CLI equivalents are `timon task pipeline list|get|create|update|duplicate|delete`; see [Custom pipelines](kanban.md#custom-pipelines).
 
 A **routine** is a cron expression that creates a Kanban task for an agent on each due tick. `routine_create` takes a `name`, an `agent_name`, a `cron` expression and the `prompt` that becomes the task's brief, plus an optional `task_type`, `project` slug and `enabled` flag (on by default), and the `extra_mcp_servers`, `extra_skills` and `extra_allowed_tools` copied onto every task it opens (a task starts with no MCP server; from an agent, only what the routine's agent already holds, never a stdio server or a tool it lacks). A routine an agent creates is saved switched off: it runs once you switch it on in **Triggers**, and an agent cannot switch one on (changing the agent, prompt, schedule, type, project or extras of an enabled routine switches it off too). In a conversation running in **Bypass**, the routine is saved as asked (switched on by default) and a line in the conversation names it; the agent can switch one on, and changing it leaves it on. A routine runs at most once a minute. `routine_update` changes only the fields you pass (`project: null` detaches the routine from its project, an empty or null extras list clears it); `routine_list` and `routine_delete` complete the set. The CLI equivalents are `timon routine list|create|update|delete`. For a routine that does more than create a task, see [Triggers](triggers.md).
 
@@ -376,7 +383,7 @@ For an open question — the name of a new agent, a phrase — the agent sends n
 
 ### `kanban_plan`
 
-The agent sends only a title and the parts it proposes. You choose how the work runs:
+The agent sends only a title and the parts it proposes. You choose where the work runs (in this mission, in a new mission, or on the Kanban) and, on the Kanban, which pipeline each part follows. Your answer reaches the agent as one of these modes:
 
 | Mode | What happens |
 | --- | --- |
@@ -385,6 +392,7 @@ The agent sends only a title and the parts it proposes. You choose how the work 
 | Kanban, full pipeline | One coding task per part, each followed by review and merge. |
 | Kanban, `code-self` | One coding task per part; each coder integrates its own branch. |
 | Kanban, `code-group` | One coding task per part, then a single merge task for the group. |
+| Kanban, your own pipeline | One coding task per part, each followed by the steps of a [pipeline you wrote](kanban.md#custom-pipelines). |
 
 The model and fallback menus are built from the backends available on your installation, so the agent never proposes a model you do not have. The planner covers the sequential modes too: ask for it whenever you want to decide how a job runs, not only when you want tasks.
 
@@ -399,7 +407,9 @@ When the parts differ in difficulty, the agent can sort them into named groups (
 - **Parts without a group** are listed under **Other workstreams** and take the general settings.
 - **Quota fallback** works the same way: a group's fallback is tried before the series' one; a group that sets none follows the general fallback.
 
-The commands the agent gets back carry it all: `timon series role set --group <name>` and `timon series fallback set --group <name>` for the group's choices, `timon task create --plan-group <name>` on the group's tasks. See [Which agent and model run a task](kanban.md#which-agent-and-model-run-a-task) for the order in which these choices are read.
+On the Kanban, a group may also follow another pipeline than the rest of the job (any but `code-group`, and not when the whole job runs `code-group`): its rows then show the roles of that pipeline.
+
+The commands the agent gets back carry it all: `timon series role set --group <name>` and `timon series fallback set --group <name>` for the group's choices, `timon task create --plan-group <name>` on the group's tasks, and `--pipeline <id>` on every coding task, the group's pipeline when it has one. When you picked a pipeline, the agent also gets, per pipeline, the project roles its steps run on and the models each step sets. The agent may propose a pipeline you asked for (`pipeline`, and `group_pipelines` per group): the card opens on it, a pipeline your account cannot use is ignored, and the choice stays yours, on the card. See [Which agent and model run a task](kanban.md#which-agent-and-model-run-a-task) for the order in which these choices are read.
 
 ### Getting the right form
 
