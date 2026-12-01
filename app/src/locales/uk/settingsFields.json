@@ -553,31 +553,6 @@
       "label": "Публічний URL застосунку",
       "description": "Куди користувач повертається після входу через OAuth."
     },
-    "TIMON_TRAEFIK_HOST": {
-      "label": "Назва контейнера Traefik",
-      "description": "Хост, доступний для Traefik з мережі docker."
-    },
-    "TIMON_BROWSER_IMAGE": {
-      "label": "Образ вбудованого браузера"
-    },
-    "TIMON_BROWSER_PROXY_IMAGE": {
-      "label": "Образ ретранслятора CDP"
-    },
-    "TIMON_BROWSER_NETWORK": {
-      "label": "Мережа docker для браузера"
-    },
-    "TIMON_BROWSER_HOSTS": {
-      "label": "Маршрутизовані хости потоку браузера",
-      "description": "Через кому."
-    },
-    "TIMON_BROWSER_WEB_PORT": {
-      "label": "Вебпорт контейнера браузера"
-    },
-    "TIMON_BROWSER_IDLE_MINUTES": {
-      "label": "Автоматично закривати браузер після бездіяльності",
-      "description": "≤ 0 вимикає автоматичне закриття.",
-      "unit": "хв"
-    },
     "TIMON_BROWSER_RECORDING_RETENTION_DAYS": {
       "label": "Зберігати невивчені записи браузера",
       "description": "Записи, не перетворені на скіл, видаляються через стільки днів. ≤ 0 зберігає їх, доки не видалите вручну.",
@@ -592,9 +567,6 @@
       "label": "Зберігати вирішені примітки браузера",
       "description": "Вирішені чи відхилені примітки видаляються через стільки днів після вирішення. ≤ 0 зберігає їх, доки не видалите вручну.",
       "unit": "днів"
-    },
-    "TIMON_CHROME_DEVTOOLS_MCP": {
-      "label": "npm-пакет MCP chrome-devtools"
     },
     "TIMON_VAPID_SUBJECT": {
       "label": "Суб’єкт VAPID (Web Push)"

@@ -94,6 +94,10 @@
       "topFiveToday": "топ-5 · сьогодні",
       "noEventsToday": "Сьогодні подій немає",
       "eventUnit": "под."
+    },
+    "wroteInto": {
+      "label": "Записувала в {project}",
+      "hint": "{count, plural, one {Записувала # раз у проєкт {project}} few {Записувала # рази в проєкт {project}} many {Записувала # разів у проєкт {project}} other {Записувала # раза в проєкт {project}}}. Останній: {path}"
     }
   }
 }
