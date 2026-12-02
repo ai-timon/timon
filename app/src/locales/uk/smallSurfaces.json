@@ -1,0 +1,66 @@
+{
+  "eventsPage": {
+    "title": "Потік подій",
+    "clear": "очистити"
+  },
+  "kanbanPage": {
+    "paramsTip": {
+      "backend": "бекенд:",
+      "model": "модель:",
+      "permission": "дозволи:",
+      "skills": "скіли:",
+      "mcp": "MCP:",
+      "tools": "інструменти:"
+    }
+  },
+  "pluginHost": {
+    "renderFailed": "Не вдалося відобразити плагін {id}."
+  },
+  "roles": {
+    "custom": "Власна",
+    "idPlaceholder": "напр. designer",
+    "labelPlaceholder": "Дизайнер"
+  },
+  "projectsForm": {
+    "workspacePlaceholder": "особисте / клієнти / побічні проєкти…",
+    "speechPlaceholder": "Короткий опис проєкту, контекст, мета…"
+  },
+  "licensePage": {
+    "keyPlaceholder": "{key} або {token}"
+  },
+  "browserPanel": {
+    "native": {
+      "backspace": "Backspace"
+    }
+  },
+  "pluginsPage": {
+    "galleryRole": "карусель"
+  },
+  "dreamsPage": {
+    "heading": "Сни"
+  },
+  "vault": {
+    "heading": "Сховище"
+  },
+  "memoryPage": {
+    "scopeOf": "область {scope}",
+    "kind": {
+      "decision": "рішення",
+      "pitfall": "пастка",
+      "preference": "уподобання"
+    },
+    "kinds": {
+      "decision": "рішення",
+      "pitfall": "пастки",
+      "preference": "уподобання"
+    }
+  },
+  "agentsGrid": {
+    "age": {
+      "seconds": "{n} с",
+      "minutes": "{n} хв",
+      "hours": "{n} год",
+      "days": "{n} дн"
+    }
+  }
+}

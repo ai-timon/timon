@@ -1,0 +1,37 @@
+{
+  "chatCards": {
+    "mcpEmpty": "Немає серверів MCP. Додайте їх із",
+    "mcpExternalToggle": "вимкніть, щоб заборонити його через --disallowedTools",
+    "skillsEmpty": "Скілів не встановлено. Створіть скіл із",
+    "toolError": "помилка",
+    "toolInterrupted": "перервано",
+    "toolInterruptedLabel": "{label} (перервано)",
+    "thinking": "мислення"
+  },
+  "composerUsage": {
+    "commandBadge": "команда",
+    "now": "зараз",
+    "days": "{d} д",
+    "daysHours": "{d} д {h} год",
+    "hours": "{h} год",
+    "hoursMinutes": "{h} год {m} хв",
+    "minutes": "{m} хв",
+    "status": {
+      "ok": "норма",
+      "nearLimit": "біля ліміту",
+      "blocked": "заблоковано"
+    },
+    "cap": {
+      "fiveHour": "ліміт 5 год",
+      "fiveHourTitle": "ковзний 5-годинний ліміт підписки",
+      "sevenDay": "ліміт 7 д",
+      "sevenDayTitle": "ковзний 7-денний ліміт підписки",
+      "monthly": "ліміт місяця",
+      "monthlyTitle": "місячна квота преміум-запитів"
+    },
+    "capLabel": "{cap}:",
+    "reset": "скидання {when}",
+    "overage": "понад ліміт:",
+    "overageTitle": "Кредити понад ліміт цього місяця: {used} з {limit} {currency}"
+  }
+}

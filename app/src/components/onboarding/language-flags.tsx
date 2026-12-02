@@ -90,6 +90,12 @@ export const FLAGS: Readonly<Record<string, () => ReactElement>> = {
       </g>
     </>
   ),
+  uk: () => (
+    <>
+      <rect width="30" height="10" fill="#0057B7" />
+      <rect y="10" width="30" height="10" fill="#FFD700" />
+    </>
+  ),
 };
 
 /** The flag of a locale, or nothing for a locale without one. */

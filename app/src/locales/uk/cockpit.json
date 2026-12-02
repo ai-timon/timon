@@ -1,0 +1,27 @@
+{
+  "cockpit": {
+    "common": {
+      "loading": "Завантаження…"
+    },
+    "dreams": {
+      "pending": "Очікують: {count}",
+      "empty": "Немає снів в очікуванні"
+    },
+    "accountUsage": {
+      "disconnected": "Вхід не виконано",
+      "connectCliThen": "Увійдіть у {name} з CLI: виконайте {command}, потім {then}.",
+      "connectCli": "Увійдіть у {name} з CLI: виконайте {command}.",
+      "connect": "Увійдіть через CLI цього провайдера.",
+      "connectAccount": "Знову увійдіть у цей обліковий запис у {settingsPath}.",
+      "connectAccountAsk": "Попросіть адміністратора знову ввійти в цей обліковий запис.",
+      "error": "Дані про використання недоступні"
+    },
+    "board": {
+      "move": "Перемістити {title}",
+      "resize": "Змінити розмір {title}",
+      "centerZone": "Центр кокпіта",
+      "leftRail": "Ліва панель кокпіта",
+      "rightRail": "Права панель кокпіта"
+    }
+  }
+}

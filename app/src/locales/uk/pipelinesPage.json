@@ -1,0 +1,21 @@
+{
+  "pipelinesPage": {
+    "title": "Конвеєри",
+    "subtitle": "Шаблони багатоагентних workflow",
+    "empty": "Конвеєрів ще немає.",
+    "stepCount": "{count, plural, one {# крок} few {# кроки} many {# кроків} other {# кроку}}",
+    "pick": "Виберіть конвеєр.",
+    "run": "Запустити",
+    "steps": "Кроки",
+    "deps": "↑ залежить від: {deps}",
+    "latestRun": "Останній запуск · {id} · {date}",
+    "mission": "місія",
+    "task": "задача",
+    "runTitle": "Запустити конвеєр",
+    "runHint": "Передайте вхідні дані як JSON. Промпти кроків читають їх через",
+    "launch": "Запустити",
+    "invalidJson": "Неправильний JSON: {error}",
+    "runCreated": "Запуск {id} створено ({count, plural, one {# задача} few {# задачі} many {# задач} other {# задачі}})",
+    "importFailed": "Не вдалося імпортувати конвеєр"
+  }
+}

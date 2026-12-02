@@ -1,0 +1,11 @@
+{
+  "agentsPage": {
+    "graph": {
+      "workspace": "Робочий простір",
+      "readout": "{nodes, plural, one {# вузол} few {# вузли} many {# вузлів} other {# вузла}} · {edges, plural, one {# зв’язок} few {# зв’язки} many {# зв’язків} other {# зв’язку}} · {subagents, plural, one {# субагент} few {# субагенти} many {# субагентів} other {# субагента}}",
+      "readoutIdle": "граф вузлів",
+      "newTask": "Нова задача",
+      "newAgent": "Новий агент"
+    }
+  }
+}

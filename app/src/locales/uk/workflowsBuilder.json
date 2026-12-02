@@ -1,0 +1,19 @@
+{
+  "workflows": {
+    "builder": {
+      "variableName": "назва",
+      "onError": {
+        "fail": "зупинити з помилкою",
+        "continue": "продовжити"
+      },
+      "overlap": {
+        "skip": "пропустити",
+        "queue": "у чергу",
+        "parallel": "паралельно"
+      },
+      "tokens": "{n} ток.",
+      "undo": "Скасувати (⌘Z)",
+      "redo": "Повторити (⇧⌘Z)"
+    }
+  }
+}

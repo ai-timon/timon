@@ -444,6 +444,38 @@ examples, shortcuts, paths and product names intact. Plural messages use
 | backend | 后端 | provider | 提供商 |
 | Kanban | 看板 | worktree | 工作树 |
 
+### Українська (`uk`)
+
+Formal *ви*, in lower case ("Перевірте з’єднання й спробуйте ще раз");
+buttons and menu items in the infinitive ("Зберегти", "Видалити задачу").
+Quotation marks «…», dash —, the typographic apostrophe `’` inside words
+(`пам’ять`), never an ASCII `'`. Plurals use the four categories `one`,
+`few`, `many`, `other` (`other` is for fractions):
+`{count, plural, one {# агент} few {# агенти} many {# агентів} other {# агента}}`.
+
+| English | uk | English | uk |
+|---|---|---|---|
+| agent / main agent | агент / головний агент | mission | місія |
+| task | задача | skill | скіл |
+| project | проєкт | island | острів |
+| plugin | плагін | widget | віджет |
+| routine | рутина | trigger | тригер |
+| workflow | workflow | pipeline | конвеєр |
+| memory | пам’ять | dreams | Сни |
+| vault (notes) | сховище нотаток | secrets vault | сховище секретів |
+| workspace | робочий простір | settings | налаштування |
+| cockpit | Кокпіт | Kanban | канбан |
+| provider | провайдер | model | модель |
+| orchestrator | оркестратор | daemon | демон |
+| machine / device | машина / пристрій | pole | полюс |
+| connector | конектор | inbox | вхідні |
+| approval / permission | схвалення / дозвіл | notification | сповіщення |
+| worktree / branch | робоче дерево / гілка | commit / merge | коміт / злиття |
+| account / user | обліковий запис / користувач | licence | ліцензія |
+
+Kept as is: workflow (masculine: «workflow запущено»), pull request, Free,
+and the names of products and protocols (Claude Code, Codex, MCP, CLI).
+
 ## Tone
 
 - Plain, short and direct. A label says what happens: "Save", "Delete the
