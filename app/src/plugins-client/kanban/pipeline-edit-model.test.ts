@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  canRemoveStep, canRenameField, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
+  canNameAgent, canRemoveStep, canRenameField, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeStep, setOutputField, setStepFallback,
   setStepModel, SLUG, stepIssues,
   type PipelineIssue,
@@ -318,3 +318,104 @@ test('a plugin step is built as the daemon accepts it, and one job-ending family
   assert.equal(writesOnForge({ steps }, { kinds: [{ ...view, writes_remote: false }], proofs: [] }), false);
   assert.equal(needsRemoteWriteConfirmation({ steps: base }, { steps }, extensions), true);
 });
+
+// ── Kind and runner ────────────────────────────────────────────────────────
+
+
+/** code → review → doc, built as the "+" would. */
+function codeReviewDoc(): PipelineStepView[] {
+  let steps = newPipelineDraft('Mine').steps;
+  steps = insertStep(steps, 'code', 'review').steps;
+  return insertStep(steps, 'review', 'doc').steps;
+}
+
+test('the kind picker: none on the first step, used kinds and out-of-order kinds refused with why', () => {
+  const steps = codeReviewDoc();
+  assert.equal(kindChoices(steps, 'code'), null, 'a pipeline starts with a code step');
+  assert.deepEqual(kindChoices(steps, 'review'), [
+    { kind: 'code', refusal: { reason: 'used', by: 'code' } },
+    { kind: 'review', refusal: null },
+    { kind: 'merge', refusal: null },
+    { kind: 'doc', refusal: { reason: 'used', by: 'doc' } },
+  ]);
+  const choices = kindChoices(steps, 'doc')!;
+  assert.deepEqual(choices.find((c) => c.kind === 'merge'), { kind: 'merge', refusal: null });
+});
+
+test('a review turned merge takes the merge defaults, keeps the person\'s own, and lists what it dropped', async () => {
+  const schema = await daemonSchema();
+  let steps = codeReviewDoc();
+  steps = updateStepFor(steps, 'review', (s) => ({
+    ...s, role: 'research', agent: 'test-reviewer', instructions: 'Be strict.', model: 'opus', backend: 'claude',
+    output: { ...s.output, notes: { type: 'text', required: false } },
+    proof: [...s.proof, { id: 'approved_by_human' }],
+  }));
+  const { steps: next, removed } = changeStepKind(steps, 'review', 'merge');
+  const merge = next.find((s) => s.id === 'review')!;
+  assert.equal(merge.kind, 'merge');
+  assert.deepEqual(Object.keys(merge.output), ['notes', 'merged_sha']);
+  assert.deepEqual(merge.proof.map((p) => p.id), ['approved_by_human', 'merged_sha']);
+  assert.equal(merge.role, 'research', 'a post the person chose stays');
+  assert.equal(merge.agent, 'test-reviewer');
+  assert.equal(merge.instructions, 'Be strict.');
+  assert.equal(merge.model, 'opus');
+  assert.deepEqual(removed, [
+    { type: 'field', name: 'verdict' },
+    { type: 'field', name: 'findings' },
+    { type: 'proof', id: 'review_verdict' },
+  ]);
+  // The approval still sends changes back: its fail to code stays.
+  assert.equal(merge.on.fail, 'code');
+  accepted(schema, next);
+});
+
+test('a kind change drops a transition the new kind cannot run, and the default post follows the kind', async () => {
+  const schema = await daemonSchema();
+  const { steps: next, removed } = changeStepKind(codeReviewDoc(), 'review', 'merge');
+  const merge = next.find((s) => s.id === 'review')!;
+  assert.equal(merge.role, 'merge', 'the default post follows the kind');
+  assert.deepEqual(removed.find((r) => r.type === 'transition'), { type: 'transition', event: 'fail', to: 'code' });
+  accepted(schema, next);
+  // And back: a new review gets its loop and its verdict again.
+  assert.equal(changeStepKind(next, 'review', 'merge').removed.length, 0, 'the same kind changes nothing');
+  const again = changeStepKind(next, 'review', 'review');
+  const review = again.steps.find((s) => s.id === 'review')!;
+  assert.equal(review.kind, 'review');
+  assert.equal(review.on.fail, 'code');
+  assert.deepEqual(review.proof.map((p) => p.id), ['review_verdict']);
+  assert.deepEqual(again.removed, [{ type: 'field', name: 'merged_sha' }, { type: 'proof', id: 'merged_sha' }]);
+  accepted(schema, again.steps);
+});
+
+test('a doc step runs on the doc post: changing to or from it moves a chosen post, and says so', async () => {
+  const schema = await daemonSchema();
+  let steps = newPipelineDraft('Mine').steps;
+  steps = insertStep(steps, 'code', 'merge').steps;
+  steps = updateStepFor(steps, 'merge', (s) => setRunnerPost(s, 'chore'));
+  const { steps: next, removed } = changeStepKind(steps, 'merge', 'doc');
+  assert.equal(next.find((s) => s.id === 'merge')!.role, 'doc');
+  assert.ok(removed.some((r) => r.type === 'role' && r.role === 'chore'));
+  // code → doc: the code step becomes terminal again.
+  assert.equal(next.find((s) => s.id === 'code')!.terminal, true);
+  accepted(schema, next);
+});
+
+test('the runner: the post of the kind by default, another post, or a named agent', () => {
+  const review = defaultStep('review', []);
+  assert.equal(runnerChoice(review), 'default');
+  const post = setRunnerPost(review, 'research');
+  assert.equal(runnerChoice(post), 'post');
+  const named = setRunnerAgent(post, 'test-coder');
+  assert.equal(runnerChoice(named), 'agent');
+  assert.equal(named.role, 'research', 'the post stays beside the agent');
+  assert.equal(runnerChoice(setRunnerPost(named, 'review')), 'default', 'choosing a post drops the agent');
+  const back = setDefaultRunner(named);
+  assert.equal(back.agent, undefined);
+  assert.equal(back.role, 'review');
+  assert.equal(canNameAgent(review), true);
+  assert.equal(canNameAgent({ kind: 'open_pr', scope: 'job', createdBy: 'pilot' }), false);
+});
+
+function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {
+  return steps.map((s) => (s.id === id ? patch(s) : s));
+}

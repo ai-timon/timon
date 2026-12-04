@@ -8,8 +8,6 @@
     "readOnly": "read-only",
     "leavesWhen": "Leaves when",
     "stepTitle": "{kind} · {id}",
-    "runnerRole": "role {role}",
-    "runnerAgent": "role {role} → {agent}",
     "builtinName": {
       "full": "Code, review, merge, doc",
       "code-self": "Code and self-merge",
@@ -142,7 +140,6 @@
       "builtinBehaviour": "Built-in behaviour",
       "builtinBehaviourNote": "Part of the step kind. Not editable.",
       "agent": "Agent",
-      "noProject": "the project's agent",
       "models": "Model, backend",
       "modelFromAgent": "from the agent",
       "fallback": "Fallback",
@@ -176,7 +173,9 @@
       "approvalForward": "If changes are requested: on to {step} with their comment",
       "approvalWaits": "If changes are requested: the chain waits and its pilot is told, since the step has no way back to a code or review step",
       "runs": "Runs",
-      "runByDaemon": "The daemon, with no agent"
+      "runByDaemon": "The daemon, with no agent",
+      "kindSection": "Kind",
+      "kind": "Kind"
     },
     "proofKind": {
       "review_verdict": "Verdict",
@@ -219,7 +218,6 @@
       "insertAfter": "Insert a step after {step}",
       "insertTitle": "Insert a step",
       "removeStep": "Remove the step {step}",
-      "role": "Role",
       "docRole": "A doc step always runs on the librarian.",
       "modelFromAgentHint": "The model the agent of the role is set to",
       "fallbackNever": "Never switch to another model when the quota runs out",
@@ -248,7 +246,12 @@
       "approvalWhoText": "The task's owner, or an administrator, from the task on the board. Never an agent: a step cannot approve its own work.",
       "approvalOtherwise": "If changes are requested",
       "addJobStep": "Add a step run once per job",
-      "addJobStepHint": "Run once per job, after every part"
+      "addJobStepHint": "Run once per job, after every part",
+      "kindFirst": "The first step is always a code step: a pipeline starts with one.",
+      "kindRefused": {
+        "used": "{kind} — already the step {step}",
+        "order": "{kind} — not here: kinds run in the order code, review, merge, doc"
+      }
     },
     "runnerDaemon": "run by the daemon",
     "kindHelp": {
@@ -304,6 +307,38 @@
       "proof": "{proof} holds on {field}",
       "passes": "The plugin reports a pass, and what it hands over meets its fields",
       "otherwise": "Otherwise the step fails: the job's dependents wait, and its pilot and owner are told. Running a part again runs the plugin steps again."
+    },
+    "kindDescription": {
+      "code": "An agent changes the code on the part's branch and closes with what it hands over.",
+      "review": "An agent reads the part's changes and closes with a verdict: pass, or changes requested.",
+      "merge": "An agent integrates the approved branch and closes with the merged sha.",
+      "doc": "An agent writes down what the chain changed, once it has ended."
+    },
+    "kindChange": {
+      "title": "Changing the kind removed:",
+      "field": "the field {field}",
+      "proof": "the proof “{proof}”",
+      "fail": "the way back to {step}",
+      "timeout": "the timeout to {step}",
+      "role": "the post {role} (a doc step runs on the doc post)"
+    },
+    "runBy": {
+      "label": "Run by",
+      "default": "The {role} agent of the project",
+      "post": "Another post…",
+      "agent": "A specific agent…",
+      "postLabel": "Post",
+      "agentLabel": "Agent",
+      "agentHint": "This pipeline then only runs in this agent's project.",
+      "elsewhere": "{agent} is not in {project}: this pipeline is not available in this project.",
+      "agentOption": "{agent} ({project})",
+      "resolved": "In this project: {agent}",
+      "noProject": "Resolved in the project of each task",
+      "card": {
+        "agent": "run by {agent}",
+        "resolved": "run by {agent}, the {role} agent of the project",
+        "post": "run by the {role} agent of the project"
+      }
     }
   }
 }
