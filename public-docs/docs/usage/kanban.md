@@ -457,11 +457,24 @@ chose stays. A doc step runs on the librarian by default; it can run on
 another post or a named agent like any other step.
 
 **Where a named agent runs.** A named agent works in its own folder, so it
-only runs tasks of its own project, and only when that folder is in the
-project's own Git repository: an agent outside Git, or in another repository,
-makes the pipeline **not available in this project** (**… test-coder, who
-runs the review step, works in another repository**), and saving a pipeline
-that names such an agent is refused. A pipeline is available in a project when
+only runs tasks of the project its configuration names (`project`; a folder
+that sits inside the project's folder is not enough), and only when
+that folder is in the project's own Git repository: an agent outside Git, or
+in another repository, makes the pipeline **not available in this project**
+(**… test-coder, who runs the review step, works in another repository**), and
+saving a pipeline that names such an agent is refused. A project whose folder
+is not a Git repository cannot run a pipeline that names a step's agent.
+
+**One repository per chain.** When a pipeline names the agent of at least one
+step, every code, review and merge task of its chains works in the project's
+Git repository, whoever runs it: the named agents, the agent of each other
+step's project role, and the agent you create the task on, which runs a step
+whose role has no agent yet. If one of them works elsewhere, the pipeline is
+**not available in this project** (**… the agent that would run the merge step
+works outside this project's Git repository**), and the task is refused when
+created. A review, merge or repair task whose agent moved out of the
+repository afterwards is blocked with the reason before it starts. A doc task
+does no Git work and is not concerned. A pipeline is available in a project when
 every step an agent runs resolves to an agent there: the named agent belongs to
 the project, or the project's role has an agent (Timon creates one when the
 project has a folder). Otherwise the planner card and the **New task** form
