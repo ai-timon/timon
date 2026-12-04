@@ -27,7 +27,7 @@ const { disposeTaskWorktree } = await import('./worktree-service.js');
 const { createKanbanPipeline } = await import('./kanban-pipelines.js');
 const { definitionFor } = await import('./pipeline-modes.js');
 const { setRole } = await import('./projects.js');
-const { describePipelineUnavailable, pipelineProjectFor, pipelineUnavailable, stepAgentOf } = await import('./pipeline-step-runner.js');
+const { describePipelineUnavailable, inProjectRepository, pipelineProjectFor, pipelineUnavailable, stepAgentOf, stepAgentRefusal } = await import('./pipeline-step-runner.js');
 const { userPipelineStepOf } = await import('./user-pipeline-step.js');
 const { spawnRepairIteration, spawnReviewRound } = await import('./verification-loop.js');
 const { maybeCreateDocTask } = await import('./doc-task.js');
@@ -293,6 +293,38 @@ test('a named coder in the project\'s repository runs a code → review → merg
   } finally {
     for (const w of created) if (w && existsSync(w.path)) await forceRemoveTestWorktree(w);
   }
+});
+
+test('a named runner belongs to a project only by its explicit config.project', () => {
+  // Its folder is the project's own, but its config names no project.
+  agent('run.implicit', { cwd: projectRepo });
+  const def = chainPipeline('run-implicit', { code: 'run.implicit' });
+  assert.deepEqual(pipelineUnavailable(def, 'runrepo'), { step: 'code', kind: 'code', reason: 'agent_elsewhere', agent: 'run.implicit' });
+  assert.equal(pipelineProjectFor(def, null), null, 'its folder never names the project');
+  assert.match(stepAgentRefusal({ agent: 'run.implicit', kind: 'code' }, 'runrepo') ?? '', /is no longer in this task's project/);
+  agent('run.implicit', { project: 'runrepo', cwd: projectRepo });
+  assert.equal(pipelineUnavailable(def, 'runrepo'), null);
+  assert.equal(stepAgentRefusal({ agent: 'run.implicit', kind: 'code' }, 'runrepo'), null);
+});
+
+test('two repository identities that do not resolve are never the same repository', () => {
+  // The project and its named agent are both outside Git: null and null.
+  const plainDir = mkdtempSync(join(repoDir, 'plain-'));
+  dbApi.upsertProject('runnogit', { cwd: plainDir });
+  agent('run.nogit', { project: 'runnogit', cwd: plainDir });
+  assert.equal(inProjectRepository('run.nogit', 'runnogit'), false);
+  // Saved without the save's own repository check, to judge the launch and the dispatch.
+  const def = createKanbanPipeline({
+    id: 'run-nogit', name: 'run-nogit',
+    steps: [{ id: 'code', kind: 'code', role: 'code', agent: 'run.nogit', terminal: true }],
+  }, null, { checkModels: () => [], agentRepository: () => true }).definition;
+  assert.deepEqual(pipelineUnavailable(def, 'runnogit'), { step: 'code', kind: 'code', reason: 'agent_other_repo', agent: 'run.nogit' });
+  assert.match(stepAgentRefusal({ agent: 'run.nogit', kind: 'code' }, 'runnogit') ?? '', /works in another repository than this task's project/);
+  // The save refuses it too.
+  assert.throws(() => createKanbanPipeline({
+    id: 'run-nogit-2', name: 'run-nogit-2',
+    steps: [{ id: 'code', kind: 'code', role: 'code', agent: 'run.nogit', terminal: true }],
+  }, null, { checkModels: () => [] }), /steps\.0\.agent: this agent works outside its project's repository/);
 });
 
 test('the delegation list of the mission that created the task applies to every named runner at dispatch', () => {

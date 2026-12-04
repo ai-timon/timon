@@ -396,9 +396,13 @@ test('pipeline-extensions: anonymous 401, an account without kanban:read 403, a 
 test('the list says, for a project it is asked about, which pipelines cannot run there and why', async () => {
   const { mkdirSync, writeFileSync } = await import('node:fs');
   const { agentDir, agentConfig } = await import('../../paths.js');
+  const { execFileSync } = await import('node:child_process');
+  // A named agent runs only in its project's Git repository: both projects share one.
+  const repo = join(process.env.TIMON_HOME!, 'routes-repo');
+  execFileSync('git', ['init', '-q', repo]);
   mkdirSync(agentDir('routes.tester'), { recursive: true });
-  writeFileSync(agentConfig('routes.tester'), JSON.stringify({ name: 'routes.tester', project: 'routesacme' }));
-  for (const slug of ['routesacme', 'routesother']) dbApi.upsertProject(slug, { cwd: process.env.TIMON_HOME! });
+  writeFileSync(agentConfig('routes.tester'), JSON.stringify({ name: 'routes.tester', project: 'routesacme', cwd: repo }));
+  for (const slug of ['routesacme', 'routesother']) dbApi.upsertProject(slug, { cwd: repo });
   const named = steps().map((s) => (s.id === 'review' ? { ...s, agent: 'routes.tester' } : s));
   const created = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Named reviewer', steps: named });
   assert.equal(created.status, 201, created.text);
@@ -421,9 +425,11 @@ test('the list says, for a project it is asked about, which pipelines cannot run
 test('asked for an agent, the list judges as the task creation does, with no project as well', async () => {
   const { mkdirSync, writeFileSync } = await import('node:fs');
   const { agentDir, agentConfig } = await import('../../paths.js');
+  // The repository the previous test made both projects' own.
+  const repo = join(process.env.TIMON_HOME!, 'routes-repo');
   const agents: Array<[string, Record<string, unknown>]> = [
-    ['routes.acmeworker', { project: 'routesacme' }],
-    ['routes.builder', { project: 'routesacme' }],
+    ['routes.acmeworker', { project: 'routesacme', cwd: repo }],
+    ['routes.builder', { project: 'routesacme', cwd: repo }],
     // No project, no folder: nothing to read a project from.
     ['routes.loner', {}],
   ];

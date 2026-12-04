@@ -7,8 +7,8 @@
  * task's project, as always) unless the step names an agent of its own
  * (`agent`, user pipelines only), which then wins.
  *
- * A named agent works in its own folder, so it only runs in a task of its own
- * project (`config.project`) and only when that folder is in the project's
+ * A named agent works in its own folder, so it only runs in a task of the
+ * project its config names explicitly (`config.project`) and only when that folder is in the project's
  * own Git repository (`inProjectRepository`): a pipeline is AVAILABLE in a
  * project when every step an agent runs resolves to such an agent there. The
  * repository rule is what keeps a chain in ONE repository whoever runs its
@@ -51,14 +51,15 @@ function agentExists(name: string): boolean {
 }
 
 /**
- * The project an agent belongs to, as a task it runs reads it
- * (`config.project`, else the project folder its cwd sits in); `undefined`
- * when the agent does not exist, null when it belongs to none.
+ * The project an agent explicitly belongs to (`config.project`); `undefined`
+ * when the agent does not exist, null when its config names none. Never
+ * guessed from its folder: a named agent runs a project's steps only when its
+ * owner said it belongs there.
  */
 export function agentProjectOf(name: string): string | null | undefined {
   if (!agentExists(name)) return undefined;
   try {
-    return taskProjectSlug({}, loadConfig(name));
+    return loadConfig(name).project?.trim() || null;
   } catch {
     return null;
   }
@@ -78,17 +79,26 @@ export type PipelineUnavailable =
 /**
  * Does the agent `name` work in the Git repository of `project`'s folder
  * (`repositoryOfSync`: its checkout, a worktree or a subfolder of it)? An
- * agent outside Git, or in another repository, does not. A project with no
- * repository (no folder, or one outside Git) has none to share: its agent
- * must then be outside Git too, or its worktree would be cut from a
- * repository the chain's other tasks never read.
+ * agent outside Git, or in another repository, does not. Two identities that
+ * do not resolve are never the same repository: a project with no repository
+ * (no folder, or one outside Git) has none a named agent could share, so a
+ * step that names its agent cannot run there.
  */
 export function inProjectRepository(name: string, project: string): boolean {
+  const own = agentRepositoryOf(name);
+  return own !== null && own === projectRepositoryOf(project);
+}
+
+/** The Git repository an agent's folder is in (`repositoryOfSync`), or null. */
+export function agentRepositoryOf(name: string): string | null {
   let cwd: string | null = null;
   try { cwd = loadConfig(name).cwd ?? null; } catch { cwd = null; }
-  const own = repositoryOfSync(cwd);
-  const shared = repositoryOfSync(dbApi.getProjectRow(project.toLowerCase())?.cwd ?? null);
-  return own === shared;
+  return repositoryOfSync(cwd);
+}
+
+/** The Git repository of a project's folder, or null: none registered, or outside Git. */
+export function projectRepositoryOf(project: string): string | null {
+  return repositoryOfSync(dbApi.getProjectRow(project.toLowerCase())?.cwd ?? null);
 }
 
 /** The steps an agent runs: the part steps the daemon chains, and a job step

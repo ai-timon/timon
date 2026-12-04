@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -138,12 +139,15 @@ test('a deleted pipeline can no longer be named', async () => {
 
 // ── A step run by a named agent ─────────────────────────────────────────────
 
+// A named agent runs only in its project's Git repository: both projects share one.
+const REPO = join(process.env.TIMON_HOME!, 'repo');
+execFileSync('git', ['init', '-q', REPO]);
 for (const [name, project] of [['acme.tester', 'acme'], ['acme.builder', 'acme'], ['other.tester', 'other']] as const) {
   mkdirSync(agentDir(name), { recursive: true });
   writeFileSync(join(agentDir(name), 'system-prompt.md'), 'test');
-  writeFileSync(join(agentDir(name), 'config.json'), JSON.stringify({ cwd: process.env.TIMON_HOME, project }));
+  writeFileSync(join(agentDir(name), 'config.json'), JSON.stringify({ cwd: REPO, project }));
 }
-for (const slug of ['acme', 'other']) dbApi.upsertProject(slug, { cwd: process.env.TIMON_HOME! });
+for (const slug of ['acme', 'other']) dbApi.upsertProject(slug, { cwd: REPO });
 
 const namedSteps = (review: string, code?: string) => steps.map((s) => (
   s.id === 'review' ? { ...s, agent: review } : s.id === 'code' && code ? { ...s, agent: code } : s));

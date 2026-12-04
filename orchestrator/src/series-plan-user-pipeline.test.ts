@@ -435,11 +435,15 @@ test('built-in groups under a built-in series add no fallback command', () => {
 test('a pipeline is offered and accepted only where an agent of the job\'s project runs each step', async () => {
   const { mkdirSync, writeFileSync } = await import('node:fs');
   const { agentDir, agentConfig } = await import('./paths.js');
+  const { execFileSync } = await import('node:child_process');
+  // A named agent runs only in its project's Git repository: both projects share one.
+  const repo = join(TMP_HOME, 'plan-repo');
+  execFileSync('git', ['init', '-q', repo]);
   for (const [name, project] of [['plan.main', 'planacme'], ['plan.tester', 'planacme'], ['plan.other', 'planother']] as const) {
     mkdirSync(agentDir(name), { recursive: true });
-    writeFileSync(agentConfig(name), JSON.stringify({ name, project, cwd: TMP_HOME }));
+    writeFileSync(agentConfig(name), JSON.stringify({ name, project, cwd: repo }));
   }
-  for (const slug of ['planacme', 'planother']) dbApi.upsertProject(slug, { cwd: TMP_HOME });
+  for (const slug of ['planacme', 'planother']) dbApi.upsertProject(slug, { cwd: repo });
   const withAgent = (step: string, agent: string) => steps.map((s) => (s.id === step ? { ...s, agent } : s));
   createKanbanPipeline({ id: 'in-flow', name: 'In', steps: withAgent('review', 'plan.tester') }, null, { checkModels: () => [] });
   createKanbanPipeline({ id: 'out-flow', name: 'Out', steps: withAgent('review', 'plan.other') }, null, { checkModels: () => [] });

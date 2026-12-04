@@ -596,7 +596,8 @@ test('a step may name an agent that exists; an unknown one is a field error that
   writeFileSync(agentConfig('test-reviewer'), JSON.stringify({ name: 'test-reviewer', project: 'acme' }));
   const named = steps() as Record<string, unknown>[];
   named[1]!.agent = 'test-reviewer';
-  const created = createKanbanPipeline({ id: 'named', name: 'Named', steps: named }, alice, { checkModels: anyModel });
+  // Its repository is judged by its own check (`pipeline-step-runner.test.ts`).
+  const created = createKanbanPipeline({ id: 'named', name: 'Named', steps: named }, alice, { checkModels: anyModel, agentRepository: () => true });
   assert.equal(created.definition.steps[1]!.agent, 'test-reviewer');
   assert.equal(created.definition.steps[1]!.role, 'review');
 
