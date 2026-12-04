@@ -91,6 +91,14 @@ async function mount(opts: {
     if (url === '/api/ui/agents') return json({ agents: AGENTS });
     if (url === '/api/ui/skills') return json({ skills: [{ id: 'tdd' }, { id: 'git-publish' }] });
     if (url === '/api/ui/mcp') return json({ servers: [] });
+    if (url === '/api/ui/kanban/pipelines?project=timon') {
+      return json({ pipelines: [
+        { id: 'full', name: 'Code, review, merge, doc', builtin: true },
+        { id: 'ui-flow', name: 'UI change', builtin: false },
+        { id: 'globex-flow', name: 'Globex flow', builtin: false,
+          unavailable: { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'globex.tester' } },
+      ] });
+    }
     if (url === '/api/ui/kanban/pipelines') {
       return json({ pipelines: [
         { id: 'full', name: 'Code, review, merge, doc', builtin: true },
@@ -564,11 +572,30 @@ test('a new code task offers the account\'s pipelines after the built-ins, full 
     await m.click(trigger());
     await m.until(() => !!m.$('[data-choice="ui-flow"]'), 'the account\'s pipeline in the list');
     const values = Array.from(document.querySelectorAll('[data-choice]')).map((el) => el.getAttribute('data-choice'));
-    assert.deepEqual(values, ['full', 'code-self', 'code-group', 'ui-flow']);
+    // Read again for the agent's project: one that cannot run there is listed too, disabled.
+    assert.deepEqual(values, ['full', 'code-self', 'code-group', 'globex-flow', 'ui-flow']);
     assert.equal(m.$('[data-choice="ui-flow"]')?.textContent, 'UI change');
     await m.click(m.$('[data-choice="ui-flow"]'));
     await m.click(m.button('Create task'));
     await m.until(() => m.calls.some((c) => c.method === 'POST'), 'the creation request');
     assert.equal(m.calls.find((c) => c.method === 'POST')!.body!.pipeline, 'ui-flow');
+  } finally { await m.unmount(); }
+});
+
+test('a pipeline that cannot run in the project of the agent is listed disabled, with why', async () => {
+  const m = await mount();
+  try {
+    await m.click(m.$('button[aria-label^="Type:"]'));
+    await m.until(() => !!m.$('[data-choice="code"]'), 'the type choices');
+    await m.click(m.$('[data-choice="code"]'));
+    const trigger = () => m.$('button[aria-label^="Pipeline:"]');
+    await m.until(() => !!trigger(), 'the pipeline field of a code task');
+    await m.click(trigger());
+    await m.until(() => !!m.$('[data-choice="globex-flow"]'), 'the list read for the project');
+    const row = m.$('[data-choice="globex-flow"]') as HTMLButtonElement;
+    assert.equal(row.disabled, true);
+    assert.equal(row.querySelector('[data-choice-reason]')?.textContent,
+      'Not available in this project: globex.tester, who runs the review step, is not in this project');
+    assert.equal((m.$('[data-choice="ui-flow"]') as HTMLButtonElement).disabled, false);
   } finally { await m.unmount(); }
 });

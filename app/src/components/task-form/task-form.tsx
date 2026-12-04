@@ -26,6 +26,8 @@ import { BrandMark } from '@/components/brand-mark';
 import { ModelPickerPopover, pickLabel, type ModelPick, type ModelPickerTriggerProps } from '@/components/model-picker';
 import { taskModelPick, taskOverrides } from '@/lib/task-model-pick';
 import { runByTitle } from '@/lib/task-runner';
+import { unavailableText } from '@/lib/series-plan-pipelines';
+import type { PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 import { pendingPermissionLine } from '@/lib/kanban-card';
 import { useTaskPendingPermission } from '@/lib/pending-permission-events';
 import { MarkMergedSection } from '@/components/mark-merged-section';
@@ -68,6 +70,12 @@ export function ProductTaskForm(): ReactElement | null {
   const host = useTaskForm();
   if (!host) return null;
   return <TaskForm host={host} />;
+}
+
+/** Why a pipeline cannot run in the task's project, in plain words. */
+function unavailableReason(u: PipelineUnavailable): string {
+  const { key, vars } = unavailableText(u);
+  return t(key, vars);
 }
 
 function TaskForm({ host }: { host: TaskFormValue }): ReactElement {
@@ -132,14 +140,32 @@ function TaskForm({ host }: { host: TaskFormValue }): ReactElement {
   }, []);
 
   const agent = agents.find((a) => a.name === form.agent_name) ?? null;
+  // The pipelines read again for the task's project: each says whether it can
+  // run there, as the daemon will judge it on creation.
+  const pipelineProject = !isEdit && form.type === 'code' ? agent?.project ?? null : null;
+  const [projectPipelines, setProjectPipelines] = useState<TaskPipelineListed[] | null>(null);
+  useEffect(() => {
+    setProjectPipelines(null);
+    if (!pipelineProject) return;
+    let cancelled = false;
+    fetch(`/api/ui/kanban/pipelines?project=${encodeURIComponent(pipelineProject)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() as Promise<{ pipelines?: TaskPipelineListed[] }> : { pipelines: undefined }))
+      .then((body) => { if (!cancelled && Array.isArray(body.pipelines)) setProjectPipelines(body.pipelines); })
+      .catch(() => { /* the plain list stays */ });
+    return () => { cancelled = true; };
+  }, [pipelineProject]);
   const depsCandidates = useMemo(
     // A finished task is a pointless dependency, unless it already is one.
     () => existingTasks.filter((x) => x.id !== task?.id && (x.status !== 'DONE' || form.deps.includes(x.id))),
     [existingTasks, task?.id, form.deps],
   );
   const counts = tabCounts(form, files.items.length);
-  const pipelineOptions = taskPipelineChoices(pipelines, form.pipeline)
-    .map((c) => ({ value: c.value, label: 'labelKey' in c ? t(c.labelKey) : c.label }));
+  const pipelineOptions = taskPipelineChoices(projectPipelines ?? pipelines, form.pipeline)
+    .map((c) => ({
+      value: c.value,
+      label: 'labelKey' in c ? t(c.labelKey) : c.label,
+      ...('unavailable' in c && c.unavailable ? { disabledReason: unavailableReason(c.unavailable) } : {}),
+    }));
 
   // The TO DO idea the task carries out, read for its text.
   const todoId = /^[1-9]\d*$/.test(form.todo_id.trim()) ? Number(form.todo_id.trim()) : null;

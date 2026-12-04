@@ -122,3 +122,10 @@ test('the pipeline menu lists the built-ins, then the person\'s own by name, and
   assert.equal(form.pipeline, 'ui-flow');
   assert.equal(buildBody(form, 'create').pipeline, 'ui-flow');
 });
+
+test('a pipeline that cannot run in the task\'s project stays in the menu with why', () => {
+  const unavailable = { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'globex.tester' } as const;
+  const choices = taskPipelineChoices([{ id: 'ui-flow', name: 'UI', builtin: false, unavailable }, { id: 'ok-flow', name: 'OK', builtin: false }]);
+  assert.deepEqual(choices.at(-2), { value: 'ok-flow', label: 'OK' });
+  assert.deepEqual(choices.at(-1), { value: 'ui-flow', label: 'UI', unavailable });
+});

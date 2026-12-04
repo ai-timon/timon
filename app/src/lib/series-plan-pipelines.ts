@@ -13,7 +13,7 @@ import type { ModelPick } from '@/components/model-picker';
 import type {
   SeriesPlanGroupRole, SeriesPlanMode, SeriesPlanRole,
 } from '@/components/series-plan-form';
-import type { KanbanPipelineView, PipelineStepKind, PipelineStepView } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView, PipelineStepKind, PipelineStepView, PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 
 /** Where the work runs: the three choices at the top of the card. */
 export type PlanWhere = 'here' | 'new' | 'kanban';
@@ -85,13 +85,31 @@ export type PlanPipelineOption = {
   builtin: boolean;
   /** Empty for a built-in the daemon's list did not give. */
   steps: PipelineStepView[];
+  /** Why it cannot run in the job's project (a step's named agent is
+   *  elsewhere, a post has no agent): offered disabled, with the reason. */
+  unavailable?: PipelineUnavailable;
 };
+
+/** Why each pipeline cannot run in the project, by id: the series plan form's
+ *  `pipeline_availability`, or the list's own `unavailable` (`?project=`). */
+export type PipelineAvailability = Readonly<Record<string, PipelineUnavailable>>;
+
+/** The reason a pipeline is offered disabled, as a dictionary key and its values. */
+export function unavailableText(u: PipelineUnavailable): { key: string; vars: Record<string, string> } {
+  return u.reason === 'agent_elsewhere'
+    ? { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: u.agent, kind: u.kind } }
+    : { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: u.kind } };
+}
 
 /**
  * The card's list: the built-ins first (always, even when the daemon's list
  * could not be read), then the person's own pipelines by name.
  */
-export function planPipelineOptions(listed: readonly KanbanPipelineView[]): PlanPipelineOption[] {
+export function planPipelineOptions(listed: readonly KanbanPipelineView[], availability: PipelineAvailability = {}): PlanPipelineOption[] {
+  const why = (p: Pick<KanbanPipelineView, 'id' | 'unavailable'>) => {
+    const u = Object.prototype.hasOwnProperty.call(availability, p.id) ? availability[p.id] : p.unavailable;
+    return u ? { unavailable: u } : {};
+  };
   const builtin = BUILTIN_PLAN_PIPELINES.map((id) => {
     const found = listed.find((p) => p.id === id && p.builtin);
     return { id, name: found?.name ?? id, builtin: true, steps: found?.steps ?? [] };
@@ -99,7 +117,7 @@ export function planPipelineOptions(listed: readonly KanbanPipelineView[]): Plan
   const mine = listed
     .filter((p) => !p.builtin)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((p) => ({ id: p.id, name: p.name, builtin: false, steps: p.steps }));
+    .map((p) => ({ id: p.id, name: p.name, builtin: false, steps: p.steps, ...why(p) }));
   return [...builtin, ...mine];
 }
 
@@ -321,9 +339,12 @@ export const PLAN_GROUP_ROLES: readonly SeriesPlanGroupRole[] = GROUP_ROLES;
  */
 export function resolvePlanPipeline(
   id: string | undefined, options: readonly PlanPipelineOption[], list: PlanPipelineListState,
-): { option: PlanPipelineOption | null; missing: string | null; unresolved: boolean } {
+): { option: PlanPipelineOption | null; missing: string | null; unresolved: boolean; unavailable?: PipelineUnavailable } {
   if (id === undefined) return { option: null, missing: null, unresolved: false };
   const found = options.find((o) => o.id === id);
+  // One that cannot run in the job's project falls back like a deleted one,
+  // with why: a plan, a draft or a preset may still name it.
+  if (found?.unavailable) return { option: null, missing: id, unresolved: false, unavailable: found.unavailable };
   if (found) return { option: found, missing: null, unresolved: false };
   if (list !== 'loaded') return { option: { id, name: id, builtin: false, steps: [] }, missing: null, unresolved: true };
   return { option: null, missing: id, unresolved: false };
