@@ -23,11 +23,13 @@ import {
 export const STEP_KIND_ORDER: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
 
 /** The roles a non-doc step can run on (`TASK_TYPES` of the daemon, less `doc`,
- *  which only a doc step holds: it runs on the librarian). */
+ *  the librarian's post, which only a doc step holds). */
 export const STEP_ROLES: readonly string[] = ['code', 'review', 'merge', 'research', 'chore'];
 
+/** The posts a step of `kind` can run on: a doc step on the librarian (its
+ *  default) or any other post, every other step on any post but the doc one. */
 export function rolesFor(kind: PipelineStepKind): readonly string[] {
-  return kind === 'doc' ? ['doc'] : STEP_ROLES;
+  return kind === 'doc' ? ['doc', ...STEP_ROLES] : STEP_ROLES;
 }
 
 /** The closed vocabulary of an output field's type (`FIELD_TYPES`). */
@@ -629,7 +631,8 @@ export function changeStepKind(
   }
   for (const p of after.proof) if (!proof.some((q) => q.id === p.id)) proof.push(p);
 
-  const keepsRole = step.role !== undefined && step.role !== from && kind !== 'doc' && step.role !== 'doc';
+  // A post the person chose stays, the doc one excepted: only a doc step holds it.
+  const keepsRole = step.role !== undefined && step.role !== from && step.role !== 'doc';
   const role = keepsRole ? step.role! : kind;
   if (step.role !== undefined && step.role !== from && !keepsRole) removed.push({ type: 'role', role: step.role });
 

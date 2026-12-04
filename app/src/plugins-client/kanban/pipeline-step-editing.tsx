@@ -249,7 +249,7 @@ function RunByField({
           {canNameAgent(step) && <option value="agent">{t('kanbanPipelines.runBy.agent')}</option>}
         </select>
       </Labelled>
-      {step.kind === 'doc' && choice !== 'agent' && <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.docRole')}</p>}
+      {step.kind === 'doc' && choice === 'default' && <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.docRole')}</p>}
       {choice === 'post' && (
         <Labelled label={t('kanbanPipelines.runBy.postLabel')}>
           <select data-edit-role value={role} className={SELECT}

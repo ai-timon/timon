@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import {
   canNameAgent, canRemoveStep, canRenameField, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeStep, setOutputField, setStepFallback,
-  setStepModel, SLUG, stepIssues,
+  rolesFor, setStepModel, SLUG, stepIssues,
   type PipelineIssue,
 } from './pipeline-edit-model';
 import type { PipelineStepView } from './pipeline-types';
@@ -387,17 +387,25 @@ test('a kind change drops a transition the new kind cannot run, and the default 
   accepted(schema, again.steps);
 });
 
-test('a doc step runs on the doc post: changing to or from it moves a chosen post, and says so', async () => {
+test('a doc step runs on the librarian by default or on another post: a chosen post follows a kind change', async () => {
   const schema = await daemonSchema();
+  assert.deepEqual(rolesFor('doc'), ['doc', 'code', 'review', 'merge', 'research', 'chore']);
+  assert.equal(rolesFor('merge').includes('doc'), false, 'only a doc step holds the doc post');
   let steps = newPipelineDraft('Mine').steps;
   steps = insertStep(steps, 'code', 'merge').steps;
   steps = updateStepFor(steps, 'merge', (s) => setRunnerPost(s, 'chore'));
   const { steps: next, removed } = changeStepKind(steps, 'merge', 'doc');
-  assert.equal(next.find((s) => s.id === 'merge')!.role, 'doc');
-  assert.ok(removed.some((r) => r.type === 'role' && r.role === 'chore'));
+  assert.equal(next.find((s) => s.id === 'merge')!.role, 'chore', 'the post the person chose stays');
+  assert.equal(removed.some((r) => r.type === 'role'), false);
   // code → doc: the code step becomes terminal again.
   assert.equal(next.find((s) => s.id === 'code')!.terminal, true);
   accepted(schema, next);
+  // A doc step on its default post: the kind's default follows.
+  const onDoc = updateStepFor(next, 'merge', setDefaultRunner);
+  assert.equal(onDoc.find((s) => s.id === 'merge')!.role, 'doc');
+  const back = changeStepKind(onDoc, 'merge', 'merge');
+  assert.equal(back.steps.find((s) => s.id === 'merge')!.role, 'merge', 'the doc post never follows to another kind');
+  accepted(schema, back.steps);
 });
 
 test('the runner: the post of the kind by default, another post, or a named agent', () => {

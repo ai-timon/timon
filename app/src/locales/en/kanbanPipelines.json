@@ -218,7 +218,7 @@
       "insertAfter": "Insert a step after {step}",
       "insertTitle": "Insert a step",
       "removeStep": "Remove the step {step}",
-      "docRole": "A doc step always runs on the librarian.",
+      "docRole": "The doc post is the librarian: the agent that holds the librarian role writes the doc.",
       "modelFromAgentHint": "The model the agent of the role is set to",
       "fallbackNever": "Never switch to another model when the quota runs out",
       "instructionsCount": "{count} / {max}",
