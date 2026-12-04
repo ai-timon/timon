@@ -581,3 +581,27 @@ test('a user pipeline with GitHub steps is stored with who allowed its remote wr
   // A pipeline that never writes on the forge records nothing.
   assert.equal(createKanbanPipeline({ id: 'local-only', name: 'Local', steps: steps() }, alice, opts).definition.remoteWrites, undefined);
 });
+
+test('a step may name an agent that exists; an unknown one is a field error that never repeats the name', async () => {
+  reset();
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { agentDir, agentConfig } = await import('./paths.js');
+  mkdirSync(agentDir('test-reviewer'), { recursive: true });
+  writeFileSync(agentConfig('test-reviewer'), JSON.stringify({ name: 'test-reviewer', project: 'acme' }));
+  const named = steps() as Record<string, unknown>[];
+  named[1]!.agent = 'test-reviewer';
+  const created = createKanbanPipeline({ id: 'named', name: 'Named', steps: named }, alice, { checkModels: anyModel });
+  assert.equal(created.definition.steps[1]!.agent, 'test-reviewer');
+  assert.equal(created.definition.steps[1]!.role, 'review');
+
+  const ghost = steps() as Record<string, unknown>[];
+  ghost[1]!.agent = 'ghost-agent-x';
+  const error = refused(() => createKanbanPipeline({ id: 'ghost', name: 'Ghost', steps: ghost }, alice, { checkModels: anyModel }),
+    'invalid', /steps\.1\.agent: unknown agent/);
+  assert.deepEqual(error.issues.map((i) => i.path), [['steps', 1, 'agent']]);
+  assert.equal(error.message.includes('ghost-agent-x'), false, 'the name is not echoed');
+  assert.equal(dbApi.getKanbanPipeline('ghost'), undefined);
+  // The check can be replaced (a caller with its own agent list).
+  const ok = createKanbanPipeline({ id: 'ghost', name: 'Ghost', steps: ghost }, alice, { checkModels: anyModel, agentKnown: () => true });
+  assert.equal(ok.definition.steps[1]!.agent, 'ghost-agent-x');
+});

@@ -20,7 +20,9 @@
  * seeing everything does not grant changing it. No viewer = an internal,
  * unscoped caller (the daemon, a single-user install with no accounts).
  */
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
+import { agentConfig } from './paths.js';
 import { dbApi, TASK_TYPES, viewerSeesAll, type DbViewer, type KanbanPipelineRow } from './db.js';
 import { catalogBackend, catalogClaimsModel } from './backends/catalog.js';
 import { installedProfiles } from './backends/registry.js';
@@ -72,9 +74,28 @@ export class KanbanPipelineError extends Error {
 /** Judges the LLM ids of a step; returns the problems, empty when fine. */
 export type StepModelCheck = (step: PipelineStep) => KanbanPipelineIssue[];
 
+/** Does the agent a step names exist? (`agentOnDisk`, or a test's own.) */
+export type StepAgentCheck = (name: string) => boolean;
+
+/**
+ * An agent a step may name: one that exists. Every account sees the whole
+ * agent list (`GET /api/agents` scopes it for a mission only, and a mission
+ * never writes a pipeline), so existing is what "visible to the writer" means.
+ */
+export const agentOnDisk: StepAgentCheck = (name) => {
+  try {
+    return existsSync(agentConfig(name));
+  } catch {
+    // `agentConfig` refuses a name that is not one plain path segment.
+    return false;
+  }
+};
+
 export type KanbanPipelineWriteOptions = {
   /** Replaces the catalogue check (tests, or a caller with its own catalogue). */
   checkModels?: StepModelCheck;
+  /** Replaces the check that the agents the steps name exist (tests). */
+  agentKnown?: StepAgentCheck;
   /** Clock, for the tests. */
   now?: () => number;
   /**
@@ -406,7 +427,11 @@ export function writesRemotely(def: Pick<PipelineDefinition, 'steps'>): boolean 
  * LLM ids the catalogue knows). Returns the parsed definition, every default
  * applied.
  */
-export function validateUserPipeline(input: unknown, checkModels: StepModelCheck = catalogueModelCheck): PipelineDefinition {
+export function validateUserPipeline(
+  input: unknown,
+  checkModels: StepModelCheck = catalogueModelCheck,
+  agentKnown: StepAgentCheck = agentOnDisk,
+): PipelineDefinition {
   const parsed = pipelineDefinitionSchema.safeParse(input);
   if (!parsed.success) throw invalid(issuesOf(parsed.error));
   const def = parsed.data;
@@ -430,6 +455,10 @@ export function validateUserPipeline(input: unknown, checkModels: StepModelCheck
       });
     }
     for (const issue of checkModels(step)) issues.push({ path: ['steps', i, ...issue.path], message: issue.message });
+    // Never repeated: the path names the field, the caller knows what it sent.
+    if (step.agent !== undefined && !agentKnown(step.agent)) {
+      issues.push({ path: ['steps', i, 'agent'], message: 'unknown agent (see timon agent list)' });
+    }
   });
   issues.push(...lineIssues(def), ...runIssues(def), ...pluginIssues(def));
   if (issues.length) throw invalid(issues);
@@ -611,7 +640,7 @@ export function createKanbanPipeline(
   const body = parseBody(kanbanPipelineCreateSchema, input);
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
-  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels), opts);
+  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels, opts.agentKnown), opts);
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
 }
@@ -644,7 +673,7 @@ export function updateKanbanPipeline(
     version: row.version + 1,
     builtin: false,
     steps: body.steps ?? current!.definition.steps,
-  }, opts.checkModels);
+  }, opts.checkModels, opts.agentKnown);
   authorized(def, opts);
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
@@ -676,7 +705,7 @@ export function duplicateKanbanPipeline(
   const name = body.name ?? `${source.definition.name} (copy)`.slice(0, 120);
   const id = body.id ?? freeIdFrom(`${source.definition.id}-copy`);
   const steps: unknown[] = structuredClone(source.definition.steps);
-  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels), opts);
+  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels, opts.agentKnown), opts);
   // The copy keeps the steps, not the decision: whoever duplicates allows it anew.
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
