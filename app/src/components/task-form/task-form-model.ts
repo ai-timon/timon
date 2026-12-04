@@ -161,7 +161,7 @@ export type TaskPipelineListed = {
   id: string;
   name: string;
   builtin: boolean;
-  /** Why it cannot run in the task's project (the list read with `?project=`). */
+  /** Why a task on the chosen agent cannot run it (the list read with `?agent=`). */
   unavailable?: PipelineUnavailable;
 };
 

@@ -14,12 +14,23 @@ export const dynamic = 'force-dynamic';
 
 /** A project slug as the daemon reads one; anything else is not forwarded. */
 const PROJECT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+/** An agent name as the daemon reads one (`agent-name.ts`); anything else is not forwarded. */
+const AGENT = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}._-]{0,199}$/u;
 
-/** `?project=<slug>`: the daemon then says which pipelines cannot run there. */
+/**
+ * `?agent=<name>` (the new-task form) and `?project=<slug>`: the daemon then
+ * says which pipelines a task on that agent, in that project or in none,
+ * could not run, as it judges the task's creation.
+ */
 export async function GET(req?: Request): Promise<Response> {
-  const project = req ? new URL(req.url).searchParams.get('project') : null;
-  const query = project && PROJECT.test(project) ? `?project=${encodeURIComponent(project)}` : '';
-  return proxyJson('GET', `/api/kanban/pipelines${query}`);
+  const params = req ? new URL(req.url).searchParams : null;
+  const query = new URLSearchParams();
+  const agent = params?.get('agent');
+  const project = params?.get('project');
+  if (agent && AGENT.test(agent)) query.set('agent', agent);
+  if (project && PROJECT.test(project)) query.set('project', project);
+  const search = query.toString();
+  return proxyJson('GET', `/api/kanban/pipelines${search ? `?${search}` : ''}`);
 }
 
 export async function POST(req: Request): Promise<Response> {

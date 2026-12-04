@@ -140,27 +140,29 @@ function TaskForm({ host }: { host: TaskFormValue }): ReactElement {
   }, []);
 
   const agent = agents.find((a) => a.name === form.agent_name) ?? null;
-  // The pipelines read again for the task's project: each says whether it can
-  // run there, as the daemon will judge it on creation.
-  const pipelineProject = !isEdit && form.type === 'code' ? agent?.project ?? null : null;
-  const [projectPipelines, setProjectPipelines] = useState<TaskPipelineListed[] | null>(null);
+  // The pipelines read again for the task's agent: the daemon says of each
+  // whether a task on that agent can run it, by the rule it applies to the
+  // creation (the agent's project, or none, where a named code agent's
+  // project counts), so what is offered here is what will be accepted.
+  const pipelineAgent = !isEdit && form.type === 'code' && form.agent_name ? form.agent_name : null;
+  const [agentPipelines, setAgentPipelines] = useState<TaskPipelineListed[] | null>(null);
   useEffect(() => {
-    setProjectPipelines(null);
-    if (!pipelineProject) return;
+    setAgentPipelines(null);
+    if (!pipelineAgent) return;
     let cancelled = false;
-    fetch(`/api/ui/kanban/pipelines?project=${encodeURIComponent(pipelineProject)}`, { cache: 'no-store' })
+    fetch(`/api/ui/kanban/pipelines?agent=${encodeURIComponent(pipelineAgent)}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() as Promise<{ pipelines?: TaskPipelineListed[] }> : { pipelines: undefined }))
-      .then((body) => { if (!cancelled && Array.isArray(body.pipelines)) setProjectPipelines(body.pipelines); })
+      .then((body) => { if (!cancelled && Array.isArray(body.pipelines)) setAgentPipelines(body.pipelines); })
       .catch(() => { /* the plain list stays */ });
     return () => { cancelled = true; };
-  }, [pipelineProject]);
+  }, [pipelineAgent]);
   const depsCandidates = useMemo(
     // A finished task is a pointless dependency, unless it already is one.
     () => existingTasks.filter((x) => x.id !== task?.id && (x.status !== 'DONE' || form.deps.includes(x.id))),
     [existingTasks, task?.id, form.deps],
   );
   const counts = tabCounts(form, files.items.length);
-  const pipelineOptions = taskPipelineChoices(projectPipelines ?? pipelines, form.pipeline)
+  const pipelineOptions = taskPipelineChoices(agentPipelines ?? pipelines, form.pipeline)
     .map((c) => ({
       value: c.value,
       label: 'labelKey' in c ? t(c.labelKey) : c.label,
