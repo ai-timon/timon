@@ -453,11 +453,15 @@ their kind.
   settings belong to that role's agent and do not apply to it.
 
 When the kind changes, a runner still on its default follows the kind; one you
-chose stays. A doc step runs on the librarian unless it names an agent.
+chose stays. A doc step runs on the librarian by default; it can run on
+another post or a named agent like any other step.
 
 **Where a named agent runs.** A named agent works in its own folder, so it
-only runs tasks of its own project, and its step's worktree is cut from that
-folder's repository, whoever created the task. A pipeline is available in a project when
+only runs tasks of its own project, and only when that folder is in the
+project's own Git repository: an agent outside Git, or in another repository,
+makes the pipeline **not available in this project** (**… test-coder, who
+runs the review step, works in another repository**), and saving a pipeline
+that names such an agent is refused. A pipeline is available in a project when
 every step an agent runs resolves to an agent there: the named agent belongs to
 the project, or the project's role has an agent (Timon creates one when the
 project has a folder). Otherwise the planner card and the **New task** form
@@ -467,7 +471,10 @@ is not in this project**), and `kanban_plan`, `kanban_add` and
 `timon task create` refuse it for that project, naming the step. A task in no
 project is judged the same way: a pipeline whose code step names an agent runs
 in that agent's project; one where only a later step names an agent has no
-project to run in, and is shown disabled and refused. With a
+project to run in, and is shown disabled and refused. An orchestrator that
+creates the task must also be allowed to delegate to every agent the
+pipeline's steps name (its **Orchestrates** list), as it must for the task's
+own agent: the creation is refused otherwise. With a
 project open in the editor, a named agent of another project is said under the
 picker.
 
@@ -502,8 +509,8 @@ Each step has these fields:
 | --- | --- |
 | `id` | The step's name in the pipeline, in lowercase letters, digits, `-` or `_` |
 | `kind` | `code`, `review`, `merge` or `doc` for a part; `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
-| `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role and runs on the agent that holds the librarian role; no other step can have it. The wait steps and plugin steps, which the daemon runs, have none |
-| `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
+| `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role by default and runs on the agent that holds the librarian role, or another role; no other step can have the `doc` role. The wait steps and plugin steps, which the daemon runs, have none |
+| `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists and works in its project's repository. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
 | `on` | Where the chain goes next: `pass` (and `timeout`) to the next step, `fail` back to an earlier one |
 | `maxIterations` | How many times a `fail` may send the chain back, from 1 to 10 (3 by default): **Max rounds** in the editor |
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
@@ -863,11 +870,13 @@ the whole chain then follows that copy until its end:
   replaces it with `full` and says so: a pipeline picked in an earlier draft
   of the card, proposed by the agent or kept in a preset, and deleted since; a
   group's pipeline too (the group follows `full`, not the series pipeline).
-- **Its step's agent is gone**: when the agent a step names was deleted, or
-  moved to another project, after the task was created, the step's task is
-  blocked with the reason before it starts, never run on the role's agent
-  instead. Pick another agent for the step in the pipeline (or move the agent
-  back), then retry the task.
+- **Its step's agent is gone**: when the agent a step names was deleted,
+  moved to another project or out of the project's repository after the task
+  was created, the step's task is blocked with the reason before it starts,
+  never run on the role's agent instead. Pick another agent for the step in
+  the pipeline (or move the agent back), then retry the task. The same
+  happens when the orchestrator that created the task may no longer delegate
+  to that agent: let it orchestrate the agent, or pick another one.
 - **Its plugin is gone**: when the plugin that provides one of its steps is
   disabled or removed, a job that reaches that step waits, and its pilot and
   owner are told; it runs the step once the plugin is back, never a built-in
