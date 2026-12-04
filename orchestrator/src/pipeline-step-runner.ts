@@ -1,0 +1,147 @@
+/**
+ * Who runs a step of a Kanban pipeline, told apart from what the step is.
+ *
+ * A step has a KIND (what Timon does with it: a code task, a review verdict,
+ * a merge sha, a doc) and a RUNNER (which agent does it). The runner is the
+ * project post the step declares (`role`, the agent of that post in the
+ * task's project, as always) unless the step names an agent of its own
+ * (`agent`, user pipelines only), which then wins.
+ *
+ * A named agent works in its own folder, so it only runs in a task of its own
+ * project (`config.project`): a pipeline is AVAILABLE in a project when every
+ * step an agent runs resolves to an agent there. The planner, the task form
+ * and the task routes offer or refuse a pipeline on this, and the dispatcher
+ * blocks a step whose named agent was removed or moved since
+ * (`stepAgentRefusal`), never falling back on the post in silence.
+ */
+import { existsSync } from 'node:fs';
+import { loadConfig } from './agent-config.js';
+import { previewRoleAgent, roleForTaskType } from './agent-seed.js';
+import { agentNameKey } from './agent-name.js';
+import { dbApi, isTaskType } from './db.js';
+import { agentConfig } from './paths.js';
+import { isChainStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import { partStepOf } from './pipeline-evaluator.js';
+import { readRoles, type TaskRole } from './projects.js';
+import { taskProjectSlug } from './task-project.js';
+
+/**
+ * The agent the `kind` step of `definition` names, or null: a built-in, a
+ * kind the definition has no daemon part step for, or a step that runs on its
+ * post. Read from the part step the daemon chains (`partStepOf`), the one the
+ * task of that kind stands for.
+ */
+export function stepAgentOf(definition: PipelineDefinition, kind: string): string | null {
+  if (definition.builtin) return null;
+  return partStepOf(definition, kind)?.agent ?? null;
+}
+
+/** Does the agent exist? A name that is not one path segment does not. */
+function agentExists(name: string): boolean {
+  try {
+    return existsSync(agentConfig(name));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The project an agent belongs to, as a task it runs reads it
+ * (`config.project`, else the project folder its cwd sits in); `undefined`
+ * when the agent does not exist, null when it belongs to none.
+ */
+export function agentProjectOf(name: string): string | null | undefined {
+  if (!agentExists(name)) return undefined;
+  try {
+    return taskProjectSlug({}, loadConfig(name));
+  } catch {
+    return null;
+  }
+}
+
+function sameProject(a: string | null | undefined, b: string | null | undefined): boolean {
+  return !!a && !!b && agentNameKey(a) === agentNameKey(b);
+}
+
+/** Why a pipeline cannot run in a project: the first step an agent runs that
+ *  resolves to no agent there. `agent` is the step's own, never the caller's. */
+export type PipelineUnavailable =
+  | { step: string; kind: string; reason: 'no_agent' }
+  | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string };
+
+/** The steps an agent runs: the part steps the daemon chains, and a job step
+ *  a project post runs (the pull request task, on the merge post). */
+function agentRunSteps(definition: PipelineDefinition): PipelineStep[] {
+  return definition.steps.filter((s) => (isChainStepKind(s.kind) && s.scope === 'part' && s.createdBy === 'daemon')
+    || (s.scope === 'job' && s.role !== undefined));
+}
+
+/**
+ * Does the project's post have an agent the dispatcher would run? The doc
+ * post runs on the librarian, whose absence only skips the doc (the kind's
+ * own behaviour): never a reason to refuse. Any other post resolves as the
+ * dispatcher resolves it (pin, holder, naming default): an agent that does not
+ * exist yet is seeded when the project has a folder, so only a project with
+ * neither has no agent for it.
+ */
+function postHasAgent(project: string, role: string): boolean {
+  if (role === 'doc' || !isTaskType(role)) return true;
+  let spec;
+  try { spec = readRoles(project.toLowerCase())[role as TaskRole]; } catch { spec = undefined; }
+  const preview = previewRoleAgent(project, roleForTaskType(role), spec);
+  if (!preview) return true;
+  if (preview.exists) return true;
+  return !!dbApi.getProjectRow(project.toLowerCase())?.cwd;
+}
+
+/**
+ * Why `definition` cannot run in `project`, or null when it can. Built-ins are
+ * never refused: they name no agent, and their posts resolve exactly as they
+ * always did. A named agent runs only in its own project; with no project in
+ * context, a named agent has no project to run in, while a post keeps today's
+ * resolution (the task's own agent).
+ */
+export function pipelineUnavailable(definition: PipelineDefinition, project: string | null): PipelineUnavailable | null {
+  if (definition.builtin) return null;
+  for (const step of agentRunSteps(definition)) {
+    if (step.agent !== undefined) {
+      if (!sameProject(agentProjectOf(step.agent), project)) {
+        return { step: step.id, kind: step.kind, reason: 'agent_elsewhere', agent: step.agent };
+      }
+      continue;
+    }
+    if (project && !postHasAgent(project, step.role ?? step.kind)) return { step: step.id, kind: step.kind, reason: 'no_agent' };
+  }
+  return null;
+}
+
+/**
+ * The project a pipeline is judged against when the caller names none: the
+ * project of the code step's named agent, since the root runs there. Null
+ * when neither says.
+ */
+export function pipelineProjectFor(definition: PipelineDefinition, project: string | null): string | null {
+  if (project) return project;
+  const code = stepAgentOf(definition, 'code');
+  return code ? agentProjectOf(code) ?? null : null;
+}
+
+/** The reason in one English sentence, for an error or a log. */
+export function describePipelineUnavailable(u: PipelineUnavailable): string {
+  return u.reason === 'no_agent'
+    ? `not available in this project: no agent for the ${u.kind} step`
+    : `not available in this project: ${u.agent}, who runs the ${u.kind} step, is not in this project`;
+}
+
+/**
+ * Why the step `step` cannot run its task in a chain of `project`, or null:
+ * the agent it names no longer exists, or belongs to another project now.
+ * The dispatcher blocks the task with it before the spawn.
+ */
+export function stepAgentRefusal(step: Pick<PipelineStep, 'agent' | 'kind'>, project: string | null): string | null {
+  if (step.agent === undefined) return null;
+  const home = agentProjectOf(step.agent);
+  if (home === undefined) return `the agent ${step.agent} that runs the ${step.kind} step no longer exists`;
+  if (!sameProject(home, project)) return `the agent ${step.agent} that runs the ${step.kind} step is no longer in this task's project`;
+  return null;
+}

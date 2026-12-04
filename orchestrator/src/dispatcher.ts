@@ -15,6 +15,7 @@ import { isSelfMergePipeline } from './pipeline-modes.js';
 import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
+import { stepAgentRefusal } from './pipeline-step-runner.js';
 import { bus } from './bus.js';
 import { loadConfig, type AgentConfig } from './agent.js';
 import { agentModelOn, missionModel } from './agent-config.js';
@@ -53,7 +54,7 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
-import { pendingRootOf, taskFallbackOf, taskRoleOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
+import { pendingRootOf, taskFallbackOf, taskRoleOf, taskStepAgentOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
 import { requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { describeStepOutputIssues, readUserStepOutput } from './pipeline-step-output.js';
 import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
@@ -181,6 +182,12 @@ function routeTask(task: TaskRow, seed: boolean): TaskRouting {
   const asNamed: TaskRouting = { agent: task.agent_name, source: 'as_named' };
   const cfg = loadConfig(task.agent_name);
   const slug = taskProjectSlug(task, cfg);
+  // A user pipeline step that names its agent runs on it, whatever the post
+  // (a pin of the post included): the person chose that agent for the step.
+  // Whether it may run here is the dispatch's to judge (`blockIfStepAgentUnavailable`),
+  // never a silent fallback on the post.
+  const stepAgent = taskStepAgentOf(task);
+  if (stepAgent) return { agent: stepAgent, source: 'named', role: roleFromTaskType(taskRoleOf(task)) };
   if (!slug) return asNamed;
   // A user pipeline step runs on the project role it declares; any other
   // task on the role of its type.
@@ -788,11 +795,14 @@ export function resolveRoleSpec(
    *  read it (`pendingRootDefinitionOf`): the launch decides on that copy. */
   rootDefinition?: PipelineDefinition | null,
 ): { backend: BackendName | null; model: string | null; permissionMode: string | null; roleMcpServers: string[] } {
-  const cfg = loadConfig(task.agent_name);
+  // A step that names its agent runs on that agent: its own settings are the
+  // default, and the post's (roles.json) belong to the post's agent.
+  const stepAgent = taskStepAgentOf(task, undefined, rootDefinition);
+  const cfg = loadConfig(stepAgent ?? task.agent_name);
   const slug = taskProjectSlug(task, cfg);
   // The role a user pipeline step declares, else the task's type.
   const roleType = taskRoleOf(task, undefined, rootDefinition);
-  const spec = slug ? readRoleSpec(slug, roleType) : undefined;
+  const spec = slug && !stepAgent ? readRoleSpec(slug, roleType) : undefined;
   const series = readSeriesRole(task, roleType);
   // Weakest to strongest: agent's own setting (default: agent config, project
   // role) < pipeline step's models (pre-filled by the pipeline) < series plan
@@ -904,12 +914,17 @@ export function resolveTaskLlm(
   runner?: string,
 ): { backend: BackendName; model: string | null } {
   const named = cachedConfig(task.agent_name, cache);
-  const cfg = runner && runner !== task.agent_name ? cachedConfig(runner, cache) : named;
+  // Same as at spawn: a step that names its agent reads that agent, never the post's settings.
+  const stepAgent = taskStepAgentOf(task, cache ? (cache.steps ??= {}) : undefined);
+  const owner = runner ?? stepAgent ?? task.agent_name;
+  const cfg = owner !== task.agent_name ? cachedConfig(owner, cache) : named;
   const slug = taskProjectSlug(task, named);
   const roleType = taskRoleOf(task, cache ? (cache.steps ??= {}) : undefined);
   const roleKey = `${slug ?? ''}:${roleType}`;
   let spec: RoleSpec | undefined;
-  if (cache?.roles.has(roleKey)) {
+  if (stepAgent) {
+    spec = undefined;
+  } else if (cache?.roles.has(roleKey)) {
     spec = cache.roles.get(roleKey);
   } else {
     spec = slug ? readRoleSpec(slug, roleType) : undefined;
@@ -1060,6 +1075,32 @@ export function blockIfPipelineUnresolved(task: TaskRow, pipelineId: string): vo
   const reason = `The Kanban pipeline "${pipelineId}" this task was created with no longer exists, or its owner's account `
     + 'no longer sees it. The task was not started: choose another pipeline for it, then retry the task.';
   blockTask(task, reason, daemonMessage('kanban_pipeline_unresolved', { pipeline: pipelineId }));
+}
+
+/**
+ * The project a task's chain runs in: its root's, as a task of that chain
+ * reads it (`taskProjectSlug`). A named step agent is judged against it.
+ */
+function chainProjectOf(task: TaskRow): string | null {
+  let rootId: string | null = null;
+  try { rootId = dbApi.chainDefinitionOf(task).rootId; } catch { rootId = null; }
+  const root = (rootId ? dbApi.getTask(rootId) : undefined) ?? task;
+  try { return taskProjectSlug(root, loadConfig(root.agent_name)); } catch { return root.project ?? null; }
+}
+
+/**
+ * BLOCKED, before the spawn, when the agent the task's user pipeline step
+ * names was removed, or moved to another project, since the task was created:
+ * it works in its own folder, so it cannot run another project's step, and
+ * running the step on the post instead would not be what the person chose.
+ */
+export function blockIfStepAgentUnavailable(task: TaskRow, step: UserPipelineStep | null): boolean {
+  if (!step?.step.agent) return false;
+  const refusal = stepAgentRefusal(step.step, chainProjectOf(task));
+  if (!refusal) return false;
+  const reason = `${refusal}. The task was not started: choose another agent for this step in the pipeline, or move the agent back, then retry the task.`;
+  blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_unavailable', { agent: step.step.agent, kind: step.step.kind }));
+  return true;
 }
 
 /** BLOCKED with the reason when this host has no git for a code/review/merge task (TODO #275). */
@@ -1781,6 +1822,9 @@ async function dispatch(): Promise<void> {
       let taskExtraAllowed: string[] = [];
       try { if (task.extra_skills) taskExtraSkills = JSON.parse(task.extra_skills); } catch { /* */ }
       try { if (task.extra_allowed_tools) taskExtraAllowed = JSON.parse(task.extra_allowed_tools); } catch { /* */ }
+      // A step whose named agent is gone or elsewhere now: routed to it
+      // above, so judged before anything is said or created for it.
+      if (routing.source === 'named' && blockIfStepAgentUnavailable(task, userPipelineStepOf(task))) continue;
       // The card a rerouted task raises would read as the named agent's own rule failing.
       if (rerouted) {
         const allowedOf = (name: string): string[] => { try { return loadConfig(name).allowed_tools ?? []; } catch { return []; } };

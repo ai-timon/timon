@@ -151,6 +151,15 @@ export function taskRoleOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?:
   return role && isTaskType(role) ? role : task.type as TaskType;
 }
 
+/**
+ * The agent a task's user pipeline step names (`agent`), which runs it instead
+ * of the agent of its post, or null: a built-in step, a step that runs on its
+ * post, a task that stands for no step.
+ */
+export function taskStepAgentOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?: PipelineDefinition | null): string | null {
+  return cheapUserStepOf(task, cache, rootDefinition)?.step.agent ?? null;
+}
+
 /** The LLM fields a user pipeline step may set (`pipeline-definition.ts`). */
 export type StepLlm = Pick<PipelineStep, 'backend' | 'model' | 'fallbackBackend' | 'fallbackModel'>;
 

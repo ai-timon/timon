@@ -31,6 +31,7 @@ import { agentDir } from './paths.js';
 import { apiBaseUrl } from './api-url.js';
 import { pendingLanding } from './chain-landing.js';
 import { awaitsApproval } from './chain-approval.js';
+import { stepAgentOf } from './pipeline-step-runner.js';
 
 /** The name the librarian used to be REQUIRED to carry. Kept as a last
  *  resort for installs whose librarian predates roles. */
@@ -140,6 +141,16 @@ function chainDocuments(task: TaskRow, chain: ChainDefinition): boolean {
 }
 
 /**
+ * The agent the doc step of `task`'s user pipeline names, or null: a built-in
+ * chain, a task the daemon did not chain, a doc step that runs on its post.
+ */
+function docStepAgentOf(task: TaskRow, chain: ChainDefinition): string | null {
+  if (chain.source !== 'frozen' || chain.rootId === null || chain.definition.builtin) return null;
+  if (!isDaemonChainStep(task, chain.rootId, !chain.definition.builtin, (id) => dbApi.getTask(id))) return null;
+  return stepAgentOf(chain.definition, 'doc');
+}
+
+/**
  * Creates the `doc` task of a freshly closed terminal task. Called by
  * `task-chain.ts` AFTER the verification-loop, so that terminality is
  * evaluated on a Kanban where the follow-up review/merge already exists.
@@ -170,7 +181,8 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
 
   // "Code only" pipelines: day mode explicitly chosen by the user to
   // go fast, the doc does not have to slot in.
-  if (!chainDocuments(task, chain ?? dbApi.chainDefinitionOf(task))) return;
+  const chainDef = chain ?? dbApi.chainDefinitionOf(task);
+  if (!chainDocuments(task, chainDef)) return;
 
   // A step waiting for a person's approval has not ended its chain: the doc
   // comes once the decision lets the chain end.
@@ -198,7 +210,9 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
   const cfg = loadConfig(task.agent_name);
   const projectSlug = taskProjectSlug(task, cfg);
 
-  const librarian = librarianFor(projectSlug);
+  // The agent a user pipeline's doc step names writes its doc; otherwise the
+  // librarian, as always.
+  const librarian = docStepAgentOf(task, chainDef) ?? librarianFor(projectSlug);
   if (!librarian) {
     console.warn('[doc-task] no agent holds the librarian role — skip');
     return;
