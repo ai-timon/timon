@@ -655,7 +655,12 @@ function worktreeFailure(err: unknown): string {
   return ((e.stderr ?? '').trim() || e.message || 'git worktree add failed').slice(-300);
 }
 
-export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | null> {
+export async function resolveWorktree(
+  task: TaskRow,
+  /** The agent whose folder the task's git work happens in, as the dispatch
+   *  resolved it once (`taskRepoAgentOf` when the caller has none). */
+  repoAgent: string = taskRepoAgentOf(task),
+): Promise<WorktreeInfo | null> {
   // Reviews always resolve through their parent below, including on retries.
   // If everything is already in DB (re-spawn), rebuild the info without
   // recreating the worktree. sourceRepo = agent's cfg.cwd at re-spawn
@@ -666,7 +671,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   // survived and so doesn't lose already-committed work.
   // The repository is the runner's: a step that names its agent works in that
   // agent's folder, not the one of the agent the task was created on.
-  const owner = taskRepoAgentOf(task);
+  const owner = repoAgent;
   if (task.type !== 'review' && task.worktree_path && task.branch_name && task.base_branch && existsSync(task.worktree_path)) {
     const cfg = loadConfig(owner);
     if (cfg.cwd) {
@@ -1153,8 +1158,12 @@ export function blockIfRunnersNotDelegated(task: TaskRow, steps: readonly Pick<P
 }
 
 /** BLOCKED with the reason when this host has no git for a code/review/merge task (TODO #275). */
-export function blockIfGitMissing(task: TaskRow, capabilities?: readonly string[]): boolean {
-  const cwd = agentCwd(taskRepoAgentOf(task));
+export function blockIfGitMissing(
+  task: TaskRow,
+  capabilities?: readonly string[],
+  repoAgent: string = taskRepoAgentOf(task),
+): boolean {
+  const cwd = agentCwd(repoAgent);
   const reason = gitTaskRefusal(task.type, { cwd, ...(capabilities ? { capabilities } : {}) });
   if (!reason) return false;
   console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
@@ -1317,9 +1326,13 @@ export function plannedLanding(
  * What it freezes is written to the row and to `task`, which the caller goes on
  * using for the worktree.
  */
-export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
+export async function blockIfBaseUnavailable(
+  task: TaskRow,
+  /** As `resolveWorktree`: the runner the dispatch resolved once. */
+  repoAgent: string = taskRepoAgentOf(task),
+): Promise<boolean> {
   if (task.type !== 'code' && task.type !== 'merge') return false;
-  const cwd = agentCwd(taskRepoAgentOf(task));
+  const cwd = agentCwd(repoAgent);
   if (!cwd || !(await isGitRepo(cwd))) return false;
   if (!task.integration_mode && !task.base_ref) {
     const inherited = inheritedIntegration(task);
@@ -1330,7 +1343,7 @@ export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
     } else if (!inheritedBase(task)) {
       // A chain already under way (an ancestor has a base) keeps the mode it
       // started with: a setting changed mid-way never splits a chain.
-      const landing = projectLanding(task, taskRepoAgentOf(task));
+      const landing = projectLanding(task, repoAgent);
       if (landing.kind === 'refused') {
         const reason =
           `Integration branch ${landing.branch} is unavailable: ${landing.detail}. The task was not started, ` +
@@ -1454,9 +1467,10 @@ export async function blockIfSharedCheckout(
   task: TaskRow,
   wt: WorktreeInfo | null,
   runningAgent: string,
+  repoAgent: string = taskRepoAgentOf(task),
 ): Promise<boolean> {
   if (wt || (task.type !== 'code' && task.type !== 'merge')) return false;
-  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(taskRepoAgentOf(task)), agentCwd(runningAgent)])];
+  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(repoAgent), agentCwd(runningAgent)])];
   let inRepository = false;
   for (const cwd of cwds) if (cwd && (await isGitRepo(cwd))) inRepository = true;
   if (!inRepository) return false;
@@ -1899,6 +1913,13 @@ async function dispatch(): Promise<void> {
         continue;
       }
       const rootDefinition = pendingRoot?.definition ?? null;
+      // The agent whose folder this launch's git work happens in, resolved
+      // ONCE from the definition read above, in the same synchronous stretch
+      // as the routing that picked the mission's agent: the base check, the
+      // worktree and the shared-checkout guard below all run after an await,
+      // and an edit of the pipeline landing then must not move the worktree
+      // to another runner's repository while the mission starts on this one.
+      const repoAgent = taskStepAgentOf(task, undefined, rootDefinition) ?? task.agent_name;
       if (rootDefinition && blockIfPipelineDenied(task, rootDefinition)) continue;
       // Every agent the definition about to be frozen names, judged against
       // the delegation list of the mission that created the task: the
@@ -1952,20 +1973,20 @@ async function dispatch(): Promise<void> {
       }
       // Same moment, same reason: without git, `resolveWorktree` finds no
       // repository and the mission would start in the shared checkout.
-      if (blockIfGitMissing(task)) continue;
+      if (blockIfGitMissing(task, undefined, repoAgent)) continue;
       // The base a code or merge task starts from must exist before its
       // worktree does: an integration branch is created from the remote here,
       // fail closed, and a missing base is a refusal, not the shared checkout.
-      if (await blockIfBaseUnavailable(task)) continue;
+      if (await blockIfBaseUnavailable(task, repoAgent)) continue;
 
       // Worktree handling: before the spawn, for code/review/merge
       // types, we resolve the worktree to use. If the agent runs in a
       // worktree, we also inject the timon-worktree skill so it knows
       // where it is and how to commit/cleanup properly.
-      const wt = await resolveWorktree(task);
+      const wt = await resolveWorktree(task, repoAgent);
       // A git task the dispatcher could not give a worktree would start in the
       // agent's own folder: the shared checkout every other agent writes to.
-      if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
+      if (await blockIfSharedCheckout(task, wt, effectiveAgentName, repoAgent)) continue;
       // A mission still in its turn on this task, or in its worktree: a second
       // one would write the same files. Not a block: the task waits for it.
       const holder = liveTaskHolder(task, wt?.path ?? null);
