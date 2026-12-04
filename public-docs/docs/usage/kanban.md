@@ -434,8 +434,11 @@ field, its verdict proof and its way back to the code step; a merge gets its
 `merged_sha` field and proof. What belonged to the old kind goes (its default
 fields, its own proof, a way back the new kind cannot take); the fields and
 proofs you added that still make sense stay, and so do the instructions, the
-models and a named agent. Everything removed is listed under the picker until
-your next change. Built-ins stay read-only, and GitHub and plugin steps keep
+models and a named agent. The other steps keep every way back that is still
+valid, such as the return of a step a person approves; one that no longer is
+(an approval sending changes back to a step that is not a code or review step
+any more) goes too. Everything removed is listed under the picker until your
+next change, each way back with the step it left from. Built-ins stay read-only, and GitHub and plugin steps keep
 their kind.
 
 **Run by.** Three choices:
@@ -453,14 +456,18 @@ When the kind changes, a runner still on its default follows the kind; one you
 chose stays. A doc step runs on the librarian unless it names an agent.
 
 **Where a named agent runs.** A named agent works in its own folder, so it
-only runs tasks of its own project. A pipeline is available in a project when
+only runs tasks of its own project, and its step's worktree is cut from that
+folder's repository, whoever created the task. A pipeline is available in a project when
 every step an agent runs resolves to an agent there: the named agent belongs to
 the project, or the project's role has an agent (Timon creates one when the
 project has a folder). Otherwise the planner card and the **New task** form
 show the pipeline disabled, with the reason (**Not available in this project:
 no agent for the review step**, or **… test-coder, who runs the review step,
 is not in this project**), and `kanban_plan`, `kanban_add` and
-`timon task create` refuse it for that project, naming the step. With a
+`timon task create` refuse it for that project, naming the step. A task in no
+project is judged the same way: a pipeline whose code step names an agent runs
+in that agent's project; one where only a later step names an agent has no
+project to run in, and is shown disabled and refused. With a
 project open in the editor, a named agent of another project is said under the
 picker.
 
