@@ -30,7 +30,7 @@ import { createPipeline, deletePipeline, getPipeline, getRunStatus, listPipeline
 import { readRoles, type RoleSpec, type TaskRole } from '../../projects.js';
 import { isTemplateBackend, llmOfMission, previewRoleAgent, roleForTaskType } from '../../agent-seed.js';
 import { taskProjectSlug } from '../../task-project.js';
-import { describePipelineUnavailable, pipelineProjectFor, pipelineUnavailable } from '../../pipeline-step-runner.js';
+import { describePipelineUnavailable, taskPipelineAvailability } from '../../pipeline-step-runner.js';
 import { codeAwaitsMerge } from '../../merge-gate.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
 import { integrationTargetLabel, usesIntegrationBranch } from '../../git-integration.js';
@@ -654,10 +654,7 @@ function pipelineAvailability(
   if (pipeline == null || isBuiltinPipelineId(pipeline)) return { refusal: null, project: null };
   const chosen = getKanbanPipeline(pipeline, viewerFromRequest(req))?.definition;
   if (!chosen) return { refusal: null, project: null };
-  let own: string | null = body.project || null;
-  if (!own && body.agent_name) { try { own = taskProjectSlug({}, loadConfig(body.agent_name)); } catch { own = null; } }
-  const project = pipelineProjectFor(chosen, own);
-  const unavailable = pipelineUnavailable(chosen, project);
+  const { project, unavailable } = taskPipelineAvailability(chosen, body.project || null, body.agent_name || null);
   if (unavailable) return { refusal: describePipelineUnavailable(unavailable), project: null };
   const names = chosen.steps.some((s) => s.agent !== undefined);
   return { refusal: null, project: names && !body.project ? project : null };

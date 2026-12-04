@@ -126,6 +126,26 @@ export function pipelineProjectFor(definition: PipelineDefinition, project: stri
   return code ? agentProjectOf(code) ?? null : null;
 }
 
+/**
+ * Whether a task created on `agentName`, in `project` when the request names
+ * one, can run `definition`, and the project it runs it in: the rule
+ * POST /api/tasks applies, and the one the task form's list asks for
+ * (`GET /api/kanban/pipelines?agent=`), so what the form offers is what the
+ * creation accepts. With no project named, the agent's own project counts;
+ * with none either, a named code agent's project (`pipelineProjectFor`); with
+ * none at all, a pipeline whose step names an agent has no project to run in.
+ */
+export function taskPipelineAvailability(
+  definition: PipelineDefinition,
+  project: string | null,
+  agentName: string | null,
+): { project: string | null; unavailable: PipelineUnavailable | null } {
+  let own = project || null;
+  if (!own && agentName) { try { own = taskProjectSlug({}, loadConfig(agentName)); } catch { own = null; } }
+  const judged = pipelineProjectFor(definition, own);
+  return { project: judged, unavailable: pipelineUnavailable(definition, judged) };
+}
+
 /** The reason in one English sentence, for an error or a log. */
 export function describePipelineUnavailable(u: PipelineUnavailable): string {
   return u.reason === 'no_agent'

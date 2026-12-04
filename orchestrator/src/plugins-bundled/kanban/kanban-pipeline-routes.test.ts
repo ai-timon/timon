@@ -417,3 +417,43 @@ test('the list says, for a project it is asked about, which pipelines cannot run
   assert.equal('unavailable' in await listed('?project=%20bad%20'), false);
   assert.equal((await call('GET', '/api/kanban/pipelines?project=routesother', 'anonymous')).status, 401);
 });
+
+test('asked for an agent, the list judges as the task creation does, with no project as well', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { agentDir, agentConfig } = await import('../../paths.js');
+  const agents: Array<[string, Record<string, unknown>]> = [
+    ['routes.acmeworker', { project: 'routesacme' }],
+    ['routes.builder', { project: 'routesacme' }],
+    // No project, no folder: nothing to read a project from.
+    ['routes.loner', {}],
+  ];
+  for (const [name, config] of agents) {
+    mkdirSync(agentDir(name), { recursive: true });
+    writeFileSync(agentConfig(name), JSON.stringify({ name, ...config }));
+  }
+  const review = steps().map((s) => (s.id === 'review' ? { ...s, agent: 'routes.tester' } : s));
+  const both = review.map((s) => (s.id === 'code' ? { ...s, agent: 'routes.builder' } : s));
+  const onlyReview = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Agent reviewer', steps: review });
+  const withCode = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Agent coder and reviewer', steps: both });
+  assert.equal(onlyReview.status, 201, onlyReview.text);
+  assert.equal(withCode.status, 201, withCode.text);
+  const listed = async (query: string, id: string) => {
+    const r = await call('GET', `/api/kanban/pipelines${query}`, 'editor');
+    assert.equal(r.status, 200, r.text);
+    return (r.json.pipelines as Array<{ id: string; unavailable?: unknown }>).find((p) => p.id === id)!;
+  };
+  const reviewId = String(onlyReview.json.pipeline?.id);
+  const codeId = String(withCode.json.pipeline?.id);
+  // The agent's own project: available.
+  assert.equal('unavailable' in await listed('?agent=routes.acmeworker', reviewId), false);
+  // No project at all: a named reviewer has none to run in, refused as the creation refuses it.
+  assert.deepEqual((await listed('?agent=routes.loner', reviewId)).unavailable,
+    { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'routes.tester' });
+  // No project, but the code step's agent decides it: available, as the creation infers it.
+  assert.equal('unavailable' in await listed('?agent=routes.loner', codeId), false);
+  // A project the task names wins over the agent's.
+  assert.equal('unavailable' in await listed('?agent=routes.loner&project=routesacme', reviewId), false);
+  assert.ok('unavailable' in await listed('?agent=routes.acmeworker&project=routesother', reviewId));
+  // A malformed agent name is not read.
+  assert.equal('unavailable' in await listed('?agent=%2E%2E%2Fx', reviewId), false);
+});
