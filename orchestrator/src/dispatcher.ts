@@ -59,6 +59,7 @@ import { pendingRootOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskStepAge
 import { requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { describeStepOutputIssues, readUserStepOutput } from './pipeline-step-output.js';
 import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
+import { repositoryOfSync } from './git.js';
 import {
   ensureIntegrationBranch, integrationBranchName, integrationBranchRefusal, isIntegrationMode, localBaseRef,
   localTargetOf, usesIntegrationBranch, type IntegrationMode,
@@ -329,14 +330,27 @@ const heldLogged = new Map<string, string>();
  *
  * The shared working directory is the critical resource — two distinct
  * projects pointing at the same repo must serialize, and a project with
- * no identifiable repo must not block the others. We fall back to the
- * slug (then the agent) when the cwd is unreadable, for lack of better.
+ * no identifiable repo must not block the others. The repository is its
+ * canonical Git identity (`repositoryOfSync`, the common git dir), so two
+ * agents working in a subfolder or a linked worktree of the same repository
+ * share one key whatever their cwd says. Outside Git the cwd is the key; we
+ * fall back to the slug (then the agent) when the cwd is unreadable, for
+ * lack of better. `memo`: identities already read this tick, by cwd.
  */
-function mergeLockKey(task: TaskRow): string {
+export function mergeLockKey(task: TaskRow, memo?: Map<string, string | null>): string {
   const owner = taskRepoAgentOf(task);
   let cfg: AgentConfig | null = null;
   try { cfg = loadConfig(owner); } catch { /* unreadable config */ }
-  return cfg?.cwd || taskProjectSlug(task, cfg) || owner;
+  const cwd = cfg?.cwd;
+  if (cwd) {
+    let repo = memo?.get(cwd);
+    if (repo === undefined) {
+      repo = repositoryOfSync(cwd);
+      memo?.set(cwd, repo);
+    }
+    return repo ?? cwd;
+  }
+  return taskProjectSlug(task, cfg) || owner;
 }
 
 
@@ -1769,11 +1783,12 @@ async function dispatch(): Promise<void> {
   // Repos with a merge already in progress. Recomputed each tick then
   // kept up to date along the loop, so we don't launch two in the same
   // tick.
+  const repoKeys = new Map<string, string | null>();
   const mergingRepos = new Set(
     dbApi
       .listTasks('IN_PROGRESS')
       .filter((t) => t.type === 'merge')
-      .map((t) => mergeLockKey(t)),
+      .map((t) => mergeLockKey(t, repoKeys)),
   );
 
   for (const listed of candidates) {
@@ -1797,7 +1812,7 @@ async function dispatch(): Promise<void> {
     // parallel — only the integration serializes, costing a handful of
     // seconds per merge.
     if (task.type === 'merge') {
-      const key = mergeLockKey(task);
+      const key = mergeLockKey(task, repoKeys);
       if (mergingRepos.has(key)) {
         console.log(`[dispatcher] merge ${task.id} waiting: a merge is already in progress on ${key}`);
         continue;
@@ -2069,7 +2084,7 @@ async function dispatch(): Promise<void> {
         : '';
       const resolvedTag = rerouted ? ` (resolved from ${task.agent_name}: ${describeRouting(task.agent_name, routing)})` : '';
       console.log(`[dispatcher] task ${taskId} → mission ${missionId} (${effectiveAgentName}${resolvedTag})${wt ? ' [worktree]' : ''}${overrideTag}`);
-      if (task.type === 'merge') mergingRepos.add(mergeLockKey(task));
+      if (task.type === 'merge') mergingRepos.add(mergeLockKey(task, repoKeys));
       spawnFailures.delete(taskId);
       spawned++;
     } catch (err) {
