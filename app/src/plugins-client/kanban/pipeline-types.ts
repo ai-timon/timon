@@ -122,7 +122,10 @@ export type KanbanPipelineView = {
 export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'no_agent' }
   | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
-  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string };
+  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string }
+  /** The agent the step falls to (its post's, or the task's own) works outside
+   *  the project's repository: never named. */
+  | { step: string; kind: string; reason: 'runner_other_repo' };
 
 /**
  * Built-in behaviours of a step kind, kept in the daemon's code and never in

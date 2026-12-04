@@ -98,6 +98,7 @@ export type PipelineAvailability = Readonly<Record<string, PipelineUnavailable>>
 export function unavailableText(u: PipelineUnavailable): { key: string; vars: Record<string, string> } {
   if (u.reason === 'agent_elsewhere') return { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: u.agent, kind: u.kind } };
   if (u.reason === 'agent_other_repo') return { key: 'taskForm.pipelineUnavailable.agentOtherRepo', vars: { agent: u.agent, kind: u.kind } };
+  if (u.reason === 'runner_other_repo') return { key: 'taskForm.pipelineUnavailable.runnerOtherRepo', vars: { kind: u.kind } };
   return { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: u.kind } };
 }
 
