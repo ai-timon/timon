@@ -661,6 +661,25 @@ function pipelineAvailability(
 }
 
 /**
+ * Why the caller may not choose `pipeline` for a task: an agent one of its
+ * steps names is one the caller does not orchestrate. Choosing the pipeline
+ * hands that agent its step, so the delegation list the task's own agent is
+ * judged by applies to it too (a scoped mission included). Read from the
+ * stored pipeline the caller sees, never the request; null when it may.
+ */
+function pipelineRunnersDenied(req: express.Request, pipeline: string | null | undefined): string | null {
+  if (pipeline == null || isBuiltinPipelineId(pipeline)) return null;
+  const chosen = getKanbanPipeline(pipeline, viewerFromRequest(req))?.definition;
+  if (!chosen) return null;
+  for (const step of chosen.steps) {
+    if (step.agent === undefined) continue;
+    const refusal = delegationRefusal(req, step.agent);
+    if (refusal) return `the chosen Kanban pipeline: step ${step.id}: ${refusal}`;
+  }
+  return null;
+}
+
+/**
  * The agent's config plus the extras `task` already carries: what an edit of
  * that task keeps. Its extra skills count by the tools they pre-authorise.
  */
@@ -827,6 +846,11 @@ export function createTaskFromBody(
   const refusal = delegationRefusal(req, body.agent_name);
   if (refusal) {
     return { status: 403, json: { ...apiError('orchestration_denied', `task refused: ${refusal}`, { detail: refusal }) } };
+  }
+  // The same list for every agent the chosen pipeline's steps name.
+  const runnerRefusal = pipelineRunnersDenied(req, body.pipeline);
+  if (runnerRefusal) {
+    return { status: 403, json: { ...apiError('orchestration_denied', `task refused: ${runnerRefusal}`, { detail: runnerRefusal }) } };
   }
   const overrideRefusal = taskOverrideDenied(req, body, body.agent_name);
   if (overrideRefusal) {

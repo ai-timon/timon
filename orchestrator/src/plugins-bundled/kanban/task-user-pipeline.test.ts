@@ -186,3 +186,27 @@ test('with no project named, a named code agent decides the project, which the t
   const plain = await createIn(ALICE_FLOW, undefined);
   assert.equal((plain.body.task as { project?: unknown }).project, null);
 });
+
+test('a scoped mission may not hand a pipeline step to an agent it does not orchestrate', async () => {
+  // A pilot whose delegation list holds the task's agent, not the step's.
+  mkdirSync(agentDir('scoped.pilot'), { recursive: true });
+  writeFileSync(join(agentDir('scoped.pilot'), 'system-prompt.md'), 'test');
+  writeFileSync(join(agentDir('scoped.pilot'), 'config.json'), JSON.stringify({ cwd: process.env.TIMON_HOME, orchestrates: ['worker'] }));
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'scoped.pilot', 'pilot', undefined, alice.id);
+  const token = issueMissionApiToken(missionId);
+  const post = async (pipeline?: string) => {
+    const r = await fetch(`${base}/api/tasks`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title: 'Part', agent_name: 'worker', type: 'code', project: 'acme', ...(pipeline ? { pipeline } : {}) }),
+    });
+    return { status: r.status, body: await r.json() as Record<string, unknown> };
+  };
+  const denied = await post(ACME_REVIEW);
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.code, 'orchestration_denied');
+  assert.match(String(denied.body.error), /step review: agent "scoped\.pilot" does not orchestrate "acme\.tester"/);
+  // The same mission may still create the task with a pipeline that names no agent.
+  assert.equal((await post(ALICE_FLOW)).status, 201);
+});

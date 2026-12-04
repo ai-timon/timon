@@ -17,7 +17,7 @@ import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
 import { stepAgentRefusal } from './pipeline-step-runner.js';
 import { bus } from './bus.js';
-import { loadConfig, type AgentConfig } from './agent.js';
+import { listAgents, loadConfig, type AgentConfig } from './agent.js';
 import { agentModelOn, missionModel } from './agent-config.js';
 import { reportReroutedShellPreallow } from './auto-mode-preallow.js';
 import { readRoles, type RoleSpec, type TaskRole } from './projects.js';
@@ -36,7 +36,8 @@ import { formatBytes } from './storage-failure.js';
 import { agentDir } from './paths.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
-import { orchestratorForProject } from './main-agent.js';
+import { mainAgentName, orchestratorForProject } from './main-agent.js';
+import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, type RoleAgentPreview } from './agent-seed.js';
 import { repairWaitStall } from './merge-gate.js';
@@ -1095,17 +1096,46 @@ function chainProjectOf(task: TaskRow): string | null {
 
 /**
  * BLOCKED, before the spawn, when the agent the task's user pipeline step
- * names was removed, or moved to another project, since the task was created:
- * it works in its own folder, so it cannot run another project's step, and
- * running the step on the post instead would not be what the person chose.
+ * names was removed, moved to another project or another repository since
+ * the task was created: it works in its own folder, so it cannot run another
+ * project's step, and running the step on the post instead would not be what
+ * the person chose. Then, when the mission that created the chain does not
+ * orchestrate that agent (`blockIfRunnersNotDelegated`): the review, merge,
+ * doc and repair tasks the daemon creates on it are judged here.
  */
 export function blockIfStepAgentUnavailable(task: TaskRow, step: UserPipelineStep | null): boolean {
   if (!step?.step.agent) return false;
   const refusal = stepAgentRefusal(step.step, chainProjectOf(task));
-  if (!refusal) return false;
+  if (!refusal) return blockIfRunnersNotDelegated(task, [step.step]);
   const reason = `${refusal}. The task was not started: choose another agent for this step in the pipeline, or move the agent back, then retry the task.`;
   blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_unavailable', { agent: step.step.agent, kind: step.step.kind }));
   return true;
+}
+
+/**
+ * BLOCKED, before the spawn, when the mission that created the task (its
+ * chain's pilot: the daemon's follow-ups carry the root's creator) may not
+ * hand work to an agent one of `steps` names: the delegation list
+ * `POST /api/tasks` applies (`delegationRefusal`), read again here since the
+ * list, or the pipeline, may have changed since the creation. A task with no
+ * known creator (a person, an operator, a creator since pruned) has no list.
+ */
+export function blockIfRunnersNotDelegated(task: TaskRow, steps: readonly Pick<PipelineStep, 'agent' | 'kind'>[]): boolean {
+  const creator = task.creator_mission_id ? dbApi.getMission(task.creator_mission_id) : undefined;
+  if (!creator) return false;
+  const named = steps.filter((s): s is Pick<PipelineStep, 'kind'> & { agent: string } => s.agent !== undefined);
+  if (named.length === 0) return false;
+  const roster = listAgents();
+  const main = mainAgentName();
+  for (const step of named) {
+    if (mayDelegate(creator.agent_name, step.agent, roster, main)) continue;
+    const why = `agent "${creator.agent_name}" does not orchestrate "${step.agent}", who runs the ${step.kind} step of this task's Kanban pipeline`
+      + explainRefusal(creator.agent_name, step.agent, roster, main);
+    const reason = `${why}. The task was not started: let that agent orchestrate it, or choose another agent for this step, then retry the task.`;
+    blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_not_delegated', { agent: step.agent, kind: step.kind }));
+    return true;
+  }
+  return false;
 }
 
 /** BLOCKED with the reason when this host has no git for a code/review/merge task (TODO #275). */
@@ -1855,6 +1885,10 @@ async function dispatch(): Promise<void> {
       }
       const rootDefinition = pendingRoot?.definition ?? null;
       if (rootDefinition && blockIfPipelineDenied(task, rootDefinition)) continue;
+      // Every agent the definition about to be frozen names, judged against
+      // the delegation list of the mission that created the task: the
+      // definition may have changed since the creation checked it.
+      if (rootDefinition && !rootDefinition.builtin && blockIfRunnersNotDelegated(task, rootDefinition.steps)) continue;
       // The user pipeline step this task runs, if any: its instructions,
       // closing rules and models. Null for every built-in step.
       const userStep = userPipelineStepOf(task, rootDefinition);

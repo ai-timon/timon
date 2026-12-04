@@ -17,10 +17,10 @@ import { join } from 'node:path';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 await import('../tests/helpers/claude-provider.js');
-const { upsertAgent } = await import('./agent.js');
+const { setAgentOrchestrates, upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { agentDir } = await import('./paths.js');
-const { blockIfBaseUnavailable, blockIfGitMissing, blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec, resolveWorktree } = await import('./dispatcher.js');
+const { blockIfBaseUnavailable, blockIfGitMissing, blockIfRunnersNotDelegated, blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec, resolveWorktree } = await import('./dispatcher.js');
 const { taskRepo } = await import('./code-gate.js');
 const { forceRemoveTestWorktree } = await import('./worktree-fixture.js');
 const { disposeTaskWorktree } = await import('./worktree-service.js');
@@ -292,6 +292,45 @@ test('a named coder in the project\'s repository runs a code → review → merg
   } finally {
     for (const w of created) if (w && existsSync(w.path)) await forceRemoveTestWorktree(w);
   }
+});
+
+test('the delegation list of the mission that created the task applies to every named runner at dispatch', () => {
+  // An earlier test removed the review's agent: it exists again here.
+  agent('run.tester', { project: 'runacme', backend: 'claude', model: 'haiku' });
+  agent('run.pilot', { project: 'runacme' });
+  setAgentOrchestrates('run.pilot', ['run.builder']);
+  const pilotMission = randomUUID();
+  dbApi.createMission(pilotMission, 'run.pilot', 'pilot');
+  // At first dispatch, on the definition about to be frozen: the review's
+  // agent is not on the list.
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'run.builder', { type: 'code', pipeline: namedCode.id, project: 'runacme', creatorMissionId: pilotMission });
+  assert.equal(blockIfRunnersNotDelegated(dbApi.getTask(id)!, namedCode.steps), true);
+  const blocked = dbApi.getTask(id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  assert.match(blocked.blocked_reason ?? '', /agent "run\.pilot" does not orchestrate "run\.tester", who runs the review step/);
+  assert.match(blocked.blocked_reason_code ?? '', /kanban_pipeline_step_agent_not_delegated/);
+  // With no creator mission (a person), no list applies.
+  const free = randomUUID();
+  dbApi.createTask(free, 'part', 'run.builder', { type: 'code', pipeline: namedCode.id, project: 'runacme' });
+  assert.equal(blockIfRunnersNotDelegated(dbApi.getTask(free)!, namedCode.steps), false);
+
+  // A follow-up the daemon creates on a named runner carries the root's
+  // creator, and is judged before its spawn.
+  setAgentOrchestrates('run.pilot', ['run.builder', 'run.tester']);
+  const rootId = randomUUID();
+  dbApi.createTask(rootId, 'part', 'run.builder', { type: 'code', pipeline: namedCode.id, project: 'runacme', creatorMissionId: pilotMission });
+  const m = randomUUID();
+  dbApi.createMission(m, 'run.builder', 'part');
+  dbApi.assignTaskMission(rootId, m);
+  dbApi.updateTaskStatus(rootId, 'DONE');
+  const start = dbApi.getTask(rootId)!;
+  const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' })!;
+  const review = dbApi.getTask(reviewId)!;
+  assert.equal(review.creator_mission_id, pilotMission);
+  setAgentOrchestrates('run.pilot', ['run.builder']);
+  assert.equal(blockIfStepAgentUnavailable(review, userPipelineStepOf(review)), true);
+  assert.match(dbApi.getTask(reviewId)!.blocked_reason_code ?? '', /kanban_pipeline_step_agent_not_delegated/);
 });
 
 after(() => rmSync(repoDir, { recursive: true, force: true }));
