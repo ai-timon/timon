@@ -21,10 +21,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { dbApi, type TaskRow } from './db.js';
+import { dbApi, isTaskType, type TaskRow } from './db.js';
 import { isCodeOnlyPipeline } from './pipeline-modes.js';
 import { isDaemonChainStep, type ChainDefinition } from './pipeline-chain.js';
-import { documentsStep } from './pipeline-evaluator.js';
+import { documentsStep, partStepOf } from './pipeline-evaluator.js';
 import { listAgents, loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { agentDir } from './paths.js';
@@ -32,6 +32,8 @@ import { apiBaseUrl } from './api-url.js';
 import { pendingLanding } from './chain-landing.js';
 import { awaitsApproval } from './chain-approval.js';
 import { stepAgentOf } from './pipeline-step-runner.js';
+import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js';
+import { readRoles, type TaskRole } from './projects.js';
 
 /** The name the librarian used to be REQUIRED to carry. Kept as a last
  *  resort for installs whose librarian predates roles. */
@@ -141,13 +143,30 @@ function chainDocuments(task: TaskRow, chain: ChainDefinition): boolean {
 }
 
 /**
- * The agent the doc step of `task`'s user pipeline names, or null: a built-in
- * chain, a task the daemon did not chain, a doc step that runs on its post.
+ * Who the doc step of `task`'s user pipeline runs on, when it says: the agent
+ * it names, or another project post than its default (`role` other than
+ * `doc`). Null for a built-in chain, a task the daemon did not chain, and a
+ * doc step on its default post, which stays the librarian.
  */
-function docStepAgentOf(task: TaskRow, chain: ChainDefinition): string | null {
+function docStepRunnerOf(task: TaskRow, chain: ChainDefinition): { agent: string } | { role: TaskRole } | null {
   if (chain.source !== 'frozen' || chain.rootId === null || chain.definition.builtin) return null;
   if (!isDaemonChainStep(task, chain.rootId, !chain.definition.builtin, (id) => dbApi.getTask(id))) return null;
-  return stepAgentOf(chain.definition, 'doc');
+  const agent = stepAgentOf(chain.definition, 'doc');
+  if (agent) return { agent };
+  const role = partStepOf(chain.definition, 'doc')?.role;
+  return role && role !== 'doc' && isTaskType(role) ? { role: role as TaskRole } : null;
+}
+
+/**
+ * The agent that holds the project post `role` (pin, holder, naming default,
+ * seeded when the project has a folder), as a review or merge step's post
+ * resolves (`roleAgentForProject`). Null with no project.
+ */
+function postAgentFor(slug: string | null, cwd: string | null, role: TaskRole, task: TaskRow): string | null {
+  if (!slug) return null;
+  let spec;
+  try { spec = readRoles(slug.toLowerCase())[role]; } catch { spec = undefined; }
+  return resolveRoleAgent(slug, roleForTaskType(role), { cwd, spec, inherit: inheritedLlm(task.creator_mission_id) });
 }
 
 /**
@@ -210,11 +229,14 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
   const cfg = loadConfig(task.agent_name);
   const projectSlug = taskProjectSlug(task, cfg);
 
-  // The agent a user pipeline's doc step names writes its doc; otherwise the
-  // librarian, as always.
-  const librarian = docStepAgentOf(task, chainDef) ?? librarianFor(projectSlug);
+  // The agent a user pipeline's doc step names writes its doc, or the agent
+  // of the other post it chose; otherwise the librarian, as always.
+  const runner = docStepRunnerOf(task, chainDef);
+  const librarian = runner && 'agent' in runner ? runner.agent
+    : runner ? postAgentFor(projectSlug, cfg.cwd ?? dbApi.getProjectRow((projectSlug ?? '').toLowerCase())?.cwd ?? null, runner.role, task)
+    : librarianFor(projectSlug);
   if (!librarian) {
-    console.warn('[doc-task] no agent holds the librarian role — skip');
+    console.warn(runner ? '[doc-task] no agent holds the doc step\'s post — skip' : '[doc-task] no agent holds the librarian role — skip');
     return;
   }
 

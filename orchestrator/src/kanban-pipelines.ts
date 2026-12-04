@@ -462,13 +462,11 @@ export function validateUserPipeline(
     if (step.role === undefined) return;
     if (!KNOWN_ROLES.includes(step.role)) {
       issues.push({ path: ['steps', i, 'role'], message: `unknown role (expected: ${KNOWN_ROLES.join(' | ')})` });
-    } else if ((step.kind === 'doc') !== (step.role === 'doc')) {
-      // A doc is written by the agent that holds the librarian role, never a
-      // project role's agent (`doc-task.ts`), and no other step can run on it.
-      issues.push({
-        path: ['steps', i, 'role'],
-        message: step.kind === 'doc' ? 'a doc step runs on the librarian: its role is doc' : 'only a doc step has the doc role',
-      });
+    } else if (step.kind !== 'doc' && step.role === 'doc') {
+      // The doc post is the librarian, who only writes docs: a doc step runs
+      // on it by default, or on another post (`doc-task.ts`); no other step
+      // runs on it.
+      issues.push({ path: ['steps', i, 'role'], message: 'only a doc step has the doc role' });
     }
     for (const issue of checkModels(step)) issues.push({ path: ['steps', i, ...issue.path], message: issue.message });
     // Never repeated: the path names the field, the caller knows what it sent.

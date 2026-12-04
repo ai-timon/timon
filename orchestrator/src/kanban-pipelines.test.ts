@@ -120,6 +120,12 @@ test('the user-only checks: no built-in id, known roles, LLM ids, and the schema
   const docRole = steps();
   (docRole[1] as { role: string }).role = 'doc';
   refused(() => createKanbanPipeline({ id: 'd', name: 'D', steps: docRole }, alice, { checkModels: anyModel }), 'invalid', /steps\.1\.role: only a doc step has the doc role/);
+  // A doc step runs on the librarian by default, or on another post.
+  const docOnPost = [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'doc' }, terminal: true },
+    { id: 'doc', kind: 'doc', role: 'research' },
+  ];
+  assert.equal(createKanbanPipeline({ id: 'doc-post', name: 'Doc post', steps: docOnPost }, alice, { checkModels: anyModel }).definition.steps[1]!.role, 'research');
   // Another task type's role is fine on any non-doc step.
   const research = steps();
   (research[1] as { role: string }).role = 'research';

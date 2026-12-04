@@ -30,6 +30,7 @@ const { setRole } = await import('./projects.js');
 const { describePipelineUnavailable, pipelineProjectFor, pipelineUnavailable, stepAgentOf } = await import('./pipeline-step-runner.js');
 const { userPipelineStepOf } = await import('./user-pipeline-step.js');
 const { spawnRepairIteration, spawnReviewRound } = await import('./verification-loop.js');
+const { maybeCreateDocTask } = await import('./doc-task.js');
 
 function agent(name: string, config: Record<string, unknown>): void {
   upsertAgent({ name, system_prompt: 'witness', config: { cwd: process.cwd(), skills: [], mcp_servers: [], memory_scope: 'NONE', ...config } });
@@ -331,6 +332,30 @@ test('the delegation list of the mission that created the task applies to every 
   setAgentOrchestrates('run.pilot', ['run.builder']);
   assert.equal(blockIfStepAgentUnavailable(review, userPipelineStepOf(review)), true);
   assert.match(dbApi.getTask(reviewId)!.blocked_reason_code ?? '', /kanban_pipeline_step_agent_not_delegated/);
+});
+
+test('a doc step runs on the librarian by default, or on the other post it chose', async () => {
+  agent('run.researcher', { project: 'runacme', role: 'researcher' });
+  const docOn = (id: string, role: string) => createKanbanPipeline({
+    id, name: id,
+    steps: [{ id: 'code', kind: 'code', role: 'code', on: { pass: 'doc' }, terminal: true }, { id: 'doc', kind: 'doc', role }],
+  }, null, { checkModels: () => [] }).definition;
+  const onPost = docOn('run-doc-post', 'research');
+  assert.equal(pipelineUnavailable(onPost, 'runacme'), null);
+  dbApi.upsertProject('runbare', { cwd: null });
+  assert.deepEqual(pipelineUnavailable(onPost, 'runbare'), { step: 'code', kind: 'code', reason: 'no_agent' }, 'judged as any post');
+  const documented = async (def: typeof onPost) => {
+    const started = root('run.coder', def.id);
+    dbApi.updateTaskStatus(started.id, 'DONE');
+    await maybeCreateDocTask(dbApi.getTask(started.id)!);
+    return dbApi.listTasks().find((t) => t.type === 'doc' && t.parent_task_id === started.id);
+  };
+  const doc = await documented(onPost);
+  assert.equal(doc?.agent_name, 'run.researcher', 'the research post writes the doc');
+  // The default post is the librarian's: none here, so no doc, as always.
+  assert.equal(await documented(docOn('run-doc-default', 'doc')), undefined);
+  agent('run.librarian', { role: 'librarian' });
+  assert.equal((await documented(docOn('run-doc-default-2', 'doc')))?.agent_name, 'run.librarian');
 });
 
 after(() => rmSync(repoDir, { recursive: true, force: true }));
