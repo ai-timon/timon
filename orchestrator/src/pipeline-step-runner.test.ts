@@ -7,11 +7,11 @@
  */
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -23,6 +23,7 @@ const { agentDir } = await import('./paths.js');
 const { blockIfBaseUnavailable, blockIfGitMissing, blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec, resolveWorktree } = await import('./dispatcher.js');
 const { taskRepo } = await import('./code-gate.js');
 const { forceRemoveTestWorktree } = await import('./worktree-fixture.js');
+const { disposeTaskWorktree } = await import('./worktree-service.js');
 const { createKanbanPipeline } = await import('./kanban-pipelines.js');
 const { definitionFor } = await import('./pipeline-modes.js');
 const { setRole } = await import('./projects.js');
@@ -158,45 +159,139 @@ test('dispatch blocks a step whose named agent moved to another project, then on
   assert.match(dbApi.getTask(reviewId)!.blocked_reason ?? '', /run\.tester that runs the review step no longer exists/);
 });
 
-test('a code step on its named agent gets its worktree from that agent\'s repository, not the launcher\'s', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'timon-step-runner-repo-'));
-  const repo = (name: string): string => {
-    const path = join(dir, name);
-    execFileSync('git', ['init', '-q', '-b', 'main', path]);
-    const git = (...args: string[]) => execFileSync('git', ['-C', path, ...args], { stdio: 'pipe' });
-    git('config', 'user.name', 'Test');
-    git('config', 'user.email', 'test@example.invalid');
-    writeFileSync(join(path, 'README.md'), name);
-    git('add', '.');
-    git('commit', '-q', '-m', 'init');
-    return realpathSync(path);
-  };
-  const launcherRepo = repo('launcher');
-  const runnerRepo = repo('runner');
-  agent('run.launcher', { project: 'runacme', cwd: launcherRepo });
-  agent('run.repo-builder', { project: 'runacme', cwd: runnerRepo });
-  const def = pipeline('run-named-repo', { code: 'run.repo-builder' });
-  const id = randomUUID();
-  dbApi.createTask(id, 'part', 'run.launcher', { type: 'code', pipeline: def.id, project: 'runacme' });
-  const task = dbApi.getTask(id)!;
-  let wt: Awaited<ReturnType<typeof resolveWorktree>> = null;
+// ── One repository per chain ────────────────────────────────────────────────
+
+const repoDir = mkdtempSync(join(tmpdir(), 'timon-step-runner-repo-'));
+function repo(name: string): string {
+  const path = join(repoDir, name);
+  execFileSync('git', ['init', '-q', '-b', 'main', path]);
+  const git = (...args: string[]) => execFileSync('git', ['-C', path, ...args], { stdio: 'pipe' });
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.invalid');
+  writeFileSync(join(path, 'README.md'), name);
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  return realpathSync(path);
+}
+const projectRepo = repo('project');
+const otherRepo = repo('other');
+dbApi.upsertProject('runrepo', { cwd: projectRepo });
+agent('run.repo-launcher', { project: 'runrepo', cwd: projectRepo });
+agent('run.repo-coder', { project: 'runrepo', cwd: projectRepo });
+agent('run.repo-reviewer', { project: 'runrepo', role: 'reviewer', cwd: projectRepo });
+agent('run.repo-merger', { project: 'runrepo', role: 'merger', cwd: projectRepo });
+const MERGE = {
+  id: 'merge', kind: 'merge', role: 'merge', terminal: true,
+  output: { merged_sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'merged_sha' }],
+};
+function chainPipeline(id: string, agents: { code?: string; merge?: string }) {
+  return createKanbanPipeline({
+    id, name: id,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' }, ...(agents.code ? { agent: agents.code } : {}) },
+      { ...REVIEW, on: { pass: 'merge', fail: 'code' } },
+      { ...MERGE, ...(agents.merge ? { agent: agents.merge } : {}) },
+    ],
+  }, null, { checkModels: () => [] }).definition;
+}
+const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+const commonDir = (cwd: string) => realpathSync(git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
+
+test('a named merger in another repository of the project is refused at save, at launch and at dispatch', () => {
+  // Saved while it worked in the project's repository, then moved to another one.
+  const def = chainPipeline('run-repo-merger', { merge: 'run.repo-merger' });
+  assert.equal(pipelineUnavailable(def, 'runrepo'), null);
+  agent('run.repo-merger', { project: 'runrepo', role: 'merger', cwd: otherRepo });
   try {
-    assert.equal(previewTaskRouting(task).agent, 'run.repo-builder');
-    assert.equal(blockIfGitMissing(task), false);
-    assert.equal(await blockIfBaseUnavailable(task), false);
-    wt = await resolveWorktree(task);
-    assert.ok(wt, 'a worktree is prepared');
-    assert.equal(wt.sourceRepo, runnerRepo, 'cut from the runner\'s repository');
-    const common = execFileSync('git', ['-C', wt.path, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim();
-    assert.equal(realpathSync(common), realpathSync(join(runnerRepo, '.git')));
-    // Started: the chain froze its copy, and a re-spawn reuses the same repository.
-    dbApi.assignTaskMission(id, (() => { const m = randomUUID(); dbApi.createMission(m, 'run.repo-builder', 'part'); return m; })());
-    const again = await resolveWorktree(dbApi.getTask(id)!);
-    assert.equal(again?.sourceRepo, runnerRepo);
-    // The close checks read the same repository once the worktree is gone.
-    assert.equal(taskRepo({ ...dbApi.getTask(id)!, worktree_path: null }), runnerRepo);
+    const refused = pipelineUnavailable(def, 'runrepo');
+    assert.deepEqual(refused, { step: 'merge', kind: 'merge', reason: 'agent_other_repo', agent: 'run.repo-merger' });
+    assert.equal(describePipelineUnavailable(refused!), 'not available in this project: run.repo-merger, who runs the merge step, works in another repository');
+    // An agent outside Git is no better.
+    agent('run.repo-merger', { project: 'runrepo', role: 'merger', cwd: repoDir });
+    assert.equal(pipelineUnavailable(def, 'runrepo')?.reason, 'agent_other_repo');
+    agent('run.repo-merger', { project: 'runrepo', role: 'merger', cwd: otherRepo });
+    // A new pipeline naming it is refused at save, without the name.
+    assert.throws(
+      () => chainPipeline('run-repo-merger-2', { merge: 'run.repo-merger' }),
+      (err: Error) => /steps\.2\.agent: this agent works outside its project's repository/.test(err.message) && !err.message.includes('run.repo-merger'),
+    );
+
+    // A chain started before the move: its merge task is blocked before the spawn.
+    const id = randomUUID();
+    dbApi.createTask(id, 'part', 'run.repo-launcher', { type: 'code', pipeline: def.id, project: 'runrepo' });
+    const m = randomUUID();
+    dbApi.createMission(m, 'run.repo-launcher', 'part');
+    dbApi.assignTaskMission(id, m);
+    dbApi.updateTaskStatus(id, 'DONE');
+    const start = dbApi.getTask(id)!;
+    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Sent back', body: 'again' })!;
+    dbApi.updateTaskStatus(reviewId, 'DONE');
+    const mergeId = randomUUID();
+    dbApi.createTask(mergeId, 'merge: part', 'run.repo-merger', { type: 'merge', deps: [reviewId], parentTaskId: reviewId, project: 'runrepo' });
+    const merge = dbApi.getTask(mergeId)!;
+    assert.equal(userPipelineStepOf(merge)?.step.agent, 'run.repo-merger');
+    assert.equal(blockIfStepAgentUnavailable(merge, userPipelineStepOf(merge)), true);
+    const blocked = dbApi.getTask(mergeId)!;
+    assert.equal(blocked.status, 'BLOCKED');
+    assert.match(blocked.blocked_reason ?? '', /run\.repo-merger that runs the merge step works in another repository than this task's project/);
   } finally {
-    if (wt) await forceRemoveTestWorktree(wt);
-    rmSync(dir, { recursive: true, force: true });
+    agent('run.repo-merger', { project: 'runrepo', role: 'merger', cwd: projectRepo });
   }
 });
+
+test('a named coder in the project\'s repository runs a code → review → merge chain whose worktree is cleaned up', async () => {
+  const def = chainPipeline('run-repo-coder', { code: 'run.repo-coder' });
+  assert.equal(pipelineUnavailable(def, 'runrepo'), null);
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'run.repo-launcher', { type: 'code', pipeline: def.id, project: 'runrepo' });
+  const created: Awaited<ReturnType<typeof resolveWorktree>>[] = [];
+  try {
+    const task = dbApi.getTask(id)!;
+    assert.equal(previewTaskRouting(task).agent, 'run.repo-coder');
+    assert.equal(blockIfStepAgentUnavailable(task, userPipelineStepOf(task)), false);
+    assert.equal(blockIfGitMissing(task), false);
+    assert.equal(await blockIfBaseUnavailable(task), false);
+    const wt = await resolveWorktree(task);
+    assert.ok(wt, 'a worktree is prepared');
+    created.push(wt);
+    assert.equal(commonDir(wt.path), commonDir(projectRepo), 'cut from the project\'s repository');
+    writeFileSync(join(wt.path, 'feature.txt'), 'feature');
+    git(wt.path, 'add', '.');
+    git(wt.path, 'commit', '-q', '-m', 'feat: a feature');
+
+    // Code done: the review inherits the same worktree.
+    const m = randomUUID();
+    dbApi.createMission(m, 'run.repo-coder', 'part');
+    dbApi.assignTaskMission(id, m);
+    dbApi.updateTaskStatus(id, 'DONE');
+    const start = dbApi.getTask(id)!;
+    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' })!;
+    const review = dbApi.getTask(reviewId)!;
+    assert.equal(review.agent_name, 'run.repo-reviewer');
+    const inherited = await resolveWorktree(review);
+    assert.equal(inherited?.path, wt.path);
+    dbApi.updateTaskStatus(reviewId, 'DONE');
+
+    // The merge, on the merge post, works in the same repository.
+    const mergeId = randomUUID();
+    dbApi.createTask(mergeId, 'merge: part', 'run.repo-merger', { type: 'merge', deps: [reviewId], parentTaskId: reviewId, project: 'runrepo' });
+    const merge = dbApi.getTask(mergeId)!;
+    assert.equal(blockIfStepAgentUnavailable(merge, userPipelineStepOf(merge)), false);
+    const mergeWt = await resolveWorktree(merge);
+    assert.ok(mergeWt, 'a merge worktree is prepared');
+    created.push(mergeWt);
+    assert.equal(commonDir(mergeWt.path), commonDir(projectRepo));
+    git(mergeWt.path, 'merge', '--no-ff', '-q', '-m', 'merge: integrate the task branch into main', start.branch_name!);
+    git(projectRepo, 'merge', '--ff-only', '-q', mergeWt.branch);
+    assert.equal(taskRepo({ ...start, worktree_path: null }), projectRepo, 'the close checks read the project\'s repository');
+
+    // Cleaned up as any chain's: the code task's worktree goes.
+    const { disposed } = await disposeTaskWorktree(dbApi.getTask(id)!);
+    assert.equal(disposed, true);
+    assert.equal(existsSync(wt.path), false);
+  } finally {
+    for (const w of created) if (w && existsSync(w.path)) await forceRemoveTestWorktree(w);
+  }
+});
+
+after(() => rmSync(repoDir, { recursive: true, force: true }));

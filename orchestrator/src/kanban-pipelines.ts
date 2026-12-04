@@ -23,6 +23,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { agentConfig } from './paths.js';
+import { agentProjectOf, inProjectRepository } from './pipeline-step-runner.js';
 import { dbApi, TASK_TYPES, viewerSeesAll, type DbViewer, type KanbanPipelineRow } from './db.js';
 import { catalogBackend, catalogClaimsModel } from './backends/catalog.js';
 import { installedProfiles } from './backends/registry.js';
@@ -91,11 +92,25 @@ export const agentOnDisk: StepAgentCheck = (name) => {
   }
 };
 
+/**
+ * Does the agent a step names work in its own project's repository
+ * (`inProjectRepository`)? One that does not can run a step in no project at
+ * all, so the save refuses it. An agent of no project, or one that does not
+ * exist (the other check's to say), is not judged here: where it may run is
+ * the launch's to say (`pipelineUnavailable`).
+ */
+export const agentInOwnRepository: StepAgentCheck = (name) => {
+  const project = agentProjectOf(name);
+  return !project || inProjectRepository(name, project);
+};
+
 export type KanbanPipelineWriteOptions = {
   /** Replaces the catalogue check (tests, or a caller with its own catalogue). */
   checkModels?: StepModelCheck;
   /** Replaces the check that the agents the steps name exist (tests). */
   agentKnown?: StepAgentCheck;
+  /** Replaces the check that they work in their project's repository (tests). */
+  agentRepository?: StepAgentCheck;
   /** Clock, for the tests. */
   now?: () => number;
   /**
@@ -431,6 +446,7 @@ export function validateUserPipeline(
   input: unknown,
   checkModels: StepModelCheck = catalogueModelCheck,
   agentKnown: StepAgentCheck = agentOnDisk,
+  agentRepository: StepAgentCheck = agentInOwnRepository,
 ): PipelineDefinition {
   const parsed = pipelineDefinitionSchema.safeParse(input);
   if (!parsed.success) throw invalid(issuesOf(parsed.error));
@@ -458,6 +474,8 @@ export function validateUserPipeline(
     // Never repeated: the path names the field, the caller knows what it sent.
     if (step.agent !== undefined && !agentKnown(step.agent)) {
       issues.push({ path: ['steps', i, 'agent'], message: 'unknown agent (see timon agent list)' });
+    } else if (step.agent !== undefined && !agentRepository(step.agent)) {
+      issues.push({ path: ['steps', i, 'agent'], message: 'this agent works outside its project\'s repository: it can run no step' });
     }
   });
   issues.push(...lineIssues(def), ...runIssues(def), ...pluginIssues(def));
@@ -649,7 +667,7 @@ export function createKanbanPipeline(
   const body = parseBody(kanbanPipelineCreateSchema, input);
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
-  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels, opts.agentKnown), opts);
+  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels, opts.agentKnown, opts.agentRepository), opts);
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
 }
@@ -682,7 +700,7 @@ export function updateKanbanPipeline(
     version: row.version + 1,
     builtin: false,
     steps: body.steps ?? current!.definition.steps,
-  }, opts.checkModels, opts.agentKnown);
+  }, opts.checkModels, opts.agentKnown, opts.agentRepository);
   authorized(def, opts);
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
@@ -714,7 +732,7 @@ export function duplicateKanbanPipeline(
   const name = body.name ?? `${source.definition.name} (copy)`.slice(0, 120);
   const id = body.id ?? freeIdFrom(`${source.definition.id}-copy`);
   const steps: unknown[] = structuredClone(source.definition.steps);
-  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels, opts.agentKnown), opts);
+  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels, opts.agentKnown, opts.agentRepository), opts);
   // The copy keeps the steps, not the decision: whoever duplicates allows it anew.
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);

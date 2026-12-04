@@ -8,14 +8,19 @@
  * (`agent`, user pipelines only), which then wins.
  *
  * A named agent works in its own folder, so it only runs in a task of its own
- * project (`config.project`): a pipeline is AVAILABLE in a project when every
- * step an agent runs resolves to an agent there. The planner, the task form
+ * project (`config.project`) and only when that folder is in the project's
+ * own Git repository (`inProjectRepository`): a pipeline is AVAILABLE in a
+ * project when every step an agent runs resolves to such an agent there. The
+ * repository rule is what keeps a chain in ONE repository whoever runs its
+ * steps, so the merge, the worktree GC and the pruning keep resolving it as
+ * they always did, from the task's own agent and project. The planner, the task form
  * and the task routes offer or refuse a pipeline on this, and the dispatcher
  * blocks a step whose named agent was removed or moved since
  * (`stepAgentRefusal`), never falling back on the post in silence.
  */
 import { existsSync } from 'node:fs';
 import { loadConfig } from './agent-config.js';
+import { repositoryOfSync } from './git.js';
 import { previewRoleAgent, roleForTaskType } from './agent-seed.js';
 import { agentNameKey } from './agent-name.js';
 import { dbApi, isTaskType } from './db.js';
@@ -67,7 +72,24 @@ function sameProject(a: string | null | undefined, b: string | null | undefined)
  *  resolves to no agent there. `agent` is the step's own, never the caller's. */
 export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'no_agent' }
-  | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string };
+  | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
+  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string };
+
+/**
+ * Does the agent `name` work in the Git repository of `project`'s folder
+ * (`repositoryOfSync`: its checkout, a worktree or a subfolder of it)? An
+ * agent outside Git, or in another repository, does not. A project with no
+ * repository (no folder, or one outside Git) has none to share: its agent
+ * must then be outside Git too, or its worktree would be cut from a
+ * repository the chain's other tasks never read.
+ */
+export function inProjectRepository(name: string, project: string): boolean {
+  let cwd: string | null = null;
+  try { cwd = loadConfig(name).cwd ?? null; } catch { cwd = null; }
+  const own = repositoryOfSync(cwd);
+  const shared = repositoryOfSync(dbApi.getProjectRow(project.toLowerCase())?.cwd ?? null);
+  return own === shared;
+}
 
 /** The steps an agent runs: the part steps the daemon chains, and a job step
  *  a project post runs (the pull request task, on the merge post). */
@@ -105,8 +127,11 @@ export function pipelineUnavailable(definition: PipelineDefinition, project: str
   if (definition.builtin) return null;
   for (const step of agentRunSteps(definition)) {
     if (step.agent !== undefined) {
-      if (!sameProject(agentProjectOf(step.agent), project)) {
+      if (!project || !sameProject(agentProjectOf(step.agent), project)) {
         return { step: step.id, kind: step.kind, reason: 'agent_elsewhere', agent: step.agent };
+      }
+      if (!inProjectRepository(step.agent, project)) {
+        return { step: step.id, kind: step.kind, reason: 'agent_other_repo', agent: step.agent };
       }
       continue;
     }
@@ -148,20 +173,22 @@ export function taskPipelineAvailability(
 
 /** The reason in one English sentence, for an error or a log. */
 export function describePipelineUnavailable(u: PipelineUnavailable): string {
-  return u.reason === 'no_agent'
-    ? `not available in this project: no agent for the ${u.kind} step`
-    : `not available in this project: ${u.agent}, who runs the ${u.kind} step, is not in this project`;
+  if (u.reason === 'no_agent') return `not available in this project: no agent for the ${u.kind} step`;
+  if (u.reason === 'agent_other_repo') return `not available in this project: ${u.agent}, who runs the ${u.kind} step, works in another repository`;
+  return `not available in this project: ${u.agent}, who runs the ${u.kind} step, is not in this project`;
 }
 
 /**
  * Why the step `step` cannot run its task in a chain of `project`, or null:
- * the agent it names no longer exists, or belongs to another project now.
+ * the agent it names no longer exists, belongs to another project now, or
+ * no longer works in the project's repository.
  * The dispatcher blocks the task with it before the spawn.
  */
 export function stepAgentRefusal(step: Pick<PipelineStep, 'agent' | 'kind'>, project: string | null): string | null {
   if (step.agent === undefined) return null;
   const home = agentProjectOf(step.agent);
   if (home === undefined) return `the agent ${step.agent} that runs the ${step.kind} step no longer exists`;
-  if (!sameProject(home, project)) return `the agent ${step.agent} that runs the ${step.kind} step is no longer in this task's project`;
+  if (!project || !sameProject(home, project)) return `the agent ${step.agent} that runs the ${step.kind} step is no longer in this task's project`;
+  if (!inProjectRepository(step.agent, project)) return `the agent ${step.agent} that runs the ${step.kind} step works in another repository than this task's project`;
   return null;
 }
