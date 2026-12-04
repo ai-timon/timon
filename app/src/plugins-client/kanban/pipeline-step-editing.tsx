@@ -141,11 +141,13 @@ export function Labelled({ label, children, aside }: { label: string; children: 
 // ─── Kind and runner ─────────────────────────────────────────────────────
 
 /** One line on what a kind removal took away, in plain words. */
-function removalText(removal: KindChangeRemoval, stepName: (id: string) => string): string {
+function removalText(removal: KindChangeRemoval, editedId: string, stepName: (id: string) => string): string {
   switch (removal.type) {
     case 'field': return t('kanbanPipelines.kindChange.field', { field: removal.name });
     case 'proof': return t('kanbanPipelines.kindChange.proof', { proof: t(`kanbanPipelines.proofKind.${removal.id}`) });
-    case 'transition': return t(`kanbanPipelines.kindChange.${removal.event}`, { step: stepName(removal.to) });
+    case 'transition': return removal.step === editedId
+      ? t(`kanbanPipelines.kindChange.${removal.event}`, { step: stepName(removal.to) })
+      : t(`kanbanPipelines.kindChange.${removal.event}From`, { from: stepName(removal.step), step: stepName(removal.to) });
     case 'role': return t('kanbanPipelines.kindChange.role', { role: removal.role });
   }
 }
@@ -205,7 +207,7 @@ export function KindField({
       {shown.length > 0 && (
         <div data-kind-change-notice role="status" className="flex flex-col gap-0.5 rounded-md bg-warning/10 px-2.5 py-2 text-[11.5px]">
           <span className="font-medium">{t('kanbanPipelines.kindChange.title')}</span>
-          {shown.map((r, i) => <span key={i} className="text-muted-foreground">{removalText(r, name)}</span>)}
+          {shown.map((r, i) => <span key={i} className="text-muted-foreground">{removalText(r, step.id, name)}</span>)}
         </div>
       )}
     </div>

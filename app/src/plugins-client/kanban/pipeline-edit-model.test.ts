@@ -374,7 +374,7 @@ test('a kind change drops a transition the new kind cannot run, and the default 
   const { steps: next, removed } = changeStepKind(codeReviewDoc(), 'review', 'merge');
   const merge = next.find((s) => s.id === 'review')!;
   assert.equal(merge.role, 'merge', 'the default post follows the kind');
-  assert.deepEqual(removed.find((r) => r.type === 'transition'), { type: 'transition', event: 'fail', to: 'code' });
+  assert.deepEqual(removed.find((r) => r.type === 'transition'), { type: 'transition', step: 'review', event: 'fail', to: 'code' });
   accepted(schema, next);
   // And back: a new review gets its loop and its verdict again.
   assert.equal(changeStepKind(next, 'review', 'merge').removed.length, 0, 'the same kind changes nothing');
@@ -414,6 +414,43 @@ test('the runner: the post of the kind by default, another post, or a named agen
   assert.equal(back.role, 'review');
   assert.equal(canNameAgent(review), true);
   assert.equal(canNameAgent({ kind: 'open_pr', scope: 'job', createdBy: 'pilot' }), false);
+});
+
+test('a kind change keeps every valid way back on the other steps, and lists each one it breaks', async () => {
+  const schema = await daemonSchema();
+  // code → review → doc, both later steps approved by a person; the doc's
+  // approval sends changes back to the review.
+  let three = newPipelineDraft('Mine').steps;
+  three = insertStep(three, 'code', 'review').steps;
+  three = insertStep(three, 'review', 'doc').steps;
+  three = updateStepFor(three, 'doc', (s) => ({ ...s, proof: [{ id: 'approved_by_human' }], on: { ...s.on, fail: 'review' } }));
+  three = updateStepFor(three, 'review', (s) => ({ ...s, proof: [...s.proof, { id: 'approved_by_human' }] }));
+  accepted(schema, three);
+
+  // The doc step's approval return to the review is unaffected by turning the doc into a merge.
+  const turned = changeStepKind(three, 'doc', 'merge');
+  assert.equal(turned.steps.find((s) => s.id === 'doc')!.on.fail, 'review', 'its own approval return stays');
+  assert.equal(turned.steps.find((s) => s.id === 'review')!.on.fail, 'code', 'the review keeps its loop');
+  assert.equal(turned.removed.filter((r) => r.type === 'transition').length, 0);
+  accepted(schema, turned.steps);
+
+  // The review turned merge: the doc's approval return to the code step is
+  // not affected by it and stays (normalizing alone drops any fail off a
+  // step that is not a review).
+  const reviewApproved = updateStepFor(three, 'doc', (s) => ({ ...s, on: { ...s.on, fail: 'code' } }));
+  const merged = changeStepKind(reviewApproved, 'review', 'merge');
+  assert.equal(merged.steps.find((s) => s.id === 'doc')!.on.fail, 'code', 'another step\'s approval return stays');
+  assert.equal(merged.steps.find((s) => s.id === 'review')!.on.fail, 'code', 'the changed step is approved: its return stays');
+  assert.deepEqual(merged.removed.filter((r) => r.type === 'transition'), []);
+  accepted(schema, merged.steps);
+
+  // A return to the changed step that its new kind cannot take any more is
+  // reported from the step it left: the doc's approval return to a review
+  // that is now a merge (an approval returns to a code or review step only).
+  const lost = changeStepKind(three, 'review', 'merge');
+  assert.equal(lost.steps.find((s) => s.id === 'doc')!.on.fail, undefined);
+  assert.deepEqual(lost.removed.filter((r) => r.type === 'transition'), [{ type: 'transition', step: 'doc', event: 'fail', to: 'review' }]);
+  accepted(schema, lost.steps);
 });
 
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {

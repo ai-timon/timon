@@ -565,8 +565,24 @@ export function kindChoices(steps: readonly PipelineStepView[], id: string): Kin
 export type KindChangeRemoval =
   | { type: 'field'; name: string }
   | { type: 'proof'; id: string }
-  | { type: 'transition'; event: 'fail' | 'timeout'; to: string }
+  /** `step`: the step the transition leaves from, the changed one or another. */
+  | { type: 'transition'; step: string; event: TransitionEvent; to: string }
   | { type: 'role'; role: string };
+
+type TransitionEvent = 'pass' | 'fail' | 'timeout';
+const TRANSITION_EVENTS: readonly TransitionEvent[] = ['pass', 'fail', 'timeout'];
+
+/**
+ * May `step` keep a fail back to `to` on this line? A review's repair loop, or
+ * the way back of a step a person approves (their requested changes take it),
+ * to a step `failTargets` offers. What `normalizeLine` keeps of a fail, and
+ * the approval returns it does not know about.
+ */
+function failStays(steps: readonly PipelineStepView[], step: PipelineStepView, to: string): boolean {
+  if (step.scope !== 'part') return false;
+  if (step.kind !== 'review' && !step.proof.some((p) => p.id === APPROVAL_PROOF)) return false;
+  return failTargets(steps, step.id).some((s) => s.id === to);
+}
 
 /** The proofs only one kind carries: they go with it. */
 const KIND_PROOFS: Partial<Record<ChainStepKind, string>> = { review: 'review_verdict', merge: 'merged_sha' };
@@ -623,17 +639,22 @@ export function changeStepKind(
     // what it had, for the line's rules to judge.
     on: kind === 'review' && !step.on.fail && after.on.fail ? { ...step.on, fail: after.on.fail } : step.on,
   };
-  const normalized = normalizeLine(steps.map((s) => (s.id === id ? changed : s)));
-  // A step a person approves keeps its way back to a code or review step:
-  // their requested changes take it, whatever the kind (`failTargets`).
-  const back = changed.on.fail;
-  const next = back && proof.some((p) => p.id === APPROVAL_PROOF) && failTargets(normalized, id).some((s) => s.id === back)
-    ? normalized.map((s) => (s.id === id ? { ...s, on: { ...s.on, fail: back } } : s))
-    : normalized;
-  const now = next.find((s) => s.id === id)!;
-  for (const event of ['fail', 'timeout'] as const) {
-    const was = step.on[event];
-    if (was && now.on[event] !== was) removed.push({ type: 'transition', event, to: was });
+  const edited = steps.map((s) => (s.id === id ? changed : s));
+  const normalized = normalizeLine(edited);
+  // Every step keeps a way back that is still valid: a review's repair loop,
+  // and the return of a step a person approves, whatever its kind
+  // (`failStays`), on the changed step as on any other.
+  const next = normalized.map((s) => {
+    const back = edited.find((e) => e.id === s.id)?.on.fail;
+    return back && !s.on.fail && failStays(normalized, s, back) ? { ...s, on: { ...s.on, fail: back } } : s;
+  });
+  // Every edge the change took away, from whichever step it left.
+  for (const was of steps) {
+    const now = next.find((s) => s.id === was.id);
+    for (const event of TRANSITION_EVENTS) {
+      const to = was.on[event];
+      if (to && now?.on[event] !== to) removed.push({ type: 'transition', step: was.id, event, to });
+    }
   }
   return { steps: next, removed };
 }
