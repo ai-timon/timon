@@ -159,4 +159,6 @@ test('a pipeline that cannot run in the project is kept in the list with why, an
   assert.deepEqual(unavailableText(reason), { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: 'review' } });
   assert.deepEqual(unavailableText({ step: 'code', kind: 'code', reason: 'agent_elsewhere', agent: 'x' }),
     { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: 'x', kind: 'code' } });
+  assert.deepEqual(unavailableText({ step: 'merge', kind: 'merge', reason: 'agent_other_repo', agent: 'y' }),
+    { key: 'taskForm.pipelineUnavailable.agentOtherRepo', vars: { agent: 'y', kind: 'merge' } });
 });

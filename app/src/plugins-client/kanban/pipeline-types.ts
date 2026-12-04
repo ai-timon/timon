@@ -121,7 +121,8 @@ export type KanbanPipelineView = {
  *  resolves to no agent there (`pipeline-step-runner.ts` of the daemon). */
 export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'no_agent' }
-  | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string };
+  | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
+  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string };
 
 /**
  * Built-in behaviours of a step kind, kept in the daemon's code and never in

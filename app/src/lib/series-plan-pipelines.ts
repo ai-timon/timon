@@ -96,9 +96,9 @@ export type PipelineAvailability = Readonly<Record<string, PipelineUnavailable>>
 
 /** The reason a pipeline is offered disabled, as a dictionary key and its values. */
 export function unavailableText(u: PipelineUnavailable): { key: string; vars: Record<string, string> } {
-  return u.reason === 'agent_elsewhere'
-    ? { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: u.agent, kind: u.kind } }
-    : { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: u.kind } };
+  if (u.reason === 'agent_elsewhere') return { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: u.agent, kind: u.kind } };
+  if (u.reason === 'agent_other_repo') return { key: 'taskForm.pipelineUnavailable.agentOtherRepo', vars: { agent: u.agent, kind: u.kind } };
+  return { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: u.kind } };
 }
 
 /**
