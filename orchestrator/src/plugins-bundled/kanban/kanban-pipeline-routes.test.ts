@@ -392,3 +392,80 @@ test('pipeline-extensions: anonymous 401, an account without kanban:read 403, a 
     proof.dispose();
   }
 });
+
+test('the list says, for a project it is asked about, which pipelines cannot run there and why', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { agentDir, agentConfig } = await import('../../paths.js');
+  const { execFileSync } = await import('node:child_process');
+  // A named agent runs only in its project's Git repository: both projects share one.
+  const repo = join(process.env.TIMON_HOME!, 'routes-repo');
+  execFileSync('git', ['init', '-q', repo]);
+  mkdirSync(agentDir('routes.tester'), { recursive: true });
+  writeFileSync(agentConfig('routes.tester'), JSON.stringify({ name: 'routes.tester', project: 'routesacme', cwd: repo }));
+  for (const slug of ['routesacme', 'routesother']) dbApi.upsertProject(slug, { cwd: repo });
+  const named = steps().map((s) => (s.id === 'review' ? { ...s, agent: 'routes.tester' } : s));
+  const created = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Named reviewer', steps: named });
+  assert.equal(created.status, 201, created.text);
+  const id = String(created.json.pipeline?.id);
+  const listed = async (query: string) => {
+    const r = await call('GET', `/api/kanban/pipelines${query}`, 'editor');
+    assert.equal(r.status, 200, r.text);
+    return (r.json.pipelines as Array<{ id: string; unavailable?: unknown }>).find((p) => p.id === id)!;
+  };
+  assert.equal('unavailable' in await listed(''), false, 'no project asked: nothing judged');
+  assert.equal('unavailable' in await listed('?project=routesacme'), false);
+  assert.deepEqual((await listed('?project=routesother')).unavailable,
+    { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'routes.tester' });
+  // A project the daemon does not know, or a malformed one, reads as none.
+  assert.equal('unavailable' in await listed('?project=no-such-project'), false);
+  assert.equal('unavailable' in await listed('?project=%20bad%20'), false);
+  assert.equal((await call('GET', '/api/kanban/pipelines?project=routesother', 'anonymous')).status, 401);
+});
+
+test('asked for an agent, the list judges as the task creation does, with no project as well', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { agentDir, agentConfig } = await import('../../paths.js');
+  // The repository the previous test made both projects' own.
+  const repo = join(process.env.TIMON_HOME!, 'routes-repo');
+  const agents: Array<[string, Record<string, unknown>]> = [
+    ['routes.acmeworker', { project: 'routesacme', cwd: repo }],
+    ['routes.builder', { project: 'routesacme', cwd: repo }],
+    // No project, no folder: nothing to read a project from.
+    ['routes.loner', {}],
+    // No project either, but its folder is the projects' repository.
+    ['routes.repoloner', { cwd: repo }],
+  ];
+  for (const [name, config] of agents) {
+    mkdirSync(agentDir(name), { recursive: true });
+    writeFileSync(agentConfig(name), JSON.stringify({ name, ...config }));
+  }
+  const review = steps().map((s) => (s.id === 'review' ? { ...s, agent: 'routes.tester' } : s));
+  const both = review.map((s) => (s.id === 'code' ? { ...s, agent: 'routes.builder' } : s));
+  const onlyReview = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Agent reviewer', steps: review });
+  const withCode = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Agent coder and reviewer', steps: both });
+  assert.equal(onlyReview.status, 201, onlyReview.text);
+  assert.equal(withCode.status, 201, withCode.text);
+  const listed = async (query: string, id: string) => {
+    const r = await call('GET', `/api/kanban/pipelines${query}`, 'editor');
+    assert.equal(r.status, 200, r.text);
+    return (r.json.pipelines as Array<{ id: string; unavailable?: unknown }>).find((p) => p.id === id)!;
+  };
+  const reviewId = String(onlyReview.json.pipeline?.id);
+  const codeId = String(withCode.json.pipeline?.id);
+  // The agent's own project: available.
+  assert.equal('unavailable' in await listed('?agent=routes.acmeworker', reviewId), false);
+  // No project at all: a named reviewer has none to run in, refused as the creation refuses it.
+  assert.deepEqual((await listed('?agent=routes.loner', reviewId)).unavailable,
+    { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'routes.tester' });
+  // No project, but the code step's agent decides it: available, as the creation infers it.
+  assert.equal('unavailable' in await listed('?agent=routes.repoloner', codeId), false);
+  // ... as long as the task's own agent works in that project's repository:
+  // the vacant merge post would fall to it. Never named back.
+  assert.deepEqual((await listed('?agent=routes.loner', codeId)).unavailable,
+    { step: 'merge', kind: 'merge', reason: 'runner_other_repo' });
+  // A project the task names wins over the agent's.
+  assert.equal('unavailable' in await listed('?agent=routes.repoloner&project=routesacme', reviewId), false);
+  assert.ok('unavailable' in await listed('?agent=routes.acmeworker&project=routesother', reviewId));
+  // A malformed agent name is not read.
+  assert.equal('unavailable' in await listed('?agent=%2E%2E%2Fx', reviewId), false);
+});

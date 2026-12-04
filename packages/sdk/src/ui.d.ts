@@ -2395,6 +2395,8 @@ declare module '@timon/ui' {
     kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
     /** Project role whose agent runs the step; absent on a `wait_*` step, which the daemon runs. */
     role?: string;
+    /** A named agent that runs a part step instead of the agent of its role (the post); the pipeline then only runs in that agent's project. */
+    agent?: string;
     instructions: string;
     output: Record<string, { type: string; required: boolean; values?: string[] }>;
     /** `approved_by_human` names no field: a person approves the step once its other proofs pass (on `open_pr`, before anything of the job is pushed). `checks_green` (on `wait_checks`) and `pr_merged` (on `wait_remote_merge`) read the forge. */

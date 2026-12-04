@@ -30,7 +30,8 @@
 import { randomUUID } from 'node:crypto';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi } from './db.js';
-import { getKanbanPipelineForAccount } from './kanban-pipelines.js';
+import { getKanbanPipelineForAccount, listKanbanPipelinesForAccount } from './kanban-pipelines.js';
+import { describePipelineUnavailable, pipelineProjectFor, pipelineUnavailable, type PipelineUnavailable } from './pipeline-step-runner.js';
 import { combineGithubSteps, freezeSteps, githubPolicyText, parseFrozenSteps, type JobGithubSteps } from './job-landing-policy.js';
 import type { PipelineDefinition } from './pipeline-definition.js';
 import { missionOverrideAuthority, pipelineLlmRefusal } from './users/privileged-overrides.js';
@@ -58,7 +59,7 @@ import {
   type SeriesPlanVolet,
 } from './series-plan.js';
 import { seriesPlanDefaults } from './series-plan-defaults.js';
-import { planLanding, planLandingForm, type PlanLanding } from './plan-landing.js';
+import { planLanding, planLandingForm, planProject, type PlanLanding } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
 import { approvalMotif, findApproval, motifLabel, rememberApproval, rememberableScopes, shellCommandOfTool } from './approval-rules.js';
 import { loadConfig } from './agent-config.js';
@@ -741,7 +742,7 @@ function withSeriesPlanDefaults(input: RequestInput): unknown {
     const defaults = seriesPlanDefaults(input.mission_id, input.agent);
     return {
       ...(input.input as Record<string, unknown>),
-      form: { ...formWithUsablePipelines(input.mission_id, form), defaults, ...formLanding(input, form) },
+      form: { ...formWithUsablePipelines(input.mission_id, form), defaults, ...formLanding(input, form), ...formPipelineAvailability(input) },
     };
   } catch (err) {
     console.error(`[permissions] series plan defaults unavailable: ${(err as Error).message}`);
@@ -771,6 +772,46 @@ function formWithUsablePipelines(missionId: string, form: Record<string, unknown
     usable,
   );
   return { ...rest, ...kept };
+}
+
+/**
+ * The pipelines of the account the card is for that cannot run in the job's
+ * project, each with why (`pipeline-step-runner.ts`): the card shows them
+ * disabled with the reason, and the answer is refused the same way
+ * (`planAvailabilityRefusal`). Absent when every one can run.
+ */
+function formPipelineAvailability(input: RequestInput): { pipeline_availability?: Record<string, PipelineUnavailable> } {
+  try {
+    const project = planProject(input.agent, input.mission_id)?.slug ?? null;
+    const owner = dbApi.getMission(input.mission_id)?.owner_user_id ?? null;
+    const out: Record<string, PipelineUnavailable> = {};
+    for (const pipeline of listKanbanPipelinesForAccount(owner)) {
+      const unavailable = pipelineUnavailable(pipeline.definition, pipelineProjectFor(pipeline.definition, project));
+      if (unavailable) out[pipeline.definition.id] = unavailable;
+    }
+    return Object.keys(out).length ? { pipeline_availability: out } : {};
+  } catch (err) {
+    console.error(`[permissions] series plan pipeline availability unavailable: ${(err as Error).message}`);
+    return {};
+  }
+}
+
+/**
+ * Why a pipeline a plan's parts follow cannot run in the job's project, or
+ * null: the first that cannot, named with its step. Read with the account the
+ * card was answered for, as `planPipelineRefusal` reads it.
+ */
+function planAvailabilityRefusal(p: Omit<Pending, 'resolve'>, plan: SeriesPlanAnswer, volets: readonly SeriesPlanVolet[]): string | null {
+  const project = planProject(p.agent, p.mission_id)?.slug ?? null;
+  const owner = dbApi.getMission(p.mission_id)?.owner_user_id ?? null;
+  for (const id of planPartPipelineIds(plan, volets)) {
+    let definition: PipelineDefinition | null = null;
+    try { definition = getKanbanPipelineForAccount(id, owner)?.definition ?? null; } catch { definition = null; }
+    if (!definition) continue;
+    const unavailable = pipelineUnavailable(definition, pipelineProjectFor(definition, project));
+    if (unavailable) return `is ${describePipelineUnavailable(unavailable)}`;
+  }
+  return null;
 }
 
 /**
@@ -1466,6 +1507,19 @@ function withSeriesPlan(p: Omit<Pending, 'resolve'>, final: PermissionDecision):
       message:
         `The Kanban pipeline chosen in the planner ${pipelineRefusal}. Nothing was applied: `
         + 'call `kanban_plan` again, with a pipeline from `kanban_pipeline_list` or none.',
+    };
+  }
+  // A pipeline whose steps an agent of the job's project cannot run (a named
+  // agent of another project, a post with no agent): the card showed it
+  // disabled, so an answer naming it is refused rather than half applied.
+  const availability = planAvailabilityRefusal(p, plan, volets);
+  if (availability) {
+    console.log(`[permissions] series plan pipeline unavailable (mission ${p.mission_id.slice(0, 8)}) — ${availability}`);
+    return {
+      behavior: 'deny',
+      message:
+        `The Kanban pipeline chosen in the planner ${availability}. Nothing was applied: call \`kanban_plan\` again `
+        + 'with a pipeline every step of which an agent of this project can run, or none.',
     };
   }
   // A project that lands through pull requests: every task on the job's

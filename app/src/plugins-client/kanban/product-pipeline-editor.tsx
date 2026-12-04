@@ -15,7 +15,7 @@ import {
   canRemoveStep, needsRemoteWriteConfirmation, NEW_PIPELINE_ID, pipelineIssues, pluginKindOf, removeStep, stepIssues, writesOnForge,
 } from './pipeline-edit-model';
 import {
-  AddJobStepButton, AddProof, AgentFields, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow,
+  AddJobStepButton, AddProof, AgentFields, ContractFields, InsertStepButton, IssueLines, KindField, OnFailField, PluginConfigFields, ProofRow,
   PublicationApprovalField, TransitionFields,
 } from './pipeline-step-editing';
 import {
@@ -59,11 +59,16 @@ function stepTitle(step: PipelineStepView): string {
   return step.id === step.kind ? kindLabel(step.kind) : t('kanbanPipelines.stepTitle', { kind: kindLabel(step.kind), id: step.id });
 }
 
-/** Who runs the step: the role, and the project's agent for it when a project is in context. */
-function runnerText(step: PipelineStepView, agents: Readonly<Record<string, string>>): string {
+/**
+ * Who runs the step, in plain words, never the bare post as if it were the
+ * kind: the agent the step names, else the agent of its post in the project
+ * in context, else the post itself ("the review agent of the project").
+ */
+export function runnerText(step: Pick<PipelineStepView, 'role' | 'agent'>, agents: Readonly<Record<string, string>>): string {
+  if (step.agent) return t('kanbanPipelines.runBy.card.agent', { agent: step.agent });
   if (step.role === undefined) return t('kanbanPipelines.runnerDaemon');
   const agent = agents[step.role];
-  return agent ? t('kanbanPipelines.runnerAgent', { role: step.role, agent }) : t('kanbanPipelines.runnerRole', { role: step.role });
+  return agent ? t('kanbanPipelines.runBy.card.resolved', { agent, role: step.role }) : t('kanbanPipelines.runBy.card.post', { role: step.role });
 }
 
 /** Who runs a plugin step: the plugin by its label, or that none provides it now. */
@@ -404,11 +409,12 @@ function Section({ title, children }: { title: string; children: ReactNode }): R
   );
 }
 
+/** A read-only setting: what it is, then what it resolves to as a muted line under it. */
 function Row({ children, aside }: { children: ReactNode; aside?: ReactNode }): ReactElement {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-[12.5px]">
+    <div className="flex flex-col gap-0.5 rounded-lg bg-muted/50 px-3 py-2 text-[12.5px]">
       <span className="min-w-0">{children}</span>
-      {aside != null && <span className="flex-none text-[11.5px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-[11.5px] text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -487,9 +493,7 @@ function GithubStepSections({ pipeline, editor, step }: {
         {isDaemonRunKind(step.kind) ? (
           <Row>{t('kanbanPipelines.inspector.runByDaemon')}</Row>
         ) : (
-          <Row aside={editor.agents.merge ?? (editor.project ? null : t('kanbanPipelines.inspector.noProject'))}>
-            {t('kanbanPipelines.runnerRole', { role: 'merge' })}
-          </Row>
+          <Row>{runnerText({ role: 'merge' }, editor.agents)}</Row>
         )}
         <p className="m-0 text-[11.5px] text-muted-foreground">{t(`kanbanPipelines.kindHelp.${step.kind}`)}</p>
       </Section>
@@ -673,12 +677,14 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
 
         {isGithubStepKind(step.kind) ? <GithubStepSections pipeline={pipeline} editor={editor} step={step} />
           : isPluginStepKind(step.kind) ? <PluginStepSections pipeline={pipeline} editor={editor} step={step} /> : (<>
+        <Section title={t('kanbanPipelines.inspector.kindSection')}>
+          <KindField editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} />
+        </Section>
+
         <Section title={t('kanbanPipelines.inspector.agent')}>
           {editing ? <AgentFields editor={editor} pipeline={pipeline} step={step} /> : (
             <>
-              <Row aside={editor.agents[step.role ?? ''] ?? (editor.project ? null : t('kanbanPipelines.inspector.noProject'))}>
-                {t('kanbanPipelines.runnerRole', { role: step.role ?? '' })}
-              </Row>
+              <Row aside={runnerText(step, editor.agents)}>{t('kanbanPipelines.runBy.label')}</Row>
               <Row aside={modelText(step)}>{t('kanbanPipelines.inspector.models')}</Row>
               {fallback && <Row aside={fallback}>{t('kanbanPipelines.inspector.fallback')}</Row>}
               <div className="flex items-center justify-between gap-2 pt-1 text-[12px]">

@@ -113,6 +113,9 @@ type _GroupRolesAreTaskTypes = Assert<Equals<SeriesPlanGroupRole, ContractTaskTy
 export type PlanPipelineStep = {
   kind: string;
   role?: string;
+  /** The agent the step names (`pipeline-step-runner.ts`): a code step's goes
+   *  on the plan's code tasks. */
+  agent?: string;
   scope?: string;
   createdBy?: string;
   backend?: string;
@@ -635,6 +638,17 @@ export function planPartPipelineIds(
   return [...ids].sort();
 }
 
+/**
+ * The agent the code step of a pipeline of the person's own names, or null
+ * (a built-in, or a code step that runs on its post): the plan's code task is
+ * created for it, as the dispatcher would route it there anyway.
+ */
+function codeStepAgent(pipeline: string, lookup?: PlanPipelineLookup): string | null {
+  const steps = userPipelineSteps(pipeline, lookup);
+  const code = steps?.find((s) => s.kind === 'code' && (s.scope ?? 'part') === 'part' && (s.createdBy ?? 'daemon') === 'daemon');
+  return code?.agent ?? null;
+}
+
 /** Roles of the form whose main model is set for the series: those that
  *  are task types. `orchestrator` and `mission` are missions, not
  *  tasks — their model does not go through the dispatcher. */
@@ -826,8 +840,10 @@ export function seriesPlanCommands(
       const title = volets[i]?.title ?? '<part title>';
       const planGroup = volets[i]?.group ? ` --plan-group ${shellQuote(volets[i]!.group!)}` : '';
       const own = partPipeline(answer, volets[i]?.group) ?? pipeline;
+      const coder = codeStepAgent(own, lookup);
+      const agent = coder ? ` --agent ${shellQuote(coder)}` : '';
       cmds.push(
-        `timon task create --type code --pipeline ${own}${group}${planGroup}${base} `
+        `timon task create --type code --pipeline ${own}${agent}${group}${planGroup}${base} `
         + `--title ${shellQuote(title)} --description '<part brief>'`,
       );
     }

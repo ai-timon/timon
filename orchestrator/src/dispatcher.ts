@@ -15,8 +15,9 @@ import { isSelfMergePipeline } from './pipeline-modes.js';
 import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
+import { chainRepositoryRefusal, stepAgentRefusal } from './pipeline-step-runner.js';
 import { bus } from './bus.js';
-import { loadConfig, type AgentConfig } from './agent.js';
+import { listAgents, loadConfig, type AgentConfig } from './agent.js';
 import { agentModelOn, missionModel } from './agent-config.js';
 import { reportReroutedShellPreallow } from './auto-mode-preallow.js';
 import { readRoles, type RoleSpec, type TaskRole } from './projects.js';
@@ -35,7 +36,8 @@ import { formatBytes } from './storage-failure.js';
 import { agentDir } from './paths.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
-import { orchestratorForProject } from './main-agent.js';
+import { mainAgentName, orchestratorForProject } from './main-agent.js';
+import { explainRefusal, mayDelegate } from './agent-orchestration.js';
 import { messageTime } from './message-dates.js';
 import { CONVENTION_ROLES, inheritedLlm, previewRoleAgent, resolveRoleAgentPreview, roleForTaskType, type RoleAgentPreview } from './agent-seed.js';
 import { repairWaitStall } from './merge-gate.js';
@@ -53,10 +55,11 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
-import { pendingRootOf, taskFallbackOf, taskRoleOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
+import { pendingRootOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskStepAgentOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
 import { requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { describeStepOutputIssues, readUserStepOutput } from './pipeline-step-output.js';
 import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
+import { repositoryOfSync } from './git.js';
 import {
   ensureIntegrationBranch, integrationBranchName, integrationBranchRefusal, isIntegrationMode, localBaseRef,
   localTargetOf, usesIntegrationBranch, type IntegrationMode,
@@ -181,6 +184,12 @@ function routeTask(task: TaskRow, seed: boolean): TaskRouting {
   const asNamed: TaskRouting = { agent: task.agent_name, source: 'as_named' };
   const cfg = loadConfig(task.agent_name);
   const slug = taskProjectSlug(task, cfg);
+  // A user pipeline step that names its agent runs on it, whatever the post
+  // (a pin of the post included): the person chose that agent for the step.
+  // Whether it may run here is the dispatch's to judge (`blockIfStepAgentUnavailable`),
+  // never a silent fallback on the post.
+  const stepAgent = taskStepAgentOf(task);
+  if (stepAgent) return { agent: stepAgent, source: 'named', role: roleFromTaskType(taskRoleOf(task)) };
   if (!slug) return asNamed;
   // A user pipeline step runs on the project role it declares; any other
   // task on the role of its type.
@@ -321,14 +330,29 @@ const heldLogged = new Map<string, string>();
  *
  * The shared working directory is the critical resource — two distinct
  * projects pointing at the same repo must serialize, and a project with
- * no identifiable repo must not block the others. We fall back to the
- * slug (then the agent) when the cwd is unreadable, for lack of better.
+ * no identifiable repo must not block the others. The repository is its
+ * canonical Git identity (`repositoryOfSync`, the common git dir), so two
+ * agents working in a subfolder or a linked worktree of the same repository
+ * share one key whatever their cwd says. Outside Git the cwd is the key; we
+ * fall back to the slug (then the agent) when the cwd is unreadable, for
+ * lack of better. `memo`: identities already read this tick, by cwd.
  */
-function mergeLockKey(task: TaskRow): string {
+export function mergeLockKey(task: TaskRow, memo?: Map<string, string | null>): string {
+  const owner = taskRepoAgentOf(task);
   let cfg: AgentConfig | null = null;
-  try { cfg = loadConfig(task.agent_name); } catch { /* unreadable config */ }
-  return cfg?.cwd || taskProjectSlug(task, cfg) || task.agent_name;
+  try { cfg = loadConfig(owner); } catch { /* unreadable config */ }
+  const cwd = cfg?.cwd;
+  if (cwd) {
+    let repo = memo?.get(cwd);
+    if (repo === undefined) {
+      repo = repositoryOfSync(cwd);
+      memo?.set(cwd, repo);
+    }
+    return repo ?? cwd;
+  }
+  return taskProjectSlug(task, cfg) || owner;
 }
+
 
 const lastRefresh = new Map<string, RefreshOutcome>();
 
@@ -631,7 +655,12 @@ function worktreeFailure(err: unknown): string {
   return ((e.stderr ?? '').trim() || e.message || 'git worktree add failed').slice(-300);
 }
 
-export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | null> {
+export async function resolveWorktree(
+  task: TaskRow,
+  /** The agent whose folder the task's git work happens in, as the dispatch
+   *  resolved it once (`taskRepoAgentOf` when the caller has none). */
+  repoAgent: string = taskRepoAgentOf(task),
+): Promise<WorktreeInfo | null> {
   // Reviews always resolve through their parent below, including on retries.
   // If everything is already in DB (re-spawn), rebuild the info without
   // recreating the worktree. sourceRepo = agent's cfg.cwd at re-spawn
@@ -640,8 +669,11 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   // Spawning on a non-existent cwd kills the mission instantly — we then
   // fall back to normal creation, which reattaches to the branch if it
   // survived and so doesn't lose already-committed work.
+  // The repository is the runner's: a step that names its agent works in that
+  // agent's folder, not the one of the agent the task was created on.
+  const owner = repoAgent;
   if (task.type !== 'review' && task.worktree_path && task.branch_name && task.base_branch && existsSync(task.worktree_path)) {
-    const cfg = loadConfig(task.agent_name);
+    const cfg = loadConfig(owner);
     if (cfg.cwd) {
       // Refresh onto the base BEFORE handing control back to the agent.
       // A worktree is created on the FIRST spawn and reused afterward: a
@@ -666,7 +698,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   }
 
   if (task.type === 'code') {
-    const cfg = loadConfig(task.agent_name);
+    const cfg = loadConfig(owner);
     if (!cfg.cwd || !(await isGitRepo(cfg.cwd))) return null;
     try {
       // The task's explicit base if it carries one: without it,
@@ -694,7 +726,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   // 2026-08-20). It now does everything on its own; `main` only advances
   // via a final fast-forward, under lock.
   if (task.type === 'merge') {
-    const cfg = loadConfig(task.agent_name);
+    const cfg = loadConfig(owner);
     if (!cfg.cwd || !(await isGitRepo(cfg.cwd))) return null;
     try {
       // Own base, else the one its code task(s) were created with. The shared
@@ -723,7 +755,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
       const dep = dbApi.getTask(depId);
       if (dep?.worktree_path && dep.branch_name && dep.base_branch && existsSync(dep.worktree_path)) {
         // The inherited worktree belongs to the parent, not the reviewer account.
-        const cfg = loadConfig(dep.agent_name);
+        const cfg = loadConfig(taskRepoAgentOf(dep));
         if (!cfg.cwd) continue;
         await prepareWorktreeDependencies(cfg.cwd, dep.worktree_path);
         // Also tag this task with the inherited worktree so the
@@ -788,11 +820,14 @@ export function resolveRoleSpec(
    *  read it (`pendingRootDefinitionOf`): the launch decides on that copy. */
   rootDefinition?: PipelineDefinition | null,
 ): { backend: BackendName | null; model: string | null; permissionMode: string | null; roleMcpServers: string[] } {
-  const cfg = loadConfig(task.agent_name);
+  // A step that names its agent runs on that agent: its own settings are the
+  // default, and the post's (roles.json) belong to the post's agent.
+  const stepAgent = taskStepAgentOf(task, undefined, rootDefinition);
+  const cfg = loadConfig(stepAgent ?? task.agent_name);
   const slug = taskProjectSlug(task, cfg);
   // The role a user pipeline step declares, else the task's type.
   const roleType = taskRoleOf(task, undefined, rootDefinition);
-  const spec = slug ? readRoleSpec(slug, roleType) : undefined;
+  const spec = slug && !stepAgent ? readRoleSpec(slug, roleType) : undefined;
   const series = readSeriesRole(task, roleType);
   // Weakest to strongest: agent's own setting (default: agent config, project
   // role) < pipeline step's models (pre-filled by the pipeline) < series plan
@@ -904,12 +939,17 @@ export function resolveTaskLlm(
   runner?: string,
 ): { backend: BackendName; model: string | null } {
   const named = cachedConfig(task.agent_name, cache);
-  const cfg = runner && runner !== task.agent_name ? cachedConfig(runner, cache) : named;
+  // Same as at spawn: a step that names its agent reads that agent, never the post's settings.
+  const stepAgent = taskStepAgentOf(task, cache ? (cache.steps ??= {}) : undefined);
+  const owner = runner ?? stepAgent ?? task.agent_name;
+  const cfg = owner !== task.agent_name ? cachedConfig(owner, cache) : named;
   const slug = taskProjectSlug(task, named);
   const roleType = taskRoleOf(task, cache ? (cache.steps ??= {}) : undefined);
   const roleKey = `${slug ?? ''}:${roleType}`;
   let spec: RoleSpec | undefined;
-  if (cache?.roles.has(roleKey)) {
+  if (stepAgent) {
+    spec = undefined;
+  } else if (cache?.roles.has(roleKey)) {
     spec = cache.roles.get(roleKey);
   } else {
     spec = slug ? readRoleSpec(slug, roleType) : undefined;
@@ -1062,9 +1102,98 @@ export function blockIfPipelineUnresolved(task: TaskRow, pipelineId: string): vo
   blockTask(task, reason, daemonMessage('kanban_pipeline_unresolved', { pipeline: pipelineId }));
 }
 
+/**
+ * The project a task's chain runs in: its root's, as a task of that chain
+ * reads it (`taskProjectSlug`). A named step agent is judged against it.
+ */
+function chainProjectOf(task: TaskRow): string | null {
+  let rootId: string | null = null;
+  try { rootId = dbApi.chainDefinitionOf(task).rootId; } catch { rootId = null; }
+  const root = (rootId ? dbApi.getTask(rootId) : undefined) ?? task;
+  try { return taskProjectSlug(root, loadConfig(root.agent_name)); } catch { return root.project ?? null; }
+}
+
+/**
+ * BLOCKED, before the spawn, when the agent the task's user pipeline step
+ * names was removed, moved to another project or another repository since
+ * the task was created: it works in its own folder, so it cannot run another
+ * project's step, and running the step on the post instead would not be what
+ * the person chose. Then, when the mission that created the chain does not
+ * orchestrate that agent (`blockIfRunnersNotDelegated`): the review, merge,
+ * doc and repair tasks the daemon creates on it are judged here.
+ */
+export function blockIfStepAgentUnavailable(task: TaskRow, step: UserPipelineStep | null): boolean {
+  if (!step?.step.agent) return false;
+  const refusal = stepAgentRefusal(step.step, chainProjectOf(task));
+  if (!refusal) return blockIfRunnersNotDelegated(task, [step.step]);
+  const reason = `${refusal}. The task was not started: choose another agent for this step in the pipeline, or move the agent back, then retry the task.`;
+  blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_unavailable', { agent: step.step.agent, kind: step.step.kind }));
+  return true;
+}
+
+/**
+ * BLOCKED, before the spawn, when a task of a chain whose pipeline names a
+ * step's agent would run on, or is recorded on, an agent outside the project's
+ * repository (`chainRepositoryRefusal`): a review, merge or repair the daemon
+ * created on a post, or on the task's own agent when the post is vacant, is
+ * never started in another repository, where its worktree, merge and cleanup
+ * would miss the chain's branch. `rootDefinition`: the definition a root's
+ * first start freezes, else the chain's frozen copy is read.
+ */
+export function blockIfOutsideChainRepository(
+  task: TaskRow,
+  rootDefinition: PipelineDefinition | null,
+  agents: readonly string[],
+): boolean {
+  if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge') return false;
+  let definition = rootDefinition;
+  if (!definition) {
+    try {
+      const chain = dbApi.chainDefinitionOf(task);
+      definition = chain.source === 'frozen' ? chain.definition : null;
+    } catch { definition = null; }
+  }
+  if (!definition) return false;
+  const refusal = chainRepositoryRefusal(definition, task.type, agents, chainProjectOf(task));
+  if (!refusal) return false;
+  const reason = `${refusal.reason}. The task was not started: give the project's role for this step an agent in the project's repository, or move the agent back, then retry the task.`;
+  blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_unavailable', { agent: refusal.agent, kind: task.type }));
+  return true;
+}
+
+/**
+ * BLOCKED, before the spawn, when the mission that created the task (its
+ * chain's pilot: the daemon's follow-ups carry the root's creator) may not
+ * hand work to an agent one of `steps` names: the delegation list
+ * `POST /api/tasks` applies (`delegationRefusal`), read again here since the
+ * list, or the pipeline, may have changed since the creation. A task with no
+ * known creator (a person, an operator, a creator since pruned) has no list.
+ */
+export function blockIfRunnersNotDelegated(task: TaskRow, steps: readonly Pick<PipelineStep, 'agent' | 'kind'>[]): boolean {
+  const creator = task.creator_mission_id ? dbApi.getMission(task.creator_mission_id) : undefined;
+  if (!creator) return false;
+  const named = steps.filter((s): s is Pick<PipelineStep, 'kind'> & { agent: string } => s.agent !== undefined);
+  if (named.length === 0) return false;
+  const roster = listAgents();
+  const main = mainAgentName();
+  for (const step of named) {
+    if (mayDelegate(creator.agent_name, step.agent, roster, main)) continue;
+    const why = `agent "${creator.agent_name}" does not orchestrate "${step.agent}", who runs the ${step.kind} step of this task's Kanban pipeline`
+      + explainRefusal(creator.agent_name, step.agent, roster, main);
+    const reason = `${why}. The task was not started: let that agent orchestrate it, or choose another agent for this step, then retry the task.`;
+    blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_not_delegated', { agent: step.agent, kind: step.kind }));
+    return true;
+  }
+  return false;
+}
+
 /** BLOCKED with the reason when this host has no git for a code/review/merge task (TODO #275). */
-export function blockIfGitMissing(task: TaskRow, capabilities?: readonly string[]): boolean {
-  const cwd = (() => { try { return loadConfig(task.agent_name).cwd ?? null; } catch { return null; } })();
+export function blockIfGitMissing(
+  task: TaskRow,
+  capabilities?: readonly string[],
+  repoAgent: string = taskRepoAgentOf(task),
+): boolean {
+  const cwd = agentCwd(repoAgent);
   const reason = gitTaskRefusal(task.type, { cwd, ...(capabilities ? { capabilities } : {}) });
   if (!reason) return false;
   console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
@@ -1134,6 +1263,8 @@ export type ProjectLanding =
  */
 export function projectLanding(
   task: Pick<TaskRow, 'project' | 'agent_name' | 'base_branch' | 'title'> & Partial<Pick<TaskRow, 'series_id'>>,
+  /** The agent whose repository the task works in (`taskRepoAgentOf`), when not its own. */
+  repoAgent: string = task.agent_name,
 ): ProjectLanding {
   // The branch the Kanban planner chose for the job comes first: it may give a
   // job of a project that merges locally a branch of its own, or start a job
@@ -1144,7 +1275,7 @@ export function projectLanding(
     return { kind: 'integration', mode, baseRef: planned.base_ref, branch: planned.branch };
   }
   let cfg: AgentConfig | null = null;
-  try { cfg = loadConfig(task.agent_name); } catch { /* unknown agent: no project from it */ }
+  try { cfg = loadConfig(repoAgent); } catch { /* unknown agent: no project from it */ }
   const slug = taskProjectSlug(task, cfg);
   if (!slug) return { kind: 'local' };
   let read: ReturnType<typeof readProjectIntegration>;
@@ -1225,9 +1356,13 @@ export function plannedLanding(
  * What it freezes is written to the row and to `task`, which the caller goes on
  * using for the worktree.
  */
-export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
+export async function blockIfBaseUnavailable(
+  task: TaskRow,
+  /** As `resolveWorktree`: the runner the dispatch resolved once. */
+  repoAgent: string = taskRepoAgentOf(task),
+): Promise<boolean> {
   if (task.type !== 'code' && task.type !== 'merge') return false;
-  const cwd = agentCwd(task.agent_name);
+  const cwd = agentCwd(repoAgent);
   if (!cwd || !(await isGitRepo(cwd))) return false;
   if (!task.integration_mode && !task.base_ref) {
     const inherited = inheritedIntegration(task);
@@ -1238,7 +1373,7 @@ export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
     } else if (!inheritedBase(task)) {
       // A chain already under way (an ancestor has a base) keeps the mode it
       // started with: a setting changed mid-way never splits a chain.
-      const landing = projectLanding(task);
+      const landing = projectLanding(task, repoAgent);
       if (landing.kind === 'refused') {
         const reason =
           `Integration branch ${landing.branch} is unavailable: ${landing.detail}. The task was not started, ` +
@@ -1362,9 +1497,10 @@ export async function blockIfSharedCheckout(
   task: TaskRow,
   wt: WorktreeInfo | null,
   runningAgent: string,
+  repoAgent: string = taskRepoAgentOf(task),
 ): Promise<boolean> {
   if (wt || (task.type !== 'code' && task.type !== 'merge')) return false;
-  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(runningAgent)])];
+  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(repoAgent), agentCwd(runningAgent)])];
   let inRepository = false;
   for (const cwd of cwds) if (cwd && (await isGitRepo(cwd))) inRepository = true;
   if (!inRepository) return false;
@@ -1691,11 +1827,12 @@ async function dispatch(): Promise<void> {
   // Repos with a merge already in progress. Recomputed each tick then
   // kept up to date along the loop, so we don't launch two in the same
   // tick.
+  const repoKeys = new Map<string, string | null>();
   const mergingRepos = new Set(
     dbApi
       .listTasks('IN_PROGRESS')
       .filter((t) => t.type === 'merge')
-      .map((t) => mergeLockKey(t)),
+      .map((t) => mergeLockKey(t, repoKeys)),
   );
 
   for (const listed of candidates) {
@@ -1719,7 +1856,7 @@ async function dispatch(): Promise<void> {
     // parallel — only the integration serializes, costing a handful of
     // seconds per merge.
     if (task.type === 'merge') {
-      const key = mergeLockKey(task);
+      const key = mergeLockKey(task, repoKeys);
       if (mergingRepos.has(key)) {
         console.log(`[dispatcher] merge ${task.id} waiting: a merge is already in progress on ${key}`);
         continue;
@@ -1781,6 +1918,9 @@ async function dispatch(): Promise<void> {
       let taskExtraAllowed: string[] = [];
       try { if (task.extra_skills) taskExtraSkills = JSON.parse(task.extra_skills); } catch { /* */ }
       try { if (task.extra_allowed_tools) taskExtraAllowed = JSON.parse(task.extra_allowed_tools); } catch { /* */ }
+      // A step whose named agent is gone or elsewhere now: routed to it
+      // above, so judged before anything is said or created for it.
+      if (routing.source === 'named' && blockIfStepAgentUnavailable(task, userPipelineStepOf(task))) continue;
       // The card a rerouted task raises would read as the named agent's own rule failing.
       if (rerouted) {
         const allowedOf = (name: string): string[] => { try { return loadConfig(name).allowed_tools ?? []; } catch { return []; } };
@@ -1803,7 +1943,21 @@ async function dispatch(): Promise<void> {
         continue;
       }
       const rootDefinition = pendingRoot?.definition ?? null;
+      // The agent whose folder this launch's git work happens in, resolved
+      // ONCE from the definition read above, in the same synchronous stretch
+      // as the routing that picked the mission's agent: the base check, the
+      // worktree and the shared-checkout guard below all run after an await,
+      // and an edit of the pipeline landing then must not move the worktree
+      // to another runner's repository while the mission starts on this one.
+      const repoAgent = taskStepAgentOf(task, undefined, rootDefinition) ?? task.agent_name;
+      // One repository per chain: every agent this launch puts to work, or
+      // records the task on, must work in the project's repository.
+      if (blockIfOutsideChainRepository(task, rootDefinition, [effectiveAgentName, task.agent_name, repoAgent])) continue;
       if (rootDefinition && blockIfPipelineDenied(task, rootDefinition)) continue;
+      // Every agent the definition about to be frozen names, judged against
+      // the delegation list of the mission that created the task: the
+      // definition may have changed since the creation checked it.
+      if (rootDefinition && !rootDefinition.builtin && blockIfRunnersNotDelegated(task, rootDefinition.steps)) continue;
       // The user pipeline step this task runs, if any: its instructions,
       // closing rules and models. Null for every built-in step.
       const userStep = userPipelineStepOf(task, rootDefinition);
@@ -1852,20 +2006,20 @@ async function dispatch(): Promise<void> {
       }
       // Same moment, same reason: without git, `resolveWorktree` finds no
       // repository and the mission would start in the shared checkout.
-      if (blockIfGitMissing(task)) continue;
+      if (blockIfGitMissing(task, undefined, repoAgent)) continue;
       // The base a code or merge task starts from must exist before its
       // worktree does: an integration branch is created from the remote here,
       // fail closed, and a missing base is a refusal, not the shared checkout.
-      if (await blockIfBaseUnavailable(task)) continue;
+      if (await blockIfBaseUnavailable(task, repoAgent)) continue;
 
       // Worktree handling: before the spawn, for code/review/merge
       // types, we resolve the worktree to use. If the agent runs in a
       // worktree, we also inject the timon-worktree skill so it knows
       // where it is and how to commit/cleanup properly.
-      const wt = await resolveWorktree(task);
+      const wt = await resolveWorktree(task, repoAgent);
       // A git task the dispatcher could not give a worktree would start in the
       // agent's own folder: the shared checkout every other agent writes to.
-      if (await blockIfSharedCheckout(task, wt, effectiveAgentName)) continue;
+      if (await blockIfSharedCheckout(task, wt, effectiveAgentName, repoAgent)) continue;
       // A mission still in its turn on this task, or in its worktree: a second
       // one would write the same files. Not a block: the task waits for it.
       const holder = liveTaskHolder(task, wt?.path ?? null);
@@ -1984,7 +2138,7 @@ async function dispatch(): Promise<void> {
         : '';
       const resolvedTag = rerouted ? ` (resolved from ${task.agent_name}: ${describeRouting(task.agent_name, routing)})` : '';
       console.log(`[dispatcher] task ${taskId} → mission ${missionId} (${effectiveAgentName}${resolvedTag})${wt ? ' [worktree]' : ''}${overrideTag}`);
-      if (task.type === 'merge') mergingRepos.add(mergeLockKey(task));
+      if (task.type === 'merge') mergingRepos.add(mergeLockKey(task, repoKeys));
       spawnFailures.delete(taskId);
       spawned++;
     } catch (err) {

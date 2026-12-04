@@ -6,6 +6,7 @@
  */
 import { existsSync } from 'node:fs';
 import { loadConfig } from './agent.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 import { dbApi, type TaskRow } from './db.js';
 import {
   createWorktree, isGitRepo, releaseWorktreeFolder, removeWorktreeGuarded,
@@ -40,7 +41,7 @@ export function worktreeOfTask(task: TaskRow): {
 }
 
 export async function createTaskWorktree(task: TaskRow, base?: string): Promise<WorktreeInfo> {
-  const cfg = loadConfig(task.agent_name);
+  const cfg = loadConfig(taskRepoAgentOf(task));
   if (!cfg.cwd) throw new WorktreeServiceError('invalid', 'agent has no cwd');
   if (!(await isGitRepo(cfg.cwd))) throw new WorktreeServiceError('invalid', `agent cwd is not a git repo: ${cfg.cwd}`);
   if (base !== undefined && !BASE_REF.test(base)) throw new WorktreeServiceError('invalid', `invalid base ref: "${base}"`);
@@ -121,7 +122,7 @@ export async function disposeTaskWorktree(task: TaskRow): Promise<{ disposed: bo
   if (task.status !== 'DONE') {
     throw new WorktreeServiceError('busy', `The task is ${task.status}, not DONE: its worktree is kept. Detach it instead to free the folder and keep its branch.`);
   }
-  const cfg = loadConfig(task.agent_name);
+  const cfg = loadConfig(taskRepoAgentOf(task));
   if (!cfg.cwd) throw new WorktreeServiceError('invalid', 'agent has no cwd');
   const result = await disposeDoneTaskWorktree(task, cfg.cwd);
   if (!result.ok) throw new WorktreeServiceError('busy', `The worktree is kept: ${result.reason}.`);

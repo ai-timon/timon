@@ -26,6 +26,11 @@
  * wrong field, an output key or an unknown property never travels back.
  */
 import type { Request, Response, Router } from 'express';
+import { z } from 'zod';
+import { dbApi } from '../../db.js';
+import { isValidAgentName } from '../../agent-name.js';
+import { pipelineProjectFor, pipelineUnavailable, taskPipelineAvailability, type PipelineUnavailable } from '../../pipeline-step-runner.js';
+import type { PipelineDefinition } from '../../pipeline-definition.js';
 import { apiError } from '../../api-error.js';
 import {
   createKanbanPipeline, deleteKanbanPipeline, duplicateKanbanPipeline, getKanbanPipeline, KanbanPipelineError,
@@ -155,6 +160,38 @@ function view(pipeline: KanbanPipeline) {
     created_at: pipeline.created_at, updated_at: pipeline.updated_at };
 }
 
+/** A project slug as the query names it; anything else is not read. */
+const projectQuery = z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+/** An agent name as the query names it; anything else is not read. */
+const agentQuery = z.string().max(200).refine(isValidAgentName);
+
+/**
+ * The project `?project=` names, when it is one the daemon knows. Anything
+ * else reads as no project.
+ */
+function projectOf(req: Request): string | null {
+  const parsed = projectQuery.safeParse(req.query.project);
+  if (!parsed.success) return null;
+  for (const slug of [parsed.data, parsed.data.toLowerCase()]) if (dbApi.getProjectRow(slug)) return slug;
+  return null;
+}
+
+/**
+ * How the list judges each pipeline, or null when it is not asked to:
+ * - `?agent=<name>` (and `?project=` when the task names one): as
+ *   POST /api/tasks judges a task created on that agent
+ *   (`taskPipelineAvailability`), its own project or none included;
+ * - `?project=<slug>` alone: against that project.
+ * The list then says, for each pipeline, why it cannot run (`unavailable`).
+ */
+function availabilityJudge(req: Request): ((def: PipelineDefinition) => PipelineUnavailable | null) | null {
+  const project = projectOf(req);
+  const agent = agentQuery.safeParse(req.query.agent);
+  if (agent.success) return (def) => taskPipelineAvailability(def, project, agent.data).unavailable;
+  if (project) return (def) => pipelineUnavailable(def, pipelineProjectFor(def, project));
+  return null;
+}
+
 function idParam(req: Request): string {
   return String(req.params.id ?? '');
 }
@@ -189,7 +226,13 @@ export function registerKanbanPipelineRoutes(app: Router): void {
 
   app.get('/api/kanban/pipelines', (req, res) => {
     if (!readable(req, res)) return;
-    res.json({ pipelines: listKanbanPipelines(viewerFromRequest(req)).map(view) });
+    const judge = availabilityJudge(req);
+    res.json({
+      pipelines: listKanbanPipelines(viewerFromRequest(req)).map((pipeline) => {
+        const unavailable = judge ? judge(pipeline.definition) : null;
+        return unavailable ? { ...view(pipeline), unavailable } : view(pipeline);
+      }),
+    });
   });
 
   app.get('/api/kanban/pipelines/:id', (req, res) => {

@@ -44,10 +44,11 @@ import {
 } from '@/lib/series-plan-draft';
 import {
   answerPipelines, DEFAULT_PLAN_PIPELINE, groupPipelineChoices, isBuiltinPlanPipeline, groupPipelinesAllowed, planChain, planGroupRoles,
-  PLAN_GROUP_ROLES, planMode, planPipelineOptions, planRoles, resolvePlanPipeline, stepDefault, unsureGroupFallbacks, whereOfMode,
-  type PlanPipelineListState, type PlanPipelineOption, type PlanWhere, type StepDefault, type UnsureGroupFallback,
+  PLAN_GROUP_ROLES, planMode, planPipelineOptions, planRoles, resolvePlanPipeline, stepDefault, unavailableText, unsureGroupFallbacks, whereOfMode,
+  type PipelineAvailability, type PlanPipelineListState, type PlanPipelineOption, type PlanWhere, type StepDefault, type UnsureGroupFallback,
 } from '@/lib/series-plan-pipelines';
 import { listKanbanPipelines } from '@/plugins-client/kanban/pipeline-api';
+import type { PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
 
 /* ── Contract shared with the orchestrator ───────────────────────────────────
@@ -134,6 +135,9 @@ export type SeriesPlanFormPayload = {
   pipeline?: string;
   /** The pipeline proposed per group, same rule. */
   group_pipelines?: Record<string, string>;
+  /** Set by the daemon: the account's pipelines that cannot run in the job's
+   *  project, each with why. Offered disabled; an answer naming one is refused. */
+  pipeline_availability?: PipelineAvailability;
 };
 
 export type SeriesPlanRoleConfig = {
@@ -1343,6 +1347,12 @@ function SectionTitle({ n, title, hint }: { n: number; title: string; hint?: str
   );
 }
 
+/** Why a pipeline cannot run in the job's project, in plain words. */
+function reasonText(u: PipelineUnavailable): string {
+  const { key, vars } = unavailableText(u);
+  return t(key, vars);
+}
+
 /** One pipeline of the list: a radio-like row with its name, whether it is a
  *  built-in or the person's own, what it does, its chain, and a link to the
  *  editor beside it (never inside the button). */
@@ -1399,6 +1409,9 @@ function PipelineRow({
             <span className="mt-0.5 block text-[10.5px] text-muted-foreground">{t(`taskForm.seriesPlan.modes.${key}.detail`)}</span>
           )}
           <span className="mt-0.5 block text-[10.5px] text-foreground/70" data-testid="pipeline-chain">{chainText(option)}</span>
+          {option.unavailable && (
+            <span className="mt-0.5 block text-[10.5px] text-muted-foreground" data-testid="pipeline-unavailable">{reasonText(option.unavailable)}</span>
+          )}
         </span>
       </button>
       {/* A new tab: the card stays where the person left it. */}
@@ -1444,7 +1457,9 @@ function GroupPipelineSelect({
         >
           <option value="">{t('taskForm.seriesPlan.pipeline.sameAsSeries', { name: pipelineName(series) })}</option>
           {options.filter((o) => o.id !== series.id).map((o) => (
-            <option key={o.id} value={o.id}>{pipelineName(o)}</option>
+            <option key={o.id} value={o.id} disabled={!!o.unavailable}>
+              {o.unavailable ? t('taskForm.seriesPlan.pipeline.optionUnavailable', { name: pipelineName(o), reason: reasonText(o.unavailable) }) : pipelineName(o)}
+            </option>
           ))}
         </select>
       </div>
@@ -1654,7 +1669,8 @@ export function SeriesPlanForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [where, pipelineId, groupPipelineIds, picks, groupPicks, groupCustom, note, topic, branchKind, picked, finish, resolvesIssues]);
 
-  const options = useMemo(() => planPipelineOptions(listed.pipelines), [listed.pipelines]);
+  const availability = form.pipeline_availability;
+  const options = useMemo(() => planPipelineOptions(listed.pipelines, availability ?? {}), [listed.pipelines, availability]);
   const fullOption = options.find((o) => o.id === DEFAULT_PLAN_PIPELINE)!;
   // A pipeline deleted since the draft (or the plan) named it: `full`, said.
   const seriesResolved = resolvePlanPipeline(pipelineId, options, listed.state);
@@ -1668,12 +1684,13 @@ export function SeriesPlanForm({
    *  group named that the list no longer has, and whether its pipeline still
    *  waits for the list. A deleted one falls back to `full`, whatever the
    *  series follows: the same rule as for the series, a preset or a draft. */
-  function groupPipelineOf(name: string): { option: PlanPipelineOption | null; missing: string | null; unresolved: boolean } {
-    if (!groupsAllowed) return { option: null, missing: null, unresolved: false };
+  function groupPipelineOf(name: string): { option: PlanPipelineOption | null; missing: string | null; unresolved: boolean; reason: string | null } {
+    if (!groupsAllowed) return { option: null, missing: null, unresolved: false, reason: null };
     const resolved = resolvePlanPipeline(groupPipelineIds[name], options, listed.state);
     const option = resolved.missing ? fullOption : resolved.option;
-    if (option?.id === series.id || option?.id === 'code-group') return { option: null, missing: resolved.missing, unresolved: false };
-    return { option, missing: resolved.missing, unresolved: resolved.unresolved };
+    const reason = resolved.unavailable ? reasonText(resolved.unavailable) : null;
+    if (option?.id === series.id || option?.id === 'code-group') return { option: null, missing: resolved.missing, unresolved: false, reason };
+    return { option, missing: resolved.missing, unresolved: resolved.unresolved, reason };
   }
   const rolesOfGroup = (name: string) => planGroupRoles(where, series, groupPipelineOf(name).option);
   const tile = WHERE_TILES.find((w) => w.where === where)!;
@@ -1715,10 +1732,15 @@ export function SeriesPlanForm({
   const activePicks = activeRolePicks(picks, roles);
   const savedPipeline = (option: PlanPipelineOption) => (kanban ? { id: option.id, name: pipelineName(option) } : undefined);
   const missing = [
-    ...(seriesResolved.missing ? [t('taskForm.seriesPlan.pipeline.missing', { id: seriesResolved.missing })] : []),
+    ...(seriesResolved.missing ? [seriesResolved.unavailable
+      ? t('taskForm.seriesPlan.pipeline.unavailable', { id: seriesResolved.missing, reason: reasonText(seriesResolved.unavailable) })
+      : t('taskForm.seriesPlan.pipeline.missing', { id: seriesResolved.missing })] : []),
     ...planGroupNames(form.volets).flatMap((name) => {
-      const id = groupPipelineOf(name).missing;
-      return id ? [t('taskForm.seriesPlan.pipeline.missingGroup', { id, group: name })] : [];
+      const { missing: id, reason } = groupPipelineOf(name);
+      if (!id) return [];
+      return [reason
+        ? t('taskForm.seriesPlan.pipeline.unavailableGroup', { id, group: name, reason })
+        : t('taskForm.seriesPlan.pipeline.missingGroup', { id, group: name })];
     }),
   ];
   /** Pipelines of the person's own still selected while the list is not read
@@ -1959,7 +1981,7 @@ export function SeriesPlanForm({
                 key={option.id}
                 option={option}
                 active={option.id === series.id}
-                disabled={disabled}
+                disabled={disabled || !!option.unavailable}
                 onPick={() => setPipelineId(option.id)}
                 href={editorHref(option.id, landing?.project)}
               />

@@ -23,11 +23,13 @@ import {
 export const STEP_KIND_ORDER: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
 
 /** The roles a non-doc step can run on (`TASK_TYPES` of the daemon, less `doc`,
- *  which only a doc step holds: it runs on the librarian). */
+ *  the librarian's post, which only a doc step holds). */
 export const STEP_ROLES: readonly string[] = ['code', 'review', 'merge', 'research', 'chore'];
 
+/** The posts a step of `kind` can run on: a doc step on the librarian (its
+ *  default) or any other post, every other step on any post but the doc one. */
 export function rolesFor(kind: PipelineStepKind): readonly string[] {
-  return kind === 'doc' ? ['doc'] : STEP_ROLES;
+  return kind === 'doc' ? ['doc', ...STEP_ROLES] : STEP_ROLES;
 }
 
 /** The closed vocabulary of an output field's type (`FIELD_TYPES`). */
@@ -530,4 +532,163 @@ export function setStepConfig(step: PipelineStepView, name: string, value: Pipel
 /** The registered kind of a plugin step; undefined when no plugin provides it now. */
 export function pluginKindOf(step: Pick<PipelineStepView, 'kind'>, extensions: PipelineExtensions): PluginStepKindView | undefined {
   return isPluginStepKind(step.kind) ? extensions.kinds.find((k) => k.kind === step.kind) : undefined;
+}
+
+// ── Kind and runner ────────────────────────────────────────────────────────
+
+/** Why the kind picker offers no kind: taken by another step, or out of the
+ *  order code, review, merge, doc a line runs its kinds in. */
+export type KindRefusal = { reason: 'used'; by: string } | { reason: 'order' };
+
+export type KindChoice = { kind: ChainStepKind; refusal: KindRefusal | null };
+
+/**
+ * The kinds a part step may become, each with why it cannot when it cannot:
+ * one step per kind on a line (the daemon's rule today), in the order code,
+ * review, merge, doc. Null when the step's kind cannot change at all: the
+ * first step (a pipeline starts with a code step), a step run once per job,
+ * a GitHub or plugin step.
+ */
+export function kindChoices(steps: readonly PipelineStepView[], id: string): KindChoice[] | null {
+  const line = partLine(steps).filter((s) => s.createdBy === 'daemon');
+  const at = line.findIndex((s) => s.id === id);
+  if (at <= 0) return null;
+  const prev = order(line[at - 1]!.kind);
+  const next = line[at + 1] ? order(line[at + 1]!.kind) : Infinity;
+  return STEP_KIND_ORDER.map((kind) => {
+    if (kind === line[at]!.kind) return { kind, refusal: null };
+    const by = line.find((s) => s.kind === kind);
+    if (by) return { kind, refusal: { reason: 'used', by: by.id } };
+    return { kind, refusal: order(kind) > prev && order(kind) < next ? null : { reason: 'order' } };
+  });
+}
+
+/** What a kind change took away, for the notice under the picker. */
+export type KindChangeRemoval =
+  | { type: 'field'; name: string }
+  | { type: 'proof'; id: string }
+  /** `step`: the step the transition leaves from, the changed one or another. */
+  | { type: 'transition'; step: string; event: TransitionEvent; to: string }
+  | { type: 'role'; role: string };
+
+type TransitionEvent = 'pass' | 'fail' | 'timeout';
+const TRANSITION_EVENTS: readonly TransitionEvent[] = ['pass', 'fail', 'timeout'];
+
+/**
+ * May `step` keep a fail back to `to` on this line? A review's repair loop, or
+ * the way back of a step a person approves (their requested changes take it),
+ * to a step `failTargets` offers. What `normalizeLine` keeps of a fail, and
+ * the approval returns it does not know about.
+ */
+function failStays(steps: readonly PipelineStepView[], step: PipelineStepView, to: string): boolean {
+  if (step.scope !== 'part') return false;
+  if (step.kind !== 'review' && !step.proof.some((p) => p.id === APPROVAL_PROOF)) return false;
+  return failTargets(steps, step.id).some((s) => s.id === to);
+}
+
+/** The proofs only one kind carries: they go with it. */
+const KIND_PROOFS: Partial<Record<ChainStepKind, string>> = { review: 'review_verdict', merge: 'merged_sha' };
+
+/**
+ * Turns a part step into a step of `kind`, as inserting one would give it:
+ * what belonged to the old kind (its default contract fields, its own proof,
+ * a transition it no longer has) is replaced by the new kind's defaults. The
+ * person's own contract fields and proofs that stay valid are kept, as are
+ * the instructions, the models and the named agent. The post follows the kind
+ * only while it was the default one (the post of the same name); a doc step
+ * always runs on the doc post, and leaving it returns to the new kind's.
+ * Everything taken away is listed in `removed`.
+ */
+export function changeStepKind(
+  steps: readonly PipelineStepView[], id: string, kind: ChainStepKind,
+): { steps: PipelineStepView[]; removed: KindChangeRemoval[] } {
+  const step = steps.find((s) => s.id === id);
+  if (!step || step.kind === kind || !(STEP_KIND_ORDER as readonly string[]).includes(step.kind)) {
+    return { steps: [...steps], removed: [] };
+  }
+  const from = step.kind as ChainStepKind;
+  const others = steps.filter((s) => s.id !== id);
+  const before = defaultStep(from, others);
+  const after = defaultStep(kind, others);
+  const removed: KindChangeRemoval[] = [];
+
+  const output: Record<string, PipelineOutputField> = {};
+  for (const [name, field] of Object.entries(step.output)) {
+    const own = !Object.prototype.hasOwnProperty.call(before.output, name);
+    const replaced = Object.prototype.hasOwnProperty.call(after.output, name);
+    if (own && !replaced) output[name] = field;
+    else if (!replaced || JSON.stringify(field) !== JSON.stringify(after.output[name])) removed.push({ type: 'field', name });
+  }
+  for (const [name, field] of Object.entries(after.output)) output[name] = field;
+
+  const proof: PipelineStepProof[] = [];
+  for (const p of step.proof) {
+    const kindOnly = Object.values(KIND_PROOFS).includes(p.id);
+    const readsGone = 'field' in p && !(p.field in output);
+    if (kindOnly || readsGone) {
+      if (!after.proof.some((q) => JSON.stringify(q) === JSON.stringify(p))) removed.push({ type: 'proof', id: p.id });
+    } else proof.push(p);
+  }
+  for (const p of after.proof) if (!proof.some((q) => q.id === p.id)) proof.push(p);
+
+  // A post the person chose stays, the doc one excepted: only a doc step holds it.
+  const keepsRole = step.role !== undefined && step.role !== from && step.role !== 'doc';
+  const role = keepsRole ? step.role! : kind;
+  if (step.role !== undefined && step.role !== from && !keepsRole) removed.push({ type: 'role', role: step.role });
+
+  const changed: PipelineStepView = {
+    ...step, kind, role, output, proof,
+    // A review gets the repair loop a new one would; any other kind keeps
+    // what it had, for the line's rules to judge.
+    on: kind === 'review' && !step.on.fail && after.on.fail ? { ...step.on, fail: after.on.fail } : step.on,
+  };
+  const edited = steps.map((s) => (s.id === id ? changed : s));
+  const normalized = normalizeLine(edited);
+  // Every step keeps a way back that is still valid: a review's repair loop,
+  // and the return of a step a person approves, whatever its kind
+  // (`failStays`), on the changed step as on any other.
+  const next = normalized.map((s) => {
+    const back = edited.find((e) => e.id === s.id)?.on.fail;
+    return back && !s.on.fail && failStays(normalized, s, back) ? { ...s, on: { ...s.on, fail: back } } : s;
+  });
+  // Every edge the change took away, from whichever step it left.
+  for (const was of steps) {
+    const now = next.find((s) => s.id === was.id);
+    for (const event of TRANSITION_EVENTS) {
+      const to = was.on[event];
+      if (to && now?.on[event] !== to) removed.push({ type: 'transition', step: was.id, event, to });
+    }
+  }
+  return { steps: next, removed };
+}
+
+/** Who runs a part step: the agent of the post of its kind (`default`), the
+ *  agent of another post (`post`), or an agent it names (`agent`). */
+export type StepRunnerChoice = 'default' | 'post' | 'agent';
+
+export function runnerChoice(step: Pick<PipelineStepView, 'kind' | 'role' | 'agent'>): StepRunnerChoice {
+  if (step.agent) return 'agent';
+  return step.role === undefined || step.role === step.kind ? 'default' : 'post';
+}
+
+/** Back to the agent of the post named after the kind. */
+export function setDefaultRunner(step: PipelineStepView): PipelineStepView {
+  const { agent: _gone, ...rest } = step;
+  return { ...rest, role: step.kind };
+}
+
+/** The agent of another post of the project. */
+export function setRunnerPost(step: PipelineStepView, role: string): PipelineStepView {
+  const { agent: _gone, ...rest } = step;
+  return { ...rest, role };
+}
+
+/** A named agent; the post stays, the series plan sets its models by it. */
+export function setRunnerAgent(step: PipelineStepView, agent: string): PipelineStepView {
+  return { ...step, agent };
+}
+
+/** May this step name its own agent? A part step the daemon chains, of an own pipeline. */
+export function canNameAgent(step: Pick<PipelineStepView, 'kind' | 'scope' | 'createdBy'>): boolean {
+  return (STEP_KIND_ORDER as readonly string[]).includes(step.kind) && step.scope === 'part' && step.createdBy === 'daemon';
 }

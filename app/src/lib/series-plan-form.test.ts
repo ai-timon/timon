@@ -1302,3 +1302,27 @@ test('a project that cannot open the pull request its pipeline asks for says why
     } finally { await r.unmount(); }
   }, FORGE_LISTED);
 });
+
+/* ── A pipeline that cannot run in the job's project ── */
+
+test('a pipeline no agent of the project can run is shown disabled with why; a plan naming it falls back to full, said', async () => {
+  await withPipelines(async () => {
+    const form: SeriesPlanFormPayload = {
+      kind: 'series_plan', chantier: 'Job', volets: [{ title: 'A' }], pipeline: 'ui-flow',
+      pipeline_availability: { 'ui-flow': { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'globex.tester' } },
+    };
+    const r = await mount(form);
+    try {
+      await r.until(() => pipelineRow('ui-flow') !== null, 'the account\'s pipelines to be listed');
+      assert.equal(pipelineButton('ui-flow').disabled, true);
+      assert.equal(pipelineRow('ui-flow')!.querySelector('[data-testid="pipeline-unavailable"]')?.textContent,
+        'Not available in this project: globex.tester, who runs the review step, is not in this project');
+      assert.equal(pipelineButton('full').getAttribute('aria-pressed'), 'true', 'the plan\'s pipeline falls back to full');
+      assert.match(document.querySelector('[data-testid="plan-pipeline-missing"]')?.textContent ?? '',
+        /The pipeline “ui-flow” cannot run in this project \(Not available in this project: globex\.tester/);
+      await r.launch();
+      assert.equal(r.answers[0]!.pipeline, undefined);
+      assert.equal(r.answers[0]!.mode, 'kanban-full');
+    } finally { await r.unmount(); }
+  });
+});
