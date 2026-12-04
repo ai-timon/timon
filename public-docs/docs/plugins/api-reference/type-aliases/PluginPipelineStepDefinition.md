@@ -7,6 +7,12 @@
 
 ## Properties
 
+### agent?
+
+> `optional` **agent?**: `string`
+
+***
+
 ### config?
 
 > `optional` **config?**: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>
