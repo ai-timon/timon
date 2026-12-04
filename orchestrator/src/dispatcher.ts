@@ -15,7 +15,7 @@ import { isSelfMergePipeline } from './pipeline-modes.js';
 import { BackendExhaustedError, spawnAgent, canSpawnMission } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { taskProjectSlug } from './task-project.js';
-import { stepAgentRefusal } from './pipeline-step-runner.js';
+import { chainRepositoryRefusal, stepAgentRefusal } from './pipeline-step-runner.js';
 import { bus } from './bus.js';
 import { listAgents, loadConfig, type AgentConfig } from './agent.js';
 import { agentModelOn, missionModel } from './agent-config.js';
@@ -1132,6 +1132,36 @@ export function blockIfStepAgentUnavailable(task: TaskRow, step: UserPipelineSte
 }
 
 /**
+ * BLOCKED, before the spawn, when a task of a chain whose pipeline names a
+ * step's agent would run on, or is recorded on, an agent outside the project's
+ * repository (`chainRepositoryRefusal`): a review, merge or repair the daemon
+ * created on a post, or on the task's own agent when the post is vacant, is
+ * never started in another repository, where its worktree, merge and cleanup
+ * would miss the chain's branch. `rootDefinition`: the definition a root's
+ * first start freezes, else the chain's frozen copy is read.
+ */
+export function blockIfOutsideChainRepository(
+  task: TaskRow,
+  rootDefinition: PipelineDefinition | null,
+  agents: readonly string[],
+): boolean {
+  if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge') return false;
+  let definition = rootDefinition;
+  if (!definition) {
+    try {
+      const chain = dbApi.chainDefinitionOf(task);
+      definition = chain.source === 'frozen' ? chain.definition : null;
+    } catch { definition = null; }
+  }
+  if (!definition) return false;
+  const refusal = chainRepositoryRefusal(definition, task.type, agents, chainProjectOf(task));
+  if (!refusal) return false;
+  const reason = `${refusal.reason}. The task was not started: give the project's role for this step an agent in the project's repository, or move the agent back, then retry the task.`;
+  blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_unavailable', { agent: refusal.agent, kind: task.type }));
+  return true;
+}
+
+/**
  * BLOCKED, before the spawn, when the mission that created the task (its
  * chain's pilot: the daemon's follow-ups carry the root's creator) may not
  * hand work to an agent one of `steps` names: the delegation list
@@ -1920,6 +1950,9 @@ async function dispatch(): Promise<void> {
       // and an edit of the pipeline landing then must not move the worktree
       // to another runner's repository while the mission starts on this one.
       const repoAgent = taskStepAgentOf(task, undefined, rootDefinition) ?? task.agent_name;
+      // One repository per chain: every agent this launch puts to work, or
+      // records the task on, must work in the project's repository.
+      if (blockIfOutsideChainRepository(task, rootDefinition, [effectiveAgentName, task.agent_name, repoAgent])) continue;
       if (rootDefinition && blockIfPipelineDenied(task, rootDefinition)) continue;
       // Every agent the definition about to be frozen names, judged against
       // the delegation list of the mission that created the task: the

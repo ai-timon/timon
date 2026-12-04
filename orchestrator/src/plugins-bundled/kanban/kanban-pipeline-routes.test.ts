@@ -432,6 +432,8 @@ test('asked for an agent, the list judges as the task creation does, with no pro
     ['routes.builder', { project: 'routesacme', cwd: repo }],
     // No project, no folder: nothing to read a project from.
     ['routes.loner', {}],
+    // No project either, but its folder is the projects' repository.
+    ['routes.repoloner', { cwd: repo }],
   ];
   for (const [name, config] of agents) {
     mkdirSync(agentDir(name), { recursive: true });
@@ -456,9 +458,13 @@ test('asked for an agent, the list judges as the task creation does, with no pro
   assert.deepEqual((await listed('?agent=routes.loner', reviewId)).unavailable,
     { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'routes.tester' });
   // No project, but the code step's agent decides it: available, as the creation infers it.
-  assert.equal('unavailable' in await listed('?agent=routes.loner', codeId), false);
+  assert.equal('unavailable' in await listed('?agent=routes.repoloner', codeId), false);
+  // ... as long as the task's own agent works in that project's repository:
+  // the vacant merge post would fall to it. Never named back.
+  assert.deepEqual((await listed('?agent=routes.loner', codeId)).unavailable,
+    { step: 'merge', kind: 'merge', reason: 'runner_other_repo' });
   // A project the task names wins over the agent's.
-  assert.equal('unavailable' in await listed('?agent=routes.loner&project=routesacme', reviewId), false);
+  assert.equal('unavailable' in await listed('?agent=routes.repoloner&project=routesacme', reviewId), false);
   assert.ok('unavailable' in await listed('?agent=routes.acmeworker&project=routesother', reviewId));
   // A malformed agent name is not read.
   assert.equal('unavailable' in await listed('?agent=%2E%2E%2Fx', reviewId), false);

@@ -148,17 +148,26 @@ for (const [name, project] of [['acme.tester', 'acme'], ['acme.builder', 'acme']
   writeFileSync(join(agentDir(name), 'config.json'), JSON.stringify({ cwd: REPO, project }));
 }
 for (const slug of ['acme', 'other']) dbApi.upsertProject(slug, { cwd: REPO });
+// The task's own agent works there too: a chain that names a step's agent
+// keeps every task in the project's repository.
+writeFileSync(join(agentDir('worker'), 'config.json'), JSON.stringify({ cwd: REPO }));
+// One in another repository, for the refusal.
+const FAR = join(process.env.TIMON_HOME!, 'far-repo');
+execFileSync('git', ['init', '-q', FAR]);
+mkdirSync(agentDir('far.worker'), { recursive: true });
+writeFileSync(join(agentDir('far.worker'), 'system-prompt.md'), 'test');
+writeFileSync(join(agentDir('far.worker'), 'config.json'), JSON.stringify({ cwd: FAR }));
 
 const namedSteps = (review: string, code?: string) => steps.map((s) => (
   s.id === 'review' ? { ...s, agent: review } : s.id === 'code' && code ? { ...s, agent: code } : s));
 const ACME_REVIEW = createKanbanPipeline({ id: 'acme-review', name: 'Acme review', steps: namedSteps('acme.tester') }, viewerOf(alice.id), { checkModels: () => [] }).definition.id;
 const ACME_ALL = createKanbanPipeline({ id: 'acme-all', name: 'Acme all', steps: namedSteps('acme.tester', 'acme.builder') }, viewerOf(alice.id), { checkModels: () => [] }).definition.id;
 
-async function createIn(pipeline: string, project: string | undefined): Promise<{ status: number; body: Record<string, unknown>; text: string }> {
+async function createIn(pipeline: string, project: string | undefined, agent = 'worker'): Promise<{ status: number; body: Record<string, unknown>; text: string }> {
   const r = await fetch(`${base}/api/tasks`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${CALLERS.alice}` },
-    body: JSON.stringify({ title: 'Part', agent_name: 'worker', type: 'code', pipeline, ...(project ? { project } : {}) }),
+    body: JSON.stringify({ title: 'Part', agent_name: agent, type: 'code', pipeline, ...(project ? { project } : {}) }),
   });
   const text = await r.text();
   let body: Record<string, unknown> = {};
@@ -189,6 +198,17 @@ test('with no project named, a named code agent decides the project, which the t
   // A pipeline with no named agent records nothing it was not asked.
   const plain = await createIn(ALICE_FLOW, undefined);
   assert.equal((plain.body.task as { project?: unknown }).project, null);
+});
+
+test('a task whose own agent works in another repository is refused, naming the step, never the agent', async () => {
+  // The review and merge posts are vacant: they would fall to the task's agent.
+  const r = await createIn(ACME_ALL, 'acme', 'far.worker');
+  assert.equal(r.status, 400, r.text);
+  assert.equal(r.body.code, 'kanban_pipeline_unavailable');
+  assert.match(String(r.body.error), /not available in this project: the agent that would run the merge step works outside this project's Git repository/);
+  assert.ok(!r.text.includes('far.worker'), 'the agent sent is not repeated');
+  // A pipeline that names no agent keeps today's rule: accepted.
+  assert.equal((await createIn(ALICE_FLOW, 'acme', 'far.worker')).status, 201);
 });
 
 test('a scoped mission may not hand a pipeline step to an agent it does not orchestrate', async () => {

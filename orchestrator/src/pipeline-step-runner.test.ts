@@ -18,18 +18,19 @@ import { join } from 'node:path';
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 await import('../tests/helpers/claude-provider.js');
 const { setAgentOrchestrates, upsertAgent } = await import('./agent.js');
-const { dbApi } = await import('./db.js');
+const { db, dbApi } = await import('./db.js');
 const { agentDir } = await import('./paths.js');
-const { blockIfBaseUnavailable, blockIfGitMissing, blockIfRunnersNotDelegated, blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec, resolveWorktree } = await import('./dispatcher.js');
+const { blockIfBaseUnavailable, blockIfGitMissing, blockIfOutsideChainRepository, blockIfRunnersNotDelegated, blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec, resolveWorktree } = await import('./dispatcher.js');
 const { taskRepo } = await import('./code-gate.js');
 const { forceRemoveTestWorktree } = await import('./worktree-fixture.js');
 const { disposeTaskWorktree } = await import('./worktree-service.js');
 const { createKanbanPipeline } = await import('./kanban-pipelines.js');
 const { definitionFor } = await import('./pipeline-modes.js');
 const { setRole } = await import('./projects.js');
-const { describePipelineUnavailable, inProjectRepository, pipelineProjectFor, pipelineUnavailable, stepAgentOf, stepAgentRefusal } = await import('./pipeline-step-runner.js');
+const { agentRepositoryOf, describePipelineUnavailable, inProjectRepository, pipelineProjectFor, pipelineUnavailable, stepAgentOf, stepAgentRefusal, taskPipelineAvailability } = await import('./pipeline-step-runner.js');
 const { userPipelineStepOf } = await import('./user-pipeline-step.js');
-const { spawnRepairIteration, spawnReviewRound } = await import('./verification-loop.js');
+const { runVerificationChain, spawnRepairIteration, spawnReviewRound } = await import('./verification-loop.js');
+const { reconcileStaleWorktrees } = await import('./worktree-gc.js');
 const { maybeCreateDocTask } = await import('./doc-task.js');
 
 function agent(name: string, config: Record<string, unknown>): void {
@@ -292,6 +293,121 @@ test('a named coder in the project\'s repository runs a code → review → merg
     assert.equal(existsSync(wt.path), false);
   } finally {
     for (const w of created) if (w && existsSync(w.path)) await forceRemoveTestWorktree(w);
+  }
+});
+
+test('one repository per chain: a launcher elsewhere is refused at creation; the valid chain merges and is cleaned up in the project\'s repository', async () => {
+  // A project whose merge post is vacant: its merge falls to the task's own agent.
+  dbApi.upsertProject('runvac', { cwd: projectRepo });
+  agent('run.vac-coder', { project: 'runvac', cwd: projectRepo });
+  agent('run.vac-reviewer', { project: 'runvac', role: 'reviewer', cwd: projectRepo });
+  agent('run.vac-launcher', { project: 'runvac', cwd: projectRepo });
+  agent('run.vac-far', { project: 'runvac', cwd: otherRepo });
+  const def = chainPipeline('run-vac', { code: 'run.vac-coder' });
+
+  // Refused at creation, naming the step, never the launcher.
+  const refused = taskPipelineAvailability(def, 'runvac', 'run.vac-far');
+  assert.deepEqual(refused.unavailable, { step: 'merge', kind: 'merge', reason: 'runner_other_repo' });
+  const said = describePipelineUnavailable(refused.unavailable!);
+  assert.equal(said, 'not available in this project: the agent that would run the merge step works outside this project\'s Git repository');
+  assert.ok(!said.includes('run.vac-far'));
+  // The launcher alone counts too, once every post is filled.
+  agent('run.vac-merger', { project: 'runvac', role: 'merger', cwd: projectRepo });
+  assert.deepEqual(taskPipelineAvailability(def, 'runvac', 'run.vac-far').unavailable, { step: 'code', kind: 'code', reason: 'runner_other_repo' });
+  // A post whose agent works elsewhere is refused without any launcher.
+  agent('run.vac-merger', { project: 'runvac', role: 'merger', cwd: otherRepo });
+  assert.deepEqual(pipelineUnavailable(def, 'runvac'), { step: 'merge', kind: 'merge', reason: 'runner_other_repo' });
+  rmSync(agentDir('run.vac-merger'), { recursive: true, force: true });
+
+  // Made valid: the task's own agent works in the project's repository.
+  assert.equal(taskPipelineAvailability(def, 'runvac', 'run.vac-launcher').unavailable, null);
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'run.vac-launcher', { type: 'code', pipeline: def.id, project: 'runvac' });
+  const worktrees: NonNullable<Awaited<ReturnType<typeof resolveWorktree>>>[] = [];
+  const env = { enabled: process.env.TIMON_WORKTREE_GC_ENABLED, grace: process.env.TIMON_WORKTREE_GC_GRACE_MIN };
+  try {
+    const task = dbApi.getTask(id)!;
+    assert.equal(blockIfOutsideChainRepository(task, def, ['run.vac-coder', task.agent_name]), false);
+    assert.equal(await blockIfBaseUnavailable(task, 'run.vac-coder'), false);
+    const wt = await resolveWorktree(task, 'run.vac-coder');
+    assert.ok(wt);
+    worktrees.push(wt);
+    assert.equal(commonDir(wt.path), commonDir(projectRepo));
+    writeFileSync(join(wt.path, 'vacant.txt'), 'feature');
+    git(wt.path, 'add', '.');
+    git(wt.path, 'commit', '-q', '-m', 'feat: a feature');
+    const m = randomUUID();
+    dbApi.createMission(m, 'run.vac-coder', 'part');
+    dbApi.assignTaskMission(id, m, undefined, def);
+    dbApi.updateTaskStatus(id, 'DONE', { doneComment: 'done' });
+
+    // The review, as the daemon creates it after the code step.
+    await runVerificationChain(dbApi.getTask(id)!);
+    const review = dbApi.listTasks().find((t) => t.type === 'review' && t.verification_root_id === id);
+    assert.ok(review, 'the review is created');
+    assert.equal(review.agent_name, 'run.vac-reviewer');
+    assert.equal(blockIfOutsideChainRepository(review, null, [review.agent_name]), false);
+    assert.equal((await resolveWorktree(review))?.path, wt.path);
+    dbApi.updateTaskStatus(review.id, 'DONE', { doneComment: 'verdict: pass' });
+
+    // The merge, as the daemon creates it after a passing review: on the
+    // vacant post, so seeded in the launcher's folder, the project's repository.
+    await runVerificationChain(dbApi.getTask(review.id)!);
+    const merge = dbApi.listTasks().find((t) => t.type === 'merge' && t.deps.includes(review.id));
+    assert.ok(merge, 'the merge is created');
+    assert.equal(agentRepositoryOf(merge.agent_name), commonDir(projectRepo), 'its agent works in the project\'s repository');
+    assert.equal(blockIfOutsideChainRepository(merge, null, [merge.agent_name]), false);
+    const mergeWt = await resolveWorktree(merge);
+    assert.ok(mergeWt);
+    worktrees.push(mergeWt);
+    assert.equal(commonDir(mergeWt.path), commonDir(projectRepo));
+    git(mergeWt.path, 'merge', '--no-ff', '-q', '-m', 'merge: integrate the task branch into main', dbApi.getTask(id)!.branch_name!);
+    git(projectRepo, 'merge', '--ff-only', '-q', mergeWt.branch);
+    const sha = git(projectRepo, 'rev-parse', 'HEAD');
+    dbApi.updateTaskStatus(merge.id, 'DONE', { doneComment: 'merged' });
+    dbApi.setTaskMergedSha(merge.id, sha);
+
+    // The cleanup pass, past its grace, removes the code task's worktree from
+    // the project's repository.
+    process.env.TIMON_WORKTREE_GC_ENABLED = '1';
+    process.env.TIMON_WORKTREE_GC_GRACE_MIN = '0';
+    for (const t of [id, review.id, merge.id]) db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(Date.now() - 3_600_000, t);
+    await reconcileStaleWorktrees();
+    assert.equal(existsSync(wt.path), false, 'the code task\'s worktree is gone');
+    assert.equal(git(projectRepo, 'branch', '--list', wt.branch), '', 'and its branch');
+  } finally {
+    if (env.enabled === undefined) delete process.env.TIMON_WORKTREE_GC_ENABLED; else process.env.TIMON_WORKTREE_GC_ENABLED = env.enabled;
+    if (env.grace === undefined) delete process.env.TIMON_WORKTREE_GC_GRACE_MIN; else process.env.TIMON_WORKTREE_GC_GRACE_MIN = env.grace;
+    for (const w of worktrees) if (existsSync(w.path)) await forceRemoveTestWorktree(w);
+  }
+});
+
+test('at dispatch, a chain task whose agent works outside the project\'s repository is blocked, never started there', () => {
+  const def = chainPipeline('run-vac-dispatch', { code: 'run.vac-coder' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'run.vac-launcher', { type: 'code', pipeline: def.id, project: 'runvac' });
+  const m = randomUUID();
+  dbApi.createMission(m, 'run.vac-coder', 'part');
+  dbApi.assignTaskMission(id, m, undefined, def);
+  dbApi.updateTaskStatus(id, 'DONE');
+  // The review post's agent moved to another repository since the creation.
+  agent('run.vac-reviewer', { project: 'runvac', role: 'reviewer', cwd: otherRepo });
+  try {
+    const start = dbApi.getTask(id)!;
+    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' })!;
+    const review = dbApi.getTask(reviewId)!;
+    assert.equal(review.agent_name, 'run.vac-reviewer');
+    assert.equal(blockIfOutsideChainRepository(review, null, [review.agent_name]), true);
+    const blocked = dbApi.getTask(reviewId)!;
+    assert.equal(blocked.status, 'BLOCKED');
+    assert.match(blocked.blocked_reason ?? '', /run\.vac-reviewer that runs the review step works in another repository than this task's project/);
+    assert.match(blocked.blocked_reason_code ?? '', /kanban_pipeline_step_agent_unavailable/);
+    assert.equal(blocked.worktree_path, null, 'nothing was prepared for it');
+    // A chain that names no agent keeps today's rule.
+    const plainDef = chainPipeline('run-vac-plain', {});
+    assert.equal(blockIfOutsideChainRepository(review, plainDef, [review.agent_name]), false);
+  } finally {
+    agent('run.vac-reviewer', { project: 'runvac', role: 'reviewer', cwd: projectRepo });
   }
 });
 

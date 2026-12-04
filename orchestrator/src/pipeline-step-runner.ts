@@ -74,7 +74,11 @@ function sameProject(a: string | null | undefined, b: string | null | undefined)
 export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'no_agent' }
   | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
-  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string };
+  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string }
+  /** An agent the step falls to (its post's, or the task's own when the post
+   *  is vacant) works outside the project's repository: never named, since it
+   *  may be the request's own value. */
+  | { step: string; kind: string; reason: 'runner_other_repo' };
 
 /**
  * Does the agent `name` work in the Git repository of `project`'s folder
@@ -127,14 +131,60 @@ function postHasAgent(project: string, role: string): boolean {
 }
 
 /**
+ * The agent of the project's post `role` when one exists, else null: the post
+ * is vacant, and its tasks run on the task's own agent, or on one seeded in
+ * that agent's folder (`resolveRoleAgent`, `roleAgentForProject`).
+ */
+function postAgentOf(project: string, role: string): string | null {
+  if (!isTaskType(role)) return null;
+  let spec;
+  try { spec = readRoles(project.toLowerCase())[role as TaskRole]; } catch { spec = undefined; }
+  const preview = previewRoleAgent(project, roleForTaskType(role), spec);
+  return preview?.exists ? preview.agent : null;
+}
+
+/** Does `definition` name the agent of at least one step? Such a chain keeps
+ *  every task in the project's repository (`pipelineUnavailable`). */
+export function namesStepAgent(definition: PipelineDefinition): boolean {
+  return !definition.builtin && definition.steps.some((s) => s.agent !== undefined);
+}
+
+/**
+ * Does the step's task do git work? A doc task gets no worktree and is read
+ * by no merge or worktree cleanup: where its agent works does not split the
+ * chain's repository.
+ */
+function stepWorksInGit(kind: string): boolean {
+  return kind !== 'doc';
+}
+
+/**
  * Why `definition` cannot run in `project`, or null when it can. Built-ins are
  * never refused: they name no agent, and their posts resolve exactly as they
  * always did. A named agent runs only in its own project; with no project in
  * context, a named agent has no project to run in, while a post keeps today's
  * resolution (the task's own agent).
+ *
+ * One repository per chain: a pipeline that names a step's agent runs every
+ * task of its chain in the project's Git repository, whoever runs it. Its
+ * worktrees are cut in a runner's folder, while the merge's seed, the worktree
+ * cleanup and the pruning read a task's own agent (the task's `launcher`, which
+ * the root code task and a repair iteration carry): an agent of any of them in
+ * another repository would split the chain. So each step's agent (the named
+ * one, its post's, or the launcher when the post is vacant) and the launcher
+ * itself must work in the project's repository. With no launcher known (a
+ * list asked for a project only, the planner card), the posts are judged and
+ * the creation judges the launcher.
  */
-export function pipelineUnavailable(definition: PipelineDefinition, project: string | null): PipelineUnavailable | null {
+export function pipelineUnavailable(
+  definition: PipelineDefinition,
+  project: string | null,
+  launcher: string | null = null,
+): PipelineUnavailable | null {
   if (definition.builtin) return null;
+  const oneRepository = namesStepAgent(definition) && !!project;
+  const repository = oneRepository && project ? projectRepositoryOf(project) : null;
+  const outside = (agent: string) => repository === null || agentRepositoryOf(agent) !== repository;
   for (const step of agentRunSteps(definition)) {
     if (step.agent !== undefined) {
       if (!project || !sameProject(agentProjectOf(step.agent), project)) {
@@ -146,6 +196,43 @@ export function pipelineUnavailable(definition: PipelineDefinition, project: str
       continue;
     }
     if (project && !postHasAgent(project, step.role ?? step.kind)) return { step: step.id, kind: step.kind, reason: 'no_agent' };
+    if (oneRepository && project && stepWorksInGit(step.kind)) {
+      const runner = postAgentOf(project, step.role ?? step.kind) ?? launcher;
+      if (runner !== null && outside(runner)) return { step: step.id, kind: step.kind, reason: 'runner_other_repo' };
+    }
+  }
+  if (oneRepository && launcher !== null && outside(launcher)) {
+    // The launcher's name is on the root code task: the code step's agent of record.
+    const code = partStepOf(definition, 'code');
+    return { step: code?.id ?? 'code', kind: 'code', reason: 'runner_other_repo' };
+  }
+  return null;
+}
+
+/**
+ * Why a task of a chain whose pipeline names a step's agent cannot run on
+ * `agents` (the agent the dispatcher runs it on, the one it is recorded on):
+ * one of them works outside the project's repository, where every task of
+ * such a chain runs (`pipelineUnavailable`). Null for a built-in, a chain that
+ * names no agent, and a doc task. The dispatcher blocks the task with it
+ * before its spawn: a review, merge or repair the daemon created on a post
+ * whose agent moved since, never run in another repository.
+ */
+export function chainRepositoryRefusal(
+  definition: PipelineDefinition,
+  kind: string,
+  agents: readonly string[],
+  project: string | null,
+): { agent: string; reason: string } | null {
+  if (!namesStepAgent(definition) || !stepWorksInGit(kind)) return null;
+  const repository = project ? projectRepositoryOf(project) : null;
+  for (const agent of new Set(agents)) {
+    if (repository !== null && agentRepositoryOf(agent) === repository) continue;
+    return {
+      agent,
+      reason: `the agent ${agent} that runs the ${kind} step works in another repository than this task's project, `
+        + 'where every task of a pipeline that names a step\'s agent runs',
+    };
   }
   return null;
 }
@@ -178,13 +265,14 @@ export function taskPipelineAvailability(
   let own = project || null;
   if (!own && agentName) { try { own = taskProjectSlug({}, loadConfig(agentName)); } catch { own = null; } }
   const judged = pipelineProjectFor(definition, own);
-  return { project: judged, unavailable: pipelineUnavailable(definition, judged) };
+  return { project: judged, unavailable: pipelineUnavailable(definition, judged, agentName) };
 }
 
 /** The reason in one English sentence, for an error or a log. */
 export function describePipelineUnavailable(u: PipelineUnavailable): string {
   if (u.reason === 'no_agent') return `not available in this project: no agent for the ${u.kind} step`;
   if (u.reason === 'agent_other_repo') return `not available in this project: ${u.agent}, who runs the ${u.kind} step, works in another repository`;
+  if (u.reason === 'runner_other_repo') return `not available in this project: the agent that would run the ${u.kind} step works outside this project's Git repository`;
   return `not available in this project: ${u.agent}, who runs the ${u.kind} step, is not in this project`;
 }
 
