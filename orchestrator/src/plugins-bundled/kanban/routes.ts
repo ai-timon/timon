@@ -30,6 +30,7 @@ import { createPipeline, deletePipeline, getPipeline, getRunStatus, listPipeline
 import { readRoles, type RoleSpec, type TaskRole } from '../../projects.js';
 import { isTemplateBackend, llmOfMission, previewRoleAgent, roleForTaskType } from '../../agent-seed.js';
 import { taskProjectSlug } from '../../task-project.js';
+import { describePipelineUnavailable, pipelineProjectFor, pipelineUnavailable } from '../../pipeline-step-runner.js';
 import { codeAwaitsMerge } from '../../merge-gate.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
 import { integrationTargetLabel, usesIntegrationBranch } from '../../git-integration.js';
@@ -639,6 +640,30 @@ function pipelineSelectionDenied(req: express.Request, pipeline: string | null |
 }
 
 /**
+ * Where a task that chooses a user Kanban pipeline runs, and whether the
+ * pipeline can run there (`pipeline-step-runner.ts`): `refusal` names the
+ * first step no agent of that project can run, from the stored pipeline,
+ * never the request. `project`: what the task records when a step names an
+ * agent and the request named no project, so the dispatcher judges the
+ * chain against the project it was created for, not one an agent moved to.
+ */
+function pipelineAvailability(
+  req: express.Request, body: Pick<TaskCreateBody, 'pipeline' | 'project' | 'agent_name'>,
+): { refusal: string | null; project: string | null } {
+  const pipeline = body.pipeline;
+  if (pipeline == null || isBuiltinPipelineId(pipeline)) return { refusal: null, project: null };
+  const chosen = getKanbanPipeline(pipeline, viewerFromRequest(req))?.definition;
+  if (!chosen) return { refusal: null, project: null };
+  let own: string | null = body.project || null;
+  if (!own && body.agent_name) { try { own = taskProjectSlug({}, loadConfig(body.agent_name)); } catch { own = null; } }
+  const project = pipelineProjectFor(chosen, own);
+  const unavailable = pipelineUnavailable(chosen, project);
+  if (unavailable) return { refusal: describePipelineUnavailable(unavailable), project: null };
+  const names = chosen.steps.some((s) => s.agent !== undefined);
+  return { refusal: null, project: names && !body.project ? project : null };
+}
+
+/**
  * The agent's config plus the extras `task` already carries: what an edit of
  * that task keeps. Its extra skills count by the tools they pre-authorise.
  */
@@ -821,6 +846,12 @@ export function createTaskFromBody(
   // judges the copy it freezes again, against the task's owner).
   const pipelineLlm = pipelineSelectionDenied(req, body.pipeline);
   if (pipelineLlm) return { status: 403, json: { ...forbiddenBody(req, { kind: 'override', reason: pipelineLlm }) } };
+  // A pipeline a step of which no agent of the task's project can run.
+  const availability = pipelineAvailability(req, body);
+  if (availability.refusal) {
+    const detail = `the chosen Kanban pipeline is ${availability.refusal}`;
+    return { status: 400, json: { ...apiError('kanban_pipeline_unavailable', detail, { detail }) } };
+  }
   const planGroup = parsePlanGroup(body.plan_group);
   // Same discipline: a `scheduled_at` as an ISO string was stored as is,
   // then compared numerically at dispatch → the task never left (or
@@ -912,7 +943,7 @@ export function createTaskFromBody(
     // without the plan. This line is what attaches a series to ONE pilot.
     creatorMissionId: creatorMission,
     pipeline: body.pipeline ?? null,
-    project: body.project || null,
+    project: body.project || availability.project || null,
     traceId: typeof body.trace_id === 'string' ? body.trace_id : null,
     landing: body.landing || null,
   });

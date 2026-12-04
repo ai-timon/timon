@@ -26,6 +26,9 @@
  * wrong field, an output key or an unknown property never travels back.
  */
 import type { Request, Response, Router } from 'express';
+import { z } from 'zod';
+import { dbApi } from '../../db.js';
+import { pipelineProjectFor, pipelineUnavailable } from '../../pipeline-step-runner.js';
 import { apiError } from '../../api-error.js';
 import {
   createKanbanPipeline, deleteKanbanPipeline, duplicateKanbanPipeline, getKanbanPipeline, KanbanPipelineError,
@@ -155,6 +158,21 @@ function view(pipeline: KanbanPipeline) {
     created_at: pipeline.created_at, updated_at: pipeline.updated_at };
 }
 
+/** A project slug as the query names it; anything else is not read. */
+const projectQuery = z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+
+/**
+ * The project `?project=` names, when it is one the daemon knows: the list
+ * then says, for each pipeline, why it cannot run there (`unavailable`), as
+ * the task routes would refuse it. Anything else reads as no project.
+ */
+function projectOf(req: Request): string | null {
+  const parsed = projectQuery.safeParse(req.query.project);
+  if (!parsed.success) return null;
+  for (const slug of [parsed.data, parsed.data.toLowerCase()]) if (dbApi.getProjectRow(slug)) return slug;
+  return null;
+}
+
 function idParam(req: Request): string {
   return String(req.params.id ?? '');
 }
@@ -189,7 +207,14 @@ export function registerKanbanPipelineRoutes(app: Router): void {
 
   app.get('/api/kanban/pipelines', (req, res) => {
     if (!readable(req, res)) return;
-    res.json({ pipelines: listKanbanPipelines(viewerFromRequest(req)).map(view) });
+    const project = projectOf(req);
+    res.json({
+      pipelines: listKanbanPipelines(viewerFromRequest(req)).map((pipeline) => {
+        if (!project) return view(pipeline);
+        const unavailable = pipelineUnavailable(pipeline.definition, pipelineProjectFor(pipeline.definition, project));
+        return unavailable ? { ...view(pipeline), unavailable } : view(pipeline);
+      }),
+    });
   });
 
   app.get('/api/kanban/pipelines/:id', (req, res) => {

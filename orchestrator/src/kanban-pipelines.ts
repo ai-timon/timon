@@ -525,6 +525,15 @@ export function getKanbanPipelineForAccount(id: string, ownerUserId: string | nu
   return getKanbanPipeline(id, { id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
 }
 
+/** Every pipeline the account `ownerUserId` sees (`getKanbanPipelineForAccount`
+ *  for one), built-ins first: what a series plan card offers that account. */
+export function listKanbanPipelinesForAccount(ownerUserId: string | null): KanbanPipeline[] {
+  if (!ownerUserId) return listKanbanPipelines(null);
+  const owner = dbApi.getUserById(ownerUserId);
+  if (!owner) return BUILTIN_PIPELINES.map(fromBuiltin);
+  return listKanbanPipelines({ id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
+}
+
 /** The visible row, or why the viewer may not write it. */
 function writableRow(id: string, viewer: DbViewer | null | undefined): KanbanPipelineRow {
   if (isBuiltinPipelineId(id)) throw new KanbanPipelineError('forbidden', `"${id}" is a built-in pipeline: duplicate it to change it`);

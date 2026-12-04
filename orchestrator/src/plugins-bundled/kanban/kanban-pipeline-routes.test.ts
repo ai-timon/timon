@@ -392,3 +392,28 @@ test('pipeline-extensions: anonymous 401, an account without kanban:read 403, a 
     proof.dispose();
   }
 });
+
+test('the list says, for a project it is asked about, which pipelines cannot run there and why', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { agentDir, agentConfig } = await import('../../paths.js');
+  mkdirSync(agentDir('routes.tester'), { recursive: true });
+  writeFileSync(agentConfig('routes.tester'), JSON.stringify({ name: 'routes.tester', project: 'routesacme' }));
+  for (const slug of ['routesacme', 'routesother']) dbApi.upsertProject(slug, { cwd: process.env.TIMON_HOME! });
+  const named = steps().map((s) => (s.id === 'review' ? { ...s, agent: 'routes.tester' } : s));
+  const created = await call('POST', '/api/kanban/pipelines', 'editor', { name: 'Named reviewer', steps: named });
+  assert.equal(created.status, 201, created.text);
+  const id = String(created.json.pipeline?.id);
+  const listed = async (query: string) => {
+    const r = await call('GET', `/api/kanban/pipelines${query}`, 'editor');
+    assert.equal(r.status, 200, r.text);
+    return (r.json.pipelines as Array<{ id: string; unavailable?: unknown }>).find((p) => p.id === id)!;
+  };
+  assert.equal('unavailable' in await listed(''), false, 'no project asked: nothing judged');
+  assert.equal('unavailable' in await listed('?project=routesacme'), false);
+  assert.deepEqual((await listed('?project=routesother')).unavailable,
+    { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'routes.tester' });
+  // A project the daemon does not know, or a malformed one, reads as none.
+  assert.equal('unavailable' in await listed('?project=no-such-project'), false);
+  assert.equal('unavailable' in await listed('?project=%20bad%20'), false);
+  assert.equal((await call('GET', '/api/kanban/pipelines?project=routesother', 'anonymous')).status, 401);
+});

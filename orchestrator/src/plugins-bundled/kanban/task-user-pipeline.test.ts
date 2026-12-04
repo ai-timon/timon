@@ -135,3 +135,54 @@ test('a deleted pipeline can no longer be named', async () => {
   dbApi.deleteKanbanPipeline(flow.definition.id);
   assert.equal((await create('alice', flow.definition.id)).status, 400);
 });
+
+// ── A step run by a named agent ─────────────────────────────────────────────
+
+for (const [name, project] of [['acme.tester', 'acme'], ['acme.builder', 'acme'], ['other.tester', 'other']] as const) {
+  mkdirSync(agentDir(name), { recursive: true });
+  writeFileSync(join(agentDir(name), 'system-prompt.md'), 'test');
+  writeFileSync(join(agentDir(name), 'config.json'), JSON.stringify({ cwd: process.env.TIMON_HOME, project }));
+}
+for (const slug of ['acme', 'other']) dbApi.upsertProject(slug, { cwd: process.env.TIMON_HOME! });
+
+const namedSteps = (review: string, code?: string) => steps.map((s) => (
+  s.id === 'review' ? { ...s, agent: review } : s.id === 'code' && code ? { ...s, agent: code } : s));
+const ACME_REVIEW = createKanbanPipeline({ id: 'acme-review', name: 'Acme review', steps: namedSteps('acme.tester') }, viewerOf(alice.id), { checkModels: () => [] }).definition.id;
+const ACME_ALL = createKanbanPipeline({ id: 'acme-all', name: 'Acme all', steps: namedSteps('acme.tester', 'acme.builder') }, viewerOf(alice.id), { checkModels: () => [] }).definition.id;
+
+async function createIn(pipeline: string, project: string | undefined): Promise<{ status: number; body: Record<string, unknown>; text: string }> {
+  const r = await fetch(`${base}/api/tasks`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${CALLERS.alice}` },
+    body: JSON.stringify({ title: 'Part', agent_name: 'worker', type: 'code', pipeline, ...(project ? { project } : {}) }),
+  });
+  const text = await r.text();
+  let body: Record<string, unknown> = {};
+  try { body = JSON.parse(text) as Record<string, unknown>; } catch { /* not JSON */ }
+  return { status: r.status, body, text };
+}
+
+test('a pipeline whose step names an agent of the task\'s project is accepted there', async () => {
+  const r = await createIn(ACME_REVIEW, 'acme');
+  assert.equal(r.status, 201, r.text);
+  assert.equal((r.body.task as { project?: unknown }).project, 'acme');
+});
+
+test('elsewhere it is refused, naming the step, never the pipeline id that was sent', async () => {
+  for (const project of ['other', undefined]) {
+    const r = await createIn(ACME_REVIEW, project);
+    assert.equal(r.status, 400, r.text);
+    assert.equal(r.body.code, 'kanban_pipeline_unavailable');
+    assert.match(String(r.body.error), /not available in this project: acme\.tester, who runs the review step, is not in this project/);
+    assert.ok(!r.text.includes(ACME_REVIEW), 'the id sent is not repeated');
+  }
+});
+
+test('with no project named, a named code agent decides the project, which the task records', async () => {
+  const r = await createIn(ACME_ALL, undefined);
+  assert.equal(r.status, 201, r.text);
+  assert.equal((r.body.task as { project?: unknown }).project, 'acme', 'the dispatcher judges the chain against it later');
+  // A pipeline with no named agent records nothing it was not asked.
+  const plain = await createIn(ALICE_FLOW, undefined);
+  assert.equal((plain.body.task as { project?: unknown }).project, null);
+});
