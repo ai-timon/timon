@@ -54,7 +54,7 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
-import { pendingRootOf, taskFallbackOf, taskRoleOf, taskStepAgentOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
+import { pendingRootOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskStepAgentOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
 import { requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { describeStepOutputIssues, readUserStepOutput } from './pipeline-step-output.js';
 import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, gitTaskRefusal } from './task-git.js';
@@ -332,10 +332,12 @@ const heldLogged = new Map<string, string>();
  * slug (then the agent) when the cwd is unreadable, for lack of better.
  */
 function mergeLockKey(task: TaskRow): string {
+  const owner = taskRepoAgentOf(task);
   let cfg: AgentConfig | null = null;
-  try { cfg = loadConfig(task.agent_name); } catch { /* unreadable config */ }
-  return cfg?.cwd || taskProjectSlug(task, cfg) || task.agent_name;
+  try { cfg = loadConfig(owner); } catch { /* unreadable config */ }
+  return cfg?.cwd || taskProjectSlug(task, cfg) || owner;
 }
+
 
 const lastRefresh = new Map<string, RefreshOutcome>();
 
@@ -647,8 +649,11 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   // Spawning on a non-existent cwd kills the mission instantly — we then
   // fall back to normal creation, which reattaches to the branch if it
   // survived and so doesn't lose already-committed work.
+  // The repository is the runner's: a step that names its agent works in that
+  // agent's folder, not the one of the agent the task was created on.
+  const owner = taskRepoAgentOf(task);
   if (task.type !== 'review' && task.worktree_path && task.branch_name && task.base_branch && existsSync(task.worktree_path)) {
-    const cfg = loadConfig(task.agent_name);
+    const cfg = loadConfig(owner);
     if (cfg.cwd) {
       // Refresh onto the base BEFORE handing control back to the agent.
       // A worktree is created on the FIRST spawn and reused afterward: a
@@ -673,7 +678,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   }
 
   if (task.type === 'code') {
-    const cfg = loadConfig(task.agent_name);
+    const cfg = loadConfig(owner);
     if (!cfg.cwd || !(await isGitRepo(cfg.cwd))) return null;
     try {
       // The task's explicit base if it carries one: without it,
@@ -701,7 +706,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
   // 2026-08-20). It now does everything on its own; `main` only advances
   // via a final fast-forward, under lock.
   if (task.type === 'merge') {
-    const cfg = loadConfig(task.agent_name);
+    const cfg = loadConfig(owner);
     if (!cfg.cwd || !(await isGitRepo(cfg.cwd))) return null;
     try {
       // Own base, else the one its code task(s) were created with. The shared
@@ -730,7 +735,7 @@ export async function resolveWorktree(task: TaskRow): Promise<WorktreeInfo | nul
       const dep = dbApi.getTask(depId);
       if (dep?.worktree_path && dep.branch_name && dep.base_branch && existsSync(dep.worktree_path)) {
         // The inherited worktree belongs to the parent, not the reviewer account.
-        const cfg = loadConfig(dep.agent_name);
+        const cfg = loadConfig(taskRepoAgentOf(dep));
         if (!cfg.cwd) continue;
         await prepareWorktreeDependencies(cfg.cwd, dep.worktree_path);
         // Also tag this task with the inherited worktree so the
@@ -1105,7 +1110,7 @@ export function blockIfStepAgentUnavailable(task: TaskRow, step: UserPipelineSte
 
 /** BLOCKED with the reason when this host has no git for a code/review/merge task (TODO #275). */
 export function blockIfGitMissing(task: TaskRow, capabilities?: readonly string[]): boolean {
-  const cwd = (() => { try { return loadConfig(task.agent_name).cwd ?? null; } catch { return null; } })();
+  const cwd = agentCwd(taskRepoAgentOf(task));
   const reason = gitTaskRefusal(task.type, { cwd, ...(capabilities ? { capabilities } : {}) });
   if (!reason) return false;
   console.warn(`[dispatcher] task ${task.id} → BLOCKED: ${reason}`);
@@ -1175,6 +1180,8 @@ export type ProjectLanding =
  */
 export function projectLanding(
   task: Pick<TaskRow, 'project' | 'agent_name' | 'base_branch' | 'title'> & Partial<Pick<TaskRow, 'series_id'>>,
+  /** The agent whose repository the task works in (`taskRepoAgentOf`), when not its own. */
+  repoAgent: string = task.agent_name,
 ): ProjectLanding {
   // The branch the Kanban planner chose for the job comes first: it may give a
   // job of a project that merges locally a branch of its own, or start a job
@@ -1185,7 +1192,7 @@ export function projectLanding(
     return { kind: 'integration', mode, baseRef: planned.base_ref, branch: planned.branch };
   }
   let cfg: AgentConfig | null = null;
-  try { cfg = loadConfig(task.agent_name); } catch { /* unknown agent: no project from it */ }
+  try { cfg = loadConfig(repoAgent); } catch { /* unknown agent: no project from it */ }
   const slug = taskProjectSlug(task, cfg);
   if (!slug) return { kind: 'local' };
   let read: ReturnType<typeof readProjectIntegration>;
@@ -1268,7 +1275,7 @@ export function plannedLanding(
  */
 export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
   if (task.type !== 'code' && task.type !== 'merge') return false;
-  const cwd = agentCwd(task.agent_name);
+  const cwd = agentCwd(taskRepoAgentOf(task));
   if (!cwd || !(await isGitRepo(cwd))) return false;
   if (!task.integration_mode && !task.base_ref) {
     const inherited = inheritedIntegration(task);
@@ -1279,7 +1286,7 @@ export async function blockIfBaseUnavailable(task: TaskRow): Promise<boolean> {
     } else if (!inheritedBase(task)) {
       // A chain already under way (an ancestor has a base) keeps the mode it
       // started with: a setting changed mid-way never splits a chain.
-      const landing = projectLanding(task);
+      const landing = projectLanding(task, taskRepoAgentOf(task));
       if (landing.kind === 'refused') {
         const reason =
           `Integration branch ${landing.branch} is unavailable: ${landing.detail}. The task was not started, ` +
@@ -1405,7 +1412,7 @@ export async function blockIfSharedCheckout(
   runningAgent: string,
 ): Promise<boolean> {
   if (wt || (task.type !== 'code' && task.type !== 'merge')) return false;
-  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(runningAgent)])];
+  const cwds = [...new Set([agentCwd(task.agent_name), agentCwd(taskRepoAgentOf(task)), agentCwd(runningAgent)])];
   let inRepository = false;
   for (const cwd of cwds) if (cwd && (await isGitRepo(cwd))) inRepository = true;
   if (!inRepository) return false;

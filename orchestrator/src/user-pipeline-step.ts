@@ -160,6 +160,17 @@ export function taskStepAgentOf(task: TaskRow, cache?: StepLlmCache, rootDefinit
   return cheapUserStepOf(task, cache, rootDefinition)?.step.agent ?? null;
 }
 
+/**
+ * The agent whose folder a task's git work happens in: the agent its user
+ * pipeline step names, which runs the step in its own repository, else the
+ * task's own agent. The worktree, the base checks, the merge lock and the
+ * close checks read it, so a step never works in a worktree cut from the
+ * repository of the agent that launched the task.
+ */
+export function taskRepoAgentOf(task: TaskRow): string {
+  try { return taskStepAgentOf(task) ?? task.agent_name; } catch { return task.agent_name; }
+}
+
 /** The LLM fields a user pipeline step may set (`pipeline-definition.ts`). */
 export type StepLlm = Pick<PipelineStep, 'backend' | 'model' | 'fallbackBackend' | 'fallbackModel'>;
 

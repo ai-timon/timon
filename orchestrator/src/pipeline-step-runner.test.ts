@@ -10,14 +10,19 @@ import '../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 await import('../tests/helpers/claude-provider.js');
 const { upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { agentDir } = await import('./paths.js');
-const { blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec } = await import('./dispatcher.js');
+const { blockIfBaseUnavailable, blockIfGitMissing, blockIfStepAgentUnavailable, previewTaskRouting, resolveRoleSpec, resolveWorktree } = await import('./dispatcher.js');
+const { taskRepo } = await import('./code-gate.js');
+const { forceRemoveTestWorktree } = await import('./worktree-fixture.js');
 const { createKanbanPipeline } = await import('./kanban-pipelines.js');
 const { definitionFor } = await import('./pipeline-modes.js');
 const { setRole } = await import('./projects.js');
@@ -151,4 +156,47 @@ test('dispatch blocks a step whose named agent moved to another project, then on
   dbApi.updateTaskStatus(reviewId, 'PENDING');
   assert.equal(blockIfStepAgentUnavailable(dbApi.getTask(reviewId)!, userPipelineStepOf(review)), true);
   assert.match(dbApi.getTask(reviewId)!.blocked_reason ?? '', /run\.tester that runs the review step no longer exists/);
+});
+
+test('a code step on its named agent gets its worktree from that agent\'s repository, not the launcher\'s', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-step-runner-repo-'));
+  const repo = (name: string): string => {
+    const path = join(dir, name);
+    execFileSync('git', ['init', '-q', '-b', 'main', path]);
+    const git = (...args: string[]) => execFileSync('git', ['-C', path, ...args], { stdio: 'pipe' });
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.invalid');
+    writeFileSync(join(path, 'README.md'), name);
+    git('add', '.');
+    git('commit', '-q', '-m', 'init');
+    return realpathSync(path);
+  };
+  const launcherRepo = repo('launcher');
+  const runnerRepo = repo('runner');
+  agent('run.launcher', { project: 'runacme', cwd: launcherRepo });
+  agent('run.repo-builder', { project: 'runacme', cwd: runnerRepo });
+  const def = pipeline('run-named-repo', { code: 'run.repo-builder' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'run.launcher', { type: 'code', pipeline: def.id, project: 'runacme' });
+  const task = dbApi.getTask(id)!;
+  let wt: Awaited<ReturnType<typeof resolveWorktree>> = null;
+  try {
+    assert.equal(previewTaskRouting(task).agent, 'run.repo-builder');
+    assert.equal(blockIfGitMissing(task), false);
+    assert.equal(await blockIfBaseUnavailable(task), false);
+    wt = await resolveWorktree(task);
+    assert.ok(wt, 'a worktree is prepared');
+    assert.equal(wt.sourceRepo, runnerRepo, 'cut from the runner\'s repository');
+    const common = execFileSync('git', ['-C', wt.path, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim();
+    assert.equal(realpathSync(common), realpathSync(join(runnerRepo, '.git')));
+    // Started: the chain froze its copy, and a re-spawn reuses the same repository.
+    dbApi.assignTaskMission(id, (() => { const m = randomUUID(); dbApi.createMission(m, 'run.repo-builder', 'part'); return m; })());
+    const again = await resolveWorktree(dbApi.getTask(id)!);
+    assert.equal(again?.sourceRepo, runnerRepo);
+    // The close checks read the same repository once the worktree is gone.
+    assert.equal(taskRepo({ ...dbApi.getTask(id)!, worktree_path: null }), runnerRepo);
+  } finally {
+    if (wt) await forceRemoveTestWorktree(wt);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
