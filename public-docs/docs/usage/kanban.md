@@ -378,8 +378,9 @@ while the board shows one project, it names that project's agents:
 - the chain of one part as a stack, **× N parts, in parallel**; the steps a job
   runs once (the built-in `code-group`'s grouped merge, the GitHub and plugin
   steps) sit after it, marked **once per job**;
-- on each step card, its kind, who runs it (the role, and the project's agent
-  that holds it), an instructions badge (**no instructions** or **own
+- on each step card, its kind (title and icon), who runs it in plain words
+  (**run by acme.reviewer, the review agent of the project**, or **run by
+  test-coder** for an agent the step names), an instructions badge (**no instructions** or **own
   instructions**) and a **Leaves when** band with its proofs in plain words;
   what a kind always does (a review only when the branch has changes, a merge
   only in a Git project, a doc only when an agent holds the librarian role)
@@ -388,8 +389,8 @@ while the board shows one project, it names that project's agents:
   goes back for a new round, with its maximum (**max 3**).
 
 Selecting a step opens it in the inspector, from top to bottom: its **Built-in
-behaviour** (part of the kind, not editable); the **Agent** (role, **Model,
-backend**, **Fallback**, **Instructions for this step**, then the
+behaviour** (part of the kind, not editable); its **Kind**; the **Agent**
+(**Run by**, **Model, backend**, **Fallback**, **Instructions for this step**, then the
 **Generated context**, **Workspace rules** and **Closing rules** Timon adds
 itself, shown locked); what it **Hands over**; when it **Leaves when**; and
 where it goes **Then**.
@@ -397,7 +398,8 @@ where it goes **Then**.
 A built-in opens read-only, with **Duplicate to edit**. In a pipeline of your
 own you can rename it, insert a step with the **+** on an arrow (**Insert a
 step**), add a step run once per job with the **+** after the stack, remove a
-step, and change a step's role, models (from the live catalogue), instructions,
+step, and change a step's kind and who runs it ([Kind and runner of a
+step](#kind-and-runner-of-a-step)), its models (from the live catalogue), instructions,
 contract fields, proofs (clicking one opens what it checks, its settings and
 what happens otherwise), its way back and its **Max rounds**. **New** starts a
 pipeline from scratch, **Delete** removes one after a confirmation.
@@ -411,6 +413,56 @@ leaving it through one of its own links, asks first.
 
 Without the right to manage Kanban pipelines, the page is read-only and says
 so.
+
+Each setting of the inspector shows its label above its control, and what the
+control resolves to (the agent of the project, "from the agent") in a lighter
+line under it.
+
+### Kind and runner of a step
+
+A step has a **kind**, what Timon does with it (a code task, a review and its
+verdict, a merge and its sha, a doc), and a **runner**, the agent that does it.
+The two are told apart: the card's title and icon are the kind's, its second
+line says who runs it.
+
+**Kind.** Every part step but the first can change kind (a pipeline starts
+with a code step). A pipeline has one step of each kind, in the order code,
+review, merge, doc: a kind another step holds, or one that does not fit at
+that place, is offered disabled with the reason. Changing the kind gives the
+step what inserting a step of that kind would: a review gets its `verdict`
+field, its verdict proof and its way back to the code step; a merge gets its
+`merged_sha` field and proof. What belonged to the old kind goes (its default
+fields, its own proof, a way back the new kind cannot take); the fields and
+proofs you added that still make sense stay, and so do the instructions, the
+models and a named agent. Everything removed is listed under the picker until
+your next change. Built-ins stay read-only, and GitHub and plugin steps keep
+their kind.
+
+**Run by.** Three choices:
+
+- **The `<kind>` agent of the project** (the default): the agent that holds
+  the project role of the same name, as for every built-in;
+- **Another post…**: the agent of another project role (`research`,
+  `chore`…); the planner then shows the step's models under that role;
+- **A specific agent…**: an agent picked from your agents, which runs the step
+  whatever the project's roles say. Its own model is the step's default (below
+  the step's models and the planner's choice, as always); the project role's
+  settings belong to that role's agent and do not apply to it.
+
+When the kind changes, a runner still on its default follows the kind; one you
+chose stays. A doc step runs on the librarian unless it names an agent.
+
+**Where a named agent runs.** A named agent works in its own folder, so it
+only runs tasks of its own project. A pipeline is available in a project when
+every step an agent runs resolves to an agent there: the named agent belongs to
+the project, or the project's role has an agent (Timon creates one when the
+project has a folder). Otherwise the planner card and the **New task** form
+show the pipeline disabled, with the reason (**Not available in this project:
+no agent for the review step**, or **… test-coder, who runs the review step,
+is not in this project**), and `kanban_plan`, `kanban_add` and
+`timon task create` refuse it for that project, naming the step. With a
+project open in the editor, a named agent of another project is said under the
+picker.
 
 ### From the CLI and agent tools
 
@@ -444,6 +496,7 @@ Each step has these fields:
 | `id` | The step's name in the pipeline, in lowercase letters, digits, `-` or `_` |
 | `kind` | `code`, `review`, `merge` or `doc` for a part; `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
 | `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role and runs on the agent that holds the librarian role; no other step can have it. The wait steps and plugin steps, which the daemon runs, have none |
+| `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
 | `on` | Where the chain goes next: `pass` (and `timeout`) to the next step, `fail` back to an earlier one |
 | `maxIterations` | How many times a `fail` may send the chain back, from 1 to 10 (3 by default): **Max rounds** in the editor |
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
@@ -721,6 +774,11 @@ timon task create --type code --agent shop.coder --pipeline careful \
 In the board's **New task** form, a code task offers your pipelines after the
 three built-ins, `full` by default; once the task exists, its pipeline is
 fixed. A pipeline you cannot see is refused like one that does not exist.
+A pipeline that cannot run in the task's project (a step's agent is in
+another project, a role has no agent there) shows disabled with the reason,
+and is refused with it. A task whose pipeline names an agent records its
+project when you name none: the project of the task's agent, or of the code
+step's agent.
 
 In the Kanban planner, **On the Kanban** lists the built-ins, then your own
 pipelines, each with its chain (`Code → Review ≤2`) and a **View cycle** link
@@ -754,7 +812,11 @@ that role in the group to settle it.
 When you asked the agent for a given pipeline, it can propose it: the card then
 opens on it (and on a group's, when it proposed one per group), and you can
 still pick another. A proposed pipeline your account cannot use is ignored. A
-[preset](#reuse-a-set-of-models-presets) keeps its pipeline too.
+[preset](#reuse-a-set-of-models-presets) keeps its pipeline too. A pipeline
+that cannot run in the job's project is listed disabled with the reason; one
+the agent proposed, a draft or a preset named falls back to `full`, and the
+card says why. When the code step names an agent, each part's
+`timon task create` carries `--agent` with it.
 
 If the card cannot read your list of pipelines, it says so and offers a retry.
 A pipeline of your own stays selected meanwhile, and **Launch** waits until the
@@ -794,6 +856,11 @@ the whole chain then follows that copy until its end:
   replaces it with `full` and says so: a pipeline picked in an earlier draft
   of the card, proposed by the agent or kept in a preset, and deleted since; a
   group's pipeline too (the group follows `full`, not the series pipeline).
+- **Its step's agent is gone**: when the agent a step names was deleted, or
+  moved to another project, after the task was created, the step's task is
+  blocked with the reason before it starts, never run on the role's agent
+  instead. Pick another agent for the step in the pipeline (or move the agent
+  back), then retry the task.
 - **Its plugin is gone**: when the plugin that provides one of its steps is
   disabled or removed, a job that reaches that step waits, and its pilot and
   owner are told; it runs the step once the plugin is back, never a built-in
