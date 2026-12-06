@@ -51,6 +51,7 @@ import type { ApprovalScope } from './backends/types.js';
 import { findApproval, rememberApproval, rememberableCoverage, shellCommandOfTool, type ApprovalCall } from './approval-rules.js';
 import { agentForbiddenCommand, agentForbiddenReason } from './backends/command-policy.js';
 import { loadConfig } from './agent-config.js';
+import { missionProjectSlug, projectCardTimeoutMs } from './project-card-timeout.js';
 import {
   MAX_HASH_BYTES, scriptPreviews, scriptsChanged, type ScriptCheck, type ScriptPreview, type ScriptPreviews,
 } from './script-preview.js';
@@ -107,9 +108,15 @@ function cappedTimeout(ms: number): number {
 }
 /** Delay a card waits before it is auto-resolved (0 = never): only on an
  *  autonomous mission, longer for a form than for an Allow / Deny card. */
-export function cardTimeoutMs(toolName: string, autonomous: boolean): number {
+export function cardTimeoutMs(toolName: string, autonomous: boolean, projectMs: number | null = null): number {
   if (!autonomous) return 0;
-  return cappedTimeout(toolName === 'ask_user' ? FORM_TIMEOUT_MS() : AUTONOMOUS_TIMEOUT_MS());
+  // A project's own delay replaces the global Allow / Deny one. A form keeps
+  // its longer delay, but never expires before a card of the same project.
+  // 0 = never expires, on either side.
+  if (toolName !== 'ask_user') return cappedTimeout(projectMs ?? AUTONOMOUS_TIMEOUT_MS());
+  const form = FORM_TIMEOUT_MS();
+  if (projectMs === null) return cappedTimeout(form);
+  return cappedTimeout(projectMs <= 0 || form <= 0 ? 0 : Math.max(form, projectMs));
 }
 
 /** Auto-timeout timers in flight, keyed by pending id. Cleared on resolution. */
@@ -1051,7 +1058,9 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
   // request event itself, a replay included.
   const m = dbApi.getMission(input.mission_id);
   const autonomous = !!m && isAutonomousMission(m);
-  const timeoutMs = cardTimeoutMs(input.tool_name, autonomous);
+  const timeoutMs = cardTimeoutMs(
+    input.tool_name, autonomous, autonomous ? projectCardTimeoutMs(missionProjectSlug(input.mission_id)) : null,
+  );
 
   const id = randomUUID();
   return new Promise((resolve) => {
