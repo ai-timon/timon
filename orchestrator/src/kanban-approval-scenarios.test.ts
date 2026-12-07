@@ -135,6 +135,18 @@ const MERGE_BACK = createKanbanPipeline({
   ],
 }, null, noCatalogue).definition.id;
 
+// code → review (terminal) → doc, no merge: the doc the person chose after
+// the review.
+const REVIEW_THEN_DOC = createKanbanPipeline({
+  id: 'review-then-doc',
+  name: 'Review, then a doc',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', terminal: true, output: verdict, proof: verdictProof, on: { pass: 'doc', fail: 'code' } },
+    { id: 'doc', kind: 'doc', role: 'doc' },
+  ],
+}, null, noCatalogue).definition.id;
+
 // The agents' side: the daemon's own auth, a daemon token.
 const agentApp = express();
 agentApp.use((_req, res, next) => { res.setHeader('connection', 'close'); next(); });
@@ -220,7 +232,17 @@ async function chained(id: string): Promise<TaskRow> {
   return task;
 }
 
+/** A task that ran had a mission: one closed without is never documented
+ *  (upstream 2e90dbbb), so each closed step gets one first. */
+function ranMission(taskId: string): void {
+  if (dbApi.getTask(taskId)?.mission_id) return;
+  const missionId = `mission-${taskId}`;
+  dbApi.createMission(missionId, dbApi.getTask(taskId)?.agent_name ?? 'approval.coder', 'exec', { channel: 'dispatcher' });
+  dbApi.assignTaskMission(taskId, missionId);
+}
+
 async function close(id: string, body: CloseBody): Promise<TaskRow> {
+  ranMission(id);
   const r = await fetch(`${agentApi}/api/tasks/close`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', Authorization: 'Bearer approval-test' },
@@ -302,7 +324,7 @@ test('a passing step waits for a person: nothing follows it, not even after a ca
   assert.equal(childrenOf(review.id, 'doc').length, 0, 'no doc either');
   const pending = events.find((e) => e.kind === 'approval_pending' && e.taskId === review.id);
   assert.deepEqual(pending && { root: pending.rootId, step: pending.stepId, mission: pending.missionId },
-    { root: root.id, step: 'review', mission: review.mission_id ?? null });
+    { root: root.id, step: 'review', mission: dbApi.getTask(review.id)?.mission_id ?? null });
 
   await reconcileMissingUserSteps();
   assert.equal(childrenOf(review.id, 'merge').length, 0, 'the catch-up rule does not repair a step waiting for a person');
@@ -691,4 +713,15 @@ test('a merge sent back to its review step: a new review with the comment, then 
   assert.equal((await person('owner', 'POST', `/api/kanban/approvals/${second.id}/request-changes`, { comment: 'Still too pale.' })).status, 200);
   assert.equal(dbApi.listTasksByVerificationRoot(root.id).filter((t) => t.type === 'review').length, 2, 'no third review');
   assert.equal(dbApi.getTask(root.id)?.status, 'BLOCKED');
+});
+
+test('a user pipeline that puts a doc after its review gets that doc', async () => {
+  // Upstream 2e90dbbb documents no review (#319); a pipeline whose own
+  // definition puts a doc step after its review chose that doc.
+  const root = mkCode('Write the guide', REVIEW_THEN_DOC);
+  commitWork(root.wt, 'guide');
+  await close(root.id, { comment: 'guide written' });
+  const review = only(childrenOf(root.id, 'review'), 'review');
+  await close(review.id, { comment: 'clean', output: { decision: 'approve' } });
+  only(childrenOf(review.id, 'doc'), 'doc after the review of a pipeline that declares it');
 });

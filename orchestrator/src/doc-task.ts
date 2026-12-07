@@ -164,8 +164,14 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
 
   // Only landed work is documented. A `review` is a verdict on work that a
   // merge (or a blocked code task) already represents: a doc after it is empty
-  // or a duplicate (#319).
-  if (task.type === 'review') return;
+  // or a duplicate (#319). The one exception is a user pipeline whose own
+  // definition puts a doc step after its review (a chain with no merge step):
+  // the person who wrote it chose that doc, and the chain has nothing else
+  // to document.
+  if (task.type === 'review') {
+    const reviewChain = chain ?? dbApi.chainDefinitionOf(task);
+    if (reviewChain.definition.builtin || reviewChain.source !== 'frozen' || !chainDocuments(task, reviewChain)) return;
+  }
 
   // A chore opened by an event trigger is, like a routine's, an automated
   // action with nothing new to record (#319).
