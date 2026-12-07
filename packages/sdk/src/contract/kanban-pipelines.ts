@@ -42,8 +42,11 @@ export type PluginPipelineStepDefinition = {
   instructions?: string;
   output?: Record<string, PluginPipelineOutputField>;
   proof?: PluginPipelineProof[];
+  /** Any event may lead to any part step, an earlier one included (a loop). */
   on?: { pass?: string; fail?: string; timeout?: string };
   maxIterations?: number;
+  /** How many times a loop may bring the chain back to this part step (1 to 10); absent reads as `maxIterations`. */
+  maxVisits?: number;
   terminal?: boolean;
   scope?: 'part' | 'job';
   createdBy?: 'daemon' | 'pilot';
