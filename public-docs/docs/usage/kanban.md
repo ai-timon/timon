@@ -535,7 +535,7 @@ Each step has these fields:
 | `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists and works in its project's repository. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
 | `on` | Where the chain goes next on `pass`, `fail` and `timeout`: any part step, forward or back to an earlier one (a loop), never the step itself |
 | `maxIterations` | How many rounds a loop leaving this step may start, from 1 to 10 (3 by default): **Max rounds** in the editor |
-| `maxVisits` | Optional: how many times a loop may bring the chain back to this step, from 1 to 10; without it, its `maxIterations` ([Loops and visit budgets](#loops-and-visit-budgets)) |
+| `maxVisits` | Optional: how many times one chain may run this step, from 1 to 10; without it, its `maxIterations` ([Loops and visit budgets](#loops-and-visit-budgets)) |
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
 | `instructions` | Text for the agent that runs the step |
 | `output` | The contract: the fields the step's agent hands over (**Hands over**), each typed and required or not |
@@ -553,13 +553,18 @@ second code round). Saving checks the graph:
 - the first step is the entry step, the one the code task you create stands
   for; every other part step is reached from it by some transition;
 - exactly one part step is terminal, and it can still be reached from every
-  step (a doc step after it runs once it released its dependents);
+  step. Only doc steps written after it may stop reaching it: they run once it
+  released its dependents. A loop past the terminal step that never comes back
+  to it is refused;
 - a review reads, and a merge integrates, the branch a code step produces: on
   every path from the entry step, a code step comes before them. A pipeline
   therefore still starts with a code step in practice.
 
-What each kind always does still holds: a doc step is never terminal and leads
-nowhere on `pass` or `timeout`, since it documents the chain once it has ended;
+What each kind always does still holds: a doc step is never terminal and leads,
+on `pass` or `timeout`, only to another doc step (a doc, then release notes),
+since it documents the chain once it has ended. A doc is written only where a
+transition leads to it: a step whose transition goes elsewhere, or a chain that
+stopped on a loop's limit, gets none;
 a review proves its verdict, a merge proves its commit; only a review, or a
 step you approve, has a `fail` transition, and a review's `fail` never leads to
 a merge (a merge waits for a passing review). The steps run once per job
@@ -577,8 +582,10 @@ Every loop is bounded twice:
 
 - the step it leaves counts the rounds: past its `maxIterations`, the loop
   stops;
-- the step it leads back to counts its visits: past its `maxVisits` (or, when
-  it sets none, its `maxIterations`), the loop stops.
+- every step counts its visits, however the chain reaches it, a forward
+  transition included (a loop from a second review back to the first runs the
+  second one again on the way forward): past its `maxVisits` (or, when it sets
+  none, its `maxIterations`), the chain stops before running it again.
 
 When a loop stops, the chain's first code task is blocked and its pilot is
 told, as when a review loop reaches its cap: nothing more runs until a person

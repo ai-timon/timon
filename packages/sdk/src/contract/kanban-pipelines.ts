@@ -45,7 +45,7 @@ export type PluginPipelineStepDefinition = {
   /** Any event may lead to any part step, an earlier one included (a loop). */
   on?: { pass?: string; fail?: string; timeout?: string };
   maxIterations?: number;
-  /** How many times a loop may bring the chain back to this part step (1 to 10); absent reads as `maxIterations`. */
+  /** How many times one chain may run this part step, however it reaches it (1 to 10); absent reads as `maxIterations`. */
   maxVisits?: number;
   terminal?: boolean;
   scope?: 'part' | 'job';
