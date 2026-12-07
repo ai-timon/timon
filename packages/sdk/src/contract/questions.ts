@@ -50,7 +50,7 @@ export type SeriesPlanBranch = { kind: 'new' | 'existing'; name: string };
 /** Where a planned job's branch ends up (`SeriesPlanAnswer.finish`). */
 export type SeriesPlanFinish = 'merge' | 'keep';
 
-/** Settings of a group of volets: per role, the same fields as a global row.
+/** Settings of a plan group: per role, the same fields as a global row.
  *  Absent = the role's global setting (then the project role) applies.
  *  `pipeline`: the Kanban pipeline the group's parts run through instead of
  *  the series one (`kanban-full` or `kanban-code-self` only, never
