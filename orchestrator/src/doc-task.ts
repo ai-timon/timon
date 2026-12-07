@@ -23,8 +23,9 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dbApi, isTaskType, type TaskRow } from './db.js';
 import { isCodeOnlyPipeline } from './pipeline-modes.js';
-import { isDaemonChainStep, type ChainDefinition } from './pipeline-chain.js';
-import { documentsStep, partStepOf } from './pipeline-evaluator.js';
+import type { ChainDefinition } from './pipeline-chain.js';
+import type { PipelineStep } from './pipeline-definition.js';
+import { docStepFor, documentsStep } from './pipeline-evaluator.js';
 import { listAgents, loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { agentDir } from './paths.js';
@@ -136,10 +137,16 @@ function buildDocDescription(task: TaskRow, projectSlug: string | null): string 
  * `pipeline`: those rows name their mode themselves.
  */
 function chainDocuments(task: TaskRow, chain: ChainDefinition): boolean {
-  if (chain.source !== 'frozen' || chain.rootId === null || !isDaemonChainStep(task, chain.rootId, !chain.definition.builtin, (id) => dbApi.getTask(id))) {
-    return !isCodeOnlyPipeline(task.pipeline);
-  }
-  return documentsStep(chain.definition, task.type);
+  const step = chainStepOfTask(task, chain);
+  if (!step) return !isCodeOnlyPipeline(task.pipeline);
+  return documentsStep(chain.definition, step);
+}
+
+/** The step a task the daemon chained stands for, in its frozen copy: none
+ *  for every other task, and for a chain with no frozen copy. */
+function chainStepOfTask(task: TaskRow, chain: ChainDefinition): PipelineStep | undefined {
+  if (chain.source !== 'frozen' || chain.rootId === null) return undefined;
+  return dbApi.chainStepOf(task, chain.definition, chain.rootId);
 }
 
 /**
@@ -148,12 +155,11 @@ function chainDocuments(task: TaskRow, chain: ChainDefinition): boolean {
  * `doc`). Null for a built-in chain, a task the daemon did not chain, and a
  * doc step on its default post, which stays the librarian.
  */
-function docStepRunnerOf(task: TaskRow, chain: ChainDefinition): { agent: string } | { role: TaskRole } | null {
-  if (chain.source !== 'frozen' || chain.rootId === null || chain.definition.builtin) return null;
-  if (!isDaemonChainStep(task, chain.rootId, !chain.definition.builtin, (id) => dbApi.getTask(id))) return null;
-  const agent = stepAgentOf(chain.definition, 'doc');
+function docStepRunnerOf(doc: PipelineStep | undefined, chain: ChainDefinition): { agent: string } | { role: TaskRole } | null {
+  if (!doc || chain.definition.builtin) return null;
+  const agent = stepAgentOf(chain.definition, doc);
   if (agent) return { agent };
-  const role = partStepOf(chain.definition, 'doc')?.role;
+  const role = doc.role;
   return role && role !== 'doc' && isTaskType(role) ? { role: role as TaskRole } : null;
 }
 
@@ -250,7 +256,10 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
 
   // The agent a user pipeline's doc step names writes its doc, or the agent
   // of the other post it chose; otherwise the librarian, as always.
-  const runner = docStepRunnerOf(task, chainDef);
+  // The doc step that documents the task's step, in a chain the daemon runs.
+  const finished = chainStepOfTask(task, chainDef);
+  const docStep = finished ? docStepFor(chainDef.definition, finished) : undefined;
+  const runner = docStepRunnerOf(docStep, chainDef);
   const librarian = runner && 'agent' in runner ? runner.agent
     : runner ? postAgentFor(projectSlug, cfg.cwd ?? dbApi.getProjectRow((projectSlug ?? '').toLowerCase())?.cwd ?? null, runner.role, task)
     : librarianFor(projectSlug);
@@ -285,6 +294,7 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
     // A silent task's chain stays silent: its doc would otherwise report up
     // the very thread the trigger kept out of it.
     silentReturn: task.silent_return === 1,
+    chainStepId: docStep?.id ?? null,
   });
 
   console.log(`[doc-task] created doc task ${docTaskId} ← task ${task.id} (${task.type}: ${task.title})`);

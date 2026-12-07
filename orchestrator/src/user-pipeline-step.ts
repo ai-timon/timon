@@ -10,8 +10,6 @@ import { dbApi, isTaskType, type TaskRow, type TaskType } from './db.js';
 import { pipelineDefinitionSchema, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import type { TaskFallbackOverride } from './backend-fallback.js';
 import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
-import { partStepOf } from './pipeline-evaluator.js';
-import { isDaemonChainStep } from './pipeline-chain.js';
 import { getKanbanPipelineForAccount } from './kanban-pipelines.js';
 
 export type UserPipelineStep = { definition: PipelineDefinition; step: PipelineStep };
@@ -75,8 +73,8 @@ export function pendingRootDefinitionOf(task: TaskRow): PipelineDefinition | nul
 }
 
 /**
- * The user pipeline step `task` runs: the step of its kind in its chain's
- * frozen copy. A root code task that has not started yet has no copy: it
+ * The user pipeline step `task` runs: the step its chain recorded on it
+ * (`chainStepOf`) in its chain's frozen copy. A root code task that has not started yet has no copy: it
  * reads the definition its first start is about to freeze, `rootDefinition`
  * when the caller already read it (the dispatcher, see
  * `pendingRootDefinitionOf`), else read here.
@@ -85,7 +83,7 @@ export function pendingRootDefinitionOf(task: TaskRow): PipelineDefinition | nul
  * no review step).
  *
  * Only a step the daemon created for the chain stands for a step
- * (`isDaemonChainStep`): a review or merge created by hand, a job's grouped or
+ * (`chainStepOf`): a review or merge created by hand, a job's grouped or
  * landing merge, a doc of one of those, all locate the chain through their
  * dependency but run as ordinary tasks, with no step instructions, contract or
  * models.
@@ -103,23 +101,20 @@ export function userPipelineStepOf(task: TaskRow, rootDefinition?: PipelineDefin
     definition = rootDefinition !== undefined ? rootDefinition : pendingRootDefinitionOf(task);
   }
   if (!definition || definition.builtin || !chain.rootId) return null;
-  // A merge hangs off the code step only in a pipeline with no review.
-  const mergesAfterCode = partStepOf(definition, 'review') === undefined;
-  if (!isDaemonChainStep(task, chain.rootId, mergesAfterCode, (id) => dbApi.getTask(id))) return null;
-  const step = partStepOf(definition, task.type);
+  const step = dbApi.chainStepOf(task, definition, chain.rootId);
   return step ? { definition, step } : null;
 }
 
 /**
  * The project role (named after a task type, `timon project roles`) whose
- * agent runs the `kind` step of `definition`: the role a user pipeline step
- * declares, the kind itself for a built-in or a kind the definition has no
- * step for. The kind's own behaviours (a review only with changes, a merge
- * only in Git, a doc only with a librarian) follow the kind, never the role.
+ * agent runs `step` of `definition`, a step of kind `kind`: the role a user
+ * pipeline step declares, the kind itself for a built-in or when there is no
+ * step. The kind's own behaviours (a review only with changes, a merge only
+ * in Git, a doc only with a librarian) follow the kind, never the role.
  */
-export function stepRoleOf(definition: PipelineDefinition, kind: TaskType): TaskType {
+export function stepRoleOf(definition: PipelineDefinition, step: PipelineStep | undefined, kind: TaskType): TaskType {
   if (definition.builtin) return kind;
-  const role = partStepOf(definition, kind)?.role;
+  const role = step?.role;
   return role && isTaskType(role) ? role : kind;
 }
 

@@ -150,6 +150,18 @@ export const MAX_OUTPUT_FIELDS = 20;
 export const MAX_PROOFS = 8;
 export const MAX_INSTRUCTIONS_LENGTH = 8000;
 export const DEFAULT_MAX_ITERATIONS = 3;
+/** Hard ceiling of a step's visit budget (`maxVisits`), whatever it declares:
+ *  a loop of the free graph never runs a step more often than this. */
+export const MAX_VISITS = 10;
+
+/**
+ * How many times a chain may reach a step through a loop: its own
+ * `maxVisits`, else its `maxIterations` (what bounded a loop before visit
+ * budgets existed), never above `MAX_VISITS`.
+ */
+export function visitBudgetOf(step: { maxVisits?: number; maxIterations: number }): number {
+  return Math.min(step.maxVisits ?? step.maxIterations, MAX_VISITS);
+}
 
 const slug = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/, 'lowercase letters, digits, "-" or "_", 40 characters at most');
 
@@ -257,8 +269,13 @@ export const pipelineStepSchema = z.strictObject({
     .default({}),
   proof: z.array(proofSchema).max(MAX_PROOFS).default([]),
   on: transitionsSchema.default({}),
-  /** Bound of a `fail` transition back to an earlier step. */
+  /** Bound of the chain's rounds when this step sends the work back to an
+   *  earlier step: the iteration counter a loop increments. */
   maxIterations: z.number().int().min(1).max(10).default(DEFAULT_MAX_ITERATIONS),
+  /** How many times a loop may bring the chain back to this step
+   *  (`visitBudgetOf`): absent reads as `maxIterations`. Optional rather than
+   *  defaulted, so a built-in's parsed form is unchanged. */
+  maxVisits: z.number().int().min(1).max(MAX_VISITS).optional(),
   /** Reaching this step's completion releases the chain's dependents. */
   terminal: z.boolean().default(false),
   /** `part`: once per code task. `job`: once per job, reserved — only a

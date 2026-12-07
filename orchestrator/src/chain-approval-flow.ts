@@ -27,7 +27,7 @@ import { createNotification } from './notifications.js';
 import { notifyUser } from './notify.js';
 import { nextStep } from './pipeline-evaluator.js';
 import { approvalGateOf, type ApprovalGate } from './chain-approval.js';
-import { findIterationChild, spawnRepairIteration, spawnReviewRound } from './verification-loop.js';
+import { chainRoundOf, findIterationChild, spawnMergeStep, spawnRepairIteration, spawnReviewRound } from './verification-loop.js';
 import { recipientForTask } from './wake.js';
 
 export type ApprovalDecision = 'approved' | 'changes_requested';
@@ -53,23 +53,9 @@ export function holdChainForApproval(task: TaskRow): ApprovalHold {
   return 'held';
 }
 
-/**
- * The round of the chain a step closed in. A code step and a review carry it
- * (`setTaskVerificationMeta`); a merge or a doc does not, so theirs is the
- * latest round of the chain, the work they stand on: its latest code
- * iteration, or a later review a person's decision sent the work back to.
- */
-function chainIterationOf(task: TaskRow, rootId: string): number {
-  if (task.type === 'code' || task.type === 'review') return task.iteration;
-  const rounds = dbApi.listTasksByVerificationRoot(rootId)
-    .filter((t) => t.type === 'code' || t.type === 'review')
-    .map((t) => t.iteration);
-  return Math.max(1, task.iteration, ...rounds);
-}
-
 function requestApproval(task: TaskRow, gate: ApprovalGate): void {
   const id = randomUUID();
-  const iteration = chainIterationOf(task, gate.rootId);
+  const iteration = chainRoundOf(task, gate.rootId);
   // Once per closing: a replay of the chain finds the row and asks nothing.
   if (!dbApi.createChainApproval({ id, rootTaskId: gate.rootId, taskId: task.id, stepId: gate.step.id, iteration })) return;
   const root = dbApi.getTask(gate.rootId) ?? task;
@@ -122,7 +108,10 @@ function applyChangesRequested(task: TaskRow, gate: ApprovalGate, approval: Chai
   // back, and a replay reads the same round even once the repair this very
   // decision created has become the chain's latest.
   const step: TaskRow = { ...task, iteration: approval.iteration };
-  const next = nextStep(gate.definition, { taskType: task.type, outcome: 'pass', iteration: step.iteration, approval: 'changes_requested' });
+  const next = nextStep(gate.definition, {
+    step: gate.step, outcome: 'pass', iteration: step.iteration, approval: 'changes_requested',
+    visits: dbApi.chainVisitsOf(gate.rootId, gate.definition),
+  });
   const root = dbApi.getTask(gate.rootId);
   if (!root) {
     console.warn(`[approval] ${task.id} sent back, but its chain root ${gate.rootId} no longer exists`);
@@ -136,16 +125,23 @@ function applyChangesRequested(task: TaskRow, gate: ApprovalGate, approval: Chai
     // The repair this rejection created, found by the step it answers.
     const sentBack = dbApi.listTasksByVerificationRoot(root.id).some((t) => t.type === 'code' && t.parent_task_id === task.id);
     if (sentBack || findIterationChild(step, root.id)) return false;
-    spawnRepairIteration(step, root, dbApi.chainDefinitionOf(task), feedback);
+    spawnRepairIteration(step, root, dbApi.chainDefinitionOf(task), feedback, next);
     return false;
   }
   if (next.kind === 'spawned' && next.step.kind === 'review') {
     if (dbApi.listTasksByVerificationRoot(root.id).some((t) => t.type === 'review' && t.parent_task_id === task.id)) return false;
-    if (spawnReviewRound(task, root, dbApi.chainDefinitionOf(task), next.iteration, feedback)) return false;
+    if (spawnReviewRound(task, root, dbApi.chainDefinitionOf(task), next.iteration, feedback, next.step)) return false;
+  }
+  if (next.kind === 'spawned' && next.step.kind === 'merge') {
+    // A merge again, after a step a person sent back (a free graph's `fail`
+    // may lead anywhere): its brief names the step it follows.
+    if (dbApi.hasFollowUpTask(task.id)) return false;
+    spawnMergeStep(task, next.step);
+    return false;
   }
   if (next.kind === 'waiting' && next.reason === 'max_iterations') {
     if (root.status === 'BLOCKED') return true;
-    const max = next.step.maxIterations;
+    const max = next.max ?? next.step.maxIterations;
     dbApi.updateTaskStatus(root.id, 'BLOCKED', {
       blockedReason: `Step ${gate.step.id}: cap of ${max} iterations reached, and a person asked for changes again. Human intervention required.`,
       blockedReasonCode: daemonMessage('approval_cap_reached', { max, step: gate.step.id }),

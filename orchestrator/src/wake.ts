@@ -851,6 +851,16 @@ export function reviewChainDefinition(ret: ReturnPayload): PipelineDefinition | 
   return chain.source === 'frozen' ? chain.definition : undefined;
 }
 
+/** The step the returned review stands for in its chain (`chainStepOf`), so
+ *  a pipeline with two reviews reads what follows the right one. */
+function reviewChainStepId(ret: ReturnPayload): string | null {
+  if (ret.task_type !== 'review' || !ret.task_id) return null;
+  const task = dbApi.getTask(ret.task_id);
+  if (!task?.verification_root_id) return null;
+  const chain = dbApi.chainDefinitionOf(task);
+  return dbApi.chainStepOf(task, chain.definition, chain.rootId)?.id ?? null;
+}
+
 /**
  * A wake = one orchestrator turn. Split pending messages into those that
  * justify a turn RIGHT NOW and those that can ride along with the next one.
@@ -876,7 +886,7 @@ function splitByUrgency(messages: AgentMessageRow[]): {
     const ret = returnPayloadOf(m);
     if (!ret) { urgent.push(m); continue; }
     const followUp = ret.task_id ? dbApi.hasFollowUpTask(ret.task_id) : false;
-    if (!isUrgentReturn(ret, followUp, reviewChainDefinition(ret))) { held.push(m); continue; }
+    if (!isUrgentReturn(ret, followUp, reviewChainDefinition(ret), reviewChainStepId(ret))) { held.push(m); continue; }
     // Task of a BATCH still in progress: the wake-loop will send a
     // consolidated recap anyway when the whole group is finished (evaluateGroupComplete).
     // Waking on top of that for every slice is N turns for a batch of N — the

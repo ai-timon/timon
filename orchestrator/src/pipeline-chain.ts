@@ -12,7 +12,8 @@
  * and the root's stored copy, so the dispatch gates can resolve a definition
  * from plain rows in their tests. The storage itself lives in `db.ts`.
  */
-import { pipelineDefinitionSchema, type PipelineDefinition } from './pipeline-definition.js';
+import { pipelineDefinitionSchema, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import { entryStepOf, hasPartStepOfKind, partStepById, partStepOf } from './pipeline-evaluator.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 
 /** The columns of a task the resolution reads. */
@@ -28,6 +29,8 @@ export type ChainTaskLike = {
 export type ChainStepLike = ChainTaskLike & {
   landing?: string | null;
   parent_task_id: string | null;
+  /** The step the daemon created the task for (`tasks.chain_step_id`). */
+  chain_step_id?: string | null;
 };
 
 /** A frozen copy as stored with the chain root. */
@@ -141,6 +144,8 @@ export function isDaemonChainStep<T extends ChainStepLike>(
   getTask: (id: string) => T | undefined,
 ): boolean {
   if (task.landing) return false;
+  // Only the daemon records a step on a task it creates for a chain.
+  if (task.chain_step_id) return true;
   if (task.id === rootId || task.verification_root_id === rootId) return true;
   if (!task.parent_task_id) return false;
   if (task.type === 'doc') {
@@ -152,4 +157,32 @@ export function isDaemonChainStep<T extends ChainStepLike>(
   if (parent?.type === 'review') return parent.verification_root_id === rootId;
   // A user pipeline with no review chains its merge after the code step.
   return mergesAfterCode && parent?.type === 'code' && (parent.id === rootId || parent.verification_root_id === rootId);
+}
+
+/**
+ * The step of `definition` a task of the chain rooted at `rootId` stands for:
+ *  - the step the daemon recorded when it created the task (`chain_step_id`);
+ *  - the entry step for the root itself, which the plan creates with no step;
+ *  - for a task created before step ids existed and not stamped since (a
+ *    chain with no frozen copy), the step inferred from its type: the first
+ *    part step of that kind, which was the only one while a part held one
+ *    step per kind. Only a step the daemon created is inferred
+ *    (`isDaemonChainStep`).
+ * Undefined for a task that stands for none of the part's steps (a review or
+ * merge created by hand, a job's grouped or landing merge, a recorded step
+ * the definition no longer has).
+ */
+export function chainStepOf<T extends ChainStepLike>(
+  task: T,
+  definition: PipelineDefinition,
+  rootId: string | null,
+  getTask: (id: string) => T | undefined,
+): PipelineStep | undefined {
+  if (task.chain_step_id) return partStepById(definition, task.chain_step_id);
+  if (rootId === null) return undefined;
+  if (task.id === rootId) return entryStepOf(definition);
+  if (task.landing) return undefined;
+  const mergesAfterCode = !hasPartStepOfKind(definition, 'review');
+  if (!isDaemonChainStep(task, rootId, mergesAfterCode, getTask)) return undefined;
+  return partStepOf(definition, task.type);
 }

@@ -21,8 +21,8 @@
 import type { TaskRow } from './db.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
-import { partStepOf, reachedTerminal } from './pipeline-evaluator.js';
-import type { PipelineDefinition } from './pipeline-definition.js';
+import { entryStepOf, hasPartStepOfKind, reachedTerminal } from './pipeline-evaluator.js';
+import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
 import { parseReviewVerdict } from './review-verdict.js';
 
 /** Result of the evaluation of a task's deps.
@@ -61,7 +61,7 @@ type DepTask = Pick<TaskRow, 'id' | 'type' | 'status' | 'done_comment'> &
     Pick<
       TaskRow,
       'iteration' | 'verification_root_id' | 'parent_task_id' | 'pipeline' | 'branch_name' | 'worktree_path' | 'deps' | 'updated_at'
-      | 'merged_commit_sha' | 'base_branch' | 'integration_mode'
+      | 'merged_commit_sha' | 'base_branch' | 'integration_mode' | 'chain_step_id'
     >
   >;
 
@@ -217,6 +217,34 @@ function latestMerge(chainTasks: DepTask[], reviews: DepTask[]): DepTask | undef
 }
 
 /**
+ * The step of a user pipeline a task of `dep`'s chain stands for: the one
+ * the daemon recorded on it, the entry step for the root, else, for a task
+ * written before step ids existed, the only part step of its kind.
+ */
+function stepIdOfChainTask(task: DepTask, rootId: string, definition: PipelineDefinition): string | undefined {
+  if (task.chain_step_id) return task.chain_step_id;
+  if (task.id === rootId) return entryStepOf(definition)?.id;
+  const ofKind = definition.steps.filter((s) => s.kind === task.type && s.scope === 'part' && s.createdBy === 'daemon');
+  return ofKind.length === 1 ? ofKind[0]!.id : undefined;
+}
+
+/**
+ * Has `dep`'s chain reached `step` of its user pipeline? The latest task of
+ * that step is DONE, a review on a `pass` verdict, and no later code round of
+ * the chain still runs (a loop that will reach the step again), as the
+ * built-in rule reads a newer code iteration.
+ */
+function stepReached(step: PipelineStep, dep: DepTask, chainTasks: DepTask[], definition: PipelineDefinition): boolean {
+  const rootId = dep.verification_root_id ?? dep.id;
+  const tasks = chainTasks.some((t) => t.id === dep.id) ? chainTasks : [dep, ...chainTasks];
+  const of = tasks.filter((t) => stepIdOfChainTask(t, rootId, definition) === step.id);
+  const latest = of[of.length - 1];
+  if (!latest || latest.status !== 'DONE') return false;
+  if (step.kind === 'review' && parseReviewVerdict(latest.done_comment).verdict !== 'pass') return false;
+  return !tasks.slice(tasks.indexOf(latest) + 1).some((t) => t.status !== 'DONE' && t.type === 'code');
+}
+
+/**
  * Is `task` a step of `dep`'s own chain (a review, a repair round, its merge
  * or its doc) rather than a dependent of it? Tagged with the chain's root, or
  * created by a step of it: its `parent_task_id` leads back to the root or to
@@ -299,8 +327,9 @@ function codeChainGate(
   // Reached, the terminal step frees the dependents only once approved.
   const released = (): DepGate | null => approvalHolds ? held : null;
   // The dependency is DONE: a pipeline whose terminal step is the code step
-  // itself (code-self, code-group) has reached it.
-  if (reachedTerminal(definition, (kind) => kind === 'code')) return released();
+  // itself (code-self, code-group), its entry step, has reached it.
+  const entry = entryStepOf(definition);
+  if (reachedTerminal(definition, (step) => (definition.builtin ? step.kind === 'code' : step.id === entry?.id))) return released();
   // A person not asked yet: the chain below says whether it reached its
   // terminal step. No branch, or a sha marked merged, would release first.
   if (!approvalHolds && !dep.branch_name && !dep.worktree_path) return null;
@@ -320,7 +349,7 @@ function codeChainGate(
   // A chain whose pipeline has no review step (a user pipeline merging right
   // after its code step) converges on its last code iteration alone, and its
   // merge hangs off that code task. With a review step, as always.
-  const reviewed = partStepOf(definition, 'review') !== undefined;
+  const reviewed = hasPartStepOfKind(definition, 'review');
   const latest = reviewed
     ? reviews.filter((t) => (t.iteration ?? 1) === lastIter)
     : codes.filter((t) => (t.iteration ?? 1) === lastIter);
@@ -332,8 +361,11 @@ function codeChainGate(
   // Released once the chain reached its terminal step, not merely ended: a
   // code task with no changes ends its chain without a merge, and its
   // dependents keep waiting (as they always have).
-  const done = (kind: string): boolean =>
-    kind === 'code' || (kind === 'review' && approved) || (kind === 'merge' && merge?.status === 'DONE');
+  // A built-in has one step per kind: its terminal step is read by kind, as
+  // it always was. A user pipeline's by step: two steps may share a kind.
+  const done = (step: PipelineStep): boolean => definition.builtin
+    ? step.kind === 'code' || (step.kind === 'review' && approved) || (step.kind === 'merge' && merge?.status === 'DONE')
+    : stepReached(step, dep, chainTasks, definition);
   if (reachedTerminal(definition, done)) return released();
 
   const wait = chainWait(dep, chainTasks, reviewed);

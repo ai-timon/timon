@@ -2,11 +2,17 @@
  * The pipeline evaluator: given a finished step of a code chain and the
  * chain's definition, says what comes next.
  *
+ * A finished task is identified by its STEP (`tasks.chain_step_id`, read by
+ * `chainStepOf` in `pipeline-chain.ts`), never by its type: a part may hold
+ * several steps of one kind (two reviews), and a transition may lead to any
+ * step of the part, an earlier one included.
+ *
  * Three answers, no more:
  *  - `spawned`: the definition names the next step and the daemon creates it;
  *  - `waiting`: the chain goes on, but not through the daemon now: the
- *    step's output cannot be read (an unreadable review verdict), its
- *    failure loop reached `maxIterations`, it waits for a person's approval
+ *    step's output cannot be read (an unreadable review verdict), a loop
+ *    reached its bound (the finished step's `maxIterations`, or the visit
+ *    budget of the step it leads back to), it waits for a person's approval
  *    (`approved_by_human`), or that person asked for changes the step has no
  *    `fail` transition for; a person or the pilot decides;
  *  - `ended`: the definition has nothing after this step (its terminal step,
@@ -25,7 +31,9 @@
  * Pure (no SQLite, no I/O): the dispatch gate (`merge-gate.ts`) and the wake
  * digest read it, and both must stay testable without the database.
  */
-import { isChainStepKind, requiresApproval, type ChainStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import {
+  requiresApproval, visitBudgetOf, type ChainStepKind, type PipelineDefinition, type PipelineStep,
+} from './pipeline-definition.js';
 import { readReviewOutput, type ContractSource } from './pipeline-contracts.js';
 
 /** How a finished step left: its contract read as `pass`, as `fail`, or not
@@ -41,25 +49,60 @@ export type ChainNext =
       kind: 'spawned';
       step: PipelineStep;
       /** Iteration of the step to create: one more when the transition goes
-       *  back to an earlier step (the repair loop), the same otherwise. */
+       *  back to a step written before the finished one (a loop), the same
+       *  otherwise. */
       iteration: number;
     }
   | {
       kind: 'waiting';
       /** `awaiting_approval`: the step passed its other proofs and waits for
        *  a person. `changes_requested`: that person asked for changes and the
-       *  step has no `fail` transition to send them to. */
+       *  step has no `fail` transition to send them to. `max_iterations`: a
+       *  loop reached its bound (`max`, `bound`). */
       reason: 'unreadable_output' | 'max_iterations' | 'awaiting_approval' | 'changes_requested';
-      /** The finished step, whose `maxIterations` bounded the loop. */
+      /** The finished step. */
       step: PipelineStep;
+      /** `max_iterations` only: the bound that was reached, and the step that
+       *  carries it: the finished step (its `maxIterations`), or the step the
+       *  loop leads back to (its visit budget). */
+      max?: number;
+      bound?: PipelineStep;
     }
   | { kind: 'ended'; reason: 'terminal' | 'no_transition' | 'not_in_definition' };
 
-/** The step a task of this type stands for in a code chain: the step of that
- *  kind the daemon creates once per part. A step of another scope (the grouped
- *  merge the pilot creates for a whole job) is not one of the part's steps. */
-export function partStepOf(def: PipelineDefinition, taskType: string): PipelineStep | undefined {
-  return def.steps.find((s) => s.kind === taskType && s.scope === 'part' && s.createdBy === 'daemon');
+/** A step of the part's chain: once per part, created by the daemon (or, for
+ *  the entry step, by the plan). A step of another scope (the grouped merge
+ *  the pilot creates for a whole job) is not one of them. */
+export function isPartChainStep(step: Pick<PipelineStep, 'scope' | 'createdBy'>): boolean {
+  return step.scope === 'part' && step.createdBy === 'daemon';
+}
+
+/** The part step `id` names, or undefined (a job step, or no such step). */
+export function partStepById(def: PipelineDefinition, id: string | null | undefined): PipelineStep | undefined {
+  if (!id) return undefined;
+  return def.steps.find((s) => s.id === id && isPartChainStep(s));
+}
+
+/** The entry step: the first step, the one the chain's root task (the code
+ *  task the plan creates) stands for. Undefined when it is not a part step. */
+export function entryStepOf(def: PipelineDefinition): PipelineStep | undefined {
+  const first = def.steps[0];
+  return first && isPartChainStep(first) ? first : undefined;
+}
+
+/**
+ * The FIRST part step of a kind. Only for what a kind decides as a whole (does
+ * the chain review at all, a task created before step ids existed whose step
+ * is inferred from its type, once, by the migration): never to say which step
+ * a task stands for.
+ */
+export function partStepOf(def: PipelineDefinition, kind: string): PipelineStep | undefined {
+  return def.steps.find((s) => s.kind === kind && isPartChainStep(s));
+}
+
+/** Does the part's chain hold a step of this kind? */
+export function hasPartStepOfKind(def: PipelineDefinition, kind: string): boolean {
+  return partStepOf(def, kind) !== undefined;
 }
 
 /** The part step whose completion releases the chain's dependents. */
@@ -68,21 +111,38 @@ export function terminalStepOf(def: PipelineDefinition): PipelineStep | undefine
 }
 
 /**
- * What comes after a finished step of kind `taskType`, at iteration
- * `iteration`, that left with `outcome`.
+ * What comes after the finished `step` (a step object, or its id), at
+ * iteration `iteration`, that left with `outcome`.
  *
  * A step carrying `approved_by_human` is judged in order: its contract was
  * checked when it closed, its field proofs gave `outcome`, and only a step
  * that passed them waits for the person (`approval`, absent until the chain
  * asks). A step that failed them takes its `fail` transition without asking
  * anyone. Approved, it takes its `pass` transition; sent back, its `fail`
- * transition, bounded by `maxIterations` like any loop.
+ * transition, bounded like any loop.
+ *
+ * A loop is a transition to a step written before the finished one (every
+ * cycle of the graph holds one, so every cycle is bounded): it counts
+ * one more iteration, bounded by the finished step's `maxIterations` (what
+ * bounded the review loop before steps had budgets), and one more visit of
+ * the step it leads to, bounded by that step's visit budget
+ * (`visitBudgetOf`). `visits` says how many tasks the chain already created
+ * for a step; without it only the iteration bound applies. Past either bound
+ * the chain waits for a person or the pilot.
  */
 export function nextStep(
   def: PipelineDefinition,
-  finished: { taskType: string; outcome: StepOutcome; iteration: number; approval?: ApprovalState | null },
+  finished: {
+    step: PipelineStep | string | null | undefined;
+    outcome: StepOutcome;
+    iteration: number;
+    approval?: ApprovalState | null;
+    visits?: (stepId: string) => number;
+  },
 ): ChainNext {
-  const step = partStepOf(def, finished.taskType);
+  // Read back by id: the caller's step object may come from another read of
+  // the same definition.
+  const step = partStepById(def, typeof finished.step === 'string' ? finished.step : finished.step?.id);
   if (!step) return { kind: 'ended', reason: 'not_in_definition' };
   if (finished.outcome === 'unreadable') return { kind: 'waiting', reason: 'unreadable_output', step };
   let event: 'pass' | 'fail' = finished.outcome;
@@ -99,31 +159,36 @@ export function nextStep(
   const from = def.steps.indexOf(step);
   const to = def.steps.findIndex((s) => s.id === target);
   const next = def.steps[to];
-  // The schema refuses a transition to a missing step; a frozen copy that
-  // slipped past it ends the chain rather than inventing a step.
-  if (!next) return { kind: 'ended', reason: 'no_transition' };
-  // Only `fail` may go back (schema): that loop is bounded by the finished
-  // step's `maxIterations`. Going past it is a decision for a person.
+  // The schema refuses a transition to a missing step, or to itself; a frozen
+  // copy that slipped past it ends the chain rather than inventing a step.
+  if (!next || to === from) return { kind: 'ended', reason: 'no_transition' };
   if (to < from) {
     const iteration = finished.iteration + 1;
-    if (iteration > step.maxIterations) return { kind: 'waiting', reason: 'max_iterations', step };
+    if (iteration > step.maxIterations) {
+      return { kind: 'waiting', reason: 'max_iterations', step, max: step.maxIterations, bound: step };
+    }
+    const budget = visitBudgetOf(next);
+    if (finished.visits && finished.visits(next.id) + 1 > budget) {
+      return { kind: 'waiting', reason: 'max_iterations', step, max: budget, bound: next };
+    }
     return { kind: 'spawned', step: next, iteration };
   }
   return { kind: 'spawned', step: next, iteration: finished.iteration };
 }
 
 /** Does the chain create a step of `kind` right after this finished step? */
-export function spawnsNext(next: ChainNext, kind: ChainStepKind): next is Extract<ChainNext, { kind: 'spawned' }> {
+export function spawnsNext<K extends ChainStepKind>(
+  next: ChainNext, kind: K,
+): next is Extract<ChainNext, { kind: 'spawned' }> & { step: { kind: K } } {
   return next.kind === 'spawned' && next.step.kind === kind;
 }
 
 /**
- * The bound of the repair loop that starts at the step of `taskType`: the
- * `maxIterations` of that step. Undefined when the definition does not
- * declare the step.
+ * The bound of the repair loop that starts at the step `stepId`: its
+ * `maxIterations`. Undefined when the definition does not declare the step.
  */
-export function maxIterationsOf(def: PipelineDefinition, taskType: string): number | undefined {
-  return partStepOf(def, taskType)?.maxIterations;
+export function maxIterationsOf(def: PipelineDefinition, stepId: string): number | undefined {
+  return partStepById(def, stepId)?.maxIterations;
 }
 
 /**
@@ -133,34 +198,44 @@ export function maxIterationsOf(def: PipelineDefinition, taskType: string): numb
  * is DONE (a merge without a sha is refused or blocked by its own guard
  * before it gets here).
  */
-export function stepOutcome(taskType: string, task: ContractSource): StepOutcome {
-  if (taskType !== 'review') return 'pass';
+export function stepOutcome(kind: string, task: ContractSource): StepOutcome {
+  if (kind !== 'review') return 'pass';
   const reading = readReviewOutput(task);
   if (!reading.ok) return 'unreadable';
   return reading.output.verdict === 'pass' ? 'pass' : 'fail';
 }
 
 /**
- * Has the chain reached its terminal step? `done` says which steps of the
- * chain are complete, as the caller reads them (for a full chain: the merge
- * of the last iteration DONE behind reviews that all passed). A definition
+ * Has the chain reached its terminal step? `done` says whether a step of the
+ * chain is complete, as the caller reads it (for a full chain: the merge of
+ * the last iteration DONE behind reviews that all passed). A definition
  * without a terminal step never releases its dependents.
  */
-export function reachedTerminal(def: PipelineDefinition, done: (kind: ChainStepKind) => boolean): boolean {
+export function reachedTerminal(def: PipelineDefinition, done: (step: PipelineStep) => boolean): boolean {
   const terminal = terminalStepOf(def);
-  // A terminal step is a part step, which is always a chain kind (schema).
-  return terminal && isChainStepKind(terminal.kind) ? done(terminal.kind) : false;
+  return terminal ? done(terminal) : false;
 }
 
 /**
- * Is a finished task of this type documented by its chain? The doc goes on
- * any terminal task, not only after the merge (a code task with no changes
- * gets it directly), so the question is whether the definition has a doc
- * step at all. A task the definition does not declare as one of its part
- * steps (a review or merge created by hand, the grouped merge of a job) is
+ * The doc step that documents a finished `step`: the doc step its `pass`
+ * transition leads to, else the chain's first doc step. Undefined when the
+ * part has none.
+ */
+export function docStepFor(def: PipelineDefinition, step: PipelineStep | undefined): PipelineStep | undefined {
+  const after = partStepById(def, step?.on.pass);
+  if (after?.kind === 'doc') return after;
+  return partStepOf(def, 'doc');
+}
+
+/**
+ * Is a finished task standing for `step` documented by its chain? The doc
+ * goes on any terminal task, not only after the merge (a code task with no
+ * changes gets it directly), so the question is whether the definition has a
+ * doc step at all. A task that stands for none of the part's steps (a review
+ * or merge created by hand, the grouped merge of a job: `step` undefined) is
  * documented, as every terminal task outside a pipeline is.
  */
-export function documentsStep(def: PipelineDefinition, taskType: string): boolean {
-  if (!partStepOf(def, taskType)) return true;
-  return def.steps.some((s) => s.kind === 'doc' && s.scope === 'part' && s.createdBy === 'daemon');
+export function documentsStep(def: PipelineDefinition, step: PipelineStep | undefined): boolean {
+  if (!step) return true;
+  return hasPartStepOfKind(def, 'doc');
 }
