@@ -228,7 +228,7 @@ Hover a message to show its buttons; each one says what it does when you point a
 
 Under your own messages, **Copy** and **Reply** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
 
-To ask about a specific passage, select text in an agent's message and click **Quote in chat**. Timon adds the selection above any text already in the message box, keeping supported formatting such as emphasis, lists and code. You can also select text using your browser's caret navigation and press **Alt+Shift+C**. Timon announces that the quote was added and focuses the message box. Add your question and send it when ready.
+To ask about a specific passage, select text in an agent's message and click **Quote in chat**. The selection appears in a strip above your draft. Click it to find the source message or use its cross to remove it. Timon sends the full selection with your question and keeps supported formatting such as emphasis, lists and code. You can also select text using your browser's caret navigation and press **Alt+Shift+C**. Timon announces that the quote was added and focuses the message box. Add your question and send it when ready.
 
 ### Replying to a message
 

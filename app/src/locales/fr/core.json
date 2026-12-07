@@ -1954,6 +1954,8 @@
     "projectSettings": "Réglages du projet…",
     "copyMarkdown": "Copier en Markdown",
     "quoteSelection": "Citer dans le chat",
+    "quotedExcerpt": "Extrait cité",
+    "quoteRemove": "Retirer la citation",
     "quoteAdded": "Citation ajoutée au brouillon.",
     "reply": "Répondre",
     "replyToAgent": "En réponse à l'agent",
