@@ -30,7 +30,9 @@ import express from 'express';
 import { CHAIN_DONE, dbApi, type TaskRow } from './db.js';
 import { writeRoles } from './projects.js';
 import { startTaskChain } from './task-chain.js';
-import { chainCapHold } from './verification-loop.js';
+import { chainCapHold, runVerificationChain } from './verification-loop.js';
+import { maybeCreateDocTask } from './doc-task.js';
+import { taskDepsGate } from './task-deps-gate.js';
 import { decodeDaemonMessage } from './daemon-message.js';
 import { createKanbanPipeline } from './kanban-pipelines.js';
 import { registerRoutes } from './plugins-bundled/kanban/routes.js';
@@ -54,6 +56,7 @@ writeRoles(PROJECT, {
 mkAgent('loops.coder', REPO, 'coder', PROJECT);
 mkAgent('loops.reviewer', REPO, 'reviewer', PROJECT);
 mkAgent('loops.merger', REPO, 'merger', PROJECT);
+mkAgent('loops.librarian', REPO, 'librarian', PROJECT);
 
 const noCatalogue = { checkModels: () => [] };
 const verdict = { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } };
@@ -95,6 +98,66 @@ const POLISH = createKanbanPipeline({
   ],
 }, null, noCatalogue).definition.id;
 
+// Two code steps in a row on the same branch, then a review and the merge.
+const CODE_TWICE = createKanbanPipeline({
+  id: 'code-twice',
+  name: 'Code, then polish',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'polish' } },
+    { id: 'polish', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+  ],
+}, null, noCatalogue).definition.id;
+
+// A refused first review hands the work to a second opinion, which may merge.
+const SECOND_OPINION = createKanbanPipeline({
+  id: 'second-opinion',
+  name: 'Second opinion',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'second' } },
+    { id: 'second', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+  ],
+}, null, noCatalogue).definition.id;
+
+// review → security (once) → back to review, then forward to security again.
+const REENTRY = createKanbanPipeline({
+  id: 'reentry',
+  name: 'Security once',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'security', fail: 'code' } },
+    { id: 'security', kind: 'review', role: 'review', maxVisits: 1, output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'review' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+  ],
+}, null, noCatalogue).definition.id;
+
+// The merge documents itself twice: a doc, then release notes.
+const TWO_DOCS = createKanbanPipeline({
+  id: 'two-docs',
+  name: 'Doc and notes',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof, on: { pass: 'doc' } },
+    { id: 'doc', kind: 'doc', role: 'doc', on: { pass: 'notes' } },
+    { id: 'notes', kind: 'doc', role: 'doc' },
+  ],
+}, null, noCatalogue).definition.id;
+
+// The code step runs once; a refused review has nowhere left to go.
+const ONE_ROUND_DOC = createKanbanPipeline({
+  id: 'one-round-doc',
+  name: 'One round, then a doc',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', maxVisits: 1, on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof, on: { pass: 'doc' } },
+    { id: 'doc', kind: 'doc', role: 'doc' },
+  ],
+}, null, noCatalogue).definition.id;
+
 const app = express();
 app.use((_req, res, next) => { res.setHeader('connection', 'close'); next(); });
 app.use(express.json());
@@ -111,8 +174,14 @@ const settle = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, m
 
 type CloseBody = { comment: string; merged_sha?: string; output?: unknown };
 
-/** Closes DONE as an agent does, asserts it was accepted, waits for its chain. */
+/** Closes DONE as an agent does, asserts it was accepted, waits for its chain.
+ *  The task ran a mission, as a dispatched one does (a doc follows only that). */
 async function close(id: string, body: CloseBody): Promise<TaskRow> {
+  if (!dbApi.getTask(id)?.mission_id) {
+    const missionId = randomUUID();
+    dbApi.createMission(missionId, dbApi.getTask(id)!.agent_name, 'exec');
+    dbApi.assignTaskMission(id, missionId);
+  }
   const r = await fetch(`${api}/api/tasks/close`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', Authorization: 'Bearer free-graph-test' },
@@ -253,6 +322,133 @@ test('a backward pass from the merge starts another code round, then stops at th
   });
   const hold = chainCapHold(dbApi.getTask(round.id)!);
   assert.equal(hold?.code.code, 'chain_loop_bound_reached');
+});
+
+/** The dispatcher's own gate on a task the chain created: may it start now? */
+const startable = (task: TaskRow): boolean => taskDepsGate(dbApi.getTask(task.id)!).ok;
+
+/** A task created by hand that depends on `rootId`, outside its chain. */
+function dependentOf(rootId: string): TaskRow {
+  const id = randomUUID();
+  dbApi.createTask(id, 'Uses the work', 'loops.coder', { type: 'code', description: 'Next part.', project: PROJECT, deps: [rootId], baseBranch: 'main' });
+  return dbApi.getTask(id)!;
+}
+
+test('code → code: the second code step passes the dispatcher gate, a dependent outside waits for the merge', async () => {
+  const root = mkCode('Draft the invoices', CODE_TWICE);
+  const outside = dependentOf(root.id);
+  commitWork(root.wt, 'invoices');
+  await close(root.id, { comment: 'drafted' });
+
+  const polish = only(childrenOf(root.id, 'code').filter((t) => t.id !== outside.id), 'polish step');
+  assert.equal(polish.chain_step_id, 'polish');
+  assert.equal(polish.worktree_path, root.wt, 'on the same branch and worktree');
+  assert.equal(startable(polish), true, 'the chain goes on: no wait for its own terminal step');
+  assert.equal(startable(outside), false, 'a dependent outside the chain still waits');
+
+  commitWork(root.wt, 'invoices polished');
+  await close(polish.id, { comment: 'polished' });
+  const review = only(childrenOf(polish.id, 'review'), 'review');
+  assert.equal(startable(review), true);
+  await close(review.id, { comment: 'ok', output: { verdict: 'pass' } });
+  const merge = only(childrenOf(review.id, 'merge'), 'merge');
+  assert.equal(startable(merge), true);
+  assert.equal(startable(outside), false);
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+  assert.equal(startable(outside), true, 'the terminal step released the dependent');
+});
+
+test('a refused review, then a second review that passes: the merge it leads to passes the dispatcher gate', async () => {
+  const root = mkCode('Rework the cart', SECOND_OPINION);
+  commitWork(root.wt, 'cart');
+  await close(root.id, { comment: 'cart reworked' });
+  const first = only(childrenOf(root.id, 'review'), 'first review');
+  await close(first.id, { comment: 'not convinced', output: { verdict: 'changes_requested' } });
+
+  const second = only(childrenOf(first.id, 'review'), 'second opinion');
+  assert.equal(second.chain_step_id, 'second');
+  assert.equal(childrenOf(first.id, 'code').length, 0, 'the refusal goes to the second review, not to a repair');
+  assert.equal(startable(second), true);
+  await close(second.id, { comment: 'fine by me', output: { verdict: 'pass' } });
+
+  const merge = only(childrenOf(second.id, 'merge'), 'merge');
+  assert.equal(merge.chain_step_id, 'merge');
+  assert.deepEqual(taskDepsGate(dbApi.getTask(merge.id)!), { ok: true }, 'the first review is behind it, not beside it');
+});
+
+test('a forward arrow re-entering a step is bounded by its visit budget', async () => {
+  const root = mkCode('Harden the login', REENTRY);
+  commitWork(root.wt, 'login');
+  await close(root.id, { comment: 'login hardened' });
+  const review1 = only(childrenOf(root.id, 'review'), 'review 1');
+  await close(review1.id, { comment: 'ok', output: { verdict: 'pass' } });
+  const security = only(childrenOf(review1.id, 'review'), 'security 1');
+  assert.equal(security.chain_step_id, 'security');
+  await close(security.id, { comment: 'look again', output: { verdict: 'changes_requested' } });
+  const review2 = only(childrenOf(security.id, 'review'), 'review 2');
+  assert.equal(review2.chain_step_id, 'review');
+  await close(review2.id, { comment: 'ok again', output: { verdict: 'pass' } });
+
+  assert.equal(childrenOf(review2.id, 'review').length, 0, 'security may run once');
+  const blocked = dbApi.getTask(root.id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  assert.deepEqual(decodeDaemonMessage(blocked.blocked_reason_code), {
+    code: 'chain_loop_bound_reached', params: { step: 'security', max: 1, taskId: review2.id },
+  });
+});
+
+test('a replay after the next step was created charges no second visit', async () => {
+  const root = mkCode('Polish the blog', POLISH);
+  commitWork(root.wt, 'blog');
+  await close(root.id, { comment: 'blog built' });
+  const review = only(childrenOf(root.id, 'review'), 'review 1');
+  await close(review.id, { comment: 'ok', output: { verdict: 'pass' } });
+  const merge = only(childrenOf(review.id, 'merge'), 'merge 1');
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+  // The round after the merge is the code step's last visit (2).
+  only(childrenOf(merge.id, 'code'), 'code round 2');
+
+  // The chain of the merge runs again (a restart, the catch-up sweep).
+  const again = dbApi.getTask(merge.id)!;
+  await runVerificationChain(again);
+  await maybeCreateDocTask(again);
+  assert.equal(childrenOf(merge.id, 'code').length, 1, 'no second round');
+  assert.equal(dbApi.getTask(root.id)!.status, 'DONE', 'the replay did not take the existing round for a third visit');
+});
+
+test('two doc steps in a row: each doc follows the transition that leads to it', async () => {
+  const root = mkCode('Ship the export', TWO_DOCS);
+  commitWork(root.wt, 'export');
+  await close(root.id, { comment: 'export shipped' });
+  assert.equal(childrenOf(root.id, 'doc').length, 0, 'the code step leads to the merge, not to a doc');
+  const merge = only(childrenOf(root.id, 'merge'), 'merge');
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+
+  const doc = only(childrenOf(merge.id, 'doc'), 'doc');
+  assert.equal(doc.chain_step_id, 'doc');
+  assert.equal(doc.agent_name, 'loops.librarian');
+  assert.equal(startable(doc), true);
+  await close(doc.id, { comment: 'documented' });
+
+  const notes = only(childrenOf(doc.id, 'doc'), 'release notes');
+  assert.equal(notes.chain_step_id, 'notes');
+  assert.equal(startable(notes), true);
+  await close(notes.id, { comment: 'notes written' });
+  assert.equal(childrenOf(notes.id, 'doc').length, 0, 'the last doc leads nowhere');
+});
+
+test('a step whose transition does not lead to a doc gets none, even when it ends the chain\'s run', async () => {
+  const root = mkCode('Tidy the settings', ONE_ROUND_DOC);
+  commitWork(root.wt, 'settings');
+  await close(root.id, { comment: 'tidied' });
+  const review = only(childrenOf(root.id, 'review'), 'review');
+  await close(review.id, { comment: 'no', output: { verdict: 'changes_requested' } });
+
+  // Its fail leads back to the code step, past its budget: the root is handed
+  // to the pilot, and the review that stopped there is not documented.
+  assert.equal(dbApi.getTask(root.id)!.status, 'BLOCKED');
+  assert.equal(childrenOf(review.id, 'code').length, 0);
+  assert.equal(childrenOf(review.id, 'doc').length, 0, 'the doc step is reached from the merge only');
 });
 
 test('a built-in chain records its steps on the tasks the daemon creates', async () => {
