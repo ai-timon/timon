@@ -133,6 +133,74 @@ test('two reviews in a part: the dependents wait for the terminal step by its id
   assert.equal(gate([code, first, { ...second, status: 'DONE', done_comment: 'verdict: pass' }, round], twoReviews).ok, false);
 });
 
+// The gate a task the chain created meets on its dependency, with the user
+// chain lookup the dispatcher passes (`task-deps-gate.ts`).
+type GatedRow = { type: string; deps: string; parent_task_id?: string; verification_root_id?: string; chain_step_id?: string };
+function stepGate(task: GatedRow, chain: (DepRow & { chain_step_id?: string; parent_task_id?: string })[], def: ReturnType<typeof definition> | null) {
+  const rows = new Map(chain.map((t) => [t.id, t]));
+  return evaluateDeps(
+    task as never,
+    (id) => rows.get(id),
+    () => chain.filter((t) => t.verification_root_id === 'c1'),
+    () => chain,
+    () => 'local',
+    () => def ?? codeThenMerge,
+    undefined,
+    () => (def ? { definition: def, rootId: 'c1' } : null),
+  );
+}
+
+test('code A → code B: the second code step runs on the first one, while a dependent outside waits for the terminal step', () => {
+  const twoCodes = definition([
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'polish' } },
+    { id: 'polish', kind: 'code', role: 'code', on: { pass: 'merge' } },
+    { id: 'merge', kind: 'merge', role: 'merge', output: sha, proof: shaProof, terminal: true },
+  ]);
+  const polish: GatedRow = { type: 'code', deps: '["c1"]', parent_task_id: 'c1', verification_root_id: 'c1', chain_step_id: 'polish' };
+  assert.deepEqual(stepGate(polish, [code], twoCodes), { ok: true });
+  // A code task created by hand on the root, or one claiming a step the
+  // root's transition does not lead to, waits like any dependent.
+  assert.equal(stepGate({ type: 'code', deps: '["c1"]' }, [code], twoCodes).ok, false);
+  assert.equal(stepGate({ ...polish, chain_step_id: 'code' }, [code], twoCodes).ok, false);
+  assert.equal(stepGate({ ...polish, parent_task_id: 'elsewhere' }, [code], twoCodes).ok, false);
+  // A built-in chain never takes this path.
+  assert.equal(stepGate(polish, [{ ...code, pipeline: 'full' }], null).ok, false);
+});
+
+test('review A refused, review B passed: the merge B leads to is not held by A, a concurrent review still is', () => {
+  const twoReviews = definition([
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review-a' } },
+    { id: 'review-a', kind: 'review', role: 'review', output: verdict, proof: reviewProof, on: { pass: 'merge', fail: 'review-b' } },
+    { id: 'review-b', kind: 'review', role: 'review', output: verdict, proof: reviewProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', output: sha, proof: shaProof, terminal: true },
+  ]);
+  const a = { id: 'ra', type: 'review', status: 'DONE' as const, done_comment: 'verdict: changes_requested', verification_root_id: 'c1', iteration: 1, deps: '["c1"]', parent_task_id: 'c1', chain_step_id: 'review-a' };
+  const b = { ...a, id: 'rb', done_comment: 'verdict: pass', deps: '["ra"]', parent_task_id: 'ra', chain_step_id: 'review-b' };
+  const merge: GatedRow = { type: 'merge', deps: '["rb"]', parent_task_id: 'rb', chain_step_id: 'merge' };
+  assert.deepEqual(stepGate(merge, [code, a, b], twoReviews), { ok: true });
+  // A review of the same round outside the merge's path still holds it.
+  const stray = { ...a, id: 'rx', parent_task_id: 'c1' };
+  assert.match(String((stepGate(merge, [code, a, b, stray], twoReviews) as { blockedReason: string }).blockedReason), /review rx/);
+  // A merge created by hand after B keeps the guard of the built-in chain.
+  assert.match(String((stepGate({ type: 'merge', deps: '["rb"]' }, [code, a, b], twoReviews) as { blockedReason: string }).blockedReason), /review ra/);
+});
+
+test('a review whose fail transition leads to a merge: that merge runs on the refusal, one created by hand does not', () => {
+  // Written without the run checks (which refuse it today): a frozen copy may hold it.
+  const failMerges = definition([
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: reviewProof, on: { pass: 'merge', fail: 'merge' } },
+    { id: 'merge', kind: 'merge', role: 'merge', output: sha, proof: shaProof, terminal: true },
+  ]);
+  const refused = { id: 'r1', type: 'review', status: 'DONE' as const, done_comment: 'verdict: changes_requested', verification_root_id: 'c1', iteration: 1, deps: '["c1"]', parent_task_id: 'c1', chain_step_id: 'review' };
+  const merge: GatedRow = { type: 'merge', deps: '["r1"]', parent_task_id: 'r1', chain_step_id: 'merge' };
+  assert.deepEqual(stepGate(merge, [code, refused], failMerges), { ok: true });
+  assert.match(String((stepGate({ type: 'merge', deps: '["r1"]' }, [code, refused], failMerges) as { blockedReason: string }).blockedReason), /changes_requested/);
+  // An unreadable verdict selects no transition: held, as always.
+  const mute = { ...refused, done_comment: 'looked at it' };
+  assert.equal(stepGate(merge, [code, mute], failMerges).ok, false);
+});
+
 test('without a definition lookup, a user pipeline dependency is held like full, as before', () => {
   const rows = new Map([[code.id, code]]);
   const held = evaluateDeps({ type: 'code', deps: '["c1"]' }, (id) => rows.get(id), () => [code], () => [code]);

@@ -61,5 +61,11 @@ export function partsDepsGate(task: Pick<TaskRow, 'type' | 'deps'> & Partial<Tas
     },
     (dep) => dbApi.gateDefinitionOf(dep),
     (dep) => depApprovalOf(dep),
+    (dep) => {
+      const row = dbApi.getTask(dep.id);
+      const chain = row ? dbApi.chainDefinitionOf(row) : null;
+      if (!chain || chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) return null;
+      return { definition: chain.definition, rootId: chain.rootId };
+    },
   );
 }
