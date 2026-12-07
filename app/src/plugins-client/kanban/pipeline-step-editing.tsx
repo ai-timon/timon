@@ -23,7 +23,7 @@ import type { PipelineEditorValue } from './pipeline-editor-context';
 import {
   APPROVAL_PROOF, canAddApproval, canNameAgent, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, STEP_KIND_ORDER,
   type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, failTargets, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
-  insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, setStepConfig,
+  insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, partLine, passBackTargets, setStepConfig,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
   type PipelineIssue, type ProofId,
@@ -197,9 +197,7 @@ export function KindField({
           onChange={(e) => change(e.target.value as ChainStepKind)}>
           {choices.map((c) => (
             <option key={c.kind} value={c.kind} disabled={c.refusal !== null}>
-              {c.refusal ? t(`kanbanPipelines.edit.kindRefused.${c.refusal.reason}`, {
-                kind: kindLabel(c.kind), step: c.refusal.reason === 'used' ? c.refusal.by : '',
-              }) : kindLabel(c.kind)}
+              {c.refusal ? t(`kanbanPipelines.edit.kindRefused.${c.refusal.reason}`, { kind: kindLabel(c.kind) }) : kindLabel(c.kind)}
             </option>
           ))}
         </select>
@@ -640,7 +638,12 @@ export function TransitionFields({
   const patch = useStepPatch(editor, pipeline);
   if (step.scope !== 'part') return null;
   const targets = failTargets(pipeline.steps, step.id);
-  const next = pipeline.steps.find((s) => s.id === step.on.pass);
+  const line = partLine(pipeline.steps);
+  // The step a forward pass and a timeout lead to: the next one on the line.
+  const next = line[line.findIndex((s) => s.id === step.id) + 1];
+  // A pass may also lead back to an earlier step: a loop, bounded by budgets.
+  const backs = passBackTargets(pipeline.steps, step.id);
+  const passBack = backs.some((b) => b.id === step.on.pass) ? step.on.pass! : '';
   const failIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.fail', 'maxIterations']);
   const timeoutIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.timeout', 'on.pass', 'terminal']);
   // A review fails on its verdict; a step a person approves fails when they
@@ -648,6 +651,21 @@ export function TransitionFields({
   const fails = step.kind === 'review' || (hasApproval(step) && targets.length > 0);
   return (
     <div data-edit-transitions className="flex flex-col gap-2">
+      {backs.length > 0 && (
+        <Labelled label={t('kanbanPipelines.edit.passTo')}>
+          <select data-edit-pass value={passBack} className={SELECT}
+            onChange={(e) => patch(step.id, (s) => {
+              const { pass: _old, ...on } = s.on;
+              const to = e.target.value || next?.id;
+              return { ...s, on: to ? { ...on, pass: to } : on };
+            })}>
+            <option value="">{next ? t('kanbanPipelines.edit.passNext', { step: stepName(next) }) : t('kanbanPipelines.edit.passEnd')}</option>
+            {backs.map((target) => (
+              <option key={target.id} value={target.id}>{t('kanbanPipelines.edit.passBack', { step: stepName(target) })}</option>
+            ))}
+          </select>
+        </Labelled>
+      )}
       {fails && (
         <>
           <Labelled label={t('kanbanPipelines.edit.failTo')}>

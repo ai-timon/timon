@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   canNameAgent, canRemoveStep, canRenameField, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
+  passBackTargets,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeStep, setOutputField, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
   type PipelineIssue,
@@ -33,13 +34,13 @@ const line = (steps: PipelineStepView[]) => steps.filter((s) => s.scope === 'par
   id: s.id, pass: s.on.pass, fail: s.on.fail, terminal: s.terminal,
 }));
 
-test('a new pipeline is one terminal code step, and the "+" offers the kinds in their order', async () => {
+test('a new pipeline is one terminal code step, and the "+" offers every kind', async () => {
   const schema = await daemonSchema();
   const draft = newPipelineDraft('Mine');
   assert.equal(draft.version, 0);
   assert.deepEqual(line(draft.steps), [{ id: 'code', pass: undefined, fail: undefined, terminal: true }]);
   accepted(schema, draft.steps);
-  assert.deepEqual(insertableKinds(draft.steps, 'code'), ['review', 'merge', 'doc']);
+  assert.deepEqual(insertableKinds(draft.steps, 'code'), ['code', 'review', 'merge', 'doc']);
 });
 
 test('inserting keeps a line: each step passes to the next, the review loops back, the terminal is the last non-doc step', async () => {
@@ -50,9 +51,10 @@ test('inserting keeps a line: each step passes to the next, the review loops bac
     { id: 'code', pass: 'merge', fail: undefined, terminal: false },
     { id: 'merge', pass: undefined, fail: undefined, terminal: true },
   ]);
-  // Between code and merge only a review fits; after merge only the doc.
-  assert.deepEqual(insertableKinds(steps, 'code'), ['review']);
-  assert.deepEqual(insertableKinds(steps, 'merge'), ['doc']);
+  // Any kind fits between two steps, a kind already there included; the doc
+  // only at the end of the line.
+  assert.deepEqual(insertableKinds(steps, 'code'), ['code', 'review', 'merge']);
+  assert.deepEqual(insertableKinds(steps, 'merge'), ['code', 'review', 'merge', 'doc']);
   const review = insertStep(steps, 'code', 'review');
   assert.equal(review.id, 'review');
   steps = insertStep(review.steps, 'merge', 'doc').steps;
@@ -63,8 +65,15 @@ test('inserting keeps a line: each step passes to the next, the review loops bac
     { id: 'doc', pass: undefined, fail: undefined, terminal: false },
   ]);
   accepted(schema, steps);
-  // Every kind is there: no "+" anywhere.
-  for (const s of steps) assert.deepEqual(insertableKinds(steps, s.id), []);
+  // Nothing after the doc, which leads nowhere.
+  assert.deepEqual(insertableKinds(steps, 'doc'), []);
+  // A second review between the review and the merge: two steps of one kind.
+  const second = insertStep(steps, 'review', 'review');
+  assert.equal(second.id, 'review-2');
+  assert.deepEqual(line(second.steps).map((s) => [s.id, s.pass]), [
+    ['code', 'review'], ['review', 'review-2'], ['review-2', 'merge'], ['merge', 'doc'], ['doc', undefined],
+  ]);
+  accepted(schema, second.steps);
   // The new review and merge already carry what the daemon requires of them.
   const r = steps.find((s) => s.id === 'review')!;
   assert.deepEqual(r.proof, [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }]);
@@ -90,17 +99,21 @@ test('removing a step closes the line over it; the first code step stays', async
   accepted(schema, noMerge);
 });
 
-test('normalizing drops what the daemon would refuse: a forward fail, a fail off a review, a timeout that branches', () => {
+test('normalizing keeps every arrow back, of any event, and drops a forward fail, a fail off a step that cannot fail, a branch forward', async () => {
+  const schema = await daemonSchema();
   const base = newPipelineDraft('Mine').steps;
-  const merge = { ...defaultStep('merge', base), on: { fail: 'code' } };
+  const merge = { ...defaultStep('merge', base), on: { fail: 'code', pass: 'review' } };
   const review = { ...defaultStep('review', base), on: { fail: 'merge', timeout: 'code' } };
   const steps = normalizeLine([{ ...base[0]!, on: { timeout: 'merge' } }, review, merge]);
   assert.deepEqual(steps.map((s) => s.on), [
     { pass: 'review', timeout: 'review' },
-    { pass: 'merge', timeout: 'merge' },
-    {},
+    { pass: 'merge', timeout: 'code' },
+    { pass: 'review' },
   ]);
   assert.deepEqual(failTargets(steps, 'review').map((s) => s.id), ['code']);
+  assert.deepEqual(passBackTargets(steps, 'merge').map((s) => s.id), ['code', 'review']);
+  assert.deepEqual(passBackTargets(steps, 'code'), []);
+  accepted(schema, steps);
 });
 
 test('a job step keeps no transition, and is not where a "+" inserts', () => {
@@ -111,8 +124,8 @@ test('a job step keeps no transition, and is not where a "+" inserts', () => {
   assert.deepEqual(steps[1]!.on, {});
   assert.equal(steps[0]!.terminal, true);
   assert.deepEqual(insertableKinds(steps, 'group-merge'), []);
-  // The grouped merge is the pilot's: the line still lacks a merge of its own.
-  assert.deepEqual(insertableKinds(steps, 'code'), ['review', 'merge', 'doc']);
+  // The grouped merge is the pilot's: the "+" after the code step offers every kind.
+  assert.deepEqual(insertableKinds(steps, 'code'), ['code', 'review', 'merge', 'doc']);
 });
 
 test('models: from the agent clears the pair; "never switches" carries no fallback model', () => {
@@ -225,7 +238,7 @@ test('an approval reads no field: offered once per part step, the daemon accepts
   assert.equal(transitionRuns({ steps: [code, { ...merge, proof: [] }] }, { ...merge, proof: [] }, 'fail'), false);
 });
 
-test('a step a person approves offers only code and review steps to send changes back to', async () => {
+test('a step a person approves may send changes back to any earlier step', async () => {
   const { APPROVAL_PROOF, setProof } = await import('./pipeline-edit-model');
   const { approvalOtherwise, transitionRuns } = await import('./pipeline-editor-model');
   const schema = await daemonSchema();
@@ -236,8 +249,8 @@ test('a step a person approves offers only code and review steps to send changes
   assert.ok(merge && doc, 'the draft has a merge and a doc');
   const approvedDoc = setProof(doc, doc.proof.length, { id: APPROVAL_PROOF });
   const line = steps.map((s) => (s.id === doc.id ? approvedDoc : s));
-  assert.deepEqual(failTargets(line, doc.id).map((s) => s.kind), ['code', 'review'], 'no merge again');
-  assert.ok(failTargets(steps, doc.id).some((s) => s.kind === 'merge'), 'without an approval every earlier step stays offered');
+  assert.deepEqual(failTargets(line, doc.id).map((s) => s.kind), ['code', 'review', 'merge'], 'a merge again too');
+  accepted(schema, line.map((s) => (s.id === doc.id ? { ...s, on: { fail: merge.id } } : s)));
 
   // A merge sent back to its review: the daemon runs it, and accepts it.
   const approvedMerge = { ...setProof(merge, merge.proof.length, { id: APPROVAL_PROOF }), on: { ...merge.on, fail: steps.find((s) => s.kind === 'review')!.id } };
@@ -329,14 +342,14 @@ function codeReviewDoc(): PipelineStepView[] {
   return insertStep(steps, 'review', 'doc').steps;
 }
 
-test('the kind picker: none on the first step, used kinds and out-of-order kinds refused with why', () => {
+test('the kind picker: none on the first step, any kind elsewhere, a doc only at the end of the line', () => {
   const steps = codeReviewDoc();
-  assert.equal(kindChoices(steps, 'code'), null, 'a pipeline starts with a code step');
+  assert.equal(kindChoices(steps, 'code'), null, 'the root task stands for the first step');
   assert.deepEqual(kindChoices(steps, 'review'), [
-    { kind: 'code', refusal: { reason: 'used', by: 'code' } },
+    { kind: 'code', refusal: null },
     { kind: 'review', refusal: null },
     { kind: 'merge', refusal: null },
-    { kind: 'doc', refusal: { reason: 'used', by: 'doc' } },
+    { kind: 'doc', refusal: { reason: 'order' } },
   ]);
   const choices = kindChoices(steps, 'doc')!;
   assert.deepEqual(choices.find((c) => c.kind === 'merge'), { kind: 'merge', refusal: null });
@@ -452,13 +465,12 @@ test('a kind change keeps every valid way back on the other steps, and lists eac
   assert.deepEqual(merged.removed.filter((r) => r.type === 'transition'), []);
   accepted(schema, merged.steps);
 
-  // A return to the changed step that its new kind cannot take any more is
-  // reported from the step it left: the doc's approval return to a review
-  // that is now a merge (an approval returns to a code or review step only).
-  const lost = changeStepKind(three, 'review', 'merge');
-  assert.equal(lost.steps.find((s) => s.id === 'doc')!.on.fail, undefined);
-  assert.deepEqual(lost.removed.filter((r) => r.type === 'transition'), [{ type: 'transition', step: 'doc', event: 'fail', to: 'review' }]);
-  accepted(schema, lost.steps);
+  // An approval may send the work back to any earlier step: the doc's return
+  // to a review that is now a merge stays.
+  const kept = changeStepKind(three, 'review', 'merge');
+  assert.equal(kept.steps.find((s) => s.id === 'doc')!.on.fail, 'review');
+  assert.deepEqual(kept.removed.filter((r) => r.type === 'transition'), []);
+  accepted(schema, kept.steps);
 });
 
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {

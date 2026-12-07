@@ -2,14 +2,17 @@
  * What an edit does to a pipeline's steps, before the daemon judges it: pure,
  * so the rules the editor keeps on its own are tested without a DOM.
  *
- * The daemon refuses a user pipeline that is not a line (`lineIssues` and
- * `runIssues` in `orchestrator/src/kanban-pipelines.ts`): every part step but
- * the last passes to the next one, the kinds come once each in the order
- * code, review, merge, doc, only a review fails, and only backwards, exactly
- * one part step is terminal and never the doc. The editor keeps those by
- * construction (`normalizeLine` after every structural edit) rather than
- * letting a person build a pipeline the save would refuse; whatever is left
- * (a proof on a field just removed, a model the catalogue no longer serves)
+ * The daemon checks a user pipeline's graph (`graphIssues` in
+ * `orchestrator/src/pipeline-definition.ts`, `runIssues` in
+ * `orchestrator/src/kanban-pipelines.ts`): every part step reached from the
+ * first, the terminal step reachable from every step, a code step before
+ * every review and merge, only a review (or a step a person approves) fails,
+ * a doc leads nowhere on its own and is never terminal. The editor still lays its steps
+ * on a line (`normalizeLine` after every structural edit: each part step
+ * passes forward to the next one) and keeps every arrow that goes back, of
+ * any event: a loop is bounded by the steps' visit budgets. A part may hold
+ * several steps of one kind. Whatever the editor cannot keep by construction
+ * (a step a backward pass left unreached, a proof on a field just removed)
  * comes back from the API as issues, placed on their step and field.
  */
 import {
@@ -51,8 +54,6 @@ export const ENUM_VALUE = /^[a-z][a-z0-9_]{0,39}$/;
 /** A refusal of the API, as `kanban-pipeline-routes.ts` answers it: the path
  *  of the faulty field and, for a step, the step's id when it is a valid one. */
 export type PipelineIssue = { path: (string | number)[]; message: string; step?: string };
-
-const order = (kind: PipelineStepKind): number => STEP_KIND_ORDER.indexOf(kind as ChainStepKind);
 
 /** The steps run once per part, in the order they run. */
 export function partLine(steps: readonly PipelineStepView[]): PipelineStepView[] {
@@ -123,11 +124,14 @@ export function githubStep(kind: GithubStepKind, steps: readonly PipelineStepVie
 }
 
 /**
- * Rewrites the transitions and the terminal flag so the line stays one the
- * daemon accepts: each part step passes to the next one (the last to none),
- * a timeout follows the pass, a fail stays only on a review and only to an
- * earlier part step, and the terminal step is the last part step that is not
- * the doc. Job steps carry no transition.
+ * Rewrites the transitions and the terminal flag after a structural edit: a
+ * part step that passes forward passes to the next one (the last to none),
+ * and a timeout forward follows the pass; an arrow back to an earlier part
+ * step stays, whatever its event (a fail only on a step that can fail: a
+ * review, or a step a person approves); a doc leads nowhere on its own (a
+ * person who approves it may still send it back); the terminal
+ * step is the last part step that is not the doc. Job steps carry no
+ * transition.
  */
 export function normalizeLine(steps: readonly PipelineStepView[]): PipelineStepView[] {
   const line = partLine(steps);
@@ -137,29 +141,32 @@ export function normalizeLine(steps: readonly PipelineStepView[]): PipelineStepV
     if (step.scope !== 'part') return step.on.pass || step.on.fail || step.on.timeout ? { ...step, on: {} } : step;
     const at = position.get(step.id)!;
     const next = line[at + 1]?.id;
+    const back = (to: string | undefined): to is string => to !== undefined && (position.get(to) ?? Infinity) < at;
     const on: PipelineStepView['on'] = {};
-    if (next) on.pass = next;
-    if (next && step.on.timeout) on.timeout = next;
-    const fail = step.on.fail;
-    if (fail && step.kind === 'review' && (position.get(fail) ?? Infinity) < at) on.fail = fail;
+    if (step.kind !== 'doc') {
+      if (back(step.on.pass)) on.pass = step.on.pass;
+      else if (next) on.pass = next;
+      if (back(step.on.timeout)) on.timeout = step.on.timeout;
+      else if (next && step.on.timeout) on.timeout = next;
+    }
+    const fails = step.kind === 'review' || step.proof.some((p) => p.id === APPROVAL_PROOF);
+    if (fails && back(step.on.fail)) on.fail = step.on.fail;
     return { ...step, on, terminal: step.id === terminal?.id };
   });
 }
 
 /**
- * The kinds the "+" after `afterId` may insert: those not on the line yet
- * that fit between the step before and the step after (one step per kind, in
- * the order code, review, merge, doc). Nothing goes before the first step: a
- * pipeline starts with a code step.
+ * The kinds the "+" after `afterId` may insert: any, a kind already on the
+ * line included, except after a doc (it leads nowhere) and a doc anywhere but
+ * at the end of the line (the doc is written once the chain has ended).
+ * Nothing goes before the first step: the root task stands for it.
  */
 export function insertableKinds(steps: readonly PipelineStepView[], afterId: string): ChainStepKind[] {
   const line = partLine(steps).filter((s) => s.createdBy === 'daemon');
   const at = line.findIndex((s) => s.id === afterId);
-  if (at < 0) return [];
-  const present = new Set(line.map((s) => s.kind));
-  const prev = order(line[at]!.kind);
-  const next = line[at + 1] ? order(line[at + 1]!.kind) : Infinity;
-  return STEP_KIND_ORDER.filter((k) => !present.has(k) && order(k) > prev && order(k) < next);
+  if (at < 0 || line[at]!.kind === 'doc') return [];
+  const last = at === line.length - 1;
+  return STEP_KIND_ORDER.filter((k) => k !== 'doc' || last);
 }
 
 /** Inserts a new step of `kind` right after `afterId` on the line. */
@@ -192,16 +199,24 @@ export function updateStep(
   return steps.map((s) => (s.id === id ? patch(s) : s));
 }
 
-/** The earlier part steps a step may fail back to. A step a person approves
- *  sends their requested changes to a code or review step only: a merge or a
- *  doc again would not answer them (the daemon's schema refuses it). */
+/** The earlier part steps a step may fail back to: any of them, the request
+ *  for changes of a person who approves the step included. A review never
+ *  fails back to a merge (the merge waits for a passing review). */
 export function failTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
   const line = partLine(steps);
   const at = line.findIndex((s) => s.id === id);
   if (at < 0) return [];
   const earlier = line.slice(0, at);
-  if (!line[at]!.proof.some((p) => p.id === APPROVAL_PROOF)) return earlier;
-  return earlier.filter((s) => s.kind === 'code' || s.kind === 'review');
+  return line[at]!.kind === 'review' ? earlier.filter((s) => s.kind !== 'merge') : earlier;
+}
+
+/** The earlier part steps a step's `pass` may lead back to, starting a loop
+ *  bounded by the visit budgets: none from a doc, which leads nowhere. */
+export function passBackTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
+  const line = partLine(steps);
+  const at = line.findIndex((s) => s.id === id);
+  if (at < 0 || line[at]!.kind === 'doc') return [];
+  return line.slice(0, at);
 }
 
 // ── Models ─────────────────────────────────────────────────────────────────
@@ -536,30 +551,27 @@ export function pluginKindOf(step: Pick<PipelineStepView, 'kind'>, extensions: P
 
 // ── Kind and runner ────────────────────────────────────────────────────────
 
-/** Why the kind picker offers no kind: taken by another step, or out of the
- *  order code, review, merge, doc a line runs its kinds in. */
-export type KindRefusal = { reason: 'used'; by: string } | { reason: 'order' };
+/** Why the kind picker offers no kind: a doc anywhere but at the end of the
+ *  line (it leads nowhere, and is written once the chain has ended). */
+export type KindRefusal = { reason: 'order' };
 
 export type KindChoice = { kind: ChainStepKind; refusal: KindRefusal | null };
 
 /**
- * The kinds a part step may become, each with why it cannot when it cannot:
- * one step per kind on a line (the daemon's rule today), in the order code,
- * review, merge, doc. Null when the step's kind cannot change at all: the
- * first step (a pipeline starts with a code step), a step run once per job,
- * a GitHub or plugin step.
+ * The kinds a part step may become, each with why it cannot when it cannot.
+ * A part may hold several steps of one kind; only a doc keeps its place, at
+ * the end of the line. Null when the step's kind cannot change at all: the
+ * first step (the root task stands for it), a step run once per job, a
+ * GitHub or plugin step.
  */
 export function kindChoices(steps: readonly PipelineStepView[], id: string): KindChoice[] | null {
   const line = partLine(steps).filter((s) => s.createdBy === 'daemon');
   const at = line.findIndex((s) => s.id === id);
   if (at <= 0) return null;
-  const prev = order(line[at - 1]!.kind);
-  const next = line[at + 1] ? order(line[at + 1]!.kind) : Infinity;
+  const last = at === line.length - 1;
   return STEP_KIND_ORDER.map((kind) => {
-    if (kind === line[at]!.kind) return { kind, refusal: null };
-    const by = line.find((s) => s.kind === kind);
-    if (by) return { kind, refusal: { reason: 'used', by: by.id } };
-    return { kind, refusal: order(kind) > prev && order(kind) < next ? null : { reason: 'order' } };
+    if (kind === line[at]!.kind || kind !== 'doc' || last) return { kind, refusal: null };
+    return { kind, refusal: { reason: 'order' } };
   });
 }
 
