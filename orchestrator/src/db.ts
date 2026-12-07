@@ -6401,11 +6401,29 @@ export const dbApi = {
   /**
    * How many tasks the chain rooted at `rootId` holds for each step of
    * `definition` (the root counts for the entry step): what a step's visit
-   * budget is checked against (`nextStep`).
+   * budget is checked against (`nextStep`). A task the daemon already created
+   * after `after` (its successor, found by `parent_task_id`) is not counted:
+   * the visit `after`'s transition charges is that very task, and a replay of
+   * `after`'s chain must not charge it a second time.
    */
-  chainVisitsOf(rootId: string, definition: PipelineDefinition): (stepId: string) => number {
+  chainVisitsOf(rootId: string, definition: PipelineDefinition, after?: string): (stepId: string) => number {
     const counts = new Map<string, number>();
-    for (const task of dbApi.listVerificationChain(rootId)) {
+    // The chain as the gates read it holds its code, review and merge tasks;
+    // its doc steps (and whatever a doc step leads to) hang off them through
+    // `deps` and carry the step the daemon recorded.
+    const chain = new Map(dbApi.listVerificationChain(rootId).map((t) => [t.id, t]));
+    const frontier = [...chain.keys()];
+    while (frontier.length > 0) {
+      const id = frontier.pop()!;
+      for (const t of listTaskDependentsStmt.all(id) as TaskRow[]) {
+        if (chain.has(t.id) || !t.chain_step_id) continue;
+        if (t.verification_root_id && t.verification_root_id !== rootId) continue;
+        chain.set(t.id, t);
+        frontier.push(t.id);
+      }
+    }
+    for (const task of chain.values()) {
+      if (after !== undefined && task.parent_task_id === after) continue;
       const step = dbApi.chainStepOf(task, definition, rootId);
       if (step) counts.set(step.id, (counts.get(step.id) ?? 0) + 1);
     }

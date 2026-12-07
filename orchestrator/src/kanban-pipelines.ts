@@ -236,8 +236,8 @@ function invalid(issues: KanbanPipelineIssue[]): KanbanPipelineError {
  * draw). The built-in behaviours of each step kind stay in code
  * (`STEP_KIND_BEHAVIOURS`), so a chain only runs when its steps meet them:
  *  - the doc is written once the chain has ended (`doc-task.ts`): the doc
- *    step is never terminal, and leads nowhere on its own (only a person who
- *    approves it may send it back);
+ *    step is never terminal, and leads on its own only to another doc step
+ *    (only a person who approves it may send it back elsewhere);
  *  - a review hands over a verdict its `review_verdict` proof reads, the only
  *    outcome a review can fail on, and a merge proves its `merged_sha`, which
  *    the merge guard refuses a DONE without;
@@ -256,9 +256,11 @@ function runIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
     }
     if (step.kind === 'doc') {
       // A person who approves the doc may still send it back (`fail`, below).
+      // Another doc may follow it (a second doc written once the first one is).
       for (const event of ['pass', 'timeout'] as const) {
-        if (step.on[event] === undefined) continue;
-        issues.push({ path: ['steps', index, 'on', event], message: 'a doc step leads nowhere: the doc is written once the chain has ended' });
+        const target = step.on[event] === undefined ? undefined : def.steps.find((s) => s.id === step.on[event]);
+        if (step.on[event] === undefined || target?.kind === 'doc') continue;
+        issues.push({ path: ['steps', index, 'on', event], message: 'a doc step leads only to another doc step: the doc is written once the chain has ended' });
       }
     }
     const failTarget = step.on.fail === undefined ? undefined : def.steps.find((s) => s.id === step.on.fail);

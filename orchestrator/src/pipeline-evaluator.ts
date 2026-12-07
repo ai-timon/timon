@@ -124,11 +124,13 @@ export function terminalStepOf(def: PipelineDefinition): PipelineStep | undefine
  * A loop is a transition to a step written before the finished one (every
  * cycle of the graph holds one, so every cycle is bounded): it counts
  * one more iteration, bounded by the finished step's `maxIterations` (what
- * bounded the review loop before steps had budgets), and one more visit of
- * the step it leads to, bounded by that step's visit budget
- * (`visitBudgetOf`). `visits` says how many tasks the chain already created
- * for a step; without it only the iteration bound applies. Past either bound
- * the chain waits for a person or the pilot.
+ * bounded the review loop before steps had budgets). Every transition, a
+ * loop or not, is one more visit of the step it leads to, bounded by that
+ * step's visit budget (`visitBudgetOf`). `visits` says how many tasks the
+ * chain already created for a step, not counting one that already follows
+ * the finished step (a replay must not charge the visit twice); without it
+ * only the iteration bound applies. Past either bound the chain waits for a
+ * person or the pilot.
  */
 export function nextStep(
   def: PipelineDefinition,
@@ -162,18 +164,18 @@ export function nextStep(
   // The schema refuses a transition to a missing step, or to itself; a frozen
   // copy that slipped past it ends the chain rather than inventing a step.
   if (!next || to === from) return { kind: 'ended', reason: 'no_transition' };
-  if (to < from) {
-    const iteration = finished.iteration + 1;
-    if (iteration > step.maxIterations) {
-      return { kind: 'waiting', reason: 'max_iterations', step, max: step.maxIterations, bound: step };
-    }
-    const budget = visitBudgetOf(next);
-    if (finished.visits && finished.visits(next.id) + 1 > budget) {
-      return { kind: 'waiting', reason: 'max_iterations', step, max: budget, bound: next };
-    }
-    return { kind: 'spawned', step: next, iteration };
+  const iteration = to < from ? finished.iteration + 1 : finished.iteration;
+  if (to < from && iteration > step.maxIterations) {
+    return { kind: 'waiting', reason: 'max_iterations', step, max: step.maxIterations, bound: step };
   }
-  return { kind: 'spawned', step: next, iteration: finished.iteration };
+  // Every visit counts against the budget of the step it reaches, forward
+  // ones included: a loop may re-enter a step through a forward arrow
+  // (review A → review B → review A runs review B again).
+  const budget = visitBudgetOf(next);
+  if (finished.visits && finished.visits(next.id) + 1 > budget) {
+    return { kind: 'waiting', reason: 'max_iterations', step, max: budget, bound: next };
+  }
+  return { kind: 'spawned', step: next, iteration };
 }
 
 /** Does the chain create a step of `kind` right after this finished step? */

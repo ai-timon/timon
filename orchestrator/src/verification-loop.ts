@@ -123,12 +123,18 @@ function stepOfTask(task: TaskRow, definition: PipelineDefinition, chain: ChainD
   return dbApi.chainStepOf(task, definition, chain.rootId);
 }
 
-/** How many tasks the chain already holds for a step, read once and only
- *  when a loop asks (`nextStep` checks a visit budget on a loop alone). */
-function visitsOf(rootId: string | null, definition: PipelineDefinition): ((stepId: string) => number) | undefined {
-  if (!rootId) return undefined;
+/**
+ * How many tasks the chain already holds for a step, not counting the one
+ * that already follows `finished` (`chainVisitsOf`), read once and only when
+ * the evaluator asks. Undefined for a built-in: its loops are bounded by
+ * `maxIterations` alone, as they always were.
+ */
+function visitsOf(
+  finished: Pick<TaskRow, 'id'>, rootId: string | null, definition: PipelineDefinition,
+): ((stepId: string) => number) | undefined {
+  if (!rootId || definition.builtin) return undefined;
   let counts: ((stepId: string) => number) | undefined;
-  return (stepId) => (counts ??= dbApi.chainVisitsOf(rootId, definition))(stepId);
+  return (stepId) => (counts ??= dbApi.chainVisitsOf(rootId, definition, finished.id))(stepId);
 }
 
 /**
@@ -309,7 +315,7 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   // it (`task-chain.ts` holds the chain until then).
   const next = nextStep(definition, {
     step: stepOfTask(task, definition, chain), outcome: 'pass', iteration: task.iteration,
-    approval: approvalStateOf(task), visits: visitsOf(chain.rootId, definition),
+    approval: approvalStateOf(task), visits: visitsOf(task, chain.rootId, definition),
   });
   // A user pipeline may merge right after its code step. No built-in does, so
   // their path below is unchanged.
@@ -600,7 +606,7 @@ async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Prom
   // is the default pipeline's definition.
   const definition = definitionOf(chain, DEFAULT_PIPELINE);
   const step = stepOfTask(task, definition, chain);
-  const visits = visitsOf(chain.rootId, definition);
+  const visits = visitsOf(task, chain.rootId, definition);
   const parsed = parseReviewVerdict(task.done_comment);
   const outcome = stepOutcome('review', task);
   if (outcome === 'pass') {
@@ -1129,7 +1135,7 @@ export async function reconcileMissingUserSteps(): Promise<void> {
     const approval = approvalStateOf(task);
     if (approval === 'changes_requested') continue;
     const next = nextStep(chain.definition, {
-      step, outcome, iteration: chainRoundOf(task, chain.rootId), approval, visits: visitsOf(chain.rootId, chain.definition),
+      step, outcome, iteration: chainRoundOf(task, chain.rootId), approval, visits: visitsOf(task, chain.rootId, chain.definition),
     });
     if (next.kind !== 'spawned' || next.step.kind === 'doc') continue;
     const root = dbApi.getTask(chain.rootId);
@@ -1168,26 +1174,42 @@ export async function runVerificationChain(task: TaskRow, chain?: ChainDefinitio
   if (task.status !== 'DONE') return;
   if (task.type === 'code') return handleCodeDone(task, chain);
   if (task.type === 'review') return handleReviewDone(task, chain);
-  if (task.type === 'merge') return handleMergeDone(task, chain);
+  if (task.type === 'merge' || task.type === 'doc') return handleStepDone(task, chain);
 }
 
 /**
- * A merge step of a user pipeline whose transition leads on to another step
- * than its doc (a review, a code round, another merge), or loops back past
- * its bound. A built-in's merge only leads to its doc, which `doc-task.ts`
- * creates, so nothing here runs for one.
+ * What the evaluator says comes after a finished task of a user pipeline's
+ * chain: the step it stands for, and the next one. Null for a built-in chain,
+ * a chain with no frozen copy, and a task that stands for none of the part's
+ * steps (a merge or doc created by hand, a job's merge). `doc-task.ts` reads
+ * it to create the doc step a transition leads to, and nothing else.
  */
-async function handleMergeDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
+export function userChainNext(
+  task: TaskRow, resolved?: ChainDefinition,
+): { chain: ChainDefinition; definition: PipelineDefinition; step: PipelineStep; next: ChainNext } | null {
   const chain = chainOf(task, resolved);
-  if (chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) return;
+  if (chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) return null;
   const definition = chain.definition;
   const step = stepOfTask(task, definition, chain);
-  if (!step) return;
+  if (!step) return null;
   const next = nextStep(definition, {
     step, outcome: stepOutcome(step.kind, task), iteration: chainRoundOf(task, chain.rootId),
-    approval: approvalStateOf(task), visits: visitsOf(chain.rootId, definition),
+    approval: approvalStateOf(task), visits: visitsOf(task, chain.rootId, definition),
   });
-  await followStep(task, chain, definition, next);
+  return { chain, definition, step, next };
+}
+
+/**
+ * A merge or doc step of a user pipeline whose transition leads on to a
+ * step other than a doc (a review, a code round, another merge), or loops
+ * past its bound. A doc the transition leads to is `doc-task.ts`'s to create.
+ * A built-in's merge only leads to its doc, and its doc to nothing, so
+ * nothing here runs for one.
+ */
+async function handleStepDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
+  const evaluated = userChainNext(task, resolved);
+  if (!evaluated) return;
+  await followStep(task, evaluated.chain, evaluated.definition, evaluated.next);
 }
 
 /** The repair loop's bound in the default pipeline (`full`), read from its

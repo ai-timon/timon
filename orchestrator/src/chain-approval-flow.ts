@@ -29,6 +29,7 @@ import { nextStep } from './pipeline-evaluator.js';
 import { approvalGateOf, type ApprovalGate } from './chain-approval.js';
 import { chainRoundOf, findIterationChild, spawnMergeStep, spawnRepairIteration, spawnReviewRound } from './verification-loop.js';
 import { recipientForTask } from './wake.js';
+import { createDocStepAfter } from './doc-task.js';
 
 export type ApprovalDecision = 'approved' | 'changes_requested';
 
@@ -110,7 +111,7 @@ function applyChangesRequested(task: TaskRow, gate: ApprovalGate, approval: Chai
   const step: TaskRow = { ...task, iteration: approval.iteration };
   const next = nextStep(gate.definition, {
     step: gate.step, outcome: 'pass', iteration: step.iteration, approval: 'changes_requested',
-    visits: dbApi.chainVisitsOf(gate.rootId, gate.definition),
+    visits: dbApi.chainVisitsOf(gate.rootId, gate.definition, task.id),
   });
   const root = dbApi.getTask(gate.rootId);
   if (!root) {
@@ -137,6 +138,12 @@ function applyChangesRequested(task: TaskRow, gate: ApprovalGate, approval: Chai
     // may lead anywhere): its brief names the step it follows.
     if (dbApi.hasFollowUpTask(task.id)) return false;
     spawnMergeStep(task, next.step);
+    return false;
+  }
+  if (next.kind === 'spawned' && next.step.kind === 'doc') {
+    // Another doc step (a doc a person sent back to a second one): created
+    // once, as any doc a transition leads to.
+    createDocStepAfter(task, dbApi.chainDefinitionOf(task), next.step);
     return false;
   }
   if (next.kind === 'waiting' && next.reason === 'max_iterations') {

@@ -437,11 +437,15 @@ test('a user pipeline must be walkable and keep its kinds\' behaviours; each ref
     /steps\.1\.id: no transition leads to this step from the entry step/);
   assert.deepEqual(missing.issues.map((i) => i.path), [['steps', 0, 'on'], ['steps', 1, 'id'], ['steps', 2, 'id']]);
 
-  // A doc step leads nowhere: the doc is written once the chain has ended.
+  // A doc step leads only to another doc: the doc is written once the chain has ended.
   const docLoop = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', on: { pass: 'code' } }];
   (docLoop[2] as Record<string, unknown>).on = { pass: 'doc' };
   refused(() => createKanbanPipeline({ id: 'doc-loop', name: 'Doc loop', steps: docLoop }, alice, opts), 'invalid',
-    /steps\.3\.on\.pass: a doc step leads nowhere/);
+    /steps\.3\.on\.pass: a doc step leads only to another doc step/);
+  const twoDocs = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', on: { pass: 'notes' } }, { id: 'notes', kind: 'doc', role: 'doc' }];
+  (twoDocs[2] as Record<string, unknown>).on = { pass: 'doc' };
+  createKanbanPipeline({ id: 'two-docs', name: 'Two docs', steps: twoDocs }, alice, opts);
+  deleteKanbanPipeline('two-docs', alice);
   // A person who approves the doc may still send it back.
   const approvedDoc = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', proof: [{ id: 'approved_by_human' }], on: { fail: 'review' } }];
   (approvedDoc[2] as Record<string, unknown>).on = { pass: 'doc' };

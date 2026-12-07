@@ -234,9 +234,31 @@ test('steps: a loop past the visit budget of the step it leads back to waits for
   assert.equal(over.kind === 'waiting' && over.max, 2);
   assert.equal(over.kind === 'waiting' && over.bound?.id, 'code');
   assert.equal(over.kind === 'waiting' && over.step.id, 'security');
-  // A forward transition is never bounded by a budget: only a loop revisits.
-  const forward = nextStep(def, { step: 'code', outcome: 'pass', iteration: 2, visits: visits({ review: 9 }) });
+  // Within its budget, a forward transition spawns as always.
+  const forward = nextStep(def, { step: 'code', outcome: 'pass', iteration: 2, visits: visits({ review: 2 }) });
   assert.ok(spawnsNext(forward, 'review'));
+});
+
+test('steps: a loop that re-enters a step through a forward arrow is bounded by that step\'s budget', () => {
+  // code → review → security → (fail) review: the loop runs `security` again
+  // through review's forward pass. Security may run once.
+  const def = twoReviews((d) => {
+    const security = d.steps.find((s) => s.id === 'security')!;
+    security.maxVisits = 1;
+    security.on = { pass: 'merge', fail: 'review' };
+  });
+  const visits = (counts: Record<string, number>) => (id: string) => counts[id] ?? 0;
+  const first = nextStep(def, { step: 'review', outcome: 'pass', iteration: 1, visits: visits({ code: 1, review: 1 }) });
+  assert.ok(spawnsNext(first, 'review'));
+  assert.equal(first.step.id, 'security');
+  const back = nextStep(def, { step: 'security', outcome: 'fail', iteration: 1, visits: visits({ code: 1, review: 1, security: 1 }) });
+  assert.equal(spawnsNext(back, 'review') && back.step.id, 'review');
+  // Review passes again: a second visit of security, over its budget of one.
+  const again = nextStep(def, { step: 'review', outcome: 'pass', iteration: 2, visits: visits({ code: 1, review: 2, security: 1 }) });
+  assert.equal(again.kind, 'waiting');
+  assert.equal(again.kind === 'waiting' && again.reason, 'max_iterations');
+  assert.equal(again.kind === 'waiting' && again.bound?.id, 'security');
+  assert.equal(again.kind === 'waiting' && again.max, 1);
 });
 
 test('steps: the visit budget defaults to maxIterations and never passes the ceiling', () => {

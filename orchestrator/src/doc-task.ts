@@ -25,7 +25,8 @@ import { dbApi, isTaskType, type TaskRow } from './db.js';
 import { isCodeOnlyPipeline } from './pipeline-modes.js';
 import type { ChainDefinition } from './pipeline-chain.js';
 import type { PipelineStep } from './pipeline-definition.js';
-import { docStepFor, documentsStep } from './pipeline-evaluator.js';
+import { docStepFor, documentsStep, type ChainNext } from './pipeline-evaluator.js';
+import { userChainNext } from './verification-loop.js';
 import { listAgents, loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { agentDir } from './paths.js';
@@ -181,7 +182,15 @@ function postAgentFor(slug: string | null, cwd: string | null, role: TaskRole, t
  * evaluated on a Kanban where the follow-up review/merge already exists.
  */
 export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition): Promise<void> {
-  // The `doc` task never generates a doc (no recursion).
+  // A step of a user pipeline's chain is documented where its evaluated
+  // transition leads to a doc step, and nowhere else (a doc after a doc
+  // included). Every other task keeps the rules below.
+  if (task.status === 'DONE' && task.type !== 'research' && task.type !== 'chore') {
+    const evaluated = userChainNext(task, chain);
+    if (evaluated) return createUserChainDoc(task, evaluated.chain, evaluated.next);
+  }
+
+  // Outside a user pipeline, the `doc` task never generates a doc (no recursion).
   if (task.type === 'doc') return;
 
   // It is the TASK's status that is authoritative, never the mission's: a
@@ -200,14 +209,9 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
 
   // Only landed work is documented. A `review` is a verdict on work that a
   // merge (or a blocked code task) already represents: a doc after it is empty
-  // or a duplicate (#319). The one exception is a user pipeline whose own
-  // definition puts a doc step after its review (a chain with no merge step):
-  // the person who wrote it chose that doc, and the chain has nothing else
-  // to document.
-  if (task.type === 'review') {
-    const reviewChain = chain ?? dbApi.chainDefinitionOf(task);
-    if (reviewChain.definition.builtin || reviewChain.source !== 'frozen' || !chainDocuments(task, reviewChain)) return;
-  }
+  // or a duplicate (#319). A user pipeline whose own definition puts a doc
+  // step after its review chose that doc: its chain created it above.
+  if (task.type === 'review') return;
 
   // A chore opened by an event trigger is, like a routine's, an automated
   // action with nothing new to record (#319).
@@ -251,14 +255,53 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
     return;
   }
 
+  // The built-in's doc step, recorded on the doc it creates.
+  const finished = chainStepOfTask(task, chainDef);
+  insertDocTask(task, chainDef, finished ? docStepFor(chainDef.definition, finished) : undefined);
+}
+
+/**
+ * The doc step a finished step of a user pipeline's chain leads to, as the
+ * evaluator read its transition: created once, after a doc step too (two doc
+ * steps in a row). Nothing when the transition leads elsewhere, when the
+ * chain waits (a person's approval, a loop past its bound) or ends: a step
+ * whose transition does not name a doc step is not documented.
+ */
+function createUserChainDoc(task: TaskRow, chain: ChainDefinition, next: ChainNext): void {
+  if (next.kind !== 'spawned' || next.step.kind !== 'doc') return;
+  createDocStepAfter(task, chain, next.step);
+}
+
+/**
+ * The doc step `docStep` of a user pipeline's chain, created after `task`
+ * because a transition of `task`'s step leads there (its outcome, or a
+ * person's request for changes: `chain-approval-flow.ts`). Once: a replay
+ * finds it.
+ */
+export function createDocStepAfter(task: TaskRow, chain: ChainDefinition, docStep: PipelineStep): void {
+  // A task moved to DONE by hand never ran a mission (#319).
+  if (task.mission_id == null) return;
+  if (hasDownstreamNonDocTask(task.id)) return;
+  const waits = pendingLanding(task);
+  if (waits) {
+    console.log(`[doc-task] skip ${task.id}: integrated into ${waits}, documented when it lands`);
+    return;
+  }
+  if (hasDocTask(task.id)) {
+    console.log(`[doc-task] skip ${task.id}: doc task already exists`);
+    return;
+  }
+  insertDocTask(task, chain, docStep);
+}
+
+/** Creates the doc task that documents `task`, for the doc step `docStep`
+ *  of its chain when it has one. */
+function insertDocTask(task: TaskRow, chainDef: ChainDefinition, docStep: PipelineStep | undefined): void {
   const cfg = loadConfig(task.agent_name);
   const projectSlug = taskProjectSlug(task, cfg);
 
   // The agent a user pipeline's doc step names writes its doc, or the agent
   // of the other post it chose; otherwise the librarian, as always.
-  // The doc step that documents the task's step, in a chain the daemon runs.
-  const finished = chainStepOfTask(task, chainDef);
-  const docStep = finished ? docStepFor(chainDef.definition, finished) : undefined;
   const runner = docStepRunnerOf(docStep, chainDef);
   const librarian = runner && 'agent' in runner ? runner.agent
     : runner ? postAgentFor(projectSlug, cfg.cwd ?? dbApi.getProjectRow((projectSlug ?? '').toLowerCase())?.cwd ?? null, runner.role, task)
