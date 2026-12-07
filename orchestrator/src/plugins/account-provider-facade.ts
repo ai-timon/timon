@@ -27,7 +27,7 @@ import type {
   PluginAccountChange, PluginAccountProvider, PluginAuditEntry, PluginDirectoryEntry, PluginDirectoryViewer,
   PluginLegacyAccountTable, PluginProviderAccount,
   PluginProviderAccountPatch, PluginProvisionedAccount, PluginProvisionInput, PluginSessionRequest, PluginSessionResponse,
-} from './contract/accounts.js';
+} from './sdk-contract/accounts.js';
 import { LEGACY_ACCOUNT_TABLES } from '../db.js';
 
 /** Same floor as the core's own forms. */
@@ -229,6 +229,11 @@ export function createAccountProviderFacade(opts: {
       // A plugin opening a session as the superadmin would hold the install.
       if (user.is_superadmin) throw new AccountProviderError('refused', 'a session is never opened for a superadmin');
       if (user.status !== 'active') throw new AccountProviderError('refused', 'the account is not active');
+      // Nobody proved they read this address (an invitation link travels by
+      // hand): like the first account at setup, the code comes before the
+      // rest of the app, and the session reaches only the code routes until
+      // then (`users/email-code-gate.ts`). A confirmed address opens in full.
+      dbApi.requireUserEmailCode(user.id);
       setSession(res as unknown as Response, user.id, req.header('user-agent') ?? undefined);
       dbApi.insertAuditLog({ userId: user.id, actor: `plugin:${pluginId}`, action: 'session.open', target: `user:${user.id}`, ip: null });
     },

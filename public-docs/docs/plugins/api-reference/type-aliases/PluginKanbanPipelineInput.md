@@ -5,6 +5,8 @@
 
 > **PluginKanbanPipelineInput** = `object`
 
+What `create` takes: the id is derived from the name when absent.
+
 ## Properties
 
 ### id?

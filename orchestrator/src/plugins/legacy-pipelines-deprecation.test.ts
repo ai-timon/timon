@@ -12,11 +12,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import type { Assert, Equals } from '../type-equality.js';
-import type { PluginLegacyPipelinePermission, PluginPermission } from './contract/permissions.js';
+import type { PluginLegacyPipelinePermission, PluginPermission } from './sdk-contract/permissions.js';
 import type {
   PluginAutomationEventKind, PluginAutomationEventMap, PluginLegacyPipelineEventKind,
   PluginPipelineEvent, PluginPipelineRunStartedEvent,
-} from './contract/automation.js';
+} from './sdk-contract/automation.js';
 
 // Same strings and handler types as before the aliases.
 type _LegacyPermissions = Assert<Equals<PluginLegacyPipelinePermission, 'pipelines:read' | 'pipelines:write' | 'pipelines:run'>>;
@@ -26,7 +26,7 @@ type _MapKeys = Assert<Equals<keyof PluginAutomationEventMap, PluginAutomationEv
 type _Created = Assert<Equals<PluginAutomationEventMap['pipeline_created'], PluginPipelineEvent>>;
 type _RunStarted = Assert<Equals<PluginAutomationEventMap['pipeline_run_started'], PluginPipelineRunStartedEvent>>;
 
-const CONTRACT = join(import.meta.dirname, 'contract');
+const CONTRACT = join(import.meta.dirname, '..', '..', '..', 'packages', 'sdk', 'src', 'contract');
 const parse = (name: string): ts.SourceFile =>
   ts.createSourceFile(name, readFileSync(join(CONTRACT, name), 'utf8'), ts.ScriptTarget.Latest, true);
 

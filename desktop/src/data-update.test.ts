@@ -233,7 +233,7 @@ for (const platform of ['win32', 'darwin', 'linux']) {
       verifyInstalledRelease: async () => { calls.push('verify'); }, readFileSync: () => '', join,
       nativeImage: { createFromPath: () => ({ isEmpty: () => true }) }, APP_ICON_PATH: 'icon', applyDockIcon: () => false, readDockIcon: () => 'classic',
       windowScheme: () => 'dark', nativeTheme: { shouldUseDarkColors: true },
-      desktopHome: 'home', packagedFirstRun: () => false, loadDesktopConfig: () => ({ home: 'home', daemon: { listen: {} } }), updateOffer: () => ({ from: '0.1.0', to: '0.2.0' }),
+      desktopHome: 'home', packagedFirstRun: () => false, takeInstalledUpdate: () => false, loadDesktopConfig: () => ({ home: 'home', daemon: { listen: {} } }), updateOffer: () => ({ from: '0.1.0', to: '0.2.0' }),
       probeHealth: async () => ({ ok: false, status: null }), hasDesktopService: () => false, unmanagedDaemon: () => null,
       updateWindow: null, updateApproved: false,
       UpdateWindow: class { choice = Promise.resolve(false); },
@@ -369,7 +369,7 @@ test('§10: a consent for this exact update shows a progress only, without the m
       verifyInstalledRelease: async () => {}, readFileSync: () => '', join,
       nativeImage: { createFromPath: () => ({ isEmpty: () => true }) }, APP_ICON_PATH: 'icon', applyDockIcon: () => false, readDockIcon: () => 'classic',
       windowScheme: () => 'dark', nativeTheme: { shouldUseDarkColors: true },
-      desktopHome: 'home', packagedFirstRun: () => false, loadDesktopConfig: () => ({ home: 'home', daemon: { listen: {} } }), updateOffer: () => offer,
+      desktopHome: 'home', packagedFirstRun: () => false, takeInstalledUpdate: () => false, loadDesktopConfig: () => ({ home: 'home', daemon: { listen: {} } }), updateOffer: () => offer,
       probeHealth: async () => ({ ok: false, status: null }), hasDesktopService: () => false, unmanagedDaemon: () => null,
       updateWindow: null, updateApproved: false,
       UpdateWindow: class {
@@ -535,7 +535,7 @@ test('main: a refused AppImage update offers the way back when the previous file
       verifyInstalledRelease: async () => {}, readFileSync: () => '', join,
       nativeImage: { createFromPath: () => ({ isEmpty: () => true }) }, APP_ICON_PATH: 'icon', applyDockIcon: () => false, readDockIcon: () => 'classic',
       windowScheme: () => 'dark', nativeTheme: { shouldUseDarkColors: true },
-      desktopHome: 'home', packagedFirstRun: () => false, loadDesktopConfig: () => ({ home: 'home', daemon: { listen: {} }, app: { listen: {} } }), updateOffer: () => offer,
+      desktopHome: 'home', packagedFirstRun: () => false, takeInstalledUpdate: () => false, loadDesktopConfig: () => ({ home: 'home', daemon: { listen: {} }, app: { listen: {} } }), updateOffer: () => offer,
       probeHealth: async () => ({ ok: false, status: null }), hasDesktopService: () => false, unmanagedDaemon: () => null,
       updateWindow: null, updateApproved: false,
       UpdateWindow: class {
@@ -645,13 +645,15 @@ for (const platform of ['win32', 'darwin', 'linux']) {
       const logs: string[] = [];
       const cfg = { home: 'home', daemon: { listen: {} }, app: { listen: {} } };
       const context = {
-        app: { isPackaged: true, getAppPath: () => 'app', getVersion: () => '0.2.0', setLoginItemSettings: () => {} },
+        app: { isPackaged: true, getAppPath: () => 'app', getVersion: () => '0.2.0' },
+        // #310: asked once per data directory, not at every start.
+        registerLoginItemOnce: () => { calls.push('login-item'); return 'decided-before'; },
         uiLocale: () => 'en', initShellLocale: async () => {},
         process: { platform, resourcesPath: 'resources', execPath: 'electron', env: {} },
         verifyInstalledRelease: async () => {}, readFileSync: () => '', join,
         nativeImage: { createFromPath: () => ({ isEmpty: () => true }) }, APP_ICON_PATH: 'icon', applyDockIcon: () => false, readDockIcon: () => 'classic',
         windowScheme: () => 'dark', nativeTheme: { shouldUseDarkColors: true },
-      desktopHome: 'home', packagedFirstRun: () => false, loadDesktopConfig: () => cfg,
+      desktopHome: 'home', packagedFirstRun: () => false, takeInstalledUpdate: () => false, loadDesktopConfig: () => cfg,
         updateOffer: () => mode === 'none' ? null : { from: '0.1.0', to: '0.2.0' },
         unmanagedDaemon: () => mode === 'unmanaged' ? 'it was not started by the Timon app' : null,
         updateWindow: null, updateApproved: false, nativeBrowser: null, browserMedia: null, stopBrowserProvider: null,
@@ -690,6 +692,7 @@ for (const platform of ['win32', 'darwin', 'linux']) {
       };
       await runInNewContext(`${compiled}\nmain()`, context);
       assert.equal(calls[0], pending ? 'approve' : 'browser');
+      assert.deepEqual(calls.filter(call => call === 'login-item'), ['login-item'], 'the login entry goes through its once-only helper');
       assert.equal(context.updateApproved, pending);
       if (mode === 'unmanaged') assert.ok(logs.some(line => /update offer: none, .*not started by the Timon app/.test(line)), logs.join('\n'));
       if (mode === 'unmanaged') assert.ok(calls.includes('window'));

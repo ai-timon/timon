@@ -4,3 +4,5 @@
 # Type Alias: PluginPipelineConfigValue
 
 > **PluginPipelineConfigValue** = `string` \| `number` \| `boolean` \| `string`[]
+
+A config value of a plugin step, or a setting of a plugin proof.

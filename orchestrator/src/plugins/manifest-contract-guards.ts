@@ -1,5 +1,6 @@
 /**
- * The manifest types the SDK publishes (`plugins/contract/manifest.ts`) are
+ * The manifest types the SDK publishes (`packages/sdk/src/contract/manifest.ts`,
+ * read through `sdk-contract/manifest.d.ts`) are
  * written by hand; the ones the daemon validates with are derived from its zod
  * schema (`plugins/manifest.ts`). These guards prove at compilation that both
  * are identical (TODO #512, volet 4): a field added to the schema, a kind or a
@@ -8,7 +9,7 @@
  */
 import type { Assert, Equals } from '../type-equality.js';
 import type {
-  PLUGIN_API_VERSION, PluginDictationDecl, PluginDictationEngineDecl, PluginHttpDecl, PluginHttpHostDecl, PluginKind,
+  PLUGIN_API_VERSION, PLUGIN_GOOGLE_SCOPES, PluginDictationDecl, PluginGoogleDecl, PluginDictationEngineDecl, PluginHttpDecl, PluginHttpHostDecl, PluginKind,
   PluginManifest, PluginMascotDecl, PluginProviderDecl, PluginSecretDecl, PluginSetting, PluginWebhookDecl,
 } from './manifest.js';
 import type {
@@ -24,7 +25,10 @@ import type {
   PluginSecretDecl as ContractPluginSecretDecl,
   PluginSetting as ContractPluginSetting,
   PluginWebhookDecl as ContractPluginWebhookDecl,
-} from './contract/manifest.js';
+} from './sdk-contract/manifest.js';
+import type {
+  PluginGoogleDecl as ContractPluginGoogleDecl, PluginGoogleScope as ContractPluginGoogleScope,
+} from './sdk-contract/google.js';
 
 type _ApiVersionMatchesContract = Assert<Equals<typeof PLUGIN_API_VERSION, typeof CONTRACT_PLUGIN_API_VERSION>>;
 type _PluginKindMatchesContract = Assert<Equals<PluginKind, ContractPluginKind>>;
@@ -36,6 +40,8 @@ type _PluginDictationDeclMatchesContract = Assert<Equals<PluginDictationDecl, Co
 type _PluginSecretDeclMatchesContract = Assert<Equals<PluginSecretDecl, ContractPluginSecretDecl>>;
 type _PluginHttpHostDeclMatchesContract = Assert<Equals<PluginHttpHostDecl, ContractPluginHttpHostDecl>>;
 type _PluginMascotDeclMatchesContract = Assert<Equals<PluginMascotDecl, ContractPluginMascotDecl>>;
+type _PluginGoogleDeclMatchesContract = Assert<Equals<PluginGoogleDecl, ContractPluginGoogleDecl>>;
+type _PluginGoogleScopesMatchContract = Assert<Equals<(typeof PLUGIN_GOOGLE_SCOPES)[number], ContractPluginGoogleScope>>;
 type _PluginHttpDeclMatchesContract = Assert<Equals<PluginHttpDecl, ContractPluginHttpDecl>>;
 /** The daemon's `Omit<…> & { kind }` as one object: the contract spells the manifest out flat (TODO #578). */
 type Flatten<T> = { [K in keyof T]: T[K] };

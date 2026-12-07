@@ -20,7 +20,8 @@ import { settingBool, settingStr } from '../settings.js';
 import { nodeRuntime, type NodeRuntime } from '../host/node-runtime.js';
 import { ASK_MCP_FORMS_ONLY_ENV, ASK_MCP_SERVER, CLAUDE_PERMISSION_PROMPT_TOOL, claudeAskToolNames } from '../ask-mcp.js';
 import { CHROME_DEVTOOLS_MCP_KEY, chromeDevtoolsMcpEntry } from '../browser-mcp.js';
-import { getMcp, grepaiMcpEntry, resolveLaunchServers, listMcp, isDiscoveredMcp, isBridgedStdioMcp } from '../mcp.js';
+import { getMcp, grepaiMcpEntry, resolveLaunchServers, listMcp, isDiscoveredMcp, isBridgedStdioMcp, isGoogleMcpServer } from '../mcp.js';
+import { loadConfig } from '../agent-config.js';
 import { isInjectedMcpServer } from '../injected-mcp.js';
 import { mcpRelayLaunchTarget } from '../mcp-relay.js';
 import { startStdioBridge } from '../mcp-stdio-bridges.js';
@@ -33,20 +34,46 @@ import type { ProviderMcpOptions, ProviderMcpPlan, ProviderMcpServer } from './p
 import type { BuildSpawnOpts } from './types.js';
 import { resolve } from 'node:path';
 import { mcpScriptPaths } from './mcp-paths.js';
+import { anyProfilePaired } from '../chrome-extension/autonomous.js';
+import { CHROME_AGENT_MCP_KEY } from '../injected-mcp.js';
 /** Key of the computer-use server in the MCP config (`mcp__timon-computer__*`). */
 export const COMPUTER_MCP_SERVER = 'timon-computer';
 const COMPUTER_MCP_PATH = process.env.TIMON_COMPUTER_MCP_PATH ?? resolve(import.meta.dirname, '..', '..', 'bin', 'computer-mcp.mjs');
+const CHROME_MCP_PATH = process.env.TIMON_CHROME_MCP_PATH ?? resolve(import.meta.dirname, '..', '..', 'bin', 'chrome-mcp.mjs');
 const { timon: TIMON_MCP_PATH, forms: PERMISSION_MCP_PATH } = mcpScriptPaths(resolve(import.meta.dirname, '..', '..'), { timon: process.env.TIMON_MCP_PATH, forms: process.env.TIMON_PERMISSION_MCP_PATH });
 
-/** The agent's own servers, minus the ones Timon injects itself: an entry of the agent's named like the project's index or browser would shadow the one bound to this project. */
-function userServerIds(spawn: BuildSpawnOpts): string[] {
+/** The name a server of the agent's has in the CLI's configuration. */
+function serverKey(id: string): string {
+  const server = getMcp(id);
+  return (server?.name && /^[A-Za-z0-9_-]+$/.test(server.name) ? server.name : id).replace(/[^A-Za-z0-9_-]+/g, '_');
+}
+
+/**
+ * The servers a person granted the agent itself, as its file lists them now:
+ * a Google account's server reaches a mission only from there, never from a
+ * task's, a role's or a spawn's extra servers.
+ */
+function ownServers(agentName: string): ReadonlySet<string> {
+  try {
+    return new Set(loadConfig(agentName).mcp_servers ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** The agent's own servers, minus the ones Timon injects itself: an entry of the agent's named like the project's index, browser or Chrome would shadow the one Timon binds. */
+function userServerIds(spawn: BuildSpawnOpts, chromeInjected: boolean): string[] {
   const { cfg } = spawn;
+  let own: ReadonlySet<string> | null = null;
   return (cfg.mcp_servers ?? []).filter((id) => {
     if (id === 'grepai') return false;
-    if (cfg.browser_profile_id === undefined) return true;
-    const server = getMcp(id);
-    const key = (server?.name && /^[A-Za-z0-9_-]+$/.test(server.name) ? server.name : id).replace(/[^A-Za-z0-9_-]+/g, '_');
-    return key !== CHROME_DEVTOOLS_MCP_KEY;
+    if (isGoogleMcpServer(id)) {
+      own ??= ownServers(spawn.agentName);
+      if (!own.has(id)) return false;
+    }
+    // The separate "Timon in Chrome" extension served a `chrome` server of its own: the one Timon injects replaces it.
+    if (chromeInjected && serverKey(id) === CHROME_AGENT_MCP_KEY) return false;
+    return cfg.browser_profile_id === undefined || serverKey(id) !== CHROME_DEVTOOLS_MCP_KEY;
   });
 }
 
@@ -105,6 +132,13 @@ export async function providerMcpPlan(input: {
   // browser recording, TODO #471) is not handed it.
   const grepai = spawn.readOnlyTools ? null : grepaiMcpEntry(cfg.cwd);
   if (grepai) servers.push({ role: 'grepai', type: 'stdio', name: 'grepai', command: grepai.command, args: grepai.args, env: {} });
+  // The agent's own Chrome window (`bin/chrome-mcp.mjs`): in every mission, wherever it started, once a Chrome profile is
+  // paired with this daemon. Switched on or off in Chrome itself; a mission that must read no file gets no browser either.
+  const chromeInjected = spawn.timonMcp !== false && !spawn.readOnlyTools && anyProfilePaired();
+  if (chromeInjected) {
+    const node = input.node ?? nodeRuntime(config());
+    servers.push({ role: 'chrome', type: 'stdio', name: CHROME_AGENT_MCP_KEY, command: node.command, args: [CHROME_MCP_PATH], env: { ...identityEnv, ...node.env } });
+  }
   const browser = chromeDevtoolsMcpEntry(cfg);
   if (browser) {
     servers.push({
@@ -122,7 +156,7 @@ export async function providerMcpPlan(input: {
       env: { ...identityEnv, ...node.env },
     });
   }
-  const ids = seal ? userServerIds(spawn) : [];
+  const ids = seal ? userServerIds(spawn, chromeInjected) : [];
   if (seal && ids.length) {
     // An OAuth server becomes the daemon's relay, bound to this agent and this mission:
     // the CLI's configuration holds a relay token, never the bearer.
@@ -167,6 +201,23 @@ export async function providerMcpPlan(input: {
       const name = full?.transport.type === 'external' ? full.transport.claude_key : summary.name || summary.id;
       return isInjectedMcpServer(name) ? [] : [name];
     }) : []),
+    allAccountConnectorsExcluded: seal ? allAccountConnectorsExcluded(cfg.excluded_mcp_servers ?? []) : false,
     commandPolicy: COMMAND_POLICY,
   });
+}
+
+/**
+ * Whether the agent excludes every claude.ai connector Timon has discovered (and there is at least
+ * one). Only then can a provider switch the whole family off: that is all-or-nothing in Claude Code,
+ * so a partial exclusion keeps the connectors loaded. A connector Timon has not discovered yet is
+ * unknown here; the all-or-nothing switch would also hide it.
+ */
+function allAccountConnectorsExcluded(excluded: readonly string[]): boolean {
+  const connectors = listMcp().filter((summary) => {
+    if (summary.source !== 'claude_ai') return false;
+    const full = getMcp(summary.id);
+    const name = full?.transport.type === 'external' ? full.transport.claude_key : summary.name || summary.id;
+    return !isInjectedMcpServer(name);
+  });
+  return connectors.length > 0 && connectors.every((summary) => excluded.includes(summary.id));
 }

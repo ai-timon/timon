@@ -1,11 +1,12 @@
 'use client';
 
+import { useAgentLabels } from '@/lib/agent-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChatLink } from '@/components/chat/chat-link';
-import { FolderInput, Search, X } from 'lucide-react';
+import { ArchiveRestore, FolderInput, Search, X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -37,6 +38,8 @@ import { dateTimeFormat, numberFormat } from '@/lib/intl';
 import { chatHref } from '@/lib/chat-island-params';
 import { forgetChatMission } from '@/lib/chat-mission-cache';
 import { nestMissionRows } from '@/lib/missions-page-groups';
+import { setMissionArchived } from '@/lib/mission-archive';
+import { MissionArchivedBadge, MissionPinnedMark } from '@/components/chat/mission-marks';
 
 type RawMission = {
   id: string;
@@ -60,6 +63,10 @@ type RawMission = {
   open_deliveries?: number;
   project_writes?: unknown;
   parent_mission_id?: string | null;
+  /** The signed-in person archived it: only an ancestor (`?ancestors=1`) carries `true`. */
+  archived?: boolean;
+  /** When the signed-in person pinned it, absent from an older daemon. */
+  pinned_at?: number | null;
 };
 
 type Row = {
@@ -81,6 +88,9 @@ type Row = {
   wroteInto: ProjectWriteSummary[];
   /** The mission that launched or continues this one: the table nests it there. */
   parentId: string | null;
+  /** Archived by the signed-in person: a group head the ancestors brought, drawn as in the widget. */
+  archived: boolean;
+  pinned: boolean;
 };
 
 type Agent = { name: string; color?: string; project?: string | null };
@@ -189,6 +199,8 @@ function shape(m: RawMission): Row {
     item: toMissionItem(m),
     wroteInto: projectWritesOf(m.project_writes),
     parentId: m.parent_mission_id ?? null,
+    archived: m.archived === true,
+    pinned: m.pinned_at != null,
   };
 }
 
@@ -216,6 +228,7 @@ function WroteInto({ writes }: { writes: readonly ProjectWriteSummary[] }) {
 type SortKey = 'started' | 'duration' | 'cost';
 
 export function MissionsClient() {
+  const labelOf = useAgentLabels();
   const locale = getLocale();
   const formats = useMemo(() => ({
     number: numberFormat(undefined, locale),
@@ -333,9 +346,10 @@ export function MissionsClient() {
 
   useEffect(() => {
     if (!selected) return;
-    const fresh = missions.find((m) => m.fullId === selected.fullId);
-    if (fresh) setSelected(fresh);
-  }, [missions, selected]);
+    // A group head opened from the table is an ancestor, not a page row.
+    const fresh = missions.find((m) => m.fullId === selected.fullId) ?? ancestors.find((m) => m.fullId === selected.fullId);
+    if (fresh && fresh !== selected) setSelected(fresh);
+  }, [missions, ancestors, selected]);
 
   useEffect(() => {
     if (!selected) return;
@@ -446,6 +460,22 @@ export function MissionsClient() {
     setSort((cur) => (cur.key === k ? { key: k, dir: (cur.dir * -1) as 1 | -1 } : { key: k, dir: -1 }));
   }
 
+  // The widget's restore of an archived group head: the mission returns to
+  // the person's lists and its head is drawn as any other.
+  async function restoreSelected() {
+    if (!selected) return;
+    const id = selected.fullId;
+    if (!(await setMissionArchived(id, false))) {
+      toast.error(t('missionRail.restoreFailed'));
+      return;
+    }
+    const restore = (r: Row) => (r.fullId === id ? { ...r, archived: false } : r);
+    setAncestors((prev) => prev.map(restore));
+    setSelected((cur) => (cur ? restore(cur) : cur));
+    toast.success(t('missionRail.restored'));
+    void fetchAll();
+  }
+
   async function killSelected() {
     if (!selected) return;
     const r = await fetch(`/api/ui/missions/${selected.fullId}`, { method: 'DELETE' });
@@ -534,7 +564,7 @@ export function MissionsClient() {
               <SelectItem value="all">{t('missionsPage.filters.all')}</SelectItem>
               {agents.map((a) => (
                 <SelectItem key={a.name} value={a.name}>
-                  {a.name}
+                  {labelOf(a.name)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -612,16 +642,18 @@ export function MissionsClient() {
             </tr>
           </thead>
           <tbody>
-            {nested.map(({ row: m, child, context }, i) => (
+            {nested.map(({ row: m, child, context, archived }, i) => (
               <tr
                 key={m.fullId}
                 onClick={() => select(m)}
                 data-nested={child ? 'child' : undefined}
                 data-context={context ? 'true' : undefined}
+                data-archived={archived ? 'true' : undefined}
                 className={cn(
                   'cursor-pointer transition-colors',
-                  // A head shown only to place its children, as in the widget.
-                  context && 'opacity-60',
+                  // A head shown only to place its children, or one the
+                  // person archived, as in the widget.
+                  (context || archived) && 'opacity-60',
                   // The stripe that guides the eye across a wide row; at 1.5%
                   // it vanished on the dark card, so dark takes twice that.
                   i % 2 === 1 && 'bg-foreground/[0.015] dark:bg-foreground/[0.03]',
@@ -632,8 +664,12 @@ export function MissionsClient() {
               >
                 <Td className="text-[11.5px] text-muted-foreground">{m.id}</Td>
                 <Td className={cn('max-w-[380px] truncate font-medium text-foreground', child && 'pl-8')}>
-                  {m.origin && <MissionOriginIcon origin={m.origin} className="mr-1.5 align-[-1px]" />}
-                  {m.title}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {m.pinned && <MissionPinnedMark className="text-muted-foreground" />}
+                    {m.origin && <MissionOriginIcon origin={m.origin} className="shrink-0" />}
+                    <span className="min-w-0 truncate">{m.title}</span>
+                    {archived && <MissionArchivedBadge />}
+                  </span>
                 </Td>
                 <Td>
                   <span className="inline-flex items-center gap-1.5 text-[11.5px]">
@@ -641,7 +677,7 @@ export function MissionsClient() {
                       className="size-2 rounded-sm"
                       style={{ background: paletteFor(m.agent) }}
                     />
-                    {m.agent}
+                    {labelOf(m.agent)}
                     <ProjectBadge
                       project={agentProject.get(m.agent) ?? null}
                       size="xs"
@@ -695,6 +731,8 @@ export function MissionsClient() {
                   <SheetTitle className="text-[15px]">{selected.title}</SheetTitle>
                 </div>
                 <SheetDescription className="flex flex-wrap items-center gap-2.5 tabular-nums text-[11.5px]">
+                  {selected.pinned && <MissionPinnedMark />}
+                  {selected.archived && <MissionArchivedBadge />}
                   {selected.origin && <MissionOriginIcon origin={selected.origin} />}
                   <span>{selected.id}</span>
                   <span className="text-muted-foreground/40">·</span>
@@ -724,6 +762,16 @@ export function MissionsClient() {
                         {t('missionsPage.detail.openChat')}
                       </ChatLink>
                     </Button>
+                    {selected.archived && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { void restoreSelected(); }}
+                        className="h-7 gap-1 px-2 text-[11px]"
+                      >
+                        <ArchiveRestore className="size-3" aria-hidden /> {t('missionRail.restore')}
+                      </Button>
+                    )}
                     {selected.running && (
                       <Button
                         size="sm"
@@ -773,7 +821,7 @@ export function MissionsClient() {
                           key={c.id}
                           href={`/missions?selected=${c.id}`}
                           className="tabular-nums text-primary hover:underline"
-                          title={`${c.agent_name} · ${missionStatusLabel(c.status)}`}
+                          title={`${labelOf(c.agent_name)} · ${missionStatusLabel(c.status)}`}
                         >
                           {c.id.slice(0, 6)}
                         </Link>

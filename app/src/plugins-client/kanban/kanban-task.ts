@@ -1,4 +1,4 @@
-import type { PendingPermission } from '@/lib/kanban-card';
+import type { DispatchWait, PendingPermission } from '@/lib/kanban-card';
 import type { TaskRunBy } from '@/lib/task-runner';
 import type { TaskApproval } from '@/lib/task-approval';
 
@@ -63,6 +63,8 @@ export type Task = {
   run_by?: TaskRunBy | null;
   /** Running task whose mission waits on a card in the chat (TODO #1094). */
   pending_permission?: PendingPermission | null;
+  /** Ready PENDING task the dispatcher holds (machine load, a cap, the disk). */
+  dispatch_wait?: DispatchWait | null;
   /** DONE code task whose chain never landed: its dependents wait (TIM-0109). */
   awaiting_merge?: boolean;
   /** DONE step whose chain waits for a person's approval (`approved_by_human`). */

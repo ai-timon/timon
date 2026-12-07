@@ -1,5 +1,5 @@
 /**
- * `ctx.kanban.pipelines` and `ctx.approvals` (API 21): the Kanban pipelines a
+ * `ctx.kanban.pipelines` and `ctx.approvals` (API 25): the Kanban pipelines a
  * plugin owns, and the approvals waiting on the caller's chains.
  *
  * - **Pipelines.** A plugin reads the built-ins and the pipelines it owns
@@ -35,7 +35,7 @@ import type { Assert, Equals } from '../type-equality.js';
 import type {
   PluginApproval, PluginKanbanPipeline, PluginKanbanPipelineErrorCode, PluginKanbanPipelineInput,
   PluginKanbanPipelineIssue, PluginKanbanPipelinePatch, PluginPipelineFieldType,
-} from './contract/kanban-pipelines.js';
+} from './sdk-contract/kanban-pipelines.js';
 export type {
   PluginApproval, PluginApprovalEvent, PluginApprovalEventKind, PluginApprovals, PluginKanbanPipeline,
   PluginKanbanPipelineErrorCode, PluginKanbanPipelineEvent, PluginKanbanPipelineEventKind, PluginKanbanPipelineEventMap,
@@ -43,7 +43,7 @@ export type {
   PluginPipelineConfigValue, PluginPipelineFieldType, PluginPipelineOutputField, PluginPipelineProof,
   PluginPipelineStepDefinition, PluginProofDefinition, PluginStepField, PluginStepJob, PluginStepKindDefinition,
   PluginStepResult, PluginStepRunContext,
-} from './contract/kanban-pipelines.js';
+} from './sdk-contract/kanban-pipelines.js';
 
 /** The contract spells the field vocabulary out; compilation fails if they part. */
 type _FieldTypesMatchContract = Assert<Equals<(typeof FIELD_TYPES)[number], PluginPipelineFieldType>>;

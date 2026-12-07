@@ -5,6 +5,8 @@
 
 > **PluginStepResult** = `object`
 
+How a step ended. `output` must meet the kind's `outputFields`.
+
 ## Properties
 
 ### outcome

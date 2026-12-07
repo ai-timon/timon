@@ -21,11 +21,13 @@ import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { NOTICE_CARD_SLOT, NOTICES_SLOT, type SlotEntry } from '@/lib/plugin-host/slots';
 import {
-  NOTICES_VISIBLE_MAX, clearNoticesFrom, loadDismissedNotices, noticesPreviewActive, startNoticesPreview, useVisibleNotices,
+  NOTICES_VISIBLE_MAX, clearNoticesFrom, dismissedNoticesLoaded, loadDismissedNotices, loadNoticesFirstOpened, noticesPreviewActive,
+  startNoticesPreview, useVisibleNotices,
 } from '@/lib/notices';
 import { t } from '@/lib/i18n';
 import { NoticeProvider, NoticeSourceProvider, noticeValue, useNotice } from './notice-context';
 import { noticeVisual } from './notice-visual';
+import { updatePreviewRequested } from '@/components/updates/update-preview';
 import { noticesPreviewRequested, previewNotices } from './notice-preview';
 
 /**
@@ -129,9 +131,17 @@ export function NoticesHost(): ReactElement {
 
   useEffect(() => {
     if (noticesPreviewRequested(window.location.search)) startNoticesPreview(previewNotices());
-    void loadDismissedNotices();
+    // The start of the cards that wait `afterDays`: asked once a session is
+    // known (the closed list was read), so the sign-in page asks nothing more.
+    const load = async () => {
+      await loadDismissedNotices();
+      // A preview page writes nothing, and none of the preview's cards waits.
+      const preview = noticesPreviewActive() || updatePreviewRequested(window.location.search);
+      if (dismissedNoticesLoaded() && !preview) await loadNoticesFirstOpened();
+    };
+    void load();
     // A card closed on another client goes away when this window comes back.
-    const onVisible = () => { if (document.visibilityState === 'visible') void loadDismissedNotices(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
@@ -144,9 +154,12 @@ export function NoticesHost(): ReactElement {
         </div>
       )}
       {notices.length > 0 && (
+        // `--timon-notices-bottom`: a page that paints a bar of its own in this
+        // corner (the view selector of `/agents`) sets it, so the cards stack
+        // above the bar instead of covering it.
         <section
           aria-label={t('notices.region')}
-          className="pointer-events-none fixed bottom-3 left-[calc(var(--timon-nav-w)+0.75rem)] z-40 flex w-[380px] max-w-[calc(100vw-var(--timon-nav-w)-1.5rem)] flex-col gap-2.5"
+          className="pointer-events-none fixed bottom-[var(--timon-notices-bottom,0.75rem)] left-[calc(var(--timon-nav-w)+0.75rem)] z-40 flex w-[380px] max-w-[calc(100vw-var(--timon-nav-w)-1.5rem)] flex-col gap-2.5"
           data-notices=""
         >
           {notices.map((notice) => (

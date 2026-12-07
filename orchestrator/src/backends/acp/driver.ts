@@ -283,6 +283,20 @@ export function thoughtLevels(result: AcpRecord): { id: string; levels: string[]
   return null;
 }
 
+/** The files a tool call names outside its input: its `locations`, and the
+ *  path of each diff it carries. What Timon remembers of an edit is read here. */
+function callPaths(call: AcpRecord): string[] {
+  const paths: string[] = [];
+  for (const list of [call.locations, call.content]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list.slice(0, 64)) {
+      const path = asRecord(item)?.path;
+      if (typeof path === 'string' && path.trim()) paths.push(path);
+    }
+  }
+  return [...new Set(paths)];
+}
+
 /** The option that answers a decision. `once` on purpose: an Allow click grants
  *  this call, never a standing permission the user did not give; a Deny click
  *  refuses this call, not every future one. No matching option = `cancelled`. */
@@ -726,14 +740,22 @@ export class AcpSessionDriver implements SessionDriver {
     }
   }
 
+  /** What the request names wins; what it leaves out comes from the call the turn already announced. */
   private toRequest(req: AcpPermissionRequest): PermissionRequest {
     const call = req.toolCall;
-    const title = str(call.title);
+    const toolCallId = str(call.toolCallId);
+    const known = this.mapper.knownCall(toolCallId);
+    const title = str(call.title) ?? known?.title ?? null;
+    const kind = str(call.kind) ?? known?.kind ?? null;
+    const rawInput = call.rawInput ?? known?.rawInput;
+    const paths = callPaths(call);
     return {
-      toolCallId: str(call.toolCallId),
-      tool: toolName({ kind: str(call.kind), title, rawInput: call.rawInput }),
+      toolCallId,
+      tool: toolName({ kind, title, rawInput }),
       title,
-      input: call.rawInput ?? {},
+      input: rawInput ?? {},
+      kind,
+      ...(paths.length ? { paths } : {}),
     };
   }
 

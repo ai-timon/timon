@@ -26,6 +26,7 @@ import { WEBHOOK_FORMAT_IDS, WEBHOOK_FORMATS_API_VERSION } from './webhook-forma
 import { PLUGIN_HOOK_NAME_RE, RESERVED_PLUGIN_ID } from './webhook-path.js';
 import { SECRET_NAME_RE } from '../secrets/resolve.js';
 import { reservedRouteSegment } from './reserved-routes.js';
+import { parseIntegrationId } from './integration-primitives.js';
 
 /**
  * Version of the `PluginContext` contract (§10.4) this daemon implements.
@@ -152,22 +153,71 @@ import { reservedRouteSegment } from './reserved-routes.js';
  * agent import, with no new member of the host's `PluginContext`. API 20
  * shipped in 0.1.12, so a new kind opens a new wave: a manifest declaring
  * `team` must declare 21, so a host 20 refuses it instead of installing a
- * plugin that does nothing. The same wave opens the `kanban.pipeline.editor`
- * slot, the editor of the Kanban pipelines (`usePipelineEditor`): a manifest
- * naming it must declare 21. And `ctx.kanban.pipelines` (the Kanban pipelines
- * a plugin owns, the step kinds and proofs it contributes) and `ctx.approvals`
- * (the pending approvals of the caller's chains), under `kanban-pipelines:read`
- * / `:write` / `:extend` and `approvals:read`, with the events
+ * plugin that does nothing.
+ *
+ * 22 — business events between plugins: `ctx.businessEvents.on` with the
+ * sensitive `events:listen` permission and the manifest's `listens` list, and
+ * the `ownerUserId` option of `ctx.businessEvents.publish` under the sensitive
+ * `events:publish:users` permission. API 21 shipped in 0.1.13 knowing none of
+ * them, and such a host refuses these permissions as unknown, which hides the
+ * cause: a manifest using any of them must declare 22 so the refusal names it.
+ * The same unreleased wave opens `ctx.google` (sensitive `google:use`, the
+ * manifest's `google.scopes`): Gmail, Calendar and Drive through Google's
+ * remote MCP servers, the token kept in the daemon. A manifest using either
+ * must declare 22.
+ * Also the `plugin` transport of `ctx.mcpServers.put`: an MCP server that is a
+ * route of the plugin's own, reached by agents with their mission's identity.
+ * Not a manifest field: `put` refuses it for a plugin declaring less.
+ *
+ * 23 — the Agents page redesign, in the browser only. A view of the Agents
+ * page says how the page's view selector lists it (`view` of
+ * `slots.register`, for `agents.view`) and reads the page with
+ * `useAgentsView`. `agents.view` itself predates the wave and stays out of
+ * `SLOT_API_VERSIONS`: a view written before it keeps loading. The canvas
+ * styles use the same selector metadata and the new `agents.canvas.style`
+ * slot and `useAgentsCanvasStyle` hook. The canvas's workspace selector is
+ * the `agents.workspace.selector` slot, read with
+ * `useAgentsWorkspaceSelector`, and a workspace's own menu on the canvas takes
+ * entries through `agents.workspace.menu`, read with `useAgentsWorkspaceMenu`.
+ * The page's help popup takes a line from a plugin through the
+ * `agents.help.item` slot. These were numbered 18 on their branch, written
+ * before `main` shipped 18 to 21, so they moved to 22, then to 23 once `main`
+ * shipped 22 (docs/SDK-COMPAT.md §122-§126, §147).
+ *
+ * 24 — the state lines of a project, in the browser only. The
+ * `project.signal` slot: one line per occupant on a project's card and in its
+ * panel (git, containers, a CI, an index…), read with `useProjectSignal`,
+ * painted with `ProjectSignalLine` and `ProjectSignalAction`, and the
+ * problems a line reports for the project's health, its main action and the
+ * Projects view's "To do" band. A manifest naming the slot must declare 24:
+ * a host 23 has neither the slot nor the hook (docs/SDK-COMPAT.md §148).
+ *
+ * 25 — Kanban pipelines. The `kanban.pipeline.editor` slot, the editor of the
+ * Kanban pipelines (`usePipelineEditor`): a manifest naming it must declare
+ * 25. And `ctx.kanban.pipelines` (the Kanban pipelines a plugin owns, the
+ * step kinds and proofs it contributes) and `ctx.approvals` (the pending
+ * approvals of the caller's chains), under `kanban-pipelines:read` /
+ * `:write` / `:extend` and `approvals:read`, with the events
  * `kanban_pipeline_*` and `approval_*`: a manifest declaring one of these
- * permissions must declare 21.
+ * permissions must declare 25. They were numbered 21 on their branch, written
+ * before `main` shipped 21 to 24, so they moved to 25.
  */
-export const PLUGIN_API_VERSION = 21;
+export const PLUGIN_API_VERSION = 25;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
 
+/** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
+export const EVENTS_LISTEN_API_VERSION = 22;
+
+/** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
+export const GOOGLE_API_VERSION = 22;
+
+/** First contract whose `ctx.mcpServers.put` takes a `plugin` transport (a route of the plugin's own). */
+export const MCP_PLUGIN_ROUTE_API_VERSION = 22;
+
 /** First contract that knows `ctx.kanban.pipelines`, `ctx.approvals` and their permissions. */
-export const KANBAN_PIPELINES_API_VERSION = 21;
+export const KANBAN_PIPELINES_API_VERSION = 25;
 
 /** The permissions of {@link KANBAN_PIPELINES_API_VERSION}. */
 const KANBAN_PIPELINE_PERMISSIONS: readonly string[] = [
@@ -223,7 +273,15 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'chat.fence': 19,
   'agent.folders': 20,
   'kanban.pull.dialog': 20,
-  'kanban.pipeline.editor': 21,
+  'agents.canvas.style': 23,
+  'agents.action.menu': 23,
+  'agents.action': 23,
+  'agents.node.card': 23,
+  'agents.workspace.selector': 23,
+  'agents.workspace.menu': 23,
+  'agents.help.item': 23,
+  'project.signal': 24,
+  'kanban.pipeline.editor': 25,
 });
 
 /** A public path relative to the plugin prefix: lowercase segments or `:name` parameters, never a wildcard. */
@@ -315,6 +373,9 @@ export const PLUGIN_PERMISSIONS = [
   'backends:register',
   'events:register',
   'events:publish',
+  'events:publish:users',
+  // Receives the business events of another plugin, named in the manifest's `listens`. Sensitive.
+  'events:listen',
   'workflows:read',
   'workflows:run',
   'workflows:triggers:register',
@@ -370,7 +431,9 @@ export const PLUGIN_PERMISSIONS = [
   'forge:propose',
   // API 20 — images from any public host (`ctx.fetchPublicImage`). Sensitive.
   'http:public-images',
-  // API 21 — Kanban pipelines and approvals (`ctx.kanban.pipelines`,
+  // API 22 — Gmail, Calendar and Drive of the Google accounts granted to the plugin (`ctx.google`). Sensitive.
+  'google:use',
+  // API 25 — Kanban pipelines and approvals (`ctx.kanban.pipelines`,
   // `ctx.approvals`). Never implied by the legacy `pipelines:*`.
   'kanban-pipelines:read',
   'kanban-pipelines:write',
@@ -428,6 +491,8 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'secrets:broker', // calls an API or fetches a git credential under a brokered identity
   'mcp:issue', // issues bearer tokens for the remote MCP
   'connections:users:read', // other accounts' connections and their secrets
+  'events:listen', // receives the payloads another plugin publishes: reading that plugin's data
+  'events:publish:users', // publishes events under another account's identity, so that account's workflows run
   'accounts:read', // lists accounts
   'accounts:manage', // disables accounts, shares subscription accounts
   'plugins:read', // which plugins and modules are installed, and in what state
@@ -451,6 +516,7 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
   'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
   'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
+  'google:use', // reads, and within its scopes writes, the mail, calendar and files of the Google accounts granted to it
   'kanban-pipelines:write', // writes pipelines, which decide what runs unattended after every task
   'kanban-pipelines:extend', // its step kinds run in the daemon on every job whose pipeline names them
 ] as const satisfies readonly PluginPermission[]);
@@ -823,6 +889,24 @@ const PluginHttpDeclSchema = z.object({
 });
 export type PluginHttpDecl = z.infer<typeof PluginHttpDeclSchema>;
 
+/**
+ * The Google scopes a plugin may ask for (`ctx.google`, API 22), in Google's
+ * short form: only those on Timon's consent screen. `PluginGoogleScope` spells
+ * this list out in the public contract.
+ */
+export const PLUGIN_GOOGLE_SCOPES = [
+  'gmail.readonly', 'gmail.compose', 'gmail.modify',
+  'calendar.calendarlist.readonly', 'calendar.events.freebusy', 'calendar.events.readonly', 'calendar.events',
+  'drive.readonly', 'drive.file',
+] as const;
+
+const PluginGoogleDeclSchema = z.object({
+  scopes: z.array(z.enum(PLUGIN_GOOGLE_SCOPES)).min(1).max(PLUGIN_GOOGLE_SCOPES.length)
+    .refine((list) => new Set(list).size === list.length, 'duplicate scope'),
+  why: DeclReasonSchema.optional(),
+});
+export type PluginGoogleDecl = z.infer<typeof PluginGoogleDeclSchema>;
+
 const PluginClientSchema = z.object({
   /**
    * Slots the browser half has the right to fill. The admission is
@@ -921,10 +1005,24 @@ export const PluginManifestSchema = z.object({
    */
   migrations: z.string().min(1).max(200).optional(),
   /**
+   * Business events of other plugins this plugin listens to
+   * (`ctx.businessEvents.on`), by full name `<plugin>:<name>@<version>`.
+   * Requires `events:listen`; a name absent from this list cannot be listened to.
+   */
+  listens: z.array(z.string().refine((name) => parseIntegrationId(name) !== undefined,
+    'invalid event name (expected `<plugin>:<name>@<version>`, e.g. `timon-mail:mail.received@1`)')).max(50)
+    .refine((list) => new Set(list).size === list.length, 'duplicate event name')
+    .optional(),
+  /**
    * API 15 — routes reachable without a session, under the plugin's own prefix
    * (`/api/plugins/<id>/…`), behind the core's rate limit, body ceiling and
    * cross-site refusal. Requires `http:public`.
    */
+  /**
+   * API 22 — the Google scopes `ctx.google` may ask for, shown with `why` on
+   * the install sheet. Requires `google:use`, which requires it back.
+   */
+  google: PluginGoogleDeclSchema.optional(),
   routes: z.object({
     publicPaths: z.array(z.object({
       method: z.enum(['GET', 'POST']),
@@ -1242,6 +1340,21 @@ export function readManifest(
   if (manifest.migrations && !manifest.permissions.includes('storage:sql')) {
     return fail('manifest', '`migrations` requires permission `storage:sql`');
   }
+  // Listening and publishing for a named account are contract 22: a manifest written for an older one cannot know them.
+  if (manifest.apiVersion < EVENTS_LISTEN_API_VERSION) {
+    if (manifest.permissions.includes('events:listen')) {
+      return fail('manifest', `permission \`events:listen\` (listening to another plugin's business events) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+    if (manifest.listens !== undefined) {
+      return fail('manifest', `\`listens\` (listening to another plugin's business events) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+    if (manifest.permissions.includes('events:publish:users')) {
+      return fail('manifest', `permission \`events:publish:users\` (publishing a business event for a named account) needs \`apiVersion: ${EVENTS_LISTEN_API_VERSION}\` or later`);
+    }
+  }
+  if (manifest.listens?.length && !manifest.permissions.includes('events:listen')) {
+    return fail('manifest', '`listens` requires permission `events:listen`');
+  }
   if (manifest.webhooks?.length && !manifest.permissions.includes('webhooks:receive')) {
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');
   }
@@ -1250,11 +1363,21 @@ export function readManifest(
   if (forge && manifest.apiVersion < FORGE_API_VERSION) {
     return fail('manifest', `permission \`${forge}\` needs \`apiVersion: ${FORGE_API_VERSION}\` or later`);
   }
+  // `ctx.google` is contract 22; the permission and the block go together.
+  if ((manifest.permissions.includes('google:use') || manifest.google) && manifest.apiVersion < GOOGLE_API_VERSION) {
+    return fail('manifest', `\`ctx.google\` (permission \`google:use\`, block \`google\`) needs \`apiVersion: ${GOOGLE_API_VERSION}\` or later`);
+  }
+  if (manifest.google && !manifest.permissions.includes('google:use')) {
+    return fail('manifest', '`google` requires permission `google:use`');
+  }
+  if (manifest.permissions.includes('google:use') && !manifest.google) {
+    return fail('manifest', 'permission `google:use` requires a `google` block naming the scopes the plugin asks for');
+  }
   // `ctx.fetchPublicImage` is contract 20: a manifest written for an older one cannot know it.
   if (manifest.permissions.includes('http:public-images') && manifest.apiVersion < PUBLIC_IMAGES_API_VERSION) {
     return fail('manifest', `permission \`http:public-images\` needs \`apiVersion: ${PUBLIC_IMAGES_API_VERSION}\` or later`);
   }
-  // `ctx.kanban.pipelines` and `ctx.approvals` are contract 21.
+  // `ctx.kanban.pipelines` and `ctx.approvals` are contract 25.
   const kanbanPipelines = manifest.permissions.find((permission) => KANBAN_PIPELINE_PERMISSIONS.includes(permission));
   if (kanbanPipelines && manifest.apiVersion < KANBAN_PIPELINES_API_VERSION) {
     return fail('manifest', `permission \`${kanbanPipelines}\` needs \`apiVersion: ${KANBAN_PIPELINES_API_VERSION}\` or later`);

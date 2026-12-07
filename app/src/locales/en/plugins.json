@@ -125,6 +125,10 @@
         "label": "Notifications",
         "description": "In-app notification centre. The channel agents use to alert you."
       },
+      "@timon/chrome-extension": {
+        "label": "Chrome extension",
+        "description": "Pairs the Timon extension for Chrome: a side panel to talk to your agents, pages you attach, and tabs you lend to an agent."
+      },
       "@timon/web-push": {
         "label": "Web push",
         "description": "System notifications on your phone, over Web Push. Needs the notification centre and VAPID keys."
@@ -259,7 +263,7 @@
       },
       "@timon/bots": {
         "label": "TIMs",
-        "description": "Your project-less TIMs, grouped by team, with the chat of the one you pick."
+        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       },
       "@timon/files-widget": {
         "label": "Files",
@@ -276,6 +280,10 @@
       "@timon/mcp-apps": {
         "label": "Official connectors",
         "description": "The official connectors of the MCP tab: connect the remote MCP servers of GitHub, Linear, Notion and other publishers in one click."
+      },
+      "@timon/google-connector": {
+        "label": "Google for agents",
+        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       }
     },
     "install": {
@@ -752,6 +760,21 @@
       "set": "Set",
       "replace": "Replace",
       "field": "Token"
+    },
+    "antigravityQuota": {
+      "title": "Quota gauge",
+      "experimental": "Experimental",
+      "on": "Read through an internal interface of agy that Google does not document.",
+      "off": "Off: Timon starts no agy to read the quota.",
+      "turnedOn": "Quota gauge turned on.",
+      "turnedOff": "Quota gauge turned off."
+    },
+    "antigravityKeychain": {
+      "title": "Let Antigravity use the system keychain",
+      "on": "On: Antigravity missions can read the system keychain, and the other secrets in it.",
+      "off": "Off. Turned on, Antigravity missions can read the system keychain, and the other secrets in it.",
+      "turnedOn": "Antigravity can use the system keychain.",
+      "turnedOff": "Antigravity no longer uses the system keychain."
     }
   },
   "providerList": {

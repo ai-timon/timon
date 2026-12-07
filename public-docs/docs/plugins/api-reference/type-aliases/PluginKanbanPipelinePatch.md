@@ -5,6 +5,8 @@
 
 > **PluginKanbanPipelinePatch** = `object`
 
+What `update` takes: `version`, when sent, is the version the change was made from.
+
 ## Properties
 
 ### name?

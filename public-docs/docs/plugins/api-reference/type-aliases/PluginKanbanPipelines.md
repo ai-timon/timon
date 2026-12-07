@@ -5,11 +5,15 @@
 
 > **PluginKanbanPipelines** = `object`
 
+`ctx.kanban.pipelines`.
+
 ## Methods
 
 ### create()
 
 > **create**(`input`): `Promise`\<[`PluginKanbanPipeline`](PluginKanbanPipeline.md)\>
+
+`kanban-pipelines:write`. Owned by this plugin.
 
 #### Parameters
 
@@ -27,6 +31,8 @@
 
 > **delete**(`id`): `Promise`\<`boolean`\>
 
+`kanban-pipelines:write`. `false` for one this plugin cannot see.
+
 #### Parameters
 
 ##### id
@@ -42,6 +48,8 @@
 ### duplicate()
 
 > **duplicate**(`id`, `input?`): `Promise`\<[`PluginKanbanPipeline`](PluginKanbanPipeline.md)\>
+
+`kanban-pipelines:write`. From a built-in or one this plugin owns; the copy is this plugin's.
 
 #### Parameters
 
@@ -69,6 +77,8 @@
 
 > **get**(`id`): `Promise`\<[`PluginKanbanPipeline`](PluginKanbanPipeline.md) \| `undefined`\>
 
+`kanban-pipelines:read`. `undefined` when unknown or another owner's.
+
 #### Parameters
 
 ##### id
@@ -85,6 +95,8 @@
 
 > **list**(): `Promise`\<[`PluginKanbanPipeline`](PluginKanbanPipeline.md)[]\>
 
+`kanban-pipelines:read`: the built-ins, then this plugin's own.
+
 #### Returns
 
 `Promise`\<[`PluginKanbanPipeline`](PluginKanbanPipeline.md)[]\>
@@ -94,6 +106,8 @@
 ### registerProof()
 
 > **registerProof**(`proof`): () => `void`
+
+`kanban-pipelines:extend`. Returns the disposer; the proof also goes when the plugin unloads.
 
 #### Parameters
 
@@ -111,6 +125,8 @@
 
 > **registerStepKind**(`kind`): () => `void`
 
+`kanban-pipelines:extend`. Returns the disposer; the kind also goes when the plugin unloads.
+
 #### Parameters
 
 ##### kind
@@ -126,6 +142,8 @@
 ### update()
 
 > **update**(`id`, `patch`): `Promise`\<[`PluginKanbanPipeline`](PluginKanbanPipeline.md)\>
+
+`kanban-pipelines:write`. One this plugin owns.
 
 #### Parameters
 

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildBody, buildInitial, formProblems, matchesFilter, tabCounts, tabOfProblem, taskPipelineChoices, type TaskFormSource,
+  buildBody, buildInitial, formProblems, matchesFilter, tabCounts, tabOfProblem, taskPermissionOptions, taskPipelineChoices, type TaskFormSource,
 } from './task-form-model';
 
 const TASK: TaskFormSource = {
@@ -106,6 +106,15 @@ test('a filter ignores case and accents', () => {
   assert.equal(matchesFilter('ECHEANCE', 'Échéance du lot'), true); // french-ok: an accented label, the folding under test
   assert.equal(matchesFilter('', 'anything'), true);
   assert.equal(matchesFilter('zz', 'abc', null), false);
+});
+
+test('the permission choices are the backend\'s, inherit always first, a stored mode shown as it runs', () => {
+  const noJudge = ['default', 'acceptEdits', 'plan', 'bypassPermissions'];
+  assert.deepEqual(taskPermissionOptions(null, 'default'), { modes: ['default', 'auto', 'acceptEdits', 'plan', 'bypassPermissions'], shown: 'default' });
+  assert.deepEqual(taskPermissionOptions(noJudge, 'auto'), { modes: noJudge, shown: 'acceptEdits' });
+  assert.deepEqual(taskPermissionOptions(['plan'], 'default').modes, ['default', 'plan']);
+  // A value the form does not know stays visible rather than lost.
+  assert.deepEqual(taskPermissionOptions(null, 'dontAsk').modes.at(-1), 'dontAsk');
 });
 
 test('the pipeline menu lists the built-ins, then the person\'s own by name, and keeps a stored id it does not know', () => {

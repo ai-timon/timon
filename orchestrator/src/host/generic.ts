@@ -60,6 +60,27 @@ export function unresolvedBinaryPath(name: string, platform: NodeJS.Platform, ru
     : posix.join('/', '.timon-unresolved-binary', file);
 }
 
+/**
+ * How the generic host starts a service: detached so it outlives the daemon,
+ * no stdio to hold the daemon's pipes, and no console window. `detached` gives
+ * a Windows child a console of its own, shown unless hidden: every service
+ * start flashed a window (#230). Ignored elsewhere.
+ */
+export function serviceSpawnOptions(cwd: string): SpawnOptions {
+  return { cwd, detached: true, stdio: 'ignore', windowsHide: true };
+}
+
+/**
+ * Every launch of the host hides its console unless its caller asks for one.
+ * On Windows a console program started without it gets a `conhost.exe` of its
+ * own: each git the daemon runs cost one, hundreds a minute under a busy board,
+ * each one inspected by the antivirus (#343). With inherited stdio node keeps
+ * the console anyway, so a command meant for the user's terminal still reaches it.
+ */
+export function hiddenWindow<O extends { windowsHide?: boolean | undefined }>(opts: O): O {
+  return { ...opts, windowsHide: opts.windowsHide ?? true };
+}
+
 function resultOf(r: ReturnType<typeof spawnSync>): ExecResult {
   return {
     code: r.status ?? 1,
@@ -178,23 +199,53 @@ export function createGenericHost(
     const names = parseSubmoduleNames(gitmodulesScanArgs(args, top.stdout.trim()).map((a) => run(a).stdout));
     return finishGitCall(args, opts, parseGitConfigList(r.stdout, scoped), names);
   };
+  type GitConfigScan = { entries: GitConfigEntry[] } | { failed: ExecResult };
+  const queuedScans = new Map<string, Promise<GitConfigScan>>();
+
+  function asyncConfigScan(
+    file: string,
+    scan: NonNullable<ReturnType<typeof gitScanArgs>>,
+    opts: ExecOpts,
+    run: (args: string[]) => Promise<ExecResult>,
+  ): Promise<GitConfigScan> {
+    const read = async (): Promise<GitConfigScan> => {
+      let r = await run(scan.scoped);
+      if (r.code === 0) return { entries: parseGitConfigList(r.stdout, true) };
+      if (r.timedOut) return { failed: r };
+      r = await run(scan.plain);
+      return r.code === 0 ? { entries: parseGitConfigList(r.stdout, false) } : { failed: r };
+    };
+    if (opts.env || (opts.cwd && typeof opts.cwd !== 'string')) return read();
+    const location = scan.scoped.slice(0, -5);
+    const simpleCwd = location.length === 2 && location[0] === '-C' && !opts.cwd;
+    const key = JSON.stringify([file, simpleCwd ? location[1] : opts.cwd, simpleCwd ? [] : location, opts.timeout]);
+    const queued = queuedScans.get(key);
+    if (queued) return queued;
+    // Close admission before Git starts reading. A later call needs its own
+    // scan: local config, includes and conditional includes can change outside Timon.
+    const result = Promise.resolve().then(() => {
+      queuedScans.delete(key);
+      return read();
+    });
+    queuedScans.set(key, result);
+    return result;
+  }
+
   const gitCallAsync = async (file: string, args: string[], opts: ExecOpts): Promise<GitCall> => {
     const scan = gitScanArgs(args);
     if (!scan) return finishGitCall(args, opts, null);
-    let scoped = true;
     const run = (scanArgs: string[]) => {
       const l = launch(file, scanArgs);
       return execFileResult(l.file, l.args, { ...scanOptions(opts), ...l.extra });
     };
-    let r = await run(scan.scoped);
-    if (r.code !== 0 && !r.timedOut) { scoped = false; r = await run(scan.plain); }
-    if (r.code !== 0) return { failed: r };
+    const config = await asyncConfigScan(file, scan, opts, run);
+    if ('failed' in config) return config;
     const toplevel = gitToplevelArgs(args);
-    if (!toplevel) return finishGitCall(args, opts, parseGitConfigList(r.stdout, scoped));
+    if (!toplevel) return finishGitCall(args, opts, config.entries);
     const top = await run(toplevel);
     if (top.code !== 0) return { failed: top };
     const outputs = await Promise.all(gitmodulesScanArgs(args, top.stdout.trim()).map(async (a) => (await run(a)).stdout));
-    return finishGitCall(args, opts, parseGitConfigList(r.stdout, scoped), parseSubmoduleNames(outputs));
+    return finishGitCall(args, opts, config.entries, parseSubmoduleNames(outputs));
   };
 
   // The native build behind an npm launcher (C1 `npmNative`) gets what the launcher would have given it.
@@ -207,21 +258,22 @@ export function createGenericHost(
     const call = name === 'git' ? gitCallSync(file, args, opts) : { args, opts: nativeOpts(file, opts) };
     if ('failed' in call) return call.failed;
     const l = launch(file, call.args);
-    return resultOf(spawnSync(l.file, l.args, { ...call.opts, ...l.extra, encoding: 'utf8' }));
+    return resultOf(spawnSync(l.file, l.args, { ...hiddenWindow(call.opts), ...l.extra, encoding: 'utf8' }));
   };
   const execAsync = async (name: string, args: string[], opts: ExecOpts = {}): Promise<ExecResult> => {
     const file = bin(name);
     const call = name === 'git' ? await gitCallAsync(file, args, opts) : { args, opts: nativeOpts(file, opts) };
     if ('failed' in call) return call.failed;
     const l = launch(file, call.args);
-    return execFileResult(l.file, l.args, { ...call.opts, ...l.extra });
+    return execFileResult(l.file, l.args, { ...hiddenWindow(call.opts), ...l.extra });
   };
   // A spawn must NEVER fail with a synchronous exception: the callers
   // (agent.ts first of all) rely on the child's `error` event to
   // finalise cleanly. Unresolved binary → a path that cannot exist is passed
   // and node reports the ENOENT through that channel.
   const spawn = (name: string, args: string[], spawnOpts: SpawnOpts = {}): ChildProcess => {
-    const { scope, jobRun, ...opts } = spawnOpts;
+    const { scope, jobRun, ...rest } = spawnOpts;
+    const opts = hiddenWindow(rest);
     const start = scope && process.platform === 'linux' ? scopedSpawn(scope, bin)
       : jobRun && process.platform === 'win32' ? jobRunSpawn(jobRun)
         : nodeSpawn;
@@ -318,8 +370,15 @@ export function createGenericHost(
     confine: (cmd, args) => ({ cmd, args }),
     services: {
       start(unit, cmd, args, cwd) {
+        // Refused before any process: a missing binary is a plain answer
+        // to the caller, which logs it and counts the attempt (#230).
+        bin(cmd);
         mkdirSync(unitsDir, { recursive: true });
-        const child = spawn(cmd, args, { cwd, detached: true, stdio: 'ignore' });
+        const child = spawn(cmd, args, serviceSpawnOptions(cwd));
+        // Without a listener, a spawn failure (ENOENT, EACCES) node reports
+        // through `error` is an uncaught exception that ends the daemon. The
+        // caller already hears of it through the throw below.
+        child.on('error', (err) => console.warn(`[services] unit "${unit}" failed to start: ${err.message}`));
         if (!child.pid) throw new Error(`cannot start unit "${unit}"`);
         writeFileSync(pidFile(unit), String(child.pid));
         child.unref();
@@ -332,6 +391,10 @@ export function createGenericHost(
       status(unit) {
         const pid = readPid(unit);
         return pid !== null && alive(pid) ? 'running' : 'stopped';
+      },
+      pid(unit) {
+        const pid = readPid(unit);
+        return pid !== null && alive(pid) ? pid : null;
       },
       self: () => ({ status: 'running' }),
       selfRestart: () => {},

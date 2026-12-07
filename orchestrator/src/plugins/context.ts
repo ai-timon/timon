@@ -43,7 +43,7 @@ import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { publishPluginRealtime } from './realtime.js';
 import express, { type Router } from 'express';
-import { openIntegrationSession, type PluginIntegrationSession } from './integration-session.js';
+import { openIntegrationSession, type PluginIntegrationSession, type PluginIntegrationSessionOptions } from './integration-session.js';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
@@ -69,6 +69,8 @@ import type { ProviderPluginContext } from '../backends/provider-plugin-context.
 import { providerServicesFor } from './provider-facade.js';
 import { thirdPartyPluginVisible } from '../users/surfaces.js';
 import { DICTATION_DAEMON_BODY_LIMIT, registerRouteBodyLimit } from './route-body-limit.js';
+import { registerPluginRouteHandler } from './plugin-route-dispatch.js';
+import { routeErrorHandler } from '../kernel/async-routes.js';
 import {
   currentPluginOwnerUserId,
   currentPluginCallerMission,
@@ -178,6 +180,10 @@ import {
 } from './worktrees-facade.js';
 import { fetchPublicImage, type PluginPublicImageOptions } from './public-image.js';
 import { forgeFor, type ForgeCallerScope, type PluginForgeProposalInput, type ScopedForge } from './forge-facade.js';
+import {
+  googleFor, isPluginGoogleEventKind, PLUGIN_GOOGLE_EVENT_KINDS, subscribePluginGoogleEvent, type PluginGoogle, type PluginGoogleElicitationAnswer,
+  type PluginGoogleEventKind, type PluginGoogleEventMap, type PluginGoogleScopeRequest, type PluginGoogleToolCall,
+} from './google-facade.js';
 import { agentDocsFor, type PluginAgentDoc, type ScopedAgentDocs } from './agent-docs-facade.js';
 import { agentExportFor, type PluginAgentExport, type ScopedAgentExport } from './agent-export-facade.js';
 import {
@@ -230,7 +236,9 @@ import {
   type PluginPermission,
   type PluginSetting,
 } from './manifest.js';
-import { PLUGIN_EVENT_KINDS, type PluginEventKind } from './contract/events.js';
+import type { PluginEventKind } from './sdk-contract/events.js';
+import { PLUGIN_EVENT_KINDS } from './event-kinds.js';
+import type { PluginPermission as ContractPluginPermission } from './sdk-contract/permissions.js';
 import {
   approvalsFor, kanbanPipelinesFor, PluginKanbanPipelineError,
   type ApprovalCallerScope, type KanbanPipelineCallerScope, type ScopedApprovals, type ScopedKanbanPipelines,
@@ -242,18 +250,17 @@ import {
 import type {
   PluginApproval, PluginKanbanPipeline, PluginKanbanPipelineInput, PluginKanbanPipelinePatch,
   PluginProofDefinition, PluginStepJob, PluginStepKindDefinition, PluginStepRunContext,
-} from './contract/kanban-pipelines.js';
+} from './sdk-contract/kanban-pipelines.js';
 import { registerPluginProof, registerPluginStepKind, StepRegistryError } from '../kanban-step-registry.js';
-import type { PluginPermission as ContractPluginPermission } from './contract/permissions.js';
 import type { Equals } from '../type-equality.js';
-import type { PluginAsyncEffectHandle, PluginEffect } from './contract/effects.js';
-import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './contract/core.js';
-import type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './contract/missions.js';
+import type { PluginAsyncEffectHandle, PluginEffect } from './sdk-contract/effects.js';
+import type { PluginExecResult, PluginSettingValue, PluginSqlDatabase, PluginStorage } from './sdk-contract/core.js';
+import type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './sdk-contract/missions.js';
 import type {
   PluginTodo, PluginTodoAttachment, PluginTodoAttachmentInput, PluginTodoInput, PluginTodoLink, PluginTodoLinkInput,
   PluginTodoListFilter, PluginTodoPatch, PluginTodoPromoteInput,
-} from './contract/todos.js';
-import type { PluginContext } from './contract/context.js';
+} from './sdk-contract/todos.js';
+import type { PluginContext } from './sdk-contract/context.js';
 import { guardPluginCallback } from '../kernel/rejection-guard.js';
 import { apiError } from '../api-error.js';
 
@@ -363,6 +370,13 @@ export type {
   PluginForgeProposalInput, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository,
 } from './forge-facade.js';
 export { PluginForgeError } from './forge-facade.js';
+export type {
+  PluginGoogle, PluginGoogleAccount, PluginGoogleAccountChange, PluginGoogleAccountChangedEvent, PluginGoogleConsent,
+  PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleEndpoint, PluginGoogleErrorCode,
+  PluginGoogleErrorDetails, PluginGoogleEventKind, PluginGoogleEventMap, PluginGoogleRetentionDueEvent,
+  PluginGoogleScope, PluginGoogleScopeRequest, PluginGoogleService, PluginGoogleToolCall, PluginGoogleToolResult,
+} from './google-facade.js';
+export { PluginGoogleError } from './google-facade.js';
 export { PluginPublicImageError } from './public-image.js';
 export type { PluginAgentDoc } from './agent-docs-facade.js';
 export type {
@@ -480,7 +494,7 @@ export type PluginAdminHost = {
 export type PluginHost = {
   realtime?: { publish: typeof publishPluginRealtime };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
-  integrations?: { open(pluginId: string, permissions: readonly PluginPermission[]): PluginIntegrationSession };
+  integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
   /**
    * Mounts a router and returns a disposer (the kernel `http` service).
    * `owner` names the plugin in the log when one of its routes fails.
@@ -670,24 +684,24 @@ export type PluginHost = {
 
 // ── The contract ──────────────────────────────────────────────────────────────
 
-// Declared in `contract/` (leaf modules the SDK points at), re-exported so the
-// daemon keeps one import site for the whole contract.
-export { PLUGIN_EVENT_KINDS } from './contract/events.js';
-export type { PluginEventKind } from './contract/events.js';
+// Declared in the SDK's contract (read through `sdk-contract/`), re-exported so
+// the daemon keeps one import site for the whole contract.
+export { PLUGIN_EVENT_KINDS } from './event-kinds.js';
+export type { PluginEventKind } from './sdk-contract/events.js';
 export type {
   PluginAsyncEffect, PluginAsyncEffectHandle, PluginDisposer, PluginEffect, PluginEffectHandle, PluginSyncEffect,
-} from './contract/effects.js';
-export type { PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginSqlStatement, PluginStorage } from './contract/core.js';
-export type { PluginSecrets } from './contract/secrets.js';
+} from './sdk-contract/effects.js';
+export type { PluginExecResult, PluginLog, PluginSettingValue, PluginSqlDatabase, PluginSqlStatement, PluginStorage } from './sdk-contract/core.js';
+export type { PluginSecrets } from './sdk-contract/secrets.js';
 export type {
   PluginTodo, PluginTodoAttachment, PluginTodoAttachmentInput, PluginTodoErrorCode, PluginTodoInput, PluginTodoLink,
   PluginTodoLinkInput, PluginTodoListFilter, PluginTodoPatch, PluginTodoPromoteInput, PluginTodos,
-} from './contract/todos.js';
-export type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './contract/missions.js';
+} from './sdk-contract/todos.js';
+export type { PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './sdk-contract/missions.js';
 export type {
   PluginMcpServers, PluginMessages, PluginNotifications, PluginOutbox, PluginQuestions, PluginSkills, PluginUiDocuments,
-} from './contract/facades.js';
-export type { PluginContext } from './contract/context.js';
+} from './sdk-contract/facades.js';
+export type { PluginContext } from './sdk-contract/context.js';
 
 export type PluginSpec = {
   manifest: PluginManifest;
@@ -878,7 +892,7 @@ export function createPluginContext(
     });
   };
 
-  // Kanban pipelines (API 21): `read` is opened by `write` too; writing in a
+  // Kanban pipelines (API 25): `read` is opened by `write` too; writing in a
   // request also needs the account's `kanban-pipelines:manage`, as the routes.
   const kanbanPipelines = (write: boolean): ScopedKanbanPipelines => {
     composition();
@@ -1019,6 +1033,23 @@ export function createPluginContext(
     if (!host.forge) throw new Error('Forge host unavailable');
     return host.forge.open({ pluginId: id, mayPropose: job || pluginCallUnattended() || pluginCallByPerson() });
   };
+  // `ctx.google`: an anonymous request is refused; a request acts for its
+  // account (the accounts it connected), a job for the plugin (every account
+  // granted to it). Whether a person made the request decides who may accept
+  // a confirmation and whether `v1` has someone to ask.
+  const google = (): PluginGoogle => {
+    assert('google:use');
+    const owner = currentPluginOwnerUserId(id);
+    if (!owner) throw new PluginCallerError(id, 'google:use');
+    const job = owner === `plugin:${id}`;
+    return googleFor({
+      pluginId: id,
+      pluginLabel: spec.manifest.label ?? id,
+      declared: spec.manifest.google?.scopes ?? [],
+      ownerUserId: job ? null : owner,
+      person: !job && pluginCallByPerson(),
+    });
+  };
   /**
    * Who acts, for the facades of API 10: the permission is declared, an
    * anonymous request is refused, and the account of a request holds one of
@@ -1072,7 +1103,8 @@ export function createPluginContext(
   const mcpServers = (write: boolean): ScopedMcpServers => {
     const who = write ? caller('mcp-servers:write', ['mcp:manage']) : caller('mcp-servers:read');
     if (!host.mcpServers) throw new Error('MCP servers host unavailable');
-    return host.mcpServers.open(who);
+    // The contract decides what `put` takes (a `plugin` transport is API 22).
+    return host.mcpServers.open({ ...who, apiVersion: spec.manifest.apiVersion });
   };
   const backendCatalog = (): ScopedBackendCatalog => {
     const who = caller('backends:read');
@@ -1130,21 +1162,20 @@ export function createPluginContext(
     // Jobs act as this plugin. Requests and callbacks retain their own user.
     if (currentPluginOwnerUserId(id) !== `plugin:${id}`) assertPermission(permission);
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted]);
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
-  // A plugin reads one account's connections. Inside a request that account
-  // must be the caller: the owner is never picked on behalf of someone else.
-  const connectionOwner = (ownerUserId: string): string => {
+  // A request can target only its own account. A background job can name one.
+  const scopedIntegrationOwner = (ownerUserId: string, permission: PluginPermission): string => {
     const caller = currentPluginOwnerUserId(id);
     if (typeof ownerUserId !== 'string' || !ownerUserId) throw new Error('An owner user id is required');
-    if (caller && caller !== `plugin:${id}` && caller !== ownerUserId) throw new PluginCallerError(id, 'connections:users:read');
+    if (caller && caller !== `plugin:${id}` && caller !== ownerUserId) throw new PluginCallerError(id, permission);
     return ownerUserId;
   };
   const userConnections = (permission: PluginPermission): PluginIntegrationSession => {
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted]);
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
   const integrationOwner = (): string => {
     const owner = currentPluginOwnerUserId(id);
@@ -1197,8 +1228,15 @@ export function createPluginContext(
     businessEvents: {
       register(definition) { return integration('events:register').registerEvent(definition); },
       async publish(type, input, options = {}) {
-        return integration('events:publish').publishEvent(integrationOwner(), type, input, options.connectionId);
+        const session = integration('events:publish');
+        const { ownerUserId, connectionId } = options;
+        const caller = integrationOwner();
+        if (ownerUserId === undefined) return session.publishEvent(caller, type, input, connectionId);
+        assert('events:publish:users');
+        const owner = scopedIntegrationOwner(ownerUserId, 'events:publish:users');
+        return session.publishEvent(owner, type, input, connectionId, true);
       },
+      on(type, handler) { return integration('events:listen').listenEvent(type, handler); },
     },
     workflows: {
       registerTrigger(definition) { return integration('workflows:triggers:register').registerTrigger(definition); },
@@ -1225,9 +1263,9 @@ export function createPluginContext(
       },
       // A type is a declaration, not data: no caller grant, like a transport.
       registerType(definition) { return userConnections('connections:register').registerConnectionType(definition); },
-      async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(connectionOwner(ownerUserId)); },
+      async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(scopedIntegrationOwner(ownerUserId, 'connections:users:read')); },
       async userSecret(ownerUserId, connectionId, name) {
-        return userConnections('connections:users:read').userConnectionSecret(connectionOwner(ownerUserId), connectionId, name);
+        return userConnections('connections:users:read').userConnectionSecret(scopedIntegrationOwner(ownerUserId, 'connections:users:read'), connectionId, name);
       },
     },
     id,
@@ -1265,6 +1303,15 @@ export function createPluginContext(
       });
       const remove = host.mountRouter(prefix, router, `plugin:${id}`);
       ctx.effect(() => remove);
+      // The MCP relay reaches a `plugin` MCP server through this same router,
+      // in process (`plugin-route-dispatch.ts`); a legacy prefix is no plugin route.
+      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}`) {
+        const owner = `plugin:${id}`;
+        const unregister = registerPluginRouteHandler(id, prefix, (req, res, next) => {
+          router(req, res, routeErrorHandler(owner, req, res, next));
+        });
+        ctx.effect(() => unregister);
+      }
       // Audio blocks of a daemon dictation engine: the parser must refuse an
       // oversized one before reading it, the plugin can only check it after.
       // A caller who may not see the plugin keeps the general limit, so a 413
@@ -1724,6 +1771,15 @@ export function createPluginContext(
         async get(project: string, proposalId: string) { return forge('forge:propose').proposals.get(project, proposalId); },
       },
     },
+    google: {
+      async accounts() { return google().accounts(); },
+      async account(email: string) { return google().account(email); },
+      async requestScopes(request?: PluginGoogleScopeRequest) { return google().requestScopes(request); },
+      async callTool(call: PluginGoogleToolCall) { return google().callTool(call); },
+      async answerElicitation(elicitationId: string, answer: PluginGoogleElicitationAnswer) {
+        return google().answerElicitation(elicitationId, answer);
+      },
+    },
     worktrees: {
       async info(taskId: string) { return worktrees(false).info(taskId); },
       async create(taskId: string, opts?: { base?: string }) { return worktrees(true).create(taskId, opts); },
@@ -1791,8 +1847,14 @@ export function createPluginContext(
       },
     },
     events: {
-      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginKanbanEventKind, handler: (ev: never) => void | Promise<void>): () => void {
+      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginGoogleEventKind | PluginKanbanEventKind, handler: (ev: never) => void | Promise<void>): () => void {
         assert('events:subscribe');
+        if (isPluginGoogleEventKind(kind)) {
+          // The event names an account granted to the plugin: receiving it is using Google.
+          assert('google:use');
+          // Delivered deferred and serially, a throw logged: the hub guards the handler itself.
+          return ctx.effect(() => subscribePluginGoogleEvent<PluginGoogleEventKind>(id, kind, handler as (ev: PluginGoogleEventMap[PluginGoogleEventKind]) => void | Promise<void>));
+        }
         if (isPluginKanbanPipelineEventKind(kind) || isPluginApprovalEventKind(kind)) {
           // The event carries the pipeline or names the chain: receiving it is reading it.
           if (isPluginApprovalEventKind(kind)) assert('approvals:read');
@@ -1885,7 +1947,7 @@ export function createPluginContext(
         if (!(PLUGIN_EVENT_KINDS as readonly string[]).includes(kind)) {
           throw new Error(
             `plugin \`${id}\`: event \`${kind}\` is not exposed to plugins `
-            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_KANBAN_PIPELINE_EVENT_KINDS, ...PLUGIN_APPROVAL_EVENT_KINDS].join(', ')})`,
+            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_KANBAN_PIPELINE_EVENT_KINDS, ...PLUGIN_APPROVAL_EVENT_KINDS, ...PLUGIN_GOOGLE_EVENT_KINDS].join(', ')})`,
           );
         }
         // Use `effect` rather than returning a bare `off`: a plugin that forgets

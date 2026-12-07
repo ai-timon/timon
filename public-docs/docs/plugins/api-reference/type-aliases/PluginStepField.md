@@ -5,17 +5,23 @@
 
 > **PluginStepField** = `object`
 
+A field a plugin step kind reads (config), hands over (output), or a proof's setting.
+
 ## Properties
 
 ### label?
 
 > `optional` **label?**: `string`
 
+What the editor shows; the field's name when absent.
+
 ***
 
 ### required?
 
 > `optional` **required?**: `boolean`
+
+Default `true`.
 
 ***
 
@@ -28,3 +34,5 @@
 ### values?
 
 > `optional` **values?**: `string`[]
+
+The values of an `enum` field, and only of one.

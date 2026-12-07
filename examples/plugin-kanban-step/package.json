@@ -8,7 +8,7 @@
   "files": ["lib", "README.md", "SIGNATURE"],
   "timon": {
     "id": "kanban-step-example",
-    "apiVersion": 21,
+    "apiVersion": 25,
     "kind": ["behavior"],
     "label": "Kanban step (template)",
     "description": "Template: a Kanban pipeline step the daemon runs once a job is complete (a report in the notification center), and a proof. Public SDK only.",

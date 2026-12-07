@@ -16,7 +16,7 @@ import type { McpLaunchServer } from './mcp-serialize.js';
 import type { ProviderScratchDir } from './scratch-dir.js';
 
 /** Which of Timon's servers, or whose, a server of the plan is. */
-export type ProviderMcpRole = 'timon' | 'forms' | 'grepai' | 'browser' | 'computer' | 'user';
+export type ProviderMcpRole = 'timon' | 'forms' | 'grepai' | 'browser' | 'chrome' | 'computer' | 'user';
 
 export type ProviderMcpServer = McpLaunchServer & { readonly role: ProviderMcpRole };
 
@@ -53,6 +53,12 @@ export type ProviderMcpPlan = {
   readonly preApprovedTools: readonly string[];
   /** Names of account-hosted connectors this agent excluded, without credentials. */
   readonly excludedServers?: readonly string[];
+  /**
+   * True when every claude.ai account connector Timon knows (and at least one) is excluded, so a CLI
+   * that can switch such connectors off as a whole may do so: its tool rules do not stop it from
+   * sending their server instructions in every request.
+   */
+  readonly allAccountConnectorsExcluded?: boolean;
   /** What no agent may run, and the Timon CLI commands a mission needs: decisions of the product. */
   readonly commandPolicy: typeof COMMAND_POLICY;
 };

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-host-test-'));
 
 const { TimonConfigSchema } = await import('../config/schema.js');
-const { createGenericHost, unresolvedBinaryPath } = await import('./generic.js');
+const { createGenericHost, hiddenWindow, serviceSpawnOptions, unresolvedBinaryPath } = await import('./generic.js');
 
 const host = createGenericHost(TimonConfigSchema.parse({}));
 
@@ -232,4 +232,135 @@ test('generic spawn: a binary planted in the cwd never runs in place of a missin
   });
   assert.equal(code, 'ENOENT');
   assert.equal(existsSync(witness), false);
+});
+
+/* ── services (#230) ─────────────────────────────────────────────────────── */
+
+/** Runs `body`, then waits a little: an `error` event nobody listens to would surface by then. */
+async function withoutUncaught(body: () => void): Promise<unknown[]> {
+  const caught: unknown[] = [];
+  const trap = (err: unknown) => { caught.push(err); };
+  process.on('uncaughtException', trap);
+  try {
+    body();
+    await new Promise((r) => setTimeout(r, 200));
+  } finally {
+    process.off('uncaughtException', trap);
+  }
+  return caught;
+}
+
+test('services.start refuses a binary that does not resolve, without spawning nor crashing', async () => {
+  const { existsSync } = await import('node:fs');
+  const bare = createGenericHost(TimonConfigSchema.parse({}), {
+    path: '', homeDir: '', env: {}, installedBinariesFile: join(tmpdir(), 'timon-absent.json'),
+  });
+  const unit = 'timon-test-unresolved-service';
+  const caught = await withoutUncaught(() => {
+    assert.throws(() => bare.services.start(unit, 'timon-no-such-service', ['watch'], tmpdir()), /timon-no-such-service.*not found/);
+  });
+  assert.deepEqual(caught, []);
+  assert.equal(existsSync(join(process.env.TIMON_HOME!, 'tmp', 'units', `${unit}.pid`)), false);
+  assert.equal(bare.services.status(unit), 'stopped');
+  assert.equal(bare.services.pid?.(unit), null);
+});
+
+test('services.start reports a spawn that fails after resolving, and the process stays up', { skip: process.platform === 'win32' }, async (t) => {
+  const { chmodSync, rmSync, writeFileSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'timon-service-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // Resolves (an executable file in the PATH), then the kernel answers ENOENT
+  // for its missing interpreter: node reports that through `error`.
+  writeFileSync(join(dir, 'timon-broken-service'), '#!/timon-no-such-interpreter\n');
+  chmodSync(join(dir, 'timon-broken-service'), 0o755);
+  const posixHost = createGenericHost(TimonConfigSchema.parse({}), { path: dir, homeDir: '', env: {} });
+  const caught = await withoutUncaught(() => {
+    assert.throws(() => posixHost.services.start('timon-test-broken-service', 'timon-broken-service', [], dir), /cannot start unit/);
+  });
+  assert.deepEqual(caught, []);
+});
+
+test('services: the pid of a started unit is known until it is stopped', async () => {
+  const unit = 'timon-test-live-service';
+  host.services.start(unit, process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], tmpdir());
+  try {
+    const pid = host.services.pid?.(unit) ?? null;
+    assert.equal(typeof pid, 'number');
+    assert.equal(host.services.status(unit), 'running');
+  } finally {
+    host.services.stop(unit);
+  }
+  assert.equal(host.services.pid?.(unit), null);
+  assert.equal(host.services.status(unit), 'stopped');
+});
+
+test('services are started detached, without stdio and without a console window', () => {
+  assert.deepEqual(serviceSpawnOptions('/some/dir'), { cwd: '/some/dir', detached: true, stdio: 'ignore', windowsHide: true });
+});
+
+/**
+ * Records the options every launch of the host hands to node, then runs the
+ * real call: the named imports of `generic.ts` follow the builtin once synced.
+ */
+async function recordingLaunches(run: () => Promise<void>): Promise<Array<{ fn: string; windowsHide: unknown }>> {
+  const cp = (await import('node:child_process')).default;
+  const { syncBuiltinESMExports } = await import('node:module');
+  const real = { spawnSync: cp.spawnSync, execFile: cp.execFile, spawn: cp.spawn };
+  const seen: Array<{ fn: string; windowsHide: unknown }> = [];
+  const optionsOf = (rest: unknown[]): unknown => rest.find((a) => typeof a === 'object' && a !== null && !Array.isArray(a));
+  const record = (fn: string, rest: unknown[]) => {
+    const opts = optionsOf(rest) as { windowsHide?: unknown } | undefined;
+    seen.push({ fn, windowsHide: opts?.windowsHide });
+  };
+  cp.spawnSync = ((...a: Parameters<typeof real.spawnSync>) => { record('spawnSync', a.slice(1)); return real.spawnSync(...a); }) as typeof cp.spawnSync;
+  cp.execFile = ((...a: unknown[]) => { record('execFile', a.slice(1)); return (real.execFile as (...b: unknown[]) => unknown)(...a); }) as typeof cp.execFile;
+  cp.spawn = ((...a: unknown[]) => { record('spawn', a.slice(1)); return (real.spawn as (...b: unknown[]) => unknown)(...a); }) as typeof cp.spawn;
+  syncBuiltinESMExports();
+  try {
+    await run();
+  } finally {
+    Object.assign(cp, real);
+    syncBuiltinESMExports();
+  }
+  return seen;
+}
+
+const exited = (child: import('node:child_process').ChildProcess) => new Promise<void>((resolve) => {
+  child.on('error', () => resolve());
+  child.on('close', () => resolve());
+});
+
+test('every launch of the host hides its console by default (#343)', async () => {
+  const quiet = ['-e', 'process.exit(0)'];
+  const seen = await recordingLaunches(async () => {
+    host.exec(process.execPath, quiet);
+    await host.execAsync(process.execPath, quiet);
+    await exited(host.spawn(process.execPath, quiet, { stdio: 'ignore' }));
+    // git goes through its configuration scan first: the scan and the command both hide.
+    host.exec('git', ['-C', tmpdir(), 'rev-parse', '--git-dir']);
+    await host.execAsync('git', ['-C', tmpdir(), 'rev-parse', '--git-dir']);
+  });
+  assert.deepEqual(new Set(seen.map((s) => s.fn)), new Set(['spawnSync', 'execFile', 'spawn']));
+  assert.ok(seen.length >= 5, `every launch recorded: ${JSON.stringify(seen)}`);
+  assert.deepEqual(seen.filter((s) => s.windowsHide !== true), [], 'no launch leaves its console visible');
+});
+
+test('a caller that asks for a console window still gets one', async () => {
+  const quiet = ['-e', 'process.exit(0)'];
+  const seen = await recordingLaunches(async () => {
+    host.exec(process.execPath, quiet, { windowsHide: false });
+    await host.execAsync(process.execPath, quiet, { windowsHide: false });
+    await exited(host.spawn(process.execPath, quiet, { stdio: 'ignore', windowsHide: false }));
+  });
+  assert.deepEqual(seen, [
+    { fn: 'spawnSync', windowsHide: false },
+    { fn: 'execFile', windowsHide: false },
+    { fn: 'spawn', windowsHide: false },
+  ]);
+});
+
+test('hiddenWindow: hidden unless the caller chose', () => {
+  assert.deepEqual(hiddenWindow({ cwd: '/x' }), { cwd: '/x', windowsHide: true });
+  assert.deepEqual(hiddenWindow({ windowsHide: undefined }), { windowsHide: true });
+  assert.deepEqual(hiddenWindow({ windowsHide: false }), { windowsHide: false });
 });

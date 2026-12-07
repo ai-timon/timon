@@ -28,7 +28,7 @@ import type { Assert, Equals } from '../type-equality.js';
 
 import type {
   PluginApprovalEvent, PluginApprovalEventKind, PluginKanbanPipelineEvent, PluginKanbanPipelineEventKind,
-} from './contract/kanban-pipelines.js';
+} from './sdk-contract/kanban-pipelines.js';
 
 export const PLUGIN_KANBAN_PIPELINE_EVENT_KINDS = Object.freeze([
   'kanban_pipeline_created', 'kanban_pipeline_updated', 'kanban_pipeline_deleted',

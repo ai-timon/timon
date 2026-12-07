@@ -5,17 +5,17 @@
  * so the whole decision logic runs under test with simulated ones. This file imports no Electron.
  */
 import {
-  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type ComputerUnavailableReason,
+  COMPUTER_DEFAULT_MAX_WIDTH, ComputerCommandError, FRONT_WINDOW, type AllAppsScope, type AllowedApp, type ComputerActor, type ComputerUseMode, type ComputerCommand, type PermissionKind, type ComputerUnavailableReason,
 } from './computer-use-protocol.js';
 import { clipToDisplay, imageToPoints, pointsToImage, screenshotSize, type DisplayInfo, type Frame, type ImageSize, type Region } from './computer-use-geometry.js';
 import { A11Y_DEFAULT_MAX_DEPTH, A11Y_PROBE_MAX_NODES, A11yError, buildTree, parseElementId, probeVerdict, type A11yBackend, type A11yBounds } from './computer-use-a11y.js';
 import type { PointerEvent } from './computer-use-pointer.js';
 import { selectA11yBackend } from './computer-use-a11y-select.js';
 import {
-  appMode, describeApp, findWindow, focusWindow, isAppExcluded, listWindows, readAccessibilityTitle, readForegroundWindow, readWindowTitleAt, windowApp, windowBounds,
+  appMode, describeApp, findWindow, focusWindow, isAppExcluded, listWindows, readAccessibilityTitle, readForegroundWindow, readWindowAt, windowApp, windowBounds,
   type ScreenPoint,
 } from './computer-use-windows.js';
-import { isTimonPage } from './computer-use-timon-page.js';
+import { isOwnProcess, isTimonPage } from './computer-use-timon-page.js';
 import {
   MAC_TRUST_SCRIPT, buildInputCommand, macCommand, type InputAction, type InputPlatform, type PointerMotion, type SystemCommand,
 } from './computer-use-input.js';
@@ -45,7 +45,9 @@ export interface ComputerUseDeps {
    * Asks the system for the missing grant: the macOS prompt when it was never asked,
    * the matching Settings pane when the person already said no. Absent where nothing can be asked.
    */
-  requestPermission?: (reason: 'permission-screen' | 'permission-accessibility') => Promise<void>;
+  requestPermission?: (reason: 'permission-screen' | 'permission-accessibility', force?: boolean) => Promise<void>;
+  /** The bundle identifier of this app, read from the app itself; null when it cannot be read (development runs, tests). */
+  bundleId?: () => string | null;
   /** The accessibility backend; the one of the platform when absent. */
   a11y?: A11yBackend;
   /** Quits and starts the app again; absent where the shell cannot (tests). */
@@ -62,6 +64,11 @@ export interface ComputerUseDeps {
    * window whose title carries one shows a Timon page. Absent: the title's product name alone decides.
    */
   timonOrigins?: () => readonly string[];
+  /**
+   * The processes of the desktop app itself, read at each action: a window one of them owns is Timon's,
+   * whatever its title says. Absent: only the title decides.
+   */
+  ownPids?: () => readonly number[];
 }
 
 /** One prerequisite as the setup card shows it. `unsupported`: nothing the person can do on this machine. */
@@ -278,6 +285,25 @@ export class ComputerUseService {
     return { ...(await this.status()), requested };
   }
 
+  /**
+   * macOS keeps the grant of an older version of the app: the entry looks ticked but no longer applies.
+   * `tccutil reset` clears this app's entry so the prompt can appear again. The bundle id comes from the app,
+   * the service from the fixed kind: no argument of the caller reaches the command.
+   */
+  private async resetPermission(kind: PermissionKind): Promise<unknown> {
+    if (this.deps.platform !== 'darwin') throw new ComputerCommandError('Resetting a permission is only available on macOS.', 501, 'unsupported');
+    const bundle = this.deps.bundleId?.() ?? null;
+    if (!bundle || !/^[A-Za-z0-9.-]{1,200}$/.test(bundle)) throw new ComputerCommandError('The identifier of this app could not be read.', 501, 'reset_unavailable');
+    try {
+      await this.deps.exec({ file: 'tccutil', args: ['reset', kind === 'screen' ? 'ScreenCapture' : 'Accessibility', bundle] });
+    } catch { throw new ComputerCommandError('Resetting the permission failed.', 502, 'reset_failed'); }
+    this.probe = null;
+    // Ask again at once: the entry is gone, so the system prompt shows.
+    try { await this.deps.requestPermission?.(kind === 'screen' ? 'permission-screen' : 'permission-accessibility', true); } catch { /* the status shows what is still missing */ }
+    this.probe = null;
+    return { reset: kind, ...(await this.status()) };
+  }
+
   /** One command at a time: two inputs interleaved would be worse than a short wait. */
   handle(
     actor: ComputerActor, command: ComputerCommand, allowedApps: readonly (string | AllowedApp)[] = [], mode: ComputerUseMode = 'foreground', everything: AllAppsScope | null = null, agent?: string,
@@ -304,6 +330,10 @@ export class ComputerUseService {
       setTimeout(restart, 300).unref();
       return { restarting: true };
     }
+    if (command.command === 'reset_permission') {
+      if (actor !== 'human') throw new ComputerCommandError('Only a person can reset a computer permission.', 403, 'forbidden');
+      return this.resetPermission(command.kind);
+    }
     if (command.command === 'stop' || command.command === 'resume') {
       if (actor !== 'human') throw new ComputerCommandError('Only a person can stop or resume computer use.', 403, 'forbidden');
       if (command.command === 'stop') this.stop(); else this.resume();
@@ -326,7 +356,7 @@ export class ComputerUseService {
     if (actor === 'agent' && FOREGROUND_GATED.has(command.command)) {
       const front = await readForegroundWindow(platform, this.deps.exec);
       // Before the allowed applications: a browser on the list must not open Timon to the agent's clicks.
-      if (TIMON_PAGE_GATED.has(command.command)) this.refuseTimonPage(front.title, 'The window in front');
+      if (TIMON_PAGE_GATED.has(command.command)) this.refuseTimonPage(front, 'The window in front');
       await this.requireForeground(front.app, access, 'The foreground application');
     }
     if (command.command === 'a11y_probe_app' && actor !== 'human') {
@@ -363,10 +393,14 @@ export class ComputerUseService {
    * Only a person approves what Timon asks (a card, a permission), and the app cannot tell an injected
    * click from theirs: an agent's input is refused on any window showing Timon, whatever its application.
    */
-  private refuseTimonPage(title: string, subject: string): void {
-    let origins: readonly string[] = [];
-    try { origins = this.deps.timonOrigins?.() ?? []; } catch { /* an unreadable configuration: the title's product name still decides */ }
-    if (!isTimonPage(title, origins)) return;
+  private refuseTimonPage(window: { title: string; pid?: number }, subject: string): void {
+    let own: readonly number[] = [];
+    try { own = this.deps.ownPids?.() ?? []; } catch { /* unreadable: the title still decides */ }
+    if (!isOwnProcess(window.pid, own)) {
+      let origins: readonly string[] = [];
+      try { origins = this.deps.timonOrigins?.() ?? []; } catch { /* an unreadable configuration: the title's product name still decides */ }
+      if (!isTimonPage(window.title, origins)) return;
+    }
     throw new ComputerCommandError(
       `${subject} shows a Timon page. An agent never clicks, types or acts in Timon: approving a card or a permission there is for the user alone. `
       + 'Bring another window to the front, or ask the user to do this step themselves.', 403, 'computer_timon_page');
@@ -453,9 +487,9 @@ export class ComputerUseService {
     // Pressing a button through accessibility approves a card as surely as a click does. On macOS the
     // list's title comes from the window server; the window's AXTitle is judged as well.
     if (actor === 'agent') {
-      this.refuseTimonPage(entry.title, 'That window');
+      this.refuseTimonPage(entry, 'That window');
       const title = await readAccessibilityTitle(platform, this.deps.exec, entry.id);
-      if (title) this.refuseTimonPage(title, 'That window');
+      if (title) this.refuseTimonPage({ title }, 'That window');
     }
     // An application driven in the background never gets the user's focus, mouse or keyboard.
     const background = actor === 'agent' && this.requireAllowed(app, access, 'The application of that element') === 'background';
@@ -481,7 +515,7 @@ export class ComputerUseService {
       await (this.deps.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(150);
       if (actor === 'agent') {
         const front = await readForegroundWindow(platform, this.deps.exec);
-        this.refuseTimonPage(front.title, 'The window in front');
+        this.refuseTimonPage(front, 'The window in front');
         await this.requireForeground(front.app, access, 'The foreground application');
       }
       await this.input(actor, platform, display, { command: 'key', keys: platform === 'darwin' ? 'cmd+a' : 'ctrl+a' });
@@ -633,8 +667,8 @@ export class ComputerUseService {
       : action.kind === 'click' || action.kind === 'move' || action.kind === 'scroll' ? [{ x: action.x, y: action.y }] : [];
     for (const point of points) {
       const screen: ScreenPoint = { x: (display.originX ?? 0) + point.x, y: (display.originY ?? 0) + point.y };
-      const title = await readWindowTitleAt(platform, this.deps.exec, screen, display.scaleFactor);
-      if (title) this.refuseTimonPage(title, 'The window under that point');
+      const under = await readWindowAt(platform, this.deps.exec, screen, display.scaleFactor);
+      if (under) this.refuseTimonPage(under, 'The window under that point');
     }
   }
 

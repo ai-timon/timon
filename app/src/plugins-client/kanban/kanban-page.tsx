@@ -374,7 +374,7 @@ export function KanbanClient({ defaultAgent }: { defaultAgent?: string }) {
                 <SelectItem value={ALL_FILTER}>{i18n('kanbanPage.filterAll')}</SelectItem>
                 {agentOptions(agents, filters).map((name) => (
                   <SelectItem key={name} value={name}>
-                    {name}
+                    {identities.get(name)?.identity.label ?? name}
                   </SelectItem>
                 ))}
               </SelectContent>

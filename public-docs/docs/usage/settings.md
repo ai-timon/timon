@@ -37,6 +37,8 @@ Stored secrets are never displayed by default. To read one again, open it from t
 
 The **Obsidian** tab is the last one of **Settings → Memory**, which opens on **Injection**. Type the path of your vault folder, or choose **Browse**: the desktop app on this computer opens your system's folder picker; connected to another machine, or in a plain browser, Timon lists the folders of the machine it runs on, since that is where the vault is read.
 
+**Let agents write in the vault**, on the same tab, is on by default: every agent may write in the vault folder as in its own project, so a mission in Accept edits mode, or a Claude Code mission in Auto mode, notes a decision there without a card, and the sandbox lets it through. Turn it off to make a write in the vault ask first, or be refused on a mission nobody watches. A vault you gave an agent or a project as a read-only extra folder stays read-only for it.
+
 ## Memory presets
 
 In **Settings → Resources → Confinement**, Timon shows detected RAM and the automatic RAM
@@ -116,7 +118,8 @@ Built-in and plugin providers keep their name, picture and connection under
 their provider's control. On the Claude page, **Settings** holds the
 **Long-lived token** row: **Create** makes one in the app, through the same
 sign-in page and code as above (valid for a year, missions then never renew
-the sign-in), **Renew** replaces it, and the row's **…** menu pastes one
+the sign-in); when Claude Code finishes the sign-in by itself in a browser it
+opened, the dialog ends on its own with no code to paste. **Renew** replaces it, and the row's **…** menu pastes one
 printed by `claude setup-token` in a terminal or removes it (see
 [macOS](../installation/macos.md#keep-timon-running-when-you-are-logged-out)).
 
@@ -142,7 +145,7 @@ Use the live backend catalogue (`timon backends`) rather than copying model IDs 
 Open a provider in **Settings → AI models → Providers**: its **Program** section shows the command-line tool Timon runs for it on this computer (`claude`, `codex`, `grok`, `copilot`…). Only a superadmin, or an account with full access to the Providers screen, signed in to the app sees it. A provider reached over the network has no program, and no such section.
 
 - A **Version** row: the installed version, and the newer one when there is one (`v2.1.322 · 2.1.325 available`), or what stands in the way — **Not found on this computer**, **The path you set cannot be run**. Its **…** menu opens **Advanced settings**, which shows the one path Timon launches; when that path is a link, **About this path** shows the file it points to.
-- **Install** runs the vendor's official installer when the tool is missing (Claude Code, Codex, Grok, Copilot CLI, Pi, Antigravity; opencode on macOS and Linux); **Update** runs it again when the vendor has published a newer version. The command being run and the installer's own output appear while it works; **Run it yourself** shows the same command to paste into a terminal. Hermes, and opencode on Windows, link to their vendor's installation page instead. Pi's installer needs Node.js 22.19 or newer and npm already installed. Timon supports opencode 1: with opencode 2 installed, it says so and offers neither install nor update, which would replace it.
+- **Install** runs the vendor's official installer when the tool is missing (Claude Code, Codex, Grok, Copilot CLI, Pi, Antigravity; opencode on macOS and Linux); **Update** runs it again when the vendor has published a newer version. When the copy Timon runs was installed globally with npm, **Update** updates that copy with npm (`npm install -g --prefix <its folder> <package>@latest`) rather than installing a second one beside it. If a newer copy of the tool is elsewhere on the computer and Timon does not run it, the card says which copy missions run and where the newer one is, and no longer offers an update that would not reach the copy missions run: uninstall the older copy, or set the newer one as the path under **Advanced settings**. The command being run and the installer's own output appear while it works; **Run it yourself** shows the same command to paste into a terminal. Hermes, and opencode on Windows, link to their vendor's installation page instead. Pi's installer needs Node.js 22.19 or newer and npm already installed. Timon supports opencode 1: with opencode 2 installed, it says so and offers neither install nor update, which would replace it.
 - Timon looks for new versions shortly after it starts and then every 12 hours. To stop these checks, turn off the **Check for CLI updates** setting (`TIMON_CLI_UPDATE_CHECK`); `TIMON_CLI_UPDATE_INTERVAL_HOURS` sets the interval, one hour at the least. Turned off, Timon asks the vendors for nothing and still shows the installed version.
 - **Check again**, in the row's **…** menu, looks for the tool once more, and for a newer version — after you installed one while Timon was running, or after you edited `host.binaries` in `timon.config.json` by hand — without restarting.
 - A provider installed from the agents catalog shows the version installed, and **Update to…** when the catalog has a newer one (**Reinstall** when its files changed or are missing). Its logo is the one the catalog publishes: an agent installed before Timon carried these logos gets it the next time the list reads the catalog, without a reinstall.
@@ -251,7 +254,9 @@ A card opened by a mission nobody is watching (a Kanban task, a routine, a sub-m
 - **Delay before auto-deny (human notified)** (35 min by default): the same card, once a push notification reached one of your devices.
 - **Delay before a form expires (autonomous missions)** (30 min by default): a form the agent opens, which takes reading and choosing.
 
-All three stay under the **Silent turn before reap** delay above. When a form expires and the agent asks the same questions again, the new card starts from what you had already ticked and typed in this browser tab. The Kanban planner does the same, and also keeps your choices across a page reload, until you launch the plan.
+All three stay under the **Silent turn before reap** delay above.
+
+**Delay before an MCP confirmation is cancelled** (15 min by default, `TIMON_ELICITATION_TIMEOUT_MS`) is the time you have to answer an MCP server that asks you to confirm an action from a conversation; past it, Timon answers **Cancel** for you. An autonomous mission never shows that card: its requests are declined at once. See [When a server asks you to confirm](connectors.md#when-a-server-asks-you-to-confirm). When a form expires and the agent asks the same questions again, the new card starts from what you had already ticked and typed in this browser tab. The Kanban planner does the same, and also keeps your choices across a page reload, until you launch the plan.
 
 ## Conversation titles
 

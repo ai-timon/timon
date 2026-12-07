@@ -35,6 +35,8 @@ In the cockpit, the chat card shows its agents as one row of avatars, the one yo
 
 ## Your conversations and automated missions
 
+The **Missions** table shows the total cost reported in USD. For a Claude mission, Timon carries that total across process restarts. When a turn stops before the provider reports its total, Timon keeps an estimate based on the token usage it has received for models with known prices.
+
 Many missions are not conversations you started: Kanban tasks, routines and triggers, an agent delegating to another or waking up on a message, Timon's own maintenance. A small icon before each title in the Missions table tells who started it (hover it for the label), and the **Origin** filter keeps only one kind:
 
 | Origin | Started by |
@@ -47,7 +49,7 @@ Many missions are not conversations you started: Kanban tasks, routines and trig
 
 **Automated** keeps everything except your own conversations. In the chat, untick **Automated missions** in the filter menu of the mission list to show only your own conversations; the mission you have open stays listed.
 
-The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A wake-up that answers another agent's request sits under the mission that asked. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
+The Missions table nests its rows the way the chat list groups them by orchestrator: a task, a wake-up or a sub-mission sits one level under the highest mission that launched it. When that mission is older than the table, or hidden by a filter, it is shown dimmed above its missions to place them, and not counted. A head you archived keeps its place, with the **Archived** badge; open it and choose **Restore** to put it back in your list. A small pin marks the missions you pinned. A wake-up that answers another agent's request sits under the mission that asked. Wake-ups saved before this grouping existed are placed the same way when Timon updates, if the mission they continue can be found for sure; the others stay on their own.
 
 ## The missions list of the chat
 
@@ -107,7 +109,7 @@ Through the API, `POST /api/missions/<id>/archive` and `POST /api/missions/<id>/
 
 ### Deleting a mission for good
 
-To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says the mission will be lost forever, with no way to bring it back, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, and its attachments and the files it produced in Timon. It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), and what the agents learned from it remains in their memory. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
+To remove a mission for good, stop it first, then right-click it and choose **Delete**. A red warning says Timon cannot bring the mission back afterwards, and lists what goes: its whole conversation and trace, its place in the agents' search of past missions, its attachments and the files it produced in Timon, and the history the agent's CLI kept of its sessions outside the Timon home (a session another mission still uses stays with that mission). It also lists what stays: its tasks remain on the board, the missions it launched remain (they simply no longer have a parent), and what the agents learned from it remains in their memory. **Archive**, next to **Delete**, takes it out of your list and keeps everything instead.
 
 **Delete** appears only for a mission that is not running, and only for its owner or a superadmin.
 
@@ -185,6 +187,17 @@ How a steer reaches the agent depends on its backend:
 
 When the turn was stopped to take your message, the chat shows "turn redirected". A message with a file attached is always queued. If the agent cannot be redirected right now (for example a Codex turn that has only just started), the message is queued instead and the chat says so.
 
+### The queued messages
+
+Messages that wait for the end of the turn are listed in a **Queued (N)** panel above the message box, visible only while at least one waits. Each line shows the start of the message, how many attachments it carries and the message it replies to. For each message you can:
+
+- **Edit** it in place: Enter saves, Escape cancels.
+- **Remove** it, or **move it up or down** to change the order in which the messages go out.
+- **Send now**: the message redirects the running turn, as Enter does. A message with files cannot do that, and a refused redirect leaves the message in the queue; a notice says so. When the agent is idle, it goes out at once.
+- **Clear all**, after a confirmation.
+
+The queue is kept in this browser, per conversation: it survives a reload and comes back when you return to the conversation, instead of being dropped when you open another one. Text, replies and attachments up to about half a megabyte each are kept; a larger attachment is lost on reload, and a notice warns you when that is the case. The queue is not shared with another browser or device.
+
 From a terminal, or from another agent with the `mission_steer` tool:
 
 ```bash
@@ -213,7 +226,9 @@ Hover a message to show its buttons; each one says what it does when you point a
 - **Reply** answers that message.
 - **Read aloud** reads it with your system's voice.
 
-Under your own messages, **Copy** and **Reply** are there too.
+Under your own messages, **Copy** and **Reply** are there too. **Edit** changes the message and sends it again, dropping what followed it: see [Editing a message](./edit-message.md).
+
+To ask about a specific passage, select text in an agent's message and click **Quote in chat**. Timon adds the selection above any text already in the message box, keeping supported formatting such as emphasis, lists and code. You can also select text using your browser's caret navigation and press **Alt+Shift+C**. Timon announces that the quote was added and focuses the message box. Add your question and send it when ready.
 
 ### Replying to a message
 
@@ -339,7 +354,7 @@ On a phone, or in a window too narrow for the columns to sit beside the conversa
 
 Multichat shows a grid of chats on a desktop screen. Pick a grid size from the grid menu at the top of the left side bar, then drag agents from the side bar anywhere onto a cell — an occupied cell is replaced, and dragging an agent by its cell header moves it or swaps it with another cell. Double-clicking an agent, or pressing `Enter` on it, puts it in the first empty cell. Each cell asks which conversation to continue, or starts a new one.
 
-The side bar groups agents by pole, project and team; groups start folded and remember whether you opened them. Type in the search field (or press `/` from anywhere on the page) to find an agent by name, role, project, pole or team — accents and case do not matter. `Enter` adds the first match to the first empty cell, `Esc` clears the search. `Ctrl+B` (`⌘B` on macOS) folds the side bar into a thin rail of avatars that you can still drag from.
+The side bar groups agents by workspace, project and team; groups start folded and remember whether you opened them. Type in the search field (or press `/` from anywhere on the page) to find an agent by name, role, project, workspace or team — accents and case do not matter. `Enter` adds the first match to the first empty cell, `Esc` clears the search. `Ctrl+B` (`⌘B` on macOS) folds the side bar into a thin rail of avatars that you can still drag from.
 
 To avoid rebuilding the same grid every time, save it as a template: open **Templates** at the top of the side bar and choose **Save current setup…**. A template keeps the grid size and which agent sits in each cell, not the conversations. Selecting a template later brings that setup back in one click; an agent already on screen keeps its current conversation, and an agent deleted since then leaves its cell empty. **Manage** renames a template, replaces it with the grid on screen, or deletes it. Templates belong to your account and follow you from the browser to the desktop app.
 
@@ -469,9 +484,11 @@ Under the message box, at the left, three pills show the model, its thinking lev
 |---|---|
 | **Plan** | Reads and proposes, changes nothing. |
 | **Ask** | Asks before every tool that is not pre-approved. |
-| **Accept edits** | Edits files freely, asks for the rest. |
-| **Auto** | The classifier allows safe actions and asks you only when in doubt. |
-| **Bypass** | Runs every tool without asking: no Allow/Deny card, no classifier. The agent is told so: it runs its commands itself instead of asking you for permission, and keeps its questions for real decisions. A trigger that runs a script is created without a card too, if your account may run scripts ([Triggers](./triggers.md#when-an-agent-asks-for-a-script)), and a trigger without a script or a routine is saved switched on instead of waiting for you ([Triggers](./triggers.md#for-agents)). |
+| **Accept edits** | Edits the project's files without asking, and asks you for everything else, commands included. |
+| **Auto** | File edits inside the project go through without a card. For everything else, the agent's own permission judge decides, alone: it runs what it finds safe and asks you for what it finds doubtful (a push, a deploy, data sent out, a publication), which Timon never approves on its own. Timon adds no check of its own to it. Meant for agents whose CLI has such a judge, such as Claude Code. |
+| **Bypass** | Runs every tool without asking: no Allow/Deny card, no classifier, and on Claude Code, Pi and Copilot no forbidden command (`sudo` or a restart of the Timon service run too): whoever picks Bypass takes the risk. The agent is told so: it runs its commands itself instead of asking you for permission, and keeps its questions for real decisions. A trigger that runs a script is created without a card too, if your account may run scripts ([Triggers](./triggers.md#when-an-agent-asks-for-a-script)), and a trigger without a script or a routine is saved switched on instead of waiting for you ([Triggers](./triggers.md#for-agents)). |
+
+On every backend that asks Timon before a tool runs (Claude Code, which Timon checks before each write or command, Antigravity, Hermes, Pi), the mode means the same thing. **Bypass** never shows a card: the thread notes each request it allowed. **Auto** and **Accept edits** let through a file edit whose files all stay in the project (the mission's folder, the project's own folder, also when a Kanban task works in a worktree of it, the agent's extra folders with write access, your Obsidian vault unless you turned that off in its settings, the worktree a pull-request job gave the mission or that checks out one of its projects, and the temporary folder). For anything else, **Auto** leaves the decision to the agent's own judge: what it asks Timon about is what it found doubtful, a command or an edit elsewhere, so Timon never allows it by itself; you get a card, whose **Always allow** covers the command and its subcommand. Timon adds no rule of its own to the judge: what the judge lets through runs, a write into another project or outside any project included. On an agent whose CLI has no judge of its own, everything else it asks about gets a card. **Accept edits** shows a card for anything else: a command, or an edit elsewhere, such as another project or your home folder. Timon reads where an edit goes from the files the request names, not from its title, and an edit that names none Timon can read counts as one elsewhere. A mission nobody watches (a Kanban task, a routine, a delegated mission) is refused at once what would need a card in these two modes, and the agent is told to report it rather than reach the same result another way; a request an **Always allow** you gave earlier covers still goes through. The questions and plans an agent submits to you are not permissions: they open in every mode.
 
 The new mode applies from your next message, and the conversation goes on where it was. A turn already running finishes in the mode it started with. **Bypass** asks for confirmation, and is offered only to accounts allowed to give agents any permission level (`agents:privileged-config`, held by administrators); an agent can never raise a conversation above its own level. Backends that only know three levels (Codex) offer **Plan**, **Auto** and **Bypass**, and the shield names the level the conversation really runs in: an agent set to **Ask** or **Accept edits** shows **Auto** there. The shield reads the mode again when you open it, when you come back to the window and at the end of each turn, so a change made in the agent's editor shows up without reloading the page. Backends whose permissions cannot change during a conversation show no shield, and neither does a conversation that has not started yet: the agent's own mode applies until then. **Composer controls**, in the chat appearance menu shown while you edit the layout, hides the shield.
 
@@ -485,6 +502,10 @@ If the provider gives up, the chat says its servers were unreachable and offers 
 
 A mission nobody watches (a Kanban task, a routine, a wake, a sub-mission) is retried by Timon instead, up to 3 times, 30 s, 1 min and 2 min apart, in the same session: the agent is asked to pick up where it stopped without redoing what it already did. The thread shows "Timon retry 1/3 in 30s…". An agent waiting on that mission's answer keeps waiting; if the last retry fails too, it is told the provider was unreachable and to try again later. A usage limit, a sign-in problem or a refused request is never retried this way. **Settings → AI models → Circuit breaker** holds the number of retries (0 turns them off).
 
+A Kanban task whose last retry fails too does not wait on that backend: its mission ends, the backend is set aside for every agent (as the circuit breaker does), and the task restarts on its fallback a couple of minutes later. Without a fallback, it waits for the backend to come back.
+
+If the provider rejects a request because the selected model is unknown or the request is invalid, the affected Kanban task stays **Blocked** with the provider's error. Check the selected model and the error before restarting the task. Other agents can still use the same backend.
+
 ## When a subscription quota is exhausted
 
 Timon records backend cooldowns and consults the fallback plan before dispatching more work. A recorded cooldown is never taken at its word: before each new mission or message, Timon checks the backend again, against the account's real usage when it can read it (the same figures as the LLM Quota widget), otherwise with a single attempt every two minutes. A backend whose quota has reopened is used again at once. Timon never falls back onto a backend whose CLI is not installed on the machine. Task-specific choices take precedence; a series can define different fallbacks for its coordinator and task types. An explicit refusal to fall back remains a refusal.
@@ -495,6 +516,6 @@ An orchestrator found stopped when Timon restarts is moved to its fallback witho
 
 Eligible pending work can move to another available backend. Running tasks are not all killed just because a different task hit its quota. A Kanban task stopped by its backend's quota, credit or availability restarts on its own, in a series or not, as soon as that backend is available again or a fallback can take it; a task whose fallback is refused waits for the backend to reopen. When the provider announced a reopening time, the task waits for it plus two minutes, without any coordinator agent having to wake up, and retries before that time are not counted against its automatic retries. Tasks blocked for a business reason are not automatically cleared as quota failures.
 
-When the provider answers that a **model is at capacity** (codex: "Selected model is at capacity", Anthropic: "Overloaded"), the task is not treated as a crash. It moves at once to its fallback backend, following the same order as above, and runs again there. The rest of the series and the backend's other models are not affected. If no fallback is available, the task is retried later on the same model, up to three times.
+When the provider answers that a **model is at capacity** (codex: "Selected model is at capacity", Anthropic: "Overloaded"), the task is not treated as a crash. It moves at once to its fallback backend, following the same order as above, and runs again there, without the Timon retries above: the provider has already retried on its own. The rest of the series and the backend's other models are not affected. If no fallback is available, the task is retried later on the same model, up to three times.
 
 The model catalogue and quota reset times come from the active backend. A missing usage probe is **unknown usage**, not a zero-percent gauge. A provider that does not report a reset time cannot give Timon an exact reopening promise.

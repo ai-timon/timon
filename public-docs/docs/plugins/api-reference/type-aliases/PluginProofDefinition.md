@@ -5,6 +5,11 @@
 
 > **PluginProofDefinition** = `object`
 
+A proof a plugin contributes (`kanban-pipelines:extend`), named
+`<plugin-id>:<id>`: it reads one output field of a plugin step, of
+`fieldType`. `check` should be pure and quick: bounded by `timeoutMs`
+(default 2 s, at most 10 s); a throw or a timeout means it does not hold.
+
 ## Properties
 
 ### description?

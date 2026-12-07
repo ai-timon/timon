@@ -22,6 +22,7 @@ import { NativeViewCover } from './native-view-cover';
 import { useOpenInNewWindow } from './open-window';
 import { useGlassScope } from '../components/glass-scope';
 import { useAgentMenuItem } from '../plugins-client/bots/agent-menu-slot';
+import { useAgentsView } from './agents-views';
 import { useProviderPage } from '../components/provider-page/provider-page-context';
 import { ProviderSection, ProviderSettingRow } from '../components/provider-page/provider-section';
 import { useProviderRow } from '../components/provider-list/provider-row-context';
@@ -35,6 +36,8 @@ import { GitStackProjectPicker, useGitStackProject } from '../plugins-client/kan
 import { useTodoOpener } from '../plugins-client/kanban/todo-opener';
 import { useFenceGrant } from '../components/chat/fence-grant-card';
 import { useProjectSettings } from '../components/project-settings-slot';
+import { useProjectSignal } from '../components/project-signal/project-signal';
+import { ProjectSignalAction, ProjectSignalLine } from '../components/project-signal/signal-line';
 import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '../components/widget-host/widget-self';
 import { onAccountSwitch } from './account-change';
 import { PLATFORM_MODULE_SOURCES, platformModuleExports } from './plugin-host/platform-modules';
@@ -320,6 +323,36 @@ test('the platform `react` module hands out the app\'s own React, and its React 
   assert.equal((PLATFORM_MODULES as Record<string, string>)['react/jsx-runtime'], undefined);
 });
 
+test('the views of the Agents page open wave 23 in the browser, after main shipped API 22', () => {
+  // A view that reads the page (`useAgentsView`) must declare 23, or a host 22
+  // would load it and its browser half would die on the missing export.
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.ok(snapshot.apiVersion >= 23);
+  assert.equal(UI_KIT.useAgentsView, useAgentsView);
+  for (const name of ['useAgentsView', 'useAgentsActionMenu', 'useAgentNodeCard', 'useAgentsWorkspaceSelector', 'useAgentsWorkspaceMenu', 'MenuActionItem']) {
+    assert.ok(platformModuleExports('ui.js').includes(name), name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 23, name);
+  }
+  assert.ok(declarations.includes('export function useAgentsView(): {'));
+  assert.ok(declarations.includes('export type AgentsViewInfo = {'));
+});
+
+test('the state lines of a project open wave 24 in the browser', () => {
+  // A line that reads its project (`useProjectSignal`) must declare 24, or a
+  // host 23 would load it and its browser half would die on the missing export.
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.ok(snapshot.apiVersion >= 24);
+  assert.equal(UI_KIT.useProjectSignal, useProjectSignal);
+  assert.equal(UI_KIT.ProjectSignalLine, ProjectSignalLine);
+  assert.equal(UI_KIT.ProjectSignalAction, ProjectSignalAction);
+  for (const name of ['useProjectSignal', 'ProjectSignalLine', 'ProjectSignalAction']) {
+    assert.ok(platformModuleExports('ui.js').includes(name), name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 24, name);
+  }
+  assert.ok(declarations.includes('export function useProjectSignal(): ProjectSignalValue | null;'));
+  assert.ok(declarations.includes('export type ProjectSignalProblem = {'));
+});
+
 /** Platform names a client bundle imports, per module file (`ui.js`, …). */
 function platformImports(source: string): Map<string, string[]> {
   const byModule = new Map<string, string[]>();
@@ -397,13 +430,13 @@ test('the pull request window opens in wave 20, with its slot', () => {
   assert.ok(declarations.includes('run(id: PullRequestActionId): void;'));
 });
 
-test('the Kanban pipelines editor opens in wave 21, with its slot', () => {
-  // A plugin naming `kanban.pipeline.editor` declares 21, which
-  // `SLOT_API_VERSIONS` enforces on the daemon side: a host 20 has no hook.
-  assert.ok(snapshot.apiVersion >= 21);
+test('the Kanban pipelines editor opens in wave 25, with its slot', () => {
+  // A plugin naming `kanban.pipeline.editor` declares 25, which
+  // `SLOT_API_VERSIONS` enforces on the daemon side: a host 24 has no hook.
+  assert.ok(snapshot.apiVersion >= 25);
   assert.equal(UI_KIT.usePipelineEditor, usePipelineEditor);
   assert.ok(platformModuleExports('ui.js').includes('usePipelineEditor'));
-  assert.equal(snapshot.modules['ui.js']?.usePipelineEditor?.since, 21);
+  assert.equal(snapshot.modules['ui.js']?.usePipelineEditor?.since, 25);
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
   assert.ok(declarations.includes('export function usePipelineEditor(): PipelineEditorValue | null;'));
 });

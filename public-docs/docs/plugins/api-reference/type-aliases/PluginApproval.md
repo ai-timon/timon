@@ -5,6 +5,8 @@
 
 > **PluginApproval** = `object`
 
+An approval waiting on a chain: ids and the step only, never what the step handed over.
+
 ## Properties
 
 ### id
@@ -23,11 +25,15 @@
 
 > **kind**: `"step"` \| `"publish"`
 
+`step`: a closed step's chain waits; `publish`: nothing of the job is pushed before the decision.
+
 ***
 
 ### missionId
 
 > **missionId**: `string` \| `null`
+
+The step's mission, `null` for a task closed outside one.
 
 ***
 

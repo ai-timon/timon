@@ -42,6 +42,7 @@ export function dialectFromDefinition(def: NativeProviderDefinition): AnyDialect
     ...(def.permission.appliesMode === true ? { appliesPermissionMode: true } : {}),
     ...(def.permission.supportedModes ? { supportedPermissionModes: [...def.permission.supportedModes] } : {}),
     ...(def.permission.nestedSandbox ? { nestedSandbox: def.permission.nestedSandbox } : {}),
+    ...(def.permission.fenceUnixSockets ? { fenceUnixSockets: def.permission.fenceUnixSockets } : {}),
     ...(def.permission.byAgent !== undefined && def.permission.byAgent !== false
       ? { permissionsByAgent: typeof def.permission.byAgent === 'function' ? def.permission.byAgent : () => true }
       : {}),
@@ -61,6 +62,7 @@ export function dialectFromDefinition(def: NativeProviderDefinition): AnyDialect
             : { run: def.session.compact.run },
         }
       : {}),
+    ...(def.session.rewind ? { nativeRewind: def.session.rewind } : {}),
   };
 
   if (isRemoteDefinition(def)) {
@@ -110,6 +112,9 @@ export function dialectFromDefinition(def: NativeProviderDefinition): AnyDialect
       : () => { /* a new launch carries the next turn */ },
     parseLine: (line) => codec.parseLine(line),
     extractSessionId: (ev) => codec.extractSessionId(ev),
+    ...(codec.answerHostRequest
+      ? { answerHostRequest: (proc, requestId, answer) => codec.answerHostRequest!({ stdin: proc.stdin, stdout: proc.stdout }, requestId, answer) }
+      : {}),
   };
   return dialect;
 }

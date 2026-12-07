@@ -30,7 +30,7 @@ const TITLED = [
   'mission_permission_mode_get', 'mission_permission_mode_set', 'mission_summarize', 'mission_fork', 'mission_egress',
   'mission_reindex', 'trace_backfill',
   // mcp-tools-kanban.mjs
-  'kanban_get', 'kanban_attach_series', 'series_fallback_clear', 'series_role_clear', 'worktree_info', 'worktree_create',
+  'kanban_get', 'kanban_attach_series', 'kanban_retry', 'series_fallback_clear', 'series_role_clear', 'worktree_info', 'worktree_create',
   'worktree_dispose', 'pr_open', 'pr_land', 'pr_branch', 'pipeline_list', 'pipeline_get', 'pipeline_create', 'pipeline_run',
   'pipeline_run_status', 'pipeline_delete', 'kanban_pipeline_list', 'kanban_pipeline_get', 'kanban_pipeline_create',
   'kanban_pipeline_update', 'kanban_pipeline_duplicate', 'kanban_pipeline_delete', 'routine_list', 'routine_create', 'routine_update',
@@ -54,6 +54,8 @@ const TITLED = [
   'setup_request_avatar', 'setup_set_soul', 'setup_recruit_team', 'setup_create_tim', 'setup_finish',
   // mcp-tools-ui-documents.mjs
   'ui_render', 'ui_document_get',
+  // mcp-tools-chrome.mjs
+  'chrome_tabs', 'chrome_tab_act',
   // timon-mcp-catalog.mjs
   'agent_list', 'kanban_add', 'kanban_update', 'kanban_mark_as_done', 'kanban_mark_as_failed', 'kanban_list',
   'kanban_delete', 'series_fallback_set', 'series_role_set', 'series_role_list', 'series_fallback_list',

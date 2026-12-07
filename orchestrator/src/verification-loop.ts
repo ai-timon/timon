@@ -61,7 +61,7 @@ import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js
 import { stepRoleOf } from './user-pipeline-step.js';
 import { approvalStateOf } from './chain-approval.js';
 import { notifyUser } from './notify.js';
-import { daemonMessage } from './daemon-message.js';
+import { daemonMessage, decodeDaemonMessage, type DaemonMessage } from './daemon-message.js';
 import { warnSandboxCascadeAhead } from './sandbox-cascade.js';
 import { parseReviewVerdict } from './review-verdict.js';
 import { execFileHost } from './host/index.js';
@@ -177,9 +177,10 @@ function projectOfTask(task: TaskRow): string | null {
   }
 }
 
-/** Host cwd of a task's agent (project root) — required to seed a child agent.
- *  Null if the config cannot be read. */
+/** Use the registered project root when seeding roles for an explicit project. */
 function cwdOfTask(task: TaskRow): string | null {
+  const projectCwd = task.project ? dbApi.getProjectRow(task.project)?.cwd : null;
+  if (projectCwd) return projectCwd;
   try {
     return loadConfig(task.agent_name).cwd ?? null;
   } catch {
@@ -993,3 +994,60 @@ export async function runVerificationChain(task: TaskRow, chain?: ChainDefinitio
 /** The repair loop's bound in the default pipeline (`full`), read from its
  *  review step; a chain reads its own definition's. */
 export const VERIFICATION_MAX_ITERATIONS: number = maxIterationsOf(definitionFor(DEFAULT_PIPELINE), 'review') ?? 3;
+
+/** The cap of the chain whose root is `rootId`: its definition's review
+ *  bound, the default pipeline's when the root cannot be read. */
+function chainCapOf(rootId: string, getTask: (id: string) => TaskRow | undefined): number {
+  const root = getTask(rootId);
+  return root ? maxIterations(dbApi.chainDefinitionOf(root).definition) : VERIFICATION_MAX_ITERATIONS;
+}
+
+/**
+ * The cap a closed review stops its chain on, or null when the chain goes on.
+ * Read at the review's close, a tick before `handleReviewDone` blocks the
+ * root: the pilot's return said `changes_requested` and nothing about the
+ * cap, so the pilot requeued the last code round for a rework.
+ */
+export function reviewReachesCap(
+  task: Pick<TaskRow, 'type' | 'verification_root_id' | 'iteration' | 'done_comment'>,
+  getTask: (id: string) => TaskRow | undefined = (id) => dbApi.getTask(id),
+): number | null {
+  if (task.type !== 'review' || !task.verification_root_id) return null;
+  if (parseReviewVerdict(task.done_comment).verdict !== 'changes_requested') return null;
+  const cap = chainCapOf(task.verification_root_id, getTask);
+  return task.iteration + 1 > cap ? cap : null;
+}
+
+/** Where a chain stopped on the iteration cap: its root and the root's block. */
+export interface ChainCapHold {
+  rootId: string;
+  reason: string;
+  code: DaemonMessage;
+}
+
+/**
+ * The cap hold of the chain `task` belongs to: its root sits BLOCKED on
+ * `verification_cap_reached`. The cap is a stop only a person lifts, by moving
+ * the root off BLOCKED. Checking it only when the next round is created let a
+ * pilot that read `changes_requested` put the last code round back in the
+ * queue, and the dispatcher ran a fourth round.
+ */
+export function chainCapHold(
+  task: Pick<TaskRow, 'id' | 'type' | 'verification_root_id'>,
+  getTask: (id: string) => TaskRow | undefined = (id) => dbApi.getTask(id),
+): ChainCapHold | null {
+  if (task.type !== 'code' && task.type !== 'review') return null;
+  const rootId = task.verification_root_id;
+  if (!rootId || rootId === task.id) return null;
+  const root = getTask(rootId);
+  if (!root || root.status !== 'BLOCKED') return null;
+  const code = decodeDaemonMessage(root.blocked_reason_code);
+  if (code?.code !== 'verification_cap_reached') return null;
+  const reason = [
+    `Chain root ${rootId} is blocked on the cap of ${chainCapOf(rootId, getTask)} review rounds: no further round runs.`,
+    `A person lifts the cap by moving the root off BLOCKED, then puts this task back in the queue.`,
+    ``,
+    root.blocked_reason ?? '',
+  ].join('\n').trimEnd();
+  return { rootId, reason, code };
+}

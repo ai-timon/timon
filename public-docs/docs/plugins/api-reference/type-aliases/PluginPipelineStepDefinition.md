@@ -5,11 +5,15 @@
 
 > **PluginPipelineStepDefinition** = `object`
 
+One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job step.
+
 ## Properties
 
 ### config?
 
 > `optional` **config?**: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>
+
+A plugin step's settings, checked against its kind's `configFields`.
 
 ***
 
@@ -65,6 +69,8 @@
 
 > `optional` **onFail?**: `"ask"` \| `"repair"`
 
+`wait_checks` and `wait_remote_review` only.
+
 ***
 
 ### output?
@@ -82,6 +88,8 @@
 ### role?
 
 > `optional` **role?**: `string`
+
+The project role whose agent runs the step; absent on a step the daemon runs.
 
 ***
 

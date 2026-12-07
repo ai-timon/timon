@@ -24,7 +24,7 @@ import {
   type FieldType, type OutputField, type PipelineDefinition, type PluginConfigValue, type PluginProofId,
   type PluginRecord, type PluginStepKind,
 } from './pipeline-definition.js';
-import type { PluginStepJob, PluginStepRunContext } from './plugins/contract/kanban-pipelines.js';
+import type { PluginStepJob, PluginStepRunContext } from './plugins/sdk-contract/kanban-pipelines.js';
 
 /** How long a step's `run` may take unless the kind asks for less or more. */
 export const STEP_RUN_DEFAULT_TIMEOUT_MS = 60_000;
@@ -92,7 +92,7 @@ export const proofDeclarationSchema = z.strictObject({
 export type ProofDeclaration = z.output<typeof proofDeclarationSchema>;
 
 // What a step's `run` receives and answers: the public contract's own types.
-export type { PluginStepJob, PluginStepResult, PluginStepRunContext } from './plugins/contract/kanban-pipelines.js';
+export type { PluginStepJob, PluginStepResult, PluginStepRunContext } from './plugins/sdk-contract/kanban-pipelines.js';
 
 export type RegisteredStepKind = StepKindDeclaration & {
   kind: PluginStepKind;
