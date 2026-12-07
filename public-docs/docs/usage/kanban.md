@@ -393,7 +393,9 @@ while the board shows one project, it names that project's agents:
   only in a Git project, a doc only when an agent holds the librarian role)
   shows as grey lines;
 - the arrows between steps: a pass leads to the next step, a dashed red arrow
-  goes back for a new round, with its maximum (**max 3**).
+  goes back for a new round, with its maximum (**max 3**). In a step's
+  **Then**, **On pass** may also lead back to an earlier step: a loop, bounded
+  like any other ([Loops and visit budgets](#loops-and-visit-budgets)).
 
 Selecting a step opens it in the inspector, from top to bottom: its **Built-in
 behaviour** (part of the kind, not editable); its **Kind**; the **Agent**
@@ -432,19 +434,19 @@ verdict, a merge and its sha, a doc), and a **runner**, the agent that does it.
 The two are told apart: the card's title and icon are the kind's, its second
 line says who runs it.
 
-**Kind.** Every part step but the first can change kind (a pipeline starts
-with a code step). A pipeline has one step of each kind, in the order code,
-review, merge, doc: a kind another step holds, or one that does not fit at
-that place, is offered disabled with the reason. Changing the kind gives the
+**Kind.** Every part step but the first can change kind (the code task you
+create stands for the first step). A part may hold several steps of one kind;
+only the doc, which leads nowhere, is offered for the last step alone, and
+disabled elsewhere with the reason. The **+** on an arrow offers every kind the
+same way. Changing the kind gives the
 step what inserting a step of that kind would: a review gets its `verdict`
 field, its verdict proof and its way back to the code step; a merge gets its
 `merged_sha` field and proof. What belonged to the old kind goes (its default
 fields, its own proof, a way back the new kind cannot take); the fields and
 proofs you added that still make sense stay, and so do the instructions, the
 models and a named agent. The other steps keep every way back that is still
-valid, such as the return of a step a person approves; one that no longer is
-(an approval sending changes back to a step that is not a code or review step
-any more) goes too. Everything removed is listed under the picker until your
+valid, such as the return of a step a person approves, which may lead to any
+earlier step. Everything removed is listed under the picker until your
 next change, each way back with the step it left from. Built-ins stay read-only, and GitHub and plugin steps keep
 their kind.
 
@@ -531,8 +533,9 @@ Each step has these fields:
 | `kind` | `code`, `review`, `merge` or `doc` for a part; `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
 | `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role by default and runs on the agent that holds the librarian role, or another role; no other step can have the `doc` role. The wait steps and plugin steps, which the daemon runs, have none |
 | `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists and works in its project's repository. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
-| `on` | Where the chain goes next: `pass` (and `timeout`) to the next step, `fail` back to an earlier one |
-| `maxIterations` | How many times a `fail` may send the chain back, from 1 to 10 (3 by default): **Max rounds** in the editor |
+| `on` | Where the chain goes next on `pass`, `fail` and `timeout`: any part step, forward or back to an earlier one (a loop), never the step itself |
+| `maxIterations` | How many rounds a loop leaving this step may start, from 1 to 10 (3 by default): **Max rounds** in the editor |
+| `maxVisits` | Optional: how many times a loop may bring the chain back to this step, from 1 to 10; without it, its `maxIterations` ([Loops and visit budgets](#loops-and-visit-budgets)) |
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
 | `instructions` | Text for the agent that runs the step |
 | `output` | The contract: the fields the step's agent hands over (**Hands over**), each typed and required or not |
@@ -543,23 +546,50 @@ Each step has these fields:
 | `onFail` | `wait_checks` and `wait_remote_review` only: `ask` (the default) or `repair` (**On failure**, [GitHub steps](#github-steps)) |
 | `config` | A plugin step's settings, as its plugin declares them ([Plugin steps](#plugin-steps)) |
 
-A part's chain is a line: it starts with a `code` step, each step leads to the
-next one on `pass`, only `fail` goes back, each kind appears once among the
-part steps, and exactly one step is terminal. The part steps come in the order
-code, review, merge, doc (leave out the ones you do not want), then the steps
-run once per job, which follow their own rules below; a doc step is
-never terminal, since it documents the chain once it has ended; a review proves
-its verdict, a merge proves its commit, and only a review, or a step you
-approve, has a `fail` transition. A backend or a model the catalogue does not
-know (`timon backends`) is refused when you save. When something is wrong, the
-refusal names the step and the field, for example `step "review"
-(steps.1.maxIterations)`.
+A part's steps run in the order their transitions draw, not the order they are
+written in, and a part may hold several steps of one kind (two reviews, a
+second code round). Saving checks the graph:
+
+- the first step is the entry step, the one the code task you create stands
+  for; every other part step is reached from it by some transition;
+- exactly one part step is terminal, and it can still be reached from every
+  step (a doc step after it runs once it released its dependents);
+- a review reads, and a merge integrates, the branch a code step produces: on
+  every path from the entry step, a code step comes before them. A pipeline
+  therefore still starts with a code step in practice.
+
+What each kind always does still holds: a doc step is never terminal and leads
+nowhere on `pass` or `timeout`, since it documents the chain once it has ended;
+a review proves its verdict, a merge proves its commit; only a review, or a
+step you approve, has a `fail` transition, and a review's `fail` never leads to
+a merge (a merge waits for a passing review). The steps run once per job
+follow their own rules below, wherever they are written. A backend or a model
+the catalogue does not know (`timon backends`) is refused when you save. When
+something is wrong, the refusal names the step and the field, for example
+`step "review" (steps.1.maxIterations)`, and never repeats the value you sent.
+
+#### Loops and visit budgets
+
+A transition to a step written before the one that ends is a loop: a `fail`
+back to the code step (the review loop), a `pass` from a merge back to a code
+step for another round, a second review that sends the work back to the first.
+Every loop is bounded twice:
+
+- the step it leaves counts the rounds: past its `maxIterations`, the loop
+  stops;
+- the step it leads back to counts its visits: past its `maxVisits` (or, when
+  it sets none, its `maxIterations`), the loop stops.
+
+When a loop stops, the chain's first code task is blocked and its pilot is
+told, as when a review loop reaches its cap: nothing more runs until a person
+moves that task off **Blocked** and decides what follows. The built-ins keep
+their review loop of three rounds.
 
 #### Steps run once per job
 
 A step with `"scope": "job"` sits outside the parts' chains: it has no `on`
-transition, nothing leads to it, it is never `terminal`, and the steps run once
-per job come after every part step. Three sorts exist, each with its own
+transition, nothing leads to it, it is never `terminal`, and it runs after
+every part, wherever it is written among the steps. Three sorts exist, each with its own
 `createdBy`. A `daemon` step has a runner in Timon; a `pilot` step is a task
 the job's pilot creates from the plan's commands, so it happens only when the
 planner writes that command:
@@ -677,16 +707,15 @@ approval**. Open the task to see **What the step handed over**, then:
 - **Approve**: the chain goes on with the step's next step, or ends there and
   releases its dependents when the step is terminal;
 - **Request changes**, with a comment saying what to change: the chain takes
-  the step's `fail` transition, back to its code step (a new round of the
-  work) or to its review step (a new review of the code, for a merge or a doc
-  you send back), and that round reads your comment, as data, in its brief.
-  Past the step's `maxIterations`, the chain's first code task is blocked, as
-  for a review loop. A step with no `fail` transition leaves the chain
-  waiting, and its pilot is told. Tasks that depended on the step you sent
-  back keep waiting: make them depend on the chain's first code task instead.
-
-The `fail` transition of a step you approve leads to a code or a review step:
-running a merge or a doc again would not answer your comment.
+  the step's `fail` transition, to whichever part step it names: a code step
+  (a new round of the work), a review step (a new review of the code, for a
+  merge or a doc you send back), or a merge again. A code or review round
+  reads your comment, as data, in its brief. Past the loop's bounds ([Loops
+  and visit budgets](#loops-and-visit-budgets)), the chain's first code task
+  is blocked, as for a review loop. A step with no `fail` transition leaves
+  the chain waiting, and its pilot is told. Tasks that depended on the step
+  you sent back keep waiting: make them depend on the chain's first code task
+  instead.
 
 Who decides is fixed by the chain's root task, the code task the chain started
 from (for **Pull request**, the pull request task itself), never by the task
@@ -859,9 +888,12 @@ list is read or you pick another pipeline.
 ### How a chain runs
 
 The task then runs through your steps: Timon creates the next step when one
-ends, loops back on a `fail` up to the step's `maxIterations` (past it, the
-first task of the chain is blocked for you to decide), and releases the tasks
-that wait on it when the terminal step is done. The steps run once per job
+ends, follows a loop back up to its bounds (past them, the first task of the
+chain is blocked for you to decide), and releases the tasks that wait on it
+when the terminal step is done. Each task Timon creates for the chain records
+the step it stands for, so two steps of one kind are never confused: the
+second review follows the first because the pipeline says so, not because it
+is a review. The steps run once per job
 come after every part, each from whoever creates it ([Steps run once per
 job](#steps-run-once-per-job)): the planner's commands for the grouped merge
 and **Pull request**, Timon itself for the wait and plugin steps. What each kind always does stays true in any pipeline: a review only when
