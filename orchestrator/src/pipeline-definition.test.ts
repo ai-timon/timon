@@ -161,6 +161,31 @@ test('the terminal step must stay reachable from every step', () => {
   assert.ok(pipelineDefinitionSchema.safeParse(userCopy()).success);
 });
 
+test('after the terminal step, only doc steps may stop reaching it: a closed loop past it is refused', () => {
+  // merge (terminal) → polish → recheck → polish…: a loop that never comes back.
+  const loop = userCopy();
+  loop.steps[2]!.on = { pass: 'polish' };
+  loop.steps.splice(3, 1,
+    { id: 'polish', kind: 'code', role: 'code', on: { pass: 'recheck' } },
+    { ...structuredClone(loop.steps[1]!), id: 'recheck', on: { pass: 'polish', fail: 'polish' } },
+  );
+  const message = refusal(loop);
+  assert.match(message, /steps\.3\.on: the terminal step cannot be reached from this step/);
+  assert.match(message, /steps\.4\.on: the terminal step cannot be reached from this step/);
+  assert.doesNotMatch(message, /steps\.[0-2]\.on:/);
+
+  // The same loop coming back to the merge is a loop like any other.
+  const back = structuredClone(loop);
+  back.steps[4]!.on = { pass: 'merge', fail: 'polish' };
+  assert.ok(pipelineDefinitionSchema.safeParse(back).success);
+
+  // Two docs in a row after the terminal step are the documentation.
+  const docs = userCopy();
+  docs.steps[3]!.on = { pass: 'notes' };
+  docs.steps.push({ id: 'notes', kind: 'doc', role: 'doc' });
+  assert.ok(pipelineDefinitionSchema.safeParse(docs).success);
+});
+
 test('a review or merge needs a code step before it on every path from the entry step', () => {
   const reviewFirst = userCopy();
   reviewFirst.steps = [reviewFirst.steps[1]!, reviewFirst.steps[0]!, reviewFirst.steps[2]!, reviewFirst.steps[3]!];

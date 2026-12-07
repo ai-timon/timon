@@ -155,7 +155,7 @@ export const DEFAULT_MAX_ITERATIONS = 3;
 export const MAX_VISITS = 10;
 
 /**
- * How many times a chain may reach a step through a loop: its own
+ * How many times one chain may run a step, however it reaches it: its own
  * `maxVisits`, else its `maxIterations` (what bounded a loop before visit
  * budgets existed), never above `MAX_VISITS`.
  */
@@ -272,7 +272,7 @@ export const pipelineStepSchema = z.strictObject({
   /** Bound of the chain's rounds when this step sends the work back to an
    *  earlier step: the iteration counter a loop increments. */
   maxIterations: z.number().int().min(1).max(10).default(DEFAULT_MAX_ITERATIONS),
-  /** How many times a loop may bring the chain back to this step
+  /** How many times one chain may run this step, forward visits included
    *  (`visitBudgetOf`): absent reads as `maxIterations`. Optional rather than
    *  defaulted, so a built-in's parsed form is unchanged. */
   maxVisits: z.number().int().min(1).max(MAX_VISITS).optional(),
@@ -559,13 +559,28 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
   };
   const reachable = walk([0]);
   const terminals = part.filter(({ s }) => s.terminal).map(({ i }) => i);
+  // The steps from which a terminal step can be reached: walked backwards
+  // from the terminal steps, over the transitions that lead to them.
+  const leadsToTerminal = new Set<number>(terminals);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const { i } of part) {
+      if (leadsToTerminal.has(i) || !successors(i).some((n) => leadsToTerminal.has(n))) continue;
+      leadsToTerminal.add(i);
+      grew = true;
+    }
+  }
+  // A step that cannot reach the terminal step is only allowed as the
+  // documentation written once the terminal step released the dependents:
+  // a doc step reached from it, which may lead only to more such doc steps
+  // (every successor of a step that cannot reach the terminal cannot either).
   const afterTerminal = walk(terminals);
   for (const { s, i } of part) {
     if (!reachable.has(i)) {
       ctx.addIssue({ code: 'custom', path: ['steps', i, 'id'], message: 'no transition leads to this step from the entry step' });
       continue;
     }
-    if (terminals.length > 0 && !afterTerminal.has(i) && !terminals.some((t) => walk([i]).has(t))) {
+    if (terminals.length > 0 && !leadsToTerminal.has(i) && !(s.kind === 'doc' && afterTerminal.has(i))) {
       ctx.addIssue({ code: 'custom', path: ['steps', i, 'on'], message: 'the terminal step cannot be reached from this step: the chain would never release its dependents' });
     }
   }
