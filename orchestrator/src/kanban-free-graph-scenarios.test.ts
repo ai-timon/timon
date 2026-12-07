@@ -1,0 +1,267 @@
+/**
+ * The free graph of a user pipeline end to end, on a throwaway TIMON_HOME and
+ * a real git repository, the way `kanban-user-pipeline-scenarios.test.ts`
+ * runs a line: agents commit in their worktree, the merger lands on `main` by
+ * reference, every task closes through `POST /api/tasks/close`, and the
+ * post-close chain runs on `task_done`.
+ *
+ *   - two reviews in a part: each task records its own step, and the second
+ *     review follows the first by step, not by kind;
+ *   - a loop past the visit budget of the step it leads back to hands the
+ *     chain to the pilot as the review cap does (root BLOCKED);
+ *   - a backward `pass` from a merge starts another code round, bounded by
+ *     the code step's visit budget;
+ *   - a built-in chain records its steps too.
+ *
+ * `npm test -- src/kanban-free-graph-scenarios.test.ts`
+ */
+import './test-home.js';
+import '../tests/helpers/isolated-git.js';
+import '../tests/helpers/no-load-gate.js';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import express from 'express';
+import { CHAIN_DONE, dbApi, type TaskRow } from './db.js';
+import { writeRoles } from './projects.js';
+import { startTaskChain } from './task-chain.js';
+import { chainCapHold } from './verification-loop.js';
+import { decodeDaemonMessage } from './daemon-message.js';
+import { createKanbanPipeline } from './kanban-pipelines.js';
+import { registerRoutes } from './plugins-bundled/kanban/routes.js';
+import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
+import { childrenOf, git, mkAgent } from '../tests/helpers/kanban-chain.js';
+await import('../tests/helpers/claude-provider.js');
+
+const PROJECT = 'loops';
+const REPO = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-free-graph-')));
+const WT_ROOT = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-free-graph-wt-')));
+git(REPO, 'init', '-q', '-b', 'main');
+writeFileSync(join(REPO, 'README.md'), 'loops\n');
+git(REPO, 'add', '-A');
+git(REPO, 'commit', '-qm', 'base');
+git(REPO, 'checkout', '-q', '--detach');
+
+writeRoles(PROJECT, {
+  review: { agent: 'loops.reviewer', backend: 'claude', model: 'sonnet' },
+  merge: { agent: 'loops.merger', backend: 'claude', model: 'sonnet' },
+});
+mkAgent('loops.coder', REPO, 'coder', PROJECT);
+mkAgent('loops.reviewer', REPO, 'reviewer', PROJECT);
+mkAgent('loops.merger', REPO, 'merger', PROJECT);
+
+const noCatalogue = { checkModels: () => [] };
+const verdict = { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } };
+const verdictProof = [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }];
+const merged = { merged_sha: { type: 'git_sha' } };
+const mergedProof = [{ id: 'merged_sha', field: 'merged_sha' }];
+
+// code → review → security (a second review) → merge.
+const TWO_REVIEWS = createKanbanPipeline({
+  id: 'two-reviews',
+  name: 'Two reviews',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'security', fail: 'code' } },
+    { id: 'security', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+  ],
+}, null, noCatalogue).definition.id;
+
+// The code step may be visited twice; the review allows more rounds than that.
+const BUDGETED = createKanbanPipeline({
+  id: 'budgeted',
+  name: 'Budgeted',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', maxVisits: 2, on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', maxIterations: 5, output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+  ],
+}, null, noCatalogue).definition.id;
+
+// After each merge, another code round: a backward pass, bounded by the budget.
+const POLISH = createKanbanPipeline({
+  id: 'polish',
+  name: 'Polish again',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', maxVisits: 2, on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof, on: { pass: 'code' } },
+  ],
+}, null, noCatalogue).definition.id;
+
+const app = express();
+app.use((_req, res, next) => { res.setHeader('connection', 'close'); next(); });
+app.use(express.json());
+app.use(createDaemonAuthMiddleware({ token: 'free-graph-test', required: true }));
+registerRoutes(app);
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+const stopChain = startTaskChain();
+after(() => { stopChain(); server.close(); });
+
+const settle = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+type CloseBody = { comment: string; merged_sha?: string; output?: unknown };
+
+/** Closes DONE as an agent does, asserts it was accepted, waits for its chain. */
+async function close(id: string, body: CloseBody): Promise<TaskRow> {
+  const r = await fetch(`${api}/api/tasks/close`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: 'Bearer free-graph-test' },
+    body: JSON.stringify({ id, outcome: 'done', ...body }),
+  });
+  assert.equal(r.status, 200, `close of ${id} refused: ${await r.text()}`);
+  const end = Date.now() + 10_000;
+  while (dbApi.getTask(id)?.chain_ran !== CHAIN_DONE && Date.now() < end) await settle(20);
+  const task = dbApi.getTask(id)!;
+  assert.equal(task.chain_ran, CHAIN_DONE, `chain of ${id} finished`);
+  return task;
+}
+
+/** A root code task on its own worktree, started: its chain froze the pipeline. */
+function mkCode(title: string, pipeline: string): { id: string; wt: string; branch: string } {
+  const id = randomUUID();
+  dbApi.createTask(id, title, 'loops.coder', { type: 'code', description: `Brief of ${title}.`, project: PROJECT, pipeline, baseBranch: 'main' });
+  const branch = `timon/task/${id}`;
+  const wt = join(WT_ROOT, id);
+  git(REPO, 'worktree', 'add', '-q', '-b', branch, wt, 'main');
+  dbApi.setTaskWorktree(id, wt, branch, 'main');
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'loops.coder', title);
+  dbApi.assignTaskMission(id, missionId);
+  assert.equal(dbApi.getChainPipeline(id)?.pipeline_id, pipeline, 'the root froze its pipeline');
+  return { id, wt, branch };
+}
+
+function commitWork(wt: string, label: string): void {
+  writeFileSync(join(wt, `${label.replace(/\W+/g, '-')}.txt`), `${label} ${randomUUID()}\n`);
+  git(wt, 'add', '-A');
+  git(wt, 'commit', '-qm', `work: ${label}`);
+}
+
+function landOnMain(branch: string): string {
+  const wt = join(WT_ROOT, `merge-${randomUUID()}`);
+  git(REPO, 'worktree', 'add', '-q', '--detach', wt, 'main');
+  git(wt, 'merge', '-q', '--no-ff', '-m', 'merge: integrate the task branch into main', branch);
+  git(wt, 'push', '-q', '.', 'HEAD:refs/heads/main');
+  return git(REPO, 'rev-parse', 'main');
+}
+
+const only = (rows: TaskRow[], label: string): TaskRow => {
+  assert.equal(rows.length, 1, `exactly one ${label}`);
+  return rows[0]!;
+};
+
+test('two reviews in a part: each task records its step, and the second review follows the first', async () => {
+  const code = mkCode('Add the payments', TWO_REVIEWS);
+  commitWork(code.wt, 'payments');
+  await close(code.id, { comment: 'payments added' });
+
+  const first = only(childrenOf(code.id, 'review'), 'first review');
+  assert.equal(first.chain_step_id, 'review');
+  await close(first.id, { comment: 'fine', output: { verdict: 'pass' } });
+
+  const second = only(childrenOf(first.id, 'review'), 'second review');
+  assert.equal(second.chain_step_id, 'security', 'a review after a review: its own step');
+  assert.equal(second.verification_root_id, code.id);
+  assert.match(second.description ?? '', /the review step before this one, task \[/);
+  assert.equal(childrenOf(first.id, 'merge').length, 0, 'the first review does not merge');
+
+  await close(second.id, { comment: 'secure', output: { verdict: 'pass' } });
+  const merge = only(childrenOf(second.id, 'merge'), 'merge');
+  assert.equal(merge.chain_step_id, 'merge');
+  const done = await close(merge.id, { comment: 'merged', merged_sha: landOnMain(code.branch) });
+  assert.equal(done.status, 'DONE');
+  assert.equal(dbApi.getTask(code.id)?.status, 'DONE', 'the chain ended without a block');
+});
+
+test('a refused second review loops to the code step, and the next round reviews again from the first', async () => {
+  const code = mkCode('Add the refunds', TWO_REVIEWS);
+  commitWork(code.wt, 'refunds');
+  await close(code.id, { comment: 'refunds added' });
+  const first = only(childrenOf(code.id, 'review'), 'first review');
+  await close(first.id, { comment: 'fine', output: { verdict: 'pass' } });
+  const second = only(childrenOf(first.id, 'review'), 'second review');
+  await close(second.id, { comment: 'unsafe', output: { verdict: 'changes_requested' } });
+
+  const round = only(childrenOf(second.id, 'code'), 'code round 2');
+  assert.equal(round.chain_step_id, 'code');
+  assert.equal(round.iteration, 2);
+  commitWork(code.wt, 'refunds 2');
+  await close(round.id, { comment: 'made safe' });
+  const again = only(childrenOf(round.id, 'review'), 'review round 2');
+  assert.equal(again.chain_step_id, 'review', 'the code step leads to the first review again');
+});
+
+test('a loop past the visit budget of the step it leads back to blocks the root, as the review cap does', async () => {
+  const root = mkCode('Build the ledger', BUDGETED);
+  commitWork(root.wt, 'ledger');
+  await close(root.id, { comment: 'ledger built' });
+  const first = only(childrenOf(root.id, 'review'), 'review 1');
+  await close(first.id, { comment: 'not yet', output: { verdict: 'changes_requested' } });
+  const round = only(childrenOf(first.id, 'code'), 'code round 2');
+  commitWork(root.wt, 'ledger 2');
+  await close(round.id, { comment: 'reworked' });
+  const second = only(childrenOf(round.id, 'review'), 'review 2');
+  await close(second.id, { comment: 'still not', output: { verdict: 'changes_requested' } });
+
+  // The review allows 5 rounds, but the code step was visited twice already.
+  assert.equal(childrenOf(second.id, 'code').length, 0, 'no third code round');
+  const blocked = dbApi.getTask(root.id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  const message = decodeDaemonMessage(blocked.blocked_reason_code);
+  assert.equal(message?.code, 'verification_cap_reached');
+  assert.equal(message?.params.max, 2);
+  // The hold the pilot meets if it requeues the last code round.
+  assert.ok(chainCapHold(dbApi.getTask(round.id)!));
+});
+
+test('a backward pass from the merge starts another code round, then stops at the code step\'s budget', async () => {
+  const root = mkCode('Polish the docs site', POLISH);
+  commitWork(root.wt, 'site');
+  await close(root.id, { comment: 'site built' });
+  const review = only(childrenOf(root.id, 'review'), 'review 1');
+  await close(review.id, { comment: 'ok', output: { verdict: 'pass' } });
+  const merge = only(childrenOf(review.id, 'merge'), 'merge 1');
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+
+  const round = only(childrenOf(merge.id, 'code'), 'code round after the merge');
+  assert.equal(round.chain_step_id, 'code');
+  assert.equal(round.iteration, 2, 'a loop counts one more round');
+  assert.equal(round.worktree_path, root.wt, 'on the same branch and worktree');
+
+  commitWork(root.wt, 'site 2');
+  await close(round.id, { comment: 'polished' });
+  const review2 = only(childrenOf(round.id, 'review'), 'review 2');
+  await close(review2.id, { comment: 'ok', output: { verdict: 'pass' } });
+  const merge2 = only(childrenOf(review2.id, 'merge'), 'merge 2');
+  await close(merge2.id, { comment: 'merged again', merged_sha: landOnMain(root.branch) });
+
+  assert.equal(childrenOf(merge2.id, 'code').length, 0, 'the code step\'s budget (2) is spent');
+  const blocked = dbApi.getTask(root.id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  assert.deepEqual(decodeDaemonMessage(blocked.blocked_reason_code), {
+    code: 'chain_loop_bound_reached', params: { step: 'code', max: 2, taskId: merge2.id },
+  });
+  const hold = chainCapHold(dbApi.getTask(round.id)!);
+  assert.equal(hold?.code.code, 'chain_loop_bound_reached');
+});
+
+test('a built-in chain records its steps on the tasks the daemon creates', async () => {
+  const code = mkCode('Fix the footer', 'full');
+  commitWork(code.wt, 'footer');
+  await close(code.id, { comment: 'footer fixed' });
+  const review = only(childrenOf(code.id, 'review'), 'review');
+  assert.equal(review.chain_step_id, 'review');
+  await close(review.id, { comment: 'verdict: pass' });
+  const merge = only(childrenOf(review.id, 'merge'), 'merge');
+  assert.equal(merge.chain_step_id, 'merge');
+});

@@ -355,6 +355,8 @@ export const pipelineDefinitionSchema = z.strictObject({
   // error. Only ids the schema has accepted as existing are quoted.
   def.steps.forEach((step, i) => {
     const at = (...rest: (string | number)[]) => ['steps', i, ...rest];
+    // Any event may lead to any part step, an earlier one included: a loop is
+    // bounded by the steps' `maxIterations` and visit budgets (`nextStep`).
     for (const [event, target] of Object.entries(step.on)) {
       if (target === undefined) continue;
       const targetIndex = indexOf.get(target);
@@ -367,11 +369,9 @@ export const pipelineDefinitionSchema = z.strictObject({
       } else if (def.steps[targetIndex]!.scope === 'job') {
         ctx.addIssue({ code: 'custom', path: at('on', event), message: `a transition cannot lead to the job step "${target}"` });
       }
-      // Only `fail` may go back: it is the loop bounded by `maxIterations`.
-      // A backward `pass` or `timeout` would be an unbounded loop.
-      else if (event !== 'fail' && targetIndex < i) {
-        ctx.addIssue({ code: 'custom', path: at('on', event), message: `a ${event} transition cannot go back to an earlier step "${target}"` });
-      }
+    }
+    if (step.maxVisits !== undefined && step.scope !== 'part') {
+      ctx.addIssue({ code: 'custom', path: at('maxVisits'), message: 'only a part step has a visit budget: a job step runs once' });
     }
     step.proof.forEach((proof, p) => {
       if (isNamespaced(proof.id)) {
@@ -409,15 +409,9 @@ export const pipelineDefinitionSchema = z.strictObject({
           ctx.addIssue({ code: 'custom', path: at('proof', p, 'id'), message: 'only a part step or the open_pr step can wait for an approval' });
         } else if (step.proof.findIndex((other) => other.id === 'approved_by_human') !== p) {
           ctx.addIssue({ code: 'custom', path: at('proof', p, 'id'), message: 'a step waits for one approval at most' });
-        } else if (!publication) {
-          // Changes requested take the step's `fail` transition: a new code
-          // round, or a new review of the code. Nothing else can answer a
-          // person's comment (a merge or a doc again would redo the same).
-          const target = step.on.fail === undefined ? undefined : def.steps[indexOf.get(step.on.fail) ?? -1];
-          if (target && target.kind !== 'code' && target.kind !== 'review') {
-            ctx.addIssue({ code: 'custom', path: at('on', 'fail'), message: 'changes a person requests go back to a code or review step' });
-          }
         }
+        // Changes a person requests take the step's `fail` transition, to
+        // whichever part step the definition names.
         return;
       }
       if (!('field' in proof)) return;
@@ -457,7 +451,7 @@ export const pipelineDefinitionSchema = z.strictObject({
     if (step.terminal && step.scope === 'part') terminals++;
   });
   if (terminals !== 1) ctx.addIssue({ code: 'custom', path: ['steps'], message: 'exactly one part step must be terminal' });
-  if (def.steps[0]?.kind !== 'code') ctx.addIssue({ code: 'custom', path: ['steps', 0, 'kind'], message: 'a pipeline starts with a code step' });
+  graphIssues(def.steps, indexOf, ctx);
   githubOrderIssues(def.steps, ctx);
   pluginOrderIssues(def.steps, ctx);
   if (def.builtin && def.steps.some((s) => isGithubStepKind(s.kind))) {
@@ -513,26 +507,81 @@ function pluginStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
 }
 
 /**
- * The plugin steps come after every part step, and a pipeline ends its job
- * either on the forge (the GitHub steps) or on plugin steps, not both: the
- * GitHub steps follow the pull request landing, which knows nothing of a
- * plugin step, so one ordering of the two could not be kept.
+ * A pipeline ends its job either on the forge (the GitHub steps) or on plugin
+ * steps, not both: the GitHub steps follow the pull request landing, which
+ * knows nothing of a plugin step, so one ordering of the two could not be
+ * kept. Where a job step is written among the part steps does not matter:
+ * it runs once per job, outside the part's graph.
  */
 function pluginOrderIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
-  let seenPlugin = false;
-  const github = steps.some((s) => isGithubStepKind(s.kind));
-  steps.forEach((step, i) => {
-    if (isPluginStepKind(step.kind)) {
-      if (!seenPlugin && github) {
-        ctx.addIssue({ code: 'custom', path: ['steps', i, 'kind'], message: 'a pipeline with GitHub steps has no plugin step' });
-      }
-      seenPlugin = true;
-    } else if (seenPlugin && step.scope === 'part') {
-      ctx.addIssue({ code: 'custom', path: ['steps', i, 'kind'], message: 'the plugin steps come after every part step' });
-    }
-  });
+  if (!steps.some((s) => isGithubStepKind(s.kind))) return;
+  const first = steps.findIndex((s) => isPluginStepKind(s.kind));
+  if (first >= 0) ctx.addIssue({ code: 'custom', path: ['steps', first, 'kind'], message: 'a pipeline with GitHub steps has no plugin step' });
 }
 type IssueSink = { addIssue: (issue: { code: 'custom'; path: (string | number)[]; message: string }) => void };
+
+/** Kinds that work in the chain's worktree, which a code step creates. */
+const WORKTREE_KINDS: ReadonlySet<string> = new Set(['review', 'merge']);
+
+/**
+ * The part's graph, read from its transitions rather than from the order its
+ * steps are written in:
+ *  - the entry step, the first, is a part step the daemon chains: the root
+ *    task the plan creates stands for it;
+ *  - every part step can be reached from the entry step;
+ *  - from every part step the chain can still reach its terminal step, or the
+ *    step runs once the terminal step released the dependents (a doc);
+ *  - a review reads, and a merge integrates, the branch a code step produces
+ *    in the chain's worktree: every path from the entry step to one of them
+ *    passes through a code step.
+ * Each message names the step; a transition target is only quoted once the
+ * schema accepted it as a step id.
+ */
+function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, number>, ctx: IssueSink): void {
+  const entry = steps[0];
+  if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') {
+    ctx.addIssue({ code: 'custom', path: ['steps', 0, 'scope'], message: 'the first step is the entry step: a part step the daemon chains, which the root task stands for' });
+    return;
+  }
+  const part = steps.map((s, i) => ({ s, i })).filter(({ s }) => s.scope === 'part');
+  const successors = (i: number): number[] => Object.values(steps[i]!.on)
+    .map((target) => (target === undefined ? undefined : indexOf.get(target)))
+    .filter((t): t is number => t !== undefined && t !== i && steps[t]!.scope === 'part');
+  const walk = (from: number[], through: (i: number) => boolean = () => true): Set<number> => {
+    const seen = new Set<number>(from);
+    const queue = [...from];
+    while (queue.length > 0) {
+      const i = queue.shift()!;
+      if (!through(i)) continue;
+      for (const next of successors(i)) if (!seen.has(next)) { seen.add(next); queue.push(next); }
+    }
+    return seen;
+  };
+  const reachable = walk([0]);
+  const terminals = part.filter(({ s }) => s.terminal).map(({ i }) => i);
+  const afterTerminal = walk(terminals);
+  for (const { s, i } of part) {
+    if (!reachable.has(i)) {
+      ctx.addIssue({ code: 'custom', path: ['steps', i, 'id'], message: 'no transition leads to this step from the entry step' });
+      continue;
+    }
+    if (terminals.length > 0 && !afterTerminal.has(i) && !terminals.some((t) => walk([i]).has(t))) {
+      ctx.addIssue({ code: 'custom', path: ['steps', i, 'on'], message: 'the terminal step cannot be reached from this step: the chain would never release its dependents' });
+    }
+  }
+  // Reached from the entry step without passing through a code step: no
+  // branch exists there yet.
+  const beforeCode = walk([0], (i) => steps[i]!.kind !== 'code');
+  for (const { s, i } of part) {
+    if (!WORKTREE_KINDS.has(s.kind) || !beforeCode.has(i)) continue;
+    ctx.addIssue({
+      code: 'custom', path: ['steps', i, 'kind'],
+      message: s.kind === 'merge'
+        ? 'a merge step integrates the branch a code step produces: a code step must come before it on every path from the entry step'
+        : 'a review step reads the branch a code step produces: a code step must come before it on every path from the entry step',
+    });
+  }
+}
 
 /** What one step must be on its own regarding the GitHub steps: a chain step
  *  names its role and has no `onFail`; a GitHub step runs once per job, as
@@ -576,19 +625,17 @@ function githubStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
 }
 
 /**
- * The GitHub steps come after every other step, once each, in the order of
- * `GITHUB_STEP_KINDS`, and a `wait_*` step needs the `open_pr` that opens
- * what it waits on.
+ * The GitHub steps run once each, in the order of `GITHUB_STEP_KINDS` among
+ * themselves, and a `wait_*` step needs the `open_pr` before it that opens
+ * what it waits on. They are job steps, outside the part's graph: where they
+ * are written among the part steps does not matter.
  */
 function githubOrderIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
   let lastRank = -1;
   const hasOpen = steps.some((s) => s.kind === 'open_pr');
   steps.forEach((step, i) => {
     const rank = (GITHUB_STEP_KINDS as readonly string[]).indexOf(step.kind);
-    if (rank < 0) {
-      if (lastRank >= 0) ctx.addIssue({ code: 'custom', path: ['steps', i, 'kind'], message: 'the GitHub steps come after every other step' });
-      return;
-    }
+    if (rank < 0) return;
     if (rank === lastRank) ctx.addIssue({ code: 'custom', path: ['steps', i, 'kind'], message: `a pipeline has one ${step.kind} step` });
     else if (rank < lastRank) {
       ctx.addIssue({ code: 'custom', path: ['steps', i, 'kind'], message: `the GitHub steps run in the order ${GITHUB_STEP_KINDS.join(', ')}` });

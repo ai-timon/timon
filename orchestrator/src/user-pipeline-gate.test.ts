@@ -34,14 +34,18 @@ function issuesOf(steps: unknown[]): { path: (string | number)[]; message: strin
   }
 }
 
-test('a line runs its kinds in order: code, review, merge, doc', () => {
-  const issues = issuesOf([
+test('the kinds run in any order the graph allows: a review after a merge, but never one before any code', () => {
+  assert.deepEqual(issuesOf([
     { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
     { id: 'merge', kind: 'merge', role: 'merge', output: sha, proof: shaProof, on: { pass: 'review' } },
     { id: 'review', kind: 'review', role: 'review', output: verdict, proof: reviewProof, terminal: true },
+  ]), []);
+  const issues = issuesOf([
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: reviewProof, on: { pass: 'code' } },
+    { id: 'code', kind: 'code', role: 'code', terminal: true },
   ]);
-  assert.deepEqual(issues.map((i) => i.path.join('.')), ['steps.2.kind']);
-  assert.match(issues[0]!.message, /cannot come after the merge step "merge"/);
+  assert.deepEqual(issues.map((i) => i.path.join('.')), ['steps.0.kind']);
+  assert.match(issues[0]!.message, /a code step must come before it on every path/);
 });
 
 test('a doc step is never terminal, a review proves its verdict, a merge its sha, only a review fails', () => {
@@ -106,6 +110,27 @@ test('a review as terminal step: its pass releases the dependents, with no merge
   const review: DepRow = { id: 'r1', type: 'review', status: 'DONE', done_comment: 'verdict: changes_requested', verification_root_id: 'c1', iteration: 1, deps: '["c1"]' };
   assert.equal(gate([code, review], codeThenReview).ok, false);
   assert.deepEqual(gate([code, { ...review, done_comment: 'verdict: pass' }], codeThenReview), { ok: true });
+});
+
+test('two reviews in a part: the dependents wait for the terminal step by its id, not for the first review', () => {
+  const twoReviews = definition([
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: verdict, proof: reviewProof, on: { pass: 'security', fail: 'code' } },
+    { id: 'security', kind: 'review', role: 'review', output: verdict, proof: reviewProof, on: { fail: 'code' }, terminal: true },
+  ]);
+  const first: DepRow & { chain_step_id: string } = {
+    id: 'r1', type: 'review', status: 'DONE', done_comment: 'verdict: pass', verification_root_id: 'c1', iteration: 1, deps: '["c1"]', chain_step_id: 'review',
+  };
+  assert.equal(gate([code, first], twoReviews).ok, false, 'the first review passing is not the terminal step');
+  const second = { ...first, id: 'r2', deps: '["r1"]', chain_step_id: 'security', status: 'PENDING' as const, done_comment: null };
+  assert.equal(gate([code, first, second], twoReviews).ok, false);
+  assert.equal(gate([code, first, { ...second, status: 'DONE', done_comment: 'verdict: changes_requested' }], twoReviews).ok, false);
+  assert.deepEqual(gate([code, first, { ...second, status: 'DONE', done_comment: 'verdict: pass' }], twoReviews), { ok: true });
+  // A newer code round still running: the terminal step will be reached again.
+  const round: DepRow & { chain_step_id: string } = {
+    id: 'c2', type: 'code', status: 'IN_PROGRESS', done_comment: null, verification_root_id: 'c1', iteration: 2, deps: '["r2"]', chain_step_id: 'code',
+  };
+  assert.equal(gate([code, first, { ...second, status: 'DONE', done_comment: 'verdict: pass' }, round], twoReviews).ok, false);
 });
 
 test('without a definition lookup, a user pipeline dependency is held like full, as before', () => {
