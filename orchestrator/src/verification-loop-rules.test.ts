@@ -265,9 +265,9 @@ test('VL-22: a pass review re-dispatched and closed pass again keeps its single 
   assert.equal(childrenOf(reviewId, 'merge').length, 1);
 });
 
-// ── VL-15 / VL-17: the erased done_comment ────────────────────────────────
+// ── VL-15 / VL-17: the done_comment kept on a block (upstream 2372a370) ──────
 
-test('pins current behaviour: an unreadable verdict moves the review to BLOCKED and erases its done_comment', async () => {
+test('pins current behaviour: an unreadable verdict moves the review to BLOCKED and keeps its done_comment', async () => {
   const rootId = mkCode();
   done(rootId);
   const prose = 'Looks mostly fine to me, a few nits here and there.';
@@ -275,18 +275,18 @@ test('pins current behaviour: an unreadable verdict moves the review to BLOCKED 
   await runTaskChain(reviewId);
   const review = dbApi.getTask(reviewId)!;
   assert.equal(review.status, 'BLOCKED');
-  assert.equal(review.done_comment, null, 'the reviewer\'s comment is gone from the row');
-  assert.ok(review.blocked_reason?.includes(prose), 'only its excerpt survives, in the blocked reason');
+  assert.equal(review.done_comment, prose, 'the reviewer\'s comment stays on the row');
+  assert.ok(review.blocked_reason?.includes(prose), 'its excerpt is also in the blocked reason');
   assert.equal(childrenOf(reviewId, 'merge').length + childrenOf(reviewId, 'code').length, 0);
 });
 
-test('pins current behaviour: the iteration cap moves the root to BLOCKED and erases its done_comment', async () => {
+test('pins current behaviour: the iteration cap moves the root to BLOCKED and keeps its done_comment', async () => {
   const rootId = mkCode();
   done(rootId, 'root work summary');
   const reviewId = mkReview(rootId, rootId, VERIFICATION_MAX_ITERATIONS, 'verdict: changes_requested\n{"suggested_fixes":"again"}');
   await runTaskChain(reviewId);
   const root = dbApi.getTask(rootId)!;
   assert.equal(root.status, 'BLOCKED');
-  assert.equal(root.done_comment, null, 'the coder\'s closing comment is gone from the root');
+  assert.equal(root.done_comment, 'root work summary', 'the coder\'s closing comment stays on the root');
   assert.equal(childrenOf(reviewId, 'code').length, 0);
 });

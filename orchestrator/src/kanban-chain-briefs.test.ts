@@ -208,6 +208,9 @@ test('doc task of a terminal merge: full text and fields', async () => {
   });
   dbApi.setTaskWorktree(ID.docMerge, join(FIXTURE_ROOT, 'worktrees', 'doc-merge'), 'timon/merge/doc', 'main');
   dbApi.setTaskMergedSha(ID.docMerge, 'a'.repeat(40));
+  // A task that ran had a mission: one closed without is never documented (upstream 2e90dbbb).
+  dbApi.createMission('mission-doc-merge', 'briefs.merger', 'exec', { channel: 'dispatcher' });
+  dbApi.assignTaskMission(ID.docMerge, 'mission-doc-merge');
   dbApi.updateTaskStatus(ID.docMerge, 'DONE', { doneComment: 'merged into main' });
   await maybeCreateDocTask(dbApi.getTask(ID.docMerge)!);
 

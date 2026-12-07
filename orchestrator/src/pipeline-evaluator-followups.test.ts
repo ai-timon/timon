@@ -93,12 +93,12 @@ test('a review created by hand with pipeline code-self under a full root keeps i
   assert.equal(childrenOf(review, 'doc').length, 0);
 });
 
-test('a review created by hand with no pipeline under a code-self root keeps its own rule: a doc', async () => {
+test('a review created by hand with no pipeline under a code-self root gets no doc: reviews are never documented', async () => {
   const root = mkTask('code', { pipeline: 'code-self' });
   const review = mkTask('review', { deps: [root] });
   dbApi.updateTaskStatus(review, 'DONE', { doneComment: 'verdict: pass' });
   await runTaskChain(review);
-  assert.equal(childrenOf(review, 'doc').length, 1);
+  assert.equal(childrenOf(review, 'doc').length, 0);
 });
 
 test('wake: a passing review of a frozen code-self chain is urgent, as no merge follows it', () => {

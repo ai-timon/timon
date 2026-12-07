@@ -55,8 +55,18 @@ function mkTask(type: TaskRow['type'], opts: {
   return id;
 }
 
+/** A task that ran had a mission: since upstream 2e90dbbb a task closed with
+ *  none (moved to DONE by hand) gets no doc, so the fixtures give each one. */
+function ranMission(taskId: string): void {
+  if (dbApi.getTask(taskId)?.mission_id) return;
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'docs.coder', 'exec', { channel: 'dispatcher' });
+  dbApi.assignTaskMission(taskId, missionId);
+}
+
 async function close(id: string, comment: string, sha?: string): Promise<TaskRow> {
   if (sha) dbApi.setTaskMergedSha(id, sha);
+  ranMission(id);
   dbApi.updateTaskStatus(id, 'DONE', { doneComment: comment });
   await runTaskChain(id);
   return dbApi.getTask(id)!;
@@ -108,10 +118,9 @@ test('DT-10: a grouped merge something else depends on (the PR task) gets no doc
   assert.equal(docsOf(merge), 0);
 });
 
-test('pins current behaviour: a review BLOCKED on an unreadable verdict still gets a doc', async () => {
-  // `maybeCreateDocTask` reads the row loaded before the verification step,
-  // still DONE, and nothing depends on the review: the doc is created on a
-  // task that is BLOCKED by the time it exists.
+test('pins current behaviour: a review BLOCKED on an unreadable verdict gets no doc', async () => {
+  // A review is a verdict on work, never landed work itself: no doc after it
+  // (upstream 2e90dbbb, #319).
   const root = mkTask('code', { pipeline: 'full' });
   await close(root, 'code done');
   const review = randomUUID();
@@ -119,12 +128,10 @@ test('pins current behaviour: a review BLOCKED on an unreadable verdict still ge
   dbApi.setTaskVerificationMeta(review, 1, root);
   await close(review, 'I think it is fine overall.');
   assert.equal(dbApi.getTask(review)?.status, 'BLOCKED');
-  const docs = childrenOf(review, 'doc');
-  assert.equal(docs.length, 1, 'doc created on the blocked review');
-  assert.equal(docs[0]!.status, 'PENDING');
+  assert.equal(docsOf(review), 0, 'no doc on a review');
 });
 
-test('pins current behaviour: the review that hits the iteration cap gets a doc', async () => {
+test('pins current behaviour: the review that hits the iteration cap gets no doc', async () => {
   const root = mkTask('code', { pipeline: 'full' });
   await close(root, 'code done');
   const review = randomUUID();
@@ -133,7 +140,7 @@ test('pins current behaviour: the review that hits the iteration cap gets a doc'
   await close(review, 'verdict: changes_requested\n{"suggested_fixes":"still wrong"}');
   assert.equal(dbApi.getTask(root)?.status, 'BLOCKED', 'the root carries the cap');
   assert.equal(dbApi.getTask(review)?.status, 'DONE');
-  assert.equal(docsOf(review), 1, 'the capped review is terminal, so it is documented');
+  assert.equal(docsOf(review), 0, 'a review is never documented, capped or not');
 });
 
 test('DT-12: a full code task with no review gets its doc directly (outside git, empty diff)', async () => {

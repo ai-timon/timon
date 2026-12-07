@@ -87,7 +87,17 @@ const settle = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, m
  * Closes a task DONE as an agent does, asserts the route accepted it, then
  * waits for its post-close chain to finish.
  */
+/** A task that ran had a mission: since upstream 2e90dbbb a task closed with
+ *  none (moved to DONE by hand) gets no doc, so the fixtures give each one. */
+function ranMission(taskId: string): void {
+  if (dbApi.getTask(taskId)?.mission_id) return;
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, dbApi.getTask(taskId)?.agent_name ?? 'flow.coder', 'exec', { channel: 'dispatcher' });
+  dbApi.assignTaskMission(taskId, missionId);
+}
+
 async function close(id: string, comment: string, mergedSha?: string): Promise<TaskRow> {
+  ranMission(id);
   const r = await fetch(`${api}/api/tasks/close`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', Authorization: 'Bearer flow-test' },
@@ -261,11 +271,11 @@ test('full: changes_requested up to the cap → the root goes BLOCKED, no fourth
   assert.match(blocked.blocked_reason ?? '', /Handle tabs\./);
   assert.equal(isAncestor(root.branch, 'main'), false, 'nothing landed');
 
-  // Exact chain: three reviews, two iterations, and the doc of the last review
-  // (see DT-11 in doc-task-rules.test.ts: pinned as today's behaviour).
+  // Exact chain: three reviews, two iterations, and no doc: a review is never
+  // documented, capped or not (upstream 2e90dbbb, #319).
   const types = descendants([root.id]).map((t) => `${t.type}:${t.iteration}`).sort();
-  assert.deepEqual(types, ['code:2', 'code:3', 'doc:1', 'review:1', 'review:2', 'review:3']);
-  only(childrenOf(last.id, 'doc'), 'doc on the capped review');
+  assert.deepEqual(types, ['code:2', 'code:3', 'review:1', 'review:2', 'review:3']);
+  assert.equal(childrenOf(last.id, 'doc').length, 0, 'no doc on the capped review');
 });
 
 test('code-self: the coder lands on main and closes with the sha; no review, no merge, no doc', async () => {
