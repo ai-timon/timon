@@ -302,7 +302,7 @@ const KANBAN_PLAN_TOOL = {
     + 'The human picks how the work runs — sequentially in this mission, sequentially in one fresh mission, or as Kanban tasks (full pipeline, code-self, code-group) — so it covers the sequential modes too, not only the Kanban ones. '
     + "DO NOT ENUMERATE backends or models yourself, and do not ask about them with `question`: the UI builds its menus from the live catalog, your values would be stale. Send only the chantier's title and its volets. "
     + 'When the volets differ in difficulty, give each a short `group` name (e.g. "simple" / "complex", 6 groups max): the human can then pick models per group, the general settings staying the default. Still no model names from you. '
-    + 'Returns {plan:{mode, roles:{<role>:{backend,model,fallbackBackend,fallbackModel}}, groups?:{<group>:{pipeline?, <role>:{…}}}, pipeline?}, commands:[...], note?, integration?:{mode,branch,base_ref,note}, pipelines?:{series:{id,roles}|null, groups:{<group>:{id,roles}}}} — `commands` being the exact `timon` commands to run, in order, to materialize the plan; `integration` is there when the project lands through a pull request; `pipelines` is there when the human picked a Kanban pipeline, each with the project roles its steps run on (`roles:[{role, steps:[{kind, backend?, model?, fallbackBackend?, fallbackModel?}]}]`, the models a step sets). If the human cancels, the tool errors. '
+    + 'Returns {plan:{mode, roles:{<role>:{backend,model,fallbackBackend,fallbackModel}}, groups?:{<group>:{pipeline?, <role>:{…}}}, pipeline?}, commands:[...], note?, integration?:{mode,branch,base_ref,note}, pipelines?:{series:{id,roles}|null, groups:{<group>:{id,roles}}}} — when the account saved a default plan with \"Skip the series plan dialog\" on, it returns that plan at once (its `plan.note` says so) instead of blocking; pass `ask: true` only if the person wants to choose this time. `commands` being the exact `timon` commands to run, in order, to materialize the plan; `integration` is there when the project lands through a pull request; `pipelines` is there when the human picked a Kanban pipeline, each with the project roles its steps run on (`roles:[{role, steps:[{kind, backend?, model?, fallbackBackend?, fallbackModel?}]}]`, the models a step sets). If the human cancels, the tool errors. '
     + MESSAGE_HINT
     + '(Formerly `ask_series_plan`.)',
   inputSchema: {
@@ -344,6 +344,10 @@ const KANBAN_PLAN_TOOL = {
         type: 'object',
         additionalProperties: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,39}$' },
         description: 'Optional pipeline per volet `group` (`{"<group>": "<pipeline id>"}`), same rule as `pipeline`; never `code-group`. Omit it unless the user asked for it.',
+      },
+      ask: {
+        type: 'boolean',
+        description: 'Set true ONLY when the person asked to choose the plan this time. By default an account that saved a default plan and turned on "Skip the series plan dialog" gets that plan back at once, with a `plan.note` saying it was applied without asking.',
       },
     },
     required: ['chantier', 'volets'],
@@ -461,6 +465,7 @@ rl.on('line', async (line) => {
         // The daemon judges both again, and drops one the account cannot use.
         if (args.pipeline !== undefined) form.pipeline = args.pipeline;
         if (args.group_pipelines !== undefined) form.group_pipelines = args.group_pipelines;
+        if (args.ask === true) form.ask = true;
         const decision = await callOrchestrator(FORM_CARD_TOOL, withMessage({ form }, args), tuid, signal);
         if (decision?.behavior === 'allow') {
           const u = decision.updatedInput ?? {};

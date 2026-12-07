@@ -817,6 +817,10 @@
         "type": "export",
         "since": 24
       },
+      "useChatMission": {
+        "type": "export",
+        "since": 24
+      },
       "usePipelineEditor": {
         "type": "export",
         "since": 25
