@@ -116,6 +116,56 @@ test('normalizing keeps every arrow back, of any event, and drops a forward fail
   accepted(schema, steps);
 });
 
+/** A pipeline written through the API: a forward branch (review's timeout
+ *  skips to the doc), a forward fail (security fails to the doc), a loop
+ *  (merge passes back to code), and a terminal step that is not the last. */
+function apiAuthored(): PipelineStepView[] {
+  const code = { ...defaultStep('code', []), on: { pass: 'review' } };
+  const review = { ...defaultStep('review', []), on: { pass: 'security', fail: 'code', timeout: 'doc' } };
+  const security = { ...defaultStep('review', []), id: 'security', on: { pass: 'merge', fail: 'doc' } };
+  const merge = { ...defaultStep('merge', []), on: { pass: 'doc' }, terminal: true };
+  const doc = { ...defaultStep('doc', []), role: 'doc' };
+  return [code, review, security, merge, doc];
+}
+
+const edges = (steps: PipelineStepView[]) => Object.fromEntries(steps.map((s) => [s.id, { ...s.on, terminal: s.terminal }]));
+
+test('inserting changes only the arrow it lands on: every other edge and the terminal flag stay', async () => {
+  const schema = await daemonSchema();
+  const before = apiAuthored();
+  accepted(schema, before);
+  const { steps, id } = insertStep(before, 'review', 'code');
+  const after = edges(steps);
+  assert.deepEqual(after[id], { pass: 'security', terminal: false }, 'the new step takes over where review passed');
+  assert.deepEqual(after.review, { pass: id, fail: 'code', timeout: 'doc', terminal: false }, 'the timeout branch stays');
+  for (const kept of ['code', 'security', 'merge', 'doc']) assert.deepEqual(after[kept], edges(before)[kept], kept);
+  accepted(schema, steps);
+});
+
+test('removing a step reconnects only the arrows that led to it; the rest of the graph stays', async () => {
+  const schema = await daemonSchema();
+  const before = apiAuthored();
+  const steps = removeStep(before, 'security');
+  const after = edges(steps);
+  assert.deepEqual(after.review, { pass: 'merge', fail: 'code', timeout: 'doc', terminal: false });
+  for (const kept of ['code', 'merge', 'doc']) assert.deepEqual(after[kept], edges(before)[kept], kept);
+  accepted(schema, steps);
+  // The terminal merge removed: the step that passed to it inherits the flag.
+  const noMerge = edges(removeStep(before, 'merge'));
+  assert.equal(noMerge.security!.terminal, true);
+  assert.equal(noMerge.security!.pass, 'doc', 'its pass goes where the merge led');
+  assert.equal(noMerge.code!.terminal, false);
+});
+
+test('a kind change keeps the forward branches of the other steps', () => {
+  const before = apiAuthored();
+  const { steps } = changeStepKind(before, 'security', 'code');
+  const after = edges(steps);
+  assert.deepEqual(after.security, { pass: 'merge', terminal: false }, 'a code step cannot fail: only its fail goes');
+  assert.deepEqual(after.review, edges(before).review, 'the review\'s timeout branch stays');
+  assert.deepEqual(after.merge, edges(before).merge);
+});
+
 test('a job step keeps no transition, and is not where a "+" inserts', () => {
   const steps = normalizeLine([
     { ...defaultStep('code', []), terminal: true },

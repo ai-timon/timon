@@ -7,13 +7,15 @@
  * `orchestrator/src/kanban-pipelines.ts`): every part step reached from the
  * first, the terminal step reachable from every step, a code step before
  * every review and merge, only a review (or a step a person approves) fails,
- * a doc leads nowhere on its own and is never terminal. The editor still lays its steps
- * on a line (`normalizeLine` after every structural edit: each part step
- * passes forward to the next one) and keeps every arrow that goes back, of
- * any event: a loop is bounded by the steps' visit budgets. A part may hold
- * several steps of one kind. Whatever the editor cannot keep by construction
- * (a step a backward pass left unreached, a proof on a field just removed)
- * comes back from the API as issues, placed on their step and field.
+ * a doc leads on its own only to another doc and is never terminal. A
+ * structural edit (insert, remove, change a kind) changes only the arrows it
+ * touches: every other transition, forward branches and loops of any event
+ * included, and the terminal flag stay as stored, so an edit never alters a
+ * path of a pipeline written through the API. A loop is bounded by the steps'
+ * visit budgets, and a part may hold several steps of one kind. Whatever the
+ * editor cannot keep by construction (a step a backward pass left unreached,
+ * a proof on a field just removed) comes back from the API as issues, placed
+ * on their step and field.
  */
 import {
   GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind,
@@ -124,7 +126,8 @@ export function githubStep(kind: GithubStepKind, steps: readonly PipelineStepVie
 }
 
 /**
- * Rewrites the transitions and the terminal flag after a structural edit: a
+ * Lays steps on a line, for a draft built from nothing (`newPipelineDraft`);
+ * an edit of existing steps never goes through it. A
  * part step that passes forward passes to the next one (the last to none),
  * and a timeout forward follows the pass; an arrow back to an earlier part
  * step stays, whatever its event (a fail only on a step that can fail: a
@@ -169,13 +172,33 @@ export function insertableKinds(steps: readonly PipelineStepView[], afterId: str
   return STEP_KIND_ORDER.filter((k) => k !== 'doc' || last);
 }
 
-/** Inserts a new step of `kind` right after `afterId` on the line. */
+/**
+ * Inserts a new step of `kind` right after `afterId`, on its `pass` arrow:
+ * `afterId` now passes to the new step, which passes on to where `afterId`
+ * led (a doc only to another doc). Only that arrow changes; every other
+ * transition and the terminal flag stay as they were, so an edit never alters
+ * a path it did not touch. The one exception: a step added after the terminal
+ * step at the end of its path (no pass of its own) becomes the terminal step,
+ * unless it is a doc, which is written once the chain has ended.
+ */
 export function insertStep(steps: readonly PipelineStepView[], afterId: string, kind: ChainStepKind): { steps: PipelineStepView[]; id: string } {
   const step = defaultStep(kind, steps);
   const index = steps.findIndex((s) => s.id === afterId);
-  const next = [...steps];
-  next.splice(index < 0 ? next.length : index + 1, 0, step);
-  return { steps: normalizeLine(next), id: step.id };
+  const after = steps[index];
+  if (!after || after.scope !== 'part') return { steps: [...steps, step], id: step.id };
+  const onward = after.on.pass;
+  const leadsOn = onward !== undefined && (kind !== 'doc' || steps.find((s) => s.id === onward)?.kind === 'doc');
+  const takesTerminal = after.terminal && onward === undefined && kind !== 'doc';
+  const inserted: PipelineStepView = {
+    ...step,
+    on: leadsOn ? { ...step.on, pass: onward } : step.on,
+    terminal: takesTerminal,
+  };
+  const next = steps.map((s) => (s.id === after.id
+    ? { ...s, on: { ...s.on, pass: inserted.id }, terminal: takesTerminal ? false : s.terminal }
+    : s));
+  next.splice(index + 1, 0, inserted);
+  return { steps: next, id: inserted.id };
 }
 
 /** A step can go unless it is the code step the pipeline starts with. */
@@ -184,12 +207,39 @@ export function canRemoveStep(steps: readonly PipelineStepView[], id: string): b
   return steps.some((s) => s.id === id) && first?.id !== id;
 }
 
-/** Removes a step; the line closes over it (its neighbours pass to each other). */
+/**
+ * Removes a step; the path closes over it. A `pass` or `timeout` arrow that
+ * led to it now leads where its own `pass` did; a `fail` arrow that led to it
+ * goes (the person picks another way back). Every other transition stays.
+ * A terminal step removed hands the terminal flag to the step whose `pass`
+ * led to it, else to the last part step left that is not a doc.
+ */
 export function removeStep(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
   if (!canRemoveStep(steps, id)) return [...steps];
+  const gone = steps.find((s) => s.id === id)!;
   // The wait steps wait on the pull request open_pr opens: they go with it.
-  const opens = steps.find((s) => s.id === id)?.kind === 'open_pr';
-  return normalizeLine(steps.filter((s) => s.id !== id && !(opens && isGithubStepKind(s.kind))));
+  const opens = gone.kind === 'open_pr';
+  const left = steps.filter((s) => s.id !== id && !(opens && isGithubStepKind(s.kind)));
+  const onward = gone.on.pass !== undefined && left.some((s) => s.id === gone.on.pass) ? gone.on.pass : undefined;
+  const closed = left.map((step) => {
+    if (step.on.pass !== id && step.on.fail !== id && step.on.timeout !== id) return step;
+    const on: PipelineStepView['on'] = {};
+    for (const event of TRANSITION_EVENTS) {
+      const to = step.on[event];
+      if (to === undefined) continue;
+      if (to !== id) on[event] = to;
+      else if (event !== 'fail' && onward !== undefined && onward !== step.id && (step.kind !== 'doc' || kindOf(left, onward) === 'doc')) on[event] = onward;
+    }
+    return { ...step, on };
+  });
+  if (!gone.terminal || gone.scope !== 'part') return closed;
+  const heir = closed.find((s) => s.scope === 'part' && steps.find((o) => o.id === s.id)?.on.pass === id && s.kind !== 'doc')
+    ?? [...partLine(closed)].reverse().find((s) => s.kind !== 'doc');
+  return closed.map((s) => (s.id === heir?.id ? { ...s, terminal: true } : s));
+}
+
+function kindOf(steps: readonly PipelineStepView[], id: string): string | undefined {
+  return steps.find((s) => s.id === id)?.kind;
 }
 
 /** Replaces one step by `patch` applied to it. */
@@ -586,18 +636,6 @@ export type KindChangeRemoval =
 type TransitionEvent = 'pass' | 'fail' | 'timeout';
 const TRANSITION_EVENTS: readonly TransitionEvent[] = ['pass', 'fail', 'timeout'];
 
-/**
- * May `step` keep a fail back to `to` on this line? A review's repair loop, or
- * the way back of a step a person approves (their requested changes take it),
- * to a step `failTargets` offers. What `normalizeLine` keeps of a fail, and
- * the approval returns it does not know about.
- */
-function failStays(steps: readonly PipelineStepView[], step: PipelineStepView, to: string): boolean {
-  if (step.scope !== 'part') return false;
-  if (step.kind !== 'review' && !step.proof.some((p) => p.id === APPROVAL_PROOF)) return false;
-  return failTargets(steps, step.id).some((s) => s.id === to);
-}
-
 /** The proofs only one kind carries: they go with it. */
 const KIND_PROOFS: Partial<Record<ChainStepKind, string>> = { review: 'review_verdict', merge: 'merged_sha' };
 
@@ -648,21 +686,44 @@ export function changeStepKind(
   const role = keepsRole ? step.role! : kind;
   if (step.role !== undefined && step.role !== from && !keepsRole) removed.push({ type: 'role', role: step.role });
 
-  const changed: PipelineStepView = {
-    ...step, kind, role, output, proof,
-    // A review gets the repair loop a new one would; any other kind keeps
-    // what it had, for the line's rules to judge.
-    on: kind === 'review' && !step.on.fail && after.on.fail ? { ...step.on, fail: after.on.fail } : step.on,
-  };
-  const edited = steps.map((s) => (s.id === id ? changed : s));
-  const normalized = normalizeLine(edited);
-  // Every step keeps a way back that is still valid: a review's repair loop,
-  // and the return of a step a person approves, whatever its kind
-  // (`failStays`), on the changed step as on any other.
-  const next = normalized.map((s) => {
-    const back = edited.find((e) => e.id === s.id)?.on.fail;
-    return back && !s.on.fail && failStays(normalized, s, back) ? { ...s, on: { ...s.on, fail: back } } : s;
+  // The changed step keeps its arrows, less those its new kind cannot run: a
+  // fail off a step that cannot fail (a review, or a step a person approves,
+  // can), a pass or timeout off a doc to anything but a doc. A review gets
+  // the repair loop a new one would.
+  const fails = kind === 'review' || proof.some((p) => p.id === APPROVAL_PROOF);
+  const on: PipelineStepView['on'] = {};
+  for (const event of TRANSITION_EVENTS) {
+    const to = step.on[event];
+    if (to === undefined) continue;
+    if (event === 'fail' ? fails : kind !== 'doc' || kindOf(steps, to) === 'doc') on[event] = to;
+  }
+  if (kind === 'review' && !on.fail && after.on.fail) on.fail = after.on.fail;
+  const changed: PipelineStepView = { ...step, kind, role, output, proof, on, terminal: kind === 'doc' ? false : step.terminal };
+  // The other steps keep every arrow, less those that now lead where their
+  // kind cannot go: a refused review never leads to a merge, a doc leads on
+  // only to another doc.
+  let next = steps.map((s) => {
+    if (s.id === id) return changed;
+    const dropFail = s.on.fail === id && s.kind === 'review' && kind === 'merge';
+    const dropOn = s.kind === 'doc' && kind !== 'doc';
+    if (!dropFail && !(dropOn && (s.on.pass === id || s.on.timeout === id))) return s;
+    const kept = { ...s.on };
+    if (dropFail) delete kept.fail;
+    if (dropOn && kept.pass === id) delete kept.pass;
+    if (dropOn && kept.timeout === id) delete kept.timeout;
+    return { ...s, on: kept };
   });
+  // The terminal flag moves only where the change forces it: off a step
+  // turned into a doc (back to the step whose pass leads to it), or onto a
+  // doc turned into another kind at the end of the terminal step's path.
+  if (step.terminal && kind === 'doc') {
+    const heir = next.find((s) => s.on.pass === id && s.kind !== 'doc' && s.scope === 'part')
+      ?? [...partLine(next)].reverse().find((s) => s.kind !== 'doc');
+    next = next.map((s) => (s.id === heir?.id ? { ...s, terminal: true } : s));
+  } else if (from === 'doc' && kind !== 'doc' && changed.on.pass === undefined) {
+    const terminal = next.find((s) => s.terminal && s.scope === 'part');
+    if (terminal?.on.pass === id) next = next.map((s) => ({ ...s, terminal: s.id === id }));
+  }
   // Every edge the change took away, from whichever step it left.
   for (const was of steps) {
     const now = next.find((s) => s.id === was.id);

@@ -643,7 +643,14 @@ export function TransitionFields({
   const next = line[line.findIndex((s) => s.id === step.id) + 1];
   // A pass may also lead back to an earlier step: a loop, bounded by budgets.
   const backs = passBackTargets(pipeline.steps, step.id);
-  const passBack = backs.some((b) => b.id === step.on.pass) ? step.on.pass! : '';
+  // A pass stored to another step ahead than the next one (a branch written
+  // through the API): shown as it is, never silently read as the next step.
+  const branch = step.on.pass !== undefined && step.on.pass !== next?.id && !backs.some((b) => b.id === step.on.pass)
+    ? pipeline.steps.find((s) => s.id === step.on.pass) : undefined;
+  const passBack = branch || backs.some((b) => b.id === step.on.pass) ? step.on.pass! : '';
+  // The same for a fail stored to a step the picker does not offer (ahead).
+  const failElsewhere = step.on.fail !== undefined && !targets.some((s) => s.id === step.on.fail)
+    ? pipeline.steps.find((s) => s.id === step.on.fail) : undefined;
   const failIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.fail', 'maxIterations']);
   const timeoutIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.timeout', 'on.pass', 'terminal']);
   // A review fails on its verdict; a step a person approves fails when they
@@ -651,7 +658,7 @@ export function TransitionFields({
   const fails = step.kind === 'review' || (hasApproval(step) && targets.length > 0);
   return (
     <div data-edit-transitions className="flex flex-col gap-2">
-      {backs.length > 0 && (
+      {(backs.length > 0 || branch) && (
         <Labelled label={t('kanbanPipelines.edit.passTo')}>
           <select data-edit-pass value={passBack} className={SELECT}
             onChange={(e) => patch(step.id, (s) => {
@@ -660,6 +667,7 @@ export function TransitionFields({
               return { ...s, on: to ? { ...on, pass: to } : on };
             })}>
             <option value="">{next ? t('kanbanPipelines.edit.passNext', { step: stepName(next) }) : t('kanbanPipelines.edit.passEnd')}</option>
+            {branch && <option value={branch.id}>{t('kanbanPipelines.edit.passNext', { step: stepName(branch) })}</option>}
             {backs.map((target) => (
               <option key={target.id} value={target.id}>{t('kanbanPipelines.edit.passBack', { step: stepName(target) })}</option>
             ))}
@@ -675,6 +683,7 @@ export function TransitionFields({
                 return { ...s, on: e.target.value ? { ...on, fail: e.target.value } : on };
               })}>
               <option value="">{t('kanbanPipelines.edit.failNone')}</option>
+              {failElsewhere && <option value={failElsewhere.id}>{stepName(failElsewhere)}</option>}
               {targets.map((target) => <option key={target.id} value={target.id}>{stepName(target)}</option>)}
             </select>
           </Labelled>
