@@ -59,6 +59,7 @@ import { taskProjectSlug } from './task-project.js';
 import { readRoles } from './projects.js';
 import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js';
 import { stepRoleOf } from './user-pipeline-step.js';
+import { stepAgentOf } from './pipeline-step-runner.js';
 import { approvalStateOf } from './chain-approval.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage, decodeDaemonMessage, type DaemonMessage } from './daemon-message.js';
@@ -217,6 +218,18 @@ export function roleAgentForProject(
   return resolveRoleAgent(slug, role, { cwd, spec, inherit });
 }
 
+/**
+ * Who a daemon-created step runs on: the agent the pipeline's step names,
+ * else the agent of the project role it declares (`roleAgentForProject`).
+ * A named agent is assigned as it is: whether it may still run in this
+ * project is the dispatcher's to judge, never a silent fallback on the post.
+ */
+function stepRunnerFor(
+  definition: PipelineDefinition, kind: 'review' | 'merge', slug: string | null, cwd: string | null, root: TaskRow,
+): string | null {
+  return stepAgentOf(definition, kind) ?? roleAgentForProject(slug, cwd, stepRoleOf(definition, kind), root);
+}
+
 /** True if a task of the given type already depends on `taskId`.
  *  O(n) over the kanban — acceptable as long as tasks stay in the hundreds. */
 function hasChildTask(taskId: string, type: 'review' | 'merge'): boolean {
@@ -306,7 +319,7 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
 
   const project = projectOfTask(task);
   // The project role the pipeline's review step declares (`review` for a built-in).
-  const reviewer = roleAgentForProject(project, cwdOfTask(task), stepRoleOf(definition, 'review'), task);
+  const reviewer = stepRunnerFor(definition, 'review', project, cwdOfTask(task), task);
   if (!reviewer) {
     console.warn(`[verification] code ${task.id}: project slug not found (agent=${task.agent_name}) — skip review`);
     return;
@@ -434,8 +447,9 @@ async function spawnMergeTask(review: TaskRow): Promise<void> {
   // convention seeded on the fly; falls back on the root's agent only if the
   // slug cannot be found (the root's cwd is the project root for the seed).
   // The project role the pipeline's merge step declares (`merge` for a built-in).
-  const mergeRole = stepRoleOf(definitionOf(chainOf(review), root.pipeline), 'merge');
-  const merger = roleAgentForProject(project, cwdOfTask(root), mergeRole, root) ?? root.agent_name;
+  const mergeDefinition = definitionOf(chainOf(review), root.pipeline);
+  const mergeRole = stepRoleOf(mergeDefinition, 'merge');
+  const merger = stepAgentOf(mergeDefinition, 'merge') ?? roleAgentForProject(project, cwdOfTask(root), mergeRole, root) ?? root.agent_name;
 
   const branch = root.branch_name ?? review.branch_name ?? '?';
   // Known base only: a null stays null so the dispatcher's fallback is the one
@@ -658,7 +672,10 @@ export function spawnRepairIteration(
     `You are working on the same branch \`${root.branch_name ?? '?'}\` and the same worktree as the previous version. Amend or extend the existing commits to answer the points raised.`,
   ].join('\n');
 
-  dbApi.createTask(codeId, `${root.title} [iter:${nextIter}]`, root.agent_name, {
+  // The code step's named agent, when it names one: the iteration is that
+  // step again, and the dispatcher routes it there in any case.
+  const coder = stepAgentOf(definitionOf(chain, root.pipeline), 'code') ?? root.agent_name;
+  dbApi.createTask(codeId, `${root.title} [iter:${nextIter}]`, coder, {
     description,
     priority: root.priority,
     deps: [task.id],
@@ -722,7 +739,7 @@ export function spawnReviewRound(
     .sort((a, b) => b.iteration - a.iteration)[0];
   if (!code) return null;
   const definition = definitionOf(chain, root.pipeline);
-  const reviewer = roleAgentForProject(projectOfTask(code), cwdOfTask(code), stepRoleOf(definition, 'review'), root);
+  const reviewer = stepRunnerFor(definition, 'review', projectOfTask(code), cwdOfTask(code), root);
   if (!reviewer) {
     console.warn(`[verification] ${sentBack.type} ${sentBack.id} sent back: no reviewer resolved — no review round`);
     return null;

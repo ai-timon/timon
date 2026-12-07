@@ -138,6 +138,9 @@ export type ChoiceOption<V extends string | number> = {
   textClass?: string;
   /** One line under the label in the list, for a choice whose name is not enough. */
   hint?: string;
+  /** Offered but not pickable, with why (a pipeline that cannot run in the
+   *  task's project): said under its label, in place of the hint. */
+  disabledReason?: string;
 };
 
 /**
@@ -224,15 +227,23 @@ export function ChoiceSelect<V extends string | number>({ id, label, value, opti
                 type="button"
                 role="option"
                 aria-selected={selected}
+                aria-disabled={o.disabledReason ? true : undefined}
+                disabled={!!o.disabledReason}
                 data-choice={String(o.value)}
                 onClick={() => pick(o.value)}
                 className={cn(
                   'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   selected ? 'bg-primary/10' : 'hover:bg-muted/60',
+                  o.disabledReason && 'cursor-default opacity-70 hover:bg-transparent',
                 )}
               >
                 {OptionIcon && <OptionIcon className="size-3.5 flex-none" style={{ color: o.color }} />}
-                {o.hint ? (
+                {o.disabledReason ? (
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={cn('truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
+                    <span data-choice-reason className="text-[11.5px] text-muted-foreground">{o.disabledReason}</span>
+                  </span>
+                ) : o.hint ? (
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={cn('truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
                     <span data-choice-hint="" className="text-[11.5px] leading-snug text-muted-foreground">{o.hint}</span>

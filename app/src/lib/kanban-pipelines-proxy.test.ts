@@ -122,3 +122,29 @@ test('pipeline extensions: the proxy reaches the daemon route with the session c
   assert.equal(headers.cookie, 'timon_session=session');
   assert.equal(headers.authorization, undefined, 'no bearer crosses the proxy');
 });
+
+test('kanban pipelines: the list forwards an agent name and a project slug, and nothing else from the query', async (ctx) => {
+  const requestAsyncStorage = await loadRequestScope();
+  const { list } = await routes();
+  const calls: string[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    calls.push(String(url));
+    return Response.json({ pipelines: [] });
+  });
+  const store = {
+    headers: new Headers(),
+    cookies: { get: (name: string) => (name === 'timon_session' ? { value: 'session' } : undefined) },
+  } as never;
+  await requestAsyncStorage.run(store, async () => {
+    await list.GET(new Request('http://localhost/api/ui/kanban/pipelines?project=acme&token=secret'));
+    await list.GET(new Request('http://localhost/api/ui/kanban/pipelines?project=../etc'));
+    await list.GET(new Request('http://localhost/api/ui/kanban/pipelines?agent=acme.coder'));
+    await list.GET(new Request('http://localhost/api/ui/kanban/pipelines?agent=../x&project=acme'));
+  });
+  assert.deepEqual(calls.map((u) => { const url = new URL(u); return url.pathname + url.search; }), [
+    '/api/kanban/pipelines?project=acme',
+    '/api/kanban/pipelines',
+    '/api/kanban/pipelines?agent=acme.coder',
+    '/api/kanban/pipelines?project=acme',
+  ]);
+});

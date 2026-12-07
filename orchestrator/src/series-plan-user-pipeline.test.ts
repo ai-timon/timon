@@ -431,3 +431,58 @@ test('built-in groups under a built-in series add no fallback command', () => {
     'timon series fallback set --scope code --backend codex',
   ]);
 });
+
+test('a pipeline is offered and accepted only where an agent of the job\'s project runs each step', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { agentDir, agentConfig } = await import('./paths.js');
+  const { execFileSync } = await import('node:child_process');
+  // A named agent runs only in its project's Git repository: both projects share one.
+  const repo = join(TMP_HOME, 'plan-repo');
+  execFileSync('git', ['init', '-q', repo]);
+  for (const [name, project] of [['plan.main', 'planacme'], ['plan.tester', 'planacme'], ['plan.other', 'planother']] as const) {
+    mkdirSync(agentDir(name), { recursive: true });
+    writeFileSync(agentConfig(name), JSON.stringify({ name, project, cwd: repo }));
+  }
+  for (const slug of ['planacme', 'planother']) dbApi.upsertProject(slug, { cwd: repo });
+  const withAgent = (step: string, agent: string) => steps.map((s) => (s.id === step ? { ...s, agent } : s));
+  createKanbanPipeline({ id: 'in-flow', name: 'In', steps: withAgent('review', 'plan.tester') }, null, { checkModels: () => [] });
+  createKanbanPipeline({ id: 'out-flow', name: 'Out', steps: withAgent('review', 'plan.other') }, null, { checkModels: () => [] });
+  createKanbanPipeline({ id: 'coder-flow', name: 'Coder', steps: withAgent('code', 'plan.tester') }, null, { checkModels: () => [] });
+
+  const form = { form: { kind: 'series_plan', chantier: 'Feature', volets: [{ title: 'Front' }] } };
+  let n = 0;
+  function open(): { form: Record<string, unknown>; answer: (pipeline: string) => void; pending: ReturnType<typeof requestPermission> } {
+    const missionId = `plan-avail-${n++}`;
+    dbApi.createMission(missionId, 'plan.main', 'pilot');
+    const pending = requestPermission({ mission_id: missionId, agent: 'plan.main', tool_name: 'ask_user', input: form, tool_use_id: `tu-${missionId}` });
+    const card = listPending(missionId)[0]!;
+    return {
+      form: (card.input as { form: Record<string, unknown> }).form,
+      answer: (pipeline) => resolvePermission(card.id, { behavior: 'allow', updatedInput: { plan: { mode: 'kanban-full', roles: {}, pipeline } } }),
+      pending,
+    };
+  }
+
+  // The card knows which pipelines cannot run in the job's project, and why.
+  const card = open();
+  assert.deepEqual((card.form.pipeline_availability as Record<string, unknown>)['out-flow'],
+    { step: 'review', kind: 'review', reason: 'agent_elsewhere', agent: 'plan.other' });
+  assert.equal('in-flow' in (card.form.pipeline_availability as Record<string, unknown>), false);
+  card.answer('in-flow');
+  assert.equal((await card.pending).behavior, 'allow');
+
+  const out = open();
+  out.answer('out-flow');
+  const refused = await out.pending;
+  assert.equal(refused.behavior, 'deny');
+  const message = refused.behavior === 'deny' ? refused.message : '';
+  assert.match(message, /not available in this project: plan\.other, who runs the review step, is not in this project/);
+  assert.ok(!message.includes('out-flow'), 'the id sent is not repeated');
+
+  // A named code agent rides on the plan's code tasks.
+  const coder = open();
+  coder.answer('coder-flow');
+  const allowed = await coder.pending;
+  const commands = allowed.behavior === 'allow' ? (allowed.updatedInput as { commands: string[] }).commands : [];
+  assert.deepEqual(commands, ["timon task create --type code --pipeline coder-flow --agent plan.tester --title Front --description '<part brief>'"]);
+});

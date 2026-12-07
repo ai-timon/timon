@@ -437,3 +437,35 @@ test('the plugin record names only the extensions the steps use, each for its ow
   // A plugin step may record who allowed its remote writes (the store decides when).
   assert.ok(pipelineDefinitionSchema.safeParse({ ...withGithub(PLUGIN_STEP), remoteWrites: { userId: null, name: '', at: 1 } }).success);
 });
+
+// ── Named agent ────────────────────────────────────────────────────────────
+
+test('a part step of a user pipeline may name the agent that runs it, beside its role', () => {
+  const def = userCopy();
+  def.steps[1]!.agent = 'test-reviewer';
+  const parsed = pipelineDefinitionSchema.safeParse(def);
+  assert.ok(parsed.success, parsed.error?.message);
+  assert.equal(parsed.data.steps[1]!.agent, 'test-reviewer');
+  assert.equal(parsed.data.steps[1]!.role, 'review', 'the post stays');
+  // Absent by default: a definition without it parses as before.
+  assert.equal('agent' in parsed.data.steps[0]!, false);
+});
+
+test('a named agent is one agent name, and the refusal never repeats it', () => {
+  for (const name of ['has space', '-dash', '', 'a/b', 'sk-live key']) {
+    const def = userCopy();
+    def.steps[0]!.agent = name;
+    const text = refusal(def);
+    assert.match(text, /steps\.0\.agent: not an agent name/, name);
+    if (name) assert.equal(text.includes(name), false, `the value is not echoed: ${name}`);
+  }
+});
+
+test('a built-in names no agent, nor does a job, GitHub or plugin step', () => {
+  const builtin = fullCopy();
+  builtin.steps[0]!.agent = 'someone';
+  assert.match(refusal(builtin), /steps\.0\.agent: a built-in pipeline names no agent/);
+  assert.match(refusal(withGithub({ ...OPEN_PR, agent: 'someone' })), /steps\.4\.agent: only a part step the daemon chains/);
+  assert.match(refusal(withGithub(OPEN_PR, { ...WAIT_CHECKS, agent: 'someone' })), /steps\.5\.agent: only a part step the daemon chains/);
+  assert.match(refusal(withGithub({ ...PLUGIN_STEP, agent: 'someone' })), /steps\.4\.agent: only a part step the daemon chains/);
+});

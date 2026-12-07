@@ -326,6 +326,7 @@
     "task_fields_required": "Une tâche a besoin d'un titre et d'un agent.",
     "orchestration_denied": "Cet agent ne peut pas confier ce travail : {detail}",
     "task_field_invalid": "Cette tâche a été refusée : {detail}",
+    "kanban_pipeline_unavailable": "Ce pipeline Kanban ne peut pas tourner dans ce projet : {detail}",
     "scheduled_at_invalid": "L'heure planifiée n'est pas valide : {detail}",
     "task_type_invalid": "Type de tâche inconnu : {type}.",
     "git_missing": "git est introuvable sur cette machine : les tâches code, review et merge d'un projet git en ont besoin. Installez git, puis redémarrez Timon.",

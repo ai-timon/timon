@@ -17,10 +17,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { t } from '@/lib/i18n';
+import { useAgents } from '@/plugins-client/agent-chat/use-agents';
 import { cn } from '@/lib/utils';
 import type { PipelineEditorValue } from './pipeline-editor-context';
 import {
-  APPROVAL_PROOF, canAddApproval, ENUM_VALUE, FIELD_TYPES, failTargets, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
+  APPROVAL_PROOF, canAddApproval, canNameAgent, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, STEP_KIND_ORDER,
+  type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, failTargets, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
   insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, setStepConfig,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
@@ -121,12 +123,156 @@ function modelTrigger(
   );
 }
 
-function Labelled({ label, children }: { label: string; children: ReactNode }): ReactElement {
+/**
+ * A setting of the inspector: its label on a line of its own, the control
+ * below it at full width, and what the control resolves to (the agent it
+ * names, "from the agent") as a muted line under it. Grouped by spacing only.
+ */
+export function Labelled({ label, children, aside }: { label: string; children: ReactNode; aside?: ReactNode }): ReactElement {
   return (
-    <label className="flex items-center justify-between gap-3 text-[12px]">
-      <span className="flex-none font-medium">{label}</span>
-      {children}
+    <label data-labelled className="flex flex-col gap-1 text-[12px]">
+      <span className="font-medium">{label}</span>
+      <span className="flex w-full min-w-0 [&>*]:w-full [&>*]:min-w-0 [&>*]:flex-1">{children}</span>
+      {aside != null && aside !== '' && <span data-labelled-aside className="text-[11.5px] text-muted-foreground">{aside}</span>}
     </label>
+  );
+}
+
+// ─── Kind and runner ─────────────────────────────────────────────────────
+
+/** One line on what a kind removal took away, in plain words. */
+function removalText(removal: KindChangeRemoval, editedId: string, stepName: (id: string) => string): string {
+  switch (removal.type) {
+    case 'field': return t('kanbanPipelines.kindChange.field', { field: removal.name });
+    case 'proof': return t('kanbanPipelines.kindChange.proof', { proof: t(`kanbanPipelines.proofKind.${removal.id}`) });
+    case 'transition': return removal.step === editedId
+      ? t(`kanbanPipelines.kindChange.${removal.event}`, { step: stepName(removal.to) })
+      : t(`kanbanPipelines.kindChange.${removal.event}From`, { from: stepName(removal.step), step: stepName(removal.to) });
+    case 'role': return t('kanbanPipelines.kindChange.role', { role: removal.role });
+  }
+}
+
+/**
+ * The step's kind (what Timon does with it), changeable on a part step of an
+ * own pipeline. A kind another step holds, or one out of the line's order,
+ * is offered disabled with why. A change lists what it took away under the
+ * picker until the next edit.
+ */
+export function KindField({
+  editor, pipeline, step, kindLabel,
+}: {
+  editor: PipelineEditorValue;
+  pipeline: KanbanPipelineView;
+  step: PipelineStepView;
+  kindLabel: (kind: PipelineStepKind) => string;
+}): ReactElement {
+  const [notice, setNotice] = useState<{ after: string; id: string; removed: KindChangeRemoval[] } | null>(null);
+  const choices = editor.readOnly ? null : kindChoices(pipeline.steps, step.id);
+  const name = (id: string) => pipeline.steps.find((s) => s.id === id)?.id ?? id;
+  // The notice stays until the next edit: shown while the steps are still
+  // the ones the change produced.
+  const shown = notice && notice.id === step.id && notice.after === JSON.stringify(pipeline.steps) ? notice.removed : [];
+  const help = (STEP_KIND_ORDER as readonly string[]).includes(step.kind) ? t(`kanbanPipelines.kindDescription.${step.kind}`) : null;
+  if (!choices) {
+    return (
+      <div data-kind-readonly={step.kind} className="flex flex-col gap-1 text-[12px]">
+        <span className="font-medium">{t('kanbanPipelines.inspector.kind')}</span>
+        <span>{kindLabel(step.kind)}</span>
+        {help && <span className="text-[11.5px] text-muted-foreground">{help}</span>}
+        {!editor.readOnly && step.kind === 'code' && step.scope === 'part' && (
+          <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.kindFirst')}</span>
+        )}
+      </div>
+    );
+  }
+  const change = (kind: ChainStepKind) => {
+    const next = changeStepKind(pipeline.steps, step.id, kind);
+    editor.edit({ name: pipeline.name, steps: next.steps });
+    setNotice({ after: JSON.stringify(next.steps), id: step.id, removed: next.removed });
+  };
+  return (
+    <div data-edit-kind className="flex flex-col gap-1 text-[12px]">
+      <Labelled label={t('kanbanPipelines.inspector.kind')} aside={help}>
+        <select data-edit-kind-select value={step.kind} className={SELECT}
+          onChange={(e) => change(e.target.value as ChainStepKind)}>
+          {choices.map((c) => (
+            <option key={c.kind} value={c.kind} disabled={c.refusal !== null}>
+              {c.refusal ? t(`kanbanPipelines.edit.kindRefused.${c.refusal.reason}`, {
+                kind: kindLabel(c.kind), step: c.refusal.reason === 'used' ? c.refusal.by : '',
+              }) : kindLabel(c.kind)}
+            </option>
+          ))}
+        </select>
+      </Labelled>
+      {shown.length > 0 && (
+        <div data-kind-change-notice role="status" className="flex flex-col gap-0.5 rounded-md bg-warning/10 px-2.5 py-2 text-[11.5px]">
+          <span className="font-medium">{t('kanbanPipelines.kindChange.title')}</span>
+          {shown.map((r, i) => <span key={i} className="text-muted-foreground">{removalText(r, step.id, name)}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Who runs the step: the agent of the project post named after its kind (the
+ * default), the agent of another post, or a specific agent. With a project in
+ * context, the agent it resolves to is said under it; a named agent of
+ * another project is said too, since the pipeline is then not available there.
+ */
+function RunByField({
+  editor, pipeline, step,
+}: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement {
+  const patch = useStepPatch(editor, pipeline);
+  const agents = useAgents();
+  const choice = runnerChoice(step);
+  const role = step.role ?? step.kind;
+  const issues = stepIssues(editor.issues, pipeline.steps, step.id, ['role', 'agent']);
+  const named = step.agent ? agents.find((a) => a.name.toLowerCase() === step.agent!.toLowerCase()) : undefined;
+  const elsewhere = !!(editor.project && step.agent && named && (named.project ?? '').toLowerCase() !== editor.project.toLowerCase());
+  const resolved = choice === 'agent' ? null : editor.agents[role]
+    ? t('kanbanPipelines.runBy.resolved', { agent: editor.agents[role]! })
+    : editor.project ? null : t('kanbanPipelines.runBy.noProject');
+  const roles = rolesFor(step.kind).filter((r) => r !== step.kind);
+  return (
+    <div data-edit-run-by className="flex flex-col gap-2">
+      <Labelled label={t('kanbanPipelines.runBy.label')} aside={resolved}>
+        <select data-edit-run-by-choice value={choice} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+          onChange={(e) => {
+            const next = e.target.value as StepRunnerChoice;
+            if (next === 'default') patch(step.id, setDefaultRunner);
+            else if (next === 'post') patch(step.id, (s) => setRunnerPost(s, roles.includes(s.role ?? '') ? s.role! : roles[0] ?? s.kind));
+            else patch(step.id, (s) => setRunnerAgent(s, s.agent ?? agents.find((a) => !editor.project || a.project === editor.project)?.name ?? agents[0]?.name ?? ''));
+          }}>
+          <option value="default">{t('kanbanPipelines.runBy.default', { role: step.kind })}</option>
+          {roles.length > 0 && <option value="post">{t('kanbanPipelines.runBy.post')}</option>}
+          {canNameAgent(step) && <option value="agent">{t('kanbanPipelines.runBy.agent')}</option>}
+        </select>
+      </Labelled>
+      {step.kind === 'doc' && choice === 'default' && <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.docRole')}</p>}
+      {choice === 'post' && (
+        <Labelled label={t('kanbanPipelines.runBy.postLabel')}>
+          <select data-edit-role value={role} className={SELECT}
+            onChange={(e) => patch(step.id, (s) => setRunnerPost(s, e.target.value))}>
+            {!roles.includes(role) && <option value={role}>{role}</option>}
+            {roles.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </Labelled>
+      )}
+      {choice === 'agent' && (
+        <Labelled label={t('kanbanPipelines.runBy.agentLabel')}
+          aside={elsewhere ? t('kanbanPipelines.runBy.elsewhere', { agent: step.agent!, project: editor.project! }) : t('kanbanPipelines.runBy.agentHint')}>
+          <select data-edit-agent-name value={step.agent ?? ''} className={SELECT}
+            onChange={(e) => patch(step.id, (s) => setRunnerAgent(s, e.target.value))}>
+            {step.agent && !named && <option value={step.agent}>{step.agent}</option>}
+            {agents.filter((a) => !a.ephemeral).map((a) => (
+              <option key={a.name} value={a.name}>{a.project ? t('kanbanPipelines.runBy.agentOption', { agent: a.name, project: a.project }) : a.name}</option>
+            ))}
+          </select>
+        </Labelled>
+      )}
+      <IssueLines issues={issues} />
+    </div>
   );
 }
 
@@ -137,7 +283,6 @@ export function AgentFields({
   const patch = useStepPatch(editor, pipeline);
   const instructionsId = useId();
   const issuesOf = (...prefixes: string[]) => stepIssues(editor.issues, pipeline.steps, step.id, prefixes);
-  const roleIssues = issuesOf('role');
   const modelIssues = issuesOf('backend', 'model');
   const fallbackIssues = issuesOf('fallbackBackend', 'fallbackModel');
   const instructionIssues = issuesOf('instructions');
@@ -146,25 +291,10 @@ export function AgentFields({
     ? { backend: step.fallbackBackend as ModelPick['backend'], model: step.fallbackModel ?? '' }
     : null;
   const never = step.fallbackBackend === 'none';
-  // Every step this edits names its role (the daemon runs the others).
-  const role = step.role ?? '';
-  const agent = editor.agents[role];
   const inherit = t('kanbanPipelines.inspector.modelFromAgent');
   return (
-    <div data-edit-agent className="flex flex-col gap-2">
-      <Labelled label={t('kanbanPipelines.edit.role')}>
-        <span className="flex min-w-0 items-center gap-2">
-          {agent && <span className="truncate text-[11.5px] text-muted-foreground">{agent}</span>}
-          <select data-edit-role value={role} disabled={step.kind === 'doc'}
-            onChange={(e) => patch(step.id, (s) => ({ ...s, role: e.target.value }))}
-            className={cn(SELECT, roleIssues.length && 'ring-1 ring-destructive')}>
-            {!rolesFor(step.kind).includes(role) && <option value={role}>{role}</option>}
-            {rolesFor(step.kind).map((role) => <option key={role} value={role}>{role}</option>)}
-          </select>
-        </span>
-      </Labelled>
-      {step.kind === 'doc' && <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.docRole')}</p>}
-      <IssueLines issues={roleIssues} />
+    <div data-edit-agent className="flex flex-col gap-3">
+      <RunByField editor={editor} pipeline={pipeline} step={step} />
 
       <Labelled label={t('kanbanPipelines.inspector.models')}>
         <span data-edit-model className="flex min-w-0 flex-1 justify-end">
@@ -254,45 +384,50 @@ function FieldRow({
   return (
     <div data-output-field={name} className={cn('flex flex-col gap-1.5 rounded-lg bg-muted/50 px-2.5 py-2', issues.length && 'ring-1 ring-destructive')}>
       <div className="flex items-center gap-1.5">
-        <Input
-          data-edit-field-name
-          aria-label={t('kanbanPipelines.edit.fieldName')}
-          value={typedName}
-          aria-invalid={!nameValid}
-          onChange={(e) => setTypedName(e.target.value)}
-          onBlur={() => { if (nameValid && typedName !== name) onChange(typedName, field); else setTypedName(name); }}
-          className={cn('h-8 min-w-0 flex-1 text-[12.5px] md:text-[12.5px]', !nameValid && 'ring-1 ring-destructive')}
-        />
-        <select data-edit-field-type aria-label={t('kanbanPipelines.edit.fieldType')} value={field.type}
-          onChange={(e) => {
-            const next = fieldOfType(e.target.value as PipelineFieldType, field);
-            if (next.type === 'enum') setTypedValues(next.values.join(', '));
-            onChange(name, next);
-          }}
-          className={cn(SELECT, 'w-32')}>
-          {FIELD_TYPES.map((type) => <option key={type} value={type}>{t(`kanbanPipelines.fieldType.${type === 'enum' ? 'enum' : type}`)}</option>)}
-        </select>
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{name}</span>
         <button type="button" data-edit-field-remove aria-label={t('kanbanPipelines.edit.fieldRemove', { field: name })} onClick={onRemove}
           className="grid size-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
           <Trash2 className="size-3.5" aria-hidden />
         </button>
       </div>
+      <Labelled label={t('kanbanPipelines.edit.fieldName')}>
+        <Input
+          data-edit-field-name
+          value={typedName}
+          aria-invalid={!nameValid}
+          onChange={(e) => setTypedName(e.target.value)}
+          onBlur={() => { if (nameValid && typedName !== name) onChange(typedName, field); else setTypedName(name); }}
+          className={cn('h-8 text-[12.5px] md:text-[12.5px]', !nameValid && 'ring-1 ring-destructive')}
+        />
+      </Labelled>
+      <Labelled label={t('kanbanPipelines.edit.fieldType')}>
+        <select data-edit-field-type value={field.type}
+          onChange={(e) => {
+            const next = fieldOfType(e.target.value as PipelineFieldType, field);
+            if (next.type === 'enum') setTypedValues(next.values.join(', '));
+            onChange(name, next);
+          }}
+          className={SELECT}>
+          {FIELD_TYPES.map((type) => <option key={type} value={type}>{t(`kanbanPipelines.fieldType.${type === 'enum' ? 'enum' : type}`)}</option>)}
+        </select>
+      </Labelled>
       {nameTaken && (
         <p data-field-name-taken className="m-0 text-[11.5px] text-destructive">
           {t('kanbanPipelines.edit.fieldNameTaken', { field: typedName })}
         </p>
       )}
       {field.type === 'enum' && (
-        <Input
-          data-edit-field-values
-          aria-label={t('kanbanPipelines.edit.fieldValues')}
-          placeholder={t('kanbanPipelines.edit.fieldValuesHint')}
-          value={typedValues}
-          aria-invalid={!valuesValid}
-          onChange={(e) => setTypedValues(e.target.value)}
-          onBlur={() => { if (valuesValid) onChange(name, { ...field, values }); }}
-          className={cn('h-8 text-[12.5px] md:text-[12.5px]', !valuesValid && 'ring-1 ring-destructive')}
-        />
+        <Labelled label={t('kanbanPipelines.edit.fieldValues')}>
+          <Input
+            data-edit-field-values
+            placeholder={t('kanbanPipelines.edit.fieldValuesHint')}
+            value={typedValues}
+            aria-invalid={!valuesValid}
+            onChange={(e) => setTypedValues(e.target.value)}
+            onBlur={() => { if (valuesValid) onChange(name, { ...field, values }); }}
+            className={cn('h-8 text-[12.5px] md:text-[12.5px]', !valuesValid && 'ring-1 ring-destructive')}
+          />
+        </Labelled>
       )}
       <label className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
         <input type="checkbox" data-edit-field-required checked={field.required}
@@ -532,7 +667,7 @@ export function TransitionFields({
                   const n = Math.round(Number(e.target.value));
                   if (Number.isFinite(n)) patch(step.id, (s) => ({ ...s, maxIterations: Math.min(MAX_ITERATIONS.max, Math.max(MAX_ITERATIONS.min, n)) }));
                 }}
-                className="h-8 w-20 text-[12.5px] md:text-[12.5px]" />
+                className="h-8 text-[12.5px] md:text-[12.5px]" />
             </Labelled>
           )}
           <IssueLines issues={failIssues} />
@@ -648,9 +783,9 @@ function PluginConfigInput({
   switch (field.type) {
     case 'boolean':
       return (
-        <label data-plugin-config={name} className="flex items-center justify-between gap-3 text-[12px]">
-          <span className="font-medium">{label}</span>
+        <label data-plugin-config={name} className="flex items-center gap-2 text-[12px]">
           <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+          <span className="font-medium">{label}</span>
         </label>
       );
     case 'enum':
@@ -666,7 +801,7 @@ function PluginConfigInput({
     case 'number':
       return (
         <Labelled label={label}>
-          <Input data-plugin-config={name} type="number" className="h-8 w-28 text-[12.5px]"
+          <Input data-plugin-config={name} type="number" className="h-8 text-[12.5px]"
             value={typeof value === 'number' ? String(value) : ''}
             onChange={(e) => onChange(e.target.value === '' || !Number.isFinite(Number(e.target.value)) ? undefined : Number(e.target.value))} />
         </Labelled>

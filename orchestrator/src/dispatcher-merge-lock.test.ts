@@ -5,8 +5,8 @@
  * Every merge converges on the same base: two mergers at once in one repo
  * step on each other (2,800 lines erased on 2026-08-20). The dispatcher holds a
  * second merge PENDING (never BLOCKED) while another is IN_PROGRESS on the same
- * repository, keyed by the agent's cwd, and lets a merge of another
- * repository through.
+ * repository, keyed by its canonical Git identity (the agent's cwd outside
+ * Git), and lets a merge of another repository through.
  *
  * Real dispatcher tick, fake host (a CLI that never ends its turn), throwaway
  * TIMON_HOME.
@@ -20,11 +20,11 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFileSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 // Room for the running merge plus two launches, day or night profile: a
@@ -36,7 +36,7 @@ const { getHost } = await import('./host/index.js');
 await import('../tests/helpers/claude-provider.js');
 const { upsertAgent, killAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
-const { startDispatcher } = await import('./dispatcher.js');
+const { mergeLockKey, startDispatcher } = await import('./dispatcher.js');
 
 type FakeChild = ChildProcessWithoutNullStreams;
 
@@ -141,6 +141,59 @@ test('DP-02: a second merge on the same repository waits PENDING, even on anothe
     for (const t of [running, sameRepo, otherRepo]) {
       const m = dbApi.getTask(t)?.mission_id;
       if (m) killAgent(m, { source: 'test' });
+    }
+  }
+});
+
+test('two cwds of one Git repository (a subfolder, a linked worktree) share one merge lock', async () => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-merge-lock-git-')));
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { stdio: 'pipe' });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.invalid');
+  writeFileSync(join(root, 'README.md'), 'lock');
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  const sub = join(root, 'packages', 'app');
+  mkdirSync(sub, { recursive: true });
+  const linked = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'timon-merge-lock-wt-'))), 'wt');
+  git('worktree', 'add', '-q', '--detach', linked);
+  merger('lock.git-root', root);
+  merger('lock.git-sub', sub);
+  merger('lock.git-linked', linked);
+
+  const running = mkMerge('lock.git-root', 'merge running at the root');
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'lock.git-root', 'merge running at the root', { channel: 'dispatcher' });
+  dbApi.assignTaskMission(running, missionId);
+  const fromSub = mkMerge('lock.git-sub', 'merge from a subfolder');
+  const fromLinked = mkMerge('lock.git-linked', 'merge from a linked worktree');
+  const key = mergeLockKey(dbApi.getTask(running)!);
+  assert.equal(mergeLockKey(dbApi.getTask(fromSub)!), key);
+  assert.equal(mergeLockKey(dbApi.getTask(fromLinked)!), key);
+
+  const waits: string[] = [];
+  const log = console.log;
+  console.log = (...args: unknown[]): void => {
+    const line = args.map(String).join(' ');
+    if (line.includes('a merge is already in progress')) waits.push(line);
+    log(...args);
+  };
+  const stop = startDispatcher(40);
+  try {
+    await until(() => waits.some((l) => l.includes(fromSub)) && waits.some((l) => l.includes(fromLinked)));
+    await settle(200);
+    for (const id of [fromSub, fromLinked]) {
+      assert.equal(dbApi.getTask(id)?.status, 'PENDING', 'held behind the merge at the root');
+      assert.equal(dbApi.getTask(id)?.mission_id, null);
+    }
+  } finally {
+    stop();
+    console.log = log;
+    for (const t of [running, fromSub, fromLinked]) {
+      const m = dbApi.getTask(t)?.mission_id;
+      if (m) killAgent(m, { source: 'test' });
+      if (dbApi.getTask(t)?.status !== 'DONE') dbApi.updateTaskStatus(t, 'BLOCKED', { blockedReason: 'end of test' });
     }
   }
 });

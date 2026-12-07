@@ -17,6 +17,7 @@
  * contradict them; `STEP_KIND_BEHAVIOURS` names them for display.
  */
 import { z } from 'zod';
+import { isValidAgentName } from './agent-name.js';
 
 /** Every step kind the product plans to offer. Only `IMPLEMENTED_STEP_KINDS`
  *  are accepted by the schema today: the others are named so that the list
@@ -243,6 +244,12 @@ export const pipelineStepSchema = z.strictObject({
   /** Project role whose agent runs the step (`timon project roles`). Absent
    *  only on a step the daemon runs itself (`DAEMON_RUN_STEP_KINDS`). */
   role: slug.optional(),
+  /** A named agent that runs the step instead of the agent of its project
+   *  role (`role` stays the step's post: the series plan sets its models by
+   *  it). Only on a part step the daemon chains, never on a built-in, and it
+   *  runs only in a task of that agent's own project (`pipeline-step-runner.ts`).
+   *  Optional rather than defaulted, so a built-in's parsed form is unchanged. */
+  agent: z.string().refine(isValidAgentName, 'not an agent name').optional(),
   /** Step instructions given to the agent; always empty for built-ins. */
   instructions: z.string().max(MAX_INSTRUCTIONS_LENGTH).default(''),
   output: z.record(slug, fieldSchema)
@@ -418,6 +425,13 @@ export const pipelineDefinitionSchema = z.strictObject({
       }
       if (step.createdBy === 'pilot' && step.scope !== 'job') {
         ctx.addIssue({ code: 'custom', path: at('createdBy'), message: 'only a job step may be created by the pilot' });
+      }
+    }
+    if (step.agent !== undefined) {
+      // Never a built-in's: its steps keep running on the project roles.
+      if (def.builtin) ctx.addIssue({ code: 'custom', path: at('agent'), message: 'a built-in pipeline names no agent: its steps run on the project roles' });
+      else if (!isChainStepKind(step.kind) || step.scope !== 'part' || step.createdBy !== 'daemon') {
+        ctx.addIssue({ code: 'custom', path: at('agent'), message: 'only a part step the daemon chains (code, review, merge, doc) runs on a named agent' });
       }
     }
     if (step.fallbackBackend === 'none' && step.fallbackModel !== undefined) {

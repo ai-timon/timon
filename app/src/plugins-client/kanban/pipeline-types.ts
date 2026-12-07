@@ -71,6 +71,9 @@ export type PipelineStepView = {
   kind: PipelineStepKind;
   /** Project role whose agent runs the step; absent on a step the daemon runs. */
   role?: string;
+  /** A named agent that runs the step instead of the agent of its role (a
+   *  part step of an own pipeline only); `role` stays its post. */
+  agent?: string;
   instructions: string;
   output: Record<string, PipelineOutputField>;
   proof: PipelineStepProof[];
@@ -109,7 +112,20 @@ export type KanbanPipelineView = {
   owner_user_id: string | null;
   created_at: number | null;
   updated_at: number | null;
+  /** Why it cannot run in the project the list was asked about
+   *  (`?project=`); absent when it can, or when none was asked. */
+  unavailable?: PipelineUnavailable;
 };
+
+/** Why a pipeline cannot run in a project: the first step an agent runs that
+ *  resolves to no agent there (`pipeline-step-runner.ts` of the daemon). */
+export type PipelineUnavailable =
+  | { step: string; kind: string; reason: 'no_agent' }
+  | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
+  | { step: string; kind: string; reason: 'agent_other_repo'; agent: string }
+  /** The agent the step falls to (its post's, or the task's own) works outside
+   *  the project's repository: never named. */
+  | { step: string; kind: string; reason: 'runner_other_repo' };
 
 /**
  * Built-in behaviours of a step kind, kept in the daemon's code and never in

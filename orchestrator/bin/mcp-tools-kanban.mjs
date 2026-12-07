@@ -36,7 +36,8 @@ const KANBAN_PIPELINE_STEPS =
 const KANBAN_PIPELINE_STEPS_SCHEMA = {
   type: 'array',
   description: 'The steps, in order. Each: { id, kind: code|review|merge|doc, role (the project role whose agent runs it: ' +
-    'code, review, merge, research, doc, chore), instructions?, output?, proof?, on?: { pass?, fail?, timeout? }, ' +
+    'code, review, merge, research, doc, chore), agent? (a named agent that runs this part step instead of the agent of its role; ' +
+    'the pipeline then only runs in the project of that agent), instructions?, output?, proof?, on?: { pass?, fail?, timeout? }, ' +
     'maxIterations? (1-10, bound of a fail loop), terminal?, backend?, model?, fallbackBackend?, fallbackModel? }. ' +
     'After every other step, once each and in this order, the job steps open_pr (role merge, scope job, createdBy pilot), ' +
     'then wait_checks, wait_remote_review, wait_remote_merge (scope job, no role, onFail?: ask|repair on the first two); ' +

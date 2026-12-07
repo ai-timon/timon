@@ -151,6 +151,32 @@ export function taskRoleOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?:
   return role && isTaskType(role) ? role : task.type as TaskType;
 }
 
+/**
+ * The agent a task's user pipeline step names (`agent`), which runs it instead
+ * of the agent of its post, or null: a built-in step, a step that runs on its
+ * post, a task that stands for no step.
+ */
+export function taskStepAgentOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?: PipelineDefinition | null): string | null {
+  return cheapUserStepOf(task, cache, rootDefinition)?.step.agent ?? null;
+}
+
+/**
+ * The agent whose folder a task's git work happens in: the agent its user
+ * pipeline step names, which runs the step in its own repository, else the
+ * task's own agent. The worktree, the base checks, the merge lock and the
+ * close checks read it, so a step is prepared in the folder it runs from.
+ *
+ * Only these read it: a named agent runs only when it works in its project's
+ * own repository (`inProjectRepository`, judged at save, launch and dispatch),
+ * so the runner's repository IS the project's, and the merge, the worktree
+ * GC and the pruning stay correct resolving it as they always did, from the
+ * task's own agent and project. That narrowing, not this function, is what
+ * keeps a chain in one repository.
+ */
+export function taskRepoAgentOf(task: TaskRow): string {
+  try { return taskStepAgentOf(task) ?? task.agent_name; } catch { return task.agent_name; }
+}
+
 /** The LLM fields a user pipeline step may set (`pipeline-definition.ts`). */
 export type StepLlm = Pick<PipelineStep, 'backend' | 'model' | 'fallbackBackend' | 'fallbackModel'>;
 

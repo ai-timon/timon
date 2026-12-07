@@ -48,6 +48,8 @@ export type PluginPipelineStepDefinition = {
     kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
     /** The project role whose agent runs the step; absent on a step the daemon runs. */
     role?: string;
+    /** A named agent that runs a part step instead of the role's agent; the pipeline is then only available in that agent's project. */
+    agent?: string;
     instructions?: string;
     output?: Record<string, PluginPipelineOutputField>;
     proof?: PluginPipelineProof[];

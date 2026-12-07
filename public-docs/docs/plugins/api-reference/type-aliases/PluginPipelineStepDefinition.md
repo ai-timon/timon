@@ -9,6 +9,14 @@ One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job ste
 
 ## Properties
 
+### agent?
+
+> `optional` **agent?**: `string`
+
+A named agent that runs a part step instead of the role's agent; the pipeline is then only available in that agent's project.
+
+***
+
 ### config?
 
 > `optional` **config?**: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>

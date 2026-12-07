@@ -146,3 +146,21 @@ test('a pipeline the list no longer has is said missing once the list is read, n
   // A built-in is always known.
   assert.equal(resolvePlanPipeline('code-self', planPipelineOptions([]), 'failed').unresolved, false);
 });
+
+test('a pipeline that cannot run in the project is kept in the list with why, and resolves like a deleted one', async () => {
+  const { unavailableText } = await import('./series-plan-pipelines');
+  const reason = { step: 'review', kind: 'review', reason: 'no_agent' } as const;
+  const listed = [uiFlow, { ...view('elsewhere', 'Elsewhere', false, []), unavailable: { step: 'code', kind: 'code', reason: 'agent_elsewhere', agent: 'x' } as const }];
+  const opts = planPipelineOptions(listed, { 'ui-flow': reason });
+  assert.deepEqual(opts.find((o) => o.id === 'ui-flow')!.unavailable, reason, 'the form\'s availability');
+  assert.equal(opts.find((o) => o.id === 'elsewhere')!.unavailable?.reason, 'agent_elsewhere', 'the list\'s own');
+  assert.equal(opts.find((o) => o.id === 'full')!.unavailable, undefined, 'a built-in is never judged');
+  assert.deepEqual(resolvePlanPipeline('ui-flow', opts, 'loaded'), { option: null, missing: 'ui-flow', unresolved: false, unavailable: reason });
+  assert.deepEqual(unavailableText(reason), { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: 'review' } });
+  assert.deepEqual(unavailableText({ step: 'code', kind: 'code', reason: 'agent_elsewhere', agent: 'x' }),
+    { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: 'x', kind: 'code' } });
+  assert.deepEqual(unavailableText({ step: 'merge', kind: 'merge', reason: 'agent_other_repo', agent: 'y' }),
+    { key: 'taskForm.pipelineUnavailable.agentOtherRepo', vars: { agent: 'y', kind: 'merge' } });
+  assert.deepEqual(unavailableText({ step: 'merge', kind: 'merge', reason: 'runner_other_repo' }),
+    { key: 'taskForm.pipelineUnavailable.runnerOtherRepo', vars: { kind: 'merge' } });
+});

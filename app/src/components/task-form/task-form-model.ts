@@ -4,6 +4,7 @@
  * replaces the form reads the same types from `@timon/ui` (`useTaskForm`).
  */
 
+import type { PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 import type { TaskApproval } from '@/lib/task-approval';
 import type { TaskRunBy } from '@/lib/task-runner';
 import { effectivePermissionMode, offeredPermissionModes } from '@/lib/backends';
@@ -177,11 +178,19 @@ export function isBuiltinTaskPipeline(id: string): id is TaskPipeline {
 }
 
 /** A Kanban pipeline as the daemon lists it, reduced to what the form names. */
-export type TaskPipelineListed = { id: string; name: string; builtin: boolean };
+export type TaskPipelineListed = {
+  id: string;
+  name: string;
+  builtin: boolean;
+  /** Why a task on the chosen agent cannot run it (the list read with `?agent=`). */
+  unavailable?: PipelineUnavailable;
+};
 
 /** One choice of the pipeline menu: a built-in by its translation key, a
  *  pipeline of the person's own by the name they gave it. */
-export type TaskPipelineChoice = { value: string; labelKey: string } | { value: string; label: string };
+export type TaskPipelineChoice =
+  | { value: string; labelKey: string }
+  | { value: string; label: string; unavailable?: PipelineUnavailable };
 
 /**
  * The pipeline menu of a new code task: the built-ins first (always, even
@@ -193,7 +202,8 @@ export function taskPipelineChoices(listed: readonly TaskPipelineListed[], curre
   const mine = listed.filter((p) => !p.builtin && !isBuiltinTaskPipeline(p.id)).sort((a, b) => a.name.localeCompare(b.name));
   const out: TaskPipelineChoice[] = [
     ...PIPELINES.map((id) => ({ value: id, labelKey: `taskForm.pipeline.${id}` })),
-    ...mine.map((p) => ({ value: p.id, label: p.name })),
+    // One that cannot run in the task's project stays listed, disabled, with why.
+    ...mine.map((p) => ({ value: p.id, label: p.name, ...(p.unavailable ? { unavailable: p.unavailable } : {}) })),
   ];
   if (current && !out.some((c) => c.value === current)) out.push({ value: current, label: current });
   return out;

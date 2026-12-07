@@ -20,7 +20,10 @@
  * seeing everything does not grant changing it. No viewer = an internal,
  * unscoped caller (the daemon, a single-user install with no accounts).
  */
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
+import { agentConfig } from './paths.js';
+import { agentProjectOf, inProjectRepository } from './pipeline-step-runner.js';
 import { dbApi, TASK_TYPES, viewerSeesAll, type DbViewer, type KanbanPipelineRow } from './db.js';
 import { catalogBackend, catalogClaimsModel } from './backends/catalog.js';
 import { installedProfiles } from './backends/registry.js';
@@ -72,9 +75,42 @@ export class KanbanPipelineError extends Error {
 /** Judges the LLM ids of a step; returns the problems, empty when fine. */
 export type StepModelCheck = (step: PipelineStep) => KanbanPipelineIssue[];
 
+/** Does the agent a step names exist? (`agentOnDisk`, or a test's own.) */
+export type StepAgentCheck = (name: string) => boolean;
+
+/**
+ * An agent a step may name: one that exists. Every account sees the whole
+ * agent list (`GET /api/agents` scopes it for a mission only, and a mission
+ * never writes a pipeline), so existing is what "visible to the writer" means.
+ */
+export const agentOnDisk: StepAgentCheck = (name) => {
+  try {
+    return existsSync(agentConfig(name));
+  } catch {
+    // `agentConfig` refuses a name that is not one plain path segment.
+    return false;
+  }
+};
+
+/**
+ * Does the agent a step names work in its own project's repository
+ * (`inProjectRepository`)? One that does not can run a step in no project at
+ * all, so the save refuses it. An agent of no project, or one that does not
+ * exist (the other check's to say), is not judged here: where it may run is
+ * the launch's to say (`pipelineUnavailable`).
+ */
+export const agentInOwnRepository: StepAgentCheck = (name) => {
+  const project = agentProjectOf(name);
+  return !project || inProjectRepository(name, project);
+};
+
 export type KanbanPipelineWriteOptions = {
   /** Replaces the catalogue check (tests, or a caller with its own catalogue). */
   checkModels?: StepModelCheck;
+  /** Replaces the check that the agents the steps name exist (tests). */
+  agentKnown?: StepAgentCheck;
+  /** Replaces the check that they work in their project's repository (tests). */
+  agentRepository?: StepAgentCheck;
   /** Clock, for the tests. */
   now?: () => number;
   /**
@@ -406,7 +442,12 @@ export function writesRemotely(def: Pick<PipelineDefinition, 'steps'>): boolean 
  * LLM ids the catalogue knows). Returns the parsed definition, every default
  * applied.
  */
-export function validateUserPipeline(input: unknown, checkModels: StepModelCheck = catalogueModelCheck): PipelineDefinition {
+export function validateUserPipeline(
+  input: unknown,
+  checkModels: StepModelCheck = catalogueModelCheck,
+  agentKnown: StepAgentCheck = agentOnDisk,
+  agentRepository: StepAgentCheck = agentInOwnRepository,
+): PipelineDefinition {
   const parsed = pipelineDefinitionSchema.safeParse(input);
   if (!parsed.success) throw invalid(issuesOf(parsed.error));
   const def = parsed.data;
@@ -421,15 +462,19 @@ export function validateUserPipeline(input: unknown, checkModels: StepModelCheck
     if (step.role === undefined) return;
     if (!KNOWN_ROLES.includes(step.role)) {
       issues.push({ path: ['steps', i, 'role'], message: `unknown role (expected: ${KNOWN_ROLES.join(' | ')})` });
-    } else if ((step.kind === 'doc') !== (step.role === 'doc')) {
-      // A doc is written by the agent that holds the librarian role, never a
-      // project role's agent (`doc-task.ts`), and no other step can run on it.
-      issues.push({
-        path: ['steps', i, 'role'],
-        message: step.kind === 'doc' ? 'a doc step runs on the librarian: its role is doc' : 'only a doc step has the doc role',
-      });
+    } else if (step.kind !== 'doc' && step.role === 'doc') {
+      // The doc post is the librarian, who only writes docs: a doc step runs
+      // on it by default, or on another post (`doc-task.ts`); no other step
+      // runs on it.
+      issues.push({ path: ['steps', i, 'role'], message: 'only a doc step has the doc role' });
     }
     for (const issue of checkModels(step)) issues.push({ path: ['steps', i, ...issue.path], message: issue.message });
+    // Never repeated: the path names the field, the caller knows what it sent.
+    if (step.agent !== undefined && !agentKnown(step.agent)) {
+      issues.push({ path: ['steps', i, 'agent'], message: 'unknown agent (see timon agent list)' });
+    } else if (step.agent !== undefined && !agentRepository(step.agent)) {
+      issues.push({ path: ['steps', i, 'agent'], message: 'this agent works outside its project\'s repository: it can run no step' });
+    }
   });
   issues.push(...lineIssues(def), ...runIssues(def), ...pluginIssues(def));
   if (issues.length) throw invalid(issues);
@@ -494,6 +539,15 @@ export function getKanbanPipelineForAccount(id: string, ownerUserId: string | nu
   const owner = dbApi.getUserById(ownerUserId);
   if (!owner) return null;
   return getKanbanPipeline(id, { id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
+}
+
+/** Every pipeline the account `ownerUserId` sees (`getKanbanPipelineForAccount`
+ *  for one), built-ins first: what a series plan card offers that account. */
+export function listKanbanPipelinesForAccount(ownerUserId: string | null): KanbanPipeline[] {
+  if (!ownerUserId) return listKanbanPipelines(null);
+  const owner = dbApi.getUserById(ownerUserId);
+  if (!owner) return BUILTIN_PIPELINES.map(fromBuiltin);
+  return listKanbanPipelines({ id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
 }
 
 /** The visible row, or why the viewer may not write it. */
@@ -611,7 +665,7 @@ export function createKanbanPipeline(
   const body = parseBody(kanbanPipelineCreateSchema, input);
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
-  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels), opts);
+  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels, opts.agentKnown, opts.agentRepository), opts);
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
 }
@@ -644,7 +698,7 @@ export function updateKanbanPipeline(
     version: row.version + 1,
     builtin: false,
     steps: body.steps ?? current!.definition.steps,
-  }, opts.checkModels);
+  }, opts.checkModels, opts.agentKnown, opts.agentRepository);
   authorized(def, opts);
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
@@ -676,7 +730,7 @@ export function duplicateKanbanPipeline(
   const name = body.name ?? `${source.definition.name} (copy)`.slice(0, 120);
   const id = body.id ?? freeIdFrom(`${source.definition.id}-copy`);
   const steps: unknown[] = structuredClone(source.definition.steps);
-  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels), opts);
+  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels, opts.agentKnown, opts.agentRepository), opts);
   // The copy keeps the steps, not the decision: whoever duplicates allows it anew.
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
