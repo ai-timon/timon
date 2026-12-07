@@ -442,6 +442,11 @@ test('a user pipeline must be walkable and keep its kinds\' behaviours; each ref
   (docLoop[2] as Record<string, unknown>).on = { pass: 'doc' };
   refused(() => createKanbanPipeline({ id: 'doc-loop', name: 'Doc loop', steps: docLoop }, alice, opts), 'invalid',
     /steps\.3\.on\.pass: a doc step leads nowhere/);
+  // A person who approves the doc may still send it back.
+  const approvedDoc = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', proof: [{ id: 'approved_by_human' }], on: { fail: 'review' } }];
+  (approvedDoc[2] as Record<string, unknown>).on = { pass: 'doc' };
+  createKanbanPipeline({ id: 'doc-approved', name: 'Doc approved', steps: approvedDoc }, alice, opts);
+  deleteKanbanPipeline('doc-approved', alice);
 
   // A refused review never leads to a merge: the merge gate would refuse it.
   const failToMerge = steps();

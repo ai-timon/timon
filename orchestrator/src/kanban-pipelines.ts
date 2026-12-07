@@ -236,7 +236,8 @@ function invalid(issues: KanbanPipelineIssue[]): KanbanPipelineError {
  * draw). The built-in behaviours of each step kind stay in code
  * (`STEP_KIND_BEHAVIOURS`), so a chain only runs when its steps meet them:
  *  - the doc is written once the chain has ended (`doc-task.ts`): the doc
- *    step is never terminal, and leads nowhere;
+ *    step is never terminal, and leads nowhere on its own (only a person who
+ *    approves it may send it back);
  *  - a review hands over a verdict its `review_verdict` proof reads, the only
  *    outcome a review can fail on, and a merge proves its `merged_sha`, which
  *    the merge guard refuses a DONE without;
@@ -254,7 +255,8 @@ function runIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
       issues.push({ path: ['steps', index, 'terminal'], message: 'a doc step is never terminal: it documents the chain once it has ended' });
     }
     if (step.kind === 'doc') {
-      for (const event of ['pass', 'fail', 'timeout'] as const) {
+      // A person who approves the doc may still send it back (`fail`, below).
+      for (const event of ['pass', 'timeout'] as const) {
         if (step.on[event] === undefined) continue;
         issues.push({ path: ['steps', index, 'on', event], message: 'a doc step leads nowhere: the doc is written once the chain has ended' });
       }
