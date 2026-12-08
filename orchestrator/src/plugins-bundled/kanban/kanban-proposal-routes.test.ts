@@ -406,3 +406,54 @@ test('a change never applies to a record deleted and created again under its id 
   assert.equal(dbApi.getKanbanStepTemplate(tid)?.version, 1);
   assert.equal(dbApi.getKanbanStepTemplate(tid)?.name, 'Replacement');
 });
+
+/** The steps above with the first one taken from a step template, by its bare id. */
+function templatedSteps(templateId: string): unknown[] {
+  const [, ...rest] = steps();
+  return [{ id: 'code', template: templateId, on: { pass: 'review' } }, ...rest];
+}
+
+test('what the person accepts is what the card showed: a template reference is pinned to the version resolved', async () => {
+  const tid = 'zz-pinned-step';
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Pinned', executor: 'agent', kind: 'code', instructions: 'First.' })).status, 201);
+  const proposal = await proposePipeline({ name: name('Pinned'), steps: templatedSteps(tid), rationale: 'Reuse the step.' });
+  const payload = JSON.parse(dbApi.getLayoutProposal(proposal)!.payload) as {
+    body: { steps: { template?: string }[] }; proposed: { steps: { template?: string; instructions?: string }[] };
+  };
+  assert.equal(payload.body.steps[0]?.template, `${tid}@1`, 'the body stores the pinned reference');
+  assert.equal(payload.proposed.steps[0]?.template, `${tid}@1`, 'the card previews the pinned definition');
+  // A new version published before the click changes nothing.
+  assert.equal((await call('PATCH', `/api/kanban/steps/${tid}`, 'editor', { version: 1, instructions: 'Second.' })).status, 200);
+  assert.equal(dbApi.getKanbanStepTemplate(tid)?.version, 2);
+  const accepted = await accept(proposal, 'editor');
+  assert.equal(accepted.status, 200, accepted.text);
+  const stored = dbApi.listKanbanPipelines().find((p) => (JSON.parse(p.definition) as { steps: { template?: string }[] }).steps[0]?.template?.startsWith(tid));
+  assert.ok(stored, 'the pipeline is stored');
+  const def = JSON.parse(stored.definition) as { steps: { template?: string; instructions?: string }[] };
+  assert.equal(def.steps[0]?.template, `${tid}@1`);
+  assert.equal(def.steps[0]?.instructions, 'First.');
+});
+
+test('a pinned template deleted and created again under its id since: accepting answers 409 and the card stays pending', async () => {
+  const tid = 'zz-pinned-recreated';
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Original', executor: 'agent', kind: 'code', instructions: 'First.' })).status, 201);
+  const before = pipelineCount();
+  const proposal = await proposePipeline({ name: name('Recreated'), steps: templatedSteps(tid), rationale: 'Reuse the step.' });
+  assert.equal((await call('DELETE', `/api/kanban/steps/${tid}`, 'editor')).status, 200);
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Replacement', executor: 'agent', kind: 'code', instructions: 'Other.' })).status, 201);
+  assert.equal(dbApi.getKanbanStepTemplate(tid)?.version, 1, 'the replacement is at version 1 too');
+  const refused = await accept(proposal, 'editor');
+  assert.equal(refused.status, 409, refused.text);
+  assert.equal(refused.json.problems?.[0]?.code, 'stale_version');
+  assert.equal(dbApi.getLayoutProposal(proposal)?.status, 'pending');
+  assert.equal(pipelineCount(), before, 'nothing stored');
+
+  // Deleted and not created again: the same answer.
+  const gone = 'zz-pinned-gone';
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: gone, name: 'Gone', executor: 'agent', kind: 'code' })).status, 201);
+  const second = await proposePipeline({ name: name('Gone'), steps: templatedSteps(gone), rationale: 'Reuse the step.' });
+  assert.equal((await call('DELETE', `/api/kanban/steps/${gone}`, 'editor')).status, 200);
+  const goneRefused = await accept(second, 'editor');
+  assert.equal(goneRefused.status, 409, goneRefused.text);
+  assert.equal(goneRefused.json.problems?.[0]?.code, 'stale_version');
+});

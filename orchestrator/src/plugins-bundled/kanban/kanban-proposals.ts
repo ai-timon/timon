@@ -27,8 +27,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Request } from 'express';
 import { z } from 'zod';
 import {
-  dbApi, type KanbanPipelineRow, type KanbanStepTemplateRow, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow, type UserRow,
+  dbApi, type DbViewer, type KanbanPipelineRow, type KanbanStepTemplateRow, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow,
+  type UserRow,
 } from '../../db.js';
+import type { PipelineDefinition } from '../../pipeline-definition.js';
+import { isBuiltinTemplateId, parseTemplateRef } from '../../step-template-definition.js';
 import { apiError } from '../../api-error.js';
 import {
   createKanbanPipeline, getKanbanPipeline, KanbanPipelineError, remoteWritingSteps, updateKanbanPipeline, type KanbanPipelineIssue,
@@ -86,6 +89,13 @@ const StoredProposal = z.object({
   before: z.unknown().nullable(),
   /** A pipeline's steps through which the daemon would write on a remote. */
   remoteSteps: z.array(z.string()),
+  /**
+   * The step templates a pipeline proposal was pinned to (`<id>@<version>`,
+   * as its body and its preview name them), each with the stored version it
+   * was shown from (null for a built-in): accepting refuses a template
+   * version deleted, or deleted and created again, since.
+   */
+  templates: z.array(z.object({ ref: z.string(), fingerprint: z.string().nullable() })).default([]),
   rationale: z.string(),
   expiresAt: z.number(),
 });
@@ -239,6 +249,54 @@ function fingerprint(row: Pick<KanbanPipelineRow | KanbanStepTemplateRow, 'creat
   return createHash('sha256').update(JSON.stringify([row.created_at, row.owner_user_id, row.definition])).digest('hex');
 }
 
+/**
+ * What the person approves is what gets stored: every template reference of
+ * the proposal's steps becomes the exact version its preview resolved
+ * (`<id>@<version>`), so a template version published before the click
+ * changes nothing. Returns the templates pinned, with the stored version each
+ * one was shown from.
+ */
+function pinTemplates(body: Record<string, unknown>, definition: PipelineDefinition): KanbanProposal['templates'] {
+  if (!Array.isArray(body.steps)) return [];
+  const resolved = new Map(definition.steps.filter((s) => s.template !== undefined).map((s) => [s.id, s.template!]));
+  body.steps = body.steps.map((step: unknown) => {
+    if (!step || typeof step !== 'object' || Array.isArray(step)) return step;
+    const s = step as Record<string, unknown>;
+    const pinned = typeof s.id === 'string' && s.template !== undefined ? resolved.get(s.id) : undefined;
+    return pinned === undefined ? step : { ...s, template: pinned };
+  });
+  const sent = new Set((body.steps as unknown[]).flatMap((s) => {
+    const ref = s && typeof s === 'object' ? (s as { template?: unknown }).template : undefined;
+    return typeof ref === 'string' ? [ref] : [];
+  }));
+  return [...sent].flatMap((ref) => {
+    const parts = parseTemplateRef(ref);
+    if (!parts) return [];
+    if (isBuiltinTemplateId(parts.id)) return [{ ref, fingerprint: null }];
+    const row = dbApi.getKanbanStepTemplate(parts.id, parts.version);
+    return row ? [{ ref, fingerprint: fingerprint(row) }] : [];
+  });
+}
+
+/**
+ * A pinned template version that no longer resolves for the person who
+ * accepts, or is no longer the stored version the card was shown from
+ * (deleted and created again under its id): the card stays pending.
+ */
+function staleTemplates(proposal: KanbanProposal, viewer: DbViewer | null | undefined): { problems: Problem[] } | null {
+  for (const { ref, fingerprint: shown } of proposal.templates) {
+    const parts = parseTemplateRef(ref);
+    const builtin = parts !== null && isBuiltinTemplateId(parts.id);
+    const row = parts && !builtin ? dbApi.getKanbanStepTemplate(parts.id, parts.version) : undefined;
+    const same = shown === null ? builtin : row !== undefined && fingerprint(row) === shown;
+    if (!parts || !same || !getStepTemplate(parts.id, viewer, parts.version)) {
+      return problem('stale_version',
+        'a step template this pipeline was proposed with is no longer the version shown: ask the agent to propose it again');
+    }
+  }
+  return null;
+}
+
 function pick(body: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(keys.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
 }
@@ -286,11 +344,12 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
       // The id the card shows is the one stored: derived from the name now, it
       // could otherwise differ from the one derived at the person's click.
       body.id = proposed.definition.id;
+      const templates = pinTemplates(body, proposed.definition);
       return record({
         req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
         proposal: {
           target: 'pipeline', op: 'create', id: null, baseVersion: null, baseCreatedAt: null, baseFingerprint: null, body,
-          proposed: proposed.definition, before: null,
+          proposed: proposed.definition, before: null, templates,
           remoteSteps: remoteWritingSteps(proposed.definition).map((s) => s.id), rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
         },
       });
@@ -300,11 +359,12 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
     const proposed = updateKanbanPipeline(b.pipeline_id, body, viewer, { dryRun: true });
     // The dry run found the row, readable and at the version sent.
     const base = dbApi.getKanbanPipeline(b.pipeline_id)!;
+    const templates = pinTemplates(body, proposed.definition);
     return record({
       req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
       proposal: {
         target: 'pipeline', op: 'update', id: proposed.definition.id, baseVersion: b.version!,
-        baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.definition,
+        baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.definition, templates,
         before: before?.definition ?? null, remoteSteps: remoteWritingSteps(proposed.definition).map((s) => s.id),
         rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
       },
@@ -337,7 +397,7 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
         proposal: {
           target: 'step', op: 'create', id: null, baseVersion: null, baseCreatedAt: null, baseFingerprint: null, body,
           proposed: proposed.template, before: null,
-          remoteSteps: [], rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
+          remoteSteps: [], templates: [], rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
         },
       });
     }
@@ -351,7 +411,7 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
       proposal: {
         target: 'step', op: 'update', id: proposed.template.id, baseVersion: b.version!,
         baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.template,
-        before: before?.template ?? null, remoteSteps: [], rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
+        before: before?.template ?? null, remoteSteps: [], templates: [], rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
       },
     });
   } catch (err) {
@@ -436,7 +496,7 @@ function accept(row: LayoutProposalRow, payload: unknown, req: Request) {
   if ('problems' in valid) return valid;
   const { proposal } = valid;
   const viewer = viewerFromRequest(req);
-  const replaced = replacedBase(proposal);
+  const replaced = replacedBase(proposal) ?? staleTemplates(proposal, viewer);
   if (replaced) return replaced;
   try {
     if (proposal.target === 'pipeline') {
