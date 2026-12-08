@@ -2727,8 +2727,8 @@ declare module '@timon/ui' {
   /** A step of a Kanban pipeline, as the daemon answers it (every default applied). */
   export type KanbanPipelineStep = {
     id: string;
-    /** A part's chain (`code`, `review`, `merge`, `doc`), or how the job reaches the forge, once per job and in this order (`open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge`), or a plugin's job step (`<plugin-id>:<kind>`, run by the daemon). */
-    kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
+    /** A part's chain (`code`, `review`, `merge`, `doc`, or `human`: a step a person runs, no agent), or how the job reaches the forge, once per job and in this order (`open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge`), or a plugin's job step (`<plugin-id>:<kind>`, run by the daemon). */
+    kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | 'human' | `${string}:${string}`;
     /** The step template the step was made from (`<id>@<version>`); the built-in steps come from the built-in templates `code`, `review`, `merge` and `doc`. */
     template?: string;
     /** What a step made from a user template does to the chain's Git work, carried from that template; absent on a built-in or an inline step, whose capabilities follow from its kind. */
@@ -2762,6 +2762,10 @@ declare module '@timon/ui' {
     onFail?: 'ask' | 'repair';
     /** A plugin step's settings, checked against the fields its kind declares. */
     config?: Record<string, string | number | boolean | string[]>;
+    /** A person's step (`human`): who it waits for, the chain's owner (`owner`, absent) or a named account. */
+    assignee?: 'owner' | { user: string };
+    /** A person's step: hours before it takes its `timeout` transition; absent, it never expires. */
+    deadlineHours?: number;
   };
   /** A field a plugin declares, from the closed vocabulary of the output fields. */
   export type KanbanPipelinePluginField = { type: string; label?: string; values?: string[]; required: boolean };

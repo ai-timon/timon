@@ -5,7 +5,7 @@
 
 > **PluginPipelineStepDefinition** = `object`
 
-One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job step.
+One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job step; `human` is a part step a person runs.
 
 ## Properties
 
@@ -14,6 +14,14 @@ One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job ste
 > `optional` **agent?**: `string`
 
 A named agent that runs a part step instead of the role's agent; the pipeline is then only available in that agent's project.
+
+***
+
+### assignee?
+
+> `optional` **assignee?**: `"owner"` \| \{ `user`: `string`; \}
+
+A person's step only: who it waits for, the chain's owner by default. A plugin leaves it to the owner; a named account is a person's choice.
 
 ***
 
@@ -39,6 +47,14 @@ A plugin step's settings, checked against its kind's `configFields`.
 
 ***
 
+### deadlineHours?
+
+> `optional` **deadlineHours?**: `number`
+
+A person's step only: hours before it takes its `timeout` transition (1 to 2160). Absent: it never expires.
+
+***
+
 ### id
 
 > **id**: `string`
@@ -53,7 +69,7 @@ A plugin step's settings, checked against its kind's `configFields`.
 
 ### kind
 
-> **kind**: `"code"` \| `"review"` \| `"merge"` \| `"doc"` \| `"open_pr"` \| `"wait_checks"` \| `"wait_remote_review"` \| `"wait_remote_merge"` \| `` `${string}:${string}` ``
+> **kind**: `"code"` \| `"review"` \| `"merge"` \| `"doc"` \| `"open_pr"` \| `"wait_checks"` \| `"wait_remote_review"` \| `"wait_remote_merge"` \| `"human"` \| `` `${string}:${string}` ``
 
 ***
 
