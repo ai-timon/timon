@@ -692,3 +692,105 @@ test('a built-in names no agent, nor does a job, GitHub or plugin step', () => {
   assert.match(refusal(withGithub(OPEN_PR, { ...WAIT_CHECKS, agent: 'someone' })), /steps\.5\.agent: only a part step the daemon chains/);
   assert.match(refusal(withGithub({ ...PLUGIN_STEP, agent: 'someone' })), /steps\.4\.agent: only a part step the daemon chains/);
 });
+
+// ── A person's step (`human`) ───────────────────────────────────────────────
+
+/** code → sign-off (a person: approves or sends back) → merge. */
+function withPerson(person: Record<string, unknown> = {}): Record<string, unknown> & { steps: Record<string, unknown>[] } {
+  return {
+    id: 'signed', name: 'Signed off', version: 1, builtin: false,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'sign-off' } },
+      {
+        id: 'sign-off', kind: 'human', instructions: 'Read the change.',
+        output: { decision: { type: 'enum', values: ['ok', 'redo'] }, notes: { type: 'markdown', required: false } },
+        proof: [{ id: 'review_verdict', field: 'decision', equals: 'ok' }],
+        on: { pass: 'merge', fail: 'code' },
+        ...person,
+      },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: { merged_sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'merged_sha' }] },
+    ],
+  };
+}
+
+test('a person\'s step has no role nor model, an assignee, and leaves on its verdict', () => {
+  const parsed = pipelineDefinitionSchema.safeParse(withPerson({ assignee: { user: 'u-1' } }));
+  assert.ok(parsed.success, parsed.error?.message);
+  const step = parsed.data.steps[1]!;
+  assert.equal(step.role, undefined);
+  assert.deepEqual(step.assignee, { user: 'u-1' });
+  // Absent: the chain's owner; an agent's step parses as before.
+  assert.equal(pipelineDefinitionSchema.parse(withPerson()).steps[1]!.assignee, undefined);
+  assert.equal('assignee' in parsed.data.steps[0]!, false);
+  assert.match(refusal(withPerson({ role: 'review' })), /steps\.1\.role: a person's step has no role/);
+  assert.match(refusal(withPerson({ model: 'm', backend: 'b' })), /steps\.1\.(backend|model): a person's step takes no model/);
+  assert.match(refusal(withPerson({ agent: 'someone' })), /steps\.1\.agent: only a part step the daemon chains/);
+  assert.match(refusal(withPerson({ assignee: { user: '' } })), /steps\.1\.assignee/);
+});
+
+test('a person\'s step proves only a verdict on what they hand over, never an approval or a merge', () => {
+  assert.match(refusal(withPerson({ proof: [{ id: 'review_verdict', field: 'decision', equals: 'ok' }, { id: 'approved_by_human' }] })),
+    /steps\.1\.proof\.1\.id: a person's step is already their decision/);
+  assert.match(refusal(withPerson({ output: { sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'sha' }], on: { pass: 'merge' } })),
+    /steps\.1\.proof\.0\.id: a person's step proves only a review_verdict/);
+  // Without a verdict proof it only passes: a fail transition leads nowhere,
+  // so the graph does not count it.
+  const passOnly = withPerson({ proof: [], on: { pass: 'merge' } });
+  assert.ok(pipelineDefinitionSchema.safeParse(passOnly).success);
+});
+
+test('a person\'s step proves one verdict at most: its form has one verdict field; a stored copy reads as written', () => {
+  const twice = withPerson({
+    output: {
+      decision: { type: 'enum', values: ['ok', 'redo'] },
+      severity: { type: 'enum', values: ['minor_7f3a', 'major_7f3a'] },
+    },
+    proof: [
+      { id: 'review_verdict', field: 'decision', equals: 'ok' },
+      { id: 'review_verdict', field: 'severity', equals: 'minor_7f3a' },
+    ],
+  });
+  const message = refusal(twice);
+  assert.match(message, /steps\.1\.proof\.1\.id: the person's step sign-off already proves a review_verdict: its form has one verdict field/);
+  assert.doesNotMatch(message, /severity|7f3a/, 'no value of the proof is echoed');
+  // A stored or frozen copy keeps running as it was written: its first proof decides.
+  const stored = storedPipelineDefinitionSchema.safeParse(twice);
+  assert.ok(stored.success, stored.error?.message);
+  assert.equal(stored.data.steps[1]!.proof.length, 2);
+  // One verdict, as before.
+  assert.deepEqual(pipelineDefinitionSchema.parse(withPerson()).steps[1]!.proof, [{ id: 'review_verdict', field: 'decision', equals: 'ok' }]);
+});
+
+test('a person\'s step is never the entry step, a job step or a built-in\'s', () => {
+  const first = withPerson();
+  first.steps = [first.steps[1]!, first.steps[0]!, first.steps[2]!];
+  assert.match(refusal(first), /steps\.0\.kind: the entry step is the root task the plan creates/);
+  assert.match(refusal(withPerson({ scope: 'job', createdBy: 'pilot', on: {} })), /steps\.1\.scope: a person's step is a part step/);
+  const builtin = fullCopy();
+  builtin.steps[1] = { id: 'review', kind: 'human', on: { pass: 'merge' } };
+  assert.match(refusal(builtin), /a built-in pipeline has no person's step/);
+});
+
+test('a deadline and the timeout transition go together, only on a person\'s step', () => {
+  const parsed = pipelineDefinitionSchema.safeParse(withPerson({ deadlineHours: 48, on: { pass: 'merge', fail: 'code', timeout: 'merge' } }));
+  assert.ok(parsed.success, parsed.error?.message);
+  assert.equal(parsed.data.steps[1]!.deadlineHours, 48);
+  assert.match(refusal(withPerson({ deadlineHours: 48 })), /steps\.1\.on\.timeout: a deadline needs a timeout transition/);
+  assert.match(refusal(withPerson({ on: { pass: 'merge', timeout: 'merge' } })), /steps\.1\.deadlineHours: a timeout transition needs a deadline/);
+  assert.match(refusal(withPerson({ deadlineHours: 0, on: { pass: 'merge', timeout: 'merge' } })), /steps\.1\.deadlineHours/);
+  assert.match(refusal(withPerson({ deadlineHours: 24 * 91, on: { pass: 'merge', timeout: 'merge' } })), /steps\.1\.deadlineHours/);
+  const code = withPerson();
+  code.steps[0]!.deadlineHours = 4;
+  code.steps[0]!.assignee = 'owner';
+  const text = refusal(code);
+  assert.match(text, /steps\.0\.deadlineHours: only a person's step has a deadline/);
+  assert.match(text, /steps\.0\.assignee: only a person's step has an assignee/);
+});
+
+test('the graph reads a person\'s fail and timeout transitions as paths the chain can take', () => {
+  // The step only the timeout reaches is reachable once there is a deadline.
+  const def = withPerson({ deadlineHours: 2, on: { pass: 'merge', fail: 'code', timeout: 'escalate' } });
+  def.steps.push({ id: 'escalate', kind: 'review', role: 'review', output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } }, proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }], on: { pass: 'merge', fail: 'code' } });
+  const parsed = pipelineDefinitionSchema.parse(def);
+  assert.ok(stepsLeadingToTerminal(parsed).has('sign-off'));
+});

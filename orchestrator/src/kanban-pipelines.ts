@@ -29,7 +29,7 @@ import { catalogBackend, catalogClaimsModel } from './backends/catalog.js';
 import { installedProfiles } from './backends/registry.js';
 import { baseBackendId } from './backends/instance-id.js';
 import {
-  coveredRemoteSteps, isPluginProof, isPluginStepKind, opensPullRequest, pipelineDefinitionSchema, pipelineStepSchema, requiresApproval,
+  coveredRemoteSteps, executableEvents, isHumanStepKind, isPluginProof, isPluginStepKind, opensPullRequest, pipelineDefinitionSchema, pipelineStepSchema,
   type OutputField, type PipelineDefinition, type PipelineStep, type PluginConfigValue,
 } from './pipeline-definition.js';
 import {
@@ -94,6 +94,19 @@ export const agentOnDisk: StepAgentCheck = (name) => {
   }
 };
 
+/** Does the account a person's step names exist? (`activeAccountExists`, or a test's own.) */
+export type StepUserCheck = (id: string) => boolean;
+
+/**
+ * An account a person's step may wait for: one of the instance that is not
+ * disabled. Every account may name any other, as a named agent is any agent:
+ * the step only says who is asked, and that person alone can close it.
+ */
+export const activeAccountExists: StepUserCheck = (id) => {
+  const user = dbApi.getUserById(id);
+  return user !== undefined && user.status !== 'disabled';
+};
+
 /**
  * Does the agent a step names work in its own project's repository
  * (`inProjectRepository`)? One that does not can run a step in no project at
@@ -113,6 +126,8 @@ export type KanbanPipelineWriteOptions = {
   agentKnown?: StepAgentCheck;
   /** Replaces the check that they work in their project's repository (tests). */
   agentRepository?: StepAgentCheck;
+  /** Replaces the check that the account a person's step names exists (tests). */
+  userKnown?: StepUserCheck;
   /** Clock, for the tests. */
   now?: () => number;
   /**
@@ -269,10 +284,14 @@ function runIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
     if (step.kind === 'merge' && !step.proof.some((p) => p.id === 'merged_sha')) {
       issues.push({ path: ['steps', index, 'proof'], message: 'a merge step needs a merged_sha proof: the merge guard refuses a merge closed without its sha' });
     }
-    if (step.kind !== 'review' && !requiresApproval(step) && step.on.fail !== undefined) {
+    // A person's step fails only on the verdict its proof reads from what
+    // they hand over (`executableEvents`).
+    if (!executableEvents(step).includes('fail') && step.on.fail !== undefined) {
       issues.push({
         path: ['steps', index, 'on', 'fail'],
-        message: `a ${step.kind} step never fails: only a review step, or a step a person approves, has a fail transition`,
+        message: isHumanStepKind(step.kind)
+          ? 'a person\'s step fails only on a review_verdict proof: add one, or remove the fail transition'
+          : `a ${step.kind} step never fails: only a review step, or a step a person approves, has a fail transition`,
       });
     }
   });
@@ -388,6 +407,7 @@ export function validateUserPipeline(
   agentKnown: StepAgentCheck = agentOnDisk,
   agentRepository: StepAgentCheck = agentInOwnRepository,
   templates: TemplateLookup = stepTemplateLookup(null),
+  userKnown: StepUserCheck = activeAccountExists,
 ): PipelineDefinition {
   const resolved = resolveStepTemplates(input, templates);
   if (resolved.issues.length) throw invalid(resolved.issues);
@@ -401,7 +421,14 @@ export function validateUserPipeline(
   if (isBuiltinPipelineId(def.id)) issues.push({ path: ['id'], message: `"${def.id}" is a built-in pipeline id` });
   if (def.builtin) issues.push({ path: ['builtin'], message: 'a user pipeline is never built-in' });
   def.steps.forEach((step, i) => {
-    // A step the daemon runs has no role, which the schema already checked.
+    // A person's step waits for an account of the instance: one that does
+    // not exist (or no longer signs in) would leave its chain waiting for
+    // nobody. Never repeated: the caller knows what it sent.
+    if (step.assignee && step.assignee !== 'owner' && !userKnown(step.assignee.user)) {
+      issues.push({ path: ['steps', i, 'assignee', 'user'], message: 'unknown account' });
+    }
+    // A step the daemon runs, or a person's, has no role, which the schema
+    // already checked.
     if (step.role === undefined) return;
     if (!KNOWN_ROLES.includes(step.role)) {
       issues.push({ path: ['steps', i, 'role'], message: `unknown role (expected: ${KNOWN_ROLES.join(' | ')})` });
@@ -612,7 +639,7 @@ export function createKanbanPipeline(
   const id = body.id ?? freeIdFrom(body.name);
   const def = authorized(validateUserPipeline(
     { id, name: body.name, version: 1, builtin: false, steps: body.steps },
-    opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer),
+    opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
@@ -647,7 +674,7 @@ export function updateKanbanPipeline(
     builtin: false,
     steps: body.steps ?? current!.definition.steps,
   // The templates its owner sees: whoever edits it, the pipeline runs for them.
-  }, opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookupForAccount(row.owner_user_id));
+  }, opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookupForAccount(row.owner_user_id), opts.userKnown);
   authorized(def, opts);
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
@@ -684,7 +711,7 @@ export function duplicateKanbanPipeline(
   const steps: unknown[] = structuredClone(source.builtin ? builtinDefinitionFor(source.definition.id).steps : source.definition.steps);
   const def = authorized(validateUserPipeline(
     { id, name, version: 1, builtin: false, steps },
-    opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer),
+    opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   // The copy keeps the steps, not the decision: whoever duplicates allows it anew.
   const now = (opts.now ?? Date.now)();

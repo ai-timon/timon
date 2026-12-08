@@ -21,7 +21,7 @@
 import { z } from 'zod';
 import { isValidAgentName } from './agent-name.js';
 import {
-  CHAIN_STEP_KINDS, kindCapabilities, pipelineStepSchema, sameCapabilities, stepCapabilitiesSchema, storedPipelineDefinitionSchema, TEMPLATE_REF_RE,
+  CHAIN_STEP_KINDS, HUMAN_STEP_KIND, kindCapabilities, pipelineStepSchema, sameCapabilities, stepCapabilitiesSchema, storedPipelineDefinitionSchema, TEMPLATE_REF_RE,
   type ChainStepKind, type OutputField, type PipelineStep, type StepCapability, type StepProof,
 } from './pipeline-definition.js';
 import { BUILTIN_PIPELINES } from './pipeline-modes.js';
@@ -104,6 +104,11 @@ function defaultCapabilities(t: Pick<TemplateShape, 'kind' | 'proof'>): StepCapa
  * of a code step: its kind says nothing more there.
  */
 function probeStep(t: TemplateShape): Record<string, unknown> {
+  if (t.executor === 'human') {
+    // A person's step is judged as the step it resolves to: its contract and
+    // proofs follow the rules of a person's step (`humanStepIssues`).
+    return { id: 'step', kind: HUMAN_STEP_KIND, instructions: t.instructions, output: t.output, proof: t.proof, terminal: true };
+  }
   return {
     id: 'step',
     kind: t.kind ?? 'code',
@@ -131,11 +136,18 @@ function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
     for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
       if (t[key] !== undefined) add([key], 'a person\'s step takes no model');
     }
-    if (t.proof.some((p) => p.id === 'approved_by_human')) {
-      add(['proof'], 'a person\'s step is already their decision: it never waits for another approval');
-    }
+    // Its form has one verdict field: a second verdict proof is refused here
+    // as in a pipeline (`humanStepIssues`), which the probe below, read as
+    // stored, does not check.
+    t.proof.forEach((proof, p) => {
+      if (proof.id === 'review_verdict' && t.proof.findIndex((q) => q.id === 'review_verdict') !== p) {
+        add(['proof', p, 'id'], 'a person\'s step template proves one review_verdict at most: its form has one verdict field');
+      }
+    });
     if (t.capabilities?.includes('writes_worktree')) {
       add(['capabilities'], 'a person\'s step never writes the worktree: only the code step an agent runs does');
+    } else if (t.capabilities && !sameCapabilities(t.capabilities, ['none'])) {
+      add(['capabilities'], 'a person\'s step hands over what its contract declares and changes no branch: its capabilities are none');
     }
   }
   if (t.runner?.role === 'doc' && t.kind !== 'doc') add(['runner', 'role'], 'only a doc step has the doc role');
@@ -250,7 +262,7 @@ function sameField(a: unknown, b: OutputField): boolean {
 /** A template's capabilities with those its kind gains from the step's
  *  proofs (still raw: one that is not a proof gives nothing), `none` dropped
  *  once another is there. */
-function effectiveCapabilities(own: readonly StepCapability[], proof: readonly unknown[], kind: ChainStepKind): StepCapability[] {
+function effectiveCapabilities(own: readonly StepCapability[], proof: readonly unknown[], kind: string): StepCapability[] {
   const ids = proof.flatMap((p) => (p && typeof p === 'object' && typeof (p as { id?: unknown }).id === 'string' ? [{ id: (p as { id: string }).id }] : []));
   const all = [...new Set([...own, ...kindCapabilities({ kind, proof: ids })])];
   return all.length > 1 ? all.filter((c) => c !== 'none') : all;
@@ -291,17 +303,22 @@ export function resolveStepTemplates(raw: unknown, lookup: TemplateLookup): { ra
       issues.push({ path: at('template'), message: 'no step template of this id and version is available to the pipeline\'s owner' });
       return value;
     }
-    if (template.executor !== 'agent' || !template.kind) {
-      issues.push({ path: at('template'), message: 'a step a person runs cannot be used in a pipeline yet' });
+    const kind = template.executor === 'human' ? HUMAN_STEP_KIND : template.kind;
+    if (!kind) {
+      issues.push({ path: at('template'), message: 'the step template names no kind' });
       return value;
     }
-    if (step.kind !== undefined && step.kind !== template.kind) {
-      issues.push({ path: at('kind'), message: `the step template fixes the kind of the step: ${template.kind}` });
+    if (step.kind !== undefined && step.kind !== kind) {
+      issues.push({ path: at('kind'), message: `the step template fixes the kind of the step: ${kind}` });
       return value;
     }
-    const out: Record<string, unknown> = { ...step, kind: template.kind, template: templateRef(template) };
+    const out: Record<string, unknown> = { ...step, kind, template: templateRef(template) };
     const ownRunner = step.role !== undefined || step.agent !== undefined;
-    if (!ownRunner) {
+    if (template.executor === 'human') {
+      // A person's step: its assignee is the template's unless the step names
+      // its own; a runner sent on it is the schema's to refuse.
+      if (step.assignee === undefined && template.assignee !== undefined) out.assignee = template.assignee;
+    } else if (!ownRunner) {
       delete out.agent;
       if (template.runner) {
         out.role = template.runner.role;
@@ -348,7 +365,7 @@ export function resolveStepTemplates(raw: unknown, lookup: TemplateLookup): { ra
     // read carries the same; any other value is not the caller's to set. A
     // built-in template's are its kind's, which a step without them reads
     // (`capabilitiesOf`): its steps stay as the built-in pipelines write them.
-    const capabilities = effectiveCapabilities(template.capabilities, proof, template.kind);
+    const capabilities = effectiveCapabilities(template.capabilities, proof, kind);
     if (step.capabilities !== undefined && !Array.isArray(step.capabilities)) return out;
     if (Array.isArray(step.capabilities)
       && !(step.capabilities.every((c) => typeof c === 'string') && sameCapabilities(step.capabilities as string[], capabilities))) {

@@ -69,6 +69,7 @@ import {
 import { integrationBaseRef, readProjectIntegration } from './project-integration.js';
 import { plannedJobOf } from './job-landing-policy.js';
 import { holdForPublication } from './publication-approval.js';
+import { holdsForPerson } from './human-step.js';
 import { accountOverrideAuthority, bypassMissionGrant, pipelineLlmRefusal, spawnWideningRefusal } from './users/privileged-overrides.js';
 import { isMirrorTask } from './task-mirror.js';
 import { liveTaskHolder } from './task-launch-guard.js';
@@ -1970,6 +1971,15 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
     // already leaves it out (`listPendingReady`); this is the guard that holds
     // if another source of candidates ever feeds the loop.
     if (isMirrorTask(task)) continue;
+    // A person's step is never an agent's work: its task waits for its
+    // assignee, who closes it through its form (`human-step.ts`).
+    if (holdsForPerson(task)) {
+      if (lastWaitLogged.get(task.id) !== 'person') {
+        lastWaitLogged.set(task.id, 'person');
+        console.log(`[dispatcher] task ${task.id} waiting: a person's step, closed by its assignee`);
+      }
+      continue;
+    }
     // Before the deps gate: a review whose code round this blocks would
     // otherwise wait on that code forever instead of being blocked with it.
     const capHold = chainCapHold(task);

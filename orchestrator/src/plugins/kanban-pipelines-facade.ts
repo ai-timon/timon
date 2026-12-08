@@ -102,7 +102,11 @@ const LLM_KEYS = ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as con
 
 function llmRefusal(def: PipelineDefinition): string | null {
   const step = def.steps.find((s) => LLM_KEYS.some((key) => s[key] !== undefined));
-  return step ? `step "${step.id}": a plugin does not choose a step's LLM; a person sets it in the editor` : null;
+  if (step) return `step "${step.id}": a plugin does not choose a step's LLM; a person sets it in the editor`;
+  // Who a person's step waits for is a person's choice too: a plugin's step
+  // waits for the chain's owner, who launched it.
+  const named = def.steps.find((s) => s.assignee !== undefined && s.assignee !== 'owner');
+  return named ? `step "${named.id}": a plugin does not choose who a person's step waits for; a person sets it in the editor` : null;
 }
 
 export function kanbanPipelinesFor(scope: KanbanPipelineCallerScope): ScopedKanbanPipelines {

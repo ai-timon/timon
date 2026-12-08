@@ -30,6 +30,8 @@ import { approvalGateOf, type ApprovalGate } from './chain-approval.js';
 import { chainRoundOf, findIterationChild, spawnMergeStep, spawnRepairIteration, spawnReviewRound } from './verification-loop.js';
 import { recipientForTask } from './wake.js';
 import { createDocStepAfter } from './doc-task.js';
+import { openHumanStep } from './human-step.js';
+import { isHumanStepKind } from './pipeline-definition.js';
 
 export type ApprovalDecision = 'approved' | 'changes_requested';
 
@@ -144,6 +146,13 @@ function applyChangesRequested(task: TaskRow, gate: ApprovalGate, approval: Chai
     // Another doc step (a doc a person sent back to a second one): created
     // once, as any doc a transition leads to.
     createDocStepAfter(task, dbApi.chainDefinitionOf(task), next.step, next.iteration);
+    return false;
+  }
+  if (next.kind === 'spawned' && isHumanStepKind(next.step.kind)) {
+    // A person's step the rejection sends the work to (another person
+    // looks at it): opened once, its brief naming the step it follows.
+    if (dbApi.hasFollowUpTask(task.id)) return false;
+    openHumanStep(task, root, next.step, next.iteration);
     return false;
   }
   if (next.kind === 'waiting' && next.reason === 'max_iterations') {

@@ -31,10 +31,10 @@ export type PluginPipelineProof =
 /** A config value of a plugin step, or a setting of a plugin proof. */
 export type PluginPipelineConfigValue = string | number | boolean | string[];
 
-/** One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job step. */
+/** One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job step; `human` is a part step a person runs. */
 export type PluginPipelineStepDefinition = {
   id: string;
-  kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
+  kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | 'human' | `${string}:${string}`;
   /** The step template a part step comes from (`<id>@<version>`, or a template id on write): its kind, runner, contract and proofs fill the step when it is saved. */
   template?: string;
   /** What a step made from a template does to the chain's Git work, set by the store from the template; absent on a step written inline. */
@@ -58,6 +58,10 @@ export type PluginPipelineStepDefinition = {
   onFail?: 'ask' | 'repair';
   /** A plugin step's settings, checked against its kind's `configFields`. */
   config?: Record<string, PluginPipelineConfigValue>;
+  /** A person's step only: who it waits for, the chain's owner by default. A plugin leaves it to the owner; a named account is a person's choice. */
+  assignee?: 'owner' | { user: string };
+  /** A person's step only: hours before it takes its `timeout` transition (1 to 2160). Absent: it never expires. */
+  deadlineHours?: number;
 };
 
 /**

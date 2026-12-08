@@ -21,8 +21,10 @@
 import type { TaskRow } from './db.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
-import { entryStepOf, hasPartStepOfKind, partStepById, reachedTerminal, stepOutcome } from './pipeline-evaluator.js';
-import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
+import {
+  entryStepOf, hasPartStepOfKind, partStepById, reachedTerminal, stepOutcome, type StepOutcome,
+} from './pipeline-evaluator.js';
+import { isHumanStepKind, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
 import { parseReviewVerdict } from './review-verdict.js';
 
 /** Result of the evaluation of a task's deps.
@@ -112,6 +114,13 @@ const NO_APPROVAL: ApprovalLookup = () => ({ own: null, terminal: 'none' });
 export type UserChainLookup = (dep: DepTask) => { definition: PipelineDefinition; rootId: string } | null;
 const NO_USER_CHAIN: UserChainLookup = () => null;
 
+/** How a finished step of a user pipeline's chain left. Injected: a person's
+ *  step is read from its settlement, which lives in SQLite
+ *  (`human-step.ts` `chainStepOutcome`). Default: its task's comment. */
+export type OutcomeLookup = (kind: string, task: DepTask) => StepOutcome;
+const OUTCOME_OF_COMMENT: OutcomeLookup = (kind, task) =>
+  stepOutcome(kind, { done_comment: task.done_comment, merged_commit_sha: task.merged_commit_sha ?? null });
+
 /** Other reviews living on the same state of the code as `dep`: same verification
  *  chain, iteration >= its own.
  *
@@ -173,6 +182,7 @@ function chainWait(
   dep: DepTask,
   chainTasks: DepTask[],
   reviewed = true,
+  definition?: PipelineDefinition,
 ): { reason: string; awaitingRepairSince?: number; awaitingRepairOf?: { reviewId: string; codeId: string } } {
   const reviews = chainTasks.filter((t) => t.type === 'review');
   const codes = chainTasks.filter((t) => t.type === 'code');
@@ -181,6 +191,15 @@ function chainWait(
   if (newestCode) {
     return { reason: `code ${dep.id} DONE, but repair iteration ${lastIter} (${newestCode.id}) is ${newestCode.status}` };
   }
+  // A user pipeline's chain waiting for a person (a step after a refused
+  // review, after a skipped one, anywhere): a wait with no limit, the person
+  // or the step's own deadline ends it, never a repair round.
+  const rootId = dep.verification_root_id ?? dep.id;
+  const user = definition && !definition.builtin ? definition : undefined;
+  const person = user
+    ? [...chainTasks].reverse().find((t) => t.status !== 'DONE' && isHumanStepKind(partStepById(user, stepIdOfChainTask(t, rootId, user))?.kind ?? ''))
+    : undefined;
+  if (person) return { reason: `step ${person.chain_step_id ?? '?'} (${person.id}) of the chain of code ${dep.id} waits for a person` };
   // A pipeline with no review step merges the code task itself.
   if (!reviewed) {
     const merge = latestMerge(chainTasks, codes.filter((t) => (t.iteration ?? 1) === lastIter));
@@ -195,6 +214,14 @@ function chainWait(
   const refused = latest.find((t) => parseReviewVerdict(t.done_comment).verdict !== 'pass');
   if (refused) {
     const { verdict } = parseReviewVerdict(refused.done_comment);
+    // The step a refused review of a user pipeline leads to on `fail`: only a
+    // code step is the repair round the stall limit waits for. Another step
+    // (a person's, a merge) is the chain going on, read from its own tasks.
+    const reviewStep = user ? partStepById(user, stepIdOfChainTask(refused, rootId, user)) : undefined;
+    const failsTo = user && reviewStep ? partStepById(user, reviewStep.on.fail) : undefined;
+    if (verdict === 'changes_requested' && failsTo && failsTo.kind !== 'code') {
+      return { reason: `review ${refused.id} of code ${dep.id} requested changes, its chain goes on to step ${failsTo.id}` };
+    }
     return verdict === 'changes_requested'
       ? {
           reason: `review ${refused.id} of code ${dep.id} requested changes, waiting for the repair iteration`,
@@ -241,13 +268,18 @@ function stepIdOfChainTask(task: DepTask, rootId: string, definition: PipelineDe
  * the chain still runs (a loop that will reach the step again), as the
  * built-in rule reads a newer code iteration.
  */
-function stepReached(step: PipelineStep, dep: DepTask, chainTasks: DepTask[], definition: PipelineDefinition): boolean {
+function stepReached(
+  step: PipelineStep, dep: DepTask, chainTasks: DepTask[], definition: PipelineDefinition, outcomeOf: OutcomeLookup,
+): boolean {
   const rootId = dep.verification_root_id ?? dep.id;
   const tasks = chainTasks.some((t) => t.id === dep.id) ? chainTasks : [dep, ...chainTasks];
   const of = tasks.filter((t) => stepIdOfChainTask(t, rootId, definition) === step.id);
   const latest = of[of.length - 1];
   if (!latest || latest.status !== 'DONE') return false;
   if (step.kind === 'review' && parseReviewVerdict(latest.done_comment).verdict !== 'pass') return false;
+  // A person's step reaches the terminal only on a pass: a failed verdict or
+  // a deadline that passed leads elsewhere, or ends the chain unreached.
+  if (isHumanStepKind(step.kind) && outcomeOf(step.kind, latest) !== 'pass') return false;
   return !tasks.slice(tasks.indexOf(latest) + 1).some((t) => t.status !== 'DONE' && t.type === 'code');
 }
 
@@ -267,6 +299,7 @@ function chainTransitionOf(
   dep: DepTask,
   chain: { definition: PipelineDefinition; rootId: string } | null,
   sentBack: boolean,
+  outcomeOf: OutcomeLookup = OUTCOME_OF_COMMENT,
 ): boolean {
   if (!chain || chain.definition.builtin) return false;
   if (!task.chain_step_id || !task.parent_task_id || task.parent_task_id !== dep.id) return false;
@@ -275,10 +308,10 @@ function chainTransitionOf(
   const to = partStepById(chain.definition, task.chain_step_id);
   const from = partStepById(chain.definition, stepIdOfChainTask(dep, chain.rootId, chain.definition));
   if (!to || !from) return false;
-  let event: 'pass' | 'fail';
+  let event: StepEvent;
   if (sentBack) event = 'fail';
   else {
-    const outcome = stepOutcome(from.kind, { done_comment: dep.done_comment, merged_commit_sha: dep.merged_commit_sha ?? null });
+    const outcome = outcomeOf(from.kind, dep);
     if (outcome === 'unreadable') return false;
     event = outcome;
   }
@@ -355,6 +388,7 @@ function codeChainGate(
   definitionOf: DefinitionLookup = BUILTIN_OF_ROW,
   terminalApproval: DepApproval['terminal'] = 'none',
   internal = false,
+  outcomeOf: OutcomeLookup = OUTCOME_OF_COMMENT,
 ): DepGate | null {
   if (dep.type !== 'code') return null;
   // The next step of a user pipeline's chain after a code step (another code
@@ -424,10 +458,57 @@ function codeChainGate(
   // it always was. A user pipeline's by step: two steps may share a kind.
   const done = (step: PipelineStep): boolean => definition.builtin
     ? step.kind === 'code' || (step.kind === 'review' && approved) || (step.kind === 'merge' && merge?.status === 'DONE')
-    : stepReached(step, dep, chainTasks, definition);
+    : stepReached(step, dep, chainTasks, definition, outcomeOf);
   if (reachedTerminal(definition, done)) return released();
 
-  const wait = chainWait(dep, chainTasks, reviewed);
+  const wait = chainWait(dep, chainTasks, reviewed, definition);
+  return {
+    ok: false,
+    blockedReason: null,
+    waitingFor: wait.reason,
+    ...(wait.awaitingRepairSince !== undefined ? { awaitingRepairSince: wait.awaitingRepairSince } : {}),
+    ...(wait.awaitingRepairOf ? { awaitingRepairOf: wait.awaitingRepairOf } : {}),
+  };
+}
+
+/**
+ * The user pipeline chain `dep` stands in when its frozen definition holds a
+ * person's step, else null. Read from the chain lookup for any task of the
+ * chain; a `code` dependency the lookup does not place is judged on its own
+ * gate definition, its chain rooted where its verification metadata says.
+ */
+function personChainOf(
+  dep: DepTask, userChainOf: UserChainLookup, definitionOf: DefinitionLookup,
+): { definition: PipelineDefinition; rootId: string } | null {
+  const chain = userChainOf(dep)
+    ?? (dep.type === 'code' ? { definition: definitionOf(dep), rootId: dep.verification_root_id ?? dep.id } : null);
+  if (!chain || chain.definition.builtin) return null;
+  return chain.definition.steps.some((s) => isHumanStepKind(s.kind)) ? chain : null;
+}
+
+/**
+ * The whole-chain wait of a chain that holds a person's step: any dependent
+ * from outside the chain, of any task of it and whatever its type, waits
+ * until the chain reached its terminal step, as a built-in's dependents wait
+ * for its merge. None of the shortcuts of `codeChainGate` applies (a review,
+ * doc or merge dependent, no branch, a sha marked merged): each says a task
+ * belongs to the chain or that the work landed, never that the person
+ * answered. A chain that stops short of its terminal step (a step past its
+ * budget, a deadline with nowhere to go, a task blocked) keeps holding them:
+ * a person unblocks it, as for a built-in. Null once the terminal is reached.
+ */
+function personChainHold(
+  chain: { definition: PipelineDefinition; rootId: string },
+  getTask: (id: string) => DepTask | undefined,
+  listChain: ChainLookup,
+  outcomeOf: OutcomeLookup,
+): DepGate | null {
+  const { definition, rootId } = chain;
+  const root = getTask(rootId);
+  if (!root) return { ok: false, blockedReason: null, waitingFor: `the chain of code ${rootId} has a person's step and its root is gone` };
+  const chainTasks = listChain(rootId);
+  if (reachedTerminal(definition, (step) => stepReached(step, root, chainTasks, definition, outcomeOf))) return null;
+  const wait = chainWait(root, chainTasks, hasPartStepOfKind(definition, 'review'), definition);
   return {
     ok: false,
     blockedReason: null,
@@ -529,6 +610,7 @@ export function evaluateDeps(
   definitionOf: DefinitionLookup = BUILTIN_OF_ROW,
   approvalOf: ApprovalLookup = NO_APPROVAL,
   userChainOf: UserChainLookup = NO_USER_CHAIN,
+  outcomeOf: OutcomeLookup = OUTCOME_OF_COMMENT,
 ): DepGate {
   let deps: string[];
   try {
@@ -558,8 +640,13 @@ export function evaluateDeps(
     }
     // The step the evaluator chose after `dep` in a user pipeline's chain.
     // Only a task carrying a step id can be one: nothing else is looked up.
-    const internal = !!task.chain_step_id && chainTransitionOf(task, dep, userChainOf(dep), followUp);
-    const chainGate = codeChainGate(task, dep, listFullChain, definitionOf, followUp ? 'none' : approval.terminal, internal);
+    const internal = !!task.chain_step_id && chainTransitionOf(task, dep, userChainOf(dep), followUp, outcomeOf);
+    // A chain with a person's step holds every dependent from outside it
+    // until its terminal step, before any other rule and its shortcuts.
+    const personChain = internal ? null : personChainOf(dep, userChainOf, definitionOf);
+    const personHold = personChain ? personChainHold(personChain, getTask, listFullChain, outcomeOf) : null;
+    if (personHold) return personHold;
+    const chainGate = codeChainGate(task, dep, listFullChain, definitionOf, followUp ? 'none' : approval.terminal, internal, outcomeOf);
     if (chainGate) return chainGate;
     const landed = landingGate(task, dep, landingOf);
     if (landed) return landed;

@@ -35,14 +35,15 @@ const RequestChangesBody = z.strictObject({
   comment: z.string().trim().min(1, 'say what to change').max(APPROVAL_COMMENT_MAX),
 });
 
-type Person = RequestAuth & { kind: 'session'; user: NonNullable<RequestAuth['user']> };
+export type Person = RequestAuth & { kind: 'session'; user: NonNullable<RequestAuth['user']> };
 
-/** Identity, then a signed-in browser session; answers the refusal itself. */
-function person(req: Request, res: Response): Person | null {
+/** Identity, then a signed-in browser session; answers the refusal itself.
+ *  Shared with the routes of a person's step (`human-step-routes.ts`). */
+export function person(req: Request, res: Response, what = 'an approval is decided'): Person | null {
   const auth = requireAuth(req, res);
   if (!auth) return null;
   if (!isSessionAuth(auth) || !auth.user) {
-    res.status(403).json(apiError('person_required', 'an approval is decided by a person signed in to the app, never by an agent or a token'));
+    res.status(403).json(apiError('person_required', `${what} by a person signed in to the app, never by an agent or a token`));
     return null;
   }
   return auth as Person;

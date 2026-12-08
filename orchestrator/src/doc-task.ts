@@ -33,6 +33,7 @@ import { agentDir } from './paths.js';
 import { apiBaseUrl } from './api-url.js';
 import { pendingLanding } from './chain-landing.js';
 import { awaitsApproval } from './chain-approval.js';
+import { holdsForPerson } from './human-step.js';
 import { stepAgentOf } from './pipeline-step-runner.js';
 import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js';
 import { readRoles, type TaskRole } from './projects.js';
@@ -185,7 +186,9 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
   // A step of a user pipeline's chain is documented where its evaluated
   // transition leads to a doc step, and nowhere else (a doc after a doc
   // included). Every other task keeps the rules below.
-  if (task.status === 'DONE' && task.type !== 'research' && task.type !== 'chore') {
+  // A person's step closes as a chore of its chain; any other chore keeps
+  // the rules below.
+  if (task.status === 'DONE' && task.type !== 'research' && (task.type !== 'chore' || holdsForPerson(task))) {
     const evaluated = userChainNext(task, chain);
     if (evaluated) return createUserChainDoc(task, evaluated.chain, evaluated.next);
   }
@@ -288,8 +291,9 @@ function createUserChainDoc(task: TaskRow, chain: ChainDefinition, next: ChainNe
  * even if a person approving it may send the work back.
  */
 export function createDocStepAfter(task: TaskRow, chain: ChainDefinition, docStep: PipelineStep, iteration: number): void {
-  // A task moved to DONE by hand never ran a mission (#319).
-  if (task.mission_id == null) return;
+  // A task moved to DONE by hand never ran a mission (#319). A person's step
+  // never runs one either: a person did its work.
+  if (task.mission_id == null && !holdsForPerson(task)) return;
   if (!stepsLeadingToTerminal(chain.definition, true).has(docStep.id)) {
     if (hasDownstreamNonDocTask(task.id)) return;
     const waits = pendingLanding(task);

@@ -38,6 +38,7 @@ import { registerForgeAvatarRoutes } from './forge-avatar-routes.js';
 import { registerKanbanPipelineRoutes } from './kanban-pipeline-routes.js';
 import { registerKanbanStepTemplateRoutes } from './kanban-step-template-routes.js';
 import { registerApprovalRoutes } from './approval-routes.js';
+import { registerHumanStepRoutes } from './human-step-routes.js';
 import { recoverInterruptedPublications } from '../../forge-proposals.js';
 import { sweepConflictScratch } from '../../forge-conflicts.js';
 import { dbApi } from '../../db.js';
@@ -77,6 +78,7 @@ export function apply(ctx: Context): void {
   registerKanbanPipelineRoutes(ctx.http.router());
   registerKanbanStepTemplateRoutes(ctx.http.router());
   registerApprovalRoutes(ctx.http.router());
+  registerHumanStepRoutes(ctx.http.router());
 
   // `kanban` service: ordering token for the modules that create tasks
   // (`routines`) or extend the pipeline (`kanban-code`). It will carry the

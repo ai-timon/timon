@@ -24,7 +24,7 @@ import { isValidAgentName } from './agent-name.js';
  *  stays closed and a later slice adds an implementation, not a new word. */
 export const STEP_KINDS = [
   'code', 'review', 'merge', 'doc',
-  'tests', 'approval', 'open_pr', 'wait_checks', 'wait_remote_review', 'wait_remote_merge', 'notify',
+  'tests', 'approval', 'open_pr', 'wait_checks', 'wait_remote_review', 'wait_remote_merge', 'notify', 'human',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
@@ -48,8 +48,23 @@ export type GithubStepKind = (typeof GITHUB_STEP_KINDS)[number];
 /** The steps the daemon runs itself, with no agent: no role, no instructions, no model. */
 export const DAEMON_RUN_STEP_KINDS = ['wait_checks', 'wait_remote_review', 'wait_remote_merge'] as const satisfies readonly GithubStepKind[];
 
-export const IMPLEMENTED_STEP_KINDS = [...CHAIN_STEP_KINDS, ...GITHUB_STEP_KINDS] as const satisfies readonly StepKind[];
+/**
+ * A part step a person runs (`human-step.ts`): no agent, no mission. Its task
+ * waits for its assignee, who hands over what its output contract declares
+ * through a form; its proofs then read that, and the step takes `pass` or
+ * `fail`, or `timeout` past its deadline.
+ */
+export const HUMAN_STEP_KIND = 'human' as const satisfies StepKind;
+
+export const IMPLEMENTED_STEP_KINDS = [...CHAIN_STEP_KINDS, ...GITHUB_STEP_KINDS, HUMAN_STEP_KIND] as const satisfies readonly StepKind[];
 export type ImplementedStepKind = (typeof IMPLEMENTED_STEP_KINDS)[number];
+
+export function isHumanStepKind(kind: string): kind is typeof HUMAN_STEP_KIND {
+  return kind === HUMAN_STEP_KIND;
+}
+
+/** Longest deadline a person's step may set, in hours (90 days). */
+export const MAX_DEADLINE_HOURS = 24 * 90;
 
 /**
  * A step kind a plugin contributes (`kanban-step-registry.ts`), named
@@ -95,6 +110,7 @@ export const STEP_KIND_BEHAVIOURS = {
   wait_checks: ['run_by_daemon'],
   wait_remote_review: ['run_by_daemon', 'leaves_on_remote_approval'],
   wait_remote_merge: ['run_by_daemon', 'holds_dependents_until_merged'],
+  human: ['run_by_person', 'never_dispatched'],
 } as const satisfies Record<ImplementedStepKind, readonly string[]>;
 
 /**
@@ -302,6 +318,17 @@ const stepKindSchema = either(
  *  it is judged by the caller, never here: the schema stays pure. */
 const llmId = z.string().max(255).regex(/^[^\s\x00-\x1f\x7f]+$/, 'one token, no spaces or control characters');
 
+/**
+ * Who a person's step waits for: the chain root's owner (`owner`), or a named
+ * account of the instance (its id). Whether that account exists is judged by
+ * the store when the step is saved, never here: the schema stays pure.
+ */
+export const stepAssigneeSchema = z.union([
+  z.literal('owner'),
+  z.strictObject({ user: z.string().min(1).max(200) }),
+]);
+export type StepAssignee = z.output<typeof stepAssigneeSchema>;
+
 const transitionsSchema = z.strictObject({
   pass: slug.optional(),
   fail: slug.optional(),
@@ -366,6 +393,11 @@ export const pipelineStepSchema = z.strictObject({
   /** A plugin step's settings, read by its `run`; checked against the kind's
    *  declared fields when the definition is saved. Plugin steps only. */
   config: configRecord.optional(),
+  /** A person's step only: who it waits for. Absent reads as `owner`. */
+  assignee: stepAssigneeSchema.optional(),
+  /** A person's step only: past this many hours open, it takes its
+   *  `timeout` transition. Absent: it never expires. */
+  deadlineHours: z.number().int().min(1).max(MAX_DEADLINE_HOURS).optional(),
 });
 
 /**
@@ -515,6 +547,11 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
     });
     if (isPluginStepKind(step.kind)) pluginStepIssues(step, i, ctx);
     else if (step.config !== undefined) ctx.addIssue({ code: 'custom', path: at('config'), message: 'only a plugin step has config' });
+    if (isHumanStepKind(step.kind)) humanStepIssues(step, i, def.builtin, graph, ctx);
+    else {
+      if (step.assignee !== undefined) ctx.addIssue({ code: 'custom', path: at('assignee'), message: 'only a person\'s step has an assignee: an agent\'s step has a runner' });
+      if (step.deadlineHours !== undefined) ctx.addIssue({ code: 'custom', path: at('deadlineHours'), message: 'only a person\'s step has a deadline' });
+    }
     githubStepIssues(step, i, ctx);
     if (!isGithubStepKind(step.kind) && !isPluginStepKind(step.kind)) {
       if (step.scope === 'job' && step.createdBy !== 'pilot') {
@@ -533,8 +570,8 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
     }
     // A template describes a step an agent or a person runs in the part's
     // chain: the GitHub and plugin steps keep their own kinds.
-    if (step.template !== undefined && !isChainStepKind(step.kind)) {
-      ctx.addIssue({ code: 'custom', path: at('template'), message: 'only a code, review, merge or doc step comes from a step template' });
+    if (step.template !== undefined && !isChainStepKind(step.kind) && !isHumanStepKind(step.kind)) {
+      ctx.addIssue({ code: 'custom', path: at('template'), message: 'only a code, review, merge, doc or person\'s step comes from a step template' });
     }
     if (step.capabilities !== undefined) {
       if (step.template === undefined) {
@@ -608,6 +645,55 @@ function pluginStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
 }
 
 /**
+ * What a person's step must be on its own: a part step the daemon chains
+ * (it creates the step's task, which never reaches an agent), with no runner
+ * and no model; it proves only what its contract hands over (a
+ * `review_verdict` on a field the person chose), never an approval (it is
+ * one) nor a merge (a person merges nothing through it). A deadline and the
+ * `timeout` transition go together: one without the other would either
+ * expire into nothing or name an event that never comes.
+ *
+ * Written (`authoring`), it proves one `review_verdict` at most: its form has
+ * one verdict field, and a second proof the form never shows would decide the
+ * step on a field the person did not know was a verdict. A stored or frozen
+ * definition reads as it was written: its first proof decides, as always.
+ */
+function humanStepIssues(step: StepOutput, i: number, builtin: boolean, authoring: boolean, ctx: IssueSink): void {
+  const at = (...rest: (string | number)[]) => ['steps', i, ...rest];
+  if (builtin) ctx.addIssue({ code: 'custom', path: at('kind'), message: 'a built-in pipeline has no person\'s step' });
+  if (step.scope !== 'part' || step.createdBy !== 'daemon') {
+    ctx.addIssue({ code: 'custom', path: at('scope'), message: 'a person\'s step is a part step the daemon chains' });
+  }
+  if (step.role !== undefined) ctx.addIssue({ code: 'custom', path: at('role'), message: 'a person\'s step has no role: it has an assignee' });
+  for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
+    if (step[key] !== undefined) ctx.addIssue({ code: 'custom', path: at(key), message: 'a person\'s step takes no model' });
+  }
+  if (step.onFail !== undefined) ctx.addIssue({ code: 'custom', path: at('onFail'), message: 'only a wait_checks or wait_remote_review step has onFail' });
+  step.proof.forEach((proof, p) => {
+    if (proof.id === 'approved_by_human') {
+      ctx.addIssue({ code: 'custom', path: at('proof', p, 'id'), message: 'a person\'s step is already their decision: it never waits for another approval' });
+    } else if (proof.id !== 'review_verdict' && !isNamespaced(proof.id)) {
+      ctx.addIssue({ code: 'custom', path: at('proof', p, 'id'), message: 'a person\'s step proves only a review_verdict on what they hand over' });
+    }
+  });
+  if (authoring) {
+    step.proof.forEach((proof, p) => {
+      if (proof.id !== 'review_verdict' || step.proof.findIndex((q) => q.id === 'review_verdict') === p) return;
+      ctx.addIssue({
+        code: 'custom', path: at('proof', p, 'id'),
+        message: `the person's step ${step.id} already proves a review_verdict: its form has one verdict field`,
+      });
+    });
+  }
+  if (step.deadlineHours !== undefined && step.on.timeout === undefined) {
+    ctx.addIssue({ code: 'custom', path: at('on', 'timeout'), message: 'a deadline needs a timeout transition: the step it leads to once the deadline passes' });
+  }
+  if (step.on.timeout !== undefined && step.deadlineHours === undefined) {
+    ctx.addIssue({ code: 'custom', path: at('deadlineHours'), message: 'a timeout transition needs a deadline: without one the step never expires' });
+  }
+}
+
+/**
  * A pipeline ends its job either on the forge (the GitHub steps) or on plugin
  * steps, not both: the GitHub steps follow the pull request landing, which
  * knows nothing of a plugin step, so one ordering of the two could not be
@@ -621,19 +707,30 @@ function pluginOrderIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
 }
 type IssueSink = { addIssue: (issue: { code: 'custom'; path: (string | number)[]; message: string }) => void };
 
+/** The events a step's transitions are named after. */
+export type StepEvent = 'pass' | 'fail' | 'timeout';
+
 /**
  * The events a part step can actually leave on today, so the graph is judged
  * on the paths a chain can take: `pass` always; `fail` only for a review (its
- * verdict) or a step a person approves (their request for changes); never
- * `timeout`, which no step delivers yet. A transition on any other event is
+ * verdict), a step a person approves (their request for changes), or a
+ * person's step proving a verdict on what they hand over; `timeout` only for
+ * a person's step with a deadline. A transition on any other event is
  * accepted but leads nowhere: the graph rules do not count it.
  */
-export function executableEvents(step: Pick<PipelineStep, 'kind' | 'proof'>): readonly ('pass' | 'fail')[] {
+export function executableEvents(step: Pick<PipelineStep, 'kind' | 'proof'> & { deadlineHours?: number }): readonly StepEvent[] {
+  if (isHumanStepKind(step.kind)) {
+    return [
+      'pass',
+      ...(step.proof.some((p) => p.id === 'review_verdict') ? ['fail' as const] : []),
+      ...(step.deadlineHours !== undefined ? ['timeout' as const] : []),
+    ];
+  }
   return step.kind === 'review' || requiresApproval(step) ? ['pass', 'fail'] : ['pass'];
 }
 
 /** The steps a part step's executable transitions lead to (`executableEvents`). */
-export function executableTargets(step: Pick<PipelineStep, 'kind' | 'proof' | 'on'>): string[] {
+export function executableTargets(step: Pick<PipelineStep, 'kind' | 'proof' | 'on'> & { deadlineHours?: number }): string[] {
   return executableEvents(step).map((event) => step.on[event]).filter((t): t is string => t !== undefined);
 }
 
@@ -796,7 +893,7 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
  *  declared, with only the settings its runner reads. */
 function githubStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
   const at = (...rest: (string | number)[]) => ['steps', i, ...rest];
-  if (isPluginStepKind(step.kind)) return;
+  if (isPluginStepKind(step.kind) || isHumanStepKind(step.kind)) return;
   if (!isGithubStepKind(step.kind)) {
     if (step.role === undefined) ctx.addIssue({ code: 'custom', path: at('role'), message: 'the step needs the project role whose agent runs it' });
     if (step.onFail !== undefined) ctx.addIssue({ code: 'custom', path: at('onFail'), message: 'only a wait_checks or wait_remote_review step has onFail' });
