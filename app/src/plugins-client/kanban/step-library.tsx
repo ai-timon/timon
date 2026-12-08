@@ -296,7 +296,10 @@ export function StepLibrary(): ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // One draft at a time: the template being changed, or a new one.
-  const [draft, setDraft] = useState<{ id: string; body: StepTemplateBody } | null>(null);
+  // `baseVersion`: an agent's change opened from its card is saved from the
+  // version it was proposed against, not the one listed now (a newer one
+  // answers a conflict instead of being overwritten).
+  const [draft, setDraft] = useState<{ id: string; body: StepTemplateBody; baseVersion?: number } | null>(null);
   const [note, setNote] = useState<Note>(NO_NOTE);
   const [saving, setSaving] = useState(false);
 
@@ -307,21 +310,8 @@ export function StepLibrary(): ReactElement {
   }, []);
   useEffect(() => { void reload(); }, [reload]);
 
-  // An agent's proposal opened from its card: taken once the library is read,
-  // as the unsaved draft of the template it changes, or of a new one.
   const [handoffs, setHandoffs] = useState(0);
   useEffect(() => subscribeHandoff(() => setHandoffs((n) => n + 1)), []);
-  useEffect(() => {
-    if (loading || !canEdit) return;
-    const next = takeHandoff('step');
-    if (!next) return;
-    const target = next.id === null ? null : templates.find((tpl) => tpl.id === next.id);
-    if (next.id !== null && (!target || target.builtin)) return;
-    const id = target ? target.id : NEW_TEMPLATE_ID;
-    setDraft({ id, body: next.body });
-    setNote(NO_NOTE);
-    setSelectedId(id);
-  }, [loading, canEdit, templates, handoffs]);
 
   const stored = useMemo(() => templates.find((tpl) => tpl.id === selectedId) ?? null, [templates, selectedId]);
   const isNew = selectedId === NEW_TEMPLATE_ID;
@@ -344,6 +334,29 @@ export function StepLibrary(): ReactElement {
       destructive: true,
     });
   };
+  // An agent's proposal opened from its card: taken once the library is read,
+  // as the unsaved draft of the template it changes, or of a new one. An
+  // unsaved draft already here is only replaced once the person agreed.
+  useEffect(() => {
+    if (loading || !canEdit) return;
+    const next = takeHandoff('step');
+    if (!next) return;
+    const target = next.id === null ? null : templates.find((tpl) => tpl.id === next.id);
+    if (next.id !== null && (!target || target.builtin)) return;
+    const id = target ? target.id : NEW_TEMPLATE_ID;
+    void (async () => {
+      if (dirty && !(await confirmAction({
+        title: t('kanbanPipelines.proposal.replaceTitle'),
+        description: t('kanbanPipelines.proposal.replaceDescription'),
+        confirmLabel: t('kanbanPipelines.proposal.replaceConfirm'),
+        destructive: true,
+      }))) return;
+      setDraft({ id, body: next.body, ...(target && next.version !== null ? { baseVersion: next.version } : {}) });
+      setNote(NO_NOTE);
+      setSelectedId(id);
+    })();
+  }, [loading, canEdit, templates, handoffs, dirty]);
+
   const select = async (id: string) => {
     if (id === selectedId) return;
     if (!(await leave())) return;
@@ -359,14 +372,16 @@ export function StepLibrary(): ReactElement {
   };
   const change = (next: StepTemplateBody) => {
     if (readOnly || saving) return;
-    setDraft({ id: isNew ? NEW_TEMPLATE_ID : selected!.id, body: next });
+    const id = isNew ? NEW_TEMPLATE_ID : selected!.id;
+    setDraft((current) => ({ id, body: next, ...(current?.id === id && current.baseVersion !== undefined ? { baseVersion: current.baseVersion } : {}) }));
   };
 
   const save = async () => {
     if (!body || readOnly || saving) return;
     setSaving(true);
     try {
-      const written = isNew ? await createStepTemplate(templateBody(body)) : await updateStepTemplate(selected!, templateBody(body));
+      const from = draft?.id === selected?.id && draft?.baseVersion !== undefined ? { ...selected!, version: draft.baseVersion } : selected!;
+      const written = isNew ? await createStepTemplate(templateBody(body)) : await updateStepTemplate(from, templateBody(body));
       if (!written.ok) { setNote({ error: written.error, conflict: written.conflict, issues: written.issues }); return; }
       setNote(NO_NOTE);
       setDraft(null);

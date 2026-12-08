@@ -41,7 +41,7 @@ export function handoffOf(p: KanbanProposal): ProposalHandoff {
   if (p.target === 'pipeline') {
     return { target: 'pipeline', id: p.op === 'update' ? p.id : null, version: p.baseVersion ?? p.proposed.version, name: p.proposed.name, steps: p.proposed.steps };
   }
-  return { target: 'step', id: p.op === 'update' ? p.id : null, body: templateBody(p.proposed) };
+  return { target: 'step', id: p.op === 'update' ? p.id : null, version: p.op === 'update' ? p.baseVersion : null, body: templateBody(p.proposed) };
 }
 
 /** The daemon stored it while claiming the card: nothing left to write. */
@@ -70,5 +70,6 @@ export const KANBAN_PROPOSAL_RENDERER: ProposalKindRenderer = {
     stateApplied: 'kanbanPipelines.proposal.stateApplied',
     dismiss: 'kanbanPipelines.proposal.dismiss',
     stale: 'kanbanPipelines.proposal.stale',
+    forbidden: 'kanbanPipelines.proposal.forbidden',
   },
 };

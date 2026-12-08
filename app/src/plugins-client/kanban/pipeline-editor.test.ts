@@ -2076,3 +2076,46 @@ test('the "+" inserts a step from the account\'s library, linked to its template
     await m.unmount();
   }
 });
+
+test('an agent\'s proposal opened in the editor: asks before replacing unsaved changes, saved from the version it was proposed against', async () => {
+  const m = await mount([], { can: true });
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  const { handOff } = await import('./proposal-handoff');
+  const asked: string[] = [];
+  let answer = false;
+  answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
+  const name = () => (document.querySelector('[data-pipeline-name]') as HTMLInputElement | null)?.value;
+  const propose = (proposed: string) => m.React.act(async () => {
+    handOff({ target: 'pipeline', id: 'review-twice', version: 1, name: proposed, steps: userPipeline().steps });
+  });
+  try {
+    await openUserPipeline(m);
+    await type(m, document.querySelector('[data-pipeline-name]'), 'My own name');
+
+    // Unsaved changes of that pipeline: asked; refused, they stay.
+    await propose('The agent\'s name');
+    await m.until(() => asked.length === 1, 'the question');
+    assert.deepEqual(asked, ['Replace your unsaved changes with the proposal?']);
+    await m.until(() => true, 'the answer applied');
+    assert.equal(name(), 'My own name', 'the person\'s changes are kept');
+
+    // Agreed: the proposal replaces them, and saves from its own version.
+    answer = true;
+    await propose('The agent\'s name');
+    await m.until(() => name() === 'The agent\'s name', 'the proposal as the draft');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 1, 'the PATCH');
+    assert.equal((patches(m)[0]!.body as { version: number }).version, 1, 'the version it was proposed against, not the listed 2');
+
+    // A pipeline with no unsaved change takes it without asking.
+    await m.click(document.querySelector('[data-pipeline-item="review-once"]'));
+    await m.React.act(async () => {
+      handOff({ target: 'pipeline', id: 'review-once', version: 1, name: 'Once, renamed', steps: noRepairPipeline().steps });
+    });
+    await m.until(() => name() === 'Once, renamed', 'the second proposal');
+    assert.equal(asked.length, 2, 'nothing more asked');
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});

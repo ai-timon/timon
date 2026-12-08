@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { toast } from 'sonner';
 import { waitUntil } from '../../lib/test-wait';
 import type { LayoutProposalView } from '@/lib/layout-proposals';
 import {
@@ -74,11 +75,11 @@ test('a change says what differs, step by step or field by field', () => {
 });
 
 test('a draft handed to the editor is taken once, by its own page', () => {
-  handOff({ target: 'step', id: null, body: { name: 'Audit', description: '', executor: 'agent', instructions: '', output: {}, proof: [] } });
+  handOff({ target: 'step', id: null, version: null, body: { name: 'Audit', description: '', executor: 'agent', instructions: '', output: {}, proof: [] } });
   assert.equal(takeHandoff('pipeline'), null, 'the pipelines tab does not take a template');
   assert.equal(takeHandoff('step')?.body.name, 'Audit');
   assert.equal(takeHandoff('step'), null, 'never twice');
-  assert.equal(handoffHref({ target: 'step', id: null, body: { name: 'x', description: '', executor: 'agent', instructions: '', output: {}, proof: [] } }), '/kanban/pipelines?tab=steps');
+  assert.equal(handoffHref({ target: 'step', id: null, version: null, body: { name: 'x', description: '', executor: 'agent', instructions: '', output: {}, proof: [] } }), '/kanban/pipelines?tab=steps');
   assert.equal(handoffHref({ target: 'pipeline', id: null, version: 0, name: 'x', steps: [] }), '/kanban/pipelines?pipeline=%3Anew');
   assert.equal(handoffHref({ target: 'pipeline', id: 'careful', version: 2, name: 'x', steps: [] }), '/kanban/pipelines?pipeline=careful');
 });
@@ -93,7 +94,8 @@ const card = (payload: Record<string, unknown>, over: Partial<LayoutProposalView
 
 type Call = { method: string; url: string; body?: unknown };
 
-async function mount(ctx: TestContext) {
+/** `resolve`: the daemon's answer to a claim, when not a plain success. */
+async function mount(ctx: TestContext, resolve?: () => Response) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -110,6 +112,7 @@ async function mount(ctx: TestContext) {
     const method = init?.method ?? 'GET';
     calls.push({ method, url, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     if (url.includes('/resolve')) {
+      if (resolve) return resolve();
       const { decision } = JSON.parse(String(init!.body)) as { decision: 'applied' | 'dismissed' };
       return new Response(JSON.stringify({ ok: true, proposal: { ...current, status: decision, resolvedAt: 2 } }), { status: 200 });
     }
@@ -191,5 +194,20 @@ test('a proposed change of a step template: its fields, what differs, and an exp
   assert.ok(document.querySelector('[data-proposal-expired]'));
   await w.click('secondary', () => w.navigations.length > 0, 'the Steps tab to be asked for');
   assert.deepEqual(w.navigations, ['/kanban/pipelines?tab=steps']);
-  assert.equal(takeHandoff('step')?.body.instructions, 'Secrets and tokens.');
+  const draft = takeHandoff('step');
+  assert.equal(draft?.body.instructions, 'Secrets and tokens.');
+  assert.equal(draft?.id, 'audit');
+  assert.equal(draft?.version, 1, 'from the version it was proposed against, not the proposed one');
+});
+
+test('Create refused for the person\'s rights (403): the card says which, and stays pending', async (t) => {
+  const w = await mount(t, () => Response.json({
+    error: 'forbidden', problems: [{ code: 'forbidden', message: 'creating a Kanban pipeline or step needs the kanban-pipelines:manage permission' }],
+  }, { status: 403 }));
+  const toasts = t.mock.method(toast, 'error', () => '');
+  const errors = () => toasts.mock.calls.map((c) => String(c.arguments[0]));
+  await w.render(card(pipelinePayload()));
+  await w.click('applied', () => errors().length > 0, 'the refusal');
+  assert.match(errors()[0]!, /needs the kanban-pipelines:manage permission\. Ask an administrator/);
+  assert.equal(w.buttons().length, 3, 'still pending: Create, Open in the editor, Dismiss');
 });

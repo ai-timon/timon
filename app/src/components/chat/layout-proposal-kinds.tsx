@@ -79,6 +79,8 @@ export type ProposalKindRenderer = {
   /** i18n keys of the card's words, for a kind that is not a screen arrangement (a trigger). */
   labels?: {
     badge?: string; title?: string; titleFrom?: string; applied?: string; stateApplied?: string; dismiss?: string; stale?: string;
+    /** A refusal of the person's rights (403) the daemon words, `{reasons}` given. */
+    forbidden?: string;
   };
 };
 

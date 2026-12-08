@@ -257,6 +257,52 @@ test('an own template is saved as a new version from the one read; a field taken
   }
 });
 
+test('an agent\'s change opened in the library: asks before replacing a draft, saved from the version it was proposed against', async () => {
+  const patches: Record<string, unknown>[] = [];
+  const m = await mount({
+    respond: ({ url, method, body }) => {
+      if (url !== '/api/ui/kanban/steps/security' || method !== 'PATCH') return undefined;
+      patches.push(body as Record<string, unknown>);
+      return Response.json({ error: 'step template "security" is at version 3, not 2: reload it' }, { status: 409 });
+    },
+  });
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  const { handOff } = await import('./proposal-handoff');
+  const asked: string[] = [];
+  let answer = false;
+  answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
+  const instructions = () => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value;
+  const propose = () => import('react').then((React) => React.act(async () => {
+    handOff({ target: 'step', id: 'security', version: 2, body: { ...templateBody(SECURITY), instructions: 'The agent\'s instructions.' } });
+  }));
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    await m.type(document.querySelector('[data-edit-instructions]'), 'My own instructions.');
+
+    // A draft here: asked; refused, it stays.
+    await propose();
+    await m.until(() => asked.length === 1, 'the question');
+    assert.deepEqual(asked, ['Replace your unsaved changes with the proposal?']);
+    await m.until(() => true, 'the answer applied');
+    assert.equal(instructions(), 'My own instructions.');
+
+    // Agreed: the proposal is the draft, saved from version 2, not the listed 3.
+    answer = true;
+    await propose();
+    await m.until(() => instructions() === 'The agent\'s instructions.', 'the proposal as the draft');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => patches.length === 1, 'the save');
+    assert.equal(patches[0]!.version, 2, 'a newer stored version answers a conflict instead of being overwritten');
+    assert.equal(patches[0]!.instructions, 'The agent\'s instructions.');
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});
+
 test('the page opens on the tab its address names, and the tabs switch between pipelines and steps', async () => {
   const m = await mount({ page: true });
   try {

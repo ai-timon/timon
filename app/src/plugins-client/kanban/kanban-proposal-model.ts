@@ -140,6 +140,8 @@ export type PipelineHandoff = {
 export type TemplateHandoff = {
   target: 'step';
   id: string | null;
+  /** As for a pipeline: the version a change was made from (null for a new one). */
+  version: number | null;
   body: StepTemplateBody;
 };
 

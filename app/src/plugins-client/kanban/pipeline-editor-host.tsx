@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { useCan, useMe } from '@/hooks/use-me';
 import { actingUser } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { PIPELINE_EDITOR_SLOT } from '@/lib/plugin-host/slots';
 import {
@@ -163,10 +165,19 @@ export function PipelineEditorHost(): ReactElement {
 
   const savedById = useMemo(() => new Map(pipelines.map((p) => [p.id, p])), [pipelines]);
 
+  const dirtyIds = useMemo(
+    // A draft of a pipeline no longer listed (deleted elsewhere) is nothing to save.
+    () => [...drafts].filter(([id, draft]) => id === NEW_PIPELINE_ID || (savedById.has(id) && hasChanges(savedById.get(id), draft)))
+      .map(([id]) => id),
+    [drafts, savedById],
+  );
+
   // An agent's proposal opened from its card ("Open in the editor"): taken
   // once the list is read, as an unsaved draft of the pipeline it changes
   // (from the version it was proposed against, so a save over a newer one
   // answers a conflict) or of a new one. Only for an account that may write.
+  // An unsaved draft of that same pipeline is only replaced once the person
+  // agreed; the drafts of the others stay as they are.
   const [handoffs, setHandoffs] = useState(0);
   useEffect(() => subscribeHandoff(() => setHandoffs((n) => n + 1)), []);
   useEffect(() => {
@@ -177,16 +188,18 @@ export function PipelineEditorHost(): ReactElement {
     if (next.id !== null && (!stored || stored.builtin)) return;
     const id = stored ? stored.id : NEW_PIPELINE_ID;
     const base = stored ?? newPipelineDraft(next.name);
-    setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0 }));
-    setSelectedId(id);
-    setSelectedStepId(null);
-  }, [loading, owner, canEdit, savedById, setDrafts, handoffs]);
-  const dirtyIds = useMemo(
-    // A draft of a pipeline no longer listed (deleted elsewhere) is nothing to save.
-    () => [...drafts].filter(([id, draft]) => id === NEW_PIPELINE_ID || (savedById.has(id) && hasChanges(savedById.get(id), draft)))
-      .map(([id]) => id),
-    [drafts, savedById],
-  );
+    void (async () => {
+      if (dirtyIds.includes(id) && !(await confirmAction({
+        title: t('kanbanPipelines.proposal.replaceTitle'),
+        description: t('kanbanPipelines.proposal.replaceDescription'),
+        confirmLabel: t('kanbanPipelines.proposal.replaceConfirm'),
+        destructive: true,
+      }))) return;
+      setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0 }));
+      setSelectedId(id);
+      setSelectedStepId(null);
+    })();
+  }, [loading, owner, canEdit, savedById, setDrafts, handoffs, dirtyIds]);
 
   // The list as the person sees it: each pipeline with its draft, then the new one.
   const shown = useMemo(() => {

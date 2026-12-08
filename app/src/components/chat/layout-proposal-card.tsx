@@ -86,7 +86,9 @@ export function LayoutProposalCard({
       return true;
     }
     const reasons = outcome.problems?.map((p) => p.message).join('; ') ?? '';
-    const key = outcome.error === 'stale' && kind?.labels?.stale ? kind.labels.stale : `layoutProposal.errors.${outcome.error}`;
+    const key = outcome.error === 'stale' && kind?.labels?.stale ? kind.labels.stale
+      : outcome.error === 'forbidden' && reasons && kind?.labels?.forbidden ? kind.labels.forbidden
+        : `layoutProposal.errors.${outcome.error}`;
     toast.error(t(key, { reasons }));
     if (outcome.error === 'already_decided') void reload();
     return false;
