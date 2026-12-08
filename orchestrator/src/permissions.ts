@@ -49,7 +49,7 @@ import { seriesPlanDefaults } from './series-plan-defaults.js';
 import { defaultSeriesPlanFor } from './series-plan-default.js';
 import { planLanding, planLandingForm } from './plan-landing.js';
 import type { ApprovalScope } from './backends/types.js';
-import { findApproval, rememberApproval, rememberableCoverage, shellCommandOfTool, type ApprovalCall } from './approval-rules.js';
+import { findApproval, rememberApproval, rememberLateApproval, rememberableCoverage, shellCommandOfTool, type ApprovalCall } from './approval-rules.js';
 import { agentForbiddenCommand, agentForbiddenReason } from './backends/command-policy.js';
 import { loadConfig } from './agent-config.js';
 import {
@@ -1583,10 +1583,10 @@ export async function answerLatePermission(
   // and it goes through, instead of a second card for the same decision. Never for a
   // command that runs local files — what they hold now is not what the person saw.
   let remembered = false;
-  if (final.behavior === 'allow' && p.tool_name !== 'ask_user' && rememberableScopes(missionId, p.tool_name, p.input).includes('session')) {
-    const files = missionScriptPreviews({ mission_id: missionId, tool_name: p.tool_name, input: p.input });
+  if (final.behavior === 'allow' && p.tool_name !== 'ask_user') {
+    const files = missionScriptPreviews(p);
     if (files === null) {
-      try { remembered = rememberApproval(missionId, p.tool_name, p.input, 'session', null) !== null; } catch (err) {
+      try { remembered = rememberLateApproval(missionId, p) !== null; } catch (err) {
         console.warn(`[permissions] late approval not remembered (${missionId.slice(0, 8)}): ${(err as Error).message}`);
       }
     }

@@ -26,7 +26,7 @@ const { upsertAgent, deleteAgent } = await import('./agent.js');
 const { registerRoutes: registerMissionRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('./plugins-bundled/agents/routes.js');
 const { listPending, requestPermission, resolvePermission } = await import('./permissions.js');
-const { approvalCoverage, shellCommandPrefixes } = await import('./approval-rules.js');
+const { approvalCoverage, findApproval, rememberLateApproval, shellCommandPrefixes } = await import('./approval-rules.js');
 const { permissionHost } = await import('./mission-session.js');
 const { writeMeta } = await import('./projects.js');
 const { forgetProjectRoots } = await import('./cross-project-writes.js');
@@ -254,6 +254,16 @@ test('an exact rule written before 05/12/2026 still answers its command, whateve
   const wider = ask(m, AGENT, 'Bash', { command: 'cargo build' });
   assert.ok(wider.card, 'an exact rule is not widened after the fact');
   resolvePermission(wider.card.id, { behavior: 'deny', message: 'no' });
+});
+
+test('a late approval covers only the original input in the same mission', () => {
+  const m = mission(SIBLING, other.id);
+  const call = { tool_name: 'Bash', input: { command: 'npm test -- a.ts' } };
+  assert.equal(rememberLateApproval(m, call)?.scope, 'session');
+  assert.ok(findApproval(m, call));
+  assert.equal(findApproval(m, { ...call, input: { command: 'npm test -- b.ts' } }), null);
+  assert.equal(findApproval(mission(SIBLING, other.id), call), null);
+  assert.equal(rememberLateApproval(mission(GUARDED, owner.id), { tool_name: 'WebFetch', input: { url: 'https://example.com' } }), null);
 });
 
 test('always does not reach another agent, nor another owner', async () => {

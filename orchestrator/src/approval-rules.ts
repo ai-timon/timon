@@ -415,6 +415,9 @@ export function findApproval(missionId: string, call: ApprovalCall): ApprovalRul
   const coverage = approvalCoverage(call, missionGround(missionId));
   if (!coverage || !rememberable(key.agent, call, coverage)) return null;
   const where = { missionId, ownerUserId: key.owner, agent: key.agent };
+  const retryKey = lateRetryKey(call);
+  const retry = retryKey && ruleFor(where, call.tool_name, [retryKey]);
+  if (retry) return retry;
   // A rule written before 05/12/2026 names the exact call: it still answers it.
   const legacy = coverage.legacy ? ruleFor(where, coverage.legacy.tool_name, [coverage.legacy.key]) : null;
   if (legacy) return legacy;
@@ -425,6 +428,26 @@ export function findApproval(missionId: string, call: ApprovalCall): ApprovalRul
     first ??= row;
   }
   return first;
+}
+
+// A late Allow lets the agent repeat the original call. A wider rule (for
+// example, all commands with the same prefix) needs its own explicit choice.
+function lateRetryKey(call: ApprovalCall): string | null {
+  const input = exactInput(call.input);
+  return input === null ? null : widenedKey('late-retry', input);
+}
+
+export function rememberLateApproval(missionId: string, call: ApprovalCall): ApprovalRuleRow | null {
+  const key = missionKey(missionId);
+  const retryKey = lateRetryKey(call);
+  const coverage = approvalCoverage(call, missionGround(missionId));
+  if (!key || !retryKey || !coverage || !rememberable(key.agent, call, coverage)) return null;
+  const where = { missionId, ownerUserId: key.owner, agent: key.agent };
+  return ruleFor(where, call.tool_name, [retryKey]) ?? dbApi.insertApprovalRule({
+    id: randomUUID(), scope: 'session', mission_id: missionId, owner_user_id: key.owner, agent: key.agent,
+    tool_name: call.tool_name, command: shellCommandOfTool(call.tool_name, call.input),
+    command_hash: keyHash(retryKey), content_state: null,
+  });
 }
 
 /** Keeps a wider Allow the human just gave; null when it cannot be kept. */
