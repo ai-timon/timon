@@ -571,13 +571,19 @@ Then:
   they are replaced. A change is saved from the version the agent proposed it
   against, so one saved over meanwhile is refused rather than overwritten. A
   change of a pipeline or template deleted and created again since under the
-  same id is not opened: it was made for the one that is gone.
+  same id is not opened: it was made for the one that is gone, and if it is
+  replaced while you edit, saving is refused the same way.
 - **Dismiss** closes the card.
+
+A pipeline whose steps come from your step templates is shown, and stored,
+with the exact template versions the card resolved: a template version
+published after the agent proposed changes nothing to what you create.
 
 The agent hears your decision as a message. A change proposed from a version
 that someone saved over meanwhile is refused when you click, and so is a
-change of a pipeline or template deleted and created again since: ask the
-agent to propose it again from the current one. A new pipeline or template is
+change of a pipeline or template deleted and created again since, or a
+pipeline whose step template version was deleted (or deleted and created
+again) since: ask the agent to propose it again from the current one. A new pipeline or template is
 stored under the id its card shows; if that id was taken meanwhile, the click
 is refused the same way. A proposal you leave alone expires after 7 days.
 
