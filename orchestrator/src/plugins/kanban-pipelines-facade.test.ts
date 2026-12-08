@@ -157,6 +157,43 @@ test('the plugin sees and changes only the pipelines it owns, with the routes\' 
   await other.dispose();
 });
 
+test('a plugin\'s pipeline takes its steps from the built-in templates, never from a person\'s', async () => {
+  const { plugin, dispose } = await pluginWith(['kanban-pipelines:write'], 'acme-library');
+  // The built-ins read with the template of each step.
+  const full = await plugin.kanban.pipelines.get('full');
+  assert.deepEqual(full?.steps.map((s) => s.template), ['code@1', 'review@1', 'merge@1', 'doc@1']);
+  const flow = await plugin.kanban.pipelines.create({
+    name: 'From the library',
+    steps: [
+      { id: 'code', kind: 'code', template: 'code', on: { pass: 'review' } },
+      { id: 'review', kind: 'review', template: 'review@1', on: { pass: 'merge', fail: 'code' } },
+      { id: 'merge', kind: 'merge', template: 'merge@1', terminal: true },
+    ],
+  });
+  assert.deepEqual(flow.steps.map((s) => [s.template, s.role, s.capabilities]), [
+    ['code@1', 'code', undefined], ['review@1', 'review', undefined], ['merge@1', 'merge', undefined],
+  ]);
+  // A person's template answers as one that does not exist, even in their request.
+  const { createStepTemplate } = await import('../kanban-step-templates.js');
+  createStepTemplate({
+    id: 'ada-review', name: 'Ada review', executor: 'agent', kind: 'review',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  }, { id: ada.id, isSuperadmin: false, permissions: [] }, { checkModels: () => [] });
+  await assert.rejects(asAda(() => plugin.kanban.pipelines.create({
+    name: 'Borrowed',
+    steps: [
+      { id: 'code', kind: 'code', template: 'code@1', on: { pass: 'review' } },
+      { id: 'review', kind: 'review', template: 'ada-review@1', on: { fail: 'code' }, terminal: true },
+    ],
+  })), (e: unknown) => {
+    assert.ok(e instanceof PluginKanbanPipelineError && e.code === 'invalid');
+    assert.ok(e.issues.some((i) => i.step === 'review' && i.path.join('.') === 'steps.1.template'));
+    return true;
+  });
+  await dispose();
+});
+
 test('a plugin never allows a remote write, in a job or in a person\'s request', async () => {
   const { plugin, dispose } = await pluginWith(['kanban-pipelines:write', 'kanban-pipelines:extend'], 'acme-forge');
   plugin.kanban.pipelines.registerStepKind({ ...KIND, id: 'open_mr', writesRemote: true });

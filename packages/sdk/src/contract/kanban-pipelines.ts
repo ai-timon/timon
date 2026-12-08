@@ -35,6 +35,10 @@ export type PluginPipelineConfigValue = string | number | boolean | string[];
 export type PluginPipelineStepDefinition = {
   id: string;
   kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
+  /** The step template a part step comes from (`<id>@<version>`, or a template id on write): its kind, runner, contract and proofs fill the step when it is saved. */
+  template?: string;
+  /** What a step made from a template does to the chain's Git work, set by the store from the template; absent on a step written inline. */
+  capabilities?: ('none' | 'writes_worktree' | 'merges_branch' | 'opens_pr')[];
   /** The project role whose agent runs the step; absent on a step the daemon runs. */
   role?: string;
   /** A named agent that runs a part step instead of the role's agent; the pipeline is then only available in that agent's project. */

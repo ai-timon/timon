@@ -36,8 +36,10 @@ import {
   outputContractOf, registeredProof, registeredStepKind, withPluginRecord, type ExtensionField,
 } from './kanban-step-registry.js';
 import { typeDefect } from './pipeline-step-output.js';
-import { BUILTIN_PIPELINES, isBuiltinPipelineId, PIPELINES } from './pipeline-modes.js';
+import { BUILTIN_PIPELINES, builtinDefinitionFor, isBuiltinPipelineId, PIPELINES, withBuiltinTemplateRefs } from './pipeline-modes.js';
 import { readPipelineCopy } from './pipeline-chain.js';
+import { resolveStepTemplates, type TemplateLookup } from './step-template-definition.js';
+import { ownerViewer, stepTemplateLookup, stepTemplateLookupForAccount } from './kanban-step-templates.js';
 
 /** A pipeline as the operations return it. */
 export type KanbanPipeline = {
@@ -113,6 +115,12 @@ export type KanbanPipelineWriteOptions = {
   agentRepository?: StepAgentCheck;
   /** Clock, for the tests. */
   now?: () => number;
+  /**
+   * How the steps' templates resolve (tests). Absent: the step templates the
+   * pipeline's owner sees (`kanban-step-templates.ts`), the writer on a
+   * creation or a duplicate.
+   */
+  templates?: TemplateLookup;
   /**
    * Whether the writer may select what the steps name (a backend, a fallback
    * backend): a refusal text, or null. Run on the definition about to be
@@ -366,18 +374,24 @@ export function writesRemotely(def: Pick<PipelineDefinition, 'steps'>): boolean 
 }
 
 /**
- * Checks a definition that is about to be stored: the slice 1 schema, then
+ * Checks a definition that is about to be stored: its steps' templates
+ * resolved first (`resolveStepTemplates`: a step that names one gets its
+ * kind, runner, contract and proofs from it), then the slice 1 schema, then
  * what only matters for a user pipeline (not a built-in id, roles that exist,
  * LLM ids the catalogue knows). Returns the parsed definition, every default
- * applied.
+ * applied. `templates` defaults to an unscoped lookup (the built-ins and
+ * every stored template): the store's writes pass the owner's.
  */
 export function validateUserPipeline(
   input: unknown,
   checkModels: StepModelCheck = catalogueModelCheck,
   agentKnown: StepAgentCheck = agentOnDisk,
   agentRepository: StepAgentCheck = agentInOwnRepository,
+  templates: TemplateLookup = stepTemplateLookup(null),
 ): PipelineDefinition {
-  const parsed = pipelineDefinitionSchema.safeParse(input);
+  const resolved = resolveStepTemplates(input, templates);
+  if (resolved.issues.length) throw invalid(resolved.issues);
+  const parsed = pipelineDefinitionSchema.safeParse(resolved.raw);
   if (!parsed.success) throw invalid(issuesOf(parsed.error));
   const def = parsed.data;
   const issues: KanbanPipelineIssue[] = [];
@@ -426,8 +440,11 @@ export function kanbanPipelineWritableBy(row: Pick<KanbanPipelineRow, 'owner_use
 // ── Reading ─────────────────────────────────────────────────────────────────
 
 function fromBuiltin(def: PipelineDefinition): KanbanPipeline {
-  // A copy: the built-ins are frozen and shared by every caller.
-  return { definition: structuredClone(def), builtin: true, owner_user_id: null, created_at: null, updated_at: null };
+  // A copy (the built-ins are frozen and shared by every caller) naming the
+  // template of each step. The dispatcher freezes a built-in from
+  // `builtinDefinitionFor`, never from here, and a duplicate copies that one
+  // too: neither carries the references.
+  return { definition: withBuiltinTemplateRefs(def), builtin: true, owner_user_id: null, created_at: null, updated_at: null };
 }
 
 /** A row as a pipeline; null when its definition can no longer be trusted. */
@@ -460,23 +477,22 @@ export function getKanbanPipeline(id: string, viewer: DbViewer | null | undefine
  * A pipeline by id as the account `ownerUserId` sees it, for the moments no
  * request is left to read the viewer from (a series plan answered for a
  * mission, a task the dispatcher launches for its owner). No owning account
- * (a single-user install, the operator's CLI) reads unscoped, as every other
- * read of such a row does; an account that no longer exists sees nothing.
+ * (a single-user install) reads unscoped, as every other read of such a row
+ * does; the operator (the daemon-token before any account) reads as the
+ * superadmin it wrote as; an account that no longer exists sees nothing.
  */
 export function getKanbanPipelineForAccount(id: string, ownerUserId: string | null): KanbanPipeline | null {
-  if (!ownerUserId) return getKanbanPipeline(id, null);
-  const owner = dbApi.getUserById(ownerUserId);
-  if (!owner) return null;
-  return getKanbanPipeline(id, { id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
+  const viewer = ownerViewer(ownerUserId);
+  if (viewer === undefined) return null;
+  return getKanbanPipeline(id, viewer);
 }
 
 /** Every pipeline the account `ownerUserId` sees (`getKanbanPipelineForAccount`
  *  for one), built-ins first: what a series plan card offers that account. */
 export function listKanbanPipelinesForAccount(ownerUserId: string | null): KanbanPipeline[] {
-  if (!ownerUserId) return listKanbanPipelines(null);
-  const owner = dbApi.getUserById(ownerUserId);
-  if (!owner) return BUILTIN_PIPELINES.map(fromBuiltin);
-  return listKanbanPipelines({ id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
+  const viewer = ownerViewer(ownerUserId);
+  if (viewer === undefined) return BUILTIN_PIPELINES.map(fromBuiltin);
+  return listKanbanPipelines(viewer);
 }
 
 /** The visible row, or why the viewer may not write it. */
@@ -594,7 +610,10 @@ export function createKanbanPipeline(
   const body = parseBody(kanbanPipelineCreateSchema, input);
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
-  const def = authorized(validateUserPipeline({ id, name: body.name, version: 1, builtin: false, steps: body.steps }, opts.checkModels, opts.agentKnown, opts.agentRepository), opts);
+  const def = authorized(validateUserPipeline(
+    { id, name: body.name, version: 1, builtin: false, steps: body.steps },
+    opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer),
+  ), opts);
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
 }
@@ -627,7 +646,8 @@ export function updateKanbanPipeline(
     version: row.version + 1,
     builtin: false,
     steps: body.steps ?? current!.definition.steps,
-  }, opts.checkModels, opts.agentKnown, opts.agentRepository);
+  // The templates its owner sees: whoever edits it, the pipeline runs for them.
+  }, opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookupForAccount(row.owner_user_id));
   authorized(def, opts);
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
@@ -658,8 +678,14 @@ export function duplicateKanbanPipeline(
   if (body.id !== undefined) claimedId(body.id);
   const name = body.name ?? `${source.definition.name} (copy)`.slice(0, 120);
   const id = body.id ?? freeIdFrom(`${source.definition.id}-copy`);
-  const steps: unknown[] = structuredClone(source.definition.steps);
-  const def = authorized(validateUserPipeline({ id, name, version: 1, builtin: false, steps }, opts.checkModels, opts.agentKnown, opts.agentRepository), opts);
+  // A built-in's copy keeps its steps as the built-in writes them, inline: a
+  // step resolved from a built-in template is that same step, and a copy made
+  // before the step library existed reads the same as one made today.
+  const steps: unknown[] = structuredClone(source.builtin ? builtinDefinitionFor(source.definition.id).steps : source.definition.steps);
+  const def = authorized(validateUserPipeline(
+    { id, name, version: 1, builtin: false, steps },
+    opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer),
+  ), opts);
   // The copy keeps the steps, not the decision: whoever duplicates allows it anew.
   const now = (opts.now ?? Date.now)();
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);

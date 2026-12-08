@@ -1130,11 +1130,18 @@ export function blockIfPipelineDenied(task: TaskRow, definition: PipelineDefinit
 /**
  * BLOCKED before its first start: the root names a user pipeline that no
  * longer resolves for its owner (deleted, or no longer visible to them, see
- * `pendingRootOf`). Running it as `full` would chain steps nobody chose, so
+ * `pendingRootOf`), or one a step of which comes from a step template that
+ * no longer resolves for them (`templateStep`). Running it as `full` would chain steps nobody chose, so
  * nothing is spawned and no copy is frozen; the person picks another
  * pipeline and retries the task.
  */
-export function blockIfPipelineUnresolved(task: TaskRow, pipelineId: string): void {
+export function blockIfPipelineUnresolved(task: TaskRow, pipelineId: string, templateStep?: string): void {
+  if (templateStep !== undefined) {
+    const why = `The step "${templateStep}" of the Kanban pipeline "${pipelineId}" this task was created with comes from a step template `
+      + 'that no longer exists, or that its owner\'s account no longer sees. The task was not started: fix the pipeline or choose another one, then retry the task.';
+    blockTask(task, why, daemonMessage('kanban_pipeline_template_unresolved', { pipeline: pipelineId, step: templateStep }));
+    return;
+  }
   const reason = `The Kanban pipeline "${pipelineId}" this task was created with no longer exists, or its owner's account `
     + 'no longer sees it. The task was not started: choose another pipeline for it, then retry the task.';
   blockTask(task, reason, daemonMessage('kanban_pipeline_unresolved', { pipeline: pipelineId }));
@@ -2067,7 +2074,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // which reads its chain's frozen copy.
       const pendingRoot = pendingRootOf(task);
       if (pendingRoot && 'unresolvedPipelineId' in pendingRoot) {
-        blockIfPipelineUnresolved(task, pendingRoot.unresolvedPipelineId);
+        blockIfPipelineUnresolved(task, pendingRoot.unresolvedPipelineId, pendingRoot.templateStep);
         continue;
       }
       const rootDefinition = pendingRoot?.definition ?? null;

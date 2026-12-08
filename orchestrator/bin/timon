@@ -978,7 +978,18 @@ Kanban pipelines (what follows a task on its own: review, merge, doc):
                                                the way to start from a built-in
   timon task pipeline delete <id>              started chains keep running on their copy
 
-  timon backends [--json]                      backends and models actually available
+Kanban step library (reusable steps a pipeline step names: template "<id>@<version>"):
+  timon task step list                         built-ins first (read-only), then your account's
+  timon task step get <id> [--version N]
+  timon task step create --name TEXT [--id ID] [--file PATH]
+                                               template JSON from --file or stdin; needs kanban-pipelines:manage
+  timon task step update <id> [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]
+                                               writes a new version; pipelines keep the version they name
+  timon task step duplicate <id> [--id NEW_ID] [--name TEXT]
+                                               the way to start from a built-in
+  timon task step delete <id>                  refused while a pipeline uses it
+
+  timon backends [--json]                     backends and models actually available
 
 Series fallback plan (quota exhausted mid-chantier):
   timon series fallback list [--series ID]     rules in effect (default: THIS mission's series)
@@ -2661,7 +2672,7 @@ const KANBAN_PIPELINE_ROUTE = '/api/kanban/pipelines/:id';
  * empty or repeated value is a usage error. Everything is checked before any
  * request goes out. The value is never repeated in a message.
  */
-function takeValueFlag(argv, name, usage) {
+function takeValueFlag(argv, name, usage, cmd = 'timon task pipeline') {
   const flag = `--${name}`;
   const at = argv.findIndex((a) => a === flag || a.startsWith(`${flag}=`));
   if (at < 0) return undefined;
@@ -2674,11 +2685,11 @@ function takeValueFlag(argv, name, usage) {
     value = argv.splice(at, 1)[0].slice(flag.length + 1);
   }
   if (value === undefined || value === '' || value.startsWith('--')) {
-    process.stderr.write(`timon task pipeline: ${flag} needs a value\n`);
+    process.stderr.write(`${cmd}: ${flag} needs a value\n`);
     usage();
   }
   if (argv.some((a) => a === flag || a.startsWith(`${flag}=`))) {
-    process.stderr.write(`timon task pipeline: ${flag} is given twice\n`);
+    process.stderr.write(`${cmd}: ${flag} is given twice\n`);
     usage();
   }
   return value;
@@ -2687,12 +2698,12 @@ function takeValueFlag(argv, name, usage) {
 /** Whatever no flag took is a mistake (a misspelt option, a stray value):
  *  refused before any request, so nothing half-meant is sent. Only an
  *  option's name is repeated, never a free value. */
-function refuseLeftovers(argv, usage) {
+function refuseLeftovers(argv, usage, cmd = 'timon task pipeline') {
   if (argv.length === 0) return;
   const option = argv.find((a) => /^--[a-z][a-z-]*$/.test(a));
   process.stderr.write(option
-    ? `timon task pipeline: unknown or misplaced option ${option}\n`
-    : 'timon task pipeline: unexpected argument\n');
+    ? `${cmd}: unknown or misplaced option ${option}\n`
+    : `${cmd}: unexpected argument\n`);
   usage();
 }
 
@@ -2817,10 +2828,193 @@ async function cmdTaskPipeline(argv) {
   }
 }
 
+/* ─── Kanban step library (reusable step templates) ─── */
+
+// Usage lines written as literals: the CLI reference is generated from them.
+function usageTaskStepCreate() {
+  process.stderr.write('usage: timon task step create --name TEXT [--id ID] [--file PATH]  (or pipe the JSON on stdin)\n' +
+    '       (the JSON: { "id"?, "name"?, "executor", "kind"?, "runner"?, "instructions"?, "output"?, "proof"?, … })\n');
+  process.exit(64);
+}
+
+function usageTaskStepUpdate() {
+  process.stderr.write('usage: timon task step update <id> [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]\n' +
+    '       (--file: the fields to change, as JSON, a field left out is kept; --reset: the fields put back to their default,\n' +
+    '        among icon, description, runner, assignee, instructions, backend, model, fallbackBackend, fallbackModel, capabilities;\n' +
+    '        --version: the version you started from)\n');
+  process.exit(64);
+}
+
+function usageTaskStepDuplicate() {
+  process.stderr.write('usage: timon task step duplicate <id> [--id NEW_ID] [--name TEXT]\n');
+  process.exit(64);
+}
+
+function usageTaskStepDelete() {
+  process.stderr.write('usage: timon task step delete <id>\n');
+  process.exit(64);
+}
+
+function usageTaskStepGet() {
+  process.stderr.write('usage: timon task step get <id> [--version N]\n');
+  process.exit(64);
+}
+
+const KANBAN_STEP_CMD = 'timon task step';
+// The route printed when a request on one template fails: the id stays out of stderr.
+const KANBAN_STEP_ROUTE = '/api/kanban/steps/:id';
+/** The template fields a file may carry, passed through as they are. */
+const KANBAN_STEP_FIELDS = [
+  'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'instructions',
+  'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
+];
+
+/** The JSON object of `--file` (or stdin when no file is given): a template's
+ *  fields, with `id` and `name` when the file gives them. Unknown keys stay
+ *  out: the route would refuse them, and they could be anything. */
+async function readKanbanStepFile(file, usage) {
+  let raw;
+  if (file !== undefined) {
+    raw = fs.readFileSync(file, 'utf8');
+  } else {
+    if (process.stdin.isTTY) {
+      process.stderr.write('timon: pipe the step template JSON on stdin or pass --file PATH\n');
+      process.exit(64);
+    }
+    raw = await readAll(process.stdin);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // Never the parser's message: it quotes the text around the fault.
+    process.stderr.write('timon: the step template file is not valid JSON\n');
+    usage();
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    process.stderr.write('timon: the JSON must be an object with the template\'s fields\n');
+    usage();
+  }
+  const out = {};
+  if (typeof parsed.id === 'string') out.id = parsed.id;
+  if (typeof parsed.name === 'string') out.name = parsed.name;
+  for (const key of KANBAN_STEP_FIELDS) if (parsed[key] !== undefined) out[key] = parsed[key];
+  return out;
+}
+
+function takeVersion(argv, usage) {
+  const version = takeValueFlag(argv, 'version', usage, KANBAN_STEP_CMD);
+  if (version !== undefined && !/^[1-9]\d*$/.test(version)) {
+    process.stderr.write(`${KANBAN_STEP_CMD}: --version needs a version number\n`);
+    usage();
+  }
+  return version === undefined ? undefined : Number(version);
+}
+
+async function cmdTaskStepList() {
+  const j = await http('GET', '/api/kanban/steps');
+  process.stdout.write(JSON.stringify(j.templates || [], null, 2) + '\n');
+}
+
+async function cmdTaskStepGet(argv) {
+  const usage = usageTaskStepGet;
+  const id = argv.shift();
+  if (!id || id.startsWith('--')) usage();
+  const version = takeVersion(argv, usage);
+  refuseLeftovers(argv, usage, KANBAN_STEP_CMD);
+  const query = version !== undefined ? `?version=${version}` : '';
+  const j = await http('GET', `/api/kanban/steps/${encodeURIComponent(id)}${query}`, undefined, undefined, KANBAN_STEP_ROUTE);
+  process.stdout.write(JSON.stringify(j.template, null, 2) + '\n');
+}
+
+async function cmdTaskStepCreate(argv) {
+  const usage = usageTaskStepCreate;
+  const name = takeValueFlag(argv, 'name', usage, KANBAN_STEP_CMD);
+  const id = takeValueFlag(argv, 'id', usage, KANBAN_STEP_CMD);
+  const file = takeValueFlag(argv, 'file', usage, KANBAN_STEP_CMD);
+  refuseLeftovers(argv, usage, KANBAN_STEP_CMD);
+  const body = await readKanbanStepFile(file, usage);
+  if (name !== undefined) body.name = name;
+  if (id !== undefined) body.id = id;
+  if (!body.name) usage();
+  const j = await http('POST', '/api/kanban/steps', body);
+  process.stdout.write(JSON.stringify(j.template, null, 2) + '\n');
+}
+
+async function cmdTaskStepUpdate(argv) {
+  const usage = usageTaskStepUpdate;
+  const id = argv.shift();
+  if (!id || id.startsWith('--')) usage();
+  const name = takeValueFlag(argv, 'name', usage, KANBAN_STEP_CMD);
+  const version = takeVersion(argv, usage);
+  const file = takeValueFlag(argv, 'file', usage, KANBAN_STEP_CMD);
+  const reset = takeValueFlag(argv, 'reset', usage, KANBAN_STEP_CMD);
+  refuseLeftovers(argv, usage, KANBAN_STEP_CMD);
+  if (name === undefined && file === undefined && reset === undefined) usage();
+  const body = {};
+  if (name !== undefined) body.name = name;
+  if (reset !== undefined) {
+    // The daemon judges each name against the fields it resets.
+    const fields = reset.split(',').map((f) => f.trim()).filter(Boolean);
+    if (fields.length === 0) usage();
+    body.reset = fields;
+  }
+  if (file !== undefined) {
+    // The id is the argument's; a name given as a flag wins over the file's.
+    const { id: _ignored, name: fileName, ...fields } = await readKanbanStepFile(file, usage);
+    if (name === undefined && fileName !== undefined) body.name = fileName;
+    Object.assign(body, fields);
+  }
+  if (version !== undefined) body.version = version;
+  const j = await http('PATCH', `/api/kanban/steps/${encodeURIComponent(id)}`, body, undefined, KANBAN_STEP_ROUTE);
+  process.stdout.write(JSON.stringify(j.template, null, 2) + '\n');
+}
+
+async function cmdTaskStepDuplicate(argv) {
+  const usage = usageTaskStepDuplicate;
+  const id = argv.shift();
+  if (!id || id.startsWith('--')) usage();
+  const newId = takeValueFlag(argv, 'id', usage, KANBAN_STEP_CMD);
+  const name = takeValueFlag(argv, 'name', usage, KANBAN_STEP_CMD);
+  refuseLeftovers(argv, usage, KANBAN_STEP_CMD);
+  const body = {};
+  if (newId !== undefined) body.id = newId;
+  if (name !== undefined) body.name = name;
+  const j = await http('POST', `/api/kanban/steps/${encodeURIComponent(id)}/duplicate`, body, undefined, `${KANBAN_STEP_ROUTE}/duplicate`);
+  process.stdout.write(JSON.stringify(j.template, null, 2) + '\n');
+}
+
+async function cmdTaskStepDelete(argv) {
+  const usage = usageTaskStepDelete;
+  const id = argv.shift();
+  if (!id || id.startsWith('--')) usage();
+  // A misspelt option must never delete a template: checked before DELETE.
+  refuseLeftovers(argv, usage, KANBAN_STEP_CMD);
+  await http('DELETE', `/api/kanban/steps/${encodeURIComponent(id)}`, undefined, undefined, KANBAN_STEP_ROUTE);
+  process.stdout.write(`Kanban step template ${id} deleted\n`);
+}
+
+async function cmdTaskStep(argv) {
+  const [sub, ...rest] = argv;
+  switch (sub) {
+    case 'list':      return cmdTaskStepList();
+    case 'get':       return cmdTaskStepGet(rest);
+    case 'create':    return cmdTaskStepCreate(rest);
+    case 'update':    return cmdTaskStepUpdate(rest);
+    case 'duplicate': return cmdTaskStepDuplicate(rest);
+    case 'delete':
+    case 'rm':        return cmdTaskStepDelete(rest);
+    default:
+      process.stderr.write('usage: timon task step <list|get|create|update|duplicate|delete> …\n');
+      process.exit(64);
+  }
+}
+
 async function cmdTask(argv) {
   const [sub, ...rest] = argv;
   switch (sub) {
     case 'pipeline': return cmdTaskPipeline(rest);
+    case 'step':     return cmdTaskStep(rest);
     case 'list':    return cmdTaskList(rest);
     case 'get':     return cmdTaskGet(rest);
     case 'create':  return cmdTaskCreate(rest);

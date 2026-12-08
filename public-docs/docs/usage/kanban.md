@@ -524,6 +524,96 @@ an agent only reads them (see [Who can see and change a
 pipeline](#who-can-see-and-change-a-pipeline)). The commands are listed in the
 [CLI reference](cli-reference.md).
 
+### The step library
+
+A step you use in several pipelines (a security review, a release note, a
+second opinion on another model) is written once, as a **step template**, and
+each pipeline step names it. A template holds what the step is, whatever
+pipeline it sits in:
+
+| Field | What it says |
+| --- | --- |
+| `name`, `icon`, `description` | How the step shows in the library and on the canvas |
+| `executor` | Who runs it: `agent`, or `human` for a step a person takes (a person's step can be written in the library, not used in a pipeline yet) |
+| `kind` | What Timon does with an agent's step: `code`, `review`, `merge` or `doc` |
+| `runner` | Who runs it by default: `{ "role": "<post>" }`, with an `agent` to name one; without it, the post named after the kind |
+| `assignee` | A person's step only: `owner` (the chain's owner, the default) or `{ "user": "<account id>" }` |
+| `instructions`, `backend`, `model`, `fallbackBackend`, `fallbackModel` | What the agent is told and the models of its task |
+| `output`, `proof` | The contract it hands over and what lets it leave, as on a pipeline step |
+| `capabilities` | What it does to the chain's branch: `writes_worktree` (a code step), `merges_branch` (a merge, or a code step that proves its own merge), `opens_pr`, or `none`. Timon fills them from the kind and the proofs; the graph checks of a pipeline read them |
+
+`code`, `review`, `merge` and `doc` are the **built-in templates**: the steps
+of `full`, read-only, at version 1. Every step of the built-in pipelines comes
+from one of them, which a built-in shows in its steps' `template`, and behaves
+exactly as before: a chain started on a built-in keeps the copy it always
+kept, and a duplicate of a built-in writes its steps inline, as before.
+Duplicate a template to start your own:
+
+```bash
+timon task step list                                   # the built-ins first, then yours
+timon task step duplicate review --id security-review --name "Security review"
+timon task step get security-review > review.json      # edit its fields
+timon task step update security-review --file review.json --version 1
+```
+
+`timon task step create --name "Security review" --file review.json` creates
+one from a file holding its fields. An update replaces the fields you send and
+keeps the others: a field you leave out of the file is never cleared. To put
+one back to its default, name it in `--reset` (`reset` in the REST and MCP
+calls): `icon`, `description`, `runner`, `assignee`, `instructions`,
+`backend`, `model`, `fallbackBackend`, `fallbackModel` or `capabilities`. A
+reset model lets the agent running the step use its own again:
+
+```bash
+timon task step update security-review --reset backend,model --version 2
+``` Agents and MCP clients have the same
+operations: `kanban_step_list`, `kanban_step_get`, `kanban_step_create`,
+`kanban_step_update`, `kanban_step_duplicate` and `kanban_step_delete`; as for
+pipelines, an agent only reads them.
+
+In a pipeline, a step names its template with `template`, its id and the
+version it was made from, `"security-review@2"` (an id alone takes the latest
+version, which saving then writes down). Saving fills the step's kind, runner,
+instructions, models, contract, proofs and capabilities from the template; the
+step keeps what belongs to its place in the pipeline (`on`, `maxIterations`,
+`maxVisits`, `terminal`) and may set its own:
+
+- `role` and `agent`, which replace the template's runner;
+- `instructions`, when it has some (an empty text keeps the template's; a value
+  that is not text is refused, as on a step written without a template);
+- `backend` and `model`, or `fallbackBackend` and `fallbackModel`, each pair
+  replacing the template's;
+- more `output` fields and `proof`s. A field of the template is never changed
+  or removed: a step that declares it differently is refused.
+
+In the pipeline editor, a step made from a template says so above its
+contract. The fields and proofs the template gives are shown as they are; the
+ones you add stay yours to change or remove, and the step keeps its template.
+To rewrite what the template gives, choose **Detach from the template**: the
+step is then written out in full in the pipeline, and no longer follows the
+template. Changing the step's kind detaches it too.
+
+A step made from one of your templates carries its `capabilities`, plus what a
+proof it adds gives its kind (a code step that adds a `merged_sha` proof also
+merges its branch). Timon sets them when you save: a step sent back as it was
+read keeps them, and any other value is refused. A step written inline, or made
+from a built-in template, has none written: its capabilities follow from its
+kind and proofs.
+
+Each change to a template writes a new version and keeps the earlier ones: a
+pipeline keeps the version it names until you save it with another, so editing
+a template never changes a pipeline behind your back. A chain keeps the
+resolved steps it started with, like the rest of its pipeline.
+
+A template belongs to the account that wrote it, as a pipeline does: a
+pipeline uses the templates its owner sees. On an install with no account yet,
+what the CLI saves belongs to the operator, who sees every template. Deleting a template is refused
+while a pipeline uses it, and the refusal names your pipelines that do (the
+others are only counted). When a template a pipeline uses is no longer one its
+owner sees, the pipeline is shown unavailable when you launch work, and a task
+already created with it is blocked at its first start, as with a deleted
+pipeline.
+
 ### Steps, contracts and proofs
 
 Each step has these fields:
@@ -532,6 +622,8 @@ Each step has these fields:
 | --- | --- |
 | `id` | The step's name in the pipeline, in lowercase letters, digits, `-` or `_` |
 | `kind` | `code`, `review`, `merge` or `doc` for a part; `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
+| `template` | Optional, on a `code`, `review`, `merge` or `doc` step: the step template it comes from, `<id>@<version>` ([The step library](#the-step-library)) |
+| `capabilities` | Set by Timon on a step made from one of your templates: what it does to the branch, which the graph checks read ([The step library](#the-step-library)) |
 | `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role by default and runs on the agent that holds the librarian role, or another role; no other step can have the `doc` role. The wait steps and plugin steps, which the daemon runs, have none |
 | `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists and works in its project's repository. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
 | `on` | Where the chain goes next on `pass`, `fail` and `timeout`: any part step, forward or back to an earlier one (a loop), never the step itself |
@@ -552,14 +644,18 @@ written in, and a part may hold several steps of one kind (two reviews, a
 second code round). Saving checks the graph:
 
 - the first step is the entry step, the one the code task you create stands
-  for: it is always a code step. Every other part step is reached from it by
-  some transition;
+  for: it is always a code step, the step that writes the worktree. Every
+  other part step is reached from it by some transition;
 - exactly one part step is terminal, and it can still be reached from every
   step. Only doc steps written after it may stop reaching it: they run once it
   released its dependents. A loop past the terminal step that never comes back
   to it is refused;
-- a review reads, and a merge integrates, the branch a code step produces: on
-  every path from the entry step, a code step comes before them.
+- a step that merges the branch comes after a step that writes the worktree on
+  every path from the entry step, and a pipeline with a step that opens a pull
+  request (run once per job) has a part step that writes the worktree.
+
+These checks read what each step does to the branch (its capabilities, see
+[The step library](#the-step-library)), not the name of its kind.
 
 The graph is judged on the transitions a step can actually take: `pass` for
 every step, `fail` only for a review or a step you approve. No step leaves on a
@@ -952,6 +1048,11 @@ the whole chain then follows that copy until its end:
   the pipeline (or move the agent back), then retry the task. The same
   happens when the orchestrator that created the task may no longer delegate
   to that agent: let it orchestrate the agent, or pick another one.
+- **Its step template is gone**: a template a pipeline uses cannot be
+  deleted, and editing one writes a new version the pipeline does not take
+  until you save it. When the pipeline's owner no longer sees a template it
+  uses, the pipeline is unavailable at launch and a task created with it is
+  blocked at its first start, as above.
 - **Its plugin is gone**: when the plugin that provides one of its steps is
   disabled or removed, a job that reaches that step waits, and its pilot and
   owner are told; it runs the step once the plugin is back, never a built-in
@@ -967,7 +1068,7 @@ pipelines** (`kanban-pipelines:manage`), which a superadmin holds and which you
 can give through a role. Your own `timon` CLI on the machine that runs Timon
 holds it, so `timon task pipeline create` works for you as it is. An agent
 never writes a pipeline: inside a mission, every write is refused, whatever the
-account that started it holds. Approving a step stays a person's decision
+account that started it holds. Step templates follow the same rules. Approving a step stays a person's decision
 ([Wait for your approval](#wait-for-your-approval)).
 
 ## Task returns in the chat

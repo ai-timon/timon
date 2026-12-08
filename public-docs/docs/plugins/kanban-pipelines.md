@@ -46,6 +46,26 @@ await ctx.kanban.pipelines.update(mine.id, { name: 'Release', version: mine.vers
 - A plugin never chooses a step's model: a definition that sets `backend`, `model`, `fallbackBackend` or `fallbackModel` is refused (`denied`). A person sets them in the editor.
 - The definitions are checked as the REST routes check them. A refusal is a `PluginKanbanPipelineError` with a `code` (`invalid`, `not_found`, `forbidden`, `conflict`, `denied`) and `issues`: each names its field by path (`steps.1.proof.0.field`) and its step by id, never the value you sent.
 
+### Steps from the step library
+
+A `code`, `review`, `merge` or `doc` step can name a [step template](../usage/kanban.md#the-step-library) instead of spelling itself out: `template` is `<id>@<version>` (an id alone takes the latest version, which saving writes down).
+
+```js
+await ctx.kanban.pipelines.create({
+  name: 'Reviewed twice',
+  steps: [
+    { id: 'code', kind: 'code', template: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', template: 'review@1', on: { pass: 'merge', fail: 'code' } },
+    { id: 'merge', kind: 'merge', template: 'merge@1', terminal: true },
+  ],
+})
+```
+
+- **What saving fills.** The template gives the step its kind (a `kind` you send must be the template's), runner, instructions, contract and proofs. The step keeps its place in the graph (`on`, `maxIterations`, `maxVisits`, `terminal`) and may add output fields and proofs, never change the template's. A plugin still sets no model, from a template or otherwise.
+- **Which templates.** A pipeline uses the templates its owner sees. Your plugin owns its pipelines and writes no template, so they use the built-in templates (`code`, `review`, `merge`, `doc`, version 1): a person's template answers as one that does not exist (`invalid`, on `steps.<i>.template`).
+- **What you read back.** Every step of the built-in pipelines names its built-in template (`code@1`…). A step made from a template a person wrote also carries `capabilities`: what it does to the chain's branch (`writes_worktree`, `merges_branch`, `opens_pr`, `none`), which the graph checks read. The store sets them; send them back as read or leave them out, since any other value is refused. A step written inline, or made from a built-in template, has none.
+- **When a template goes.** A chain keeps the steps it resolved when it started. A pipeline whose template its owner no longer sees is unavailable at launch, and a task already created with it is blocked at its first start.
+
 ## Add a step of your own
 
 `registerStepKind` adds a step that the daemon runs once per job, with no agent. Its name in a pipeline is `<plugin-id>:<id>`.

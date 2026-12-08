@@ -17,6 +17,14 @@ A named agent that runs a part step instead of the role's agent; the pipeline is
 
 ***
 
+### capabilities?
+
+> `optional` **capabilities?**: (`"none"` \| `"writes_worktree"` \| `"merges_branch"` \| `"opens_pr"`)[]
+
+What a step made from a template does to the chain's Git work, set by the store from the template; absent on a step written inline.
+
+***
+
 ### config?
 
 > `optional` **config?**: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>
@@ -114,6 +122,14 @@ The project role whose agent runs the step; absent on a step the daemon runs.
 ### scope?
 
 > `optional` **scope?**: `"part"` \| `"job"`
+
+***
+
+### template?
+
+> `optional` **template?**: `string`
+
+The step template a part step comes from (`<id>@<version>`, or a template id on write): its kind, runner, contract and proofs fill the step when it is saved.
 
 ***
 

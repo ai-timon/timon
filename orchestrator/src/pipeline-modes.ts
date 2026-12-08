@@ -120,6 +120,23 @@ for (const def of Object.values(BUILTIN_DEFINITIONS)) deepFreeze(def);
 /** The built-in definitions, in `PIPELINES` order. */
 export const BUILTIN_PIPELINES: readonly PipelineDefinition[] = Object.freeze(PIPELINES.map((id) => BUILTIN_DEFINITIONS[id]));
 
+/**
+ * A built-in definition as it is shown: every step names the
+ * built-in step template of its kind (`<kind>@1`, `step-template-definition.ts`,
+ * whose templates are read back from `full`; the tests pin that each built-in
+ * step is what its template resolves to). A fresh copy, never frozen.
+ *
+ * The definitions themselves carry no reference: a chain root freezes them
+ * whole (`freezePipelineCopy`), and the version-1 copies must stay the bytes
+ * every chain started on them holds. Only a read for a person or a plugin
+ * goes through here, never a freeze nor a duplicate (which copies the steps
+ * inline, as it always did).
+ */
+export function withBuiltinTemplateRefs(def: PipelineDefinition): PipelineDefinition {
+  const copy = structuredClone(def);
+  return { ...copy, steps: copy.steps.map((s) => ({ ...s, template: `${s.kind}@1` })) };
+}
+
 /** Is `id` one of the built-in pipelines? */
 export function isBuiltinPipelineId(id: unknown): id is PipelineId {
   return typeof id === 'string' && (PIPELINES as readonly string[]).includes(id);
