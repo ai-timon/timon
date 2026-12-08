@@ -746,6 +746,10 @@ told, as when a review loop reaches its cap: nothing more runs until a person
 moves that task off **Blocked** and decides what follows. The built-ins keep
 their review loop of three rounds.
 
+In the pipeline editor, every step card of a part says how many times a chain
+may run it, set with **Visit budget** in its inspector; on a step a loop runs
+again, that line stands out, since it is what stops the loop.
+
 #### Steps run once per job
 
 A step with `"scope": "job"` sits outside the parts' chains: it has no `on`
@@ -909,7 +913,9 @@ a decision (`approve` passes, `changes_requested` fails) and an optional
 comment, or one of your person's templates. Its inspector shows, in place of
 an agent: **Who answers** (**The chain's owner**, or **A specific person…**,
 picked from the people of the instance when you may list them, else by account
-id), the **Instructions for the person**, its **Deadline** in hours (setting
+id; on a step taken from a template that names a person, choosing the chain's
+owner is kept as `owner`, so the template's person never comes back at the
+save), the **Instructions for the person**, its **Deadline** in hours (setting
 one adds a **When the deadline passes** way out to the next step, clearing it
 takes that away) and **The form the person fills in**, drawn from the contract
 as it stands, the choice that passes marked.
