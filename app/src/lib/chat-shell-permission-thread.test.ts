@@ -32,6 +32,11 @@ const TAIL = {
       shell_command: 'git status', choices: ['allow', 'paste', 'deny'],
     }),
     ev(5, 'permission_resolved', { id: 'p-done', behavior: 'allow' }),
+    ev(6, 'permission_request', {
+      id: 'p-late', tool_name: 'Bash', input: SHELL, tool_use_id: 'tu-4', shell_command: SHELL.command,
+      scopes: ['session', 'always'], choices: ['allow', 'paste', 'deny'],
+    }),
+    ev(7, 'permission_expired', { id: 'p-late', late_answerable: true }),
   ],
   prelude: {
     session_id: 'sess-1', backend: null, model: null, observed_model: null,
@@ -144,6 +149,23 @@ test('a multi-line command keeps the generic card', async () => {
     assert.match(card.textContent ?? '', /asks permission to use/);
     assert.ok(!card.querySelector('[data-command-line]'), 'no command line for a multi-line command');
     assert.match(card.textContent ?? '', /"timeout": 1000/, 'the input is shown as before');
+  } finally {
+    await chat.close();
+  }
+});
+
+test('an expired shell request can be answered without paste or a wider approval', async () => {
+  const chat = await chatDom();
+  try {
+    const card = chat.card('p-late');
+    assert.ok(card);
+    assert.deepEqual(decisions(card), ['allow', 'deny']);
+    await chat.React.act(async () => { card.querySelector<HTMLButtonElement>('button[data-decision="allow"]')!.click(); });
+    await chat.settle();
+    assert.deepEqual(chat.posts, [{
+      url: '/api/ui/permissions/p-late/resolve',
+      body: { behavior: 'allow', origin: 'ui_card_allow', mission_id: 'm1' },
+    }]);
   } finally {
     await chat.close();
   }
