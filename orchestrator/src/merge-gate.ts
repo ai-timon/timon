@@ -22,7 +22,7 @@ import type { TaskRow } from './db.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 import { entryStepOf, hasPartStepOfKind, partStepById, reachedTerminal, stepOutcome } from './pipeline-evaluator.js';
-import { isHumanStepKind, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
+import { isHumanStepKind, stepsLeadingToTerminal, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
 import { parseReviewVerdict } from './review-verdict.js';
 
 /** Result of the evaluation of a task's deps.
@@ -395,13 +395,18 @@ function codeChainGate(
   if (reachedTerminal(definition, (step) => (definition.builtin ? step.kind === 'code' : step.id === entry?.id))) return released();
   // A person not asked yet: the chain below says whether it reached its
   // terminal step. No branch, or a sha marked merged, would release first.
-  if (!approvalHolds && !dep.branch_name && !dep.worktree_path) return null;
+  // Neither says a person signed off either: a user pipeline whose way to
+  // its terminal step goes through a person's step is read on its steps
+  // alone (the code step leads to that step whatever its branch holds,
+  // `verification-loop.ts`).
+  const shortcuts = !approvalHolds && !passesThroughPerson(definition);
+  if (shortcuts && !dep.branch_name && !dep.worktree_path) return null;
   // Marked merged (TIM-0109): the branch landed outside the chain — a PR
   // merged on GitHub, a merge by hand — and no merge task will ever say so.
-  if (!approvalHolds && dep.merged_commit_sha) return null;
+  if (shortcuts && dep.merged_commit_sha) return null;
 
   const chainTasks = listChain(dep.verification_root_id ?? dep.id);
-  if (!approvalHolds && chainTasks.some((t) => t.type === 'code' && t.status === 'DONE' && t.merged_commit_sha)) return null;
+  if (shortcuts && chainTasks.some((t) => t.type === 'code' && t.status === 'DONE' && t.merged_commit_sha)) return null;
   const reviews = chainTasks.filter((t) => t.type === 'review');
   const codes = chainTasks.filter((t) => t.type === 'code');
   const lastIter = Math.max(0, ...[...reviews, ...codes].map((t) => t.iteration ?? 1));
@@ -439,6 +444,14 @@ function codeChainGate(
     ...(wait.awaitingRepairSince !== undefined ? { awaitingRepairSince: wait.awaitingRepairSince } : {}),
     ...(wait.awaitingRepairOf ? { awaitingRepairOf: wait.awaitingRepairOf } : {}),
   };
+}
+
+/** Does a user pipeline's way to its terminal step, on `pass` transitions,
+ *  go through a person's step? Never for a built-in. */
+function passesThroughPerson(definition: PipelineDefinition): boolean {
+  if (definition.builtin) return false;
+  const leads = stepsLeadingToTerminal(definition, true);
+  return definition.steps.some((s) => s.scope === 'part' && isHumanStepKind(s.kind) && leads.has(s.id));
 }
 
 /**

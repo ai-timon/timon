@@ -333,20 +333,11 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
     await followStep(task, chain, definition, next);
     return;
   }
-  // A person's step after the code step: the code kind's own behaviours
-  // still apply (nothing after a branch marked merged or with no changes:
-  // the chain ends there), then the person is asked.
+  // A person's step after the code step is asked whatever the branch holds:
+  // its sign-off is what the pipeline requires, not a reading of a diff. A
+  // code step with no changes, outside Git or marked merged still leads to
+  // it, and its chain's dependents wait for its pass (`merge-gate.ts`).
   if (next.kind === 'spawned' && isHumanStepKind(next.step.kind)) {
-    if (task.merged_commit_sha) {
-      console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip step ${next.step.id}`);
-      return;
-    }
-    const diff = await diffSummary(task);
-    const integrated = diff && !diff.hasChanges ? await integratedWork(task) : null;
-    if (!diff || (!diff.hasChanges && !integrated)) {
-      console.log(`[verification] code ${task.id} DONE with no diff — skip step ${next.step.id}`);
-      return;
-    }
     await followStep(task, chain, definition, next);
     return;
   }

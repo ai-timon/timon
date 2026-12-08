@@ -21,7 +21,8 @@
  * The visits it costs are counted like any step's: its task carries the step.
  */
 import { randomUUID } from 'node:crypto';
-import { dbApi, type ChainHumanStepRow, type TaskRow } from './db.js';
+import { bus } from './bus.js';
+import { db, dbApi, type ChainHumanStepRow, type TaskRow } from './db.js';
 import { daemonMessage } from './daemon-message.js';
 import { createNotification } from './notifications.js';
 import { isHumanStepKind, type OutputField, type PipelineStep } from './pipeline-definition.js';
@@ -40,9 +41,13 @@ export function humanStepOf(task: TaskRow): PipelineStep | null {
 /**
  * Does the dispatcher hold `task` for a person? True for the task of a
  * person's step: it is never started, whatever its status, deps or schedule.
+ * Read from its row, and from the step it stands for when it has none (a
+ * task written before its opening was one transaction): a step a person runs
+ * is never an agent's, even when its row is missing.
  */
-export function holdsForPerson(task: Pick<TaskRow, 'id'>): boolean {
-  return dbApi.humanStepOfTask(task.id) !== undefined;
+export function holdsForPerson(task: TaskRow): boolean {
+  if (dbApi.humanStepOfTask(task.id) !== undefined) return true;
+  return task.type === 'chore' && !!task.chain_step_id && humanStepOf(task) !== null;
 }
 
 /** Who a person's step waits for: the account it names when that account
@@ -83,33 +88,23 @@ function briefOf(step: PipelineStep, root: TaskRow, after: TaskRow): string {
  */
 export function openHumanStep(after: TaskRow, root: TaskRow, step: PipelineStep, iteration: number, now = Date.now()): string {
   const taskId = randomUUID();
-  dbApi.createTask(taskId, `${step.id} — ${root.title}`, root.agent_name, {
-    description: briefOf(step, root, after),
-    priority: root.priority,
-    deps: [after.id],
-    type: 'chore',
-    project: root.project,
-    baseBranch: root.base_branch,
-    integrationMode: root.integration_mode ?? null,
-    baseRef: root.base_ref ?? null,
-    seriesId: root.series_id,
-    planGroup: root.plan_group,
-    groupId: root.group_id,
-    creatorMissionId: root.creator_mission_id,
-    ownerUserId: root.owner_user_id ?? null,
-    parentTaskId: after.id,
-    silentReturn: root.silent_return === 1,
-    chainStepId: step.id,
-  });
-  dbApi.setTaskVerificationMeta(taskId, iteration, root.id);
   const assignee = assigneeOf(step, root);
   const id = randomUUID();
-  dbApi.createHumanStep({
-    id, root_task_id: root.id, task_id: taskId, step_id: step.id, iteration,
-    assignee_user_id: assignee === 'unavailable' ? null : assignee.userId,
-    opened_at: now,
-    deadline_at: step.deadlineHours !== undefined ? now + step.deadlineHours * HOUR_MS : null,
-  });
+  // The task, its place in the chain and its row in one transaction: a stop
+  // in between would leave a PENDING task of the chain the dispatcher does
+  // not know a person holds, and the chain catch-up, seeing the step's task
+  // exists, would not open it again. `task_created` goes out once committed.
+  db.transaction(() => {
+    writeHumanStepTask(taskId, after, root, step);
+    dbApi.setTaskVerificationMeta(taskId, iteration, root.id);
+    dbApi.createHumanStep({
+      id, root_task_id: root.id, task_id: taskId, step_id: step.id, iteration,
+      assignee_user_id: assignee === 'unavailable' ? null : assignee.userId,
+      opened_at: now,
+      deadline_at: step.deadlineHours !== undefined ? now + step.deadlineHours * HOUR_MS : null,
+    });
+  }).immediate();
+  bus.publish({ kind: 'task_created', taskId });
   if (assignee === 'unavailable') {
     // The value is the pipeline author's: never repeated in the reason.
     dbApi.updateTaskStatus(taskId, 'BLOCKED', {
@@ -137,6 +132,30 @@ export function openHumanStep(after: TaskRow, root: TaskRow, step: PipelineStep,
     console.error(`[human-step] notification for ${id} not created: ${(err as Error).message}`);
   }
   return taskId;
+}
+
+/** Writes the task of a person's step, unannounced: `openHumanStep` holds
+ *  the transaction and publishes it. */
+function writeHumanStepTask(taskId: string, after: TaskRow, root: TaskRow, step: PipelineStep): void {
+  dbApi.createTask(taskId, `${step.id} — ${root.title}`, root.agent_name, {
+    description: briefOf(step, root, after),
+    priority: root.priority,
+    deps: [after.id],
+    type: 'chore',
+    project: root.project,
+    baseBranch: root.base_branch,
+    integrationMode: root.integration_mode ?? null,
+    baseRef: root.base_ref ?? null,
+    seriesId: root.series_id,
+    planGroup: root.plan_group,
+    groupId: root.group_id,
+    creatorMissionId: root.creator_mission_id,
+    ownerUserId: root.owner_user_id ?? null,
+    parentTaskId: after.id,
+    silentReturn: root.silent_return === 1,
+    chainStepId: step.id,
+    announce: false,
+  });
 }
 
 /**
@@ -174,7 +193,8 @@ export type HumanStepView = {
   step_id: string;
   iteration: number;
   status: ChainHumanStepRow['status'];
-  /** The step's task can be closed now: the step waits and its task is PENDING. */
+  /** The step's task can be closed now: the step waits, its task is
+   *  PENDING and its deadline, if any, has not passed. */
   open: boolean;
   opened_at: number;
   deadline_at: number | null;
@@ -202,7 +222,8 @@ export function humanStepView(row: ChainHumanStepRow): HumanStepView | null {
   const proof = step.proof.find((p) => p.id === 'review_verdict');
   return {
     id: row.id, task_id: row.task_id, root_task_id: row.root_task_id, step_id: row.step_id, iteration: row.iteration,
-    status: row.status, open: row.status === 'pending' && task.status === 'PENDING',
+    status: row.status,
+    open: row.status === 'pending' && task.status === 'PENDING' && (row.deadline_at === null || row.deadline_at > Date.now()),
     opened_at: row.opened_at, deadline_at: row.deadline_at, closed_at: row.closed_at,
     task_title: task.title, root_title: dbApi.getTask(row.root_task_id)?.title ?? null,
     assignee_user_id: row.assignee_user_id,
@@ -218,19 +239,34 @@ export function humanStepView(row: ChainHumanStepRow): HumanStepView | null {
  * output contract. `issues` names each faulty field, never its value;
  * `not_open`: it no longer waits (closed, expired, or its task was moved off
  * PENDING by someone). On success the task closes and its chain runs on.
+ * Past its deadline an answer is refused as `not_open`, whatever it holds,
+ * and the step closes as timed out there and then, before the next sweep.
  */
 export function closeHumanStepWith(
-  row: ChainHumanStepRow, userId: string, output: unknown,
+  row: ChainHumanStepRow, userId: string, output: unknown, now = Date.now(),
 ): { ok: true } | { ok: false; reason: 'not_open' } | { ok: false; reason: 'invalid'; issues: StepOutputIssue[] } {
   const task = dbApi.getTask(row.task_id);
   const step = task ? humanStepOf(task) : null;
   if (!task || !step || row.status !== 'pending' || task.status !== 'PENDING') return { ok: false, reason: 'not_open' };
+  if (row.deadline_at !== null && row.deadline_at <= now) {
+    dbApi.expireHumanStep(row.id, now);
+    settleTask(row.id);
+    return { ok: false, reason: 'not_open' };
+  }
   const reading = readUserStepOutput(step, { output: output ?? {} });
   if (!reading.ok) return { ok: false, reason: 'invalid', issues: reading.issues };
-  if (!dbApi.closeHumanStep(row.id, userId, reading.output)) return { ok: false, reason: 'not_open' };
-  const closed = dbApi.getHumanStep(row.id);
-  if (closed) finishHumanStepTask(closed);
-  return { ok: true };
+  // The deadline is checked again where the answer is written: it may pass
+  // between the read above and the write.
+  const closed = dbApi.closeHumanStep(row.id, userId, reading.output, now);
+  settleTask(row.id);
+  return closed ? { ok: true } : { ok: false, reason: 'not_open' };
+}
+
+/** Closes the task of step row `id` once it is settled (by an answer, or
+ *  as timed out): now, rather than at the next sweep. */
+function settleTask(id: string): void {
+  const settled = dbApi.getHumanStep(id);
+  if (settled && settled.status !== 'pending') finishHumanStepTask(settled);
 }
 
 /**

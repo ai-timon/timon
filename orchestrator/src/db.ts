@@ -6160,6 +6160,9 @@ export const dbApi = {
       /** The step of its chain's pipeline the daemon creates the task for
        *  (see the `chain_step_id` migration). Only the daemon's chain passes it. */
       chainStepId?: string | null;
+      /** false: the caller writes more of the task in the same transaction
+       *  and publishes `task_created` itself once it committed. */
+      announce?: boolean;
     } = {},
   ): void {
     const now = Date.now();
@@ -6202,7 +6205,7 @@ export const dbApi = {
     if (opts.landing) setTaskLandingStmt.run(opts.landing, now, id);
     if (opts.parentTaskId) setTaskParentStmt.run(opts.parentTaskId, id);
     if (opts.chainStepId) setTaskChainStepStmt.run(opts.chainStepId, id);
-    bus.publish({ kind: 'task_created', taskId: id });
+    if (opts.announce !== false) bus.publish({ kind: 'task_created', taskId: id });
   },
   getTask(id: string, viewer?: DbViewer | null): TaskRow | undefined {
     return rowVisible(getTaskStmt.get(id) as TaskRow | undefined, viewer, 'tasks');
@@ -6449,15 +6452,21 @@ export const dbApi = {
    * Records that a person closed their step with `output` (its contract
    * checked), in one transaction: the row and the output together, or
    * neither. False when it no longer waits (closed or expired already): only
-   * the first closing counts. The caller then closes the task.
+   * the first closing counts. Past its deadline it is expired instead, in
+   * the same transaction, and false: an answer that comes late never beats
+   * the `timeout` the sweep would have read. The caller then closes the task.
    */
-  closeHumanStep(id: string, userId: string, output: Record<string, unknown>): boolean {
+  closeHumanStep(id: string, userId: string, output: Record<string, unknown>, now = Date.now()): boolean {
     return db.transaction((): boolean => {
-      const row = db.prepare(`SELECT task_id, step_id FROM chain_human_steps WHERE id = ? AND status = 'pending'`).get(id) as
-        { task_id: string; step_id: string } | undefined;
+      const row = db.prepare(`SELECT task_id, step_id, deadline_at FROM chain_human_steps WHERE id = ? AND status = 'pending'`).get(id) as
+        { task_id: string; step_id: string; deadline_at: number | null } | undefined;
       if (!row) return false;
+      if (row.deadline_at !== null && row.deadline_at <= now) {
+        db.prepare(`UPDATE chain_human_steps SET status = 'timed_out', closed_at = ? WHERE id = ? AND status = 'pending'`).run(now, id);
+        return false;
+      }
       db.prepare(`UPDATE chain_human_steps SET status = 'done', closed_by = ?, closed_at = ? WHERE id = ? AND status = 'pending'`)
-        .run(userId, Date.now(), id);
+        .run(userId, now, id);
       dbApi.setTaskStepOutput(row.task_id, row.step_id, output);
       return true;
     }).immediate();
