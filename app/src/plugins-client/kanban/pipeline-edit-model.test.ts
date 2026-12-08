@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   canNameAgent, canRemoveStep, canRenameField, changeStepKind, definitionBody, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
-  passBackTargets, isEarlier, setMaxVisits, setTransition, transitionTargets,
+  passBackTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setDeadline, setAssignee,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
   detachedFromTemplate, inheritedContractOf, isInheritedField, isInheritedProof,
@@ -615,6 +615,48 @@ test('the capabilities a step read from its user template are never sent back, a
   // A step written inline carries none.
   const detached = detachedFromTemplate(withSha);
   assert.deepEqual([detached.template, detached.capabilities], [undefined, undefined]);
+});
+
+test('a person\'s step and a library step inserted on the line: the daemon accepts them, a deadline brings its timeout', async () => {
+  const schema = await daemonSchema();
+  const base = newPipelineDraft('Mine').steps;
+  const person = insertBuiltStep(base, 'code', humanStep(base));
+  assert.equal(person.id, 'sign-off');
+  assert.equal(person.steps.find((s) => s.id === 'sign-off')!.terminal, true, 'the step at the end of the path takes the terminal flag');
+  accepted(schema, person.steps);
+  // No kind to switch to: a person's step stays one.
+  assert.equal(kindChoices(person.steps, 'sign-off'), null);
+
+  const security = templateStep({
+    id: 'security', version: 2, executor: 'agent', kind: 'review', runner: { role: 'review', agent: 'acme.reviewer' }, backend: 'claude', model: 'opus',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  }, person.steps)!;
+  assert.deepEqual(
+    { id: security.id, template: security.template, kind: security.kind, role: security.role, agent: security.agent, on: security.on, backend: security.backend },
+    { id: 'security', template: 'security@2', kind: 'review', role: 'review', agent: 'acme.reviewer', on: { fail: 'code' }, backend: 'claude' },
+  );
+  const both = insertBuiltStep(person.steps, 'code', security);
+  assert.deepEqual(line(both.steps).map((s) => [s.id, s.pass]), [['code', 'security'], ['security', 'sign-off'], ['sign-off', undefined]]);
+  accepted(schema, both.steps);
+  const named = templateStep({ id: 'legal', version: 1, executor: 'human', assignee: { user: 'u-2' }, output: {}, proof: [] }, both.steps)!;
+  assert.deepEqual([named.kind, named.role, named.assignee, named.template], ['human', undefined, { user: 'u-2' }, 'legal@1']);
+  assert.equal(templateStep({ id: 'odd', version: 1, executor: 'agent', output: {}, proof: [] }, both.steps), null, 'no kind, no step');
+
+  // The deadline and its timeout go together, both ways.
+  const timed = setDeadline(both.steps, 'security', 5).find((s) => s.id === 'security')!;
+  assert.deepEqual([timed.deadlineHours, timed.on.timeout], [5, 'sign-off']);
+  const person24 = setDeadline(both.steps, 'sign-off', 24.4);
+  const step = person24.find((s) => s.id === 'sign-off')!;
+  assert.deepEqual([step.deadlineHours, step.on.timeout], [24, 'code'], 'the last step times out to another one');
+  accepted(schema, person24);
+  const cleared = setDeadline(person24, 'sign-off', undefined).find((s) => s.id === 'sign-off')!;
+  assert.deepEqual(['deadlineHours' in cleared, cleared.on.timeout], [false, undefined]);
+  assert.equal(setDeadline(person24, 'sign-off', 99999).find((s) => s.id === 'sign-off')!.deadlineHours, 24 * 90);
+
+  // The owner is the default, stored as absent.
+  assert.deepEqual(setAssignee({ ...step, assignee: { user: 'u-1' } }, 'owner').assignee, undefined);
+  assert.deepEqual(setAssignee(step, { user: 'u-1' }).assignee, { user: 'u-1' });
 });
 
 type Resolver = {

@@ -684,7 +684,7 @@ test('editing a pipeline: instructions, a step inserted with the "+", kept acros
     // The "+" after the last step offers every kind, the doc included.
     await m.click(document.querySelector('[data-insert-after="merge"]'));
     await m.until(() => !!document.querySelector('[data-insert-kind]'), 'the kinds');
-    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-kind]')).map((b) => b.getAttribute('data-insert-kind')), ['code', 'review', 'merge', 'doc']);
+    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-kind]')).map((b) => b.getAttribute('data-insert-kind')), ['code', 'review', 'merge', 'doc', 'human']);
     await m.click(document.querySelector('[data-insert-kind="doc"]'));
     await m.until(() => !!card('doc'), 'the doc card');
     assert.ok(document.querySelector('[data-pipeline-inspector="doc"]'), 'the new step is selected');
@@ -1955,6 +1955,116 @@ test('run by a specific agent: the card says who runs it, the step names it, the
     // Back to the default: the agent goes.
     await type(m, choice(), 'default');
     assert.match(card('review')!.textContent ?? '', /run by acme\.reviewer, the review agent of the project/);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a person\'s step from the "+": its assignee, its deadline with a timeout way out, and the form it makes', async () => {
+  let saved: KanbanPipelineView['steps'] | null = null;
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/users/directory') return json(200, { users: [{ id: 'u-1', name: 'Olivia' }, { id: 'u-2', name: 'Oscar' }] });
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
+        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+      }
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    await m.click(document.querySelector('[data-insert-after="code"]'));
+    await m.until(() => !!document.querySelector('[data-insert-kind="human"]'), 'the person\'s step offered');
+    await m.click(document.querySelector('[data-insert-kind="human"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-inspector="sign-off"]'), 'the person\'s step selected');
+    assert.deepEqual(stackCards(), ['code', 'sign-off', 'review', 'merge']);
+    assert.match(card('sign-off')!.textContent ?? '', /answered by The chain's owner/);
+    const inspector = () => document.querySelector('[data-pipeline-inspector="sign-off"]')!;
+    // No agent, no model: who answers, what they read, until when.
+    assert.equal(inspector().querySelector('[data-edit-agent]'), null);
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-assignee-choice]')?.value, 'owner');
+    // The form the person fills in, from the contract: the choice says which value passes.
+    const preview = inspector().querySelector('[data-human-preview]')!;
+    assert.deepEqual(Array.from(preview.querySelectorAll('[data-human-choice]')).map((b) => [b.textContent, (b as HTMLButtonElement).disabled]),
+      [['approvethe step passes', true], ['changes_requestedsends the work back', true]]);
+    assert.ok(preview.querySelector('[data-human-field="comment"] textarea'));
+    // A person's step proves one verdict, never an approval.
+    assert.equal(inspector().querySelector('[data-proof-add]'), null);
+    assert.deepEqual(Array.from(inspector().querySelector<HTMLSelectElement>('[data-edit-fail]')!.options).map((o) => o.textContent),
+      ['End the verification', 'Back to Code', 'On to Review', 'On to Merge']);
+    await type(m, inspector().querySelector('[data-edit-fail]'), 'code');
+
+    // A deadline brings its timeout way out, on to the next step; the person is named.
+    await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '24');
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-timeout]')?.value, 'review');
+    // Clearing the deadline takes its timeout away; set again, it comes back.
+    await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '');
+    assert.equal(inspector().querySelector('[data-edit-timeout]'), null);
+    await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '24');
+    await type(m, inspector().querySelector('[data-edit-assignee-choice]'), 'user');
+    await m.until(() => !!inspector().querySelector('select[data-edit-assignee-user]'), 'the people of the directory');
+    await type(m, inspector().querySelector('select[data-edit-assignee-user]'), 'u-2');
+    assert.match(card('sign-off')!.textContent ?? '', /answered by Oscar/);
+    // The canvas draws the timeout as a way out that runs, and the loop back.
+    assert.equal(document.querySelector('g[data-arrow="timeout"][data-arrow-from="sign-off"]')?.getAttribute('data-declared'), null);
+    assert.ok(document.querySelector('g[data-arrow="loop"][data-arrow-from="sign-off"][data-arrow-to="code"]'));
+
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => saved !== null, 'the save');
+    const sent = saved!.find((s) => s.id === 'sign-off')!;
+    assert.deepEqual(
+      { kind: sent.kind, role: sent.role, assignee: sent.assignee, deadline: sent.deadlineHours, on: sent.on },
+      { kind: 'human', role: undefined, assignee: { user: 'u-2' }, deadline: 24, on: { pass: 'review', fail: 'code', timeout: 'review' } },
+    );
+    assert.deepEqual(saved!.find((s) => s.id === 'code')!.on, { pass: 'sign-off' });
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('the "+" inserts a step from the account\'s library, linked to its template', async () => {
+  let saved: KanbanPipelineView['steps'] | null = null;
+  const security = {
+    id: 'security', name: 'Security review', version: 2, builtin: false, description: 'An agent looks for unsafe code.',
+    executor: 'agent', kind: 'review', runner: { role: 'review', agent: 'test-coder' }, instructions: 'Look for injections.',
+    backend: 'claude', model: 'opus',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }], capabilities: ['none'],
+    owner_user_id: 'u1', created_at: 1, updated_at: 2,
+  };
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/steps') return json(200, { templates: [{ ...security, id: 'code', name: 'Code', builtin: true, kind: 'code' }, security] });
+      if (url === '/api/ui/kanban/steps/security?version=2') return json(200, { template: security });
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
+        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+      }
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    await m.click(document.querySelector('[data-insert-after="review"]'));
+    await m.until(() => !!document.querySelector('[data-insert-template]'), 'the library');
+    // Only the account's own: the built-in ones are the kinds.
+    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-template]')).map((b) => b.getAttribute('data-insert-template')), ['security@2']);
+    assert.match(document.querySelector('[data-insert-template]')!.textContent ?? '', /Security review.*unsafe code/);
+    await m.click(document.querySelector('[data-insert-template="security@2"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-inspector="security"]'), 'the step selected');
+    assert.deepEqual(stackCards(), ['code', 'review', 'security', 'merge']);
+    assert.match(card('security')!.textContent ?? '', /run by test-coder/);
+    const inspector = document.querySelector('[data-pipeline-inspector="security"]')!;
+    assert.equal(inspector.querySelector('[data-step-template]')?.getAttribute('data-step-template'), 'security@2');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => saved !== null, 'the save');
+    const sent = saved!.find((s) => s.id === 'security')!;
+    assert.deepEqual(
+      { template: sent.template, kind: sent.kind, role: sent.role, agent: sent.agent, instructions: sent.instructions, on: sent.on, backend: sent.backend },
+      { template: 'security@2', kind: 'review', role: 'review', agent: 'test-coder', instructions: '', on: { pass: 'merge', fail: 'code' }, backend: 'claude' },
+    );
+    assert.deepEqual(saved!.find((s) => s.id === 'review')!.on, { pass: 'security', fail: 'code' });
   } finally {
     await m.unmount();
   }

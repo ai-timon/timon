@@ -24,7 +24,7 @@ import {
   APPROVAL_PROOF, canAddApproval, canNameAgent, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, STEP_KIND_ORDER,
   type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
   insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
-  isEarlier, setMaxVisits, setTransition, transitionTargets,
+  isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
   detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
@@ -32,6 +32,7 @@ import {
   type InheritedContract, type PipelineIssue, type ProofId,
 } from './pipeline-edit-model';
 import { readInheritedContract } from './pipeline-api';
+import { useStepLibrary, type StepTemplateView } from './step-library-api';
 import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model';
 import type {
   ChainStepKind, GithubStepKind, KanbanPipelineView, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
@@ -101,13 +102,23 @@ export function InsertStepButton({
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const kinds = insertableKinds(pipeline.steps, afterId);
+  // The account's own templates: the built-in ones are the kinds above.
+  const library = useStepLibrary(open && !editor.readOnly).filter((tpl) => !tpl.builtin);
   if (editor.readOnly || !kinds.length) return null;
-  const insert = (kind: ChainStepKind) => {
-    const next = insertStep(pipeline.steps, afterId, kind);
+  const done = (next: { steps: PipelineStepView[]; id: string }) => {
     editor.edit({ name: pipeline.name, steps: next.steps });
     editor.selectStep(next.id);
     setOpen(false);
   };
+  const insert = (kind: ChainStepKind) => done(insertStep(pipeline.steps, afterId, kind));
+  const insertPerson = () => done(insertBuiltStep(pipeline.steps, afterId, humanStep(pipeline.steps)));
+  const insertTemplate = (template: StepTemplateView) => {
+    const step = templateStep(template, pipeline.steps);
+    if (step) done(insertBuiltStep(pipeline.steps, afterId, step));
+  };
+  // A doc is written once the chain has ended: nothing is inserted after it,
+  // and a doc template only where a doc fits.
+  const fits = (template: StepTemplateView) => template.executor === 'human' || (template.kind !== undefined && kinds.includes(template.kind));
   return (
     <>
       <button
@@ -122,14 +133,33 @@ export function InsertStepButton({
       >
         <Plus className="size-3.5" aria-hidden />
       </button>
-      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={220}
+      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={260}
         label={t('kanbanPipelines.edit.insertTitle')}>
-        <div className="flex flex-col gap-1 p-2">
+        <div className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto p-2">
           <p className="m-0 px-2 pb-1 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.insertTitle')}</p>
           {kinds.map((kind) => (
             <button key={kind} type="button" data-insert-kind={kind} onClick={() => insert(kind)}
               className="rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted">
               {kindLabel(kind)}
+            </button>
+          ))}
+          <button type="button" data-insert-kind="human" onClick={insertPerson}
+            className="flex flex-col rounded-md px-2 py-1.5 text-left hover:bg-muted">
+            <span className="text-[13px]">{kindLabel('human')}</span>
+            <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.insertPersonHint')}</span>
+          </button>
+          {library.some(fits) && (
+            <p className="m-0 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('kanbanPipelines.edit.fromLibrary')}
+            </p>
+          )}
+          {library.filter(fits).map((template) => (
+            <button key={template.id} type="button" data-insert-template={`${template.id}@${template.version}`}
+              onClick={() => insertTemplate(template)} className="flex flex-col rounded-md px-2 py-1.5 text-left hover:bg-muted">
+              <span className="text-[13px]">{template.name}</span>
+              <span className="truncate text-[11.5px] text-muted-foreground">
+                {template.description || kindLabel(template.executor === 'human' ? 'human' : template.kind ?? 'code')}
+              </span>
             </button>
           ))}
         </div>
@@ -405,6 +435,127 @@ export function AgentFields({
         {t('kanbanPipelines.edit.instructionsCount', { count: step.instructions.length, max: MAX_INSTRUCTIONS_LENGTH })}
       </span>
       <IssueLines issues={instructionIssues} />
+    </div>
+  );
+}
+
+// ─── A person's step ─────────────────────────────────────────────────────
+
+/** A person the instance knows, as the people directory lists them. */
+type Person = { id: string; name: string };
+
+/**
+ * The people a step can be assigned to, from the directory a superadmin
+ * reads; empty for anyone else, who then names an account by its id (the
+ * daemon checks it at save, and never echoes it in a refusal).
+ */
+let peopleRead: Promise<Person[]> | null = null;
+
+/** Read once for the page; a refusal (anyone but a superadmin) is read again next time. */
+function readPeople(): Promise<Person[]> {
+  if (peopleRead) return peopleRead;
+  const read = fetch('/api/ui/users/directory', { cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() as Promise<{ users?: Person[] }> : { users: undefined }))
+    .then((body) => (Array.isArray(body.users) ? body.users : []))
+    .catch(() => [] as Person[]);
+  peopleRead = read;
+  void read.then((list) => { if (!list.length && peopleRead === read) peopleRead = null; });
+  return read;
+}
+
+export function usePeople(): Person[] | null {
+  const [people, setPeople] = useState<Person[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readPeople().then((list) => { if (live) setPeople(list); });
+    return () => { live = false; };
+  }, []);
+  return people;
+}
+
+/** "The chain's owner", or the account the step names (by its name when the directory has it). */
+export function assigneeText(assignee: PipelineStepView['assignee'], people?: readonly Person[] | null): string {
+  if (assignee === undefined || assignee === 'owner') return t('kanbanPipelines.human.owner');
+  const named = people?.find((p) => p.id === assignee.user);
+  return t('kanbanPipelines.human.named', { name: named?.name || assignee.user });
+}
+
+/** Who a person's step waits for: the chain root's owner (the default) or a named account. */
+export function AssigneeField({ editor, pipeline, step }: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement {
+  const patch = useStepPatch(editor, pipeline);
+  const people = usePeople();
+  const named = step.assignee !== undefined && step.assignee !== 'owner' ? step.assignee.user : null;
+  const [typed, setTyped] = useState(named ?? '');
+  const issues = stepIssues(editor.issues, pipeline.steps, step.id, ['assignee']);
+  const directory = people !== null && people.length > 0;
+  return (
+    <div data-edit-assignee className="flex flex-col gap-2">
+      <Labelled label={t('kanbanPipelines.human.assignee')}
+        aside={named === null ? t('kanbanPipelines.human.ownerHint') : t('kanbanPipelines.human.namedHint')}>
+        <select data-edit-assignee-choice value={named === null ? 'owner' : 'user'} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+          onChange={(e) => patch(step.id, (s) => (e.target.value === 'owner'
+            ? setAssignee(s, 'owner')
+            : setAssignee(s, { user: named ?? (directory ? people![0]!.id : typed.trim() || 'account') })))}>
+          <option value="owner">{t('kanbanPipelines.human.owner')}</option>
+          <option value="user">{t('kanbanPipelines.human.someone')}</option>
+        </select>
+      </Labelled>
+      {named !== null && (directory ? (
+        <Labelled label={t('kanbanPipelines.human.person')}>
+          <select data-edit-assignee-user value={named} className={SELECT}
+            onChange={(e) => patch(step.id, (s) => setAssignee(s, { user: e.target.value }))}>
+            {!people!.some((p) => p.id === named) && <option value={named}>{named}</option>}
+            {people!.map((p) => <option key={p.id} value={p.id}>{p.name || p.id}</option>)}
+          </select>
+        </Labelled>
+      ) : (
+        <Labelled label={t('kanbanPipelines.human.accountId')} aside={t('kanbanPipelines.human.accountIdHint')}>
+          <Input data-edit-assignee-user value={typed} maxLength={200}
+            onChange={(e) => setTyped(e.target.value)}
+            onBlur={() => { if (typed.trim()) patch(step.id, (s) => setAssignee(s, { user: typed.trim() })); else setTyped(named); }}
+            className="h-8 text-[12.5px] md:text-[12.5px]" />
+        </Labelled>
+      ))}
+      <IssueLines issues={issues} />
+    </div>
+  );
+}
+
+/** A person's step deadline, in hours: past it, the step takes its timeout. Empty: it never expires. */
+export function DeadlineField({ editor, pipeline, step }: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement {
+  const issues = stepIssues(editor.issues, pipeline.steps, step.id, ['deadlineHours']);
+  return (
+    <div data-edit-deadline className="flex flex-col gap-1">
+      <Labelled label={t('kanbanPipelines.human.deadline')}
+        aside={step.deadlineHours === undefined ? t('kanbanPipelines.human.noDeadline') : t('kanbanPipelines.human.deadlineHint')}>
+        <Input type="number" data-edit-deadline-hours min={1} max={MAX_DEADLINE_HOURS} value={step.deadlineHours ?? ''}
+          placeholder={t('kanbanPipelines.human.deadlinePlaceholder')}
+          onChange={(e) => {
+            const raw = e.target.value.trim();
+            const n = Number(raw);
+            if (raw === '') editor.edit({ name: pipeline.name, steps: setDeadline(pipeline.steps, step.id, undefined) });
+            else if (Number.isFinite(n) && n > 0) editor.edit({ name: pipeline.name, steps: setDeadline(pipeline.steps, step.id, n) });
+          }}
+          className={cn('h-8 text-[12.5px] md:text-[12.5px]', issues.length && 'ring-1 ring-destructive')} />
+      </Labelled>
+      <IssueLines issues={issues} />
+    </div>
+  );
+}
+
+/** What the person is told: the step's instructions, shown above the form. */
+export function HumanInstructionsField({ editor, pipeline, step }: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement {
+  const patch = useStepPatch(editor, pipeline);
+  const id = useId();
+  const issues = stepIssues(editor.issues, pipeline.steps, step.id, ['instructions']);
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-[12px] font-medium">{t('kanbanPipelines.human.instructions')}</label>
+      <Textarea id={id} data-edit-instructions value={step.instructions} maxLength={MAX_INSTRUCTIONS_LENGTH} rows={4}
+        placeholder={t('kanbanPipelines.human.instructionsHint')}
+        onChange={(e) => patch(step.id, (s) => ({ ...s, instructions: e.target.value }))}
+        className={cn('text-[12.5px] md:text-[12.5px]', issues.length && 'ring-1 ring-destructive')} />
+      <IssueLines issues={issues} />
     </div>
   );
 }
@@ -689,14 +840,19 @@ export function ProofRow({
 /** "+ Add a proof": the proofs the daemon checks whose field type the step hands over. */
 export function AddProof({ editor, pipeline, step }: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement | null {
   const patch = useStepPatch(editor, pipeline);
+  // A person's step proves one verdict at most, on what they hand over, and
+  // is never approved by another person: it is that person's decision.
+  const human = step.kind === 'human';
   const fieldChoices = (Object.keys(PROOF_FIELD_TYPE) as ProofId[])
+    .filter((id) => !human || (id === 'review_verdict' && !step.proof.some((p) => p.id === 'review_verdict')))
     .map((id) => ({ id, proof: newProof(step, id) }))
     .filter((c): c is { id: ProofId; proof: PipelineStepProof } => c.proof !== null);
   // The approval reads no field: any part step may wait for a person, once.
-  const choices: { id: PipelineStepProof['id']; proof: PipelineStepProof }[] = canAddApproval(step)
+  const choices: { id: PipelineStepProof['id']; proof: PipelineStepProof }[] = canAddApproval(step) && !human
     ? [...fieldChoices, { id: APPROVAL_PROOF, proof: { id: APPROVAL_PROOF } }]
     : fieldChoices;
   if (step.proof.length >= MAX_PROOFS) return null;
+  if (human && step.proof.some((p) => p.id === 'review_verdict')) return null;
   const needsField = !fieldChoices.length
     ? <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.proofNeedsField')}</p>
     : null;

@@ -31,6 +31,8 @@
       "modelAgentNeedsDetach": "Le modèle d'étape fixe un modèle d'IA : pour utiliser celui de l'agent, détachez l'étape de son modèle.",
       "lineNote": "Chaque sortie peut mener à n'importe quelle autre étape, antérieure comprise : une boucle, qui s'arrête à la limite de tours et au nombre de passages permis des étapes qu'elle parcourt.",
       "goTo": "Vers {step}",
+      "insertPersonHint": "Une personne remplit un formulaire ; aucun agent ne la mène",
+      "fromLibrary": "Depuis votre bibliothèque d'étapes",
       "failToHuman": "Si la personne refuse",
       "timeoutLabel": "Une fois le délai passé",
       "timeoutNone": "Aucune suite",
@@ -43,6 +45,28 @@
         "order": "{kind} — seulement en dernière étape : la doc s'écrit une fois la chaîne terminée",
         "entry": "{kind} — pas en première étape : la tâche que vous créez est une tâche de code"
       }
+    },
+    "human": {
+      "who": "Qui répond",
+      "assignee": "Confiée à",
+      "owner": "Le propriétaire de la chaîne",
+      "someone": "Une personne précise…",
+      "person": "Personne",
+      "named": "{name}",
+      "card": "répondue par {who}",
+      "ownerHint": "La personne qui a lancé le chantier y répond. Un administrateur peut toujours y répondre aussi.",
+      "namedHint": "Seul ce compte y répond (et un administrateur). Il doit encore pouvoir se connecter quand l'étape s'ouvre.",
+      "accountId": "Identifiant du compte",
+      "accountIdHint": "L'identifiant d'un compte de cette instance : Timon le vérifie à l'enregistrement.",
+      "notified": "La personne est notifiée quand l'étape s'ouvre, et répond depuis la tâche sur le tableau.",
+      "instructions": "Consignes pour la personne",
+      "instructionsHint": "Ce que la personne doit regarder avant de répondre. Affiché au-dessus du formulaire.",
+      "deadline": "Délai",
+      "deadlinePlaceholder": "En heures, vide pour aucun",
+      "noDeadline": "Aucun délai : l'étape attend le temps qu'il faut.",
+      "deadlineHint": "Passé ce nombre d'heures sans réponse, l'étape suit sa sortie d'expiration, réglée sous Ensuite.",
+      "deadlineHours": "{hours, plural, one {# heure, puis son expiration} other {# heures, puis son expiration}}",
+      "formPreview": "Le formulaire que remplit la personne"
     },
     "boardCard": {
       "personYours": "Attend votre réponse",

@@ -182,7 +182,12 @@ export function insertableKinds(steps: readonly PipelineStepView[], afterId: str
  * unless it is a doc, which is written once the chain has ended.
  */
 export function insertStep(steps: readonly PipelineStepView[], afterId: string, kind: ChainStepKind): { steps: PipelineStepView[]; id: string } {
-  const step = defaultStep(kind, steps);
+  return insertBuiltStep(steps, afterId, defaultStep(kind, steps));
+}
+
+/** `insertStep` for a step already built (from the step library, or a person's step). */
+export function insertBuiltStep(steps: readonly PipelineStepView[], afterId: string, step: PipelineStepView): { steps: PipelineStepView[]; id: string } {
+  const kind = step.kind;
   const index = steps.findIndex((s) => s.id === afterId);
   const after = steps[index];
   if (!after || after.scope !== 'part') return { steps: [...steps, step], id: step.id };
@@ -199,6 +204,94 @@ export function insertStep(steps: readonly PipelineStepView[], afterId: string, 
     : s));
   next.splice(index + 1, 0, inserted);
   return { steps: next, id: inserted.id };
+}
+
+/**
+ * A new person's step, written inline: no agent, the chain root's owner as
+ * assignee, and a decision whose `approve` passes and `changes_requested`
+ * sends the work back (its fail picked by the person, as a review's), with an
+ * optional comment handed over to the next step.
+ */
+export function humanStep(steps: readonly PipelineStepView[]): PipelineStepView {
+  return {
+    id: uniqueStepId('sign-off', steps), kind: 'human', instructions: '',
+    output: {
+      decision: { type: 'enum', values: ['approve', 'changes_requested'], required: true },
+      comment: { type: 'markdown', required: false },
+    },
+    proof: [{ id: 'review_verdict', field: 'decision', equals: 'approve' }],
+    on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon',
+  };
+}
+
+/** What a library template gives a new pipeline step (`step-library-api.ts`). */
+export type LibraryTemplate = {
+  id: string; version: number; executor: 'agent' | 'human'; kind?: ChainStepKind;
+  runner?: { role: string; agent?: string }; assignee?: PipelineStepView['assignee'];
+  backend?: string; model?: string; fallbackBackend?: string; fallbackModel?: string;
+  output: Record<string, PipelineOutputField>; proof: PipelineStepProof[];
+};
+
+/**
+ * A new step made from a library template, as saving will resolve it: its
+ * reference, its kind, runner or assignee, models, contract and proofs
+ * copied, so the draft shows what the step will be. Its instructions stay
+ * empty: the template's are given at save. Null for a template with no kind.
+ */
+export function templateStep(template: LibraryTemplate, steps: readonly PipelineStepView[]): PipelineStepView | null {
+  const kind = template.executor === 'human' ? 'human' : template.kind;
+  if (!kind) return null;
+  const base = SLUG.test(template.id) ? template.id : 'step';
+  const step: PipelineStepView = {
+    id: uniqueStepId(base, steps), kind, template: `${template.id}@${template.version}`, instructions: '',
+    output: structuredClone(template.output), proof: structuredClone(template.proof),
+    on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon',
+  };
+  if (kind === 'human') {
+    if (template.assignee !== undefined) step.assignee = structuredClone(template.assignee);
+  } else {
+    step.role = template.runner?.role ?? kind;
+    if (template.runner?.agent) step.agent = template.runner.agent;
+    // A review fails back to the code step before it, as a new review does.
+    if (kind === 'review') {
+      const code = partLine(steps).find((s) => s.kind === 'code');
+      if (code) step.on = { fail: code.id };
+    }
+  }
+  for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
+    if (template[key] !== undefined) step[key] = template[key];
+  }
+  return step;
+}
+
+/** Sets who a person's step waits for; the chain root's owner is the default, stored as absent. */
+export function setAssignee(step: PipelineStepView, assignee: PipelineStepView['assignee']): PipelineStepView {
+  const { assignee: _old, ...rest } = step;
+  return assignee === undefined || assignee === 'owner' ? rest : { ...rest, assignee };
+}
+
+/** Longest deadline a person's step may set, in hours (`MAX_DEADLINE_HOURS` of the daemon). */
+export const MAX_DEADLINE_HOURS = 24 * 90;
+
+/**
+ * Sets (hours) or clears (`undefined`) a person's step deadline. The two go
+ * with the step's `timeout` transition (the daemon refuses one without the
+ * other): a deadline set on a step without a timeout leads it to the next
+ * step on the line, or the first other one; a deadline cleared takes its
+ * timeout away.
+ */
+export function setDeadline(steps: readonly PipelineStepView[], id: string, hours: number | undefined): PipelineStepView[] {
+  return steps.map((step) => {
+    if (step.id !== id) return step;
+    const { deadlineHours: _old, ...rest } = step;
+    if (hours === undefined) return setTransition(rest, 'timeout', undefined);
+    const deadlineHours = Math.min(MAX_DEADLINE_HOURS, Math.max(1, Math.round(hours)));
+    if (step.on.timeout !== undefined) return { ...rest, deadlineHours };
+    const line = partLine(steps);
+    const at = line.findIndex((s) => s.id === id);
+    const to = line[at + 1] ?? line.find((s) => s.id !== id);
+    return setTransition({ ...rest, deadlineHours }, 'timeout', to?.id);
+  });
 }
 
 /** A step can go unless it is the code step the pipeline starts with. */
@@ -808,6 +901,8 @@ export function kindChoices(steps: readonly PipelineStepView[], id: string): Kin
     if (kind === 'code' || !(STEP_KIND_ORDER as readonly string[]).includes(kind)) return null;
     return STEP_KIND_ORDER.map((k) => ({ kind: k, refusal: k === 'code' || k === kind ? null : { reason: 'entry' } }));
   }
+  // A person's step stays one: its kind is not an agent's to switch to.
+  if (!(STEP_KIND_ORDER as readonly string[]).includes(line[at]!.kind)) return null;
   const last = at === line.length - 1;
   return STEP_KIND_ORDER.map((kind) => {
     if (kind === line[at]!.kind || kind !== 'doc' || last) return { kind, refusal: null };

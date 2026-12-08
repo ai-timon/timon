@@ -16,8 +16,9 @@ import {
 } from './pipeline-edit-model';
 import {
   AddJobStepButton, AddProof, AgentFields, ContractFields, InsertStepButton, IssueLines, KindField, OnFailField, PluginConfigFields, ProofRow,
-  PublicationApprovalField, TransitionFields,
+  PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
 } from './pipeline-step-editing';
+import { HumanStepForm } from './human-step-form';
 import {
   canvasArrows, canvasLayout, chainSummary, approvalOtherwise, failGoesBack, hasOwnInstructions, leavesWhen, orderPipelines, passTarget, proofOtherwise,
   proofText, stepBehaviours, transitionRuns, type CanvasArrow, type CanvasArrowKind, goesBack, stepsInLoops, visitBudget,
@@ -198,7 +199,9 @@ function StepCard({ step, editor, pipeline, looped = false }: {
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] font-semibold">{stepTitle(step)}</span>
           <span className="truncate text-[11.5px] text-muted-foreground">
-            {isPluginStepKind(step.kind) ? pluginRunnerText(step, editor) : runnerText(step, editor.agents)}
+            {isPluginStepKind(step.kind) ? pluginRunnerText(step, editor)
+              : step.kind === 'human' ? <AssigneeName assignee={step.assignee} card />
+                : runnerText(step, editor.agents)}
           </span>
           {issues > 0 && (
             <span className="truncate text-[11.5px] font-medium text-destructive">{t('kanbanPipelines.edit.issueCount', { count: issues })}</span>
@@ -538,6 +541,64 @@ function GithubStepSections({ pipeline, editor, step }: {
   );
 }
 
+/** Who a person's step waits for, by name when the people directory has it
+ *  (only a named step reads it). `card`: as the step's card words it. */
+function AssigneeName({ assignee, card = false }: { assignee: PipelineStepView['assignee']; card?: boolean }): ReactElement {
+  return assignee === undefined || assignee === 'owner'
+    ? <>{card ? t('kanbanPipelines.human.card', { who: assigneeText(assignee) }) : assigneeText(assignee)}</>
+    : <NamedAssignee assignee={assignee} card={card} />;
+}
+
+function NamedAssignee({ assignee, card }: { assignee: { user: string }; card: boolean }): ReactElement {
+  const who = assigneeText(assignee, usePeople());
+  return <>{card ? t('kanbanPipelines.human.card', { who }) : who}</>;
+}
+
+/** The verdict a person's step proves on what they hand over, for its form. */
+function humanVerdictOf(step: PipelineStepView): { field: string; passes: string } | null {
+  const proof = step.proof.find((p) => p.id === 'review_verdict');
+  return proof && proof.id === 'review_verdict' ? { field: proof.field, passes: proof.equals } : null;
+}
+
+/**
+ * What a person's step shows in place of an agent: who answers it (the chain
+ * root's owner, or a named account), the instructions they read above the
+ * form, and its deadline, past which it takes its timeout.
+ */
+function HumanStepSections({ pipeline, editor, step }: {
+  pipeline: KanbanPipelineView; editor: PipelineEditorValue; step: PipelineStepView;
+}): ReactElement {
+  const editing = !editor.readOnly;
+  const own = hasOwnInstructions(step);
+  return (
+    <>
+      <Section title={t('kanbanPipelines.human.who')}>
+        {editing ? <AssigneeField editor={editor} pipeline={pipeline} step={step} />
+          : <Row><span data-human-assignee><AssigneeName assignee={step.assignee} /></span></Row>}
+        <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.human.notified')}</p>
+      </Section>
+      <Section title={t('kanbanPipelines.human.instructions')}>
+        {editing ? <HumanInstructionsField editor={editor} pipeline={pipeline} step={step} /> : (
+          <p className="m-0 whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
+            {own ? step.instructions : t('kanbanPipelines.human.instructionsHint')}
+          </p>
+        )}
+      </Section>
+      <Section title={t('kanbanPipelines.human.deadline')}>
+        {editing ? <DeadlineField editor={editor} pipeline={pipeline} step={step} /> : (
+          <Row>
+            <span data-human-deadline={step.deadlineHours ?? 'none'}>
+              {step.deadlineHours === undefined
+                ? t('kanbanPipelines.human.noDeadline')
+                : t('kanbanPipelines.human.deadlineHours', { hours: step.deadlineHours })}
+            </span>
+          </Row>
+        )}
+      </Section>
+    </>
+  );
+}
+
 /** "text", "enum: a, b", as a plugin's field reads in the inspector. */
 function pluginFieldText(field: PluginFieldView): string {
   return field.type === 'enum' ? `enum: ${(field.values ?? []).join(', ')}` : field.type;
@@ -697,6 +758,7 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
           <KindField editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} />
         </Section>
 
+        {step.kind === 'human' ? <HumanStepSections pipeline={pipeline} editor={editor} step={step} /> : (
         <Section title={t('kanbanPipelines.inspector.agent')}>
           {editing ? <AgentFields editor={editor} pipeline={pipeline} step={step} /> : (
             <>
@@ -736,6 +798,7 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
             </p>
           </Locked>
         </Section>
+        )}
 
         <Section title={t('kanbanPipelines.inspector.handsOver')}>
           {editing ? <ContractFields editor={editor} pipeline={pipeline} step={step} /> : fields.length ? fields.map(([name, field]) => (
@@ -749,6 +812,15 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
           )) : <p className="m-0 text-[12px] text-muted-foreground">{t('kanbanPipelines.inspector.handsOverEmpty')}</p>}
           <p className="m-0 text-[11.5px] text-muted-foreground/80">{t('kanbanPipelines.inspector.handsOverNote')}</p>
         </Section>
+
+        {step.kind === 'human' && (
+          <Section title={t('kanbanPipelines.human.formPreview')}>
+            {/* The form its assignee will fill in, drawn from the contract as it stands. */}
+            <div data-human-preview className="rounded-lg bg-muted/40 p-3">
+              <HumanStepForm fields={step.output} verdict={humanVerdictOf(step)} values={{}} preview />
+            </div>
+          </Section>
+        )}
 
         <Section title={t('kanbanPipelines.leavesWhen')}>
           {step.proof.length ? step.proof.map((proof, i) => {
