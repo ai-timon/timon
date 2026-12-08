@@ -424,16 +424,25 @@ test('a malformed override is refused with a template as it is without one', () 
   assert.equal(empty.definition.steps[1]!.instructions, 'Check for injection, secrets in logs, missing auth.');
 });
 
-test('a template the owner cannot use is refused at save, and a person\'s template cannot be used in a pipeline yet', () => {
+test('a template the owner cannot use is refused at save, and a person\'s template resolves into a person\'s step', () => {
   reset();
   createStepTemplate(securityReview(), A(), opts);
   refused(() => createKanbanPipeline({ name: 'Theirs', steps: stepsWith({ template: 'security-review@1' }) }, B(), opts),
     'invalid', /steps\.1\.template: no step template of this id and version is available/);
   refused(() => createKanbanPipeline({ name: 'Later', steps: stepsWith({ template: 'security-review@7' }) }, A(), opts), 'invalid', /steps\.1\.template/);
   refused(() => createKanbanPipeline({ name: 'Typo', steps: stepsWith({ template: 'Not A Ref' }) }, A(), opts), 'invalid', /steps\.1\.template: a step template reference/);
-  createStepTemplate({ id: 'sign-off', name: 'Sign-off', executor: 'human', output: { ok: { type: 'boolean' } } }, A(), opts);
-  refused(() => createKanbanPipeline({ name: 'Human', steps: stepsWith({ template: 'sign-off@1' }) }, A(), opts),
-    'invalid', /steps\.1\.template: a step a person runs cannot be used in a pipeline yet/);
+  createStepTemplate({
+    id: 'sign-off', name: 'Sign-off', executor: 'human', instructions: 'Check the copy.',
+    output: { decision: { type: 'enum', values: ['ok', 'redo'] } }, proof: [{ id: 'review_verdict', field: 'decision', equals: 'ok' }],
+  }, A(), opts);
+  const human = createKanbanPipeline({ name: 'Human', steps: stepsWith({ template: 'sign-off@1' }) }, A(), opts).definition.steps[1]!;
+  assert.deepEqual(
+    { kind: human.kind, template: human.template, assignee: human.assignee, role: human.role, instructions: human.instructions, capabilities: human.capabilities },
+    { kind: 'human', template: 'sign-off@1', assignee: 'owner', role: undefined, instructions: 'Check the copy.', capabilities: ['none'] },
+  );
+  // A person's step proves no merge and runs on no post.
+  refused(() => createKanbanPipeline({ name: 'Posted', steps: stepsWith({ template: 'sign-off@1', role: 'review' }) }, A(), opts),
+    'invalid', /steps\.1\.role: a person's step has no role/);
   // Only a step of the part's chain comes from a template.
   refused(() => createKanbanPipeline({
     name: 'Forge', steps: [...stepsWith({ template: 'review@1' }), { id: 'pr', kind: 'open_pr', role: 'merge', scope: 'job', createdBy: 'pilot', template: 'merge@1' }],

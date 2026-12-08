@@ -22,7 +22,7 @@ import type { TaskRow } from './db.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 import { entryStepOf, hasPartStepOfKind, partStepById, reachedTerminal, stepOutcome } from './pipeline-evaluator.js';
-import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
+import { isHumanStepKind, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
 import { parseReviewVerdict } from './review-verdict.js';
 
 /** Result of the evaluation of a task's deps.
@@ -248,6 +248,10 @@ function stepReached(step: PipelineStep, dep: DepTask, chainTasks: DepTask[], de
   const latest = of[of.length - 1];
   if (!latest || latest.status !== 'DONE') return false;
   if (step.kind === 'review' && parseReviewVerdict(latest.done_comment).verdict !== 'pass') return false;
+  // A person's step reaches the terminal only on a pass: a failed verdict or
+  // a deadline that passed leads elsewhere, or ends the chain unreached.
+  if (isHumanStepKind(step.kind)
+    && stepOutcome(step.kind, { done_comment: latest.done_comment, merged_commit_sha: latest.merged_commit_sha ?? null }) !== 'pass') return false;
   return !tasks.slice(tasks.indexOf(latest) + 1).some((t) => t.status !== 'DONE' && t.type === 'code');
 }
 
@@ -275,7 +279,7 @@ function chainTransitionOf(
   const to = partStepById(chain.definition, task.chain_step_id);
   const from = partStepById(chain.definition, stepIdOfChainTask(dep, chain.rootId, chain.definition));
   if (!to || !from) return false;
-  let event: 'pass' | 'fail';
+  let event: StepEvent;
   if (sentBack) event = 'fail';
   else {
     const outcome = stepOutcome(from.kind, { done_comment: dep.done_comment, merged_commit_sha: dep.merged_commit_sha ?? null });

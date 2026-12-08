@@ -32,13 +32,23 @@
  * digest read it, and both must stay testable without the database.
  */
 import {
-  requiresApproval, visitBudgetOf, type ChainStepKind, type PipelineDefinition, type PipelineStep,
+  isHumanStepKind, requiresApproval, visitBudgetOf, type ChainStepKind, type PipelineDefinition, type PipelineStep, type StepEvent,
 } from './pipeline-definition.js';
 import { readReviewOutput, type ContractSource } from './pipeline-contracts.js';
+import { parseReviewVerdict } from './review-verdict.js';
 
-/** How a finished step left: its contract read as `pass`, as `fail`, or not
- *  readable at all. Only a review can fail or be unreadable today. */
-export type StepOutcome = 'pass' | 'fail' | 'unreadable';
+/** How a finished step left: its contract read as `pass`, as `fail`, not
+ *  readable at all, or, for a person's step, past its deadline (`timeout`).
+ *  Only a review or a person's step can fail; only a review is unreadable. */
+export type StepOutcome = 'pass' | 'fail' | 'unreadable' | 'timeout';
+
+/**
+ * The first line of the comment the daemon closes a person's step with when
+ * its deadline passed (`human-step.ts`). A person's step task is only ever
+ * closed by the daemon, so its comment says how it left: this line, or the
+ * verdict line its `review_verdict` proof read, or nothing (a pass).
+ */
+export const HUMAN_STEP_TIMEOUT_LINE = 'timeout: the step\'s deadline passed before anyone closed it';
 
 /** Where a person's approval of a finished step stands (`chain_approvals`):
  *  absent until the chain asks for one. */
@@ -147,7 +157,7 @@ export function nextStep(
   const step = partStepById(def, typeof finished.step === 'string' ? finished.step : finished.step?.id);
   if (!step) return { kind: 'ended', reason: 'not_in_definition' };
   if (finished.outcome === 'unreadable') return { kind: 'waiting', reason: 'unreadable_output', step };
-  let event: 'pass' | 'fail' = finished.outcome;
+  let event: StepEvent = finished.outcome;
   if (event === 'pass' && requiresApproval(step)) {
     if (finished.approval === 'changes_requested') {
       if (step.on.fail === undefined) return { kind: 'waiting', reason: 'changes_requested', step };
@@ -201,6 +211,11 @@ export function maxIterationsOf(def: PipelineDefinition, stepId: string): number
  * before it gets here).
  */
 export function stepOutcome(kind: string, task: ContractSource): StepOutcome {
+  if (isHumanStepKind(kind)) {
+    // Written by the daemon alone (`human-step.ts`), never by the person.
+    if (task.done_comment?.startsWith(HUMAN_STEP_TIMEOUT_LINE)) return 'timeout';
+    return parseReviewVerdict(task.done_comment).verdict === 'changes_requested' ? 'fail' : 'pass';
+  }
   if (kind !== 'review') return 'pass';
   const reading = readReviewOutput(task);
   if (!reading.ok) return 'unreadable';
