@@ -330,7 +330,7 @@ export const remoteWritesSchema = z.strictObject({
   steps: z.array(slug).max(MAX_STEPS).optional(),
 });
 
-export const pipelineDefinitionSchema = z.strictObject({
+const definitionShape = z.strictObject({
   id: slug,
   name: z.string().trim().min(1).max(120),
   version: z.number().int().min(1),
@@ -340,7 +340,24 @@ export const pipelineDefinitionSchema = z.strictObject({
   remoteWrites: remoteWritesSchema.optional(),
   /** Present when a step names a plugin kind or proof. */
   plugins: pluginRecordSchema.optional(),
-}).superRefine((def, ctx) => {
+});
+
+/**
+ * A definition as a person or an agent writes it: every rule, the graph
+ * rules included (`graphIssues`).
+ */
+export const pipelineDefinitionSchema = definitionShape.superRefine((def, ctx) => definitionIssues(def, ctx, true));
+
+/**
+ * A definition as it was stored: a chain root's frozen copy, or a saved
+ * pipeline. Every rule of its steps, but not the graph rules: those are
+ * authoring rules, checked when the definition is saved. A copy frozen, or a
+ * pipeline saved, before a graph rule existed keeps running as it was
+ * written; the engine bounds every loop of it on its own (`nextStep`).
+ */
+export const storedPipelineDefinitionSchema = definitionShape.superRefine((def, ctx) => definitionIssues(def, ctx, false));
+
+function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.RefinementCtx, graph: boolean): void {
   // Position of each step id (first occurrence), to check the transitions' order.
   const indexOf = new Map<string, number>();
   def.steps.forEach((step, i) => {
@@ -451,7 +468,8 @@ export const pipelineDefinitionSchema = z.strictObject({
     if (step.terminal && step.scope === 'part') terminals++;
   });
   if (terminals !== 1) ctx.addIssue({ code: 'custom', path: ['steps'], message: 'exactly one part step must be terminal' });
-  graphIssues(def.steps, indexOf, ctx);
+  entryIssues(def.steps, ctx);
+  if (graph) graphIssues(def.steps, indexOf, ctx);
   githubOrderIssues(def.steps, ctx);
   pluginOrderIssues(def.steps, ctx);
   if (def.builtin && def.steps.some((s) => isGithubStepKind(s.kind))) {
@@ -475,7 +493,7 @@ export const pipelineDefinitionSchema = z.strictObject({
       }
     }
   }
-});
+}
 
 type StepOutput = z.output<typeof pipelineStepSchema>;
 
@@ -524,10 +542,89 @@ type IssueSink = { addIssue: (issue: { code: 'custom'; path: (string | number)[]
 const WORKTREE_KINDS: ReadonlySet<string> = new Set(['review', 'merge']);
 
 /**
- * The part's graph, read from its transitions rather than from the order its
- * steps are written in:
- *  - the entry step, the first, is a part step the daemon chains: the root
- *    task the plan creates stands for it;
+ * The events a part step can actually leave on today, so the graph is judged
+ * on the paths a chain can take: `pass` always; `fail` only for a review (its
+ * verdict) or a step a person approves (their request for changes); never
+ * `timeout`, which no step delivers yet. A transition on any other event is
+ * accepted but leads nowhere: the graph rules do not count it.
+ */
+export function executableEvents(step: Pick<PipelineStep, 'kind' | 'proof'>): readonly ('pass' | 'fail')[] {
+  return step.kind === 'review' || requiresApproval(step) ? ['pass', 'fail'] : ['pass'];
+}
+
+/** The steps a part step's executable transitions lead to (`executableEvents`). */
+export function executableTargets(step: Pick<PipelineStep, 'kind' | 'proof' | 'on'>): string[] {
+  return executableEvents(step).map((event) => step.on[event]).filter((t): t is string => t !== undefined);
+}
+
+/**
+ * The part steps from which the chain can still reach its terminal step over
+ * executable transitions, the terminal step included. Empty without a
+ * terminal part step. `passOnly`: over `pass` transitions alone, the way the
+ * chain goes when nothing is sent back.
+ */
+export function stepsLeadingToTerminal(def: { steps: readonly PipelineStep[] }, passOnly = false): Set<string> {
+  const part = def.steps.filter((s) => s.scope === 'part');
+  const leads = new Set(part.filter((s) => s.terminal).map((s) => s.id));
+  const targets = (s: PipelineStep): string[] => (passOnly ? (s.on.pass === undefined ? [] : [s.on.pass]) : executableTargets(s));
+  for (let grew = leads.size > 0; grew;) {
+    grew = false;
+    for (const s of part) {
+      if (leads.has(s.id) || !targets(s).some((t) => t !== s.id && leads.has(t))) continue;
+      leads.add(s.id);
+      grew = true;
+    }
+  }
+  return leads;
+}
+
+/**
+ * A definition stored before the free graph (slice 10a) documented its chain
+ * without any transition to its doc step: the doc followed whatever task
+ * ended the chain. That rule is gone; a doc step now runs where a transition
+ * leads to it. Such a definition is read with the transition it implied: the
+ * terminal step's `pass` leads to its doc step. Only a part doc step no
+ * transition reaches is wired, and only when the terminal step has no `pass`
+ * of its own, so a definition written for the free graph is never changed
+ * (there, an unreached step is refused when it is saved). Works on the raw
+ * value, before it is parsed; anything it does not recognise is returned as
+ * it is, for the schema to judge.
+ */
+export function withLegacyDocTransition(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { steps?: unknown }).steps)) return raw;
+  type RawStep = { id?: unknown; kind?: unknown; scope?: unknown; createdBy?: unknown; terminal?: unknown; on?: Record<string, unknown> };
+  const steps = (raw as { steps: unknown[] }).steps;
+  if (!steps.every((s) => s && typeof s === 'object')) return raw;
+  const rawSteps = steps as RawStep[];
+  const isPart = (s: RawStep) => (s.scope === undefined || s.scope === 'part') && (s.createdBy === undefined || s.createdBy === 'daemon');
+  const targets = new Set<unknown>();
+  for (const s of rawSteps) {
+    if (s.on && typeof s.on === 'object') for (const t of Object.values(s.on)) targets.add(t);
+  }
+  const docs = rawSteps.filter((s) => s.kind === 'doc' && isPart(s) && typeof s.id === 'string' && !targets.has(s.id));
+  const terminals = rawSteps.filter((s) => s.terminal === true && (s.scope === undefined || s.scope === 'part'));
+  if (docs.length !== 1 || terminals.length !== 1) return raw;
+  const doc = docs[0]!;
+  const terminal = terminals[0]!;
+  if (terminal === doc || (terminal.on !== undefined && (typeof terminal.on !== 'object' || terminal.on.pass !== undefined))) return raw;
+  const index = rawSteps.indexOf(terminal);
+  const upgraded = rawSteps.map((s, i) => (i === index ? { ...s, on: { ...(s.on ?? {}), pass: doc.id } } : s));
+  return { ...(raw as object), steps: upgraded };
+}
+
+/** The entry step, the first, is a part step the daemon chains: the root
+ *  task the plan creates stands for it. A rule of the engine, kept for a
+ *  stored definition too. */
+function entryIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
+  const entry = steps[0];
+  if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') {
+    ctx.addIssue({ code: 'custom', path: ['steps', 0, 'scope'], message: 'the first step is the entry step: a part step the daemon chains, which the root task stands for' });
+  }
+}
+
+/**
+ * The part's graph, read from its executable transitions (`executableEvents`)
+ * rather than from the order its steps are written in:
  *  - every part step can be reached from the entry step;
  *  - from every part step the chain can still reach its terminal step, or the
  *    step runs once the terminal step released the dependents (a doc);
@@ -539,13 +636,10 @@ const WORKTREE_KINDS: ReadonlySet<string> = new Set(['review', 'merge']);
  */
 function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, number>, ctx: IssueSink): void {
   const entry = steps[0];
-  if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') {
-    ctx.addIssue({ code: 'custom', path: ['steps', 0, 'scope'], message: 'the first step is the entry step: a part step the daemon chains, which the root task stands for' });
-    return;
-  }
+  if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') return;
   const part = steps.map((s, i) => ({ s, i })).filter(({ s }) => s.scope === 'part');
-  const successors = (i: number): number[] => Object.values(steps[i]!.on)
-    .map((target) => (target === undefined ? undefined : indexOf.get(target)))
+  const successors = (i: number): number[] => executableTargets(steps[i]!)
+    .map((target) => indexOf.get(target))
     .filter((t): t is number => t !== undefined && t !== i && steps[t]!.scope === 'part');
   const walk = (from: number[], through: (i: number) => boolean = () => true): Set<number> => {
     const seen = new Set<number>(from);
@@ -561,15 +655,7 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
   const terminals = part.filter(({ s }) => s.terminal).map(({ i }) => i);
   // The steps from which a terminal step can be reached: walked backwards
   // from the terminal steps, over the transitions that lead to them.
-  const leadsToTerminal = new Set<number>(terminals);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const { i } of part) {
-      if (leadsToTerminal.has(i) || !successors(i).some((n) => leadsToTerminal.has(n))) continue;
-      leadsToTerminal.add(i);
-      grew = true;
-    }
-  }
+  const leadsToTerminal = stepsLeadingToTerminal({ steps });
   // A step that cannot reach the terminal step is only allowed as the
   // documentation written once the terminal step released the dependents:
   // a doc step reached from it, which may lead only to more such doc steps
@@ -580,7 +666,7 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
       ctx.addIssue({ code: 'custom', path: ['steps', i, 'id'], message: 'no transition leads to this step from the entry step' });
       continue;
     }
-    if (terminals.length > 0 && !leadsToTerminal.has(i) && !(s.kind === 'doc' && afterTerminal.has(i))) {
+    if (terminals.length > 0 && !leadsToTerminal.has(s.id) && !(s.kind === 'doc' && afterTerminal.has(i))) {
       ctx.addIssue({ code: 'custom', path: ['steps', i, 'on'], message: 'the terminal step cannot be reached from this step: the chain would never release its dependents' });
     }
   }

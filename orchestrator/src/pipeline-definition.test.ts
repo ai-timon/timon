@@ -5,7 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_STEPS, MAX_VISITS, pipelineDefinitionSchema, visitBudgetOf, type PipelineDefinition } from './pipeline-definition.js';
+import {
+  MAX_STEPS, MAX_VISITS, pipelineDefinitionSchema, stepsLeadingToTerminal, storedPipelineDefinitionSchema, visitBudgetOf,
+  withLegacyDocTransition, type PipelineDefinition,
+} from './pipeline-definition.js';
 import { BUILTIN_PIPELINES, definitionFor } from './pipeline-modes.js';
 
 /** A plain mutable copy of the `full` built-in to break in each case. */
@@ -184,6 +187,95 @@ test('after the terminal step, only doc steps may stop reaching it: a closed loo
   docs.steps[3]!.on = { pass: 'notes' };
   docs.steps.push({ id: 'notes', kind: 'doc', role: 'doc' });
   assert.ok(pipelineDefinitionSchema.safeParse(docs).success);
+});
+
+/** code → merge (terminal), the code step leaving on `on`. */
+function codeThenMerge(on: Record<string, string>): Record<string, unknown> {
+  return {
+    id: 'paths', name: 'Paths', version: 1, builtin: false,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true },
+    ],
+  };
+}
+
+test('the graph counts only the transitions a step can take: no timeout yet, a fail only on a review or an approval', () => {
+  // No step delivers a timeout today: a path made of one leads nowhere.
+  const timeoutOnly = refusal(codeThenMerge({ timeout: 'merge' }));
+  assert.match(timeoutOnly, /steps\.1\.id: no transition leads to this step from the entry step/);
+  assert.match(timeoutOnly, /steps\.0\.on: the terminal step cannot be reached from this step/);
+  // A code step never fails on its own: its `fail` is no way on either.
+  assert.match(refusal(codeThenMerge({ fail: 'merge' })), /steps\.0\.on: the terminal step cannot be reached/);
+  assert.ok(pipelineDefinitionSchema.safeParse(codeThenMerge({ pass: 'merge', timeout: 'merge' })).success);
+
+  // A person who asks for changes takes the step's `fail`: a path like any other.
+  const approved = userCopy();
+  approved.steps[0]!.proof = [{ id: 'approved_by_human' }];
+  approved.steps[0]!.on = { pass: 'review', fail: 'polish' };
+  approved.steps.push({ id: 'polish', kind: 'code', role: 'code', on: { pass: 'review' } });
+  const parsed = pipelineDefinitionSchema.safeParse(approved);
+  assert.ok(parsed.success, parsed.error?.message);
+  // Without the approval, nothing reaches the polish step.
+  delete approved.steps[0]!.proof;
+  assert.match(refusal(approved), /steps\.4\.id: no transition leads to this step/);
+});
+
+test('stepsLeadingToTerminal: the steps from which the terminal step is still reachable', () => {
+  const def = pipelineDefinitionSchema.parse(userCopy());
+  assert.deepEqual([...stepsLeadingToTerminal(def)].sort(), ['code', 'merge', 'review']);
+  // A doc step on the way to the terminal step leads to it.
+  const docFirst = pipelineDefinitionSchema.parse({
+    id: 'doc-first', name: 'Doc first', version: 1, builtin: false,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'notes' } },
+      { id: 'notes', kind: 'doc', role: 'doc', on: { pass: 'merge' } },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true },
+    ],
+  });
+  assert.deepEqual([...stepsLeadingToTerminal(docFirst)].sort(), ['code', 'merge', 'notes']);
+});
+
+test('a stored definition is read without the graph rules, never without the step rules', () => {
+  // Saved before the graph rules: it keeps running as it was written.
+  const old = codeThenMerge({ pass: 'merge' });
+  (old.steps as Record<string, unknown>[]).push({ id: 'spare', kind: 'review', role: 'review' });
+  assert.match(refusal(old), /steps\.2\.id: no transition leads to this step/);
+  assert.ok(storedPipelineDefinitionSchema.safeParse(old).success);
+  // A step rule still refuses it.
+  const looped = codeThenMerge({ pass: 'code' });
+  assert.equal(storedPipelineDefinitionSchema.safeParse(looped).success, false);
+  const jobFirst = structuredClone(definitionFor('code-group')) as unknown as { steps: unknown[] };
+  jobFirst.steps.reverse();
+  assert.equal(storedPipelineDefinitionSchema.safeParse(jobFirst).success, false, 'the entry step stays a rule of the engine');
+});
+
+test('a definition stored with an implicit doc step is read with the transition it implied', () => {
+  // Before the free graph, the doc followed the end of the chain on its own.
+  const legacy = userCopy();
+  delete (legacy.steps[2]!.on as { pass?: string }).pass;
+  assert.match(refusal(legacy), /steps\.3\.id: no transition leads to this step/);
+  const upgraded = withLegacyDocTransition(legacy) as typeof legacy;
+  assert.deepEqual(upgraded.steps[2]!.on, { pass: 'doc' });
+  assert.deepEqual(legacy.steps[2]!.on, {}, 'the value read is not changed in place');
+  assert.ok(pipelineDefinitionSchema.safeParse(upgraded).success);
+
+  // A terminal code step with its doc, as code-self with a doc was written.
+  const codeOnly = {
+    id: 'code-doc', name: 'Code and doc', version: 1, builtin: false,
+    steps: [{ id: 'code', kind: 'code', role: 'code', terminal: true }, { id: 'doc', kind: 'doc', role: 'doc' }],
+  };
+  const wired = withLegacyDocTransition(codeOnly) as typeof codeOnly;
+  assert.deepEqual((wired.steps[0] as { on?: unknown }).on, { pass: 'doc' });
+
+  // A definition of the free graph is never changed.
+  const current = userCopy();
+  assert.equal(withLegacyDocTransition(current), current);
+  // Nor one whose terminal step already leads somewhere, nor anything else.
+  const busy = userCopy();
+  busy.steps[2]!.on = { pass: 'review' };
+  assert.equal(withLegacyDocTransition(busy), busy);
+  for (const raw of [null, 'text', { steps: 'none' }, { steps: [null] }]) assert.equal(withLegacyDocTransition(raw), raw);
 });
 
 test('a review or merge needs a code step before it on every path from the entry step', () => {

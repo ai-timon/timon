@@ -12,7 +12,9 @@
  * and the root's stored copy, so the dispatch gates can resolve a definition
  * from plain rows in their tests. The storage itself lives in `db.ts`.
  */
-import { pipelineDefinitionSchema, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import {
+  storedPipelineDefinitionSchema, withLegacyDocTransition, type PipelineDefinition, type PipelineStep,
+} from './pipeline-definition.js';
 import { entryStepOf, hasPartStepOfKind, partStepById, partStepOf } from './pipeline-evaluator.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 
@@ -88,13 +90,19 @@ export function freezePipelineCopy(definition: PipelineDefinition): FrozenPipeli
   return { pipeline_id: definition.id, version: definition.version, definition: JSON.stringify(definition) };
 }
 
-/** Reads a stored copy back; null when it no longer passes the schema (a row
- *  written by hand, a schema made stricter since), so the caller falls back
- *  instead of running a chain on a definition it cannot trust. */
+/**
+ * Reads a stored copy back (a chain root's frozen copy, or a saved pipeline);
+ * null when it no longer passes the schema (a row written by hand, a step
+ * rule made stricter since), so the caller falls back instead of running a
+ * chain on a definition it cannot trust. The graph rules are not among them:
+ * they judge a definition when it is written, and a copy stored before they
+ * existed keeps the behaviour it was stored with, its implicit doc step
+ * included (`withLegacyDocTransition`).
+ */
 export function readPipelineCopy(copy: FrozenPipelineCopy): PipelineDefinition | null {
   let raw: unknown;
   try { raw = JSON.parse(copy.definition); } catch { return null; }
-  const parsed = pipelineDefinitionSchema.safeParse(raw);
+  const parsed = storedPipelineDefinitionSchema.safeParse(withLegacyDocTransition(raw));
   return parsed.success ? parsed.data : null;
 }
 
