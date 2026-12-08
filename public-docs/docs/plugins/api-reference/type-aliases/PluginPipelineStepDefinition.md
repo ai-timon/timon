@@ -117,6 +117,14 @@ The project role whose agent runs the step; absent on a step the daemon runs.
 
 ***
 
+### template?
+
+> `optional` **template?**: `string`
+
+The step template a part step comes from (`<id>@<version>`, or a template id on write): its kind, runner, contract and proofs fill the step when it is saved.
+
+***
+
 ### terminal?
 
 > `optional` **terminal?**: `boolean`

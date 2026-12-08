@@ -2729,6 +2729,8 @@ declare module '@timon/ui' {
     id: string;
     /** A part's chain (`code`, `review`, `merge`, `doc`), or how the job reaches the forge, once per job and in this order (`open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge`), or a plugin's job step (`<plugin-id>:<kind>`, run by the daemon). */
     kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
+    /** The step template the step was made from (`<id>@<version>`); the built-in steps come from the built-in templates `code`, `review`, `merge` and `doc`. */
+    template?: string;
     /** Project role whose agent runs the step; absent on a `wait_*` step, which the daemon runs. */
     role?: string;
     /** A named agent that runs a part step instead of the agent of its role (the post); the pipeline then only runs in that agent's project. */
