@@ -136,6 +136,14 @@ function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
     for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
       if (t[key] !== undefined) add([key], 'a person\'s step takes no model');
     }
+    // Its form has one verdict field: a second verdict proof is refused here
+    // as in a pipeline (`humanStepIssues`), which the probe below, read as
+    // stored, does not check.
+    t.proof.forEach((proof, p) => {
+      if (proof.id === 'review_verdict' && t.proof.findIndex((q) => q.id === 'review_verdict') !== p) {
+        add(['proof', p, 'id'], 'a person\'s step template proves one review_verdict at most: its form has one verdict field');
+      }
+    });
     if (t.capabilities?.includes('writes_worktree')) {
       add(['capabilities'], 'a person\'s step never writes the worktree: only the code step an agent runs does');
     } else if (t.capabilities && !sameCapabilities(t.capabilities, ['none'])) {

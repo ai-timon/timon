@@ -547,7 +547,7 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
     });
     if (isPluginStepKind(step.kind)) pluginStepIssues(step, i, ctx);
     else if (step.config !== undefined) ctx.addIssue({ code: 'custom', path: at('config'), message: 'only a plugin step has config' });
-    if (isHumanStepKind(step.kind)) humanStepIssues(step, i, def.builtin, ctx);
+    if (isHumanStepKind(step.kind)) humanStepIssues(step, i, def.builtin, graph, ctx);
     else {
       if (step.assignee !== undefined) ctx.addIssue({ code: 'custom', path: at('assignee'), message: 'only a person\'s step has an assignee: an agent\'s step has a runner' });
       if (step.deadlineHours !== undefined) ctx.addIssue({ code: 'custom', path: at('deadlineHours'), message: 'only a person\'s step has a deadline' });
@@ -652,8 +652,13 @@ function pluginStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
  * one) nor a merge (a person merges nothing through it). A deadline and the
  * `timeout` transition go together: one without the other would either
  * expire into nothing or name an event that never comes.
+ *
+ * Written (`authoring`), it proves one `review_verdict` at most: its form has
+ * one verdict field, and a second proof the form never shows would decide the
+ * step on a field the person did not know was a verdict. A stored or frozen
+ * definition reads as it was written: its first proof decides, as always.
  */
-function humanStepIssues(step: StepOutput, i: number, builtin: boolean, ctx: IssueSink): void {
+function humanStepIssues(step: StepOutput, i: number, builtin: boolean, authoring: boolean, ctx: IssueSink): void {
   const at = (...rest: (string | number)[]) => ['steps', i, ...rest];
   if (builtin) ctx.addIssue({ code: 'custom', path: at('kind'), message: 'a built-in pipeline has no person\'s step' });
   if (step.scope !== 'part' || step.createdBy !== 'daemon') {
@@ -671,6 +676,15 @@ function humanStepIssues(step: StepOutput, i: number, builtin: boolean, ctx: Iss
       ctx.addIssue({ code: 'custom', path: at('proof', p, 'id'), message: 'a person\'s step proves only a review_verdict on what they hand over' });
     }
   });
+  if (authoring) {
+    step.proof.forEach((proof, p) => {
+      if (proof.id !== 'review_verdict' || step.proof.findIndex((q) => q.id === 'review_verdict') === p) return;
+      ctx.addIssue({
+        code: 'custom', path: at('proof', p, 'id'),
+        message: `the person's step ${step.id} already proves a review_verdict: its form has one verdict field`,
+      });
+    });
+  }
   if (step.deadlineHours !== undefined && step.on.timeout === undefined) {
     ctx.addIssue({ code: 'custom', path: at('on', 'timeout'), message: 'a deadline needs a timeout transition: the step it leads to once the deadline passes' });
   }
