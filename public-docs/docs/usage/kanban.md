@@ -827,10 +827,10 @@ legal check, a test on a real device. Write it as a step template whose
 - **instructions** for that person, and an **output contract**: the form they
   fill in, one field each (a choice for an `enum`, a text, a list of files or
   links…). A contract with no field makes closing the step the whole answer;
-- optionally a **`review_verdict` proof** on an `enum` field of that form: the
-  step takes `pass` when the person picks the value it names, `fail`
-  otherwise. It proves nothing else: no merge, and never an approval, since
-  the step already is one;
+- optionally one **`review_verdict` proof** on an `enum` field of that form:
+  the step takes `pass` when the person picks the value it names, `fail`
+  otherwise. One at most, since the form has a single verdict field. It proves
+  nothing else: no merge, and never an approval, since the step already is one;
 - optionally a **deadline**, `deadlineHours`, which goes with a `timeout`
   transition: once that many hours have passed with the step still open, the
   chain takes it. Without a deadline, nothing expires.
@@ -842,11 +842,14 @@ the entry step, and a built-in pipeline has none. A code step that leads to it
 always does, even when it changed nothing, works outside Git or its branch was
 merged by hand: the sign-off is what the pipeline asks for. The same holds when
 a review or a merge stands between them: with nothing to review or merge, Timon
-skips those steps and opens the person's step they lead to. While the way to
-the terminal step goes through a person's step, every task that depends on the
-chain waits for that step's pass, whatever its type and whatever the branch
-holds; only the chain's own steps go on. A wait for a person never runs out:
-it lasts until they answer, or until the step's deadline.
+skips those steps and opens the person's step they lead to. In a pipeline that
+has a person's step, every task that depends on any task of the chain from
+outside it waits until the chain reaches its terminal step, whatever its type
+(a review, a doc or a merge created next to the chain included) and whatever
+the branch holds; only the chain's own steps go on. A chain that stops before
+its terminal step keeps them waiting, as a built-in chain stopped before its
+merge does, until someone takes it up. A wait for a person never runs out: it
+lasts until they answer, or until the step's deadline.
 
 When the chain reaches it, Timon creates its task and the assignee gets a
 notification. No agent ever picks that task up, and nothing closes it but its
