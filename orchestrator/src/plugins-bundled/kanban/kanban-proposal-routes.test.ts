@@ -457,3 +457,38 @@ test('a pinned template deleted and created again under its id since: accepting 
   assert.equal(goneRefused.status, 409, goneRefused.text);
   assert.equal(goneRefused.json.problems?.[0]?.code, 'stale_version');
 });
+
+/** Lets the clock move on, so a record created again never shares its creation date. */
+const tick = () => new Promise((resolve) => { setTimeout(resolve, 5); });
+
+test('a save naming the record it was made from (expectedCreatedAt) is refused once that record was replaced; without it, unchanged', async () => {
+  const pid = 'zz-expected-flow';
+  const created = await call('POST', '/api/kanban/pipelines', 'editor', { id: pid, name: 'Original', steps: steps() });
+  assert.equal(created.status, 201, created.text);
+  const createdAt = dbApi.getKanbanPipeline(pid)!.created_at;
+  // The record it was made from: the save goes through.
+  const same = await call('PATCH', `/api/kanban/pipelines/${pid}`, 'editor', { name: 'Renamed', version: 1, expectedCreatedAt: createdAt });
+  assert.equal(same.status, 200, same.text);
+  assert.equal((await call('DELETE', `/api/kanban/pipelines/${pid}`, 'editor')).status, 200);
+  await tick();
+  assert.equal((await call('POST', '/api/kanban/pipelines', 'editor', { id: pid, name: 'Replacement', steps: steps() })).status, 201);
+  const replaced = await call('PATCH', `/api/kanban/pipelines/${pid}`, 'editor', { name: 'From the old one', version: 1, expectedCreatedAt: createdAt });
+  assert.equal(replaced.status, 409, replaced.text);
+  assert.equal(dbApi.getKanbanPipeline(pid)?.name, 'Replacement');
+  // Without the field, a save behaves as before.
+  assert.equal((await call('PATCH', `/api/kanban/pipelines/${pid}`, 'editor', { name: 'Plain save', version: 1 })).status, 200);
+
+  const tid = 'zz-expected-step';
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Original', executor: 'agent', kind: 'code' })).status, 201);
+  const tplCreatedAt = dbApi.getKanbanStepTemplate(tid)!.created_at;
+  assert.equal((await call('PATCH', `/api/kanban/steps/${tid}`, 'editor', { version: 1, instructions: 'v2', expectedCreatedAt: tplCreatedAt })).status, 200);
+  // A later version keeps the first one's creation date.
+  assert.equal((await call('PATCH', `/api/kanban/steps/${tid}`, 'editor', { version: 2, instructions: 'v3', expectedCreatedAt: tplCreatedAt })).status, 200);
+  assert.equal((await call('DELETE', `/api/kanban/steps/${tid}`, 'editor')).status, 200);
+  await tick();
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Replacement', executor: 'agent', kind: 'code' })).status, 201);
+  const stepReplaced = await call('PATCH', `/api/kanban/steps/${tid}`, 'editor', { version: 1, instructions: 'From the old one', expectedCreatedAt: tplCreatedAt });
+  assert.equal(stepReplaced.status, 409, stepReplaced.text);
+  assert.equal(dbApi.getKanbanStepTemplate(tid)?.version, 1);
+  assert.equal((await call('PATCH', `/api/kanban/steps/${tid}`, 'editor', { version: 1, instructions: 'Plain save' })).status, 200);
+});

@@ -230,6 +230,8 @@ const SCHEMA_KEYS: ReadonlySet<string> = new Set([
   'settings', 'plugin',
   // What a pipeline answers with beside its definition (the route's view).
   'owner_user_id', 'created_at', 'updated_at',
+  // The stored record a change was made from (`kanbanPipelineUpdateSchema`).
+  'expectedCreatedAt',
 ]);
 const HIDDEN_KEY = '(field)';
 
@@ -553,11 +555,15 @@ export const kanbanPipelineCreateSchema = z.strictObject({
 
 /** What a caller sends to change a pipeline. `version`, when sent, is the
  *  version the change was made from: a newer stored one is a conflict
- *  instead of a silent overwrite. */
+ *  instead of a silent overwrite. `expectedCreatedAt`, when sent, is the
+ *  creation date of the stored record it was made from: a pipeline deleted
+ *  and created again under its id starts at version 1 again, and only that
+ *  date tells it from the one the change was made on. */
 export const kanbanPipelineUpdateSchema = z.strictObject({
   name: nameSchema.optional(),
   steps: z.array(z.unknown()).optional(),
   version: z.number().int().min(1).optional(),
+  expectedCreatedAt: z.number().int().min(0).optional(),
 });
 
 export const kanbanPipelineDuplicateSchema = z.strictObject({
@@ -685,6 +691,9 @@ export function updateKanbanPipeline(
   }
   if (body.version !== undefined && body.version !== row.version) {
     throw new KanbanPipelineError('conflict', `pipeline "${id}" is at version ${row.version}, not ${body.version}: reload it`);
+  }
+  if (body.expectedCreatedAt !== undefined && body.expectedCreatedAt !== row.created_at) {
+    throw new KanbanPipelineError('conflict', `pipeline "${id}" was deleted and created again since: reload it`);
   }
   let def = validateUserPipeline({
     id,

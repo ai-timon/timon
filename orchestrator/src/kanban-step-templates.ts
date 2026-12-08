@@ -63,7 +63,7 @@ const TEMPLATE_KEYS: ReadonlySet<string> = new Set([
   'id', 'name', 'version', 'builtin', 'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'role', 'agent', 'user',
   'instructions', 'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
   'type', 'values', 'required', 'field', 'equals', 'settings',
-  'owner_user_id', 'created_at', 'updated_at', 'reset',
+  'owner_user_id', 'created_at', 'updated_at', 'reset', 'expectedCreatedAt',
 ]);
 
 function safeKey(key: PropertyKey): string | number {
@@ -258,10 +258,13 @@ export const RESETTABLE_TEMPLATE_FIELDS = [
 
 /** A change replaces the template's fields with the ones sent (the others
  *  are kept, so a field left out is never a reset); `reset` names the fields
- *  that go back to their default; `version` is the version it was made from. */
+ *  that go back to their default; `version` is the version it was made from,
+ *  and `expectedCreatedAt` the creation date of the stored template it was
+ *  made from (one deleted and created again starts at version 1 again). */
 export const stepTemplateUpdateSchema = z.strictObject({
   name: nameSchema.optional(),
   version: z.number().int().min(1).optional(),
+  expectedCreatedAt: z.number().int().min(0).optional(),
   reset: z.array(z.enum(RESETTABLE_TEMPLATE_FIELDS)).max(RESETTABLE_TEMPLATE_FIELDS.length).optional(),
   ...fields,
 }).superRefine((body, ctx) => {
@@ -349,6 +352,9 @@ export function updateStepTemplate(id: string, input: unknown, viewer: DbViewer 
   const row = writableRow(id, viewer);
   if (body.version !== undefined && body.version !== row.version) {
     throw new KanbanPipelineError('conflict', `step template "${id}" is at version ${row.version}, not ${body.version}: reload it`);
+  }
+  if (body.expectedCreatedAt !== undefined && body.expectedCreatedAt !== row.created_at) {
+    throw new KanbanPipelineError('conflict', `step template "${id}" was deleted and created again since: reload it`);
   }
   const current = fromRow(row);
   let base: Record<string, unknown> = {};
