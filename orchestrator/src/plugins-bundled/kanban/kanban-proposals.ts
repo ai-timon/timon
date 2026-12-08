@@ -16,16 +16,19 @@
  * daemon writes inside the transaction that claims the card, as a save from
  * the editor would, with the person's own `kanban-pipelines:manage`, their
  * LLM override grid, and their name on the remote-writes record. A change
- * proposed against a version that moved meanwhile is refused (409); so is a
- * proposal past its delay. Nothing is stored as a pipeline before that click.
+ * proposed against a version that moved meanwhile, or against a record
+ * deleted and created again under its id, is refused (409); so is a proposal
+ * past its delay. Nothing is stored as a pipeline before that click.
  *
  * The agent reads the outcome (pending, accepted, dismissed, expired) with
  * `GET /api/kanban/proposals/:id`, besides the message its decision sends.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { dbApi, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow, type UserRow } from '../../db.js';
+import {
+  dbApi, type KanbanPipelineRow, type KanbanStepTemplateRow, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow, type UserRow,
+} from '../../db.js';
 import { apiError } from '../../api-error.js';
 import {
   createKanbanPipeline, getKanbanPipeline, KanbanPipelineError, remoteWritingSteps, updateKanbanPipeline, type KanbanPipelineIssue,
@@ -65,6 +68,16 @@ const StoredProposal = z.object({
   id: z.string().nullable(),
   /** The version a change was made from; null for a new one. */
   baseVersion: z.number().int().nullable(),
+  /**
+   * Which stored record that version was: a pipeline or template deleted and
+   * created again under the same id starts at version 1 too, and a change
+   * shown against the first must never apply to the second. `baseCreatedAt`
+   * is what the editor compares (it reads no definition hash);
+   * `baseFingerprint` (the creation date, the owner and the stored
+   * definition) is what accepting checks.
+   */
+  baseCreatedAt: z.number().nullable(),
+  baseFingerprint: z.string().nullable(),
   /** What accepting sends to the store, as a save from the editor would. */
   body: z.record(z.string(), z.unknown()),
   /** The definition or template as it would be stored, every default applied. */
@@ -152,20 +165,50 @@ function refusal(status: number, code: string, message: string, issues?: KanbanP
   return { status, body: issues ? { ...apiError(code, message, { detail: message }), issues } : apiError(code, message) };
 }
 
+/** Every string the caller sent, at any depth: what a refusal must not repeat. */
+function sentStrings(value: unknown, into = new Set<string>()): Set<string> {
+  if (typeof value === 'string') into.add(value);
+  else if (Array.isArray(value)) for (const v of value) sentStrings(v, into);
+  else if (value && typeof value === 'object') for (const v of Object.values(value)) sentStrings(v, into);
+  return into;
+}
+
+/**
+ * The store's issues as the proposing agent reads them: the paths (whose keys
+ * the store already reduced to its schema's), and messages with every quoted
+ * value the agent sent masked. The editor's messages quote a step id the
+ * schema accepted, which is still the agent's: a proposal repeats none. The
+ * alternatives of an enum (`"a"|"b"`) are the schema's, and stay.
+ */
+function valueFreeIssues(issues: readonly KanbanPipelineIssue[], sent: Set<string>): KanbanPipelineIssue[] {
+  return issues.map((issue) => ({
+    path: issue.path,
+    message: issue.message.replace(/(?<!\|)"([^"]*)"(?!\|)/g, (quoted, inner: string) => (sent.has(inner) ? '"(value)"' : quoted)),
+  }));
+}
+
 /** A store error as the proposing agent reads it: issues by path, never a value it sent. */
-function storeRefusal(err: unknown, target: Target, steps: unknown): ProposeReply {
+function storeRefusal(err: unknown, target: Target, op: 'create' | 'update', sent: Record<string, unknown>): ProposeReply {
   const what = target === 'pipeline' ? 'pipeline' : 'step template';
   if (err instanceof KanbanPipelineError) {
     switch (err.code) {
       case 'invalid': {
-        const issues = target === 'pipeline' ? locatedIssues(err.issues, steps) : err.issues;
-        const detail = issues.length ? describeIssues(issues) : err.message;
+        // Never `err.message` nor the step labels of the routes: both repeat what was sent.
+        const issues = valueFreeIssues(err.issues, sentStrings(sent));
+        const detail = issues.length ? describeIssues(issues) : `the ${what} is refused`;
         return refusal(400, 'kanban_proposal_invalid', `invalid ${what}: ${detail}`, issues);
       }
       case 'not_found': return refusal(404, 'kanban_proposal_target_not_found', `no such ${what} for this account`);
-      case 'forbidden': return refusal(403, 'kanban_proposal_target_read_only', err.message);
-      case 'conflict': return refusal(409, 'kanban_proposal_conflict', err.message);
-      case 'denied': return refusal(403, 'kanban_proposal_denied', err.message);
+      case 'forbidden':
+        return refusal(403, 'kanban_proposal_target_read_only',
+          `this ${what} cannot be changed: a built-in one is duplicated first, and another account's stays theirs`);
+      case 'conflict':
+        return op === 'update'
+          ? refusal(409, 'kanban_proposal_conflict', `the ${what} is no longer at the version sent: read it again and propose from its current version`)
+          : refusal(409, 'kanban_proposal_id_taken', `the ${what} id is already taken, or none is left for that name: propose another id`);
+      // A dry run passes no model grid (the person's is checked on accepting),
+      // so this is the store's own refusal: its message names the step.
+      case 'denied': return refusal(403, 'kanban_proposal_denied', `the ${what} is refused for this account`);
     }
   }
   // Never the error's text: a parser may quote the body.
@@ -185,6 +228,15 @@ function proposer(req: Request): { mission: MissionRow; owner: UserRow } | Propo
   const owner = req.auth?.user ?? null;
   if (!mission || !owner) return refusal(403, 'kanban_proposal_mission_unknown', 'This mission has no account to propose to.');
   return { mission, owner };
+}
+
+/**
+ * The stored record a change is made from, as accepting checks it: the same
+ * id and version are not enough, since a record deleted and created again
+ * starts at version 1 again. Its creation date, owner and definition are.
+ */
+function fingerprint(row: Pick<KanbanPipelineRow | KanbanStepTemplateRow, 'created_at' | 'owner_user_id' | 'definition'>): string {
+  return createHash('sha256').update(JSON.stringify([row.created_at, row.owner_user_id, row.definition])).digest('hex');
 }
 
 function pick(body: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
@@ -237,7 +289,8 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
       return record({
         req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
         proposal: {
-          target: 'pipeline', op: 'create', id: null, baseVersion: null, body, proposed: proposed.definition, before: null,
+          target: 'pipeline', op: 'create', id: null, baseVersion: null, baseCreatedAt: null, baseFingerprint: null, body,
+          proposed: proposed.definition, before: null,
           remoteSteps: remoteWritingSteps(proposed.definition).map((s) => s.id), rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
         },
       });
@@ -245,16 +298,19 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
     const before = getKanbanPipeline(b.pipeline_id, viewer);
     const body = pick(sent, ['name', 'steps', 'version']);
     const proposed = updateKanbanPipeline(b.pipeline_id, body, viewer, { dryRun: true });
+    // The dry run found the row, readable and at the version sent.
+    const base = dbApi.getKanbanPipeline(b.pipeline_id)!;
     return record({
       req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
       proposal: {
-        target: 'pipeline', op: 'update', id: proposed.definition.id, baseVersion: b.version!, body, proposed: proposed.definition,
+        target: 'pipeline', op: 'update', id: proposed.definition.id, baseVersion: b.version!,
+        baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.definition,
         before: before?.definition ?? null, remoteSteps: remoteWritingSteps(proposed.definition).map((s) => s.id),
         rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
       },
     });
   } catch (err) {
-    return storeRefusal(err, 'pipeline', b.steps);
+    return storeRefusal(err, 'pipeline', b.pipeline_id === undefined ? 'create' : 'update', sent);
   }
 }
 
@@ -279,7 +335,8 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
       return record({
         req, ...who, kind: KANBAN_STEP_PROPOSAL_KIND,
         proposal: {
-          target: 'step', op: 'create', id: null, baseVersion: null, body, proposed: proposed.template, before: null,
+          target: 'step', op: 'create', id: null, baseVersion: null, baseCreatedAt: null, baseFingerprint: null, body,
+          proposed: proposed.template, before: null,
           remoteSteps: [], rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
         },
       });
@@ -287,15 +344,18 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
     const before = getStepTemplate(b.template_id, viewer);
     const body = pick(sent, ['name', 'reset', 'version', ...TEMPLATE_FIELDS]);
     const proposed = updateStepTemplate(b.template_id, body, viewer, { dryRun: true });
+    // The dry run found its latest version, readable and the one sent.
+    const base = dbApi.getKanbanStepTemplate(b.template_id)!;
     return record({
       req, ...who, kind: KANBAN_STEP_PROPOSAL_KIND,
       proposal: {
-        target: 'step', op: 'update', id: proposed.template.id, baseVersion: b.version!, body, proposed: proposed.template,
+        target: 'step', op: 'update', id: proposed.template.id, baseVersion: b.version!,
+        baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.template,
         before: before?.template ?? null, remoteSteps: [], rationale: b.rationale, expiresAt: Date.now() + KANBAN_PROPOSAL_TTL_MS,
       },
     });
   } catch (err) {
-    return storeRefusal(err, 'step', undefined);
+    return storeRefusal(err, 'step', b.template_id === undefined ? 'create' : 'update', sent);
   }
 }
 
@@ -350,6 +410,21 @@ function whoAccepts(req: Request): Problem[] {
 }
 
 /**
+ * A change whose stored record is no longer the one it was shown against,
+ * although its id and version match: deleted and created again since. Read
+ * inside the claim's transaction, which the write that follows shares. A
+ * version that moved, or a record gone, is the store's to say.
+ */
+function replacedBase(proposal: KanbanProposal): { problems: Problem[] } | null {
+  if (proposal.op !== 'update' || proposal.id === null) return null;
+  const row = proposal.target === 'pipeline' ? dbApi.getKanbanPipeline(proposal.id) : dbApi.getKanbanStepTemplate(proposal.id);
+  if (!row || row.version !== proposal.baseVersion || fingerprint(row) === proposal.baseFingerprint) return null;
+  const what = proposal.target === 'pipeline' ? 'pipeline' : 'step template';
+  return problem('stale_version',
+    `the ${what} this change was proposed for was deleted and created again since: ask the agent to propose it again from the current one`);
+}
+
+/**
  * Inside the claim: the person `whoAccepts` lets through (checked again here,
  * the claim's own guard) writes through the store as a save from the editor
  * would, under their own override grid. A refusal leaves the card pending.
@@ -361,6 +436,8 @@ function accept(row: LayoutProposalRow, payload: unknown, req: Request) {
   if ('problems' in valid) return valid;
   const { proposal } = valid;
   const viewer = viewerFromRequest(req);
+  const replaced = replacedBase(proposal);
+  if (replaced) return replaced;
   try {
     if (proposal.target === 'pipeline') {
       const opts = pipelineWriteOptions(req);

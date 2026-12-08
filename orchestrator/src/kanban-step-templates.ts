@@ -50,7 +50,7 @@ export type KanbanStepTemplateWriteOptions = {
   now?: () => number;
   /** As for a pipeline: whether the writer may select the models it names. */
   authorize?: (template: StepTemplate) => string | null;
-  /** Checks everything a write checks and answers the template it would
+  /** Checks everything a write checks (an id already taken included) and answers the template it would
    *  store, storing nothing: an agent's proposal (`kanban-proposals.ts`). */
   dryRun?: boolean;
 };
@@ -327,7 +327,11 @@ export function createStepTemplate(input: unknown, viewer: DbViewer | null | und
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
   const t = authorized(validateStepTemplate({ ...sentFields(body), id, name: body.name, version: 1, builtin: false }, opts), opts);
-  if (opts.dryRun) return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: null, updated_at: null };
+  if (opts.dryRun) {
+    // The insert is what finds a taken id: a dry run, which skips it, asks.
+    if (dbApi.getKanbanStepTemplate(t.id)) throw new KanbanPipelineError('conflict', `the step template id "${t.id}" is already taken`);
+    return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: null, updated_at: null };
+  }
   const now = (opts.now ?? Date.now)();
   store(t, viewer?.id ?? null, now, now);
   return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: now, updated_at: now };

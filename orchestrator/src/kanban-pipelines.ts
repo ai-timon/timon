@@ -153,7 +153,7 @@ export type KanbanPipelineWriteOptions = {
   decidesRemoteWrites?: boolean;
   /**
    * Checks everything a write checks (the body, the rights on the stored
-   * pipeline, the version, the definition) and answers the definition it
+   * pipeline, the version, the definition, an id already taken) and answers the definition it
    * would store, storing nothing: an agent's proposal (`kanban-proposals.ts`).
    * Nobody decided on remote writes yet, so the answer records none.
    */
@@ -649,7 +649,11 @@ export function createKanbanPipeline(
     opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   const now = (opts.now ?? Date.now)();
-  if (opts.dryRun) return unstored(def, viewer?.id ?? null);
+  if (opts.dryRun) {
+    // The insert is what finds a taken id: a dry run, which skips it, asks.
+    if (dbApi.getKanbanPipeline(def.id)) throw new KanbanPipelineError('conflict', `the pipeline id "${def.id}" is already taken`);
+    return unstored(def, viewer?.id ?? null);
+  }
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
 }
 

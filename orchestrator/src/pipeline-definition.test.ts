@@ -751,7 +751,7 @@ test('a person\'s step proves one verdict at most: its form has one verdict fiel
     ],
   });
   const message = refusal(twice);
-  assert.match(message, /steps\.1\.proof\.1\.id: the person's step sign-off already proves a review_verdict: its form has one verdict field/);
+  assert.match(message, /steps\.1\.proof\.1\.id: the person's step "sign-off" already proves a review_verdict: its form has one verdict field/);
   assert.doesNotMatch(message, /severity|7f3a/, 'no value of the proof is echoed');
   // A stored or frozen copy keeps running as it was written: its first proof decides.
   const stored = storedPipelineDefinitionSchema.safeParse(twice);

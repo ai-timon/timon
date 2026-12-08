@@ -343,3 +343,66 @@ test('step templates: proposed new or changed, created by the person who accepts
   assert.equal(invalid.status, 400, invalid.text);
   assert.ok(invalid.json.issues?.some((i) => i.path[0] === 'executor'));
 });
+
+test('a refusal never repeats a schema-valid id it was sent: graph issues, a taken id, a moved version', async () => {
+  // Valid ids, refused by the graph rules: a transition into a job step (whose
+  // editor message quotes the target), on a step the routes label by its id.
+  const entry = 'zz-marker-entry';
+  const job = 'zz-marker-job';
+  const graph = [
+    { id: entry, kind: 'code', role: 'code', on: { pass: job } },
+    ...steps().slice(1),
+    { id: job, kind: 'open_pr', role: 'merge', scope: 'job', createdBy: 'pilot' },
+  ];
+  const r = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { name: name(), steps: graph, rationale: 'why' });
+  assert.equal(r.status, 400, r.text);
+  assert.ok(r.json.issues?.some((i) => i.path.join('.') === 'steps.0.on.pass'), r.text);
+  assert.ok(!r.text.includes('zz-marker'), r.text);
+  assert.ok(r.json.issues?.some((i) => i.message.includes('"(value)"')), 'the quoted target is masked, the message kept');
+  // An explicit id already stored is refused at proposal time: no card that cannot be accepted.
+  const taken = 'zz-marker-taken';
+  assert.equal((await call('POST', '/api/kanban/pipelines', 'editor', { id: taken, name: name(), steps: steps() })).status, 201);
+  const cards = dbApi.listLayoutProposals({ ownerUserId: editor.id }).length;
+  const collision = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { id: taken, name: name(), steps: steps(), rationale: 'why' });
+  assert.equal(collision.status, 409, collision.text);
+  assert.equal(collision.json.code, 'kanban_proposal_id_taken');
+  assert.ok(!collision.text.includes('zz-marker'), collision.text);
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: taken, name: 'Taken', executor: 'agent', kind: 'code' })).status, 201);
+  const stepCollision = await call('POST', '/api/kanban/step-proposals', 'editorMission', { id: taken, name: 'Mine', executor: 'agent', kind: 'code', rationale: 'why' });
+  assert.equal(stepCollision.status, 409, stepCollision.text);
+  assert.ok(!stepCollision.text.includes('zz-marker'), stepCollision.text);
+  assert.equal(dbApi.listLayoutProposals({ ownerUserId: editor.id }).length, cards, 'no card for a refused proposal');
+  // A version that is not the stored one: neither the id nor the versions come back.
+  const moved = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { pipeline_id: taken, version: 917, name: 'Renamed', rationale: 'why' });
+  assert.equal(moved.status, 409, moved.text);
+  assert.ok(!moved.text.includes('zz-marker') && !moved.text.includes('917'), moved.text);
+});
+
+test('a change never applies to a record deleted and created again under its id at the same version', async () => {
+  const pid = 'zz-recreated-flow';
+  assert.equal((await call('POST', '/api/kanban/pipelines', 'editor', { id: pid, name: 'Original', steps: steps() })).status, 201);
+  const proposal = await proposePipeline({ pipeline_id: pid, version: 1, name: 'Renamed by the agent', rationale: 'why' });
+  const payload = JSON.parse(dbApi.getLayoutProposal(proposal)!.payload) as { baseCreatedAt: number; baseFingerprint: string };
+  assert.equal(payload.baseCreatedAt, dbApi.getKanbanPipeline(pid)?.created_at, 'the card knows which record it was shown');
+  assert.equal(typeof payload.baseFingerprint, 'string');
+  assert.equal((await call('DELETE', `/api/kanban/pipelines/${pid}`, 'editor')).status, 200);
+  assert.equal((await call('POST', '/api/kanban/pipelines', 'editor', { id: pid, name: 'Replacement', steps: githubSteps() })).status, 201);
+  assert.equal(dbApi.getKanbanPipeline(pid)?.version, 1, 'the replacement is at version 1 too');
+  const refused = await accept(proposal, 'editor');
+  assert.equal(refused.status, 409, refused.text);
+  assert.equal(refused.json.problems?.[0]?.code, 'stale_version');
+  assert.equal(dbApi.getKanbanPipeline(pid)?.name, 'Replacement', 'the replacement is untouched');
+  assert.equal(dbApi.getLayoutProposal(proposal)?.status, 'pending');
+
+  const tid = 'zz-recreated-step';
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Original', executor: 'agent', kind: 'code' })).status, 201);
+  const change = await call('POST', '/api/kanban/step-proposals', 'editorMission', { template_id: tid, version: 1, instructions: 'Agent text.', rationale: 'why' });
+  assert.equal(change.status, 202, change.text);
+  assert.equal((await call('DELETE', `/api/kanban/steps/${tid}`, 'editor')).status, 200);
+  assert.equal((await call('POST', '/api/kanban/steps', 'editor', { id: tid, name: 'Replacement', executor: 'agent', kind: 'code', instructions: 'Not the original.' })).status, 201);
+  const stepRefused = await accept(String(change.json.id), 'editor');
+  assert.equal(stepRefused.status, 409, stepRefused.text);
+  assert.equal(stepRefused.json.problems?.[0]?.code, 'stale_version');
+  assert.equal(dbApi.getKanbanStepTemplate(tid)?.version, 1);
+  assert.equal(dbApi.getKanbanStepTemplate(tid)?.name, 'Replacement');
+});
