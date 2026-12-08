@@ -435,7 +435,8 @@ The two are told apart: the card's title and icon are the kind's, its second
 line says who runs it.
 
 **Kind.** Every part step but the first can change kind (the code task you
-create stands for the first step). A part may hold several steps of one kind;
+create stands for the first step, always a code step; a pipeline saved with
+another first step offers only code there). A part may hold several steps of one kind;
 only the doc, which leads nowhere, is offered for the last step alone, and
 disabled elsewhere with the reason. The **+** on an arrow offers every kind the
 same way. Changing the kind gives the
@@ -551,14 +552,14 @@ written in, and a part may hold several steps of one kind (two reviews, a
 second code round). Saving checks the graph:
 
 - the first step is the entry step, the one the code task you create stands
-  for; every other part step is reached from it by some transition;
+  for: it is always a code step. Every other part step is reached from it by
+  some transition;
 - exactly one part step is terminal, and it can still be reached from every
   step. Only doc steps written after it may stop reaching it: they run once it
   released its dependents. A loop past the terminal step that never comes back
   to it is refused;
 - a review reads, and a merge integrates, the branch a code step produces: on
-  every path from the entry step, a code step comes before them. A pipeline
-  therefore still starts with a code step in practice.
+  every path from the entry step, a code step comes before them.
 
 The graph is judged on the transitions a step can actually take: `pass` for
 every step, `fail` only for a review or a step you approve. No step leaves on a
