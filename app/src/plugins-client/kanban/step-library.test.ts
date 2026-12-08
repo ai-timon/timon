@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { toast } from 'sonner';
 import { waitUntil } from '../../lib/test-wait';
 import { templateBody, templateChanged, type StepTemplateView } from './step-library-api';
 import { changeTemplateKind, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from './step-library-model';
@@ -299,6 +300,28 @@ test('an agent\'s change opened in the library: asks before replacing a draft, s
     assert.equal(patches[0]!.instructions, 'The agent\'s instructions.');
   } finally {
     answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});
+
+test('an agent\'s change of a template since deleted and created again is not opened in the library', async (t) => {
+  const toasts = t.mock.method(toast, 'error', () => '');
+  const m = await mount();
+  const { handOff } = await import('./proposal-handoff');
+  const instructions = () => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value;
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    // The listed one was created at 1: the change was made from another record.
+    await import('react').then((React) => React.act(async () => {
+      handOff({ target: 'step', id: 'security', version: 3, baseCreatedAt: 99, body: { ...templateBody(SECURITY), instructions: 'Over a replacement.' } });
+    }));
+    await m.until(() => toasts.mock.callCount() === 1, 'the refusal');
+    assert.match(String(toasts.mock.calls[0]!.arguments[0]), /deleted and created again/);
+    assert.notEqual(instructions(), 'Over a replacement.');
+  } finally {
     await m.unmount();
   }
 });

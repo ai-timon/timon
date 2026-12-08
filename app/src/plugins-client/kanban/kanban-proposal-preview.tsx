@@ -6,8 +6,10 @@
  *
  * - a pipeline: the editor's canvas, read-only (arrows, backward ones
  *   included, and visit budgets), then each step's runner or the person it
- *   waits for, its models, and the steps that write on a remote;
- * - a step template: who runs it, its models, instructions, contract, proofs;
+ *   waits for, its models (the fallback ones too, when it sets or turns
+ *   them off), and the steps that write on a remote;
+ * - a step template: who runs it, its models and fallback ones, instructions,
+ *   contract, proofs;
  * - a change: what differs from the version it was proposed against.
  *
  * Nothing here writes: the daemon stores the proposal on the person's click.
@@ -18,7 +20,7 @@ import { proofText, visitBudget } from './pipeline-editor-model';
 import type { PipelineEditorValue } from './pipeline-editor-context';
 import { AssigneeName, Canvas, modelText, runnerText, stepTitle } from './product-pipeline-editor';
 import {
-  isExpired, pipelineDiff, proposedPipelineView, templateDiff, type KanbanProposal, type PipelineProposal, type TemplateProposal,
+  fallbackLabel, isExpired, pipelineDiff, proposedPipelineView, templateDiff, type KanbanProposal, type PipelineProposal, type TemplateProposal,
 } from './kanban-proposal-model';
 import { isDaemonRunKind, isPluginStepKind, type KanbanPipelineView, type PipelineOutputField } from './pipeline-types';
 
@@ -52,6 +54,12 @@ function fieldText(field: PipelineOutputField): string {
   return field.type === 'enum'
     ? t('kanbanPipelines.fieldType.enumOf', { values: field.values.join(' · ') })
     : t(`kanbanPipelines.fieldType.${field.type}`);
+}
+
+/** The fallback models, said only when the step sets them (or turns them off). */
+function Fallback({ choice }: { choice: { fallbackBackend?: string; fallbackModel?: string } }): ReactElement | null {
+  const label = fallbackLabel(choice);
+  return label ? <span data-proposal-fallback>{' · '}{t(label.key, label.vars)}</span> : null;
 }
 
 function Expired({ proposal }: { proposal: KanbanProposal }): ReactElement | null {
@@ -97,6 +105,7 @@ export function PipelineProposalPreview({ proposal }: { proposal: PipelinePropos
               <span className="font-medium">{stepTitle(step)}</span>
               {' · '}{runsText(step)}
               {agentRun && <>{' · '}{t('kanbanPipelines.proposal.models', { models: modelText(step) })}</>}
+              {agentRun && <Fallback choice={step} />}
               {step.scope === 'part' && <>{' · '}{t('kanbanPipelines.badge.visits', { max: visitBudget(step) })}</>}
             </Line>
           );
@@ -135,6 +144,7 @@ export function TemplateProposalPreview({ proposal }: { proposal: TemplatePropos
                 {t(`kanbanPipelines.kind.${tpl.kind ?? 'code'}`)}{' · '}
                 {runnerText({ role: tpl.runner?.role ?? tpl.kind ?? 'code', agent: tpl.runner?.agent }, {})}
                 {' · '}{t('kanbanPipelines.proposal.models', { models })}
+                <Fallback choice={tpl} />
               </>}
         </Line>
       </Block>

@@ -18,6 +18,7 @@ import { definitionBody, hasChanges, NEW_PIPELINE_ID, newPipelineDraft, type Pip
 import { PipelineEditorProvider, type PipelineEditorValue } from './pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
+import { baseReplaced } from './kanban-proposal-model';
 import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
 import { ProductPipelineEditor } from './product-pipeline-editor';
@@ -186,6 +187,15 @@ export function PipelineEditorHost(): ReactElement {
     if (!next) return;
     const stored = next.id === null ? undefined : savedById.get(next.id);
     if (next.id !== null && (!stored || stored.builtin)) return;
+    // Deleted and created again under its id since: the same version names
+    // another pipeline, which the change was never made from.
+    if (stored && baseReplaced(next, stored)) {
+      const replaced: WriteNote = { error: t('kanbanPipelines.proposal.baseReplaced.pipeline'), conflict: false, issues: [] };
+      setNotes((all) => new Map(all).set(stored.id, replaced));
+      setSelectedId(stored.id);
+      setSelectedStepId(null);
+      return;
+    }
     const id = stored ? stored.id : NEW_PIPELINE_ID;
     const base = stored ?? newPipelineDraft(next.name);
     void (async () => {

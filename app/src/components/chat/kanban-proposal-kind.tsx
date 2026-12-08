@@ -38,10 +38,14 @@ export function kanbanProposalTitle(payload: unknown): string | null {
 
 /** What "Open in the editor" hands the pipelines page. */
 export function handoffOf(p: KanbanProposal): ProposalHandoff {
+  const baseCreatedAt = p.op === 'update' ? p.baseCreatedAt : null;
   if (p.target === 'pipeline') {
-    return { target: 'pipeline', id: p.op === 'update' ? p.id : null, version: p.baseVersion ?? p.proposed.version, name: p.proposed.name, steps: p.proposed.steps };
+    return {
+      target: 'pipeline', id: p.op === 'update' ? p.id : null, version: p.baseVersion ?? p.proposed.version, baseCreatedAt,
+      name: p.proposed.name, steps: p.proposed.steps,
+    };
   }
-  return { target: 'step', id: p.op === 'update' ? p.id : null, version: p.op === 'update' ? p.baseVersion : null, body: templateBody(p.proposed) };
+  return { target: 'step', id: p.op === 'update' ? p.id : null, version: p.op === 'update' ? p.baseVersion : null, baseCreatedAt, body: templateBody(p.proposed) };
 }
 
 /** The daemon stored it while claiming the card: nothing left to write. */

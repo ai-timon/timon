@@ -2114,6 +2114,17 @@ test('an agent\'s proposal opened in the editor: asks before replacing unsaved c
     });
     await m.until(() => name() === 'Once, renamed', 'the second proposal');
     assert.equal(asked.length, 2, 'nothing more asked');
+
+    // Proposed against a pipeline since deleted and created again under the
+    // same id (another creation date, the same version): not opened, said so.
+    await m.click(document.querySelector('[data-pipeline-item="review-twice"]'));
+    await m.React.act(async () => {
+      handOff({ target: 'pipeline', id: 'review-twice', version: 2, baseCreatedAt: 99, name: 'Over a replacement', steps: userPipeline().steps });
+    });
+    await m.until(() => !!document.querySelector('[data-pipeline-write-error]'), 'the refusal');
+    assert.match(document.querySelector('[data-pipeline-write-error]')?.textContent ?? '', /deleted and created again/);
+    assert.notEqual(name(), 'Over a replacement', 'no draft from it');
+    assert.equal(asked.length, 2, 'nothing asked');
   } finally {
     answerConfirmsForTests(null);
     await m.unmount();

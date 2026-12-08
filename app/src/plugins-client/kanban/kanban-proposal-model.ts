@@ -23,6 +23,8 @@ export type PipelineProposal = {
   /** The stored pipeline a change is about; null for a new one. */
   id: string | null;
   baseVersion: number | null;
+  /** When the stored pipeline was created: one deleted and created again under its id is another one. */
+  baseCreatedAt: number | null;
   proposed: Definition;
   before: Definition | null;
   /** The steps through which the daemon would write on a remote. */
@@ -36,6 +38,7 @@ export type TemplateProposal = {
   op: 'create' | 'update';
   id: string | null;
   baseVersion: number | null;
+  baseCreatedAt: number | null;
   proposed: StepTemplateView;
   before: StepTemplateView | null;
   rationale: string;
@@ -69,6 +72,7 @@ export function parseKanbanProposal(raw: unknown): KanbanProposal | null {
     op,
     id: typeof raw.id === 'string' ? raw.id : null,
     baseVersion: typeof raw.baseVersion === 'number' ? raw.baseVersion : null,
+    baseCreatedAt: typeof raw.baseCreatedAt === 'number' ? raw.baseCreatedAt : null,
     rationale: typeof raw.rationale === 'string' ? raw.rationale : '',
     expiresAt: raw.expiresAt,
   };
@@ -126,6 +130,16 @@ export function templateDiff(before: StepTemplateView, after: StepTemplateView):
   return TEMPLATE_FIELDS.filter((key) => !same(before[key], after[key]));
 }
 
+/**
+ * A step's or a template's fallback models as the card words them: null when
+ * it inherits the agent's, "never switches" when it turns them off.
+ */
+export function fallbackLabel(choice: { fallbackBackend?: string; fallbackModel?: string }): { key: string; vars?: Record<string, string> } | null {
+  if (choice.fallbackBackend === 'none') return { key: 'kanbanPipelines.proposal.fallbackNone' };
+  if (!choice.fallbackBackend && !choice.fallbackModel) return null;
+  return { key: 'kanbanPipelines.proposal.fallback', vars: { models: [choice.fallbackBackend, choice.fallbackModel].filter(Boolean).join(' · ') } };
+}
+
 /** What "Open in the editor" hands the pipelines page: a draft, never saved. */
 export type PipelineHandoff = {
   target: 'pipeline';
@@ -133,6 +147,12 @@ export type PipelineHandoff = {
   id: string | null;
   /** The version the change was made from: saving from another answers a conflict. */
   version: number;
+  /**
+   * When that stored pipeline was created. One deleted and created again
+   * under the same id starts at version 1 again: the version alone does not
+   * tell them apart, this does. Absent or null: nothing to compare.
+   */
+  baseCreatedAt?: number | null;
   name: string;
   steps: PipelineStepView[];
 };
@@ -142,7 +162,13 @@ export type TemplateHandoff = {
   id: string | null;
   /** As for a pipeline: the version a change was made from (null for a new one). */
   version: number | null;
+  baseCreatedAt?: number | null;
   body: StepTemplateBody;
 };
 
 export type ProposalHandoff = PipelineHandoff | TemplateHandoff;
+
+/** Whether the stored record a change names is no longer the one it was proposed against. */
+export function baseReplaced(next: Pick<ProposalHandoff, 'baseCreatedAt'>, stored: { created_at: number | null }): boolean {
+  return next.baseCreatedAt != null && stored.created_at !== next.baseCreatedAt;
+}

@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { waitUntil } from '../../lib/test-wait';
 import type { LayoutProposalView } from '@/lib/layout-proposals';
 import {
-  parseKanbanProposal, pipelineDiff, templateDiff, type PipelineProposal, type TemplateProposal,
+  baseReplaced, fallbackLabel, parseKanbanProposal, pipelineDiff, templateDiff, type PipelineProposal, type TemplateProposal,
 } from './kanban-proposal-model';
 import { handOff, handoffHref, takeHandoff } from './proposal-handoff';
 
@@ -82,6 +82,10 @@ test('a draft handed to the editor is taken once, by its own page', () => {
   assert.equal(handoffHref({ target: 'step', id: null, version: null, body: { name: 'x', description: '', executor: 'agent', instructions: '', output: {}, proof: [] } }), '/kanban/pipelines?tab=steps');
   assert.equal(handoffHref({ target: 'pipeline', id: null, version: 0, name: 'x', steps: [] }), '/kanban/pipelines?pipeline=%3Anew');
   assert.equal(handoffHref({ target: 'pipeline', id: 'careful', version: 2, name: 'x', steps: [] }), '/kanban/pipelines?pipeline=careful');
+  // The record a change was made from, by its creation date: same id and version, another record.
+  assert.equal(baseReplaced({ baseCreatedAt: 5 }, { created_at: 5 }), false);
+  assert.equal(baseReplaced({ baseCreatedAt: 5 }, { created_at: 9 }), true);
+  assert.equal(baseReplaced({}, { created_at: 9 }), false, 'nothing to compare');
 });
 
 // ── The card ────────────────────────────────────────────────────────────────
@@ -198,6 +202,31 @@ test('a proposed change of a step template: its fields, what differs, and an exp
   assert.equal(draft?.body.instructions, 'Secrets and tokens.');
   assert.equal(draft?.id, 'audit');
   assert.equal(draft?.version, 1, 'from the version it was proposed against, not the proposed one');
+});
+
+test('the fallback models a step or template sets, or turns off, are on the card: a fallback-only change shows its choice', async (t) => {
+  assert.equal(fallbackLabel({}), null, 'inherited: nothing said');
+  assert.deepEqual(fallbackLabel({ fallbackBackend: 'none' }), { key: 'kanbanPipelines.proposal.fallbackNone' });
+  assert.deepEqual(fallbackLabel({ fallbackBackend: 'codex', fallbackModel: 'gpt-x' }), { key: 'kanbanPipelines.proposal.fallback', vars: { models: 'codex · gpt-x' } });
+
+  const w = await mount(t);
+  // A pipeline change that only turns the code step's fallback off.
+  const changed = STEPS.map((s) => (s.id === 'code' ? { ...s, fallbackBackend: 'none' } : s));
+  await w.render(card(pipelinePayload({
+    op: 'update', id: 'careful', baseVersion: 1, baseCreatedAt: 5,
+    proposed: { id: 'careful', name: 'Careful', version: 2, builtin: false, steps: changed },
+    before: { id: 'careful', name: 'Careful', version: 1, steps: STEPS },
+  })));
+  assert.match(document.querySelector('[data-proposal-diff="changed"]')?.textContent ?? '', /code/);
+  assert.match(document.querySelector('[data-proposal-step="code"] [data-proposal-fallback]')?.textContent ?? '', /fallback: never switches/);
+  assert.equal(document.querySelector('[data-proposal-step="review"] [data-proposal-fallback]'), null, 'an inherited fallback says nothing');
+  await w.click('secondary', () => w.navigations.length > 0, 'the page to be asked for');
+  assert.equal(takeHandoff('pipeline')?.baseCreatedAt, 5, 'the editor knows which record it was proposed against');
+
+  // A template change that only picks its fallback models.
+  await w.render(card(templatePayload({ id: 'p2', baseCreatedAt: 7, proposed: { ...TEMPLATE, version: 2, fallbackBackend: 'codex', fallbackModel: 'gpt-x' } }), { id: 'p2' }));
+  assert.match(document.querySelector('[data-proposal-diff="fields"]')?.textContent ?? '', /fallbackBackend, fallbackModel/);
+  assert.match(document.querySelector('[data-proposal-runs] [data-proposal-fallback]')?.textContent ?? '', /fallback: codex · gpt-x/);
 });
 
 test('Create refused for the person\'s rights (403): the card says which, and stays pending', async (t) => {

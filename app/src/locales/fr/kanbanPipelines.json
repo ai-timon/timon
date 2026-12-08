@@ -198,7 +198,13 @@
       "changed": "Étapes modifiées : {steps}",
       "stepsUnchanged": "Les étapes restent telles quelles.",
       "fieldsChanged": "Champs modifiés : {fields}",
-      "fieldsUnchanged": "Aucun champ ne change."
+      "fieldsUnchanged": "Aucun champ ne change.",
+      "fallback": "repli : {models}",
+      "fallbackNone": "repli : ne bascule jamais",
+      "baseReplaced": {
+        "pipeline": "Non ouvert : le pipeline visé par ce changement a été supprimé puis recréé depuis. Demandez à l'agent de le proposer à nouveau à partir de l'actuel.",
+        "step": "Non ouvert : l'étape visée par ce changement a été supprimée puis recréée depuis. Demandez à l'agent de la proposer à nouveau à partir de l'actuelle."
+      }
     }
   }
 }

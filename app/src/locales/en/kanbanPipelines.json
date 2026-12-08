@@ -523,7 +523,13 @@
       "changed": "Steps changed: {steps}",
       "stepsUnchanged": "The steps stay as they are.",
       "fieldsChanged": "Fields changed: {fields}",
-      "fieldsUnchanged": "No field changes."
+      "fieldsUnchanged": "No field changes.",
+      "fallback": "fallback: {models}",
+      "fallbackNone": "fallback: never switches",
+      "baseReplaced": {
+        "pipeline": "Not opened: the pipeline this change was proposed for was deleted and created again since. Ask the agent to propose it again from the current one.",
+        "step": "Not opened: the step this change was proposed for was deleted and created again since. Ask the agent to propose it again from the current one."
+      }
     }
   }
 }

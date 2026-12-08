@@ -14,6 +14,7 @@
  * template (`step-library-model.ts`); nothing of a graph is shown.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import {
   BookOpen, Bug, Code2, Copy, FileText, GitMerge, Plus, Rocket, SearchCheck, ShieldCheck, Shapes, Trash2, User, type LucideIcon,
 } from 'lucide-react';
@@ -41,6 +42,7 @@ import {
   changeTemplateKind, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues, templateOfStep,
 } from './step-library-model';
 import type { PipelineIssue } from './pipeline-edit-model';
+import { baseReplaced } from './kanban-proposal-model';
 import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 
 const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px]';
@@ -343,6 +345,12 @@ export function StepLibrary(): ReactElement {
     if (!next) return;
     const target = next.id === null ? null : templates.find((tpl) => tpl.id === next.id);
     if (next.id !== null && (!target || target.builtin)) return;
+    // Deleted and created again under its id since: not the template the
+    // change was made from. Said aside, so a draft being edited keeps its notes.
+    if (target && baseReplaced(next, target)) {
+      toast.error(t('kanbanPipelines.proposal.baseReplaced.step'));
+      return;
+    }
     const id = target ? target.id : NEW_TEMPLATE_ID;
     void (async () => {
       if (dirty && !(await confirmAction({
