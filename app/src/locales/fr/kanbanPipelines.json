@@ -8,7 +8,8 @@
       "lineNote": "Une réussite mène à l'étape suivante, ou revient à une étape antérieure : une boucle, qui s'arrête au nombre de passages permis par l'étape.",
       "kindFirst": "La première étape est toujours une étape de code : la tâche que vous créez la représente.",
       "kindRefused": {
-        "order": "{kind} — seulement en dernière étape : la doc s'écrit une fois la chaîne terminée"
+        "order": "{kind} — seulement en dernière étape : la doc s'écrit une fois la chaîne terminée",
+        "entry": "{kind} — pas en première étape : la tâche que vous créez est une tâche de code"
       }
     }
   }

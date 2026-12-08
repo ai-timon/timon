@@ -405,6 +405,23 @@ test('the kind picker: none on the first step, any kind elsewhere, a doc only at
   assert.deepEqual(choices.find((c) => c.kind === 'merge'), { kind: 'merge', refusal: null });
 });
 
+test('an entry step stored as another kind is offered code only, and turned code it passes the daemon', async () => {
+  const schema = await daemonSchema();
+  const stored = codeReviewDoc().map((s) => (s.id === 'code' ? { ...s, kind: 'doc' as const, role: 'doc' } : s));
+  const draft = { id: 'mine', name: 'Mine', version: 1, builtin: false };
+  assert.equal(schema.safeParse({ ...draft, steps: stored }).success, false, 'the daemon refuses a doc entry');
+  assert.deepEqual(kindChoices(stored, 'code'), [
+    { kind: 'code', refusal: null },
+    { kind: 'review', refusal: { reason: 'entry' } },
+    { kind: 'merge', refusal: { reason: 'entry' } },
+    { kind: 'doc', refusal: null },
+  ]);
+  const fixed = changeStepKind(stored, 'code', 'code').steps;
+  assert.equal(fixed[0]!.kind, 'code');
+  const parsed = schema.safeParse({ ...draft, steps: fixed });
+  assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
+});
+
 test('a review turned merge takes the merge defaults, keeps the person\'s own, and lists what it dropped', async () => {
   const schema = await daemonSchema();
   let steps = codeReviewDoc();

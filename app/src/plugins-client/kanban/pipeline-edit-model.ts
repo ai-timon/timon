@@ -602,22 +602,31 @@ export function pluginKindOf(step: Pick<PipelineStepView, 'kind'>, extensions: P
 // ── Kind and runner ────────────────────────────────────────────────────────
 
 /** Why the kind picker offers no kind: a doc anywhere but at the end of the
- *  line (it leads nowhere, and is written once the chain has ended). */
-export type KindRefusal = { reason: 'order' };
+ *  line (it leads nowhere, and is written once the chain has ended); any kind
+ *  but code for the entry step (the root task is a code task). */
+export type KindRefusal = { reason: 'order' | 'entry' };
 
 export type KindChoice = { kind: ChainStepKind; refusal: KindRefusal | null };
 
 /**
  * The kinds a part step may become, each with why it cannot when it cannot.
  * A part may hold several steps of one kind; only a doc keeps its place, at
- * the end of the line. Null when the step's kind cannot change at all: the
- * first step (the root task stands for it), a step run once per job, a
+ * the end of the line. The entry step may only be a code step (the root task,
+ * a code task, stands for it): null when it is one, else only code is
+ * offered. Null too when the kind cannot change: a step run once per job, a
  * GitHub or plugin step.
  */
 export function kindChoices(steps: readonly PipelineStepView[], id: string): KindChoice[] | null {
   const line = partLine(steps).filter((s) => s.createdBy === 'daemon');
   const at = line.findIndex((s) => s.id === id);
-  if (at <= 0) return null;
+  if (at < 0) return null;
+  if (at === 0) {
+    // The entry step stays a code step: offered alone, so a definition stored
+    // with another entry can be put right (the current kind stays shown).
+    const kind = line[0]!.kind;
+    if (kind === 'code' || !(STEP_KIND_ORDER as readonly string[]).includes(kind)) return null;
+    return STEP_KIND_ORDER.map((k) => ({ kind: k, refusal: k === 'code' || k === kind ? null : { reason: 'entry' } }));
+  }
   const last = at === line.length - 1;
   return STEP_KIND_ORDER.map((kind) => {
     if (kind === line[at]!.kind || kind !== 'doc' || last) return { kind, refusal: null };

@@ -253,7 +253,8 @@
       "addJobStepHint": "Run once per job, after every part",
       "kindFirst": "The first step is always a code step: the task you create stands for it.",
       "kindRefused": {
-        "order": "{kind} — only as the last step: the doc is written once the chain has ended"
+        "order": "{kind} — only as the last step: the doc is written once the chain has ended",
+        "entry": "{kind} — not as the first step: the task you create is a code task"
       }
     },
     "runnerDaemon": "run by the daemon",
