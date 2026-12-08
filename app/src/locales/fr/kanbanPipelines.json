@@ -1,5 +1,12 @@
 {
   "kanbanPipelines": {
+    "kind": {
+      "human": "Étape d'une personne"
+    },
+    "behaviour": {
+      "run_by_person": "Menée par une personne : la personne désignée remplit un formulaire tiré de ce que l'étape doit fournir",
+      "never_dispatched": "Aucun agent ne la prend ; passé son délai, elle suit sa transition d'expiration"
+    },
     "edit": {
       "passTo": "En cas de réussite",
       "passNext": "Continuer vers {step}",
