@@ -99,6 +99,7 @@ export function unavailableText(u: PipelineUnavailable): { key: string; vars: Re
   if (u.reason === 'agent_elsewhere') return { key: 'taskForm.pipelineUnavailable.agentElsewhere', vars: { agent: u.agent, kind: u.kind } };
   if (u.reason === 'agent_other_repo') return { key: 'taskForm.pipelineUnavailable.agentOtherRepo', vars: { agent: u.agent, kind: u.kind } };
   if (u.reason === 'runner_other_repo') return { key: 'taskForm.pipelineUnavailable.runnerOtherRepo', vars: { kind: u.kind } };
+  if (u.reason === 'template_unresolved') return { key: 'taskForm.pipelineUnavailable.templateUnresolved', vars: { kind: u.kind, step: u.step } };
   return { key: 'taskForm.pipelineUnavailable.noAgent', vars: { kind: u.kind } };
 }
 

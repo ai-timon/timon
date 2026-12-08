@@ -69,6 +69,10 @@ export type PipelineTransitions = { pass?: string; fail?: string; timeout?: stri
 export type PipelineStepView = {
   id: string;
   kind: PipelineStepKind;
+  /** The step template the step was made from (`<id>@<version>`): saving
+   *  fills its kind, contract and proofs from it again, so a step that changes
+   *  or removes what the template gave drops it (`detachedFromTemplate`). */
+  template?: string;
   /** Project role whose agent runs the step; absent on a step the daemon runs. */
   role?: string;
   /** A named agent that runs the step instead of the agent of its role (a
@@ -125,7 +129,10 @@ export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'agent_other_repo'; agent: string }
   /** The agent the step falls to (its post's, or the task's own) works outside
    *  the project's repository: never named. */
-  | { step: string; kind: string; reason: 'runner_other_repo' };
+  | { step: string; kind: string; reason: 'runner_other_repo' }
+  /** The step template the step comes from no longer resolves for the
+   *  pipeline's owner, wherever it would run. */
+  | { step: string; kind: string; reason: 'template_unresolved' };
 
 /**
  * Built-in behaviours of a step kind, kept in the daemon's code and never in

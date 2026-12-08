@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import {
   canNameAgent, canRemoveStep, canRenameField, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
   passBackTargets,
-  newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeStep, setOutputField, setStepFallback,
+  newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
   type PipelineIssue,
 } from './pipeline-edit-model';
@@ -538,6 +538,32 @@ test('a kind change keeps every valid way back on the other steps, and lists eac
   assert.equal(kept.steps.find((s) => s.id === 'doc')!.on.fail, 'review');
   assert.deepEqual(kept.removed.filter((r) => r.type === 'transition'), []);
   accepted(schema, kept.steps);
+});
+
+test('a step keeps its template while the person adds to it, and is written inline once they rewrite what the template gave', async () => {
+  const schema = await daemonSchema();
+  const review: PipelineStepView = { ...defaultStep('review', []), id: 'review', template: 'review@1' };
+  // Adding a field or a proof keeps the template: saving adds to its contract.
+  const added = setOutputField(review, 'score', { type: 'number', required: false });
+  assert.equal(added.template, 'review@1');
+  assert.equal(setProof(review, review.proof.length, { id: 'approved_by_human' }).template, 'review@1');
+  // Changing, renaming or removing what the template gave detaches the step.
+  const firstField = Object.keys(review.output)[0]!;
+  assert.equal(setOutputField(review, firstField, { type: 'text', required: true }).template, undefined);
+  assert.equal(setOutputField(review, 'renamed', review.output[firstField]!, firstField).template, undefined);
+  assert.equal(removeOutputField(review, firstField).template, undefined);
+  assert.equal(setProof(review, 0, review.proof[0]!).template, undefined);
+  assert.equal(removeProof(review, 0).template, undefined);
+  // A template fixes the kind: another kind is written inline.
+  const steps: PipelineStepView[] = [
+    { ...defaultStep('code', []), id: 'code', template: 'code@1', on: { pass: 'review' } },
+    { ...review, on: { pass: 'merge', fail: 'code' } },
+    { ...defaultStep('merge', []), id: 'merge', template: 'merge@1', terminal: true },
+  ];
+  const turned = changeStepKind(steps, 'review', 'doc').steps;
+  assert.equal(turned.find((s) => s.id === 'review')!.template, undefined);
+  assert.equal(turned.find((s) => s.id === 'code')!.template, 'code@1', 'the other steps keep theirs');
+  accepted(schema, steps);
 });
 
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {

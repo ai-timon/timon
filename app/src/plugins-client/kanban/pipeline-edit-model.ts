@@ -313,9 +313,25 @@ export function canRenameField(step: PipelineStepView, from: string, name: strin
  * order. A proof that named the old name follows the rename. A rename onto a
  * name another field already holds changes nothing (`canRenameField`).
  */
+/**
+ * The step without its template reference. Saving a step that names a
+ * template fills its kind, contract and proofs from that template again: a
+ * field or proof the template gave, changed or removed here, would come back
+ * or be refused. A step whose given contract the person rewrites therefore
+ * stops naming the template and keeps everything else as it is (a step
+ * written inline, as every step was before the step library).
+ */
+export function detachedFromTemplate(step: PipelineStepView): PipelineStepView {
+  if (step.template === undefined) return step;
+  const { template: _template, ...rest } = step;
+  return rest;
+}
+
 export function setOutputField(step: PipelineStepView, name: string, field: PipelineOutputField, from?: string): PipelineStepView {
   const source = from ?? name;
   if (!canRenameField(step, source, name)) return step;
+  // Changing or renaming an existing field rewrites the given contract; adding one does not.
+  if (Object.prototype.hasOwnProperty.call(step.output, source)) step = detachedFromTemplate(step);
   const output: Record<string, PipelineOutputField> = {};
   let placed = false;
   for (const [key, value] of Object.entries(step.output)) {
@@ -329,7 +345,7 @@ export function setOutputField(step: PipelineStepView, name: string, field: Pipe
 
 export function removeOutputField(step: PipelineStepView, name: string): PipelineStepView {
   const { [name]: _gone, ...output } = step.output;
-  return { ...step, output };
+  return { ...detachedFromTemplate(step), output };
 }
 
 /** Values typed as "a, b, c": trimmed, empty ones dropped. */
@@ -372,11 +388,12 @@ export function setProof(step: PipelineStepView, index: number, proof: PipelineS
   const list = [...step.proof];
   if (index >= list.length) list.push(proof);
   else list[index] = proof;
-  return { ...step, proof: list };
+  // Replacing a proof rewrites the given contract; adding one does not.
+  return { ...(index < step.proof.length ? detachedFromTemplate(step) : step), proof: list };
 }
 
 export function removeProof(step: PipelineStepView, index: number): PipelineStepView {
-  return { ...step, proof: step.proof.filter((_, i) => i !== index) };
+  return { ...detachedFromTemplate(step), proof: step.proof.filter((_, i) => i !== index) };
 }
 
 // ── Saving ─────────────────────────────────────────────────────────────────
@@ -707,7 +724,8 @@ export function changeStepKind(
     if (event === 'fail' ? fails : kind !== 'doc' || kindOf(steps, to) === 'doc') on[event] = to;
   }
   if (kind === 'review' && !on.fail && after.on.fail) on.fail = after.on.fail;
-  const changed: PipelineStepView = { ...step, kind, role, output, proof, on, terminal: kind === 'doc' ? false : step.terminal };
+  // A template fixes the step's kind: the step of another kind is written inline.
+  const changed: PipelineStepView = { ...detachedFromTemplate(step), kind, role, output, proof, on, terminal: kind === 'doc' ? false : step.terminal };
   // The other steps keep every arrow, less those that now lead where their
   // kind cannot go: a refused review never leads to a merge, a doc leads on
   // only to another doc.
