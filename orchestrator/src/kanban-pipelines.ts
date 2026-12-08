@@ -234,10 +234,10 @@ function invalid(issues: KanbanPipelineIssue[]): KanbanPipelineError {
  * What the daemon needs to run a user pipeline's chain, beyond its shape (the
  * order of the steps is free: the schema checks the graph their transitions
  * draw). The built-in behaviours of each step kind stay in code
- * (`STEP_KIND_BEHAVIOURS`), so a chain only runs when its steps meet them:
- *  - the doc is written once the chain has ended (`doc-task.ts`): the doc
- *    step is never terminal, and leads on its own only to another doc step
- *    (only a person who approves it may send it back elsewhere);
+ * (`STEP_KIND_BEHAVIOURS`), so a chain only runs when its steps meet them
+ * (a doc step may sit anywhere on the graph: one on the way to the terminal
+ * step, or the terminal step itself, is created as the chain goes, one past
+ * it once the chain ended, `doc-task.ts`):
  *  - a review hands over a verdict its `review_verdict` proof reads, the only
  *    outcome a review can fail on, and a merge proves its `merged_sha`, which
  *    the merge guard refuses a DONE without;
@@ -251,18 +251,6 @@ function runIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
   const issues: KanbanPipelineIssue[] = [];
   def.steps.forEach((step, index) => {
     if (step.scope !== 'part' || step.createdBy !== 'daemon') return;
-    if (step.kind === 'doc' && step.terminal) {
-      issues.push({ path: ['steps', index, 'terminal'], message: 'a doc step is never terminal: it documents the chain once it has ended' });
-    }
-    if (step.kind === 'doc') {
-      // A person who approves the doc may still send it back (`fail`, below).
-      // Another doc may follow it (a second doc written once the first one is).
-      for (const event of ['pass', 'timeout'] as const) {
-        const target = step.on[event] === undefined ? undefined : def.steps.find((s) => s.id === step.on[event]);
-        if (step.on[event] === undefined || target?.kind === 'doc') continue;
-        issues.push({ path: ['steps', index, 'on', event], message: 'a doc step leads only to another doc step: the doc is written once the chain has ended' });
-      }
-    }
     const failTarget = step.on.fail === undefined ? undefined : def.steps.find((s) => s.id === step.on.fail);
     if (step.kind === 'review' && failTarget?.kind === 'merge') {
       issues.push({ path: ['steps', index, 'on', 'fail'], message: 'a refused review never leads to a merge step: the merge waits for a passing review' });

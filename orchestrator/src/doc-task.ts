@@ -24,7 +24,7 @@ import { existsSync } from 'node:fs';
 import { dbApi, isTaskType, type TaskRow } from './db.js';
 import { isCodeOnlyPipeline } from './pipeline-modes.js';
 import type { ChainDefinition } from './pipeline-chain.js';
-import type { PipelineStep } from './pipeline-definition.js';
+import { stepsLeadingToTerminal, type PipelineStep } from './pipeline-definition.js';
 import { docStepFor, documentsStep, type ChainNext } from './pipeline-evaluator.js';
 import { userChainNext } from './verification-loop.js';
 import { listAgents, loadConfig } from './agent.js';
@@ -269,34 +269,46 @@ export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition)
  */
 function createUserChainDoc(task: TaskRow, chain: ChainDefinition, next: ChainNext): void {
   if (next.kind !== 'spawned' || next.step.kind !== 'doc') return;
-  createDocStepAfter(task, chain, next.step);
+  createDocStepAfter(task, chain, next.step, next.iteration);
 }
 
 /**
  * The doc step `docStep` of a user pipeline's chain, created after `task`
  * because a transition of `task`'s step leads there (its outcome, or a
- * person's request for changes: `chain-approval-flow.ts`). Once: a replay
- * finds it.
+ * person's request for changes: `chain-approval-flow.ts`), in round
+ * `iteration` of the chain. Once: a replay finds it.
+ *
+ * A doc step the chain still needs to reach its terminal step (the terminal
+ * step itself, or one whose `pass` leads on to it) is a step of the chain
+ * like any other: it is created whatever depends on `task` from outside the
+ * chain, and before the work lands, since those dependents and the landing
+ * both wait for the terminal step. The two guards of the documentation that
+ * follows the end of a chain (nothing else depends on the task it documents;
+ * the work landed) apply to every other doc step: one past the terminal step,
+ * even if a person approving it may send the work back.
  */
-export function createDocStepAfter(task: TaskRow, chain: ChainDefinition, docStep: PipelineStep): void {
+export function createDocStepAfter(task: TaskRow, chain: ChainDefinition, docStep: PipelineStep, iteration: number): void {
   // A task moved to DONE by hand never ran a mission (#319).
   if (task.mission_id == null) return;
-  if (hasDownstreamNonDocTask(task.id)) return;
-  const waits = pendingLanding(task);
-  if (waits) {
-    console.log(`[doc-task] skip ${task.id}: integrated into ${waits}, documented when it lands`);
-    return;
+  if (!stepsLeadingToTerminal(chain.definition, true).has(docStep.id)) {
+    if (hasDownstreamNonDocTask(task.id)) return;
+    const waits = pendingLanding(task);
+    if (waits) {
+      console.log(`[doc-task] skip ${task.id}: integrated into ${waits}, documented when it lands`);
+      return;
+    }
   }
   if (hasDocTask(task.id)) {
     console.log(`[doc-task] skip ${task.id}: doc task already exists`);
     return;
   }
-  insertDocTask(task, chain, docStep);
+  insertDocTask(task, chain, docStep, iteration);
 }
 
 /** Creates the doc task that documents `task`, for the doc step `docStep`
- *  of its chain when it has one. */
-function insertDocTask(task: TaskRow, chainDef: ChainDefinition, docStep: PipelineStep | undefined): void {
+ *  of its chain when it has one. `iteration`: the round of a user pipeline's
+ *  chain the doc step is created in (`chainRoundOf`). */
+function insertDocTask(task: TaskRow, chainDef: ChainDefinition, docStep: PipelineStep | undefined, iteration?: number): void {
   const cfg = loadConfig(task.agent_name);
   const projectSlug = taskProjectSlug(task, cfg);
 
@@ -339,6 +351,7 @@ function insertDocTask(task: TaskRow, chainDef: ChainDefinition, docStep: Pipeli
     silentReturn: task.silent_return === 1,
     chainStepId: docStep?.id ?? null,
   });
+  if (iteration !== undefined && docStep && !chainDef.definition.builtin) dbApi.setTaskIteration(docTaskId, iteration);
 
   console.log(`[doc-task] created doc task ${docTaskId} ← task ${task.id} (${task.type}: ${task.title})`);
 }

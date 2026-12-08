@@ -137,13 +137,13 @@ function applyChangesRequested(task: TaskRow, gate: ApprovalGate, approval: Chai
     // A merge again, after a step a person sent back (a free graph's `fail`
     // may lead anywhere): its brief names the step it follows.
     if (dbApi.hasFollowUpTask(task.id)) return false;
-    spawnMergeStep(task, next.step);
+    spawnMergeStep(task, next.step, next.iteration);
     return false;
   }
   if (next.kind === 'spawned' && next.step.kind === 'doc') {
     // Another doc step (a doc a person sent back to a second one): created
     // once, as any doc a transition leads to.
-    createDocStepAfter(task, dbApi.chainDefinitionOf(task), next.step);
+    createDocStepAfter(task, dbApi.chainDefinitionOf(task), next.step, next.iteration);
     return false;
   }
   if (next.kind === 'waiting' && next.reason === 'max_iterations') {

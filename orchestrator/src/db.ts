@@ -2234,8 +2234,13 @@ if (!taskCols.includes('chain_step_id')) {
   inferChainStepIds();
 }
 
-/** The one-time inference of `chain_step_id` for chains with a frozen copy.
- *  Only stamps a task that has none: running it again changes nothing. */
+/**
+ * The one-time inference of `chain_step_id` for chains with a frozen copy.
+ * Only stamps a task that has none: running it again changes nothing. A merge
+ * or doc step of a user pipeline also gets the round it was created in (the
+ * chain's latest code or review round before it), which the daemon records
+ * on such a step since (`chainRoundOf`); a built-in's rows keep theirs.
+ */
 export function inferChainStepIds(): void {
   const getRow = db.prepare(`SELECT * FROM tasks WHERE id = ?`);
   const tagged = db.prepare(`SELECT * FROM tasks WHERE verification_root_id = ?`);
@@ -2244,6 +2249,7 @@ export function inferChainStepIds(): void {
        AND EXISTS (SELECT 1 FROM json_each(tasks.deps) WHERE value = ?)`,
   );
   const stamp = db.prepare(`UPDATE tasks SET chain_step_id = ? WHERE id = ? AND chain_step_id IS NULL`);
+  const stampRound = db.prepare(`UPDATE tasks SET iteration = ? WHERE id = ?`);
   const copies = db.prepare(`SELECT root_task_id, pipeline_id, version, definition FROM chain_pipelines`)
     .all() as (FrozenPipelineCopy & { root_task_id: string })[];
   const getTask = (id: string) => getRow.get(id) as TaskRow | undefined;
@@ -2263,9 +2269,16 @@ export function inferChainStepIds(): void {
           frontier.push(t.id);
         }
       }
+      const root = getTask(rootId);
+      const rounds = [...chain.values(), ...(root ? [root] : [])].filter((t) => t.type === 'code' || t.type === 'review');
       for (const task of chain.values()) {
+        if (task.chain_step_id) continue;
         const step = chainStepOf(task, definition, rootId, getTask);
-        if (step) stamp.run(step.id, task.id);
+        if (!step) continue;
+        stamp.run(step.id, task.id);
+        if (definition.builtin || (task.type !== 'merge' && task.type !== 'doc')) continue;
+        const before = rounds.filter((t) => t.created_at <= task.created_at).map((t) => t.iteration);
+        stampRound.run(Math.max(1, task.iteration, ...before), task.id);
       }
     }
   })();
@@ -3713,6 +3726,7 @@ const setTaskRoutineStmt = db.prepare(
 const setTaskVerificationMetaStmt = db.prepare(
   `UPDATE tasks SET iteration = ?, verification_root_id = ?, updated_at = ? WHERE id = ?`,
 );
+const setTaskIterationStmt = db.prepare(`UPDATE tasks SET iteration = ?, updated_at = ? WHERE id = ?`);
 // Variant of updateTaskStatusStmt that touches ONLY the status. Used by the
 // mission_complete watcher: if the agent already closed its task via `timon task done
 // --comment` just before exit, we do not want to clobber its done_comment with NULL.
@@ -6408,26 +6422,34 @@ export const dbApi = {
    */
   chainVisitsOf(rootId: string, definition: PipelineDefinition, after?: string): (stepId: string) => number {
     const counts = new Map<string, number>();
-    // The chain as the gates read it holds its code, review and merge tasks;
-    // its doc steps (and whatever a doc step leads to) hang off them through
-    // `deps` and carry the step the daemon recorded.
-    const chain = new Map(dbApi.listVerificationChain(rootId).map((t) => [t.id, t]));
-    const frontier = [...chain.keys()];
-    while (frontier.length > 0) {
-      const id = frontier.pop()!;
-      for (const t of listTaskDependentsStmt.all(id) as TaskRow[]) {
-        if (chain.has(t.id) || !t.chain_step_id) continue;
-        if (t.verification_root_id && t.verification_root_id !== rootId) continue;
-        chain.set(t.id, t);
-        frontier.push(t.id);
-      }
-    }
-    for (const task of chain.values()) {
+    for (const task of dbApi.listChainSteps(rootId)) {
       if (after !== undefined && task.parent_task_id === after) continue;
       const step = dbApi.chainStepOf(task, definition, rootId);
       if (step) counts.set(step.id, (counts.get(step.id) ?? 0) + 1);
     }
     return (stepId) => counts.get(stepId) ?? 0;
+  },
+  /**
+   * Every task of the chain rooted at `rootId`, as a user pipeline's chain
+   * holds them: `listVerificationChain` (the root, its code, review and merge
+   * tasks), plus the steps the daemon created after them that it does not
+   * follow (a doc step, and whatever a doc step leads to). Those carry the
+   * step the daemon recorded, no `verification_root_id`, or this root's.
+   * Oldest first.
+   */
+  listChainSteps(rootId: string): TaskRow[] {
+    const chain = new Map(dbApi.listVerificationChain(rootId).map((t) => [t.id, t]));
+    const frontier = [...chain.keys()];
+    while (frontier.length > 0) {
+      const id = frontier.pop()!;
+      for (const t of listTaskDependentsStmt.all(id) as TaskRow[]) {
+        if (chain.has(t.id) || !t.chain_step_id || t.landing) continue;
+        if (t.verification_root_id && t.verification_root_id !== rootId) continue;
+        chain.set(t.id, t);
+        frontier.push(t.id);
+      }
+    }
+    return [...chain.values()].sort((a, b) => a.created_at - b.created_at);
   },
   /**
    * The definition the dependency gate judges a `code` dependency on
@@ -6763,6 +6785,11 @@ export const dbApi = {
   },
   setTaskVerificationMeta(id: string, iteration: number, rootId: string | null): void {
     setTaskVerificationMetaStmt.run(iteration, rootId, Date.now(), id);
+  },
+  /** The round of its chain a merge or doc step of a user pipeline was
+   *  created in, as the evaluator chose it (`chainRoundOf` reads it back). */
+  setTaskIteration(id: string, iteration: number): void {
+    setTaskIterationStmt.run(iteration, Date.now(), id);
   },
   /**
    * Handle SYSTEM DEATH of a task's mission (the agent never had a chance to

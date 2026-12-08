@@ -27,7 +27,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { CHAIN_DONE, dbApi, type TaskRow } from './db.js';
+import { CHAIN_DONE, db, dbApi, type TaskRow } from './db.js';
 import { writeRoles } from './projects.js';
 import { startTaskChain } from './task-chain.js';
 import { chainCapHold, runVerificationChain } from './verification-loop.js';
@@ -158,6 +158,39 @@ const ONE_ROUND_DOC = createKanbanPipeline({
   ],
 }, null, noCatalogue).definition.id;
 
+// The doc step is the terminal step: it releases the chain's dependents.
+const DOC_TERMINAL = createKanbanPipeline({
+  id: 'doc-terminal',
+  name: 'Code, then its doc',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'doc' } },
+    { id: 'doc', kind: 'doc', role: 'doc', terminal: true },
+  ],
+}, null, noCatalogue).definition.id;
+
+// A doc on the way to the terminal merge.
+const DOC_THEN_MERGE = createKanbanPipeline({
+  id: 'doc-then-merge',
+  name: 'Document, then merge',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'doc' } },
+    { id: 'doc', kind: 'doc', role: 'doc', on: { pass: 'merge' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+  ],
+}, null, noCatalogue).definition.id;
+
+// Two merges in a loop with no code or review in it: the terminal merge's
+// rounds bound it, well before either visit budget.
+const MERGE_LOOP = createKanbanPipeline({
+  id: 'merge-loop',
+  name: 'Stage, then land',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'stage' } },
+    { id: 'stage', kind: 'merge', role: 'merge', maxVisits: 5, output: merged, proof: mergedProof, on: { pass: 'land' } },
+    { id: 'land', kind: 'merge', role: 'merge', terminal: true, maxIterations: 2, maxVisits: 5, output: merged, proof: mergedProof, on: { pass: 'stage' } },
+  ],
+}, null, noCatalogue).definition.id;
+
 const app = express();
 app.use((_req, res, next) => { res.setHeader('connection', 'close'); next(); });
 app.use(express.json());
@@ -196,9 +229,11 @@ async function close(id: string, body: CloseBody): Promise<TaskRow> {
 }
 
 /** A root code task on its own worktree, started: its chain froze the pipeline. */
-function mkCode(title: string, pipeline: string): { id: string; wt: string; branch: string } {
+function mkCode(title: string, pipeline: string, integrationMode: string | null = null): { id: string; wt: string; branch: string } {
   const id = randomUUID();
-  dbApi.createTask(id, title, 'loops.coder', { type: 'code', description: `Brief of ${title}.`, project: PROJECT, pipeline, baseBranch: 'main' });
+  dbApi.createTask(id, title, 'loops.coder', {
+    type: 'code', description: `Brief of ${title}.`, project: PROJECT, pipeline, baseBranch: 'main', integrationMode,
+  });
   const branch = `timon/task/${id}`;
   const wt = join(WT_ROOT, id);
   git(REPO, 'worktree', 'add', '-q', '-b', branch, wt, 'main');
@@ -449,6 +484,127 @@ test('a step whose transition does not lead to a doc gets none, even when it end
   assert.equal(dbApi.getTask(root.id)!.status, 'BLOCKED');
   assert.equal(childrenOf(review.id, 'code').length, 0);
   assert.equal(childrenOf(review.id, 'doc').length, 0, 'the doc step is reached from the merge only');
+});
+
+test('a terminal doc step: created although a dependent waits, it holds the dependent until it is DONE', async () => {
+  const root = mkCode('Write the guide', DOC_TERMINAL);
+  const outside = dependentOf(root.id);
+  commitWork(root.wt, 'guide');
+  await close(root.id, { comment: 'guide written' });
+
+  // The dependent outside waits for the doc: the doc must not wait for it.
+  const doc = only(childrenOf(root.id, 'doc'), 'terminal doc');
+  assert.equal(doc.chain_step_id, 'doc');
+  assert.equal(startable(doc), true, 'the doc is the chain going on');
+  assert.equal(startable(outside), false, 'the terminal step is not reached yet');
+
+  await close(doc.id, { comment: 'documented' });
+  assert.equal(startable(outside), true, 'the terminal doc released the dependent');
+});
+
+test('a doc on the way to the terminal merge is created though a dependent waits, and the merge follows it', async () => {
+  const root = mkCode('Describe the API', DOC_THEN_MERGE);
+  const outside = dependentOf(root.id);
+  commitWork(root.wt, 'api');
+  await close(root.id, { comment: 'api described' });
+
+  const doc = only(childrenOf(root.id, 'doc'), 'doc');
+  assert.equal(doc.chain_step_id, 'doc');
+  assert.equal(startable(outside), false);
+  await close(doc.id, { comment: 'documented' });
+
+  const merge = only(childrenOf(doc.id, 'merge'), 'merge after the doc');
+  assert.equal(merge.chain_step_id, 'merge');
+  assert.equal(startable(merge), true);
+  assert.equal(startable(outside), false, 'the doc is not the terminal step');
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+  assert.equal(startable(outside), true);
+});
+
+test('a doc on the way to the terminal step does not wait for the work to land', async () => {
+  // A chain landing through a pull request: nothing has landed, and the
+  // landing waits for the terminal step, which is this doc.
+  const root = mkCode('Explain the release', DOC_TERMINAL, 'pr');
+  commitWork(root.wt, 'release');
+  await close(root.id, { comment: 'release explained' });
+  const doc = only(childrenOf(root.id, 'doc'), 'terminal doc');
+  assert.equal(doc.chain_step_id, 'doc');
+});
+
+test('a doc past the terminal step keeps the guards of the documentation that ends a chain', async () => {
+  const root = mkCode('Ship the import', TWO_DOCS);
+  commitWork(root.wt, 'import');
+  await close(root.id, { comment: 'import shipped' });
+  const merge = only(childrenOf(root.id, 'merge'), 'merge');
+  // A task created by hand after the merge: the merge is not the end any more.
+  const next = randomUUID();
+  dbApi.createTask(next, 'After the import', 'loops.coder', { type: 'code', description: 'Next.', project: PROJECT, deps: [merge.id], baseBranch: 'main' });
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+  assert.equal(childrenOf(merge.id, 'doc').length, 0, 'documented after what depends on it, as always');
+});
+
+test('a loop of two merges counts its rounds: the terminal merge\'s bound stops it', async () => {
+  const root = mkCode('Stage the theme', MERGE_LOOP);
+  commitWork(root.wt, 'theme');
+  await close(root.id, { comment: 'theme ready' });
+
+  // Each merge integrates a commit of its own: one sha proves one merge.
+  const integrate = (label: string): string => { commitWork(root.wt, label); return landOnMain(root.branch); };
+
+  const stage1 = only(childrenOf(root.id, 'merge'), 'stage 1');
+  assert.equal(stage1.chain_step_id, 'stage');
+  assert.equal(stage1.iteration, 1);
+  await close(stage1.id, { comment: 'staged', merged_sha: integrate('stage 1') });
+  const land1 = only(childrenOf(stage1.id, 'merge'), 'land 1');
+  assert.equal(land1.chain_step_id, 'land');
+  assert.equal(land1.iteration, 1);
+  await close(land1.id, { comment: 'landed', merged_sha: integrate('land 1') });
+
+  const stage2 = only(childrenOf(land1.id, 'merge'), 'stage 2');
+  assert.equal(stage2.chain_step_id, 'stage');
+  assert.equal(stage2.iteration, 2, 'the loop back counts one more round on the merge itself');
+  await close(stage2.id, { comment: 'staged again', merged_sha: integrate('stage 2') });
+  const land2 = only(childrenOf(stage2.id, 'merge'), 'land 2');
+  assert.equal(land2.iteration, 2);
+  await close(land2.id, { comment: 'landed again', merged_sha: integrate('land 2') });
+
+  // Round 3 is past the terminal merge's maxIterations (2); each step was
+  // visited twice of its five.
+  assert.equal(childrenOf(land2.id, 'merge').length, 0, 'no third round');
+  const blocked = dbApi.getTask(root.id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  assert.deepEqual(decodeDaemonMessage(blocked.blocked_reason_code), {
+    code: 'chain_loop_bound_reached', params: { step: 'land', max: 2, taskId: land2.id },
+  });
+});
+
+test('a chain frozen before the free graph documents its terminal merge, as it did', async () => {
+  const LEGACY = createKanbanPipeline({
+    id: 'legacy-doc',
+    name: 'Legacy doc',
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+    ],
+  }, null, noCatalogue).definition;
+  const root = mkCode('Archive the logs', LEGACY.id);
+  // The copy as a version before the free graph froze it: a doc step no
+  // transition leads to, which followed the end of the chain.
+  const frozen = { ...LEGACY, steps: [...LEGACY.steps, { ...LEGACY.steps[0]!, id: 'doc', kind: 'doc', role: 'doc', on: {}, output: {} }] };
+  db.prepare('UPDATE chain_pipelines SET definition = ? WHERE root_task_id = ?').run(JSON.stringify(frozen), root.id);
+  const outside = dependentOf(root.id);
+
+  commitWork(root.wt, 'logs');
+  await close(root.id, { comment: 'logs archived' });
+  const merge = only(childrenOf(root.id, 'merge'), 'merge');
+  assert.equal(dbApi.chainDefinitionOf(dbApi.getTask(merge.id)!).source, 'frozen', 'the copy is still followed');
+  assert.equal(startable(merge), true);
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+  assert.equal(startable(outside), true, 'the terminal merge released the dependent');
+
+  const doc = only(childrenOf(merge.id, 'doc'), 'doc after the terminal merge');
+  assert.equal(doc.chain_step_id, 'doc');
+  assert.equal(doc.agent_name, 'loops.librarian');
 });
 
 test('a built-in chain records its steps on the tasks the daemon creates', async () => {

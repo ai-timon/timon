@@ -48,7 +48,7 @@ test('the kinds run in any order the graph allows: a review after a merge, but n
   assert.match(issues[0]!.message, /a code step must come before it on every path/);
 });
 
-test('a doc step is never terminal, a review proves its verdict, a merge its sha, only a review fails', () => {
+test('a review proves its verdict, a merge its sha, only a review fails; a doc step may be terminal', () => {
   const issues = issuesOf([
     { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
     { id: 'review', kind: 'review', role: 'review', output: verdict, on: { pass: 'merge', fail: 'code' } },
@@ -56,7 +56,7 @@ test('a doc step is never terminal, a review proves its verdict, a merge its sha
     { id: 'doc', kind: 'doc', role: 'doc', terminal: true },
   ]);
   assert.deepEqual(issues.map((i) => i.path.join('.')).sort(), [
-    'steps.1.proof', 'steps.2.on.fail', 'steps.2.proof', 'steps.3.terminal',
+    'steps.1.proof', 'steps.2.on.fail', 'steps.2.proof',
   ]);
 });
 

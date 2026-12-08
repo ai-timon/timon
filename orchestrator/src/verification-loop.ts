@@ -138,13 +138,16 @@ function visitsOf(
 }
 
 /**
- * The round of the chain a step closed in. A code step and a review carry it
- * (`setTaskVerificationMeta`); a merge or a doc does not, so theirs is the
- * latest round of the chain, the work they stand on: its latest code
- * iteration, or a later review a person's decision sent the work back to.
+ * The round of a user pipeline's chain a step closed in. A code step and a
+ * review carry it (`setTaskVerificationMeta`), and so does a merge or doc step
+ * the daemon created for the chain (`chain_step_id`): the round the evaluator
+ * chose, one more after a loop, whatever kinds the loop passes through
+ * (merge A → merge B → merge A counts its rounds too). A merge or doc with no
+ * step (created by hand) stands on the latest round of the chain: its latest
+ * code iteration, or a later review a person's decision sent the work back to.
  */
 export function chainRoundOf(task: TaskRow, rootId: string): number {
-  if (task.type === 'code' || task.type === 'review') return task.iteration;
+  if (task.type === 'code' || task.type === 'review' || task.chain_step_id) return task.iteration;
   const rounds = dbApi.listTasksByVerificationRoot(rootId)
     .filter((t) => t.type === 'code' || t.type === 'review')
     .map((t) => t.iteration);
@@ -320,7 +323,7 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   // A user pipeline may merge right after its code step. No built-in does, so
   // their path below is unchanged.
   if (spawnsNext(next, 'merge')) {
-    await handleCodeToMerge(task, next.step);
+    await handleCodeToMerge(task, next.step, next.iteration);
     return;
   }
   // A user pipeline may also lead from a code step to another code step, or
@@ -487,8 +490,10 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
  *  main. Closes the code → review → merge → doc chain (the doc task is then
  *  created by doc-task.ts when the merge is DONE). Idempotent: skipped if a
  *  merge already depends on this review. Synchronous, so a person's decision
- *  can create it in the same run (`chain-approval-flow.ts`). */
-export function spawnMergeStep(review: TaskRow, step: PipelineStep): void {
+ *  can create it in the same run (`chain-approval-flow.ts`). `iteration` is
+ *  the round the evaluator chose for it, recorded on a user pipeline's merge
+ *  (`chainRoundOf`); a built-in's merge row stays as it always was. */
+export function spawnMergeStep(review: TaskRow, step: PipelineStep, iteration?: number): void {
   if (hasChildTask(review.id, 'merge')) {
     console.log(`[verification] review ${review.id} pass → merge already exists, skip`);
     return;
@@ -565,6 +570,7 @@ export function spawnMergeStep(review: TaskRow, step: PipelineStep): void {
     parentTaskId: review.id,
     chainStepId: step.id,
   });
+  if (iteration !== undefined && !mergeDefinition.builtin) dbApi.setTaskIteration(mergeId, iteration);
   console.log(after
     ? `[verification] code ${review.id} DONE → merge ${mergeId} (merger=${merger}, no review in its pipeline)`
     : `[verification] review ${review.id} pass → merge ${mergeId} (merger=${merger})`);
@@ -579,7 +585,7 @@ export function spawnMergeStep(review: TaskRow, step: PipelineStep): void {
  * chain ends there, and the doc follows if the pipeline has one), no second
  * merge on the same code task.
  */
-async function handleCodeToMerge(task: TaskRow, step: PipelineStep): Promise<void> {
+async function handleCodeToMerge(task: TaskRow, step: PipelineStep, iteration: number): Promise<void> {
   if (hasChildTask(task.id, 'merge')) return;
   if (task.merged_commit_sha) {
     console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip merge`);
@@ -591,7 +597,7 @@ async function handleCodeToMerge(task: TaskRow, step: PipelineStep): Promise<voi
     console.log(`[verification] code ${task.id} DONE with no diff — skip merge`);
     return;
   }
-  spawnMergeStep(task, step);
+  spawnMergeStep(task, step, iteration);
 }
 
 async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
@@ -612,7 +618,7 @@ async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Prom
   if (outcome === 'pass') {
     const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: approvalStateOf(task), visits });
     if (spawnsNext(next, 'merge')) {
-      spawnMergeStep(task, next.step);
+      spawnMergeStep(task, next.step, next.iteration);
       return;
     }
     // A user pipeline may lead a passing review to another review, or back
@@ -746,7 +752,7 @@ async function followStep(
     return true;
   }
   if (next.step.kind === 'merge') {
-    spawnMergeStep(task, next.step);
+    spawnMergeStep(task, next.step, next.iteration);
     return true;
   }
   if (next.step.kind === 'code') {
