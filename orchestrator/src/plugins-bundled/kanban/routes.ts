@@ -32,6 +32,7 @@ import { isTemplateBackend, llmOfMission, previewRoleAgent, roleForTaskType } fr
 import { taskProjectSlug } from '../../task-project.js';
 import { describePipelineUnavailable, taskPipelineAvailability } from '../../pipeline-step-runner.js';
 import { codeAwaitsMerge } from '../../merge-gate.js';
+import { humanStepCloseRefusal } from '../../human-step.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
 import { integrationTargetLabel, usesIntegrationBranch } from '../../git-integration.js';
 import { chainLanding, integrationOfTask } from '../../chain-landing.js';
@@ -508,6 +509,13 @@ export function closeTask(
   status: 'DONE' | 'BLOCKED',
   opts: { doneComment?: string; blockedReason?: string; summary?: string; byPerson?: boolean },
 ): void {
+  // A person's step is closed by its settlement alone (`human-step.ts`): the
+  // callers refuse it with a status of their own first; this holds if a new
+  // path forgets to.
+  if (status === 'DONE') {
+    const refusal = humanStepCloseRefusal(task);
+    if (refusal) throw new Error(refusal);
+  }
   let doneComment = opts.doneComment;
   // Before the transition, like the merge sha: `task_done` builds the return
   // from the stored row. Rewritten on every close so a reopened task never

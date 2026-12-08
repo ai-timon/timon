@@ -188,6 +188,32 @@ export function nextStep(
   return { kind: 'spawned', step: next, iteration };
 }
 
+/**
+ * The person's step a finished code step's chain still asks when the steps
+ * after it that work on its branch (reviews, merges) have nothing to work on:
+ * no Git, no changes, or a branch already marked merged. The daemon skips
+ * those steps (`verification-loop.ts`) and follows their `pass` transitions,
+ * as if each had passed, to the first person's step: a sign-off the pipeline
+ * requires is never dropped because the branch is empty. `from` is the last
+ * skipped step, the one whose `pass` leads to `person`. Null for a built-in,
+ * and when that way reaches anything else first (a code step, a doc, its end):
+ * the chain then ends at the code step, as it always did.
+ */
+export function personPastBranchSteps(
+  def: PipelineDefinition, step: PipelineStep | undefined,
+): { from: PipelineStep; person: PipelineStep } | null {
+  if (def.builtin || !step) return null;
+  const seen = new Set<string>([step.id]);
+  let from = step;
+  for (let next = partStepById(def, step.on.pass); next && !seen.has(next.id); next = partStepById(def, next.on.pass)) {
+    if (isHumanStepKind(next.kind)) return from === step ? null : { from, person: next };
+    if (next.kind !== 'review' && next.kind !== 'merge') return null;
+    seen.add(next.id);
+    from = next;
+  }
+  return null;
+}
+
 /** Does the chain create a step of `kind` right after this finished step? */
 export function spawnsNext<K extends ChainStepKind>(
   next: ChainNext, kind: K,

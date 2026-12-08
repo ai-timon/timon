@@ -53,9 +53,9 @@ import { dbApi, type TaskRow, type TaskType } from './db.js';
 import { builtinDefinitionFor, definitionFor, DEFAULT_PIPELINE } from './pipeline-modes.js';
 import type { ChainDefinition } from './pipeline-chain.js';
 import { isHumanStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
-import { humanStepFeedback, openHumanStep } from './human-step.js';
+import { chainStepOutcome, humanStepFeedback, openHumanStep } from './human-step.js';
 import {
-  maxIterationsOf, nextStep, partStepById, partStepOf, spawnsNext, stepOutcome, type ChainNext,
+  maxIterationsOf, nextStep, partStepById, partStepOf, personPastBranchSteps, spawnsNext, stepOutcome, type ChainNext,
 } from './pipeline-evaluator.js';
 import { loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
@@ -324,7 +324,7 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   // A user pipeline may merge right after its code step. No built-in does, so
   // their path below is unchanged.
   if (spawnsNext(next, 'merge')) {
-    await handleCodeToMerge(task, next.step, next.iteration);
+    if (!(await handleCodeToMerge(task, next.step, next.iteration))) await askPersonPastSkippedBranch(task, chain, definition);
     return;
   }
   // A user pipeline may also lead from a code step to another code step, or
@@ -355,6 +355,7 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   // would only start a chain nobody needs.
   if (task.merged_commit_sha) {
     console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip review`);
+    await askPersonPastSkippedBranch(task, chain, definition);
     return;
   }
 
@@ -383,6 +384,7 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   const integrated = diff && !diff.hasChanges ? await integratedWork(task) : null;
   if (!diff || (!diff.hasChanges && !integrated)) {
     console.log(`[verification] code ${task.id} DONE with no diff — skip review`);
+    await askPersonPastSkippedBranch(task, chain, definition);
     return;
   }
 
@@ -597,19 +599,42 @@ export function spawnMergeStep(review: TaskRow, step: PipelineStep, iteration?: 
  * chain ends there, and the doc follows if the pipeline has one), no second
  * merge on the same code task.
  */
-async function handleCodeToMerge(task: TaskRow, step: PipelineStep, iteration: number): Promise<void> {
-  if (hasChildTask(task.id, 'merge')) return;
+/** False when the merge is skipped for want of anything to merge (marked
+ *  merged, no Git, no changes); true when it exists or was created. */
+async function handleCodeToMerge(task: TaskRow, step: PipelineStep, iteration: number): Promise<boolean> {
+  if (hasChildTask(task.id, 'merge')) return true;
   if (task.merged_commit_sha) {
     console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip merge`);
-    return;
+    return false;
   }
   const diff = await diffSummary(task);
   const integrated = diff && !diff.hasChanges ? await integratedWork(task) : null;
   if (!diff || (!diff.hasChanges && !integrated)) {
     console.log(`[verification] code ${task.id} DONE with no diff — skip merge`);
-    return;
+    return false;
   }
   spawnMergeStep(task, step, iteration);
+  return true;
+}
+
+/**
+ * A code step whose branch steps (its review, its merge) were skipped for
+ * want of anything to work on still asks the person's step they lead to on
+ * `pass` (`personPastBranchSteps`): the chain's dependents wait for that
+ * sign-off (`merge-gate.ts`), and nothing else would ever open it. The
+ * skipped steps never ran, so none is asked for an approval; the person's
+ * step is bounded by its visit budget as on any transition. True when the
+ * step is open (now or already).
+ */
+async function askPersonPastSkippedBranch(task: TaskRow, chain: ChainDefinition, definition: PipelineDefinition): Promise<boolean> {
+  const past = personPastBranchSteps(definition, stepOfTask(task, definition, chain));
+  if (!past) return false;
+  const next = nextStep(definition, {
+    step: past.from, outcome: 'pass', iteration: task.iteration,
+    approval: 'approved', visits: visitsOf(task, chain.rootId, definition),
+  });
+  console.log(`[verification] code ${task.id}: nothing to review or merge — on to the person's step ${past.person.id}`);
+  return followStep(task, chain, definition, next);
 }
 
 async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
@@ -1152,7 +1177,7 @@ export async function reconcileMissingUserSteps(): Promise<void> {
     // job's merge, stand for none.
     const step = stepOfTask(task, chain.definition, chain);
     if (!step) continue;
-    const outcome = stepOutcome(step.kind, task);
+    const outcome = chainStepOutcome(step.kind, task);
     if (outcome === 'unreadable') continue;
     // A step waiting for a person, or one a person sent back (its iteration
     // is created by the decision itself, `chain-approval-flow.ts`), is never
@@ -1190,7 +1215,11 @@ export async function reconcileMissingUserSteps(): Promise<void> {
     }
     if (kind === 'review' || kind === 'merge') {
       if (hasChildTask(task.id, kind)) continue;
-      if (task.type === 'code' && task.merged_commit_sha) continue;
+      // A code step whose branch steps are skipped still asks the person's
+      // step past them: caught up until it exists, then left alone.
+      const past = task.type === 'code' ? personPastBranchSteps(chain.definition, step) : null;
+      if (past && hasStepChild(task.id, past.person.id)) continue;
+      if (task.type === 'code' && task.merged_commit_sha && !past) continue;
     }
     if (task.type === 'review' && task.verification_root_id && findIterationChild(task, task.verification_root_id)) continue;
     console.warn(`[verification] reconcile: ${task.type} ${task.id} of pipeline ${chain.definition.id} has no ${kind} step → catch-up`);
@@ -1239,7 +1268,7 @@ export function userChainNext(
   const step = stepOfTask(task, definition, chain);
   if (!step) return null;
   const next = nextStep(definition, {
-    step, outcome: stepOutcome(step.kind, task), iteration: chainRoundOf(task, chain.rootId),
+    step, outcome: chainStepOutcome(step.kind, task), iteration: chainRoundOf(task, chain.rootId),
     approval: approvalStateOf(task), visits: visitsOf(task, chain.rootId, definition),
   });
   return { chain, definition, step, next };

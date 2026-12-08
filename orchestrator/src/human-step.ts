@@ -15,9 +15,10 @@
  * - Past its deadline (`deadlineHours`, optional) the reconcile sweep closes
  *   it as timed out (`expireHumanSteps`); without one it never expires.
  *
- * Its closing is a `task_done` like any other: the chain runs on, the
- * evaluator reads the step's outcome from that comment (`stepOutcome`): the
- * verdict its `review_verdict` proof read (`pass` or `fail`), or `timeout`.
+ * Its closing is a `task_done` like any other: the chain runs on, and the
+ * daemon reads the step's outcome from its settlement (`humanStepOutcome`):
+ * the verdict its `review_verdict` proof read (`pass` or `fail`), or
+ * `timeout`. The comment its task closes with says the same, for the board.
  * The visits it costs are counted like any step's: its task carries the step.
  */
 import { randomUUID } from 'node:crypto';
@@ -26,7 +27,7 @@ import { db, dbApi, type ChainHumanStepRow, type TaskRow } from './db.js';
 import { daemonMessage } from './daemon-message.js';
 import { createNotification } from './notifications.js';
 import { isHumanStepKind, type OutputField, type PipelineStep } from './pipeline-definition.js';
-import { HUMAN_STEP_TIMEOUT_LINE } from './pipeline-evaluator.js';
+import { HUMAN_STEP_TIMEOUT_LINE, stepOutcome, type StepOutcome } from './pipeline-evaluator.js';
 import { readUserStepOutput, type StepOutputIssue } from './pipeline-step-output.js';
 import { userPipelineStepOf } from './user-pipeline-step.js';
 
@@ -48,6 +49,49 @@ export function humanStepOf(task: TaskRow): PipelineStep | null {
 export function holdsForPerson(task: TaskRow): boolean {
   if (dbApi.humanStepOfTask(task.id) !== undefined) return true;
   return task.type === 'chore' && !!task.chain_step_id && humanStepOf(task) !== null;
+}
+
+/**
+ * Why `task` may not be closed as DONE by the path asking: it is a person's
+ * step, which only its settlement closes (`finishHumanStepTask`, after the
+ * form or the deadline). Every other close path (the task routes, a plugin's
+ * `ctx.kanban`, a mark-merged) checks this first; `closeTask` asserts it.
+ * Null for any other task.
+ */
+export function humanStepCloseRefusal(task: TaskRow): string | null {
+  if (!holdsForPerson(task)) return null;
+  const step = task.chain_step_id ?? 'unknown';
+  return `step "${step}" is a person's step: its assignee closes it from the board, through its form (/api/kanban/human-steps)`;
+}
+
+/**
+ * How a person's step left, read from its settlement (`chain_human_steps` and
+ * the output stored with it), never from its task's comment: `timeout` past
+ * its deadline, `fail` when its `review_verdict` proof read a refusal in what
+ * the person handed over, `pass` otherwise. `unreadable` while it is not
+ * settled (its task closed by some other way), so the chain waits rather than
+ * going on without the person.
+ */
+export function humanStepOutcome(task: Pick<TaskRow, 'id'>): StepOutcome {
+  const row = dbApi.humanStepOfTask(task.id);
+  if (!row || row.status === 'pending') return 'unreadable';
+  if (row.status === 'timed_out') return 'timeout';
+  const full = dbApi.getTask(task.id);
+  const step = full ? humanStepOf(full) : null;
+  if (!step) return 'unreadable';
+  const reading = readUserStepOutput(step, { output: dbApi.getTaskStepOutput(task.id)?.output ?? {} });
+  if (!reading.ok) return 'unreadable';
+  return reading.verdict === 'changes_requested' ? 'fail' : 'pass';
+}
+
+/** A chain step's outcome as the daemon reads it: a person's step from its
+ *  settlement (`humanStepOutcome`), any other from its task's contract. */
+export function chainStepOutcome(
+  kind: string, task: Pick<TaskRow, 'id' | 'done_comment'> & { merged_commit_sha?: string | null },
+): StepOutcome {
+  return isHumanStepKind(kind)
+    ? humanStepOutcome(task)
+    : stepOutcome(kind, { done_comment: task.done_comment, merged_commit_sha: task.merged_commit_sha ?? null });
 }
 
 /** Who a person's step waits for: the account it names when that account

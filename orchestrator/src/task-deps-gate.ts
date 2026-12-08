@@ -9,6 +9,7 @@ import { chainLanding, integrationOfTask } from './chain-landing.js';
 import { dbApi, type TaskRow } from './db.js';
 import { releasedBeforeLanding } from './job-github-steps.js';
 import { evaluateDeps, type DepGate } from './merge-gate.js';
+import { chainStepOutcome } from './human-step.js';
 import { pluginJobHold } from './plugin-job-state.js';
 
 /** Evaluates a task's deps (all DONE, + `pass` verdict required on a
@@ -69,5 +70,7 @@ export function partsDepsGate(task: Pick<TaskRow, 'type' | 'deps'> & Partial<Tas
       if (!chain || chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) return null;
       return { definition: chain.definition, rootId: chain.rootId };
     },
+    // A person's step is read from its settlement, never from its comment.
+    chainStepOutcome,
   );
 }

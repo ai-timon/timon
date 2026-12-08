@@ -30,7 +30,8 @@ import type { TaskRow } from '../../db.js';
 import { describeStepOutputIssues, readUserStepOutput, type StepOutputIssue } from '../../pipeline-step-output.js';
 import { userPipelineStepOf } from '../../user-pipeline-step.js';
 import { parseReviewVerdict } from '../../review-verdict.js';
-import { isHumanStepKind, type PipelineStep } from '../../pipeline-definition.js';
+import type { PipelineStep } from '../../pipeline-definition.js';
+import { humanStepCloseRefusal } from '../../human-step.js';
 import { apiError } from '../../api-error.js';
 
 export type StepCloseCheck =
@@ -67,6 +68,15 @@ export function checkStepClose(
   input: { output: unknown; comment: string | null | undefined; verdict: string | null | undefined; mergedSha: string | null | undefined },
 ): StepCloseCheck {
   const sent = input.output !== undefined && input.output !== null;
+  // A person's step is closed by its assignee through its form, never here:
+  // not by an agent or a token, and not by a person bypassing its contract.
+  const personOnly = humanStepCloseRefusal(task);
+  if (personOnly) {
+    return {
+      ok: false,
+      error: { code: 'human_step_form_only', message: personOnly, issues: [], step: task.chain_step_id ?? '', status: 403 },
+    };
+  }
   const user = userPipelineStepOf(task);
   if (!user) {
     if (!sent) return { ok: true, accepted: null };
@@ -77,20 +87,6 @@ export function checkStepClose(
         message: 'output is only for a task of a Kanban pipeline step with an output contract: close with comment, verdict and merged_sha',
         issues: [{ path: ['output'], message: 'this task has no step contract' }],
         status: 400,
-      },
-    };
-  }
-  // A person's step is closed by its assignee through its form, never here:
-  // not by an agent or a token, and not by a person bypassing its contract.
-  if (isHumanStepKind(user.step.kind)) {
-    return {
-      ok: false,
-      error: {
-        code: 'human_step_form_only',
-        message: `step "${user.step.id}" is a person's step: its assignee closes it from the board, through its form (/api/kanban/human-steps)`,
-        issues: [],
-        step: user.step.id,
-        status: 403,
       },
     };
   }
