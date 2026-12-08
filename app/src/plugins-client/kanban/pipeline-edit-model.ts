@@ -351,9 +351,11 @@ export function transitionTargets(steps: readonly PipelineStepView[], id: string
 }
 
 /** The part steps a step may fail to: any of them but itself, the request
- *  for changes of a person who approves the step included. */
+ *  for changes of a person who approves the step included. A review never
+ *  fails into a merge (the merge waits for a passing review). */
 export function failTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
-  return transitionTargets(steps, id);
+  const targets = transitionTargets(steps, id);
+  return steps.find((s) => s.id === id)?.kind === 'review' ? targets.filter((s) => s.kind !== 'merge') : targets;
 }
 
 /** Is `target` placed before `id` on the line? A transition there goes back. */

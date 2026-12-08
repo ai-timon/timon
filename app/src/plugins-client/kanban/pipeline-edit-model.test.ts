@@ -112,8 +112,10 @@ test('normalizing keeps every arrow back, of any event, and drops a forward fail
     { pass: 'merge', timeout: 'code' },
     { pass: 'review' },
   ]);
-  // The free graph: any other part step, earlier or later, whatever the event.
-  assert.deepEqual(failTargets(steps, 'review').map((s) => s.id), ['code', 'merge']);
+  // The free graph: any other part step, earlier or later, whatever the event;
+  // a review still never fails into a merge.
+  assert.deepEqual(failTargets(steps, 'review').map((s) => s.id), ['code']);
+  assert.deepEqual(failTargets(steps, 'merge').map((s) => s.id), ['code', 'review']);
   assert.deepEqual(transitionTargets(steps, 'code').map((s) => s.id), ['review', 'merge']);
   assert.deepEqual([isEarlier(steps, 'merge', 'code'), isEarlier(steps, 'code', 'merge')], [true, false]);
   assert.deepEqual(setTransition(steps[2]!, 'timeout', 'code').on, { pass: 'review', timeout: 'code' });

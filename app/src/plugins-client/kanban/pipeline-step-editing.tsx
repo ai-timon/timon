@@ -24,7 +24,7 @@ import {
   APPROVAL_PROOF, canAddApproval, canNameAgent, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, STEP_KIND_ORDER,
   type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
   insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
-  isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
+  failTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
   detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
@@ -904,7 +904,10 @@ export function TransitionFields({
   const events = stepEvents(step);
   // A review fails on its verdict, a step a person approves when they request
   // changes, a person's step on the verdict they hand over.
-  const fails = events.includes('fail') && targets.length > 0;
+  const failOptions = failTargets(pipeline.steps, step.id);
+  const failElsewhere = step.on.fail !== undefined && !failOptions.some((s) => s.id === step.on.fail)
+    ? pipeline.steps.find((s) => s.id === step.on.fail) : undefined;
+  const fails = events.includes('fail') && (failOptions.length > 0 || !!failElsewhere);
   // A person's step expires once it has a deadline (set in its own section);
   // a timeout stored on any other step is shown so it can be taken away.
   const times = events.includes('timeout') || step.on.timeout !== undefined;
@@ -931,7 +934,9 @@ export function TransitionFields({
             <select data-edit-fail value={step.on.fail ?? ''} className={cn(SELECT, failIssues.length && 'ring-1 ring-destructive')}
               onChange={(e) => patch(step.id, (s) => setTransition(s, 'fail', e.target.value || undefined))}>
               <option value="">{t('kanbanPipelines.edit.failNone')}</option>
-              {targets.map((target) => option(target, 'kanbanPipelines.edit.goTo'))}
+              {/* A fail stored where the picker offers none (a review into a merge) shows as it is, for the save to refuse. */}
+              {failElsewhere && <option value={failElsewhere.id}>{stepName(failElsewhere)}</option>}
+              {failOptions.map((target) => option(target, 'kanbanPipelines.edit.goTo'))}
             </select>
           </Labelled>
           <IssueLines issues={failIssues} />
