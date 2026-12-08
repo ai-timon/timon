@@ -22,6 +22,12 @@ export type PipelineId = (typeof PIPELINES)[number];
 /** The definition used when a task names no pipeline, or one that is not known. */
 export const DEFAULT_PIPELINE: PipelineId = 'full';
 
+/**
+ * A built-in step. Each one comes from the built-in step template of its kind
+ * (`step-template-definition.ts`, which reads them back from `full`): the
+ * reference says so, and the tests pin that every built-in step is what its
+ * template resolves to, so the two cannot drift apart.
+ */
 function step(s: Pick<PipelineStep, 'id' | 'kind' | 'role'> & Partial<PipelineStep>): PipelineStep {
   return {
     instructions: '',
@@ -33,6 +39,7 @@ function step(s: Pick<PipelineStep, 'id' | 'kind' | 'role'> & Partial<PipelineSt
     scope: 'part',
     createdBy: 'daemon',
     ...s,
+    template: `${s.kind}@1`,
   };
 }
 

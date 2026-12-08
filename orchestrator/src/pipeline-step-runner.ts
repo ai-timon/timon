@@ -29,6 +29,7 @@ import { isChainStepKind, type PipelineDefinition, type PipelineStep } from './p
 import { entryStepOf, partStepById } from './pipeline-evaluator.js';
 import { readRoles, type TaskRole } from './projects.js';
 import { taskProjectSlug } from './task-project.js';
+import { unresolvedTemplateStep } from './kanban-step-templates.js';
 
 /**
  * The agent a part step of `definition` names (the step, or its id), or null:
@@ -77,7 +78,10 @@ export type PipelineUnavailable =
   /** An agent the step falls to (its post's, or the task's own when the post
    *  is vacant) works outside the project's repository: never named, since it
    *  may be the request's own value. */
-  | { step: string; kind: string; reason: 'runner_other_repo' };
+  | { step: string; kind: string; reason: 'runner_other_repo' }
+  /** The step template the step was made from no longer resolves for the
+   *  pipeline's owner (`unresolvedTemplateStep`), whatever the project. */
+  | { step: string; kind: string; reason: 'template_unresolved' };
 
 /**
  * Does the agent `name` work in the Git repository of `project`'s folder
@@ -181,6 +185,10 @@ export function pipelineUnavailable(
   launcher: string | null = null,
 ): PipelineUnavailable | null {
   if (definition.builtin) return null;
+  // A step whose template its owner can no longer use: the pipeline is not
+  // what it was saved as for them, wherever it would run.
+  const unresolved = unresolvedTemplateStep(definition);
+  if (unresolved) return { step: unresolved.id, kind: unresolved.kind, reason: 'template_unresolved' };
   const oneRepository = namesStepAgent(definition) && !!project;
   const repository = oneRepository && project ? projectRepositoryOf(project) : null;
   const outside = (agent: string) => repository === null || agentRepositoryOf(agent) !== repository;
@@ -272,6 +280,7 @@ export function describePipelineUnavailable(u: PipelineUnavailable): string {
   if (u.reason === 'no_agent') return `not available in this project: no agent for the ${u.kind} step`;
   if (u.reason === 'agent_other_repo') return `not available in this project: ${u.agent}, who runs the ${u.kind} step, works in another repository`;
   if (u.reason === 'runner_other_repo') return `not available in this project: the agent that would run the ${u.kind} step works outside this project's Git repository`;
+  if (u.reason === 'template_unresolved') return `not available: the step template of the ${u.kind} step "${u.step}" no longer exists, or its owner no longer sees it`;
   return `not available in this project: ${u.agent}, who runs the ${u.kind} step, is not in this project`;
 }
 

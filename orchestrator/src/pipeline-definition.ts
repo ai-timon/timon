@@ -97,6 +97,46 @@ export const STEP_KIND_BEHAVIOURS = {
   wait_remote_merge: ['run_by_daemon', 'holds_dependents_until_merged'],
 } as const satisfies Record<ImplementedStepKind, readonly string[]>;
 
+/**
+ * What a step does to the chain's Git work, as the graph rules read it
+ * (`graphIssues`), never from its kind's name: `writes_worktree` (it works in
+ * the worktree the chain's branch lives in, and the entry step creates it),
+ * `merges_branch` (it integrates that branch into its base), `opens_pr` (it
+ * opens a pull request from it), or `none`. A step template declares them
+ * (`step-template-definition.ts`); for the steps the engine runs today they
+ * follow from the kind and its proofs (`capabilitiesOf`).
+ */
+export const STEP_CAPABILITIES = ['none', 'writes_worktree', 'merges_branch', 'opens_pr'] as const;
+export type StepCapability = (typeof STEP_CAPABILITIES)[number];
+
+/**
+ * The capabilities of a step the engine runs: a code step writes the
+ * worktree, and also merges its branch when it proves a `merged_sha` (the
+ * coder integrates its own branch, `code-self`); a merge step merges the
+ * branch; the `open_pr` step opens the pull request; every other step works
+ * without changing the branch.
+ */
+export function capabilitiesOf(step: { kind: string; proof: readonly { id: string }[] }): StepCapability[] {
+  if (step.kind === 'code') {
+    return step.proof.some((p) => p.id === 'merged_sha') ? ['writes_worktree', 'merges_branch'] : ['writes_worktree'];
+  }
+  if (step.kind === 'merge') return ['merges_branch'];
+  if (step.kind === 'open_pr') return ['opens_pr'];
+  return ['none'];
+}
+
+/** Does the step have the capability (`capabilitiesOf`)? */
+export function hasCapability(step: { kind: string; proof: readonly { id: string }[] }, capability: StepCapability): boolean {
+  return capabilitiesOf(step).includes(capability);
+}
+
+/**
+ * A step template reference as a pipeline step stores it: the template's id
+ * and the version the step was resolved from (`<id>@<version>`). A template
+ * id follows the step id rule.
+ */
+export const TEMPLATE_REF_RE = /^[a-z][a-z0-9_-]{0,39}@[1-9][0-9]{0,8}$/;
+
 /** What a `wait_checks` or `wait_remote_review` step does when the forge
  *  reports a failure: `ask` a person to click a repair (the landing's own
  *  behaviour), or `repair` it automatically, bounded the same way. */
@@ -253,6 +293,11 @@ export const pipelineStepSchema = z.strictObject({
   id: slug,
   /** A built-in kind, or a plugin's (`<plugin-id>:<kind>`, a daemon-run job step). */
   kind: stepKindSchema,
+  /** The step template the step was resolved from (`<id>@<version>`): the
+   *  store filled the step's kind, runner, contract and proofs from it when
+   *  the definition was saved (`kanban-step-templates.ts`). Absent on a step
+   *  written inline, as every step was before the step library. */
+  template: z.string().regex(TEMPLATE_REF_RE, 'a step template reference: <template id>@<version>').optional(),
   /** Project role whose agent runs the step (`timon project roles`). Absent
    *  only on a step the daemon runs itself (`DAEMON_RUN_STEP_KINDS`). */
   role: slug.optional(),
@@ -462,6 +507,11 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
         ctx.addIssue({ code: 'custom', path: at('agent'), message: 'only a part step the daemon chains (code, review, merge, doc) runs on a named agent' });
       }
     }
+    // A template describes a step an agent or a person runs in the part's
+    // chain: the GitHub and plugin steps keep their own kinds.
+    if (step.template !== undefined && !isChainStepKind(step.kind)) {
+      ctx.addIssue({ code: 'custom', path: at('template'), message: 'only a code, review, merge or doc step comes from a step template' });
+    }
     if (step.fallbackBackend === 'none' && step.fallbackModel !== undefined) {
       ctx.addIssue({ code: 'custom', path: at('fallbackModel'), message: 'no fallback model when the fallback backend is "none"' });
     }
@@ -537,9 +587,6 @@ function pluginOrderIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
   if (first >= 0) ctx.addIssue({ code: 'custom', path: ['steps', first, 'kind'], message: 'a pipeline with GitHub steps has no plugin step' });
 }
 type IssueSink = { addIssue: (issue: { code: 'custom'; path: (string | number)[]; message: string }) => void };
-
-/** Kinds that work in the chain's worktree, which a code step creates. */
-const WORKTREE_KINDS: ReadonlySet<string> = new Set(['review', 'merge']);
 
 /**
  * The events a part step can actually leave on today, so the graph is judged
@@ -628,20 +675,27 @@ function entryIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
  *  - every part step can be reached from the entry step;
  *  - from every part step the chain can still reach its terminal step, or the
  *    step runs once the terminal step released the dependents (a doc);
- *  - a review reads, and a merge integrates, the branch a code step produces
- *    in the chain's worktree: every path from the entry step to one of them
- *    passes through a code step.
- * Each message names the step; a transition target is only quoted once the
- * schema accepted it as a step id.
+ *  - a step that merges the branch, or opens a pull request from it, works on
+ *    what a step that writes the worktree produced: every path from the entry
+ *    step to it passes through such a step (the entry step is one, so a
+ *    definition whose entry is right meets this rule; it still names the step
+ *    when the entry is wrong).
+ * The rules read the steps' capabilities (`capabilitiesOf`), never the name of
+ * their kind. Each message names the step; a transition target is only quoted
+ * once the schema accepted it as a step id.
  */
 function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, number>, ctx: IssueSink): void {
   const entry = steps[0];
   if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') return;
   // The root task the plan creates is a code task working in its own
-  // worktree: the entry step is a code step. A definition stored before this
-  // rule keeps reading as it was written (no graph rule applies to it).
-  if (entry.kind !== 'code') {
-    ctx.addIssue({ code: 'custom', path: ['steps', 0, 'kind'], message: 'the entry step is the root task the plan creates: it must be a code step' });
+  // worktree, which it creates: the entry step writes the worktree, and only
+  // a code step does. A definition stored before this rule keeps reading as
+  // it was written (no graph rule applies to it).
+  if (!hasCapability(entry, 'writes_worktree')) {
+    ctx.addIssue({
+      code: 'custom', path: ['steps', 0, 'kind'],
+      message: 'the entry step is the root task the plan creates: it must be a code step, the step that writes the worktree',
+    });
   }
   const part = steps.map((s, i) => ({ s, i })).filter(({ s }) => s.scope === 'part');
   const successors = (i: number): number[] => executableTargets(steps[i]!)
@@ -676,18 +730,24 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
       ctx.addIssue({ code: 'custom', path: ['steps', i, 'on'], message: 'the terminal step cannot be reached from this step: the chain would never release its dependents' });
     }
   }
-  // Reached from the entry step without passing through a code step: no
-  // branch exists there yet.
-  const beforeCode = walk([0], (i) => steps[i]!.kind !== 'code');
+  // Reached from the entry step without passing through a step that writes
+  // the worktree: no branch exists there yet.
+  const beforeWorktree = walk([0], (i) => !hasCapability(steps[i]!, 'writes_worktree'));
   for (const { s, i } of part) {
-    // The entry step itself: the entry rule above already said it.
-    if (!WORKTREE_KINDS.has(s.kind) || !beforeCode.has(i) || i === 0) continue;
-    ctx.addIssue({
-      code: 'custom', path: ['steps', i, 'kind'],
-      message: s.kind === 'merge'
-        ? 'a merge step integrates the branch a code step produces: a code step must come before it on every path from the entry step'
-        : 'a review step reads the branch a code step produces: a code step must come before it on every path from the entry step',
-    });
+    // The entry step itself: the entry rule above already said it. A step
+    // that writes the worktree merges its own branch (`code-self`).
+    if (!beforeWorktree.has(i) || i === 0 || hasCapability(s, 'writes_worktree')) continue;
+    if (hasCapability(s, 'merges_branch')) {
+      ctx.addIssue({
+        code: 'custom', path: ['steps', i, 'kind'],
+        message: 'a merge step integrates the branch a code step produces: a code step must come before it on every path from the entry step',
+      });
+    } else if (hasCapability(s, 'opens_pr')) {
+      ctx.addIssue({
+        code: 'custom', path: ['steps', i, 'kind'],
+        message: 'a step that opens a pull request needs the branch a code step produces: a code step must come before it on every path from the entry step',
+      });
+    }
   }
 }
 
@@ -740,7 +800,8 @@ function githubStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
  */
 function githubOrderIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
   let lastRank = -1;
-  const hasOpen = steps.some((s) => s.kind === 'open_pr');
+  // What a wait step waits on is the pull request a step opened.
+  const hasOpen = steps.some((s) => hasCapability(s, 'opens_pr'));
   steps.forEach((step, i) => {
     const rank = (GITHUB_STEP_KINDS as readonly string[]).indexOf(step.kind);
     if (rank < 0) return;

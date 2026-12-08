@@ -1,0 +1,381 @@
+/**
+ * Tests of the Kanban step library (`kanban-step-templates.ts`,
+ * `step-template-definition.ts`): the template schema, the built-in templates
+ * the built-in pipelines come from, the store (versions, visibility, owner
+ * writes, duplicate, delete refused while a pipeline uses the template), a
+ * pipeline step resolved from a template (overrides, added contract), the
+ * chain freezing the resolved steps, and a template that no longer resolves
+ * making the pipeline unavailable and its root blocked at first start.
+ *
+ * `npm test -- src/kanban-step-templates.test.ts`
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-kanban-step-templates-test-'));
+await import('../tests/helpers/paid-license.js');
+const { createTestAccount, grantTestPermissions } = await import('../tests/helpers/accounts.js');
+const { db, dbApi } = await import('./db.js');
+const { BUILTIN_PIPELINES, definitionFor } = await import('./pipeline-modes.js');
+const { capabilitiesOf, pipelineDefinitionSchema } = await import('./pipeline-definition.js');
+const {
+  BUILTIN_STEP_TEMPLATES, resolveStepTemplates, stepTemplateSchema,
+} = await import('./step-template-definition.js');
+const {
+  createStepTemplate, deleteStepTemplate, duplicateStepTemplate, getStepTemplate, listStepTemplates,
+  stepTemplateLookup, unresolvedTemplateStep, updateStepTemplate, validateStepTemplate,
+} = await import('./kanban-step-templates.js');
+const {
+  KanbanPipelineError, createKanbanPipeline, duplicateKanbanPipeline, getKanbanPipeline, updateKanbanPipeline,
+} = await import('./kanban-pipelines.js');
+const { pipelineUnavailable, describePipelineUnavailable } = await import('./pipeline-step-runner.js');
+const { pendingRootOf } = await import('./user-pipeline-step.js');
+const { blockIfPipelineUnresolved } = await import('./dispatcher.js');
+const { decodeDaemonMessage } = await import('./daemon-message.js');
+const { freezePipelineCopy } = await import('./pipeline-chain.js');
+type Viewer = import('./db.js').DbViewer;
+
+const alice = createTestAccount(dbApi, { email: 'alice@example.test', name: 'Alice', passwordHash: 'x' });
+const bob = createTestAccount(dbApi, { email: 'bob@example.test', name: 'Bob', passwordHash: 'x' });
+const auditor = createTestAccount(dbApi, { email: 'auditor@example.test', name: 'Auditor', passwordHash: 'x' });
+grantTestPermissions(dbApi, auditor.id, ['tasks:read:all']);
+const viewerOf = (id: string, isSuperadmin = false): Viewer => ({ id, isSuperadmin, permissions: dbApi.listPermissionsForUser(id) });
+const A = () => viewerOf(alice.id);
+const B = () => viewerOf(bob.id);
+const admin: Viewer = { id: 'admin', isSuperadmin: true };
+
+/** Accepts any LLM id: the catalogue of a test home is not the point here. */
+const opts = { checkModels: () => [], now: () => 1000 };
+
+function refused(fn: () => unknown, code: string, pattern?: RegExp): InstanceType<typeof KanbanPipelineError> {
+  try { fn(); } catch (error) {
+    assert.ok(error instanceof KanbanPipelineError, String(error));
+    assert.equal(error.code, code, error.message);
+    if (pattern) assert.match(error.message, pattern);
+    return error;
+  }
+  assert.fail(`expected a ${code} refusal`);
+}
+
+function reset(): void {
+  db.exec('DELETE FROM kanban_pipelines');
+  db.exec('DELETE FROM kanban_step_templates');
+}
+
+/** A security review an account writes once and reuses. */
+function securityReview(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'security-review', name: 'Security review', icon: 'shield', description: 'Looks for injection and secrets.',
+    executor: 'agent', kind: 'review', instructions: 'Check for injection, secrets in logs, missing auth.',
+    model: 'some-model', backend: 'claude',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] }, threats: { type: 'list', required: false } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+    ...extra,
+  };
+}
+
+/** code → <template review> → merge. */
+function stepsWith(review: Record<string, unknown>): unknown[] {
+  return [
+    { id: 'code', template: 'code@1', on: { pass: 'audit' } },
+    { id: 'audit', on: { pass: 'merge', fail: 'code' }, ...review },
+    { id: 'merge', template: 'merge@1', terminal: true },
+  ];
+}
+
+// ── Schema and built-ins ────────────────────────────────────────────────────
+
+test('the built-in templates are the steps of full, and every built-in step is what its template resolves to', () => {
+  assert.deepEqual(BUILTIN_STEP_TEMPLATES.map((t) => [t.id, t.version, t.kind, t.runner?.role, t.capabilities]), [
+    ['code', 1, 'code', 'code', ['writes_worktree']],
+    ['review', 1, 'review', 'review', ['none']],
+    ['merge', 1, 'merge', 'merge', ['merges_branch']],
+    ['doc', 1, 'doc', 'doc', ['none']],
+  ]);
+  for (const t of BUILTIN_STEP_TEMPLATES) assert.deepEqual(stepTemplateSchema.parse(structuredClone(t)), t, t.id);
+  for (const def of BUILTIN_PIPELINES) {
+    for (const step of def.steps) {
+      assert.equal(step.template, `${step.kind}@1`, `${def.id}.${step.id}`);
+      // Resolving the bare reference with the step's own place in the graph
+      // and its added contract gives the step back, field for field.
+      const bare = {
+        id: step.id, template: step.template, on: step.on, terminal: step.terminal, scope: step.scope, createdBy: step.createdBy,
+        maxIterations: step.maxIterations, output: step.output, proof: step.proof,
+      };
+      const { raw, issues } = resolveStepTemplates({ steps: [bare] }, stepTemplateLookup(null));
+      assert.deepEqual(issues, []);
+      const resolved = (raw as { steps: Record<string, unknown>[] }).steps[0]!;
+      const parsed = pipelineDefinitionSchema.shape.steps.element.parse(resolved);
+      assert.deepEqual(parsed, step, `${def.id}.${step.id}`);
+    }
+  }
+});
+
+test('the built-ins are frozen and still parse as they are', () => {
+  assert.throws(() => { (BUILTIN_STEP_TEMPLATES[0] as { name: string }).name = 'x'; }, TypeError);
+  for (const def of BUILTIN_PIPELINES) assert.equal(pipelineDefinitionSchema.safeParse(structuredClone(def)).success, true, def.id);
+});
+
+test('capabilities follow the kind and the proofs', () => {
+  assert.deepEqual(capabilitiesOf({ kind: 'code', proof: [] }), ['writes_worktree']);
+  assert.deepEqual(capabilitiesOf({ kind: 'code', proof: [{ id: 'merged_sha' }] }), ['writes_worktree', 'merges_branch']);
+  assert.deepEqual(capabilitiesOf({ kind: 'merge', proof: [{ id: 'merged_sha' }] }), ['merges_branch']);
+  assert.deepEqual(capabilitiesOf({ kind: 'open_pr', proof: [] }), ['opens_pr']);
+  assert.deepEqual(capabilitiesOf({ kind: 'review', proof: [] }), ['none']);
+});
+
+test('schema: an agent template names its kind and gets its default runner and capabilities', () => {
+  const t = validateStepTemplate({ ...securityReview(), version: 1, builtin: false }, opts);
+  assert.deepEqual(t.runner, { role: 'review' });
+  assert.deepEqual(t.capabilities, ['none']);
+  refused(() => validateStepTemplate({ ...securityReview({ kind: undefined }), version: 1, builtin: false }, opts), 'invalid', /kind: an agent's step names its kind/);
+  refused(() => validateStepTemplate({ ...securityReview({ proof: [] }), version: 1, builtin: false }, opts), 'invalid', /proof: a review step needs a review_verdict proof/);
+  refused(() => validateStepTemplate({ ...securityReview({ capabilities: ['writes_worktree'] }), version: 1, builtin: false }, opts),
+    'invalid', /capabilities: a review step with these proofs has the capabilities none/);
+  refused(() => validateStepTemplate({ ...securityReview({ capabilities: ['none', 'opens_pr'] }), version: 1, builtin: false }, opts), 'invalid', /"none" stands alone/);
+  refused(() => validateStepTemplate({ ...securityReview({ assignee: 'owner' }), version: 1, builtin: false }, opts), 'invalid', /assignee: only a person's step/);
+  // The contract rules of a step: a proof on a missing field.
+  refused(() => validateStepTemplate({ ...securityReview({ proof: [{ id: 'review_verdict', field: 'nope', equals: 'pass' }] }), version: 1, builtin: false }, opts),
+    'invalid', /proof\.0\.field: proof on a field missing from the output/);
+  // A runner the store judges: an unknown post, an unknown agent, never repeated.
+  refused(() => validateStepTemplate({ ...securityReview({ runner: { role: 'wizard' } }), version: 1, builtin: false }, opts), 'invalid', /runner\.role: unknown role/);
+  const agent = refused(() => validateStepTemplate({ ...securityReview({ runner: { role: 'review', agent: 'ghost-agent' } }), version: 1, builtin: false }, opts),
+    'invalid', /runner\.agent: unknown agent/);
+  assert.doesNotMatch(agent.message, /ghost-agent/);
+});
+
+test('schema: a person\'s template is accepted, assigned to the owner by default, with no kind, runner or model', () => {
+  const t = validateStepTemplate({
+    id: 'design-ok', name: 'Design approval', version: 1, builtin: false, executor: 'human',
+    output: { decision: { type: 'enum', values: ['approved', 'rejected'] }, notes: { type: 'markdown', required: false } },
+  }, opts);
+  assert.equal(t.assignee, 'owner');
+  assert.deepEqual(t.capabilities, ['none']);
+  assert.equal(t.kind, undefined);
+  for (const [extra, pattern] of [
+    [{ kind: 'review' }, /kind: a person's step has no kind/],
+    [{ runner: { role: 'review' } }, /runner: a person's step has no runner/],
+    [{ model: 'm' }, /model: a person's step takes no model/],
+    [{ capabilities: ['writes_worktree'] }, /never writes the worktree/],
+    [{ proof: [{ id: 'approved_by_human' }] }, /never waits for another approval/],
+  ] as const) {
+    refused(() => validateStepTemplate({ id: 'h', name: 'H', version: 1, builtin: false, executor: 'human', ...extra }, opts), 'invalid', pattern);
+  }
+  // A named assignee must be an account of the instance; never repeated.
+  const unknown = refused(() => validateStepTemplate({ id: 'h', name: 'H', version: 1, builtin: false, executor: 'human', assignee: { user: 'nobody-42' } }, opts),
+    'invalid', /assignee\.user: unknown account/);
+  assert.doesNotMatch(unknown.message, /nobody-42/);
+  assert.deepEqual(validateStepTemplate({ id: 'h', name: 'H', version: 1, builtin: false, executor: 'human', assignee: { user: bob.id } }, opts).assignee, { user: bob.id });
+});
+
+test('schema: no message repeats an unknown key or a value the caller sent', () => {
+  const error = refused(() => createStepTemplate({ ...securityReview(), id: undefined, 'sk-secret-key': 1 }, A(), opts), 'invalid');
+  assert.doesNotMatch(error.message, /sk-secret-key/);
+  const output = refused(() => createStepTemplate({ ...securityReview(), id: undefined, output: { 'sk-secret': { type: 'nope' } } }, A(), opts), 'invalid');
+  assert.doesNotMatch(output.message, /sk-secret/);
+});
+
+// ── Store ───────────────────────────────────────────────────────────────────
+
+test('list starts with the four built-ins; a built-in is read-only and duplicates into an editable copy', () => {
+  reset();
+  assert.deepEqual(listStepTemplates(A()).map((t) => [t.template.id, t.builtin]), [['code', true], ['review', true], ['merge', true], ['doc', true]]);
+  refused(() => updateStepTemplate('review', { name: 'x' }, admin, opts), 'forbidden', /built-in step template: duplicate it/);
+  refused(() => deleteStepTemplate('review', admin), 'forbidden');
+  refused(() => createStepTemplate({ ...securityReview(), id: 'review' }, A(), opts), 'invalid', /built-in step template id/);
+  const copy = duplicateStepTemplate('review', {}, A(), opts);
+  assert.equal(copy.template.id, 'review-copy');
+  assert.equal(copy.template.name, 'Review (copy)');
+  assert.equal(copy.template.version, 1);
+  assert.equal(copy.builtin, false);
+  assert.equal(copy.owner_user_id, alice.id);
+  assert.deepEqual(copy.template.proof, BUILTIN_STEP_TEMPLATES[1]!.proof);
+  assert.deepEqual(updateStepTemplate('review-copy', { instructions: 'Be strict.' }, A(), opts).template.instructions, 'Be strict.');
+});
+
+test('versions: every change writes a new version and keeps the earlier ones; a stale version is a conflict', () => {
+  reset();
+  const v1 = createStepTemplate(securityReview(), A(), opts);
+  assert.equal(v1.template.version, 1);
+  const v2 = updateStepTemplate('security-review', { instructions: 'Also check the dependencies.', version: 1 }, A(), { ...opts, now: () => 2000 });
+  assert.equal(v2.template.version, 2);
+  assert.equal(v2.created_at, 1000);
+  assert.equal(v2.updated_at, 2000);
+  // Fields not sent are kept.
+  assert.equal(v2.template.model, 'some-model');
+  assert.equal(getStepTemplate('security-review', A())?.template.version, 2);
+  assert.equal(getStepTemplate('security-review', A(), 1)?.template.instructions, 'Check for injection, secrets in logs, missing auth.');
+  assert.equal(getStepTemplate('security-review', A(), 3), null);
+  assert.deepEqual(listStepTemplates(A()).filter((t) => !t.builtin).map((t) => [t.template.id, t.template.version]), [['security-review', 2]]);
+  refused(() => updateStepTemplate('security-review', { instructions: 'x', version: 1 }, A(), opts), 'conflict', /at version 2, not 1/);
+  // A kind change derives the runner and the capabilities again.
+  const asCode = updateStepTemplate('security-review', { kind: 'code', output: {}, proof: [] }, A(), opts);
+  assert.deepEqual([asCode.template.runner, asCode.template.capabilities], [{ role: 'code' }, ['writes_worktree']]);
+});
+
+test('visibility and writing follow the pipelines: owner, an account that sees every task, a superadmin', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  assert.equal(getStepTemplate('security-review', B()), null);
+  assert.equal(listStepTemplates(B()).some((t) => t.template.id === 'security-review'), false);
+  assert.equal(getStepTemplate('security-review', viewerOf(auditor.id))?.template.id, 'security-review');
+  refused(() => updateStepTemplate('security-review', { name: 'Mine' }, B(), opts), 'not_found');
+  refused(() => updateStepTemplate('security-review', { name: 'Mine' }, viewerOf(auditor.id), opts), 'forbidden', /belongs to another account/);
+  refused(() => deleteStepTemplate('security-review', B()), 'not_found');
+  assert.equal(updateStepTemplate('security-review', { name: 'Audited' }, admin, opts).owner_user_id, alice.id);
+  refused(() => createStepTemplate(securityReview(), B(), opts), 'conflict', /already taken/);
+  assert.equal(createStepTemplate({ ...securityReview(), id: undefined }, B(), opts).template.id, 'security-review-2');
+});
+
+// ── Pipelines using templates ───────────────────────────────────────────────
+
+test('a pipeline step resolves from its template: kind, runner, contract, proofs, models, reference pinned', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  const flow = createKanbanPipeline({ id: 'secure', name: 'Secure', steps: stepsWith({ template: 'security-review' }) }, A(), opts);
+  const audit = flow.definition.steps[1]!;
+  assert.equal(audit.template, 'security-review@1', 'a bare id takes the latest version, then is pinned');
+  assert.equal(audit.kind, 'review');
+  assert.equal(audit.role, 'review');
+  assert.equal(audit.instructions, 'Check for injection, secrets in logs, missing auth.');
+  assert.deepEqual([audit.backend, audit.model], ['claude', 'some-model']);
+  assert.deepEqual(Object.keys(audit.output), ['verdict', 'threats']);
+  assert.deepEqual(audit.proof, [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }]);
+  // The code and merge steps come from the built-ins.
+  assert.deepEqual([flow.definition.steps[0]!.kind, flow.definition.steps[2]!.kind], ['code', 'merge']);
+  // Sent back as read, the definition resolves to itself.
+  const again = updateKanbanPipeline('secure', { steps: structuredClone(flow.definition.steps) }, A(), opts);
+  assert.deepEqual(again.definition.steps, flow.definition.steps);
+});
+
+test('a step overrides its template\'s instructions, models and runner, and adds to its contract, never changes it', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  const flow = createKanbanPipeline({
+    id: 'secure', name: 'Secure', steps: stepsWith({
+      template: 'security-review@1', instructions: 'Only the API layer.', backend: 'codex', role: 'merge',
+      output: { score: { type: 'number' } },
+    }),
+  }, A(), opts);
+  const audit = flow.definition.steps[1]!;
+  assert.equal(audit.instructions, 'Only the API layer.');
+  assert.deepEqual([audit.backend, audit.model], ['codex', undefined], 'the model pair is replaced as a whole');
+  assert.equal(audit.role, 'merge');
+  assert.deepEqual(Object.keys(audit.output), ['verdict', 'threats', 'score']);
+  const changed = refused(() => createKanbanPipeline({
+    name: 'Bad', steps: stepsWith({ template: 'security-review@1', output: { verdict: { type: 'text' } } }),
+  }, A(), opts), 'invalid', /steps\.1\.output: a field of the step template is redeclared differently/);
+  assert.equal(changed.issues[0]!.path.join('.'), 'steps.1.output');
+  refused(() => createKanbanPipeline({ name: 'Bad', steps: stepsWith({ template: 'security-review@1', kind: 'code' }) }, A(), opts),
+    'invalid', /steps\.1\.kind: the step template fixes the kind of the step: review/);
+});
+
+test('a template the owner cannot use is refused at save, and a person\'s template cannot be used in a pipeline yet', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  refused(() => createKanbanPipeline({ name: 'Theirs', steps: stepsWith({ template: 'security-review@1' }) }, B(), opts),
+    'invalid', /steps\.1\.template: no step template of this id and version is available/);
+  refused(() => createKanbanPipeline({ name: 'Later', steps: stepsWith({ template: 'security-review@7' }) }, A(), opts), 'invalid', /steps\.1\.template/);
+  refused(() => createKanbanPipeline({ name: 'Typo', steps: stepsWith({ template: 'Not A Ref' }) }, A(), opts), 'invalid', /steps\.1\.template: a step template reference/);
+  createStepTemplate({ id: 'sign-off', name: 'Sign-off', executor: 'human', output: { ok: { type: 'boolean' } } }, A(), opts);
+  refused(() => createKanbanPipeline({ name: 'Human', steps: stepsWith({ template: 'sign-off@1' }) }, A(), opts),
+    'invalid', /steps\.1\.template: a step a person runs cannot be used in a pipeline yet/);
+  // Only a step of the part's chain comes from a template.
+  refused(() => createKanbanPipeline({
+    name: 'Forge', steps: [...stepsWith({ template: 'review@1' }), { id: 'pr', kind: 'open_pr', role: 'merge', scope: 'job', createdBy: 'pilot', template: 'merge@1' }],
+  }, A(), opts), 'invalid');
+});
+
+test('a template change does not move a saved pipeline; saving the pipeline again keeps its pinned version', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  createKanbanPipeline({ id: 'secure', name: 'Secure', steps: stepsWith({ template: 'security-review@1' }) }, A(), opts);
+  updateStepTemplate('security-review', { instructions: 'Version two.' }, A(), opts);
+  assert.equal(getKanbanPipeline('secure', A())!.definition.steps[1]!.instructions, 'Check for injection, secrets in logs, missing auth.');
+  const renamed = updateKanbanPipeline('secure', { name: 'Secure flow' }, A(), opts);
+  assert.equal(renamed.definition.steps[1]!.template, 'security-review@1');
+  // Taking the new version is a choice: the step names it.
+  const steps = structuredClone(renamed.definition.steps) as unknown as Record<string, unknown>[];
+  steps[1] = { id: 'audit', template: 'security-review@2', on: { pass: 'merge', fail: 'code' } };
+  assert.equal(updateKanbanPipeline('secure', { steps }, A(), opts).definition.steps[1]!.instructions, 'Version two.');
+});
+
+test('duplicating a built-in pipeline keeps its template references and its steps', () => {
+  reset();
+  const copy = duplicateKanbanPipeline('code-self', {}, A(), opts);
+  assert.deepEqual(copy.definition.steps, definitionFor('code-self').steps);
+  assert.equal(copy.definition.steps[0]!.template, 'code@1');
+});
+
+test('deleting a template a pipeline uses is refused, naming only the pipelines the caller may see', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  createKanbanPipeline({ id: 'alice-flow', name: 'Alice', steps: stepsWith({ template: 'security-review@1' }) }, A(), opts);
+  // A superadmin's pipeline uses it too (a superadmin sees every template).
+  createKanbanPipeline({ id: 'admin-flow', name: 'Admin', steps: stepsWith({ template: 'security-review@1' }) }, admin, opts);
+  const mine = refused(() => deleteStepTemplate('security-review', A()), 'conflict', /used by pipeline "alice-flow" and 1 pipeline of other accounts/);
+  assert.doesNotMatch(mine.message, /admin-flow/);
+  refused(() => deleteStepTemplate('security-review', admin), 'conflict', /pipelines "admin-flow", "alice-flow"/);
+  assert.ok(getStepTemplate('security-review', A()));
+  // Once no pipeline uses it, every version goes.
+  db.exec('DELETE FROM kanban_pipelines');
+  updateStepTemplate('security-review', { name: 'Two' }, A(), opts);
+  deleteStepTemplate('security-review', A());
+  assert.equal(dbApi.getKanbanStepTemplate('security-review', 1), undefined);
+  assert.equal(dbApi.getKanbanStepTemplate('security-review'), undefined);
+});
+
+test('a template the owner no longer sees makes the pipeline unavailable at launch and blocks its root at first start', () => {
+  reset();
+  // Bob writes a template; the auditor, who sees every task, builds a pipeline on it.
+  createStepTemplate(securityReview(), B(), opts);
+  const flow = createKanbanPipeline({ id: 'audited', name: 'Audited', steps: stepsWith({ template: 'security-review@1' }) }, viewerOf(auditor.id), opts);
+  assert.equal(unresolvedTemplateStep(flow.definition), null);
+  assert.equal(pipelineUnavailable(flow.definition, null), null);
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'worker', { type: 'code', pipeline: 'audited', ownerUserId: auditor.id });
+  const task = dbApi.getTask(id)!;
+  assert.ok(pendingRootOf(task) && 'definition' in pendingRootOf(task)!);
+
+  // The auditor loses the right they saw it through.
+  grantTestPermissions(dbApi, auditor.id, []);
+  const read = getKanbanPipeline('audited', admin)!;
+  assert.equal(unresolvedTemplateStep(read.definition)?.id, 'audit');
+  const unavailable = pipelineUnavailable(read.definition, null);
+  assert.deepEqual(unavailable, { step: 'audit', kind: 'review', reason: 'template_unresolved' });
+  assert.match(describePipelineUnavailable(unavailable!), /step template of the review step "audit" no longer exists/);
+
+  const pending = pendingRootOf(task);
+  assert.deepEqual(pending, { unresolvedPipelineId: 'audited', templateStep: 'audit' });
+  blockIfPipelineUnresolved(task, 'audited', 'audit');
+  const blocked = dbApi.getTask(id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  assert.equal(decodeDaemonMessage(blocked.blocked_reason_code)?.code, 'kanban_pipeline_template_unresolved');
+  assert.equal(dbApi.getChainPipeline(id), undefined, 'no copy frozen');
+});
+
+test('a started chain keeps the resolved steps it froze, whatever happens to the template', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  createKanbanPipeline({ id: 'secure', name: 'Secure', steps: stepsWith({ template: 'security-review@1' }) }, A(), opts);
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'worker', { type: 'code', pipeline: 'secure', ownerUserId: alice.id });
+  const pending = pendingRootOf(dbApi.getTask(id)!);
+  assert.ok(pending && 'definition' in pending);
+  // What the root's first start writes (`assignTaskMission`).
+  const copy = freezePipelineCopy(pending.definition);
+  db.prepare(`INSERT INTO chain_pipelines (root_task_id, pipeline_id, version, definition, created_at) VALUES (?, ?, ?, ?, ?)`)
+    .run(id, copy.pipeline_id, copy.version, copy.definition, 1);
+  // The template moves on and the pipeline is deleted: the copy stays.
+  updateStepTemplate('security-review', { instructions: 'Changed.' }, A(), opts);
+  db.exec('DELETE FROM kanban_pipelines');
+  deleteStepTemplate('security-review', A());
+  const frozen = dbApi.chainDefinitionOf(dbApi.getTask(id)!);
+  assert.equal(frozen.source, 'frozen');
+  assert.equal(frozen.definition.steps[1]!.instructions, 'Check for injection, secrets in logs, missing auth.');
+  assert.equal(frozen.definition.steps[1]!.template, 'security-review@1');
+});

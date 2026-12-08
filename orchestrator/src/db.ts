@@ -2353,6 +2353,23 @@ CREATE TABLE IF NOT EXISTS kanban_pipelines (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 )`);
+// Reusable Kanban step templates written by an account (`kanban-step-templates.ts`):
+// one row per VERSION, since a pipeline step names the version it was
+// resolved from (`<id>@<version>`) and an edit must not change what a saved
+// pipeline means. The built-ins (`code`, `review`, `merge`, `doc`) stay in
+// code. `owner_user_id` and `created_at` repeat the first version's; a delete
+// removes every version.
+db.exec(`
+CREATE TABLE IF NOT EXISTS kanban_step_templates (
+  id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  owner_user_id TEXT,
+  definition TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (id, version)
+)`);
 // One row per integration branch of a repository. The branch is created here
 // (state 'branch'); the later steps of the pull request pipeline fill the PR
 // columns and move the state to 'open', 'merged' or 'closed'. Keyed by the
@@ -3290,6 +3307,20 @@ export type KanbanPipelineRow = {
   definition: string;
   version: number;
   created_at: number;
+  updated_at: number;
+};
+/** One version of a Kanban step template written by an account (`kanban_step_templates`). */
+export type KanbanStepTemplateRow = {
+  id: string;
+  version: number;
+  name: string;
+  /** The account that created it; NULL = created by an internal, unscoped caller. */
+  owner_user_id: string | null;
+  /** The template as JSON, as it passed the schema. */
+  definition: string;
+  /** When its first version was written. */
+  created_at: number;
+  /** When this version was written. */
   updated_at: number;
 };
 export type PipelineRunRow = {
@@ -9677,6 +9708,33 @@ export const dbApi = {
   },
   deleteKanbanPipeline(id: string): boolean {
     return db.prepare(`DELETE FROM kanban_pipelines WHERE id = ?`).run(id).changes === 1;
+  },
+  /** The latest version of every step template, oldest template first. */
+  listKanbanStepTemplates(): KanbanStepTemplateRow[] {
+    return db.prepare(
+      `SELECT t.* FROM kanban_step_templates t
+        WHERE t.version = (SELECT MAX(v.version) FROM kanban_step_templates v WHERE v.id = t.id)
+        ORDER BY t.created_at, t.id`,
+    ).all() as KanbanStepTemplateRow[];
+  },
+  /** One version of a step template; its latest when `version` is null. */
+  getKanbanStepTemplate(id: string, version: number | null = null): KanbanStepTemplateRow | undefined {
+    if (version !== null) {
+      return db.prepare(`SELECT * FROM kanban_step_templates WHERE id = ? AND version = ?`).get(id, version) as KanbanStepTemplateRow | undefined;
+    }
+    return db.prepare(`SELECT * FROM kanban_step_templates WHERE id = ? ORDER BY version DESC LIMIT 1`).get(id) as KanbanStepTemplateRow | undefined;
+  },
+  /** Writes one version; false when that version of the id already exists
+   *  (the id is taken, or another write made this version first). */
+  insertKanbanStepTemplate(row: KanbanStepTemplateRow): boolean {
+    return db.prepare(
+      `INSERT OR IGNORE INTO kanban_step_templates (id, version, name, owner_user_id, definition, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(row.id, row.version, row.name, row.owner_user_id, row.definition, row.created_at, row.updated_at).changes === 1;
+  },
+  /** Removes every version of a step template. */
+  deleteKanbanStepTemplate(id: string): boolean {
+    return db.prepare(`DELETE FROM kanban_step_templates WHERE id = ?`).run(id).changes > 0;
   },
   insertPipelineRun(run: PipelineRunRow): void {
     db.prepare(

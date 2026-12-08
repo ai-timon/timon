@@ -11,6 +11,7 @@ import { pipelineDefinitionSchema, type PipelineDefinition, type PipelineStep } 
 import type { TaskFallbackOverride } from './backend-fallback.js';
 import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
 import { getKanbanPipelineForAccount } from './kanban-pipelines.js';
+import { unresolvedTemplateStep } from './kanban-step-templates.js';
 
 export type UserPipelineStep = { definition: PipelineDefinition; step: PipelineStep };
 
@@ -20,7 +21,11 @@ const pipelineIdSchema = pipelineDefinitionSchema.shape.id;
  * What a root code task's first start reads: the definition it freezes for
  * its whole chain, or the user pipeline id it names that no longer resolves.
  */
-export type PendingRoot = { definition: PipelineDefinition } | { unresolvedPipelineId: string };
+export type PendingRoot =
+  | { definition: PipelineDefinition }
+  /** `templateStep`: the pipeline resolves, but the step template that step
+   *  was made from no longer does for the owner (`unresolvedTemplateStep`). */
+  | { unresolvedPipelineId: string; templateStep?: string };
 
 /**
  * A `tasks.pipeline` value that can only have been written as a user
@@ -59,7 +64,11 @@ export function pendingRootOf(task: TaskRow): PendingRoot | null {
   const id = task.pipeline;
   if (!namesUserPipeline(id)) return { definition: builtinDefinitionFor(id) };
   const stored = getKanbanPipelineForAccount(id, task.owner_user_id ?? null)?.definition;
-  return stored ? { definition: stored } : { unresolvedPipelineId: id };
+  if (!stored) return { unresolvedPipelineId: id };
+  // A template its owner can no longer use: the pipeline is not what it was
+  // saved as for them, so it is not frozen as it is.
+  const unresolved = unresolvedTemplateStep(stored);
+  return unresolved ? { unresolvedPipelineId: id, templateStep: unresolved.id } : { definition: stored };
 }
 
 /**
