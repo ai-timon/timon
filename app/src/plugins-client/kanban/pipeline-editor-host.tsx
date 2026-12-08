@@ -205,7 +205,10 @@ export function PipelineEditorHost(): ReactElement {
         confirmLabel: t('kanbanPipelines.proposal.replaceConfirm'),
         destructive: true,
       }))) return;
-      setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0 }));
+      // The record it was proposed against goes with the save: replaced after
+      // this point, the daemon refuses it as a conflict.
+      const expected = stored && next.baseCreatedAt != null ? { expectedCreatedAt: next.baseCreatedAt } : {};
+      setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0, ...expected }));
       setSelectedId(id);
       setSelectedStepId(null);
     })();
@@ -270,7 +273,9 @@ export function PipelineEditorHost(): ReactElement {
       const written = id === NEW_PIPELINE_ID
         ? await createKanbanPipeline(body)
         // The version the draft was read at, never the list's latest.
-        : await updateKanbanPipeline(id, { ...body, version: sent.version });
+        : await updateKanbanPipeline(id, {
+          ...body, version: sent.version, ...(sent.expectedCreatedAt !== undefined ? { expectedCreatedAt: sent.expectedCreatedAt } : {}),
+        });
       if (!written.ok) {
         setNote(id, { error: written.error, conflict: written.conflict, issues: written.issues });
         return false;

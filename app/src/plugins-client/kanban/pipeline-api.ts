@@ -120,7 +120,10 @@ export function createKanbanPipeline(body: { name: string; steps: PipelineStepVi
 }
 
 /** Saves a pipeline from the version it was read at: a newer stored one answers 409. */
-export function updateKanbanPipeline(id: string, body: { name: string; steps: PipelineStepView[]; version: number }): Promise<Write> {
+export function updateKanbanPipeline(
+  id: string,
+  body: { name: string; steps: PipelineStepView[]; version: number; expectedCreatedAt?: number },
+): Promise<Write> {
   return write(`${BASE}/${encodeURIComponent(id)}`, 'PATCH', body);
 }
 

@@ -326,6 +326,61 @@ test('an agent\'s change of a template since deleted and created again is not op
   }
 });
 
+test('a change opened in the library saves naming the template it was proposed against; a plain save names none', async () => {
+  const patches: Record<string, unknown>[] = [];
+  const m = await mount({
+    respond: ({ url, method, body }) => {
+      if (url !== '/api/ui/kanban/steps/security' || method !== 'PATCH') return undefined;
+      patches.push(body as Record<string, unknown>);
+      // The daemon's answer once the template was deleted and created again under its id.
+      if ((body as { expectedCreatedAt?: number }).expectedCreatedAt !== undefined) {
+        return Response.json({ error: 'step template "security" was deleted and created again since: reload it' }, { status: 409 });
+      }
+      return Response.json({ template: { ...SECURITY, version: 4, instructions: 'Plain save.' } });
+    },
+  });
+  const { handOff } = await import('./proposal-handoff');
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    await import('react').then((React) => React.act(async () => {
+      handOff({ target: 'step', id: 'security', version: 3, baseCreatedAt: 1, body: { ...templateBody(SECURITY), instructions: 'The agent\'s instructions.' } });
+    }));
+    await m.until(() => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value === 'The agent\'s instructions.', 'the draft');
+    // Edited further, the draft still names the template it was proposed against.
+    await m.type(document.querySelector('[data-edit-instructions]'), 'The agent\'s instructions, edited.');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => patches.length === 1, 'the save');
+    assert.equal(patches[0]!.expectedCreatedAt, 1);
+    await m.until(() => !!document.querySelector('[data-template-conflict]'), 'the conflict');
+  } finally {
+    await m.unmount();
+  }
+
+  // A save of the person's own names no record.
+  const plain = await mount({
+    respond: ({ url, method, body }) => {
+      if (url !== '/api/ui/kanban/steps/security' || method !== 'PATCH') return undefined;
+      patches.push(body as Record<string, unknown>);
+      return Response.json({ template: { ...SECURITY, version: 4, instructions: 'Plain save.' } });
+    },
+  });
+  try {
+    await plain.render();
+    await plain.until(() => items().includes('security'), 'the library');
+    await plain.click(document.querySelector('[data-template-item="security"]'));
+    await plain.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    await plain.type(document.querySelector('[data-edit-instructions]'), 'Plain save.');
+    await plain.click(document.querySelector('[data-template-save]'));
+    await plain.until(() => patches.length === 2, 'the plain save');
+    assert.equal('expectedCreatedAt' in patches[1]!, false);
+  } finally {
+    await plain.unmount();
+  }
+});
+
 test('the page opens on the tab its address names, and the tabs switch between pipelines and steps', async () => {
   const m = await mount({ page: true });
   try {

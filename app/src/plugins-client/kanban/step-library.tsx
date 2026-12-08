@@ -300,8 +300,10 @@ export function StepLibrary(): ReactElement {
   // One draft at a time: the template being changed, or a new one.
   // `baseVersion`: an agent's change opened from its card is saved from the
   // version it was proposed against, not the one listed now (a newer one
-  // answers a conflict instead of being overwritten).
-  const [draft, setDraft] = useState<{ id: string; body: StepTemplateBody; baseVersion?: number } | null>(null);
+  // answers a conflict instead of being overwritten). `baseCreatedAt`: the
+  // template it was proposed against, which a save names, so one deleted and
+  // created again under its id since answers a conflict too.
+  const [draft, setDraft] = useState<{ id: string; body: StepTemplateBody; baseVersion?: number; baseCreatedAt?: number } | null>(null);
   const [note, setNote] = useState<Note>(NO_NOTE);
   const [saving, setSaving] = useState(false);
 
@@ -359,7 +361,11 @@ export function StepLibrary(): ReactElement {
         confirmLabel: t('kanbanPipelines.proposal.replaceConfirm'),
         destructive: true,
       }))) return;
-      setDraft({ id, body: next.body, ...(target && next.version !== null ? { baseVersion: next.version } : {}) });
+      setDraft({
+        id, body: next.body,
+        ...(target && next.version !== null ? { baseVersion: next.version } : {}),
+        ...(target && next.baseCreatedAt != null ? { baseCreatedAt: next.baseCreatedAt } : {}),
+      });
       setNote(NO_NOTE);
       setSelectedId(id);
     })();
@@ -381,15 +387,25 @@ export function StepLibrary(): ReactElement {
   const change = (next: StepTemplateBody) => {
     if (readOnly || saving) return;
     const id = isNew ? NEW_TEMPLATE_ID : selected!.id;
-    setDraft((current) => ({ id, body: next, ...(current?.id === id && current.baseVersion !== undefined ? { baseVersion: current.baseVersion } : {}) }));
+    setDraft((current) => {
+      const kept = current?.id === id ? current : null;
+      return {
+        id, body: next,
+        ...(kept?.baseVersion !== undefined ? { baseVersion: kept.baseVersion } : {}),
+        ...(kept?.baseCreatedAt !== undefined ? { baseCreatedAt: kept.baseCreatedAt } : {}),
+      };
+    });
   };
 
   const save = async () => {
     if (!body || readOnly || saving) return;
     setSaving(true);
     try {
-      const from = draft?.id === selected?.id && draft?.baseVersion !== undefined ? { ...selected!, version: draft.baseVersion } : selected!;
-      const written = isNew ? await createStepTemplate(templateBody(body)) : await updateStepTemplate(from, templateBody(body));
+      const own = draft?.id === selected?.id ? draft : null;
+      const from = own?.baseVersion !== undefined ? { ...selected!, version: own.baseVersion } : selected!;
+      const written = isNew
+        ? await createStepTemplate(templateBody(body))
+        : await updateStepTemplate(from, templateBody(body), own?.baseCreatedAt);
       if (!written.ok) { setNote({ error: written.error, conflict: written.conflict, issues: written.issues }); return; }
       setNote(NO_NOTE);
       setDraft(null);

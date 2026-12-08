@@ -2130,3 +2130,35 @@ test('an agent\'s proposal opened in the editor: asks before replacing unsaved c
     await m.unmount();
   }
 });
+
+test('a proposal opened in the editor saves naming the pipeline it was proposed against; replaced since, the save is a conflict', async () => {
+  const m = await mount([], {
+    can: true,
+    // The daemon's answer once the pipeline was deleted and created again under its id.
+    respond: ({ url, method, body }) => (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH'
+      && (body as { expectedCreatedAt?: number }).expectedCreatedAt !== undefined
+      ? json(409, { error: 'pipeline "review-twice" was deleted and created again since: reload it', code: 'kanban_pipeline_conflict', params: { detail: 'x' } })
+      : undefined),
+  });
+  const { handOff } = await import('./proposal-handoff');
+  try {
+    await openUserPipeline(m);
+    await m.React.act(async () => {
+      handOff({ target: 'pipeline', id: 'review-twice', version: 2, baseCreatedAt: 1, name: 'The agent\'s name', steps: userPipeline().steps });
+    });
+    await m.until(() => (document.querySelector('[data-pipeline-name]') as HTMLInputElement | null)?.value === 'The agent\'s name', 'the draft');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 1, 'the PATCH');
+    assert.equal((patches(m)[0]!.body as { expectedCreatedAt?: number }).expectedCreatedAt, 1, 'the record it was proposed against');
+    await m.until(() => !!document.querySelector('[data-pipeline-conflict]'), 'the conflict');
+    // Reloaded, the draft is gone: a save of the person's own makes no claim.
+    await m.click(document.querySelector('[data-pipeline-reload]'));
+    await m.until(() => !document.querySelector('[data-pipeline-conflict]'), 'reloaded');
+    await type(m, document.querySelector('[data-pipeline-name]'), 'My own name');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 2, 'the second PATCH');
+    assert.equal('expectedCreatedAt' in (patches(m)[1]!.body as object), false, 'a normal save sends no expectedCreatedAt');
+  } finally {
+    await m.unmount();
+  }
+});
