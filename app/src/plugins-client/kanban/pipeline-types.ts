@@ -69,6 +69,9 @@ export type PipelineConfigValue = string | number | boolean | string[];
 
 export type PipelineTransitions = { pass?: string; fail?: string; timeout?: string };
 
+/** Who a person's step waits for: the chain root's owner, or a named account (its id). */
+export type PipelineStepAssignee = 'owner' | { user: string };
+
 /** What a step does to the chain's Git work (the daemon's `STEP_CAPABILITIES`). */
 export type PipelineStepCapability = 'none' | 'writes_worktree' | 'merges_branch' | 'opens_pr';
 
@@ -92,7 +95,15 @@ export type PipelineStepView = {
   output: Record<string, PipelineOutputField>;
   proof: PipelineStepProof[];
   on: PipelineTransitions;
+  /** Bound of the chain's rounds when this step sends the work back. */
   maxIterations: number;
+  /** How many times one chain may run this step, however it is reached
+   *  (absent: `maxIterations`, capped by the daemon's ceiling). Part steps only. */
+  maxVisits?: number;
+  /** A person's step: who it waits for (absent: the chain root's owner). */
+  assignee?: PipelineStepAssignee;
+  /** A person's step: past this many hours open, it takes its `timeout`. */
+  deadlineHours?: number;
   terminal: boolean;
   /** `part`: once per code task. `job`: once per job (created by the pilot). */
   scope: 'part' | 'job';

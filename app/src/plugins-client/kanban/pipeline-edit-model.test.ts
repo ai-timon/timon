@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   canNameAgent, canRemoveStep, canRenameField, changeStepKind, definitionBody, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
-  passBackTargets,
+  passBackTargets, isEarlier, setMaxVisits, setTransition, transitionTargets,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
   detachedFromTemplate, inheritedContractOf, isInheritedField, isInheritedProof,
@@ -112,7 +112,14 @@ test('normalizing keeps every arrow back, of any event, and drops a forward fail
     { pass: 'merge', timeout: 'code' },
     { pass: 'review' },
   ]);
-  assert.deepEqual(failTargets(steps, 'review').map((s) => s.id), ['code']);
+  // The free graph: any other part step, earlier or later, whatever the event.
+  assert.deepEqual(failTargets(steps, 'review').map((s) => s.id), ['code', 'merge']);
+  assert.deepEqual(transitionTargets(steps, 'code').map((s) => s.id), ['review', 'merge']);
+  assert.deepEqual([isEarlier(steps, 'merge', 'code'), isEarlier(steps, 'code', 'merge')], [true, false]);
+  assert.deepEqual(setTransition(steps[2]!, 'timeout', 'code').on, { pass: 'review', timeout: 'code' });
+  assert.deepEqual(setTransition(steps[2]!, 'pass', undefined).on, {});
+  assert.equal(setMaxVisits(steps[1]!, 25).maxVisits, 10, 'never above the ceiling');
+  assert.equal('maxVisits' in setMaxVisits({ ...steps[1]!, maxVisits: 4 }, undefined), false);
   assert.deepEqual(passBackTargets(steps, 'merge').map((s) => s.id), ['code', 'review']);
   assert.deepEqual(passBackTargets(steps, 'code'), []);
   accepted(schema, steps);

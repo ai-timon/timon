@@ -249,16 +249,41 @@ export function updateStep(
   return steps.map((s) => (s.id === id ? patch(s) : s));
 }
 
-/** The earlier part steps a step may fail back to: any of them, the request
- *  for changes of a person who approves the step included. A review never
- *  fails back to a merge (the merge waits for a passing review). */
-export function failTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
+/** The part steps a step's transitions may lead to (the free graph): any
+ *  part step but itself, earlier ones included, whatever the event. The
+ *  daemon judges the graph as a whole (reachability, prerequisites) on save. */
+export function transitionTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
   const line = partLine(steps);
-  const at = line.findIndex((s) => s.id === id);
-  if (at < 0) return [];
-  const earlier = line.slice(0, at);
-  return line[at]!.kind === 'review' ? earlier.filter((s) => s.kind !== 'merge') : earlier;
+  return line.some((s) => s.id === id) ? line.filter((s) => s.id !== id) : [];
 }
+
+/** The part steps a step may fail to: any of them but itself, the request
+ *  for changes of a person who approves the step included. */
+export function failTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
+  return transitionTargets(steps, id);
+}
+
+/** Is `target` placed before `id` on the line? A transition there goes back. */
+export function isEarlier(steps: readonly PipelineStepView[], id: string, target: string): boolean {
+  const line = partLine(steps);
+  const to = line.findIndex((s) => s.id === target);
+  return to >= 0 && to < line.findIndex((s) => s.id === id);
+}
+
+/** Sets (or, `undefined`, removes) one transition of a step. */
+export function setTransition(step: PipelineStepView, event: 'pass' | 'fail' | 'timeout', to: string | undefined): PipelineStepView {
+  const { [event]: _old, ...on } = step.on;
+  return { ...step, on: to ? { ...on, [event]: to } : on };
+}
+
+/** Sets the step's visit budget; `undefined` reads as its round bound again. */
+export function setMaxVisits(step: PipelineStepView, visits: number | undefined): PipelineStepView {
+  const { maxVisits: _old, ...rest } = step;
+  return visits === undefined ? rest : { ...rest, maxVisits: Math.min(MAX_VISITS, Math.max(1, Math.round(visits))) };
+}
+
+/** Hard ceiling of a visit budget (`MAX_VISITS` of the daemon's `pipeline-definition.ts`). */
+export const MAX_VISITS = 10;
 
 /** The earlier part steps a step's `pass` may lead back to, starting a loop
  *  bounded by the visit budgets: none from a doc, which leads nowhere. */

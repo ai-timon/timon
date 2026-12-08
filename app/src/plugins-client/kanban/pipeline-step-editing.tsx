@@ -22,8 +22,9 @@ import { cn } from '@/lib/utils';
 import type { PipelineEditorValue } from './pipeline-editor-context';
 import {
   APPROVAL_PROOF, canAddApproval, canNameAgent, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, STEP_KIND_ORDER,
-  type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, failTargets, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
-  insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, partLine, passBackTargets, setStepConfig,
+  type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
+  insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
+  isEarlier, setMaxVisits, setTransition, transitionTargets,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
   detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
@@ -31,7 +32,7 @@ import {
   type InheritedContract, type PipelineIssue, type ProofId,
 } from './pipeline-edit-model';
 import { readInheritedContract } from './pipeline-api';
-import { hasApproval } from './pipeline-editor-model';
+import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model';
 import type {
   ChainStepKind, GithubStepKind, KanbanPipelineView, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
   PipelineStepView, PluginFieldView, PluginStepKindView,
@@ -727,80 +728,94 @@ export function TransitionFields({
 }): ReactElement | null {
   const patch = useStepPatch(editor, pipeline);
   if (step.scope !== 'part') return null;
-  const targets = failTargets(pipeline.steps, step.id);
+  // The free graph: any transition may lead to any other part step, back
+  // included, each loop bounded by the round bound and the visit budgets.
+  const targets = transitionTargets(pipeline.steps, step.id);
   const line = partLine(pipeline.steps);
-  // The step a forward pass and a timeout lead to: the next one on the line.
+  // The step a pass leads to by default: the next one on the line.
   const next = line[line.findIndex((s) => s.id === step.id) + 1];
-  // A pass may also lead back to an earlier step: a loop, bounded by budgets.
-  const backs = passBackTargets(pipeline.steps, step.id);
-  // A pass stored to another step ahead than the next one (a branch written
-  // through the API): shown as it is, never silently read as the next step.
-  const branch = step.on.pass !== undefined && step.on.pass !== next?.id && !backs.some((b) => b.id === step.on.pass)
-    ? pipeline.steps.find((s) => s.id === step.on.pass) : undefined;
-  const passBack = branch || backs.some((b) => b.id === step.on.pass) ? step.on.pass! : '';
-  // The same for a fail stored to a step the picker does not offer (ahead).
-  const failElsewhere = step.on.fail !== undefined && !targets.some((s) => s.id === step.on.fail)
-    ? pipeline.steps.find((s) => s.id === step.on.fail) : undefined;
-  const failIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.fail', 'maxIterations']);
-  const timeoutIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.timeout', 'on.pass', 'terminal']);
-  // A review fails on its verdict; a step a person approves fails when they
-  // request changes. Only an earlier step can take the work back.
-  const fails = step.kind === 'review' || (hasApproval(step) && targets.length > 0);
+  const option = (target: PipelineStepView, forward: 'kanbanPipelines.edit.passNext' | 'kanbanPipelines.edit.goTo') => (
+    <option key={target.id} value={target.id}>
+      {isEarlier(pipeline.steps, step.id, target.id)
+        ? t('kanbanPipelines.edit.passBack', { step: stepName(target) })
+        : t(forward, { step: stepName(target) })}
+    </option>
+  );
+  const passIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.pass', 'terminal']);
+  const failIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.fail']);
+  const timeoutIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.timeout']);
+  const boundIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['maxIterations', 'maxVisits']);
+  const events = stepEvents(step);
+  // A review fails on its verdict, a step a person approves when they request
+  // changes, a person's step on the verdict they hand over.
+  const fails = events.includes('fail') && targets.length > 0;
+  // A person's step expires once it has a deadline (set in its own section);
+  // a timeout stored on any other step is shown so it can be taken away.
+  const times = events.includes('timeout') || step.on.timeout !== undefined;
+  const back = (['pass', 'fail', 'timeout'] as const).some((e) => step.on[e] !== undefined && isEarlier(pipeline.steps, step.id, step.on[e]!));
+  const visits = visitBudget(step);
   return (
     <div data-edit-transitions className="flex flex-col gap-2">
-      {(backs.length > 0 || branch) && (
+      {targets.length > 0 && (
         <Labelled label={t('kanbanPipelines.edit.passTo')}>
-          <select data-edit-pass value={passBack} className={SELECT}
-            onChange={(e) => patch(step.id, (s) => {
-              const { pass: _old, ...on } = s.on;
-              const to = e.target.value || next?.id;
-              return { ...s, on: to ? { ...on, pass: to } : on };
-            })}>
-            <option value="">{next ? t('kanbanPipelines.edit.passNext', { step: stepName(next) }) : t('kanbanPipelines.edit.passEnd')}</option>
-            {branch && <option value={branch.id}>{t('kanbanPipelines.edit.passNext', { step: stepName(branch) })}</option>}
-            {backs.map((target) => (
-              <option key={target.id} value={target.id}>{t('kanbanPipelines.edit.passBack', { step: stepName(target) })}</option>
-            ))}
+          {/* What the step stores, as it is: no pass ends the chain there. */}
+          <select data-edit-pass value={step.on.pass ?? ''}
+            className={cn(SELECT, passIssues.length && 'ring-1 ring-destructive')}
+            onChange={(e) => patch(step.id, (s) => setTransition(s, 'pass', e.target.value || undefined))}>
+            <option value="">{t('kanbanPipelines.edit.passEnd')}</option>
+            {next && option(next, 'kanbanPipelines.edit.passNext')}
+            {targets.filter((target) => target.id !== next?.id).map((target) => option(target, 'kanbanPipelines.edit.passNext'))}
           </select>
         </Labelled>
       )}
+      <IssueLines issues={passIssues} />
       {fails && (
         <>
-          <Labelled label={t('kanbanPipelines.edit.failTo')}>
+          <Labelled label={t(step.kind === 'human' ? 'kanbanPipelines.edit.failToHuman' : 'kanbanPipelines.edit.failTo')}>
             <select data-edit-fail value={step.on.fail ?? ''} className={cn(SELECT, failIssues.length && 'ring-1 ring-destructive')}
-              onChange={(e) => patch(step.id, (s) => {
-                const { fail: _old, ...on } = s.on;
-                return { ...s, on: e.target.value ? { ...on, fail: e.target.value } : on };
-              })}>
+              onChange={(e) => patch(step.id, (s) => setTransition(s, 'fail', e.target.value || undefined))}>
               <option value="">{t('kanbanPipelines.edit.failNone')}</option>
-              {failElsewhere && <option value={failElsewhere.id}>{stepName(failElsewhere)}</option>}
-              {targets.map((target) => <option key={target.id} value={target.id}>{stepName(target)}</option>)}
+              {targets.map((target) => option(target, 'kanbanPipelines.edit.goTo'))}
             </select>
           </Labelled>
-          {step.on.fail && (
-            <Labelled label={t('kanbanPipelines.edit.maxIterations')}>
-              <Input type="number" data-edit-max-iterations min={MAX_ITERATIONS.min} max={MAX_ITERATIONS.max} value={step.maxIterations}
-                onChange={(e) => {
-                  const n = Math.round(Number(e.target.value));
-                  if (Number.isFinite(n)) patch(step.id, (s) => ({ ...s, maxIterations: Math.min(MAX_ITERATIONS.max, Math.max(MAX_ITERATIONS.min, n)) }));
-                }}
-                className="h-8 text-[12.5px] md:text-[12.5px]" />
-            </Labelled>
-          )}
           <IssueLines issues={failIssues} />
         </>
       )}
-      {next && (
-        <label className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
-          <input type="checkbox" data-edit-timeout checked={!!step.on.timeout}
-            onChange={(e) => patch(step.id, (s) => {
-              const { timeout: _old, ...on } = s.on;
-              return { ...s, on: e.target.checked ? { ...on, timeout: next.id } : on };
-            })} />
-          {t('kanbanPipelines.edit.timeoutTo', { step: stepName(next) })}
-        </label>
+      {times && (
+        <>
+          <Labelled label={t('kanbanPipelines.edit.timeoutLabel')}
+            aside={events.includes('timeout') ? null : t('kanbanPipelines.edit.timeoutNotRun')}>
+            <select data-edit-timeout value={step.on.timeout ?? ''} className={cn(SELECT, timeoutIssues.length && 'ring-1 ring-destructive')}
+              onChange={(e) => patch(step.id, (s) => setTransition(s, 'timeout', e.target.value || undefined))}>
+              <option value="">{t('kanbanPipelines.edit.timeoutNone')}</option>
+              {targets.map((target) => option(target, 'kanbanPipelines.edit.goTo'))}
+            </select>
+          </Labelled>
+          <IssueLines issues={timeoutIssues} />
+        </>
       )}
-      <IssueLines issues={timeoutIssues} />
+      {back && (
+        <Labelled label={t('kanbanPipelines.edit.maxIterations')} aside={t('kanbanPipelines.edit.maxIterationsHint')}>
+          <Input type="number" data-edit-max-iterations min={MAX_ITERATIONS.min} max={MAX_ITERATIONS.max} value={step.maxIterations}
+            onChange={(e) => {
+              const n = Math.round(Number(e.target.value));
+              if (Number.isFinite(n)) patch(step.id, (s) => ({ ...s, maxIterations: Math.min(MAX_ITERATIONS.max, Math.max(MAX_ITERATIONS.min, n)) }));
+            }}
+            className="h-8 text-[12.5px] md:text-[12.5px]" />
+        </Labelled>
+      )}
+      <Labelled label={t('kanbanPipelines.edit.maxVisits')} aside={t('kanbanPipelines.edit.maxVisitsHint', { max: visits })}>
+        <Input type="number" data-edit-max-visits min={1} max={MAX_VISITS} value={step.maxVisits ?? ''}
+          placeholder={String(visits)}
+          onChange={(e) => {
+            const raw = e.target.value.trim();
+            const n = Number(raw);
+            if (raw === '') patch(step.id, (s) => setMaxVisits(s, undefined));
+            else if (Number.isFinite(n)) patch(step.id, (s) => setMaxVisits(s, n));
+          }}
+          className={cn('h-8 text-[12.5px] md:text-[12.5px]', boundIssues.length && 'ring-1 ring-destructive')} />
+      </Labelled>
+      <IssueLines issues={boundIssues} />
       <p className="m-0 text-[11.5px] text-muted-foreground/80">{t('kanbanPipelines.edit.lineNote')}</p>
     </div>
   );

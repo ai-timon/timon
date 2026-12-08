@@ -6,6 +6,7 @@
  */
 import type { KanbanPipelineView, PipelineStepKind, PipelineStepProof, PipelineStepView } from './pipeline-types';
 import { isDaemonRunKind, isPluginStepKind, STEP_KIND_BEHAVIOURS } from './pipeline-types';
+import { MAX_VISITS } from './pipeline-edit-model';
 
 /**
  * The canvas, top to bottom. The chain of one part is drawn once, as a stack
@@ -24,12 +25,13 @@ export function canvasLayout(pipeline: Pick<KanbanPipelineView, 'steps'>): Canva
 
 /**
  * One arrow of the canvas, one per transition of a step, so each keeps the
- * outcome it stands for: `pass` (green, forward), `fail` (a forward failure
- * path, red), `loop` (a `fail` back to an earlier step: dashed red, with its
- * bound, since `maxIterations` only bounds a backward edge) and `timeout`
- * (forward, muted). `adjacent`: a pass to the very next card of the stack,
- * drawn as a short connector between the two cards; any other arrow is drawn
- * as an arc beside the column.
+ * outcome it stands for: `pass` (green), `fail` (a forward failure path,
+ * red), `loop` (a `fail` back to an earlier step: dashed red, with its round
+ * bound) and `timeout` (muted). Any event may lead back to an earlier step
+ * (the free graph): such an arrow is `back`, drawn on the loop side of the
+ * column and bounded like the repair loop. `adjacent`: a pass to the very next
+ * card of the stack, drawn as a short connector between the two cards; any
+ * other arrow is drawn as an arc beside the column.
  */
 export type CanvasArrowKind = 'pass' | 'fail' | 'loop' | 'timeout';
 
@@ -38,8 +40,11 @@ export type CanvasArrow = {
   to: string;
   kind: CanvasArrowKind;
   adjacent: boolean;
-  /** The bound of a loop (`maxIterations` of the step it leaves). */
+  /** The round bound of an arrow back (`maxIterations` of the step it leaves). */
   max?: number;
+  /** A `pass` or a `timeout` that leads back to an earlier step (a backward
+   *  `fail` is a `loop`). */
+  back?: true;
   /** Set when the definition declares the transition but the daemon does not
    *  run it (see `transitionRuns`): the canvas draws it as declared only. */
   declared?: true;
@@ -50,59 +55,105 @@ export function canvasArrows(pipeline: Pick<KanbanPipelineView, 'steps'>): Canva
   const index = new Map(stack.map((s, i) => [s.id, i]));
   const arrows: CanvasArrow[] = [];
   stack.forEach((step, i) => {
-    const pass = step.on.pass;
-    if (pass && index.has(pass)) arrows.push({ from: step.id, to: pass, kind: 'pass', adjacent: index.get(pass) === i + 1 });
-    const fail = step.on.fail;
-    if (fail && index.has(fail)) {
-      // Only a `fail` may go back (the schema refuses any other backward
-      // transition), and only going back counts against `maxIterations`.
-      const arrow: CanvasArrow = failGoesBack(pipeline, step)
-        ? { from: step.id, to: fail, kind: 'loop', adjacent: false, max: step.maxIterations }
-        : { from: step.id, to: fail, kind: 'fail', adjacent: false };
-      arrows.push(transitionRuns(pipeline, step, 'fail') ? arrow : { ...arrow, declared: true });
+    for (const event of ['pass', 'fail', 'timeout'] as const) {
+      const to = step.on[event];
+      if (!to || !index.has(to)) continue;
+      const back = index.get(to)! < i;
+      let arrow: CanvasArrow;
+      if (event === 'fail' && back) arrow = { from: step.id, to, kind: 'loop', adjacent: false, max: step.maxIterations };
+      else if (back) arrow = { from: step.id, to, kind: event, adjacent: false, max: step.maxIterations, back: true };
+      else arrow = { from: step.id, to, kind: event, adjacent: event === 'pass' && index.get(to) === i + 1 };
+      arrows.push(transitionRuns(pipeline, step, event) ? arrow : { ...arrow, declared: true });
     }
-    const timeout = step.on.timeout;
-    if (timeout && index.has(timeout)) arrows.push({ from: step.id, to: timeout, kind: 'timeout', adjacent: false, declared: true });
   });
   return arrows;
 }
 
-/**
- * Does the step's `fail` lead back to an earlier step? Then it is the loop the
- * daemon bounds by `maxIterations`; a forward `fail` is a plain path, with no
- * round count (`nextStep` in `pipeline-evaluator.ts`).
- */
-export function failGoesBack(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView): boolean {
-  const target = step.on.fail;
+/** Does the step's transition on `event` lead back to an earlier step? */
+export function goesBack(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView, event: 'pass' | 'fail' | 'timeout'): boolean {
+  const target = step.on[event];
   if (!target) return false;
   const to = pipeline.steps.findIndex((s) => s.id === target);
   return to >= 0 && to < pipeline.steps.indexOf(step);
 }
 
 /**
+ * Does the step's `fail` lead back to an earlier step? Then it is a loop the
+ * daemon bounds by `maxIterations` (as it bounds any arrow back); a forward
+ * `fail` is a plain path, with no round count (`nextStep` in
+ * `pipeline-evaluator.ts`).
+ */
+export function failGoesBack(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView): boolean {
+  return goesBack(pipeline, step, 'fail');
+}
+
+/** Does any of the step's transitions lead back? Then `maxIterations` bounds its rounds. */
+export function anyGoesBack(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView): boolean {
+  return (['pass', 'fail', 'timeout'] as const).some((event) => goesBack(pipeline, step, event));
+}
+
+/** Can a person's step fail? When it proves a verdict on what they hand over. */
+function humanFails(step: Pick<PipelineStepView, 'kind' | 'proof'>): boolean {
+  return step.kind === 'human' && step.proof.some((p) => p.id === 'review_verdict');
+}
+
+/**
  * Does the daemon run this declared transition of the step? A definition may
- * declare more than the daemon executes today; the editor draws what is
- * declared and says what is not run. As `verification-loop.ts` reads it:
- *  - `pass`: run (the next step is created, within the kinds' own rules);
- *  - `fail`: only a review fails, and its readable `changes_requested`
- *    verdict only ever creates a code step (the repair loop); a step a
- *    person approves fails too when they request changes, into a code step
- *    or a new review; a `fail` to any other step is skipped and the chain
- *    stops there;
- *  - `timeout`: nothing in the daemon reads it yet.
+ * declare more than the daemon executes; the editor draws what is declared
+ * and says what is not run. As the daemon reads it (`executableEvents` of
+ * `pipeline-definition.ts`), to whichever part step it names:
+ *  - `pass`: always run;
+ *  - `fail`: a review (its verdict), a step a person approves (their request
+ *    for changes), a person's step proving a verdict on what they hand over;
+ *  - `timeout`: a person's step with a deadline.
  */
 export function transitionRuns(
-  pipeline: Pick<KanbanPipelineView, 'steps'>,
+  _pipeline: Pick<KanbanPipelineView, 'steps'>,
   step: PipelineStepView,
   outcome: 'pass' | 'fail' | 'timeout',
 ): boolean {
   const target = step.on[outcome];
   if (!target) return false;
   if (outcome === 'pass') return true;
-  if (outcome === 'timeout') return false;
-  const kind = pipeline.steps.find((s) => s.id === target)?.kind;
-  if (hasApproval(step)) return kind === 'code' || kind === 'review';
-  return step.kind === 'review' && kind === 'code';
+  if (outcome === 'timeout') return step.kind === 'human' && step.deadlineHours !== undefined;
+  return step.kind === 'review' || hasApproval(step) || humanFails(step);
+}
+
+/** The events a step can actually leave on (`executableEvents` of the daemon). */
+export function stepEvents(step: PipelineStepView): ('pass' | 'fail' | 'timeout')[] {
+  if (step.kind === 'human') return ['pass', ...(humanFails(step) ? ['fail' as const] : []), ...(step.deadlineHours !== undefined ? ['timeout' as const] : [])];
+  return step.kind === 'review' || hasApproval(step) ? ['pass', 'fail'] : ['pass'];
+}
+
+/** How many times one chain may run the step (`visitBudgetOf` of the daemon):
+ *  its `maxVisits`, else its `maxIterations`, never above the ceiling. */
+export function visitBudget(step: Pick<PipelineStepView, 'maxVisits' | 'maxIterations'>): number {
+  return Math.min(step.maxVisits ?? step.maxIterations, MAX_VISITS);
+}
+
+/**
+ * The part steps a chain can run more than once: those on a cycle of the
+ * transitions the daemon runs. Their visit budget is what stops the loop, so
+ * the canvas shows it on them.
+ */
+export function stepsInLoops(pipeline: Pick<KanbanPipelineView, 'steps'>): Set<string> {
+  const part = pipeline.steps.filter((s) => s.scope === 'part');
+  const ids = new Set(part.map((s) => s.id));
+  const edges = new Map(part.map((s) => [s.id, stepEvents(s).map((e) => s.on[e]).filter((t): t is string => !!t && ids.has(t))]));
+  const looped = new Set<string>();
+  for (const start of part) {
+    // Can `start` be reached again from its own successors?
+    const seen = new Set<string>();
+    const queue = [...(edges.get(start.id) ?? [])];
+    while (queue.length) {
+      const at = queue.shift()!;
+      if (at === start.id) { looped.add(start.id); break; }
+      if (seen.has(at)) continue;
+      seen.add(at);
+      queue.push(...(edges.get(at) ?? []));
+    }
+  }
+  return looped;
 }
 
 /** Does a person approve the step once its other proofs pass? */
@@ -112,25 +163,26 @@ export function hasApproval(step: Pick<PipelineStepView, 'proof'>): boolean {
 
 /**
  * What the daemon does when the person approving the step requests changes:
- *  - `loop`: back to the code or review step its `fail` names, bounded by
- *    `maxIterations`;
- *  - `forward`: on to a code or review step placed after it;
- *  - `waits`: no `fail` into one of them: the chain waits, and its pilot is told.
+ *  - `loop`: back to the earlier step its `fail` names, bounded by
+ *    `maxIterations` and that step's visit budget;
+ *  - `forward`: on to the later step its `fail` names;
+ *  - `waits`: no `fail`: the chain waits, and its pilot is told.
  */
 export type ApprovalOtherwise = 'loop' | 'forward' | 'waits';
 
 export function approvalOtherwise(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView): ApprovalOtherwise {
   const target = step.on.fail ? pipeline.steps.find((s) => s.id === step.on.fail) : undefined;
-  if (target?.kind !== 'code' && target?.kind !== 'review') return 'waits';
+  if (!target) return 'waits';
   return failGoesBack(pipeline, step) ? 'loop' : 'forward';
 }
 
 /**
- * What the daemon does when the step's proof is not met:
- *  - `loop`: a review sent back to its code step, bounded by `maxIterations`;
- *  - `forward`: a review whose `fail` creates a code step placed after it;
- *  - `end`: a review whose `changes_requested` verdict has no `fail`: the
- *    chain stops after it, nothing is blocked;
+ * What the daemon does when the step's verdict proof is not met (a review, or
+ * a person's step proving a verdict):
+ *  - `loop`: back to the earlier step its `fail` names, bounded by
+ *    `maxIterations` and that step's visit budget;
+ *  - `forward`: on to the later step its `fail` names;
+ *  - `end`: no `fail`: the chain stops after it, nothing is blocked;
  *  - `declared`: the same stop, but the definition declares a `fail` the
  *    daemon does not run (see `transitionRuns`);
  *  - `block`: any other kind (a merge without a real sha is refused or
@@ -140,7 +192,7 @@ export function approvalOtherwise(pipeline: Pick<KanbanPipelineView, 'steps'>, s
 export type ProofOtherwise = 'loop' | 'forward' | 'end' | 'declared' | 'block';
 
 export function proofOtherwise(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView): ProofOtherwise {
-  if (step.kind !== 'review') return 'block';
+  if (step.kind !== 'review' && !humanFails(step)) return 'block';
   if (!step.on.fail) return 'end';
   if (!transitionRuns(pipeline, step, 'fail')) return 'declared';
   // A code step placed after the review: created, with no round count.

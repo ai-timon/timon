@@ -3,6 +3,15 @@
     "kind": {
       "human": "Étape d'une personne"
     },
+    "badge": {
+      "visits": "{max, plural, one {exécutée # fois au plus par chaîne} other {exécutée # fois au plus par chaîne}}"
+    },
+    "port": {
+      "passBack": "réussite, retour"
+    },
+    "inspector": {
+      "afterHours": "après {hours, plural, one {# heure} other {# heures}} sans réponse"
+    },
     "behaviour": {
       "run_by_person": "Menée par une personne : la personne désignée remplit un formulaire tiré de ce que l'étape doit fournir",
       "never_dispatched": "Aucun agent ne la prend ; passé son délai, elle suit sa transition d'expiration"
@@ -20,7 +29,15 @@
       "modelIsTemplate": "Le modèle d'IA du modèle d'étape",
       "fallbackNeverTemplate": "Le modèle d'étape ne bascule jamais. Choisissez un modèle de secours pour basculer quand même, ou détachez l'étape de son modèle.",
       "modelAgentNeedsDetach": "Le modèle d'étape fixe un modèle d'IA : pour utiliser celui de l'agent, détachez l'étape de son modèle.",
-      "lineNote": "Une réussite mène à l'étape suivante, ou revient à une étape antérieure : une boucle, qui s'arrête au nombre de passages permis par l'étape.",
+      "lineNote": "Chaque sortie peut mener à n'importe quelle autre étape, antérieure comprise : une boucle, qui s'arrête à la limite de tours et au nombre de passages permis des étapes qu'elle parcourt.",
+      "goTo": "Vers {step}",
+      "failToHuman": "Si la personne refuse",
+      "timeoutLabel": "Une fois le délai passé",
+      "timeoutNone": "Aucune suite",
+      "timeoutNotRun": "Seule l'étape d'une personne avec un délai expire : celle-ci est déclarée, pas exécutée.",
+      "maxIterationsHint": "Nombre de tours qu'une chaîne peut faire en revenant depuis cette étape avant que son pilote reprenne la main.",
+      "maxVisits": "Passages permis",
+      "maxVisitsHint": "Combien de fois une chaîne peut exécuter cette étape ({max} actuellement, 10 au plus), quel que soit le chemin ; ensuite son pilote reprend la main.",
       "kindFirst": "La première étape est toujours une étape de code : la tâche que vous créez la représente.",
       "kindRefused": {
         "order": "{kind} — seulement en dernière étape : la doc s'écrit une fois la chaîne terminée",

@@ -30,7 +30,8 @@
       "mine": "mine",
       "noInstructions": "no instructions",
       "ownInstructions": "own instructions",
-      "oncePerJob": "once per job"
+      "oncePerJob": "once per job",
+      "visits": "{max, plural, one {runs # time at most per chain} other {runs # times at most per chain}}"
     },
     "list": {
       "label": "Pipelines",
@@ -61,6 +62,7 @@
     },
     "port": {
       "pass": "pass",
+      "passBack": "pass, back",
       "back": "back",
       "fail": "fail",
       "timeout": "timeout"
@@ -170,6 +172,7 @@
       "endOfChain": "end of the chain",
       "endOfJob": "end of the job",
       "maxRounds": "max {max} rounds",
+      "afterHours": "after {hours, plural, one {# hour} other {# hours}} without an answer",
       "declaredOnly": "declared, not run yet",
       "terminalNote": "Reaching the end of this step releases the tasks that wait on the chain.",
       "approvalBack": "If changes are requested: back to {step} with their comment, at most {max} rounds, then the chain's first code task is blocked",
@@ -250,12 +253,19 @@
       "failTo": "On changes requested",
       "failNone": "End the verification",
       "maxIterations": "Max rounds",
-      "timeoutTo": "Declare a timeout to {step} (not run yet)",
+      "goTo": "On to {step}",
+      "failToHuman": "If the person refuses",
+      "timeoutLabel": "When the deadline passes",
+      "timeoutNone": "No way on",
+      "timeoutNotRun": "Only a person's step with a deadline expires: this one is declared, not run.",
+      "maxIterationsHint": "Rounds a chain may go back from this step before its pilot takes over.",
+      "maxVisits": "Visit budget",
+      "maxVisitsHint": "How many times one chain may run this step ({max} now, 10 at most), however it gets there; then its pilot takes over.",
       "passTo": "On pass",
       "passNext": "Go on to {step}",
       "passEnd": "End the chain here",
       "passBack": "Back to {step}",
-      "lineNote": "A pass goes on to the next step, or back to an earlier one: a loop, which stops at the step's visit budget.",
+      "lineNote": "Each way out may lead to any other step, an earlier one included: a loop, which stops at the round bound and the visit budget of the steps it runs.",
       "proofAdd": "Add a proof: {proof}",
       "approvalWho": "Who can approve",
       "approvalWhoText": "The task's owner, or an administrator, from the task on the board. Never an agent: a step cannot approve its own work.",
