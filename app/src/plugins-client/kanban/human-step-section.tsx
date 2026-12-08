@@ -1,0 +1,130 @@
+'use client';
+
+/**
+ * Shown in the editor of a task that is a person's step waiting for its
+ * answer: whoever may answer it (its assignee, or an administrator, as the
+ * daemon says with `can_answer`) reads the step's instructions and fills in
+ * the form its output contract makes; anyone else reads that it waits for a
+ * person. The answer goes through the session-only routes: an agent's token
+ * is refused there whatever this screen shows.
+ */
+import { useEffect, useState, type ReactElement } from 'react';
+import { toast } from 'sonner';
+import { UserRound } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
+import { formatDateTime } from '@/lib/intl';
+import { closeHumanStep, readHumanStep, type AwaitingPerson, type HumanStepView } from './human-step-api';
+import { formOutput, type HumanFormValues } from './human-step-form-model';
+import { HumanStepForm } from './human-step-form';
+
+/** The field a refusal is about: the first part of its path that names one. */
+function fieldOf(path: readonly (string | number)[], fields: Readonly<Record<string, unknown>>): string | null {
+  for (const part of path) if (typeof part === 'string' && Object.prototype.hasOwnProperty.call(fields, part)) return part;
+  return null;
+}
+
+export function HumanStepSection({ awaiting, onClosed }: { awaiting: AwaitingPerson; onClosed: () => void }): ReactElement {
+  const [step, setStep] = useState<HumanStepView | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [values, setValues] = useState<HumanFormValues>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!awaiting.can_answer) return;
+    let live = true;
+    void readHumanStep(awaiting.id).then((read) => {
+      if (!live) return;
+      if (read.ok) setStep(read.step);
+      else setReadError(read.error);
+    });
+    return () => { live = false; };
+  }, [awaiting.id, awaiting.can_answer]);
+
+  const deadline = awaiting.deadline_at !== null
+    ? <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.humanForm.deadline', { date: formatDateTime(awaiting.deadline_at, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>
+    : null;
+
+  if (!awaiting.can_answer) {
+    return (
+      <div data-human-step={awaiting.id} className="space-y-1 rounded-lg bg-warning/10 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <UserRound className="size-3.5" aria-hidden />
+          {t('kanbanPipelines.humanForm.waitingForSomeone', { step: awaiting.step_id })}
+        </div>
+        <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.humanForm.notYours')}</p>
+        {deadline}
+      </div>
+    );
+  }
+
+  async function submit() {
+    if (!step || busy) return;
+    const { output, missing, invalid } = formOutput(step.fields, values);
+    const local: Record<string, string> = {};
+    for (const name of missing) local[name] = t('kanbanPipelines.humanForm.required');
+    for (const name of invalid) local[name] = t('kanbanPipelines.humanForm.notANumber');
+    setErrors(local);
+    setFormError(null);
+    if (missing.length || invalid.length) return;
+    setBusy(true);
+    const closed = await closeHumanStep(step.id, output);
+    setBusy(false);
+    if (closed.ok) {
+      toast.success(t('kanbanPipelines.humanForm.sent'));
+      onClosed();
+      return;
+    }
+    if (closed.closed) {
+      toast.error(t('kanbanPipelines.humanForm.noLongerWaits'));
+      onClosed();
+      return;
+    }
+    // The daemon's words, on the field they name; the rest under the form.
+    const byField: Record<string, string> = {};
+    const loose: string[] = [];
+    for (const issue of closed.issues) {
+      const name = fieldOf(issue.path, step.fields);
+      if (name) byField[name] = issue.message;
+      else loose.push(issue.message);
+    }
+    setErrors(byField);
+    setFormError(loose.length ? loose.join(' ') : closed.issues.length ? null : closed.error);
+  }
+
+  return (
+    <div data-human-step={awaiting.id} className="space-y-3 rounded-lg bg-warning/10 p-3">
+      <div className="space-y-1">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <UserRound className="size-3.5" aria-hidden />
+          {t('kanbanPipelines.humanForm.title', { step: awaiting.step_id })}
+        </div>
+        <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.humanForm.hint')}</p>
+        {deadline}
+      </div>
+      {readError && <p role="alert" className="m-0 text-[12px] text-destructive">{readError}</p>}
+      {!step && !readError && <p className="m-0 text-[12px] text-muted-foreground">{t('kanbanPipelines.humanForm.loading')}</p>}
+      {step && (
+        <>
+          {step.instructions && (
+            <div className="space-y-0.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('kanbanPipelines.humanForm.instructions')}</div>
+              <p data-human-instructions className="m-0 whitespace-pre-wrap rounded-md bg-card/70 px-2.5 py-2 text-[12.5px]">{step.instructions}</p>
+            </div>
+          )}
+          <fieldset disabled={busy} className="contents">
+            <HumanStepForm fields={step.fields} verdict={step.verdict} values={values} onChange={setValues} errors={errors} />
+          </fieldset>
+          {formError && <p role="alert" data-human-form-error className="m-0 text-[12px] text-destructive">{formError}</p>}
+          <div className="flex justify-end">
+            <Button type="button" size="sm" data-human-submit disabled={busy || !step.open} onClick={() => void submit()}>
+              {t(busy ? 'kanbanPipelines.humanForm.sending' : 'kanbanPipelines.humanForm.submit')}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

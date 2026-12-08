@@ -368,6 +368,34 @@
         "resolved": "run by {agent}, the {role} agent of the project",
         "post": "run by the {role} agent of the project"
       }
+    },
+    "boardCard": {
+      "personYours": "Waiting for your answer",
+      "personOther": "Waiting for a person",
+      "personDeadline": "until {date}"
+    },
+    "humanForm": {
+      "title": "Your answer to the step {step}",
+      "hint": "No agent runs this step: your answer decides where the chain goes. What you write is handed to the next step as data.",
+      "waitingForSomeone": "The step {step} waits for a person",
+      "notYours": "Its assignee answers it from this task. You can follow it here.",
+      "deadline": "Without an answer by {date}, the chain takes the step's timeout.",
+      "loading": "Loading the form…",
+      "instructions": "Instructions",
+      "nothing": "Nothing to fill in: closing the step is the answer.",
+      "optional": "optional",
+      "decides": "decides the step",
+      "passes": "the step passes",
+      "fails": "sends the work back",
+      "listHint": "One item per line",
+      "filesHint": "One file path per line",
+      "linksHint": "One link per line (https://…)",
+      "required": "Required.",
+      "notANumber": "Not a number.",
+      "submit": "Send the answer",
+      "sending": "Sending…",
+      "sent": "Answer sent: the chain goes on.",
+      "noLongerWaits": "This step no longer waits: it was answered, its deadline passed, or its task was moved."
     }
   }
 }

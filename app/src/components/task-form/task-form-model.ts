@@ -6,6 +6,7 @@
 
 import type { PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 import type { TaskApproval } from '@/lib/task-approval';
+import type { AwaitingPerson } from '@/plugins-client/kanban/human-step-api';
 import type { TaskRunBy } from '@/lib/task-runner';
 import { effectivePermissionMode, offeredPermissionModes } from '@/lib/backends';
 import type { PendingPermission } from '@/lib/kanban-card';
@@ -56,6 +57,8 @@ export type TaskFormSource = {
   awaiting_approval?: TaskApproval | null;
   /** What the step handed over through its contract, sent with a pending approval. */
   step_output?: Record<string, unknown> | null;
+  /** A person's step waiting for its answer, and whether the viewer may give it. */
+  awaiting_person?: AwaitingPerson | null;
 };
 
 /** What `POST /api/tasks` (creation) or `PUT /api/tasks/:id` (edition) receives from the form. */

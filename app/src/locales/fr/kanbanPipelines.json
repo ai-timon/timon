@@ -43,6 +43,34 @@
         "order": "{kind} — seulement en dernière étape : la doc s'écrit une fois la chaîne terminée",
         "entry": "{kind} — pas en première étape : la tâche que vous créez est une tâche de code"
       }
+    },
+    "boardCard": {
+      "personYours": "Attend votre réponse",
+      "personOther": "Attend une personne",
+      "personDeadline": "jusqu'au {date}"
+    },
+    "humanForm": {
+      "title": "Votre réponse à l'étape {step}",
+      "hint": "Aucun agent ne mène cette étape : votre réponse décide de la suite de la chaîne. Ce que vous écrivez est transmis à l'étape suivante comme données.",
+      "waitingForSomeone": "L'étape {step} attend une personne",
+      "notYours": "La personne désignée y répond depuis cette tâche. Vous pouvez la suivre ici.",
+      "deadline": "Sans réponse avant le {date}, la chaîne suit la transition d'expiration de l'étape.",
+      "loading": "Chargement du formulaire…",
+      "instructions": "Consignes",
+      "nothing": "Rien à remplir : clore l'étape est la réponse.",
+      "optional": "facultatif",
+      "decides": "décide de l'étape",
+      "passes": "l'étape réussit",
+      "fails": "renvoie le travail",
+      "listHint": "Un élément par ligne",
+      "filesHint": "Un chemin de fichier par ligne",
+      "linksHint": "Un lien par ligne (https://…)",
+      "required": "Obligatoire.",
+      "notANumber": "Ce n'est pas un nombre.",
+      "submit": "Envoyer la réponse",
+      "sending": "Envoi…",
+      "sent": "Réponse envoyée : la chaîne continue.",
+      "noLongerWaits": "Cette étape n'attend plus : elle a reçu sa réponse, son délai est passé, ou sa tâche a été déplacée."
     }
   }
 }
