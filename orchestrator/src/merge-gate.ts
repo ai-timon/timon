@@ -22,9 +22,9 @@ import type { TaskRow } from './db.js';
 import { daemonMessage, type DaemonMessage } from './daemon-message.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 import {
-  entryStepOf, hasPartStepOfKind, partStepById, personPastBranchSteps, reachedTerminal, stepOutcome, type StepOutcome,
+  entryStepOf, hasPartStepOfKind, partStepById, reachedTerminal, stepOutcome, type StepOutcome,
 } from './pipeline-evaluator.js';
-import { isHumanStepKind, stepsLeadingToTerminal, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
+import { isHumanStepKind, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
 import { parseReviewVerdict } from './review-verdict.js';
 
 /** Result of the evaluation of a task's deps.
@@ -407,20 +407,16 @@ function codeChainGate(
   const held: DepGate = { ok: false, blockedReason: null, waitingFor: `the chain of ${dep.type} ${dep.id} waits for a person's approval` };
   // Asked and not given: always a wait, the decision frees it.
   if (approvalHolds && terminalApproval === 'asked') return held;
+  if (!approvalHolds) {
+    if (task.type === 'review' || task.type === 'doc') return null;
+    if (task.type === 'merge' && !task.landing) return null;
+  }
   // The dependency's OWN pipeline, not its chain root's frozen copy, for a
   // built-in: an iteration carries the root's value, and this gate has always
   // read it from the row it is handed. A dependency naming a user pipeline is
   // judged on its chain's frozen copy, never on the live row, which can be
   // edited or deleted while the chain runs (the caller's `definitionOf`).
   const definition = definitionOf(dep);
-  // A person's step on the way to the terminal step holds every dependent
-  // that is not a step of the chain, whatever its type: a review, a doc or a
-  // merge created by hand next to the chain waits for the sign-off like any
-  // other. A built-in has no person's step: its exceptions are unchanged.
-  if (!approvalHolds) {
-    const chainType = task.type === 'review' || task.type === 'doc' || (task.type === 'merge' && !task.landing);
-    if (chainType && (!passesThroughPerson(definition) || stepOfChain(task, dep, listChain))) return null;
-  }
   // Reached, the terminal step frees the dependents only once approved.
   const released = (): DepGate | null => approvalHolds ? held : null;
   // The dependency is DONE: a pipeline whose terminal step is the code step
@@ -429,27 +425,13 @@ function codeChainGate(
   if (reachedTerminal(definition, (step) => (definition.builtin ? step.kind === 'code' : step.id === entry?.id))) return released();
   // A person not asked yet: the chain below says whether it reached its
   // terminal step. No branch, or a sha marked merged, would release first.
-  // Neither says a person signed off either: a user pipeline whose way to its
-  // terminal step goes through a person's step is read on its steps alone
-  // once its chain heads there: it went on past the code step, or goes on
-  // whatever the branch holds (`chainGoesOnWithoutBranch`, the rule
-  // `verification-loop.ts` follows). A chain that ends at the code step
-  // (its review skipped, nothing after it on that way) asks nobody: the
-  // shortcuts apply, as in a built-in.
-  const rootId = dep.verification_root_id ?? dep.id;
-  const chainTasks = listChain(rootId);
-  const personAhead = passesThroughPerson(definition) && (
-    // A doc is no way to the person: it documents a chain that ended.
-    chainTasks.some((t) => t.id !== dep.id && t.id !== rootId && t.type !== 'doc')
-    || chainGoesOnWithoutBranch(definition, partStepById(definition, stepIdOfChainTask(dep, rootId, definition)))
-  );
-  const shortcuts = !approvalHolds && !personAhead;
-  if (shortcuts && !dep.branch_name && !dep.worktree_path) return null;
+  if (!approvalHolds && !dep.branch_name && !dep.worktree_path) return null;
   // Marked merged (TIM-0109): the branch landed outside the chain — a PR
   // merged on GitHub, a merge by hand — and no merge task will ever say so.
-  if (shortcuts && dep.merged_commit_sha) return null;
+  if (!approvalHolds && dep.merged_commit_sha) return null;
 
-  if (shortcuts && chainTasks.some((t) => t.type === 'code' && t.status === 'DONE' && t.merged_commit_sha)) return null;
+  const chainTasks = listChain(dep.verification_root_id ?? dep.id);
+  if (!approvalHolds && chainTasks.some((t) => t.type === 'code' && t.status === 'DONE' && t.merged_commit_sha)) return null;
   const reviews = chainTasks.filter((t) => t.type === 'review');
   const codes = chainTasks.filter((t) => t.type === 'code');
   const lastIter = Math.max(0, ...[...reviews, ...codes].map((t) => t.iteration ?? 1));
@@ -489,23 +471,51 @@ function codeChainGate(
   };
 }
 
-/** Does a user pipeline's way to its terminal step, on `pass` transitions,
- *  go through a person's step? Never for a built-in. */
-function passesThroughPerson(definition: PipelineDefinition): boolean {
-  if (definition.builtin) return false;
-  const leads = stepsLeadingToTerminal(definition, true);
-  return definition.steps.some((s) => s.scope === 'part' && isHumanStepKind(s.kind) && leads.has(s.id));
+/**
+ * The user pipeline chain `dep` stands in when its frozen definition holds a
+ * person's step, else null. Read from the chain lookup for any task of the
+ * chain; a `code` dependency the lookup does not place is judged on its own
+ * gate definition, its chain rooted where its verification metadata says.
+ */
+function personChainOf(
+  dep: DepTask, userChainOf: UserChainLookup, definitionOf: DefinitionLookup,
+): { definition: PipelineDefinition; rootId: string } | null {
+  const chain = userChainOf(dep)
+    ?? (dep.type === 'code' ? { definition: definitionOf(dep), rootId: dep.verification_root_id ?? dep.id } : null);
+  if (!chain || chain.definition.builtin) return null;
+  return chain.definition.steps.some((s) => isHumanStepKind(s.kind)) ? chain : null;
 }
 
-/** Does the chain go on after this code step whatever its branch holds? A
- *  code or person's step it leads to on `pass` is always created, and a
- *  person's step past its skipped review and merge steps is opened
- *  (`personPastBranchSteps`). */
-function chainGoesOnWithoutBranch(definition: PipelineDefinition, step: PipelineStep | undefined): boolean {
-  if (!step || definition.builtin) return false;
-  const next = partStepById(definition, step.on.pass);
-  if (next && (next.kind === 'code' || isHumanStepKind(next.kind))) return true;
-  return personPastBranchSteps(definition, step) !== null;
+/**
+ * The whole-chain wait of a chain that holds a person's step: any dependent
+ * from outside the chain, of any task of it and whatever its type, waits
+ * until the chain reached its terminal step, as a built-in's dependents wait
+ * for its merge. None of the shortcuts of `codeChainGate` applies (a review,
+ * doc or merge dependent, no branch, a sha marked merged): each says a task
+ * belongs to the chain or that the work landed, never that the person
+ * answered. A chain that stops short of its terminal step (a step past its
+ * budget, a deadline with nowhere to go, a task blocked) keeps holding them:
+ * a person unblocks it, as for a built-in. Null once the terminal is reached.
+ */
+function personChainHold(
+  chain: { definition: PipelineDefinition; rootId: string },
+  getTask: (id: string) => DepTask | undefined,
+  listChain: ChainLookup,
+  outcomeOf: OutcomeLookup,
+): DepGate | null {
+  const { definition, rootId } = chain;
+  const root = getTask(rootId);
+  if (!root) return { ok: false, blockedReason: null, waitingFor: `the chain of code ${rootId} has a person's step and its root is gone` };
+  const chainTasks = listChain(rootId);
+  if (reachedTerminal(definition, (step) => stepReached(step, root, chainTasks, definition, outcomeOf))) return null;
+  const wait = chainWait(root, chainTasks, hasPartStepOfKind(definition, 'review'), definition);
+  return {
+    ok: false,
+    blockedReason: null,
+    waitingFor: wait.reason,
+    ...(wait.awaitingRepairSince !== undefined ? { awaitingRepairSince: wait.awaitingRepairSince } : {}),
+    ...(wait.awaitingRepairOf ? { awaitingRepairOf: wait.awaitingRepairOf } : {}),
+  };
 }
 
 /**
@@ -631,6 +641,11 @@ export function evaluateDeps(
     // The step the evaluator chose after `dep` in a user pipeline's chain.
     // Only a task carrying a step id can be one: nothing else is looked up.
     const internal = !!task.chain_step_id && chainTransitionOf(task, dep, userChainOf(dep), followUp, outcomeOf);
+    // A chain with a person's step holds every dependent from outside it
+    // until its terminal step, before any other rule and its shortcuts.
+    const personChain = internal ? null : personChainOf(dep, userChainOf, definitionOf);
+    const personHold = personChain ? personChainHold(personChain, getTask, listFullChain, outcomeOf) : null;
+    if (personHold) return personHold;
     const chainGate = codeChainGate(task, dep, listFullChain, definitionOf, followUp ? 'none' : approval.terminal, internal, outcomeOf);
     if (chainGate) return chainGate;
     const landed = landingGate(task, dep, landingOf);
