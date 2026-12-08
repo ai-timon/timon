@@ -269,7 +269,7 @@ function pinTemplates(body: Record<string, unknown>, definition: PipelineDefinit
     const ref = s && typeof s === 'object' ? (s as { template?: unknown }).template : undefined;
     return typeof ref === 'string' ? [ref] : [];
   }));
-  return [...sent].flatMap((ref) => {
+  return [...sent].flatMap((ref): KanbanProposal['templates'] => {
     const parts = parseTemplateRef(ref);
     if (!parts) return [];
     if (isBuiltinTemplateId(parts.id)) return [{ ref, fingerprint: null }];
