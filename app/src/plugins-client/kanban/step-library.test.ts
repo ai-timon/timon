@@ -1,0 +1,274 @@
+/**
+ * The step library, the "Steps" tab of `/kanban/pipelines`
+ * (`step-library.tsx`): the built-in templates — read from the daemon's
+ * `step-template-definition.ts` itself, loaded by path — then the account's
+ * own; a built-in is read-only and duplicated to be changed; an own template
+ * is edited with the pipeline inspector's fields, label above field, and
+ * saved as a new version from the one it was read at; a field taken away is
+ * reset, a refusal lands on its field, a delete refused names its pipelines.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { waitUntil } from '../../lib/test-wait';
+import { templateBody, templateChanged, type StepTemplateView } from './step-library-api';
+import { changeTemplateKind, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from './step-library-model';
+
+/** The daemon's built-in templates, as `GET /api/kanban/steps` answers them. */
+async function builtins(): Promise<StepTemplateView[]> {
+  const src = resolve(process.cwd(), '..', 'orchestrator', 'src');
+  const mod = await import(pathToFileURL(resolve(src, 'step-template-definition.ts')).href) as {
+    BUILTIN_STEP_TEMPLATES: ReadonlyArray<Omit<StepTemplateView, 'owner_user_id' | 'created_at' | 'updated_at'>>;
+  };
+  return mod.BUILTIN_STEP_TEMPLATES.map((tpl) => ({ ...structuredClone(tpl), owner_user_id: null, created_at: null, updated_at: null }));
+}
+
+const SECURITY: StepTemplateView = {
+  id: 'security', name: 'Security review', version: 3, builtin: false, icon: 'bug', description: 'Looks for unsafe code.',
+  executor: 'agent', kind: 'review', runner: { role: 'review' }, instructions: 'Look for injections.',
+  output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+  proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }], capabilities: ['none'],
+  owner_user_id: 'u1', created_at: 1, updated_at: 2,
+};
+
+test('a template is its one step and back: the built-ins and an own template read unchanged', async () => {
+  for (const tpl of [...await builtins(), SECURITY]) {
+    const back = templateOfStep(stepOfTemplate(templateBody(tpl)), templateBody(tpl));
+    assert.equal(templateChanged(tpl, back), false, `${tpl.id} reads back as it was`);
+  }
+  const step = stepOfTemplate(templateBody(SECURITY));
+  assert.deepEqual([step.kind, step.role, step.terminal, step.on], ['review', 'review', true, {}]);
+
+  // A person's step keeps the contract and its first verdict, never a runner or a model.
+  const person = switchExecutor({ ...templateBody(SECURITY), backend: 'claude' }, 'human');
+  assert.deepEqual([person.executor, person.kind, person.runner, person.backend, person.assignee, person.proof.length], ['human', undefined, undefined, undefined, 'owner', 1]);
+  assert.equal(stepOfTemplate(person).kind, 'human');
+  const agent = switchExecutor(person, 'agent');
+  assert.deepEqual([agent.kind, agent.runner, agent.proof], ['code', { role: 'code' }, []]);
+  // Another kind brings its contract and proof.
+  const merge = changeTemplateKind(agent, 'merge');
+  assert.deepEqual([merge.kind, merge.runner, merge.proof], ['merge', { role: 'merge' }, [{ id: 'merged_sha', field: 'merged_sha' }]]);
+
+  // The API's refusals: the step's fields on the step, the runner as its post and agent, the name on the header.
+  const placed = templateIssues([
+    { path: ['runner', 'role'], message: 'only a doc step has the doc role' },
+    { path: ['proof', 0, 'field'], message: 'no such field' },
+    { path: ['name'], message: 'too long' },
+    { path: [], message: 'invalid' },
+  ]);
+  assert.deepEqual(placed.step.map((i) => i.path), [['steps', 0, 'role'], ['steps', 0, 'proof', 0, 'field']]);
+  assert.deepEqual(placed.header.map((i) => i.message), ['too long', 'invalid']);
+});
+
+type Sent = { url: string; method: string; body: unknown };
+
+async function mount(options: { can?: boolean; respond?: (sent: Sent) => Response | undefined; url?: string; page?: boolean } = {}) {
+  const served = [...await builtins(), SECURITY];
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: options.url ?? 'http://localhost/kanban/pipelines?tab=steps', pretendToBeVisual: true });
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const install = (key: string, value: unknown) => {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'HTMLButtonElement', 'Element', 'Node', 'SVGElement',
+    'MutationObserver', 'CustomEvent', 'Event', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'FocusEvent', 'DocumentFragment',
+    'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement', 'HTMLAnchorElement', 'InputEvent'] as const) {
+    install(key, (dom.window as unknown as Record<string, unknown>)[key]);
+  }
+  install('getComputedStyle', dom.window.getComputedStyle.bind(dom.window));
+  install('requestAnimationFrame', dom.window.requestAnimationFrame.bind(dom.window));
+  install('cancelAnimationFrame', dom.window.cancelAnimationFrame.bind(dom.window));
+  install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  install('IS_REACT_ACT_ENVIRONMENT', true);
+  const sent: Sent[] = [];
+  install('fetch', async (input: string, init: RequestInit = {}) => {
+    const url = String(input);
+    const call: Sent = { url, method: init.method ?? 'GET', body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined };
+    sent.push(call);
+    const own = options.respond?.(call);
+    if (own) return own;
+    if (url === '/api/ui/auth/me') return Response.json({ user: null, needsSetup: false, can: { 'kanban-pipelines:manage': options.can ?? true } });
+    if (url === '/api/ui/kanban/steps') return Response.json({ templates: served });
+    if (url === '/api/ui/agents') return Response.json({ agents: [{ name: 'acme.reviewer', project: 'acme' }] });
+    return Response.json({}, { status: 404 });
+  });
+
+  const React = await import('react');
+  install('React', React);
+  const { createRoot } = await import('react-dom/client');
+  const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+  const { setLocale, getLocale } = await import('@/lib/i18n');
+  const previousLocale = getLocale();
+  setLocale('en');
+  await (await import('@/hooks/use-me')).refreshMe();
+  const { StepLibrary } = await import('./step-library');
+  const { KanbanPipelinesPage } = await import('./pipelines-page');
+  const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
+  const root = createRoot(document.getElementById('root')!);
+  const render = async () => {
+    await React.act(async () => {
+      root.render(React.createElement(AppRouterContext.Provider, { value: router },
+        React.createElement(options.page ? KanbanPipelinesPage : StepLibrary)));
+    });
+  };
+  const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
+  const click = async (el: Element | null) => {
+    assert.ok(el, 'the element to click');
+    await React.act(async () => { (el as HTMLElement).click(); });
+  };
+  const type = async (el: Element | null, value: string) => {
+    assert.ok(el, 'the field to type in');
+    const field = el as HTMLInputElement;
+    await React.act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
+      field.dispatchEvent(new window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    });
+  };
+  const unmount = async () => {
+    await React.act(async () => { root.unmount(); });
+    await new Promise((r) => setTimeout(r, 0));
+    setLocale(previousLocale);
+    dom.window.close();
+    for (const [k, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, k, descriptor);
+      else delete (globalThis as Record<string, unknown>)[k];
+    }
+  };
+  return { render, until, click, type, unmount, sent };
+}
+
+const items = () => Array.from(document.querySelectorAll('[data-template-item]')).map((el) => el.getAttribute('data-template-item'));
+const editorOf = () => document.querySelector<HTMLElement>('[data-template-editor]');
+
+test('the library lists the built-ins then the account\'s own; a built-in is read-only and duplicated to be changed', async () => {
+  const m = await mount({
+    respond: ({ url, method }) => (url === '/api/ui/kanban/steps/review/duplicate' && method === 'POST'
+      ? Response.json({ template: { ...SECURITY, id: 'review-copy', name: 'Review (copy)', version: 1, icon: undefined } }, { status: 201 })
+      : undefined),
+  });
+  try {
+    await m.render();
+    await m.until(() => items().length === 5, 'the library');
+    assert.deepEqual(items(), ['code', 'review', 'merge', 'doc', 'security']);
+    await m.click(document.querySelector('[data-template-item="review"]'));
+    await m.until(() => editorOf()?.getAttribute('data-template-editor') === 'review', 'the review template');
+    assert.ok(document.querySelector('[data-template-readonly]'), 'a built-in reads only');
+    assert.equal(document.querySelector('[data-template-name]'), null);
+    assert.match(editorOf()!.textContent ?? '', /An agent reads the branch and passes it or requests changes\./);
+    assert.match(editorOf()!.textContent ?? '', /verdict is pass/);
+    await m.click(document.querySelector('[data-template-duplicate]'));
+    await m.until(() => editorOf()?.getAttribute('data-template-editor') === 'review-copy', 'the copy, selected');
+    assert.ok(document.querySelector('[data-template-name]'), 'the copy is editable');
+    assert.deepEqual(items(), ['code', 'review', 'merge', 'doc', 'review-copy', 'security']);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a new step run by a person: its form previewed from the contract, created through POST', async () => {
+  let created: Record<string, unknown> | null = null;
+  const m = await mount({
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/steps' && method === 'POST') {
+        created = body as Record<string, unknown>;
+        return Response.json({ template: { ...SECURITY, ...created, id: 'legal', version: 1, capabilities: ['none'] } }, { status: 201 });
+      }
+      return undefined;
+    },
+  });
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-template-create]'), 'the new button');
+    await m.click(document.querySelector('[data-template-create]'));
+    await m.until(() => editorOf()?.getAttribute('data-template-editor') === ':new', 'the new template');
+    await m.type(document.querySelector('[data-template-name]'), 'Legal sign-off');
+    await m.type(document.querySelector('[data-template-executor]'), 'human');
+    await m.until(() => !!document.querySelector('[data-edit-assignee-choice]'), 'who answers');
+    assert.equal(document.querySelector('[data-edit-agent]'), null, 'no agent, no model');
+    await m.type(document.querySelector('[data-edit-instructions]'), 'Check the licence of every new dependency.');
+    // A decision field, and its verdict proof: the preview says which value passes.
+    await m.click(document.querySelector('[data-edit-field-add]'));
+    await m.type(document.querySelector('[data-output-field="field"] [data-edit-field-type]'), 'enum');
+    await m.click(document.querySelector('[data-proof-add="review_verdict"]'));
+    await m.until(() => !!document.querySelector('[data-human-preview] [data-human-choice="yes"]'), 'the preview');
+    assert.equal(document.querySelector('[data-human-preview] [data-human-choice="yes"]')?.getAttribute('data-human-passes'), 'true');
+    assert.equal(document.querySelector('[data-proof-add]'), null, 'one verdict at most');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => created !== null, 'the create');
+    assert.deepEqual(created, {
+      name: 'Legal sign-off', description: '', executor: 'human', instructions: 'Check the licence of every new dependency.',
+      output: { summary: { type: 'markdown', required: false }, field: { type: 'enum', values: ['yes', 'no'], required: true } },
+      proof: [{ id: 'review_verdict', field: 'field', equals: 'yes' }], assignee: 'owner',
+    });
+    await m.until(() => editorOf()?.getAttribute('data-template-editor') === 'legal', 'the stored template selected');
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('an own template is saved as a new version from the one read; a field taken away is reset, a refusal lands on its field', async () => {
+  const patches: Record<string, unknown>[] = [];
+  const m = await mount({
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/steps/security' && method === 'PATCH') {
+        patches.push(body as Record<string, unknown>);
+        if (patches.length === 1) {
+          return Response.json({ error: 'invalid step template', issues: [{ path: ['runner', 'role'], message: 'only a doc step has the doc role' }] }, { status: 400 });
+        }
+        return Response.json({ template: { ...SECURITY, version: 4, icon: undefined, instructions: 'Look for injections and secrets.' } });
+      }
+      if (url === '/api/ui/kanban/steps/security' && method === 'DELETE') {
+        return Response.json({ error: 'step template "security" is used by pipeline "careful": change them first' }, { status: 409 });
+      }
+      return undefined;
+    },
+  });
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  answerConfirmsForTests(() => true);
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-template-fields]'), 'the inspector\'s fields');
+    // Label above field, as in the pipeline inspector.
+    assert.ok(document.querySelector('[data-edit-run-by] [data-labelled]'));
+    await m.type(document.querySelector('[data-edit-instructions]'), 'Look for injections and secrets.');
+    await m.type(document.querySelector('[data-template-icon]'), '');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => patches.length === 1, 'the first save');
+    assert.equal(patches[0]!.version, 3, 'from the version read');
+    assert.deepEqual(patches[0]!.reset, ['icon'], 'the icon taken away goes back to its default');
+    assert.equal(patches[0]!.instructions, 'Look for injections and secrets.');
+    await m.until(() => /only a doc step has the doc role/.test(document.querySelector('[data-edit-run-by]')?.textContent ?? ''), 'the refusal on the run-by field');
+    assert.match(document.querySelector('[data-template-refused]')?.textContent ?? '', /1 problem/);
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => patches.length === 2 && /Version 4/.test(editorOf()?.textContent ?? ''), 'saved as version 4');
+
+    // A template a pipeline uses is not deleted: the daemon says which pipeline.
+    await m.click(document.querySelector('[data-template-delete]'));
+    await m.until(() => !!document.querySelector('[data-template-error]'), 'the refusal');
+    assert.match(document.querySelector('[data-template-error]')!.textContent ?? '', /used by pipeline "careful"/);
+    assert.ok(items().includes('security'));
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});
+
+test('the page opens on the tab its address names, and the tabs switch between pipelines and steps', async () => {
+  const m = await mount({ page: true });
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-step-library]'), 'the steps tab');
+    assert.equal(document.querySelector('[data-pipelines-tab="steps"]')?.getAttribute('aria-selected'), 'true');
+    await m.click(document.querySelector('[data-pipelines-tab="pipelines"]'));
+    await m.until(() => !document.querySelector('[data-step-library]'), 'the pipelines tab');
+    assert.equal(window.location.search, '');
+    await m.click(document.querySelector('[data-pipelines-tab="steps"]'));
+    assert.equal(window.location.search, '?tab=steps');
+  } finally {
+    await m.unmount();
+  }
+});

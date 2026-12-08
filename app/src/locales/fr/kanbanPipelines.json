@@ -46,6 +46,69 @@
         "entry": "{kind} — pas en première étape : la tâche que vous créez est une tâche de code"
       }
     },
+    "tabs": {
+      "label": "Pipelines et étapes",
+      "pipelines": "Pipelines",
+      "steps": "Étapes"
+    },
+    "library": {
+      "label": "Bibliothèque d'étapes",
+      "editor": "Modèle d'étape",
+      "builtin": "Intégrées",
+      "mine": "Les miennes",
+      "new": "Nouvelle",
+      "newName": "Nouvelle étape",
+      "notSavedYet": "Nouvelle étape (pas encore enregistrée)",
+      "mineEmpty": "Aucune étape à vous pour l'instant. Dupliquez une étape intégrée, ou créez-en une.",
+      "version": "version {version}",
+      "loading": "Chargement de la bibliothèque d'étapes…",
+      "empty": "Aucune étape à afficher.",
+      "name": "Nom de l'étape",
+      "description": "Description",
+      "descriptionHint": "Ce que fait cette étape, tel que le « + » du canevas l'affiche",
+      "icon": "Icône",
+      "iconDefault": "Celle du type",
+      "icons": {
+        "code": "Code",
+        "search-check": "Loupe",
+        "git-merge": "Fusion",
+        "book-open": "Livre",
+        "user": "Personne",
+        "shield-check": "Bouclier",
+        "file-text": "Document",
+        "bug": "Bogue",
+        "rocket": "Fusée"
+      },
+      "runs": "Qui la mène",
+      "executor": "Menée par",
+      "anAgent": "Un agent",
+      "aPerson": "Une personne",
+      "executorAgent": "Un agent du projet la mène, au poste que chaque étape de pipeline peut changer.",
+      "executorHuman": "Aucun agent : une personne remplit un formulaire tiré de ce que l'étape doit fournir.",
+      "otherwise": "La suite en cas d'échec est fixée par chaque pipeline qui utilise cette étape.",
+      "builtinNote": "Une étape intégrée ne peut pas être modifiée. Dupliquez-la pour en faire votre version.",
+      "newNote": "Pas encore enregistrée. Une fois enregistrée, elle apparaît dans le « + » du canevas de vos pipelines.",
+      "versionNote": "Version {version}. Chaque enregistrement écrit une nouvelle version : les pipelines qui en nomment une plus ancienne la gardent jusqu'à leur prochain enregistrement.",
+      "conflict": "Cette étape a changé ailleurs depuis que vous l'avez ouverte. Rechargez-la pour voir la version actuelle ; vos modifications ici seront perdues.",
+      "refused": "{count, plural, one {Non enregistrée : # problème, affiché sur son champ.} other {Non enregistrée : # problèmes, affichés sur leurs champs.}}",
+      "leaveTitle": "Abandonner vos modifications de cette étape ?",
+      "leaveDescription": "Elles ne sont pas enregistrées. Ouvrir une autre étape les abandonne.",
+      "leaveConfirm": "Abandonner les modifications",
+      "deleteTitle": "Supprimer l'étape {name} ?",
+      "deleteDescription": "Toutes ses versions disparaissent. Une étape encore utilisée par un pipeline ne peut pas être supprimée : modifiez d'abord ces pipelines.",
+      "builtinName": {
+        "code": "Code",
+        "review": "Relecture",
+        "merge": "Fusion",
+        "doc": "Doc"
+      },
+      "builtinDescription": {
+        "code": "Un agent écrit le changement sur la branche propre à la chaîne, dans son worktree.",
+        "review": "Un agent lit la branche et la valide ou demande des changements.",
+        "merge": "Un agent intègre la branche relue dans sa base et prouve le commit de fusion.",
+        "doc": "Le bibliothécaire du projet documente ce que la chaîne a changé."
+      }
+    },
     "human": {
       "who": "Qui répond",
       "assignee": "Confiée à",

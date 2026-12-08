@@ -371,6 +371,69 @@
         "post": "run by the {role} agent of the project"
       }
     },
+    "tabs": {
+      "label": "Pipelines and steps",
+      "pipelines": "Pipelines",
+      "steps": "Steps"
+    },
+    "library": {
+      "label": "Step library",
+      "editor": "Step template",
+      "builtin": "Built-in",
+      "mine": "Mine",
+      "new": "New",
+      "newName": "New step",
+      "notSavedYet": "New step (not saved yet)",
+      "mineEmpty": "No step of your own yet. Duplicate a built-in, or start a new one.",
+      "version": "version {version}",
+      "loading": "Loading the step library…",
+      "empty": "No step to show.",
+      "name": "Step name",
+      "description": "Description",
+      "descriptionHint": "What this step does, as the \"+\" of the canvas shows it",
+      "icon": "Icon",
+      "iconDefault": "The kind's",
+      "icons": {
+        "code": "Code",
+        "search-check": "Magnifier",
+        "git-merge": "Merge",
+        "book-open": "Book",
+        "user": "Person",
+        "shield-check": "Shield",
+        "file-text": "Document",
+        "bug": "Bug",
+        "rocket": "Rocket"
+      },
+      "runs": "Who runs it",
+      "executor": "Run by",
+      "anAgent": "An agent",
+      "aPerson": "A person",
+      "executorAgent": "An agent of the project runs it, on the post each pipeline step may change.",
+      "executorHuman": "No agent: a person answers a form made from what the step hands over.",
+      "otherwise": "Where the chain goes otherwise is set by each pipeline that uses this step.",
+      "builtinNote": "A built-in step cannot be changed. Duplicate it to make your own version.",
+      "newNote": "Not saved yet. Once saved, it shows in the \"+\" of the canvas of your pipelines.",
+      "versionNote": "Version {version}. Each save writes a new version: the pipelines that name an earlier one keep it until they are saved again.",
+      "conflict": "This step changed elsewhere since you opened it. Reload it to see the current version; your changes here will be dropped.",
+      "refused": "{count, plural, one {Not saved: # problem, shown on its field.} other {Not saved: # problems, shown on their fields.}}",
+      "leaveTitle": "Drop your changes to this step?",
+      "leaveDescription": "They are not saved. Opening another step drops them.",
+      "leaveConfirm": "Drop the changes",
+      "deleteTitle": "Delete the step {name}?",
+      "deleteDescription": "Every version goes. A step a pipeline still uses cannot be deleted: change those pipelines first.",
+      "builtinName": {
+        "code": "Code",
+        "review": "Review",
+        "merge": "Merge",
+        "doc": "Doc"
+      },
+      "builtinDescription": {
+        "code": "An agent writes the change on the chain's own branch, in its worktree.",
+        "review": "An agent reads the branch and passes it or requests changes.",
+        "merge": "An agent integrates the reviewed branch into its base and proves the merge commit.",
+        "doc": "The project's librarian documents what the chain changed."
+      }
+    },
     "human": {
       "who": "Who answers",
       "assignee": "Assigned to",
