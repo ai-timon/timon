@@ -534,7 +534,7 @@ pipeline it sits in:
 | Field | What it says |
 | --- | --- |
 | `name`, `icon`, `description` | How the step shows in the library and on the canvas |
-| `executor` | Who runs it: `agent`, or `human` for a step a person takes (a person's step can be written in the library, not used in a pipeline yet) |
+| `executor` | Who runs it: `agent`, or `human` for a step a person takes ([A person's step](#a-persons-step)) |
 | `kind` | What Timon does with an agent's step: `code`, `review`, `merge` or `doc` |
 | `runner` | Who runs it by default: `{ "role": "<post>" }`, with an `agent` to name one; without it, the post named after the kind |
 | `assignee` | A person's step only: `owner` (the chain's owner, the default) or `{ "user": "<account id>" }` |
@@ -584,7 +584,10 @@ step keeps what belongs to its place in the pipeline (`on`, `maxIterations`,
 - `backend` and `model`, or `fallbackBackend` and `fallbackModel`, each pair
   replacing the template's;
 - more `output` fields and `proof`s. A field of the template is never changed
-  or removed: a step that declares it differently is refused.
+  or removed: a step that declares it differently is refused;
+- for a person's template, its `assignee`, which replaces the template's, and
+  a `deadlineHours` with its `timeout` transition ([A person's
+  step](#a-persons-step)).
 
 In the pipeline editor, a step made from a template says so above its
 contract. The fields and proofs the template gives are shown as they are; the
@@ -621,12 +624,14 @@ Each step has these fields:
 | Field | What it says |
 | --- | --- |
 | `id` | The step's name in the pipeline, in lowercase letters, digits, `-` or `_` |
-| `kind` | `code`, `review`, `merge` or `doc` for a part; `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
-| `template` | Optional, on a `code`, `review`, `merge` or `doc` step: the step template it comes from, `<id>@<version>` ([The step library](#the-step-library)) |
+| `kind` | `code`, `review`, `merge` or `doc` for a part, or `human` for a part step a person runs ([A person's step](#a-persons-step)); `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
+| `template` | Optional, on a `code`, `review`, `merge`, `doc` or `human` step: the step template it comes from, `<id>@<version>` ([The step library](#the-step-library)) |
 | `capabilities` | Set by Timon on a step made from one of your templates: what it does to the branch, which the graph checks read ([The step library](#the-step-library)) |
 | `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role by default and runs on the agent that holds the librarian role, or another role; no other step can have the `doc` role. The wait steps and plugin steps, which the daemon runs, have none |
 | `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists and works in its project's repository. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
-| `on` | Where the chain goes next on `pass`, `fail` and `timeout`: any part step, forward or back to an earlier one (a loop), never the step itself |
+| `on` | Where the chain goes next on `pass`, `fail` and `timeout`: any part step, forward or back to an earlier one (a loop), never the step itself. Only a person's step with a deadline leaves on `timeout` |
+| `assignee` | A person's step only: who it waits for, `owner` (the chain's owner, the default) or `{ "user": "<account id>" }` |
+| `deadlineHours` | A person's step only, optional: after this many hours (1 to 2160) it takes its `timeout` transition, which it then needs. Without it, the step never expires |
 | `maxIterations` | How many rounds a loop leaving this step may start, from 1 to 10 (3 by default): **Max rounds** in the editor |
 | `maxVisits` | Optional: how many times one chain may run this step, from 1 to 10; without it, its `maxIterations` ([Loops and visit budgets](#loops-and-visit-budgets)) |
 | `terminal` | The step whose completion ends the chain and releases the tasks waiting on it |
@@ -658,8 +663,10 @@ These checks read what each step does to the branch (its capabilities, see
 [The step library](#the-step-library)), not the name of its kind.
 
 The graph is judged on the transitions a step can actually take: `pass` for
-every step, `fail` only for a review or a step you approve. No step leaves on a
-`timeout` yet, so a step reached only through one counts as unreachable.
+every step, `fail` only for a review, a step you approve, or a person's step
+that proves a verdict, and `timeout` only for a person's step with a deadline.
+A step reached only through a transition its step never takes counts as
+unreachable.
 
 These checks run when you save. A pipeline saved, or a job started, before
 steps could be ordered freely keeps running as it was written; its doc step,
@@ -676,8 +683,9 @@ the chain once it ended: it waits until the work has landed, and is skipped
 when another task already depends on the step it would document.
 
 What each kind always does still holds:
-a review proves its verdict, a merge proves its commit; only a review, or a
-step you approve, has a `fail` transition, and a review's `fail` never leads to
+a review proves its verdict, a merge proves its commit; only a review, a step
+you approve, or a person's step that proves a verdict has a `fail` transition,
+and a review's `fail` never leads to
 a merge (a merge waits for a passing review). The steps run once per job
 follow their own rules below, wherever they are written. A backend or a model
 the catalogue does not know (`timon backends`) is refused when you save. When
@@ -805,9 +813,56 @@ when the pipeline is saved, when a task or a planner answer chooses it, and
 when its first task starts, for the account that owns that task; a refusal
 there blocks the task with the step and the field named.
 
+### A person's step
+
+A step can be run by a person instead of an agent: a design sign-off, a
+legal check, a test on a real device. Write it as a step template whose
+`executor` is `human` ([The step library](#the-step-library)), or inline with
+`"kind": "human"`. A person's step has no role, agent or model; it has:
+
+- an **assignee**: `owner` (the default), the account that owns the chain's
+  code task, or a named account, `{ "user": "<account id>" }`. Saving checks
+  that the account exists and is not disabled, without repeating the id you
+  sent. A plugin's pipeline always leaves it to the owner;
+- **instructions** for that person, and an **output contract**: the form they
+  fill in, one field each (a choice for an `enum`, a text, a list of files or
+  links…). A contract with no field makes closing the step the whole answer;
+- optionally a **`review_verdict` proof** on an `enum` field of that form: the
+  step takes `pass` when the person picks the value it names, `fail`
+  otherwise. It proves nothing else: no merge, and never an approval, since
+  the step already is one;
+- optionally a **deadline**, `deadlineHours`, which goes with a `timeout`
+  transition: once that many hours have passed with the step still open, the
+  chain takes it. Without a deadline, nothing expires.
+
+A person's step is a part step like any other: transitions lead to it and
+from it anywhere on the graph, it counts its visits against its budget, and it
+can be the terminal step (its dependents wait until it passes). It is never
+the entry step, and a built-in pipeline has none.
+
+When the chain reaches it, Timon creates its task and the assignee gets a
+notification. No agent ever picks that task up, and nothing closes it but its
+form: an agent closing it, or a person moving it to done on the board, is
+refused. The assignee, or a superadmin, opens the form from a browser session
+signed in to the app and sends it once; a second sending is refused, as is one
+after the deadline closed the step. The answer is checked against the
+contract, each faulty field named without repeating what was sent, then the
+proof decides the transition. What the person handed over reaches the next
+step's brief as data, never as instructions. An agent never answers for them:
+the daemon token, a mission's token, a plugin and a paired device are refused,
+and no tool or CLI command reaches the form.
+
+A named account that can no longer sign in when the step opens blocks its task
+with the reason, instead of asking someone else: choose another assignee in
+the pipeline, or a superadmin closes the step once the task is back in the
+queue.
+
 ### Wait for your approval
 
-Any part step of your own pipeline can leave only once you approve it: in the
+A person's step is the general way to put someone in a chain. When an agent
+does the work and you only decide whether it goes on, add your approval to
+its step instead. Any part step of your own pipeline can leave only once you
+approve it: in the
 editor, **Leaves when → Add a proof: Approved by you**, or `{"id":
 "approved_by_human"}` in the step's `proof`. It names no field, a step has one
 at most, and the built-ins never carry it.
