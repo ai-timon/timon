@@ -39,7 +39,7 @@ import { typeDefect } from './pipeline-step-output.js';
 import { BUILTIN_PIPELINES, isBuiltinPipelineId, PIPELINES } from './pipeline-modes.js';
 import { readPipelineCopy } from './pipeline-chain.js';
 import { resolveStepTemplates, type TemplateLookup } from './step-template-definition.js';
-import { stepTemplateLookup, stepTemplateLookupForAccount } from './kanban-step-templates.js';
+import { ownerViewer, stepTemplateLookup, stepTemplateLookupForAccount } from './kanban-step-templates.js';
 
 /** A pipeline as the operations return it. */
 export type KanbanPipeline = {
@@ -474,23 +474,22 @@ export function getKanbanPipeline(id: string, viewer: DbViewer | null | undefine
  * A pipeline by id as the account `ownerUserId` sees it, for the moments no
  * request is left to read the viewer from (a series plan answered for a
  * mission, a task the dispatcher launches for its owner). No owning account
- * (a single-user install, the operator's CLI) reads unscoped, as every other
- * read of such a row does; an account that no longer exists sees nothing.
+ * (a single-user install) reads unscoped, as every other read of such a row
+ * does; the operator (the daemon-token before any account) reads as the
+ * superadmin it wrote as; an account that no longer exists sees nothing.
  */
 export function getKanbanPipelineForAccount(id: string, ownerUserId: string | null): KanbanPipeline | null {
-  if (!ownerUserId) return getKanbanPipeline(id, null);
-  const owner = dbApi.getUserById(ownerUserId);
-  if (!owner) return null;
-  return getKanbanPipeline(id, { id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
+  const viewer = ownerViewer(ownerUserId);
+  if (viewer === undefined) return null;
+  return getKanbanPipeline(id, viewer);
 }
 
 /** Every pipeline the account `ownerUserId` sees (`getKanbanPipelineForAccount`
  *  for one), built-ins first: what a series plan card offers that account. */
 export function listKanbanPipelinesForAccount(ownerUserId: string | null): KanbanPipeline[] {
-  if (!ownerUserId) return listKanbanPipelines(null);
-  const owner = dbApi.getUserById(ownerUserId);
-  if (!owner) return BUILTIN_PIPELINES.map(fromBuiltin);
-  return listKanbanPipelines({ id: owner.id, isSuperadmin: owner.is_superadmin, permissions: dbApi.listPermissionsForUser(owner.id) });
+  const viewer = ownerViewer(ownerUserId);
+  if (viewer === undefined) return BUILTIN_PIPELINES.map(fromBuiltin);
+  return listKanbanPipelines(viewer);
 }
 
 /** The visible row, or why the viewer may not write it. */

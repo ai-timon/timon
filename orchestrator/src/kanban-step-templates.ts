@@ -29,6 +29,7 @@ import {
   BUILTIN_STEP_TEMPLATES, BUILTIN_TEMPLATE_IDS, isBuiltinTemplateId, parseTemplateRef, stepTemplateSchema,
   type StepTemplate, type TemplateLookup,
 } from './step-template-definition.js';
+import { OPERATOR_VIEWER_ID, operatorViewer } from './users/identity.js';
 
 /** A template as the operations return it. */
 export type KanbanStepTemplate = {
@@ -174,9 +175,15 @@ export function getStepTemplate(id: string, viewer: DbViewer | null | undefined,
   return fromRow(row);
 }
 
-/** The viewer an account id reads with; null for no account (unscoped), undefined when it no longer exists. */
-function accountViewer(userId: string | null): DbViewer | null | undefined {
+/**
+ * The viewer an owner id reads with: null for no account (unscoped), the
+ * operator for the id the daemon-token writes with before any account exists
+ * (a superadmin, as on the request that wrote the row), undefined when the
+ * account no longer exists.
+ */
+export function ownerViewer(userId: string | null): DbViewer | null | undefined {
   if (!userId) return null;
+  if (userId === OPERATOR_VIEWER_ID) return operatorViewer();
   const user = dbApi.getUserById(userId);
   if (!user) return undefined;
   return { id: user.id, isSuperadmin: user.is_superadmin, permissions: dbApi.listPermissionsForUser(user.id) };
@@ -190,7 +197,7 @@ export function stepTemplateLookup(viewer: DbViewer | null | undefined): Templat
 /** As `stepTemplateLookup`, for the account `userId` (null: unscoped); an
  *  account that no longer exists resolves the built-ins only. */
 export function stepTemplateLookupForAccount(userId: string | null): TemplateLookup {
-  const viewer = accountViewer(userId);
+  const viewer = ownerViewer(userId);
   if (viewer === undefined) return (id, version) => (isBuiltinTemplateId(id) ? getStepTemplate(id, null, version)?.template ?? null : null);
   return stepTemplateLookup(viewer);
 }
