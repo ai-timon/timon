@@ -14,13 +14,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-kanban-step-templates-test-'));
 await import('../tests/helpers/paid-license.js');
 const { createTestAccount, grantTestPermissions } = await import('../tests/helpers/accounts.js');
 const { db, dbApi } = await import('./db.js');
-const { BUILTIN_PIPELINES, definitionFor } = await import('./pipeline-modes.js');
+const { BUILTIN_PIPELINES, definitionFor, withBuiltinTemplateRefs } = await import('./pipeline-modes.js');
 const { capabilitiesOf, pipelineDefinitionSchema } = await import('./pipeline-definition.js');
 const {
   BUILTIN_STEP_TEMPLATES, resolveStepTemplates, stepTemplateSchema,
@@ -33,7 +33,7 @@ const {
   KanbanPipelineError, createKanbanPipeline, duplicateKanbanPipeline, getKanbanPipeline, updateKanbanPipeline,
 } = await import('./kanban-pipelines.js');
 const { pipelineUnavailable, describePipelineUnavailable } = await import('./pipeline-step-runner.js');
-const { pendingRootOf } = await import('./user-pipeline-step.js');
+const { pendingRootDefinitionOf, pendingRootOf } = await import('./user-pipeline-step.js');
 const { blockIfPipelineUnresolved } = await import('./dispatcher.js');
 const { decodeDaemonMessage } = await import('./daemon-message.js');
 const { freezePipelineCopy } = await import('./pipeline-chain.js');
@@ -97,7 +97,7 @@ test('the built-in templates are the steps of full, and every built-in step is w
     ['doc', 1, 'doc', 'doc', ['none']],
   ]);
   for (const t of BUILTIN_STEP_TEMPLATES) assert.deepEqual(stepTemplateSchema.parse(structuredClone(t)), t, t.id);
-  for (const def of BUILTIN_PIPELINES) {
+  for (const def of BUILTIN_PIPELINES.map(withBuiltinTemplateRefs)) {
     for (const step of def.steps) {
       assert.equal(step.template, `${step.kind}@1`, `${def.id}.${step.id}`);
       // Resolving the bare reference with the step's own place in the graph
@@ -118,6 +118,35 @@ test('the built-in templates are the steps of full, and every built-in step is w
 test('the built-ins are frozen and still parse as they are', () => {
   assert.throws(() => { (BUILTIN_STEP_TEMPLATES[0] as { name: string }).name = 'x'; }, TypeError);
   for (const def of BUILTIN_PIPELINES) assert.equal(pipelineDefinitionSchema.safeParse(structuredClone(def)).success, true, def.id);
+  for (const def of BUILTIN_PIPELINES.map(withBuiltinTemplateRefs)) {
+    assert.equal(pipelineDefinitionSchema.safeParse(def).success, true, def.id);
+  }
+});
+
+/** sha256 of each version-1 built-in as a chain root freezes it, taken before
+ *  the step library existed: a chain started on a built-in since slice 0
+ *  holds these bytes, and a new one must hold the same. */
+const BUILTIN_V1_FROZEN_SHA256: Record<string, string> = {
+  full: '9c24bd22d457cc3b08d7c8a4b67fb591c3faba7a35b5ef82f906c90a2ba5d255',
+  'code-self': '22ba2c36a14f3004ce3b8334423a6b3cec6fae79a5e3fc94ef44b6ddae068b37',
+  'code-group': '88b684b24f8bfe69530474cdf988283a4729d931f97f1fa083c015634c1d4301',
+};
+
+test('a built-in root freezes the version-1 bytes it always froze, without template references', () => {
+  reset();
+  for (const pipeline of Object.keys(BUILTIN_V1_FROZEN_SHA256)) {
+    const id = randomUUID();
+    dbApi.createTask(id, 'part', 'worker', { type: 'code', pipeline, ownerUserId: alice.id });
+    // The dispatcher's own path: the pending read, then the first start.
+    const missionId = randomUUID();
+    dbApi.createMission(missionId, 'worker', 'built-in root', undefined, alice.id);
+    dbApi.assignTaskMission(id, missionId, undefined, pendingRootDefinitionOf(dbApi.getTask(id)!));
+    const stored = dbApi.getChainPipeline(id)!;
+    assert.equal(createHash('sha256').update(stored.definition).digest('hex'), BUILTIN_V1_FROZEN_SHA256[pipeline], pipeline);
+    assert.doesNotMatch(stored.definition, /"template"/, pipeline);
+    // What a person or a plugin reads names the templates all the same.
+    assert.ok(getKanbanPipeline(pipeline, A())!.definition.steps.every((s) => s.template === `${s.kind}@1`), pipeline);
+  }
 });
 
 test('capabilities follow the kind and the proofs, unless the step carries its template\'s', () => {
@@ -397,11 +426,11 @@ test('a template change does not move a saved pipeline; saving the pipeline agai
   assert.equal(updateKanbanPipeline('secure', { steps }, A(), opts).definition.steps[1]!.instructions, 'Version two.');
 });
 
-test('duplicating a built-in pipeline keeps its template references and its steps', () => {
+test('duplicating a built-in pipeline copies its steps inline, as they always were', () => {
   reset();
   const copy = duplicateKanbanPipeline('code-self', {}, A(), opts);
   assert.deepEqual(copy.definition.steps, definitionFor('code-self').steps);
-  assert.equal(copy.definition.steps[0]!.template, 'code@1');
+  assert.equal(copy.definition.steps[0]!.template, undefined);
 });
 
 test('deleting a template a pipeline uses is refused, naming only the pipelines the caller may see', () => {

@@ -36,7 +36,7 @@ import {
   outputContractOf, registeredProof, registeredStepKind, withPluginRecord, type ExtensionField,
 } from './kanban-step-registry.js';
 import { typeDefect } from './pipeline-step-output.js';
-import { BUILTIN_PIPELINES, isBuiltinPipelineId, PIPELINES } from './pipeline-modes.js';
+import { BUILTIN_PIPELINES, builtinDefinitionFor, isBuiltinPipelineId, PIPELINES, withBuiltinTemplateRefs } from './pipeline-modes.js';
 import { readPipelineCopy } from './pipeline-chain.js';
 import { resolveStepTemplates, type TemplateLookup } from './step-template-definition.js';
 import { ownerViewer, stepTemplateLookup, stepTemplateLookupForAccount } from './kanban-step-templates.js';
@@ -440,8 +440,11 @@ export function kanbanPipelineWritableBy(row: Pick<KanbanPipelineRow, 'owner_use
 // ── Reading ─────────────────────────────────────────────────────────────────
 
 function fromBuiltin(def: PipelineDefinition): KanbanPipeline {
-  // A copy: the built-ins are frozen and shared by every caller.
-  return { definition: structuredClone(def), builtin: true, owner_user_id: null, created_at: null, updated_at: null };
+  // A copy (the built-ins are frozen and shared by every caller) naming the
+  // template of each step. The dispatcher freezes a built-in from
+  // `builtinDefinitionFor`, never from here, and a duplicate copies that one
+  // too: neither carries the references.
+  return { definition: withBuiltinTemplateRefs(def), builtin: true, owner_user_id: null, created_at: null, updated_at: null };
 }
 
 /** A row as a pipeline; null when its definition can no longer be trusted. */
@@ -675,7 +678,10 @@ export function duplicateKanbanPipeline(
   if (body.id !== undefined) claimedId(body.id);
   const name = body.name ?? `${source.definition.name} (copy)`.slice(0, 120);
   const id = body.id ?? freeIdFrom(`${source.definition.id}-copy`);
-  const steps: unknown[] = structuredClone(source.definition.steps);
+  // A built-in's copy keeps its steps as the built-in writes them, inline: a
+  // step resolved from a built-in template is that same step, and a copy made
+  // before the step library existed reads the same as one made today.
+  const steps: unknown[] = structuredClone(source.builtin ? builtinDefinitionFor(source.definition.id).steps : source.definition.steps);
   const def = authorized(validateUserPipeline(
     { id, name, version: 1, builtin: false, steps },
     opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer),
