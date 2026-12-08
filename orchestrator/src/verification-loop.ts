@@ -385,7 +385,10 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
     return;
   }
 
-  const iteration = task.iteration;
+  // The round the evaluator chose: the code step's own on a forward arrow (a
+  // built-in's, unchanged), one more when a code step leads back to an earlier
+  // review, so a loop through it counts its rounds and meets its bound.
+  const iteration = next.iteration;
   const rootId = chainRootId;
   const root = dbApi.getTask(rootId) ?? task;
 

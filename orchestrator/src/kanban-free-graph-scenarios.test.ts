@@ -191,6 +191,20 @@ const MERGE_LOOP = createKanbanPipeline({
   ],
 }, null, noCatalogue).definition.id;
 
+// setup → polish → review, with polish written last: polish leads back to the
+// review, a refused review forward to polish. Polish allows more visits than
+// rounds: its round bound must stop the loop first.
+const BACK_TO_REVIEW = createKanbanPipeline({
+  id: 'back-to-review',
+  name: 'Polish until reviewed',
+  steps: [
+    { id: 'setup', kind: 'code', role: 'code', on: { pass: 'polish' } },
+    { id: 'review', kind: 'review', role: 'review', maxVisits: 5, output: verdict, proof: verdictProof, on: { pass: 'merge', fail: 'polish' } },
+    { id: 'merge', kind: 'merge', role: 'merge', terminal: true, output: merged, proof: mergedProof },
+    { id: 'polish', kind: 'code', role: 'code', maxIterations: 2, maxVisits: 5, on: { pass: 'review' } },
+  ],
+}, null, noCatalogue).definition.id;
+
 const app = express();
 app.use((_req, res, next) => { res.setHeader('connection', 'close'); next(); });
 app.use(express.json());
@@ -576,6 +590,40 @@ test('a loop of two merges counts its rounds: the terminal merge\'s bound stops 
   assert.deepEqual(decodeDaemonMessage(blocked.blocked_reason_code), {
     code: 'chain_loop_bound_reached', params: { step: 'land', max: 2, taskId: land2.id },
   });
+});
+
+test('a code step leading back to a review records the round on it: the code step\'s round bound stops the loop', async () => {
+  const root = mkCode('Shape the onboarding', BACK_TO_REVIEW);
+  commitWork(root.wt, 'onboarding');
+  await close(root.id, { comment: 'set up' });
+
+  const polish1 = only(childrenOf(root.id, 'code'), 'polish 1');
+  assert.equal(polish1.chain_step_id, 'polish');
+  assert.equal(polish1.iteration, 1);
+  commitWork(root.wt, 'onboarding polish 1');
+  await close(polish1.id, { comment: 'polished' });
+
+  const review1 = only(childrenOf(polish1.id, 'review'), 'review 1');
+  assert.equal(review1.chain_step_id, 'review');
+  assert.equal(review1.iteration, 2, 'back to the review: one more round, recorded on it');
+  await close(review1.id, { comment: 'not yet', output: { verdict: 'changes_requested' } });
+
+  const polish2 = only(childrenOf(review1.id, 'code'), 'polish 2');
+  assert.equal(polish2.chain_step_id, 'polish');
+  assert.equal(polish2.iteration, 2, 'forward to polish: the review\'s round');
+  commitWork(root.wt, 'onboarding polish 2');
+  await close(polish2.id, { comment: 'polished again' });
+
+  // Round 3 is past polish's maxIterations (2), well before any visit budget
+  // (5): the round bound of the step that loops back stops it.
+  assert.equal(childrenOf(polish2.id, 'review').length, 0, 'no third round');
+  const blocked = dbApi.getTask(root.id)!;
+  assert.equal(blocked.status, 'BLOCKED');
+  assert.deepEqual(decodeDaemonMessage(blocked.blocked_reason_code), {
+    code: 'chain_loop_bound_reached', params: { step: 'polish', max: 2, taskId: polish2.id },
+  });
+  // The pilot meets the same hold as at the review cap if it requeues polish.
+  assert.ok(chainCapHold(dbApi.getTask(polish2.id)!));
 });
 
 test('a chain frozen before the free graph documents its terminal merge, as it did', async () => {
