@@ -544,8 +544,10 @@ pipeline it sits in:
 
 `code`, `review`, `merge` and `doc` are the **built-in templates**: the steps
 of `full`, read-only, at version 1. Every step of the built-in pipelines comes
-from one of them and behaves exactly as before. Duplicate one to start your
-own:
+from one of them, which a built-in shows in its steps' `template`, and behaves
+exactly as before: a chain started on a built-in keeps the copy it always
+kept, and a duplicate of a built-in writes its steps inline, as before.
+Duplicate a template to start your own:
 
 ```bash
 timon task step list                                   # the built-ins first, then yours
@@ -555,7 +557,16 @@ timon task step update security-review --file review.json --version 1
 ```
 
 `timon task step create --name "Security review" --file review.json` creates
-one from a file holding its fields. Agents and MCP clients have the same
+one from a file holding its fields. An update replaces the fields you send and
+keeps the others: a field you leave out of the file is never cleared. To put
+one back to its default, name it in `--reset` (`reset` in the REST and MCP
+calls): `icon`, `description`, `runner`, `assignee`, `instructions`,
+`backend`, `model`, `fallbackBackend`, `fallbackModel` or `capabilities`. A
+reset model lets the agent running the step use its own again:
+
+```bash
+timon task step update security-review --reset backend,model --version 2
+``` Agents and MCP clients have the same
 operations: `kanban_step_list`, `kanban_step_get`, `kanban_step_create`,
 `kanban_step_update`, `kanban_step_duplicate` and `kanban_step_delete`; as for
 pipelines, an agent only reads them.
@@ -574,6 +585,13 @@ step keeps what belongs to its place in the pipeline (`on`, `maxIterations`,
   replacing the template's;
 - more `output` fields and `proof`s. A field of the template is never changed
   or removed: a step that declares it differently is refused.
+
+In the pipeline editor, a step made from a template says so above its
+contract. The fields and proofs the template gives are shown as they are; the
+ones you add stay yours to change or remove, and the step keeps its template.
+To rewrite what the template gives, choose **Detach from the template**: the
+step is then written out in full in the pipeline, and no longer follows the
+template. Changing the step's kind detaches it too.
 
 A step made from one of your templates carries its `capabilities`, plus what a
 proof it adds gives its kind (a code step that adds a `merged_sha` proof also

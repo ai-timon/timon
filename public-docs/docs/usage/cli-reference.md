@@ -204,7 +204,7 @@ Kanban step library (reusable steps a pipeline step names: template "<id>@<versi
   timon task step get <id> [--version N]
   timon task step create --name TEXT [--id ID] [--file PATH]
                                                template JSON from --file or stdin; needs kanban-pipelines:manage
-  timon task step update <id> [--name TEXT] [--file PATH] [--version N]
+  timon task step update <id> [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]
                                                writes a new version; pipelines keep the version they name
   timon task step duplicate <id> [--id NEW_ID] [--name TEXT]
                                                the way to start from a built-in
@@ -888,11 +888,13 @@ usage: timon task step create --name TEXT [--id ID] [--file PATH]  (or pipe the 
        (the JSON: { "id"?, "name"?, "executor", "kind"?, "runner"?, "instructions"?, "output"?, "proof"?, … })
 ```
 
-### timon task step update id [--name TEXT] [--file PATH] [--version N]
+### timon task step update id [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]
 
 ```text
-usage: timon task step update <id> [--name TEXT] [--file PATH] [--version N]
-       (--file: the fields to change, as JSON; --version: the version you started from)
+usage: timon task step update <id> [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]
+       (--file: the fields to change, as JSON, a field left out is kept; --reset: the fields put back to their default,
+        among icon, description, runner, assignee, instructions, backend, model, fallbackBackend, fallbackModel, capabilities;
+        --version: the version you started from)
 ```
 
 ### timon task step duplicate id [--id NEW_ID] [--name TEXT]
