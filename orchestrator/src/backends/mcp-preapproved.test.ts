@@ -21,8 +21,13 @@ test('claude passes the module’s list, plus the ask-form tools, to --allowedTo
   assert.ok(flag >= 0);
   const passed = spawn.args[flag + 1]!.split(',');
   assert.deepEqual(passed, ['Read', ...claudeAskToolNames(), ...PRE_APPROVED_MCP_TOOLS]);
-  // 50 of the `timon` server (the 47 names PROVIDERS-SDK S1 counts, plus setup_create_tim, computer_use_propose and kanban_retry) and the 12 of the `chrome` server.
-  assert.equal(passed.length - 1, 50 + 12);
+  // 53 of the `timon` server (the 47 names PROVIDERS-SDK S1 counts, plus setup_create_tim, computer_use_propose, kanban_retry,
+  // kanban_pipeline_propose, kanban_step_propose and kanban_proposal_get) and the 12 of the `chrome` server.
+  assert.equal(passed.length - 1, 53 + 12);
+  for (const name of ['kanban_pipeline_propose', 'kanban_step_propose', 'kanban_proposal_get']) {
+    assert.ok(PRE_APPROVED_MCP_TOOLS.includes(`mcp__timon__${name}`), `${name}: the card is the guard`);
+  }
+  assert.equal(PRE_APPROVED_MCP_TOOLS.includes('mcp__timon__kanban_pipeline_create'), false, 'writing a pipeline is never an agent\'s');
   assert.equal(PRE_APPROVED_MCP_TOOLS.filter((name) => name.startsWith('mcp__chrome__')).length, 12);
   // The setup conversation calls them: a card in front of them stalls the first minutes of a fresh install.
   for (const name of ['setup_set_soul', 'setup_recruit_team', 'setup_create_tim', 'setup_finish', 'onboarding_profile_get', 'onboarding_profile_set']) {
