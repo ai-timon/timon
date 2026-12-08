@@ -148,6 +148,15 @@ test('the plugin sees and changes only the pipelines it owns, with the routes\' 
   await assert.rejects(asAda(() => plugin.kanban.pipelines.create({
     name: 'Model', steps: [{ ...STEPS[0]!, model: 'any' } as never, STEPS[1]!],
   })), code('denied'));
+  // Nor who a person's step waits for: that step waits for the chain's owner.
+  const sign = { id: 'sign', kind: 'human' as const, on: { pass: 'review' } };
+  const signed = [{ ...STEPS[0]!, on: { pass: 'sign' } }, sign, STEPS[1]!];
+  await assert.rejects(asAda(() => plugin.kanban.pipelines.create({
+    name: 'Named', steps: signed.map((s) => (s.id === 'sign' ? { ...s, assignee: { user: bob.id } } : s)) as never,
+  })), code('denied'));
+  const owned = await asAda(() => plugin.kanban.pipelines.create({ name: 'Signed', steps: signed as never }));
+  assert.equal(owned.steps[1]!.kind, 'human');
+  assert.equal(await asAda(() => plugin.kanban.pipelines.delete(owned.id)), true);
 
   // A duplicate of a built-in is the plugin's.
   const copy = await asAda(() => plugin.kanban.pipelines.duplicate('full', { name: 'My full' }));
