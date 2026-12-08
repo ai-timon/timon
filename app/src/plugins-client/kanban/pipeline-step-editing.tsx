@@ -26,7 +26,8 @@ import {
   insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, partLine, passBackTargets, setStepConfig,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
-  detachedFromTemplate, isInheritedField, isInheritedProof,
+  detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
+  resetStepModel, setStepNeverSwitch,
   type InheritedContract, type PipelineIssue, type ProofId,
 } from './pipeline-edit-model';
 import { readInheritedContract } from './pipeline-api';
@@ -319,17 +320,32 @@ export function AgentFields({
     ? { backend: step.fallbackBackend as ModelPick['backend'], model: step.fallbackModel ?? '' }
     : null;
   const never = step.fallbackBackend === 'none';
+  // A step linked to a template that sets a model cannot inherit the agent's:
+  // saving it gives the template's back. Its reset restores the template's
+  // values, said as such; the agent's model needs the step detached.
+  const inherited = useInheritedContract(step.template);
+  const linked = step.template !== undefined;
+  const templateModel = linked && !!inherited?.models.backend;
+  const templateFallback = linked && !!inherited?.models.fallbackBackend;
+  const neverLocked = fallbackNeverLocked(step, inherited);
+  const fromTemplate = t('kanbanPipelines.edit.modelFromTemplate');
   const inherit = t('kanbanPipelines.inspector.modelFromAgent');
+  const primaryInherit = templateModel
+    ? { label: fromTemplate, hint: t('kanbanPipelines.edit.modelFromTemplateHint') }
+    : { label: inherit, hint: t('kanbanPipelines.edit.modelFromAgentHint') };
+  const fallbackInherit = templateFallback ? { label: fromTemplate, hint: t('kanbanPipelines.edit.modelFromTemplateHint') } : { label: inherit };
+  const modelAside = modelFromTemplate(step, inherited) ? t('kanbanPipelines.edit.modelIsTemplate') : null;
+  const fallbackAside = fallbackFromTemplate(step, inherited) ? t('kanbanPipelines.edit.modelIsTemplate') : null;
   return (
     <div data-edit-agent className="flex flex-col gap-3">
       <RunByField editor={editor} pipeline={pipeline} step={step} />
 
-      <Labelled label={t('kanbanPipelines.inspector.models')}>
+      <Labelled label={t('kanbanPipelines.inspector.models')} aside={modelAside}>
         <span data-edit-model className="flex min-w-0 flex-1 justify-end">
           <ModelPickerPopover
             value={model}
-            onChange={(pick) => patch(step.id, (s) => setStepModel(s, pick))}
-            inherit={{ label: inherit, hint: t('kanbanPipelines.edit.modelFromAgentHint') }}
+            onChange={(pick) => patch(step.id, (s) => (pick ? setStepModel(s, pick) : resetStepModel(s, inherited)))}
+            inherit={primaryInherit}
             label={t('kanbanPipelines.inspector.models')}
             allowCustomSlug
             renderTrigger={(props) => modelTrigger(props, {
@@ -343,13 +359,15 @@ export function AgentFields({
       </Labelled>
       <IssueLines issues={modelIssues} />
 
-      <Labelled label={t('kanbanPipelines.inspector.fallback')}>
+      <Labelled label={t('kanbanPipelines.inspector.fallback')} aside={fallbackAside}>
         <span data-edit-fallback className="flex min-w-0 flex-1 justify-end">
           <ModelPickerPopover
             value={fallback}
-            disabled={never}
-            onChange={(pick) => patch(step.id, (s) => setStepFallback(s, pick))}
-            inherit={{ label: inherit }}
+            // A template that never switches leaves the picker open: a pick is
+            // how such a step switches anyway.
+            disabled={never && !neverLocked}
+            onChange={(pick) => patch(step.id, (s) => (pick ? setStepFallback(s, pick) : resetStepFallback(s, inherited)))}
+            inherit={fallbackInherit}
             label={t('kanbanPipelines.inspector.fallback')}
             allowCustomSlug
             renderTrigger={(props) => modelTrigger(props, {
@@ -363,10 +381,12 @@ export function AgentFields({
         </span>
       </Labelled>
       <label className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
-        <input type="checkbox" data-edit-fallback-never checked={never}
-          onChange={(e) => patch(step.id, (s) => setStepFallback(s, e.target.checked ? 'none' : null))} />
+        <input type="checkbox" data-edit-fallback-never checked={never} disabled={neverLocked}
+          onChange={(e) => patch(step.id, (s) => setStepNeverSwitch(s, e.target.checked, inherited))} />
         {t('kanbanPipelines.edit.fallbackNever')}
       </label>
+      {neverLocked && <p data-fallback-never-locked className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.fallbackNeverTemplate')}</p>}
+      {templateModel && <p data-model-detach-hint className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.modelAgentNeedsDetach')}</p>}
       <IssueLines issues={fallbackIssues} />
 
       <label htmlFor={instructionsId} className="pt-1 text-[12px] font-medium">{t('kanbanPipelines.inspector.instructions')}</label>

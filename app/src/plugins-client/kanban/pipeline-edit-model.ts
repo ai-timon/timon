@@ -325,15 +325,89 @@ export function detachedFromTemplate(step: PipelineStepView): PipelineStepView {
 }
 
 /**
- * What a step's template gives it, read from the template version the step
- * names: its contract's field names and how many proofs it has. A resolved
- * step holds the template's proofs first, then the ones the pipeline added.
+ * The models a step template sets: its primary pair and its fallback pair
+ * (`fallbackBackend: 'none'` when it never switches). Absent keys: the
+ * template leaves that choice to the agent.
  */
-export type InheritedContract = { fields: readonly string[]; proofs: number };
+export type TemplateModels = { backend?: string; model?: string; fallbackBackend?: string; fallbackModel?: string };
 
-export function inheritedContractOf(template: { output?: unknown; proof?: unknown }): InheritedContract {
+/**
+ * What a step's template gives it, read from the template version the step
+ * names: its contract's field names, how many proofs it has, and its models.
+ * A resolved step holds the template's proofs first, then the ones the
+ * pipeline added.
+ */
+export type InheritedContract = { fields: readonly string[]; proofs: number; models: TemplateModels };
+
+export function inheritedContractOf(template: {
+  output?: unknown; proof?: unknown; backend?: unknown; model?: unknown; fallbackBackend?: unknown; fallbackModel?: unknown;
+}): InheritedContract {
   const output = template.output && typeof template.output === 'object' && !Array.isArray(template.output) ? template.output : {};
-  return { fields: Object.keys(output), proofs: Array.isArray(template.proof) ? template.proof.length : 0 };
+  const models: TemplateModels = {};
+  for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
+    const value = template[key];
+    if (typeof value === 'string' && value) models[key] = value;
+  }
+  return { fields: Object.keys(output), proofs: Array.isArray(template.proof) ? template.proof.length : 0, models };
+}
+
+/**
+ * Saving a step that names a template and sets neither model key gives it the
+ * template's model again (`resolveStepTemplates` of the daemon): "from the
+ * agent" does not exist on such a step while the template sets one. Resetting
+ * its model therefore restores the template's pair, written out so the draft
+ * reads exactly as the reloaded step will; on a template that sets none, it
+ * clears the pair (the agent's). Unknown template (`inherited` null): the step
+ * is left as it is rather than promising a value the save would not keep.
+ * Running a linked step on the agent's model goes through **Detach from the
+ * template** (`detachedFromTemplate`), after which the reset clears the pair.
+ */
+export function resetStepModel(step: PipelineStepView, inherited: InheritedContract | null | undefined): PipelineStepView {
+  if (step.template === undefined) return setStepModel(step, null);
+  if (!inherited) return step;
+  const { backend, model } = inherited.models;
+  return setStepModel(step, backend ? { backend, model: model ?? '' } : null);
+}
+
+/** The fallback twin of `resetStepModel`: the template's fallback, `none` included. */
+export function resetStepFallback(step: PipelineStepView, inherited: InheritedContract | null | undefined): PipelineStepView {
+  if (step.template === undefined) return setStepFallback(step, null);
+  if (!inherited) return step;
+  const { fallbackBackend, fallbackModel } = inherited.models;
+  if (fallbackBackend === 'none') return setStepFallback(step, 'none');
+  return setStepFallback(step, fallbackBackend ? { backend: fallbackBackend, model: fallbackModel ?? '' } : null);
+}
+
+/**
+ * Turns "never switch" on (`none`) or off. Off on a step linked to a template
+ * goes back to the template's fallback, never silently to its `none`: a
+ * template that never switches keeps the box locked (`fallbackNeverLocked`),
+ * and a pick in the fallback picker is how such a step switches anyway.
+ */
+export function setStepNeverSwitch(step: PipelineStepView, never: boolean, inherited: InheritedContract | null | undefined): PipelineStepView {
+  if (never) return setStepFallback(step, 'none');
+  if (step.template === undefined) return setStepFallback(step, null);
+  if (!inherited || inherited.models.fallbackBackend === 'none') return step;
+  return resetStepFallback(step, inherited);
+}
+
+/** Does unticking "never switch" have nowhere to go? A linked step whose
+ *  template never switches (or whose template is not read yet). */
+export function fallbackNeverLocked(step: PipelineStepView, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || step.fallbackBackend !== 'none') return false;
+  return !inherited || inherited.models.fallbackBackend === 'none';
+}
+
+/** Is the step's primary pair the one its template sets (`resetStepModel` would change nothing)? */
+export function modelFromTemplate(step: PipelineStepView, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || !inherited?.models.backend) return false;
+  return step.backend === inherited.models.backend && (step.model ?? '') === (inherited.models.model ?? '');
+}
+
+/** Is the step's fallback the one its template sets? */
+export function fallbackFromTemplate(step: PipelineStepView, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || !inherited?.models.fallbackBackend) return false;
+  return step.fallbackBackend === inherited.models.fallbackBackend && (step.fallbackModel ?? '') === (inherited.models.fallbackModel ?? '');
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
   detachedFromTemplate, inheritedContractOf, isInheritedField, isInheritedProof,
+  fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback, resetStepModel, setStepNeverSwitch,
   type PipelineIssue,
 } from './pipeline-edit-model';
 import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
@@ -603,10 +604,101 @@ test('the capabilities a step read from its user template are never sent back, a
   assert.equal(body.steps[0]!.template, 'my-code@1');
   // The proof the pipeline added goes with the template kept, and the store
   // derives the capabilities again.
-  assert.equal(removeProof(withSha, withSha.proof.length - 1, { fields: [], proofs: 0 }).template, 'my-code@1');
+  assert.equal(removeProof(withSha, withSha.proof.length - 1, { fields: [], proofs: 0, models: {} }).template, 'my-code@1');
   // A step written inline carries none.
   const detached = detachedFromTemplate(withSha);
   assert.deepEqual([detached.template, detached.capabilities], [undefined, undefined]);
+});
+
+type Resolver = {
+  resolveStepTemplates: (raw: unknown, lookup: (id: string, version: number | null) => unknown) => { raw: unknown; issues: unknown[] };
+  stepTemplateSchema: { parse: (input: unknown) => unknown };
+};
+
+/**
+ * A save then a reload, as the daemon does them: the draft's body
+ * (`definitionBody`), its steps resolved from their template
+ * (`resolveStepTemplates`, loaded by path), parsed by the pipeline schema.
+ * The step the editor reads back.
+ */
+async function savedAndReloaded(step: PipelineStepView, template: Record<string, unknown>): Promise<PipelineStepView> {
+  const src = resolve(process.cwd(), '..', 'orchestrator', 'src');
+  const resolver = await import(pathToFileURL(resolve(src, 'step-template-definition.ts')).href) as Resolver;
+  const stored = resolver.stepTemplateSchema.parse(template);
+  // A step that is not a code step reviews the code a step before it wrote.
+  const steps = step.kind === 'code' ? [step] : [{ ...defaultStep('code', []), id: 'write', on: { pass: step.id } }, step];
+  const { raw, issues } = resolver.resolveStepTemplates(
+    { id: 'mine', version: 1, builtin: false, ...definitionBody({ name: 'Mine', steps }) },
+    (id) => (id === template.id ? stored : null),
+  );
+  assert.deepEqual(issues, []);
+  const definition = await import(pathToFileURL(resolve(src, 'pipeline-definition.ts')).href) as {
+    pipelineDefinitionSchema: { parse: (input: unknown) => { steps: PipelineStepView[] } };
+  };
+  return definition.pipelineDefinitionSchema.parse(raw).steps.find((s) => s.id === step.id)!;
+}
+
+const models = (s: PipelineStepView) => ({ backend: s.backend, model: s.model, fallbackBackend: s.fallbackBackend, fallbackModel: s.fallbackModel });
+
+test('a step linked to a template that sets its models: the reset shows the template\'s, and a save then a reload keeps what the draft showed', async () => {
+  const template = {
+    id: 'careful', name: 'Careful code', version: 1, builtin: false, executor: 'agent', kind: 'code',
+    backend: 'claude', model: 'opus', fallbackBackend: 'none', output: {}, proof: [],
+  };
+  const inherited = inheritedContractOf(template);
+  assert.deepEqual(inherited.models, { backend: 'claude', model: 'opus', fallbackBackend: 'none' });
+  const read = await savedAndReloaded({ ...defaultStep('code', []), id: 'code', template: 'careful@1', terminal: true }, template);
+  assert.deepEqual(models(read), { backend: 'claude', model: 'opus', fallbackBackend: 'none', fallbackModel: undefined });
+
+  // A primary model of the step's own survives the reload; its reset shows
+  // the template's (never "from the agent", which the save would not keep).
+  const own = setStepModel(read, { backend: 'codex', model: 'gpt-5' });
+  assert.deepEqual([(await savedAndReloaded(own, template)).backend, (await savedAndReloaded(own, template)).model], ['codex', 'gpt-5']);
+  const reset = resetStepModel(own, inherited);
+  assert.deepEqual([reset.backend, reset.model], ['claude', 'opus']);
+  assert.ok(modelFromTemplate(reset, inherited));
+  assert.deepEqual(models(await savedAndReloaded(reset, template)), models(reset), 'the draft reads as the reload will');
+  // While the template is not read, the reset promises nothing.
+  assert.equal(resetStepModel(own, null), own);
+
+  // "Never switch" comes from the template: unticking it has nowhere to go
+  // and does nothing, so it never silently comes back after the save.
+  assert.ok(fallbackNeverLocked(read, inherited));
+  assert.equal(setStepNeverSwitch(read, false, inherited), read);
+  assert.equal((await savedAndReloaded(read, template)).fallbackBackend, 'none');
+  // A pick in the fallback picker is how such a step switches; its reset gives the template's none back.
+  const switching = setStepFallback(read, { backend: 'codex', model: 'gpt-5' });
+  assert.ok(!fallbackNeverLocked(switching, inherited));
+  assert.deepEqual(models(await savedAndReloaded(switching, template)), models(switching));
+  const back = resetStepFallback(switching, inherited);
+  assert.equal(back.fallbackBackend, 'none');
+  assert.deepEqual(models(await savedAndReloaded(back, template)), models(back));
+
+  // The agent's model goes through the detach: then the reset clears the pair.
+  const detached = resetStepModel(resetStepFallback(detachedFromTemplate(read), null), null);
+  assert.deepEqual(models(await savedAndReloaded(detached, template)), { backend: undefined, model: undefined, fallbackBackend: undefined, fallbackModel: undefined });
+});
+
+test('a step linked to a template whose fallback is a model: "never switch" on and off round-trips through a save', async () => {
+  const template = {
+    id: 'fast', name: 'Fast review', version: 1, builtin: false, executor: 'agent', kind: 'review',
+    fallbackBackend: 'claude', fallbackModel: 'sonnet',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  };
+  const inherited = inheritedContractOf(template);
+  const read = await savedAndReloaded({ ...defaultStep('review', []), id: 'review', template: 'fast@1', terminal: true, on: {} }, template);
+  assert.deepEqual([read.backend, read.fallbackBackend, read.fallbackModel], [undefined, 'claude', 'sonnet']);
+  assert.ok(fallbackFromTemplate(read, inherited));
+  // The primary stays "from the agent": the template sets none.
+  assert.equal(resetStepModel(setStepModel(read, { backend: 'codex', model: 'gpt-5' }), inherited).backend, undefined);
+
+  const never = setStepNeverSwitch(read, true, inherited);
+  assert.ok(!fallbackNeverLocked(never, inherited), 'the template has a fallback to go back to');
+  assert.equal((await savedAndReloaded(never, template)).fallbackBackend, 'none');
+  const again = setStepNeverSwitch(never, false, inherited);
+  assert.deepEqual([again.fallbackBackend, again.fallbackModel], ['claude', 'sonnet']);
+  assert.deepEqual(models(await savedAndReloaded(again, template)), models(again));
 });
 
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {

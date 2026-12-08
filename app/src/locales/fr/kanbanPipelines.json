@@ -15,6 +15,11 @@
       "templateLinked": "Issue du modèle d'étape {template} : les champs et preuves qu'il donne restent tels quels. Vous pouvez ajouter les vôtres.",
       "templateGiven": "Donné par le modèle d'étape {template}. Détachez l'étape du modèle pour le modifier.",
       "templateDetach": "Détacher du modèle",
+      "modelFromTemplate": "Celui du modèle d'étape",
+      "modelFromTemplateHint": "Le modèle d'IA que fixe le modèle d'étape",
+      "modelIsTemplate": "Le modèle d'IA du modèle d'étape",
+      "fallbackNeverTemplate": "Le modèle d'étape ne bascule jamais. Choisissez un modèle de secours pour basculer quand même, ou détachez l'étape de son modèle.",
+      "modelAgentNeedsDetach": "Le modèle d'étape fixe un modèle d'IA : pour utiliser celui de l'agent, détachez l'étape de son modèle.",
       "lineNote": "Une réussite mène à l'étape suivante, ou revient à une étape antérieure : une boucle, qui s'arrête au nombre de passages permis par l'étape.",
       "kindFirst": "La première étape est toujours une étape de code : la tâche que vous créez la représente.",
       "kindRefused": {
