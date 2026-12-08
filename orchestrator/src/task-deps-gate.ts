@@ -46,7 +46,9 @@ export function partsDepsGate(task: Pick<TaskRow, 'type' | 'deps'> & Partial<Tas
     task,
     (id) => dbApi.getTask(id),
     (rootId) => dbApi.listTasksByVerificationRoot(rootId),
-    (rootId) => dbApi.listVerificationChain(rootId),
+    // The doc steps of a user pipeline's chain too: one may be its terminal
+    // step, which releases the chain's dependents.
+    (rootId) => dbApi.listChainSteps(rootId),
     (dep) => {
       const row = dbApi.getTask(dep.id);
       if (!row) return 'local';
@@ -61,5 +63,11 @@ export function partsDepsGate(task: Pick<TaskRow, 'type' | 'deps'> & Partial<Tas
     },
     (dep) => dbApi.gateDefinitionOf(dep),
     (dep) => depApprovalOf(dep),
+    (dep) => {
+      const row = dbApi.getTask(dep.id);
+      const chain = row ? dbApi.chainDefinitionOf(row) : null;
+      if (!chain || chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) return null;
+      return { definition: chain.definition, rootId: chain.rootId };
+    },
   );
 }

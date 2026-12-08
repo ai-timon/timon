@@ -5,7 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_STEPS, pipelineDefinitionSchema, type PipelineDefinition } from './pipeline-definition.js';
+import {
+  MAX_STEPS, MAX_VISITS, pipelineDefinitionSchema, stepsLeadingToTerminal, storedPipelineDefinitionSchema, visitBudgetOf,
+  withLegacyDocTransition, type PipelineDefinition,
+} from './pipeline-definition.js';
 import { BUILTIN_PIPELINES, definitionFor } from './pipeline-modes.js';
 
 /** A plain mutable copy of the `full` built-in to break in each case. */
@@ -83,14 +86,17 @@ test('a transition to a missing step, or to itself, is refused', () => {
   assert.match(refusal(loop), /cannot transition to itself/);
 });
 
-test('a pass or timeout transition back to an earlier step is refused', () => {
+test('a pass or timeout transition back to an earlier step is a loop, accepted', () => {
+  // The free graph: a loop is bounded by the steps' budgets, not refused.
   const backPass = fullCopy();
   backPass.steps[2]!.on = { pass: 'review' };
-  assert.match(refusal(backPass), /steps\.2\.on\.pass: a pass transition cannot go back to an earlier step "review"/);
+  backPass.steps = backPass.steps.slice(0, 3);
+  const parsed = pipelineDefinitionSchema.safeParse({ ...backPass, builtin: false, id: 'loop' });
+  assert.ok(parsed.success, parsed.error?.message);
 
   const backTimeout = fullCopy();
-  backTimeout.steps[1]!.on = { fail: 'code', timeout: 'code' };
-  assert.match(refusal(backTimeout), /steps\.1\.on\.timeout: a timeout transition cannot go back to an earlier step "code"/);
+  backTimeout.steps[1]!.on = { pass: 'merge', fail: 'code', timeout: 'code' };
+  assert.ok(pipelineDefinitionSchema.safeParse(backTimeout).success);
 });
 
 test('a fail transition from review back to code, and forward pass and timeout, are accepted', () => {
@@ -102,12 +108,223 @@ test('a fail transition from review back to code, and forward pass and timeout, 
 });
 
 test('more than the maximum number of steps is refused', () => {
-  const steps = Array.from({ length: MAX_STEPS + 1 }, (_, i) => ({
-    id: `s${i}`, kind: i === 0 ? 'code' : 'doc', role: 'doc', terminal: i === 0,
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => ({
+    id: `s${i}`, kind: 'code', role: 'code', terminal: i === n - 1, on: i < n - 1 ? { pass: `s${i + 1}` } : {},
   }));
-  assert.match(refusal({ id: 'long', name: 'Long', version: 1, builtin: false, steps }), /steps/);
+  assert.match(refusal({ id: 'long', name: 'Long', version: 1, builtin: false, steps: steps(MAX_STEPS + 1) }), /steps/);
   // The maximum itself is accepted.
-  assert.ok(pipelineDefinitionSchema.safeParse({ id: 'long', name: 'Long', version: 1, builtin: false, steps: steps.slice(0, MAX_STEPS) }).success);
+  const max = pipelineDefinitionSchema.safeParse({ id: 'long', name: 'Long', version: 1, builtin: false, steps: steps(MAX_STEPS) });
+  assert.ok(max.success, max.error?.message);
+});
+
+test('several steps of one kind in a part are accepted', () => {
+  const def = userCopy();
+  def.steps.splice(2, 0, { ...structuredClone(def.steps[1]!), id: 'security', on: { pass: 'merge', fail: 'code' } });
+  def.steps[1]!.on = { pass: 'security', fail: 'code' };
+  const parsed = pipelineDefinitionSchema.safeParse(def);
+  assert.ok(parsed.success, parsed.error?.message);
+});
+
+test('a visit budget sits on a part step, between 1 and the ceiling, and is absent by default', () => {
+  const def = userCopy();
+  def.steps[0]!.maxVisits = 5;
+  const parsed = pipelineDefinitionSchema.safeParse(def);
+  assert.ok(parsed.success, parsed.error?.message);
+  assert.equal(parsed.data.steps[0]!.maxVisits, 5);
+  assert.equal(parsed.data.steps[1]!.maxVisits, undefined, 'no default written: a built-in parses unchanged');
+  for (const bad of [0, MAX_VISITS + 1, 1.5]) {
+    const over = userCopy();
+    over.steps[0]!.maxVisits = bad;
+    assert.match(refusal(over), /steps\.0\.maxVisits/, String(bad));
+  }
+  const job = structuredClone(definitionFor('code-group')) as unknown as Record<string, unknown> & { steps: Record<string, unknown>[] };
+  job.steps[1]!.maxVisits = 2;
+  assert.match(refusal(job), /steps\.1\.maxVisits: only a part step has a visit budget/);
+});
+
+test('the entry step is a part step, and every part step is reached from it', () => {
+  const jobFirst = structuredClone(definitionFor('code-group')) as unknown as Record<string, unknown> & { steps: Record<string, unknown>[] };
+  jobFirst.steps.reverse();
+  assert.match(refusal(jobFirst), /steps\.0\.scope: the first step is the entry step/);
+
+  const orphan = userCopy();
+  orphan.steps[0]!.on = { pass: 'merge' };
+  assert.match(refusal(orphan), /steps\.1\.id: no transition leads to this step from the entry step/);
+});
+
+test('the entry step is a code step: a doc entry is refused when written, read as written once stored', () => {
+  const docEntry = {
+    id: 'doc-entry', name: 'Doc entry', version: 1, builtin: false,
+    steps: [
+      { id: 'notes', kind: 'doc', role: 'doc', on: { pass: 'code' } },
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true },
+    ],
+  };
+  const message = refusal(docEntry);
+  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+  assert.doesNotMatch(message, /doc-entry|notes/, 'the message names the step by its place, never by a value');
+  assert.ok(storedPipelineDefinitionSchema.safeParse(docEntry).success, 'a stored copy keeps reading as written');
+});
+
+test('the terminal step must stay reachable from every step', () => {
+  // A refused review sends the work to a polish step that leads nowhere.
+  const trapped = userCopy();
+  trapped.steps[1]!.on = { pass: 'merge', fail: 'polish' };
+  trapped.steps.push({ id: 'polish', kind: 'code', role: 'code' });
+  const message = refusal(trapped);
+  assert.match(message, /steps\.4\.on: the terminal step cannot be reached from this step/);
+  assert.doesNotMatch(message, /steps\.[0-3]\.on:/);
+  // A step after the terminal one (the doc) runs once the dependents are released.
+  assert.ok(pipelineDefinitionSchema.safeParse(userCopy()).success);
+});
+
+test('after the terminal step, only doc steps may stop reaching it: a closed loop past it is refused', () => {
+  // merge (terminal) → polish → recheck → polish…: a loop that never comes back.
+  const loop = userCopy();
+  loop.steps[2]!.on = { pass: 'polish' };
+  loop.steps.splice(3, 1,
+    { id: 'polish', kind: 'code', role: 'code', on: { pass: 'recheck' } },
+    { ...structuredClone(loop.steps[1]!), id: 'recheck', on: { pass: 'polish', fail: 'polish' } },
+  );
+  const message = refusal(loop);
+  assert.match(message, /steps\.3\.on: the terminal step cannot be reached from this step/);
+  assert.match(message, /steps\.4\.on: the terminal step cannot be reached from this step/);
+  assert.doesNotMatch(message, /steps\.[0-2]\.on:/);
+
+  // The same loop coming back to the merge is a loop like any other.
+  const back = structuredClone(loop);
+  back.steps[4]!.on = { pass: 'merge', fail: 'polish' };
+  assert.ok(pipelineDefinitionSchema.safeParse(back).success);
+
+  // Two docs in a row after the terminal step are the documentation.
+  const docs = userCopy();
+  docs.steps[3]!.on = { pass: 'notes' };
+  docs.steps.push({ id: 'notes', kind: 'doc', role: 'doc' });
+  assert.ok(pipelineDefinitionSchema.safeParse(docs).success);
+});
+
+/** code → merge (terminal), the code step leaving on `on`. */
+function codeThenMerge(on: Record<string, string>): Record<string, unknown> {
+  return {
+    id: 'paths', name: 'Paths', version: 1, builtin: false,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true },
+    ],
+  };
+}
+
+test('the graph counts only the transitions a step can take: no timeout yet, a fail only on a review or an approval', () => {
+  // No step delivers a timeout today: a path made of one leads nowhere.
+  const timeoutOnly = refusal(codeThenMerge({ timeout: 'merge' }));
+  assert.match(timeoutOnly, /steps\.1\.id: no transition leads to this step from the entry step/);
+  assert.match(timeoutOnly, /steps\.0\.on: the terminal step cannot be reached from this step/);
+  // A code step never fails on its own: its `fail` is no way on either.
+  assert.match(refusal(codeThenMerge({ fail: 'merge' })), /steps\.0\.on: the terminal step cannot be reached/);
+  assert.ok(pipelineDefinitionSchema.safeParse(codeThenMerge({ pass: 'merge', timeout: 'merge' })).success);
+
+  // A person who asks for changes takes the step's `fail`: a path like any other.
+  const approved = userCopy();
+  approved.steps[0]!.proof = [{ id: 'approved_by_human' }];
+  approved.steps[0]!.on = { pass: 'review', fail: 'polish' };
+  approved.steps.push({ id: 'polish', kind: 'code', role: 'code', on: { pass: 'review' } });
+  const parsed = pipelineDefinitionSchema.safeParse(approved);
+  assert.ok(parsed.success, parsed.error?.message);
+  // Without the approval, nothing reaches the polish step.
+  delete approved.steps[0]!.proof;
+  assert.match(refusal(approved), /steps\.4\.id: no transition leads to this step/);
+});
+
+test('stepsLeadingToTerminal: the steps from which the terminal step is still reachable', () => {
+  const def = pipelineDefinitionSchema.parse(userCopy());
+  assert.deepEqual([...stepsLeadingToTerminal(def)].sort(), ['code', 'merge', 'review']);
+  // A doc step on the way to the terminal step leads to it.
+  const docFirst = pipelineDefinitionSchema.parse({
+    id: 'doc-first', name: 'Doc first', version: 1, builtin: false,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'notes' } },
+      { id: 'notes', kind: 'doc', role: 'doc', on: { pass: 'merge' } },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true },
+    ],
+  });
+  assert.deepEqual([...stepsLeadingToTerminal(docFirst)].sort(), ['code', 'merge', 'notes']);
+});
+
+test('a stored definition is read without the graph rules, never without the step rules', () => {
+  // Saved before the graph rules: it keeps running as it was written.
+  const old = codeThenMerge({ pass: 'merge' });
+  (old.steps as Record<string, unknown>[]).push({ id: 'spare', kind: 'review', role: 'review' });
+  assert.match(refusal(old), /steps\.2\.id: no transition leads to this step/);
+  assert.ok(storedPipelineDefinitionSchema.safeParse(old).success);
+  // A step rule still refuses it.
+  const looped = codeThenMerge({ pass: 'code' });
+  assert.equal(storedPipelineDefinitionSchema.safeParse(looped).success, false);
+  const jobFirst = structuredClone(definitionFor('code-group')) as unknown as { steps: unknown[] };
+  jobFirst.steps.reverse();
+  assert.equal(storedPipelineDefinitionSchema.safeParse(jobFirst).success, false, 'the entry step stays a rule of the engine');
+});
+
+test('a definition stored with an implicit doc step is read with the transition it implied', () => {
+  // Before the free graph, the doc followed the end of the chain on its own.
+  const legacy = userCopy();
+  delete (legacy.steps[2]!.on as { pass?: string }).pass;
+  assert.match(refusal(legacy), /steps\.3\.id: no transition leads to this step/);
+  const upgraded = withLegacyDocTransition(legacy) as typeof legacy;
+  assert.deepEqual(upgraded.steps[2]!.on, { pass: 'doc' });
+  assert.deepEqual(legacy.steps[2]!.on, {}, 'the value read is not changed in place');
+  assert.ok(pipelineDefinitionSchema.safeParse(upgraded).success);
+
+  // A terminal code step with its doc, as code-self with a doc was written.
+  const codeOnly = {
+    id: 'code-doc', name: 'Code and doc', version: 1, builtin: false,
+    steps: [{ id: 'code', kind: 'code', role: 'code', terminal: true }, { id: 'doc', kind: 'doc', role: 'doc' }],
+  };
+  const wired = withLegacyDocTransition(codeOnly) as typeof codeOnly;
+  assert.deepEqual((wired.steps[0] as { on?: unknown }).on, { pass: 'doc' });
+
+  // A definition of the free graph is never changed.
+  const current = userCopy();
+  assert.equal(withLegacyDocTransition(current), current);
+  // Nor one whose terminal step already leads somewhere, nor anything else.
+  const busy = userCopy();
+  busy.steps[2]!.on = { pass: 'review' };
+  assert.equal(withLegacyDocTransition(busy), busy);
+  for (const raw of [null, 'text', { steps: 'none' }, { steps: [null] }]) assert.equal(withLegacyDocTransition(raw), raw);
+});
+
+test('a review or merge needs a code step before it on every path from the entry step', () => {
+  const reviewFirst = userCopy();
+  reviewFirst.steps = [reviewFirst.steps[1]!, reviewFirst.steps[0]!, reviewFirst.steps[2]!, reviewFirst.steps[3]!];
+  // The entry rule says it, once.
+  const first = refusal(reviewFirst);
+  assert.match(first, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+  assert.doesNotMatch(first, /steps\.0\.kind: a review step reads the branch/);
+
+  // One path reaches the merge without a code step: the entry review skips it.
+  const skip = userCopy();
+  skip.steps = [
+    { id: 'look', kind: 'review', role: 'review', output: structuredClone(skip.steps[1]!.output), proof: structuredClone(skip.steps[1]!.proof), on: { pass: 'merge', fail: 'code' } },
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+    skip.steps[2]!, skip.steps[3]!,
+  ];
+  const message = refusal(skip);
+  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates/);
+  assert.match(message, /steps\.2\.kind: a merge step integrates the branch a code step produces/);
+
+  // Every path passes through the code step: accepted, whatever the order written.
+  const reordered = userCopy();
+  reordered.steps = [reordered.steps[0]!, reordered.steps[2]!, reordered.steps[1]!, reordered.steps[3]!];
+  const parsed = pipelineDefinitionSchema.safeParse(reordered);
+  assert.ok(parsed.success, parsed.error?.message);
+});
+
+test('graph errors name the step and never echo a refused value', () => {
+  const def = userCopy();
+  def.steps[1]!.on = { pass: 'sk-secret-token', fail: 'code' };
+  const message = refusal(def);
+  assert.match(message, /steps\.1\.on\.pass: transition to an unknown step/);
+  assert.doesNotMatch(message, /sk-secret-token/);
 });
 
 test('duplicate step ids, no terminal step or two of them are refused', () => {
@@ -152,11 +369,18 @@ test('a job step stays outside the chain: no transition leads to it or leaves it
   }
 });
 
-test('a pipeline starts with a code step', () => {
+test('a pipeline that starts with its review is refused by the entry rule', () => {
   const def = fullCopy();
   def.steps = def.steps.slice(1);
   def.steps[1]!.terminal = true;
-  assert.match(refusal(def), /starts with a code step/);
+  const message = refusal(def);
+  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+});
+
+test('visitBudgetOf: maxVisits, else maxIterations, never past the ceiling', () => {
+  assert.equal(visitBudgetOf({ maxIterations: 3 }), 3);
+  assert.equal(visitBudgetOf({ maxIterations: 3, maxVisits: 5 }), 5);
+  assert.equal(visitBudgetOf({ maxIterations: 10, maxVisits: 40 }), MAX_VISITS);
 });
 
 test('ids, names and versions are bounded', () => {
@@ -236,7 +460,7 @@ test('a built-in never carries an approval, nor does a job step other than open_
   }
 });
 
-test('changes a person requests go back to a code or review step only', () => {
+test('changes a person requests may go back to any part step', () => {
   for (const target of ['code', 'review']) {
     const def = userCopy();
     def.steps[2]!.proof = [...(def.steps[2]!.proof as unknown[]), { id: 'approved_by_human' }];
@@ -247,11 +471,8 @@ test('changes a person requests go back to a code or review step only', () => {
   const doc = userCopy();
   doc.steps[3]!.proof = [{ id: 'approved_by_human' }];
   doc.steps[3]!.on = { fail: 'merge' };
-  assert.match(refusal(doc), /steps\.3\.on\.fail: changes a person requests go back to a code or review step/);
-  // Without an approval, a fail to a merge stays what it was: declared.
-  const plain = userCopy();
-  plain.steps[3]!.on = { fail: 'merge' };
-  assert.ok(pipelineDefinitionSchema.safeParse(plain).success);
+  const parsed = pipelineDefinitionSchema.safeParse(doc);
+  assert.ok(parsed.success, parsed.error?.message);
 });
 
 // ── GitHub steps ───────────────────────────────────────────────────────────
@@ -282,12 +503,13 @@ test('the GitHub steps are accepted once per job, after the part steps, in their
   assert.ok(pipelineDefinitionSchema.safeParse(withGithub(OPEN_PR, WAIT_MERGE)).success);
 });
 
-test('a GitHub step out of order, twice, or before a part step is refused', () => {
+test('a GitHub step out of order among them, or twice, is refused; where it is written among part steps is free', () => {
   assert.match(refusal(withGithub(OPEN_PR, WAIT_MERGE, WAIT_CHECKS)), /steps\.6\.kind: the GitHub steps run in the order open_pr, wait_checks, wait_remote_review, wait_remote_merge/);
   assert.match(refusal(withGithub(OPEN_PR, WAIT_CHECKS, { ...WAIT_CHECKS, id: 'checks-2' })), /steps\.6\.kind: a pipeline has one wait_checks step/);
   const before = userCopy();
   before.steps.splice(3, 0, structuredClone(OPEN_PR));
-  assert.match(refusal(before), /steps\.4\.kind: the GitHub steps come after every other step/);
+  const parsed = pipelineDefinitionSchema.safeParse(before);
+  assert.ok(parsed.success, parsed.error?.message);
 });
 
 test('a wait step needs the open_pr step', () => {
@@ -417,10 +639,11 @@ test('only a plugin step has config, and config holds scalars and short lists', 
   assert.match(refusal(withGithub({ ...PLUGIN_STEP, config: { text: 'x'.repeat(2001) } })), /steps\.4\.config/);
 });
 
-test('plugin steps come after the part steps, never beside GitHub steps or in a built-in', () => {
+test('plugin steps sit anywhere among the part steps, never beside GitHub steps or in a built-in', () => {
   const before = userCopy();
   before.steps.splice(1, 0, structuredClone(PLUGIN_STEP));
-  assert.match(refusal(before), /the plugin steps come after every part step/);
+  const parsed = pipelineDefinitionSchema.safeParse(before);
+  assert.ok(parsed.success, parsed.error?.message);
   assert.match(refusal(withGithub(OPEN_PR, PLUGIN_STEP)), /a pipeline with GitHub steps has no plugin step/);
   const builtin = fullCopy();
   builtin.steps.push(structuredClone(PLUGIN_STEP));

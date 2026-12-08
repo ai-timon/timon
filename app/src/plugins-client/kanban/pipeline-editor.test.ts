@@ -653,14 +653,14 @@ test('editing a pipeline: instructions, a step inserted with the "+", kept acros
     await type(m, document.querySelector('[data-edit-instructions]'), 'Run the unit tests first.');
     assert.ok(document.querySelector('[data-pipeline-item="review-twice"] [data-unsaved-dot]'), 'the list marks the draft');
 
-    // The "+" after the last step offers what the line still lacks: the doc.
+    // The "+" after the last step offers every kind, the doc included.
     await m.click(document.querySelector('[data-insert-after="merge"]'));
     await m.until(() => !!document.querySelector('[data-insert-kind]'), 'the kinds');
-    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-kind]')).map((b) => b.getAttribute('data-insert-kind')), ['doc']);
+    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-kind]')).map((b) => b.getAttribute('data-insert-kind')), ['code', 'review', 'merge', 'doc']);
     await m.click(document.querySelector('[data-insert-kind="doc"]'));
     await m.until(() => !!card('doc'), 'the doc card');
     assert.ok(document.querySelector('[data-pipeline-inspector="doc"]'), 'the new step is selected');
-    assert.ok(!document.querySelector('[data-insert-after="code"]'), 'a full line has no "+" left');
+    assert.ok(!document.querySelector('[data-insert-after="doc"]'), 'nothing goes after the doc');
 
     // Another pipeline, then back: the draft is still there.
     await m.click(document.querySelector('[data-pipeline-item="full"]'));
@@ -1809,7 +1809,7 @@ test('the inspector shows each setting\'s label above its control', async () => 
   }
 });
 
-test('the kind picker: the first step has none, used kinds are disabled with why, a change lists what it removed', async () => {
+test('the kind picker: the first step has none, a doc only at the end with why, a change lists what it removed', async () => {
   const m = await mount([], { can: true });
   try {
     await openUserPipeline(m);
@@ -1823,10 +1823,10 @@ test('the kind picker: the first step has none, used kinds are disabled with why
     const select = () => inspector().querySelector<HTMLSelectElement>('[data-edit-kind-select]')!;
     const options = Array.from(select().options).map((o) => [o.value, o.disabled, o.textContent]);
     assert.deepEqual(options, [
-      ['code', true, 'Code — already the step code'],
+      ['code', false, 'Code'],
       ['review', false, 'Review'],
-      ['merge', true, 'Merge — already the step merge'],
-      ['doc', true, 'Doc — not here: kinds run in the order code, review, merge, doc'],
+      ['merge', false, 'Merge'],
+      ['doc', true, 'Doc — only as the last step: the doc is written once the chain has ended'],
     ]);
     // The last step can become a doc, then a merge again: the doc's summary
     // field belongs to the doc kind, so it goes, and the notice says so.
@@ -1843,6 +1843,36 @@ test('the kind picker: the first step has none, used kinds are disabled with why
     // The next edit clears it.
     await type(m, merge().querySelector('[data-edit-instructions]'), 'Write it short.');
     assert.ok(!merge().querySelector('[data-kind-change-notice]'));
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a pass may lead back to an earlier step, and the arrow is saved', async () => {
+  let saved: KanbanPipelineView['steps'] | null = null;
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
+        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+      }
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    await m.click(card('code'));
+    assert.ok(!document.querySelector('[data-pipeline-inspector="code"] [data-edit-pass]'), 'nothing before the first step');
+    await m.click(card('merge'));
+    const inspector = () => document.querySelector('[data-pipeline-inspector="merge"]')!;
+    const pass = () => inspector().querySelector<HTMLSelectElement>('[data-edit-pass]')!;
+    assert.deepEqual(Array.from(pass().options).map((o) => o.textContent), ['End the chain here', 'Back to Code', 'Back to Review']);
+    await type(m, pass(), 'review');
+    assert.equal(pass().value, 'review');
+    assert.match(inspector().textContent ?? '', /or back to an earlier one: a loop/);
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => saved !== null, 'the save');
+    assert.deepEqual(saved!.find((s) => s.id === 'merge')!.on, { pass: 'review' });
   } finally {
     await m.unmount();
   }

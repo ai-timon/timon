@@ -394,81 +394,85 @@ test('closing a row with no frozen copy never reads a user pipeline\'s live row'
   assert.deepEqual([chain.source, chain.definition.id], ['fallback', 'full']);
 });
 
-test('a user pipeline is a line: divergent or skipping forward targets are refused, built-ins still parse', () => {
+test('a user pipeline is a free graph: branches, forward fails, loops and two steps of a kind are stored', () => {
   reset();
   const opts = { checkModels: anyModel };
   // review: pass → merge but timeout → doc, two forward targets.
   const divergent = [...steps(), { id: 'doc', kind: 'doc', role: 'doc' }];
   (divergent[2] as Record<string, unknown>).on = { pass: 'doc' };
   (divergent[1] as { on: Record<string, string> }).on.timeout = 'doc';
-  const split = refused(() => createKanbanPipeline({ id: 'split', name: 'Split', steps: divergent }, alice, opts), 'invalid',
-    /steps\.1\.on\.timeout: a timeout transition must lead to the next step "merge"/);
-  assert.deepEqual(split.issues.map((i) => i.path), [['steps', 1, 'on', 'timeout']]);
+  createKanbanPipeline({ id: 'split', name: 'Split', steps: divergent }, alice, opts);
 
-  // code: pass skips the review straight to the merge.
-  const skipping = steps();
-  (skipping[0] as { on: Record<string, string> }).on = { pass: 'merge' };
-  refused(() => createKanbanPipeline({ id: 'skip', name: 'Skip', steps: skipping }, alice, opts), 'invalid',
-    /steps\.0\.on\.pass: a pass transition must lead to the next step "review"/);
-
-  // review: fail goes forward instead of looping back.
+  // review: fail goes forward, to the doc.
   const failForward = [...steps(), { id: 'doc', kind: 'doc', role: 'doc' }];
   (failForward[2] as Record<string, unknown>).on = { pass: 'doc' };
   (failForward[1] as { on: Record<string, string> }).on = { pass: 'merge', fail: 'doc' };
-  refused(() => createKanbanPipeline({ id: 'ff', name: 'FF', steps: failForward }, alice, opts), 'invalid',
-    /steps\.1\.on\.fail: a fail transition can only go back/);
-  assert.equal(dbApi.listKanbanPipelines().length, 0);
+  createKanbanPipeline({ id: 'ff', name: 'FF', steps: failForward }, alice, opts);
 
-  // The same forward-skipping shape is not a schema error: built-in parsing is
-  // unchanged, the rule belongs to the user checks.
-  assert.equal(pipelineDefinitionSchema.safeParse({ id: 'skip', name: 'Skip', version: 1, builtin: true, steps: skipping }).success, true);
+  // Two reviews, the second one's pass leading back to the first, bounded by a visit budget.
+  const [code, review, merge] = steps() as Record<string, unknown>[];
+  const twice = createKanbanPipeline({ id: 'twice', name: 'Twice', steps: [
+    { ...code, maxVisits: 4, on: { pass: 'review-a' } },
+    { ...review, id: 'review-a', on: { pass: 'review-b', fail: 'code' } },
+    { ...review, id: 'review-b', on: { pass: 'merge', fail: 'review-a' } },
+    merge,
+  ] }, alice, opts);
+  assert.deepEqual(twice.definition.steps.map((s) => s.kind), ['code', 'review', 'review', 'merge']);
+  assert.equal(twice.definition.steps[0]!.maxVisits, 4);
+
   for (const id of ['full', 'code-self', 'code-group']) {
     assert.equal(pipelineDefinitionSchema.safeParse(definitionFor(id)).success, true, id);
-    // Every built-in is a line too: duplicating one passes the user checks.
+    // Every built-in duplicates into a user pipeline the checks accept.
     assert.equal(duplicateKanbanPipeline(id, {}, alice, opts).builtin, false, id);
   }
-  // A line with a fail loop back, a timeout to the next step, and an early end passes.
-  const ok = steps();
-  (ok[1] as { on: Record<string, string> }).on.timeout = 'merge';
-  createKanbanPipeline({ id: 'ok', name: 'Ok', steps: ok }, alice, opts);
 });
 
-test('a user pipeline line is walkable: a missing pass before the next step and a repeated kind are refused', () => {
+test('a user pipeline must be walkable and keep its kinds\' behaviours; each refusal names its step', () => {
   reset();
   const opts = { checkModels: anyModel };
-  // code has no pass: the chain would stop at code, the terminal merge unreached.
+  // code has no pass: the review and the terminal merge are never reached.
   const stalled = steps();
   (stalled[0] as Record<string, unknown>).on = {};
   const missing = refused(() => createKanbanPipeline({ id: 'stall', name: 'Stall', steps: stalled }, alice, opts), 'invalid',
-    /steps\.0\.on\.pass: a pass transition to the next step "review" is required/);
-  assert.deepEqual(missing.issues.map((i) => i.path), [['steps', 0, 'on', 'pass']]);
+    /steps\.1\.id: no transition leads to this step from the entry step/);
+  assert.deepEqual(missing.issues.map((i) => i.path), [['steps', 0, 'on'], ['steps', 1, 'id'], ['steps', 2, 'id']]);
 
-  // Two reviews in a row: the evaluator finds a review task by its kind, both
-  // resolve to the first one and the merge is never reached.
-  const twoReviews = (): unknown[] => {
-    const [code, review, merge] = steps() as Record<string, unknown>[];
-    return [
-      code,
-      { ...review, id: 'review-a', on: { pass: 'review-b', fail: 'code' } },
-      { ...review, id: 'review-b', on: { pass: 'merge', fail: 'code' } },
-      merge,
-    ];
-  };
-  const repeatedSteps = twoReviews();
-  (repeatedSteps[0] as Record<string, unknown>).on = { pass: 'review-a' };
-  const repeated = refused(() => createKanbanPipeline({ id: 'twice', name: 'Twice', steps: repeatedSteps }, alice, opts), 'invalid',
-    /steps\.2\.kind: step "review-a" is already a review step/);
-  assert.deepEqual(repeated.issues.map((i) => i.path), [['steps', 2, 'kind']]);
+  // A doc step sits anywhere on the graph: after the terminal step and back
+  // to the code step for another round, or as the terminal step itself.
+  const docLoop = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', on: { pass: 'code' } }];
+  (docLoop[2] as Record<string, unknown>).on = { pass: 'doc' };
+  createKanbanPipeline({ id: 'doc-loop', name: 'Doc loop', steps: docLoop }, alice, opts);
+  deleteKanbanPipeline('doc-loop', alice);
+  createKanbanPipeline({ id: 'doc-last', name: 'Doc last', steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'doc' } },
+    { id: 'doc', kind: 'doc', role: 'doc', terminal: true },
+  ] }, alice, opts);
+  deleteKanbanPipeline('doc-last', alice);
+  const twoDocs = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', on: { pass: 'notes' } }, { id: 'notes', kind: 'doc', role: 'doc' }];
+  (twoDocs[2] as Record<string, unknown>).on = { pass: 'doc' };
+  createKanbanPipeline({ id: 'two-docs', name: 'Two docs', steps: twoDocs }, alice, opts);
+  deleteKanbanPipeline('two-docs', alice);
+  // A person who approves the doc may still send it back.
+  const approvedDoc = [...steps(), { id: 'doc', kind: 'doc', role: 'doc', proof: [{ id: 'approved_by_human' }], on: { fail: 'review' } }];
+  (approvedDoc[2] as Record<string, unknown>).on = { pass: 'doc' };
+  createKanbanPipeline({ id: 'doc-approved', name: 'Doc approved', steps: approvedDoc }, alice, opts);
+  deleteKanbanPipeline('doc-approved', alice);
+
+  // A refused review never leads to a merge: the merge gate would refuse it.
+  const failToMerge = steps();
+  (failToMerge[1] as { on: Record<string, string> }).on = { pass: 'merge', fail: 'merge' };
+  refused(() => createKanbanPipeline({ id: 'f2m', name: 'F2M', steps: failToMerge }, alice, opts), 'invalid',
+    /steps\.1\.on\.fail: a refused review never leads to a merge step/);
   assert.equal(dbApi.listKanbanPipelines().length, 0);
 
   // The same refusals on update, which leaves the stored version untouched.
   createKanbanPipeline({ id: 'flow', name: 'Flow', steps: steps() }, alice, opts);
-  refused(() => updateKanbanPipeline('flow', { steps: stalled }, alice, opts), 'invalid', /steps\.0\.on\.pass: /);
-  refused(() => updateKanbanPipeline('flow', { steps: repeatedSteps }, alice, opts), 'invalid', /steps\.2\.kind: /);
+  refused(() => updateKanbanPipeline('flow', { steps: stalled }, alice, opts), 'invalid', /steps\.1\.id: /);
+  refused(() => updateKanbanPipeline('flow', { steps: failToMerge }, alice, opts), 'invalid', /steps\.1\.on\.fail: /);
   assert.equal(dbApi.getKanbanPipeline('flow')!.version, 1);
 
-  // The last part step needs no pass, and a job step after the line is not a
-  // repeated kind: code-group's grouped merge duplicates as it is.
+  // A job step stands outside the part's graph: code-group's grouped merge
+  // duplicates as it is.
   const grouped = duplicateKanbanPipeline('code-group', {}, alice, opts);
   assert.deepEqual(grouped.definition.steps.map((s) => [s.kind, s.scope]), [['code', 'part'], ['merge', 'job']]);
   createKanbanPipeline({ id: 'group', name: 'Group', steps: [

@@ -409,11 +409,14 @@ export function presentInboxDigest(messages: DigestMessage[], options: DigestOpt
  *   follows (its root's frozen copy), resolved by the caller, which has the
  *   database. Absent for a return outside a code chain or one the caller
  *   could not resolve: the return's own `pipeline` stands in, as before.
+ * @param chainStepId the step of `chainDefinition` the returned review stands
+ *   for; absent, the definition's `review` step (the only one a built-in has).
  */
 export function isUrgentReturn(
   p: ReturnPayload,
   followUpExists: boolean,
   chainDefinition?: PipelineDefinition,
+  chainStepId?: string | null,
 ): boolean {
   // Mission without a task = free sub-mission (`timon spawn`): the pilot is explicitly
   // waiting for its result, nobody else will chain it.
@@ -442,7 +445,7 @@ export function isUrgentReturn(
       // the verification loop. Without one (a standalone or historical
       // return), from the return's own `pipeline` (null on a review, so `full`).
       const definition = chainDefinition ?? builtinDefinitionFor(p.pipeline);
-      const next = nextStep(definition, { taskType: 'review', outcome: 'pass', iteration: 1 });
+      const next = nextStep(definition, { step: chainStepId ?? 'review', outcome: 'pass', iteration: 1 });
       return !(followUpExists || next.kind !== 'ended');
     }
     case 'code':

@@ -240,17 +240,21 @@
       "failNone": "End the verification",
       "maxIterations": "Max rounds",
       "timeoutTo": "Declare a timeout to {step} (not run yet)",
-      "lineNote": "A pass always leads to the next step: a pipeline has no branches.",
+      "passTo": "On pass",
+      "passNext": "Go on to {step}",
+      "passEnd": "End the chain here",
+      "passBack": "Back to {step}",
+      "lineNote": "A pass goes on to the next step, or back to an earlier one: a loop, which stops at the step's visit budget.",
       "proofAdd": "Add a proof: {proof}",
       "approvalWho": "Who can approve",
       "approvalWhoText": "The task's owner, or an administrator, from the task on the board. Never an agent: a step cannot approve its own work.",
       "approvalOtherwise": "If changes are requested",
       "addJobStep": "Add a step run once per job",
       "addJobStepHint": "Run once per job, after every part",
-      "kindFirst": "The first step is always a code step: a pipeline starts with one.",
+      "kindFirst": "The first step is always a code step: the task you create stands for it.",
       "kindRefused": {
-        "used": "{kind} — already the step {step}",
-        "order": "{kind} — not here: kinds run in the order code, review, merge, doc"
+        "order": "{kind} — only as the last step: the doc is written once the chain has ended",
+        "entry": "{kind} — not as the first step: the task you create is a code task"
       }
     },
     "runnerDaemon": "run by the daemon",

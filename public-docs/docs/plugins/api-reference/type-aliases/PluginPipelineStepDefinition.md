@@ -55,9 +55,19 @@ A plugin step's settings, checked against its kind's `configFields`.
 
 ***
 
+### maxVisits?
+
+> `optional` **maxVisits?**: `number`
+
+How many times one chain may run this part step, however it reaches it (1 to 10); absent reads as `maxIterations`.
+
+***
+
 ### on?
 
 > `optional` **on?**: `object`
+
+Any event may lead to any part step, an earlier one included (a loop).
 
 #### fail?
 

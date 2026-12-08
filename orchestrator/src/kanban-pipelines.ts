@@ -231,100 +231,29 @@ function invalid(issues: KanbanPipelineIssue[]): KanbanPipelineError {
 }
 
 /**
- * A user pipeline is a line: its part steps run in the order they are written,
- * and the only way off that line is a `fail` loop back to an earlier step.
- * The slice 1 schema already refuses a forward transition that goes back; it
- * still lets one step send `pass` and `timeout` to two different steps, or
- * skip ahead, which is a branch. Checked here rather than in the schema, so
- * the built-ins (and every frozen copy already stored) parse exactly as
- * before. Job steps sit outside the line and carry no transition (schema).
- *
- * The line must also be walkable: a step followed by another part step leads
- * to it on `pass`, otherwise the chain ends there (`no_transition`) and the
- * steps after it, the terminal one included, are never reached, so the chain's
- * dependents are never released. And the evaluator identifies a finished task
- * by its kind alone (`partStepOf`): two daemon part steps of the same kind
- * would both resolve to the first one, and the line after it would loop or
- * stall. Until the evaluator identifies a task by its step, a kind appears
- * once on the line.
- */
-function lineIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
-  const issues: KanbanPipelineIssue[] = [];
-  const line = def.steps
-    .map((step, index) => ({ step, index }))
-    .filter(({ step }) => step.scope === 'part');
-  const firstOfKind = new Map<string, string>();
-  line.forEach(({ step, index }, position) => {
-    if (step.createdBy === 'daemon') {
-      const first = firstOfKind.get(step.kind);
-      if (first === undefined) firstOfKind.set(step.kind, step.id);
-      else {
-        issues.push({
-          path: ['steps', index, 'kind'],
-          message: `step "${first}" is already a ${step.kind} step: a pipeline has one step per kind`,
-        });
-      }
-    }
-    const next = line[position + 1]?.step.id;
-    if (next !== undefined && step.on.pass === undefined) {
-      issues.push({
-        path: ['steps', index, 'on', 'pass'],
-        message: `a pass transition to the next step "${next}" is required: without it the chain stops here`,
-      });
-    }
-    for (const event of ['pass', 'timeout'] as const) {
-      const target = step.on[event];
-      if (target === undefined || target === next) continue;
-      // Backward targets are the schema's refusal; only a forward one that is
-      // not the next step is a branch (so `next` exists here).
-      if (line.findIndex((l) => l.step.id === target) <= position) continue;
-      issues.push({
-        path: ['steps', index, 'on', event],
-        message: `a ${event} transition must lead to the next step "${next}": a pipeline has no branches`,
-      });
-    }
-    const fail = step.on.fail;
-    if (fail !== undefined && line.findIndex((l) => l.step.id === fail) > position) {
-      issues.push({ path: ['steps', index, 'on', 'fail'], message: 'a fail transition can only go back to an earlier step' });
-    }
-  });
-  return issues;
-}
-
-/** The order the step kinds run in on a line: what each kind needs exists
- *  before it (a review needs a branch, a merge an approved or finished one,
- *  a doc a chain that has ended). */
-const KIND_ORDER: Readonly<Record<string, number>> = { code: 0, review: 1, merge: 2, doc: 3 };
-
-/**
- * What the daemon needs to run a user pipeline's chain, beyond its shape. The
- * built-in behaviours of each step kind stay in code (`STEP_KIND_BEHAVIOURS`),
- * so a line only runs when its steps meet them:
- *  - the kinds come in the order code, review, merge, doc (any of the last
- *    three may be left out): a review reads a branch, a merge integrates one,
- *    and the doc is written once the chain has ended (`doc-task.ts`);
- *  - the doc step is never terminal: it documents the terminal step;
+ * What the daemon needs to run a user pipeline's chain, beyond its shape (the
+ * order of the steps is free: the schema checks the graph their transitions
+ * draw). The built-in behaviours of each step kind stay in code
+ * (`STEP_KIND_BEHAVIOURS`), so a chain only runs when its steps meet them
+ * (a doc step may sit anywhere on the graph: one on the way to the terminal
+ * step, or the terminal step itself, is created as the chain goes, one past
+ * it once the chain ended, `doc-task.ts`):
  *  - a review hands over a verdict its `review_verdict` proof reads, the only
  *    outcome a review can fail on, and a merge proves its `merged_sha`, which
  *    the merge guard refuses a DONE without;
  *  - only a review can fail, so only a review carries a `fail` transition,
- *    and a step a person approves: their request for changes takes it.
+ *    and a step a person approves: their request for changes takes it;
+ *  - the dependency gate refuses a merge after a refused review, so a
+ *    review's `fail` never leads to a merge step.
  * Each message names the faulty step and field, never a value the caller sent.
  */
 function runIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
   const issues: KanbanPipelineIssue[] = [];
-  let previous: PipelineStep | undefined;
   def.steps.forEach((step, index) => {
     if (step.scope !== 'part' || step.createdBy !== 'daemon') return;
-    if (previous && KIND_ORDER[step.kind]! < KIND_ORDER[previous.kind]!) {
-      issues.push({
-        path: ['steps', index, 'kind'],
-        message: `a ${step.kind} step cannot come after the ${previous.kind} step "${previous.id}": the kinds run in the order code, review, merge, doc`,
-      });
-    }
-    previous = step;
-    if (step.kind === 'doc' && step.terminal) {
-      issues.push({ path: ['steps', index, 'terminal'], message: 'a doc step is never terminal: it documents the chain once it has ended' });
+    const failTarget = step.on.fail === undefined ? undefined : def.steps.find((s) => s.id === step.on.fail);
+    if (step.kind === 'review' && failTarget?.kind === 'merge') {
+      issues.push({ path: ['steps', index, 'on', 'fail'], message: 'a refused review never leads to a merge step: the merge waits for a passing review' });
     }
     if (step.kind === 'review' && !step.proof.some((p) => p.id === 'review_verdict')) {
       issues.push({ path: ['steps', index, 'proof'], message: 'a review step needs a review_verdict proof: its verdict is what it passes or fails on' });
@@ -476,7 +405,7 @@ export function validateUserPipeline(
       issues.push({ path: ['steps', i, 'agent'], message: 'this agent works outside its project\'s repository: it can run no step' });
     }
   });
-  issues.push(...lineIssues(def), ...runIssues(def), ...pluginIssues(def));
+  issues.push(...runIssues(def), ...pluginIssues(def));
   if (issues.length) throw invalid(issues);
   // Which plugin provides each extension, at which version: the store's to say.
   return withPluginRecord(def);

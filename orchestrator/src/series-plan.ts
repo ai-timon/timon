@@ -143,18 +143,18 @@ export type PlanPipelineRole = { role: SeriesPlanGroupRole; steps: PlanPipelineR
 /**
  * The project roles a pipeline's steps run on, as the dispatcher resolves them
  * (`stepRoleOf`, `taskRoleOf`): the role a step the daemon chains declares
- * when it is a task type, else its kind. The daemon chains the first part step
- * of each kind (`partStepOf`); a task of any other step (once per job, or
- * created by the pilot) runs on the role of its kind and reads no step models.
- * In the form's order, each role with the kinds that run on it.
+ * when it is a task type, else its kind. The daemon chains every part step;
+ * a task of any other step (once per job, or created by the pilot) runs on
+ * the role of its kind and reads no step models. In the form's order, each
+ * role with the kinds that run on it (the first step of a kind on a role
+ * stands for the others).
  */
 export function pipelineRoleBindings(steps: readonly PlanPipelineStep[]): PlanPipelineRole[] {
   const byRole = new Map<SeriesPlanGroupRole, PlanPipelineRoleStep[]>();
   for (const step of steps) {
     const kind = step.kind;
     if (!isTaskType(kind)) continue;
-    const chained = steps.find((s) => s.kind === kind
-      && (s.scope ?? 'part') === 'part' && (s.createdBy ?? 'daemon') === 'daemon') === step;
+    const chained = (step.scope ?? 'part') === 'part' && (step.createdBy ?? 'daemon') === 'daemon';
     const role: SeriesPlanGroupRole = chained && isTaskType(step.role) ? step.role : kind;
     const list = byRole.get(role) ?? [];
     if (list.some((s) => s.kind === kind)) continue;
@@ -643,14 +643,15 @@ export function planPartPipelineIds(
 }
 
 /**
- * The agent the code step of a pipeline of the person's own names, or null
- * (a built-in, or a code step that runs on its post): the plan's code task is
- * created for it, as the dispatcher would route it there anyway.
+ * The agent the entry step of a pipeline of the person's own names, or null
+ * (a built-in, or an entry step that runs on its post): the plan's code task
+ * stands for that step and is created for it, as the dispatcher would route
+ * it there anyway.
  */
 function codeStepAgent(pipeline: string, lookup?: PlanPipelineLookup): string | null {
-  const steps = userPipelineSteps(pipeline, lookup);
-  const code = steps?.find((s) => s.kind === 'code' && (s.scope ?? 'part') === 'part' && (s.createdBy ?? 'daemon') === 'daemon');
-  return code?.agent ?? null;
+  const entry = userPipelineSteps(pipeline, lookup)?.[0];
+  const chained = entry && (entry.scope ?? 'part') === 'part' && (entry.createdBy ?? 'daemon') === 'daemon';
+  return chained ? entry.agent ?? null : null;
 }
 
 /** Roles of the form whose main model is set for the series: those that

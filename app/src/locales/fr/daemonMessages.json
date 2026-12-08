@@ -386,6 +386,7 @@
     },
     "publication_changes_requested": "Une personne a demandé des changements avant la publication de la pull request de {branch} : rien n'a été poussé. Faites les changements dont le job a besoin, puis relancez cette tâche : elle redemande la validation.",
     "approval_cap_reached": "Étape {step} : plafond de {max} itérations atteint, et une personne a de nouveau demandé des changements. Une intervention humaine est nécessaire.",
+    "chain_loop_bound_reached": "Étape {step} : limite de boucle de {max} atteinte après la tâche {taskId}. Une intervention humaine est nécessaire : débloquez la tâche à la main après relecture.",
     "approval_changes_waiting": {
       "title": "Changements demandés, la chaîne attend : {title}",
       "body": "Une personne a demandé des changements sur l'étape {step} de la tâche {taskId}, et le pipeline n'a aucune transition d'échec qui y répond. La chaîne attend que son pilote décide de la suite."

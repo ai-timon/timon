@@ -2741,8 +2741,11 @@ declare module '@timon/ui' {
       | { id: 'checks_green' } | { id: 'pr_merged' }
       | { id: `${string}:${string}`; field: string; settings?: Record<string, string | number | boolean | string[]> }
     >;
+    /** Any event may lead to any part step, an earlier one included (a loop). */
     on: { pass?: string; fail?: string; timeout?: string };
     maxIterations: number;
+    /** How many times one chain may run this part step, however it reaches it; absent reads as `maxIterations`. */
+    maxVisits?: number;
     terminal: boolean;
     /** `part`: once per code task; `job`: once per job, created by the pilot. */
     scope: 'part' | 'job';

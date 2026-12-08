@@ -26,19 +26,18 @@ import { agentNameKey } from './agent-name.js';
 import { dbApi, isTaskType } from './db.js';
 import { agentConfig } from './paths.js';
 import { isChainStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
-import { partStepOf } from './pipeline-evaluator.js';
+import { entryStepOf, partStepById } from './pipeline-evaluator.js';
 import { readRoles, type TaskRole } from './projects.js';
 import { taskProjectSlug } from './task-project.js';
 
 /**
- * The agent the `kind` step of `definition` names, or null: a built-in, a
- * kind the definition has no daemon part step for, or a step that runs on its
- * post. Read from the part step the daemon chains (`partStepOf`), the one the
- * task of that kind stands for.
+ * The agent a part step of `definition` names (the step, or its id), or null:
+ * a built-in, a step the definition does not have, or a step that runs on its
+ * post.
  */
-export function stepAgentOf(definition: PipelineDefinition, kind: string): string | null {
+export function stepAgentOf(definition: PipelineDefinition, step: PipelineStep | string | undefined): string | null {
   if (definition.builtin) return null;
-  return partStepOf(definition, kind)?.agent ?? null;
+  return partStepById(definition, typeof step === 'string' ? step : step?.id)?.agent ?? null;
 }
 
 /** Does the agent exist? A name that is not one path segment does not. */
@@ -202,9 +201,9 @@ export function pipelineUnavailable(
     }
   }
   if (oneRepository && launcher !== null && outside(launcher)) {
-    // The launcher's name is on the root code task: the code step's agent of record.
-    const code = partStepOf(definition, 'code');
-    return { step: code?.id ?? 'code', kind: 'code', reason: 'runner_other_repo' };
+    // The launcher's name is on the root code task: the entry step's agent of record.
+    const entry = entryStepOf(definition);
+    return { step: entry?.id ?? 'code', kind: entry?.kind ?? 'code', reason: 'runner_other_repo' };
   }
   return null;
 }
@@ -239,12 +238,12 @@ export function chainRepositoryRefusal(
 
 /**
  * The project a pipeline is judged against when the caller names none: the
- * project of the code step's named agent, since the root runs there. Null
+ * project of the entry step's named agent, since the root runs there. Null
  * when neither says.
  */
 export function pipelineProjectFor(definition: PipelineDefinition, project: string | null): string | null {
   if (project) return project;
-  const code = stepAgentOf(definition, 'code');
+  const code = stepAgentOf(definition, entryStepOf(definition));
   return code ? agentProjectOf(code) ?? null : null;
 }
 

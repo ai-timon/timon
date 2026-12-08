@@ -37,7 +37,7 @@ export function approvalGateOf(task: TaskRow): ApprovalGate | null {
   if (task.status !== 'DONE') return null;
   const user = userPipelineStepOf(task);
   if (!user || !requiresApproval(user.step)) return null;
-  if (stepOutcome(task.type, task) !== 'pass') return null;
+  if (stepOutcome(user.step.kind, task) !== 'pass') return null;
   const rootId = dbApi.chainDefinitionOf(task).rootId;
   if (!rootId) return null;
   return { definition: user.definition, step: user.step, rootId, approval: dbApi.chainApprovalOfTask(task.id) };
@@ -102,8 +102,10 @@ function terminalApprovalOf(row: TaskRow): DepApproval['terminal'] {
   if (latest && latest.status !== 'approved') return 'asked';
   // A terminal task closed whose chain has not run yet has no row so far,
   // but its person will be asked: no shortcut may release it in between.
-  const unasked = dbApi.listVerificationChain(chain.rootId).some((t) =>
-    t.type === terminal.kind && t.status === 'DONE' && !dbApi.chainApprovalOfTask(t.id) && approvalGateOf(t) !== null);
+  const rootId = chain.rootId;
+  const unasked = dbApi.listVerificationChain(rootId).some((t) =>
+    t.status === 'DONE' && dbApi.chainStepOf(t, chain.definition, rootId)?.id === terminal.id
+    && !dbApi.chainApprovalOfTask(t.id) && approvalGateOf(t) !== null);
   if (unasked) return 'asked';
   return latest ? 'approved' : 'not_asked';
 }

@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { PipelineStep } from './pipeline-definition.js';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 await import('../tests/helpers/claude-provider.js');
@@ -32,6 +33,16 @@ const { userPipelineStepOf } = await import('./user-pipeline-step.js');
 const { runVerificationChain, spawnRepairIteration, spawnReviewRound } = await import('./verification-loop.js');
 const { reconcileStaleWorktrees } = await import('./worktree-gc.js');
 const { maybeCreateDocTask } = await import('./doc-task.js');
+
+/** The review step of a chain's definition, the step a review round stands for. */
+function reviewOf(chain: { definition: { steps: readonly PipelineStep[] } }): PipelineStep {
+  return chain.definition.steps.find((s) => s.kind === 'review')!;
+}
+
+/** The code step of a chain's definition, at the next iteration of `after`. */
+function codeRound(chain: { definition: { steps: readonly PipelineStep[] } }, after: { iteration: number }) {
+  return { step: chain.definition.steps.find((s) => s.kind === 'code')!, iteration: after.iteration + 1 };
+}
 
 function agent(name: string, config: Record<string, unknown>): void {
   upsertAgent({ name, system_prompt: 'witness', config: { cwd: process.cwd(), skills: [], mcp_servers: [], memory_scope: 'NONE', ...config } });
@@ -131,11 +142,11 @@ test('the daemon creates a review round and a repair iteration on the steps\' na
   const start = dbApi.getTask(started.id)!;
   const chain = dbApi.chainDefinitionOf(start);
   assert.equal(chain.source, 'frozen');
-  const reviewId = spawnReviewRound(start, start, chain, 2, { heading: '## Sent back', body: 'again' });
+  const reviewId = spawnReviewRound(start, start, chain, 2, { heading: '## Sent back', body: 'again' }, reviewOf(chain));
   assert.ok(reviewId);
   const review = dbApi.getTask(reviewId)!;
   assert.equal(review.agent_name, 'run.tester');
-  const codeId = spawnRepairIteration(review, start, chain, { heading: '## Feedback', body: 'fix it' });
+  const codeId = spawnRepairIteration(review, start, chain, { heading: '## Feedback', body: 'fix it' }, codeRound(chain, review));
   assert.equal(dbApi.getTask(codeId)!.agent_name, 'run.builder');
 });
 
@@ -144,7 +155,7 @@ test('dispatch blocks a step whose named agent moved to another project, then on
   dbApi.updateTaskStatus(started.id, 'DONE');
   const task = dbApi.getTask(started.id)!;
   const chain = dbApi.chainDefinitionOf(task);
-  const reviewId = spawnReviewRound(task, task, chain, 2, { heading: '## Sent back', body: 'again' })!;
+  const reviewId = spawnReviewRound(task, task, chain, 2, { heading: '## Sent back', body: 'again' }, reviewOf(chain))!;
   const review = dbApi.getTask(reviewId)!;
   assert.equal(blockIfStepAgentUnavailable(review, userPipelineStepOf(review)), false, 'in its project: it runs');
 
@@ -226,7 +237,7 @@ test('a named merger in another repository of the project is refused at save, at
     dbApi.assignTaskMission(id, m);
     dbApi.updateTaskStatus(id, 'DONE');
     const start = dbApi.getTask(id)!;
-    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Sent back', body: 'again' })!;
+    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Sent back', body: 'again' }, reviewOf(dbApi.chainDefinitionOf(start)))!;
     dbApi.updateTaskStatus(reviewId, 'DONE');
     const mergeId = randomUUID();
     dbApi.createTask(mergeId, 'merge: part', 'run.repo-merger', { type: 'merge', deps: [reviewId], parentTaskId: reviewId, project: 'runrepo' });
@@ -267,7 +278,7 @@ test('a named coder in the project\'s repository runs a code → review → merg
     dbApi.assignTaskMission(id, m);
     dbApi.updateTaskStatus(id, 'DONE');
     const start = dbApi.getTask(id)!;
-    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' })!;
+    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' }, reviewOf(dbApi.chainDefinitionOf(start)))!;
     const review = dbApi.getTask(reviewId)!;
     assert.equal(review.agent_name, 'run.repo-reviewer');
     const inherited = await resolveWorktree(review);
@@ -394,7 +405,7 @@ test('at dispatch, a chain task whose agent works outside the project\'s reposit
   agent('run.vac-reviewer', { project: 'runvac', role: 'reviewer', cwd: otherRepo });
   try {
     const start = dbApi.getTask(id)!;
-    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' })!;
+    const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' }, reviewOf(dbApi.chainDefinitionOf(start)))!;
     const review = dbApi.getTask(reviewId)!;
     assert.equal(review.agent_name, 'run.vac-reviewer');
     assert.equal(blockIfOutsideChainRepository(review, null, [review.agent_name]), true);
@@ -474,7 +485,7 @@ test('the delegation list of the mission that created the task applies to every 
   dbApi.assignTaskMission(rootId, m);
   dbApi.updateTaskStatus(rootId, 'DONE');
   const start = dbApi.getTask(rootId)!;
-  const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' })!;
+  const reviewId = spawnReviewRound(start, start, dbApi.chainDefinitionOf(start), 2, { heading: '## Review', body: 'look' }, reviewOf(dbApi.chainDefinitionOf(start)))!;
   const review = dbApi.getTask(reviewId)!;
   assert.equal(review.creator_mission_id, pilotMission);
   setAgentOrchestrates('run.pilot', ['run.builder']);
