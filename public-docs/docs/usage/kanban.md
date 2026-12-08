@@ -560,11 +560,25 @@ second code round). Saving checks the graph:
   every path from the entry step, a code step comes before them. A pipeline
   therefore still starts with a code step in practice.
 
-What each kind always does still holds: a doc step is never terminal and leads,
-on `pass` or `timeout`, only to another doc step (a doc, then release notes),
-since it documents the chain once it has ended. A doc is written only where a
+The graph is judged on the transitions a step can actually take: `pass` for
+every step, `fail` only for a review or a step you approve. No step leaves on a
+`timeout` yet, so a step reached only through one counts as unreachable.
+
+These checks run when you save. A pipeline saved, or a job started, before
+steps could be ordered freely keeps running as it was written; its doc step,
+which then followed the end of the chain without a transition, is read as the
+terminal step's `pass`. Saving it again applies the checks above.
+
+A doc step may sit anywhere on the graph. A doc is written only where a
 transition leads to it: a step whose transition goes elsewhere, or a chain that
-stopped on a loop's limit, gets none;
+stopped on a loop's limit, gets none. A doc on the way to the terminal step,
+or the terminal step itself, is a step of the chain like any other: it is
+written as soon as the step before it ends, and a terminal doc releases the
+chain's dependents once it is done. A doc after the terminal step documents
+the chain once it ended: it waits until the work has landed, and is skipped
+when another task already depends on the step it would document.
+
+What each kind always does still holds:
 a review proves its verdict, a merge proves its commit; only a review, or a
 step you approve, has a `fail` transition, and a review's `fail` never leads to
 a merge (a merge waits for a passing review). The steps run once per job
@@ -581,7 +595,8 @@ step for another round, a second review that sends the work back to the first.
 Every loop is bounded twice:
 
 - the step it leaves counts the rounds: past its `maxIterations`, the loop
-  stops;
+  stops. Every step the loop runs again belongs to the new round, whatever its
+  kind: a loop between two merges counts its rounds as a review loop does;
 - every step counts its visits, however the chain reaches it, a forward
   transition included (a loop from a second review back to the first runs the
   second one again on the way forward): past its `maxVisits` (or, when it sets
