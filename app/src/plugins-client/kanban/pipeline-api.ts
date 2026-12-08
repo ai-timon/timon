@@ -5,7 +5,7 @@
  * its own pipelines).
  */
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
-import { readIssues, type PipelineIssue } from './pipeline-edit-model';
+import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model';
 import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -21,6 +21,38 @@ export async function listKanbanPipelines(): Promise<Read<KanbanPipelineView[]>>
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/** `<id>@<version>`, the reference a step names its template with. */
+const TEMPLATE_REF = /^([a-z][a-z0-9_-]{0,39})@([1-9][0-9]{0,8})$/;
+
+/** A template version never changes once written: one read per reference. */
+const inheritedCache = new Map<string, Promise<InheritedContract | null>>();
+
+/**
+ * What the step template `ref` gives a step (`inheritedContractOf`), read
+ * through the step library's proxy (`app/api/ui/kanban/steps`); null when it
+ * cannot be read, in which case the editor takes the whole contract as given.
+ */
+export function readInheritedContract(ref: string): Promise<InheritedContract | null> {
+  const match = TEMPLATE_REF.exec(ref);
+  if (!match) return Promise.resolve(null);
+  const cached = inheritedCache.get(ref);
+  if (cached) return cached;
+  const read = (async () => {
+    try {
+      const res = await fetch(`/api/ui/kanban/steps/${encodeURIComponent(match[1]!)}?version=${match[2]}`, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { template?: { output?: unknown; proof?: unknown } };
+      return body.template ? inheritedContractOf(body.template) : null;
+    } catch {
+      return null;
+    }
+  })();
+  // A failed read is tried again next time: only an answer is kept.
+  void read.then((value) => { if (value === null) inheritedCache.delete(ref); });
+  inheritedCache.set(ref, read);
+  return read;
 }
 
 /**

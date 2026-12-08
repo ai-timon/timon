@@ -5,6 +5,9 @@
       "passNext": "Continuer vers {step}",
       "passEnd": "Terminer la chaîne ici",
       "passBack": "Revenir à {step}",
+      "templateLinked": "Issue du modèle d'étape {template} : les champs et preuves qu'il donne restent tels quels. Vous pouvez ajouter les vôtres.",
+      "templateGiven": "Donné par le modèle d'étape {template}. Détachez l'étape du modèle pour le modifier.",
+      "templateDetach": "Détacher du modèle",
       "lineNote": "Une réussite mène à l'étape suivante, ou revient à une étape antérieure : une boucle, qui s'arrête au nombre de passages permis par l'étape.",
       "kindFirst": "La première étape est toujours une étape de code : la tâche que vous créez la représente.",
       "kindRefused": {

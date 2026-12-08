@@ -13,9 +13,10 @@ import {
   passBackTargets,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
+  detachedFromTemplate, inheritedContractOf, isInheritedField, isInheritedProof,
   type PipelineIssue,
 } from './pipeline-edit-model';
-import type { PipelineStepView } from './pipeline-types';
+import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
 
 type SafeParse = { safeParse: (input: unknown) => { success: boolean; error?: { issues: unknown[] } } };
 
@@ -540,20 +541,46 @@ test('a kind change keeps every valid way back on the other steps, and lists eac
   accepted(schema, kept.steps);
 });
 
-test('a step keeps its template while the person adds to it, and is written inline once they rewrite what the template gave', async () => {
+test('a step keeps its template while the person adds to it or edits what the pipeline added; what the template gave waits for a deliberate detach', async () => {
   const schema = await daemonSchema();
   const review: PipelineStepView = { ...defaultStep('review', []), id: 'review', template: 'review@1' };
-  // Adding a field or a proof keeps the template: saving adds to its contract.
-  const added = setOutputField(review, 'score', { type: 'number', required: false });
-  assert.equal(added.template, 'review@1');
-  assert.equal(setProof(review, review.proof.length, { id: 'approved_by_human' }).template, 'review@1');
-  // Changing, renaming or removing what the template gave detaches the step.
+  const given = inheritedContractOf({ output: review.output, proof: review.proof });
   const firstField = Object.keys(review.output)[0]!;
-  assert.equal(setOutputField(review, firstField, { type: 'text', required: true }).template, undefined);
-  assert.equal(setOutputField(review, 'renamed', review.output[firstField]!, firstField).template, undefined);
-  assert.equal(removeOutputField(review, firstField).template, undefined);
-  assert.equal(setProof(review, 0, review.proof[0]!).template, undefined);
-  assert.equal(removeProof(review, 0).template, undefined);
+  // Adding a field or a proof keeps the template: saving adds to its contract.
+  const added = setOutputField(review, 'score', { type: 'number', required: false }, undefined, given);
+  assert.equal(added.template, 'review@1');
+  const approved = setProof(added, added.proof.length, { id: 'approved_by_human' }, given);
+  assert.equal(approved.template, 'review@1');
+  // Confirming a field or a proof as it is changes nothing, inherited or not.
+  assert.equal(setProof(review, 0, structuredClone(review.proof[0]!), given), review);
+  assert.equal(setProof(review, 0, structuredClone(review.proof[0]!)), review, 'even before the template is read');
+  assert.equal(setOutputField(review, firstField, structuredClone(review.output[firstField]!), undefined, given), review);
+  // What the pipeline added is changed, renamed or removed with the template kept.
+  const rescored = setOutputField(approved, 'score', { type: 'number', required: true }, undefined, given);
+  assert.deepEqual([rescored.template, rescored.output.score?.required], ['review@1', true]);
+  const renamed = setOutputField(approved, 'rating', approved.output.score!, 'score', given);
+  assert.deepEqual([renamed.template, 'rating' in renamed.output, 'score' in renamed.output], ['review@1', true, false]);
+  assert.equal(removeOutputField(approved, 'score', given).template, 'review@1');
+  const lastProof = approved.proof.length - 1;
+  assert.equal(isInheritedProof(approved, lastProof, given), false);
+  assert.deepEqual(removeProof(approved, lastProof, given), { ...approved, proof: approved.proof.slice(0, lastProof) });
+  // What the template gave is left as it is, read or not yet read: nothing is
+  // unlinked by accident.
+  for (const inherited of [given, null]) {
+    assert.equal(isInheritedField(review, firstField, inherited), true);
+    assert.equal(setOutputField(review, firstField, { type: 'text', required: true }, undefined, inherited), review);
+    assert.equal(setOutputField(review, 'renamed', review.output[firstField]!, firstField, inherited), review);
+    assert.equal(removeOutputField(review, firstField, inherited), review);
+    assert.equal(setProof(review, 0, { ...review.proof[0]!, equals: 'changes_requested' } as PipelineStepProof, inherited), review);
+    assert.equal(removeProof(review, 0, inherited), review);
+  }
+  // Not read yet, a field the pipeline added is taken as given too.
+  assert.equal(isInheritedField(approved, 'score', null), true);
+  // Detaching is the deliberate way: the step is then written inline and every part of it is the person's.
+  const inline = detachedFromTemplate(review);
+  assert.equal(inline.template, undefined);
+  assert.equal(removeProof(inline, 0).proof.length, review.proof.length - 1);
+  assert.equal(setOutputField(inline, firstField, { type: 'text', required: true }).output[firstField]?.type, 'text');
   // A template fixes the kind: another kind is written inline.
   const steps: PipelineStepView[] = [
     { ...defaultStep('code', []), id: 'code', template: 'code@1', on: { pass: 'review' } },
@@ -574,8 +601,11 @@ test('the capabilities a step read from its user template are never sent back, a
   assert.equal(body.name, 'Self');
   assert.equal('capabilities' in body.steps[0]!, false);
   assert.equal(body.steps[0]!.template, 'my-code@1');
+  // The proof the pipeline added goes with the template kept, and the store
+  // derives the capabilities again.
+  assert.equal(removeProof(withSha, withSha.proof.length - 1, { fields: [], proofs: 0 }).template, 'my-code@1');
   // A step written inline carries none.
-  const detached = removeProof(withSha, 0);
+  const detached = detachedFromTemplate(withSha);
   assert.deepEqual([detached.template, detached.capabilities], [undefined, undefined]);
 });
 

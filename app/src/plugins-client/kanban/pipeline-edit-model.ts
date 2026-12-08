@@ -309,17 +309,13 @@ export function canRenameField(step: PipelineStepView, from: string, name: strin
 }
 
 /**
- * Sets the field `name` (renamed from `from` when given), keeping the fields'
- * order. A proof that named the old name follows the rename. A rename onto a
- * name another field already holds changes nothing (`canRenameField`).
- */
-/**
- * The step without its template reference. Saving a step that names a
- * template fills its kind, contract and proofs from that template again: a
- * field or proof the template gave, changed or removed here, would come back
- * or be refused. A step whose given contract the person rewrites therefore
- * stops naming the template and keeps everything else as it is (a step
- * written inline, as every step was before the step library).
+ * The step without its template reference: the person's deliberate choice to
+ * rewrite what the template gives (**Detach from the template**). Saving a
+ * step that names a template fills its kind, contract and proofs from that
+ * template again: a field or proof the template gave, changed or removed
+ * there, would come back or be refused. Detached, the step keeps everything
+ * else as it is (a step written inline, as every step was before the step
+ * library). Changing the step's kind detaches it too: a template fixes it.
  */
 export function detachedFromTemplate(step: PipelineStepView): PipelineStepView {
   if (step.template === undefined && step.capabilities === undefined) return step;
@@ -328,11 +324,59 @@ export function detachedFromTemplate(step: PipelineStepView): PipelineStepView {
   return rest;
 }
 
-export function setOutputField(step: PipelineStepView, name: string, field: PipelineOutputField, from?: string): PipelineStepView {
+/**
+ * What a step's template gives it, read from the template version the step
+ * names: its contract's field names and how many proofs it has. A resolved
+ * step holds the template's proofs first, then the ones the pipeline added.
+ */
+export type InheritedContract = { fields: readonly string[]; proofs: number };
+
+export function inheritedContractOf(template: { output?: unknown; proof?: unknown }): InheritedContract {
+  const output = template.output && typeof template.output === 'object' && !Array.isArray(template.output) ? template.output : {};
+  return { fields: Object.keys(output), proofs: Array.isArray(template.proof) ? template.proof.length : 0 };
+}
+
+/**
+ * Does the field `name` come from the step's template? While what the
+ * template gives is not known yet (`inherited` null), every field of a step
+ * that names one is taken as given: nothing is unlinked by accident.
+ */
+export function isInheritedField(step: PipelineStepView, name: string, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || !Object.prototype.hasOwnProperty.call(step.output, name)) return false;
+  return !inherited || inherited.fields.includes(name);
+}
+
+/** Does the proof at `index` come from the step's template? (`isInheritedField`) */
+export function isInheritedProof(step: PipelineStepView, index: number, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || index >= step.proof.length) return false;
+  return !inherited || index < inherited.proofs;
+}
+
+/** JSON with every object's keys sorted: the same value written in another key order reads the same. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : v));
+}
+
+/**
+ * Sets the field `name` (renamed from `from` when given), keeping the fields'
+ * order. A proof that named the old name follows the rename. A rename onto a
+ * name another field already holds changes nothing (`canRenameField`).
+ *
+ * A field the step's template gives is left as it is: the person detaches the
+ * step first (`detachedFromTemplate`). Setting a field to what it already is
+ * changes nothing; adding a field, or changing one the pipeline added, keeps
+ * the template.
+ */
+export function setOutputField(
+  step: PipelineStepView, name: string, field: PipelineOutputField, from?: string, inherited?: InheritedContract | null,
+): PipelineStepView {
   const source = from ?? name;
   if (!canRenameField(step, source, name)) return step;
-  // Changing or renaming an existing field rewrites the given contract; adding one does not.
-  if (Object.prototype.hasOwnProperty.call(step.output, source)) step = detachedFromTemplate(step);
+  const exists = Object.prototype.hasOwnProperty.call(step.output, source);
+  if (exists && source === name && canonicalJson(step.output[source]) === canonicalJson(field)) return step;
+  if (exists && isInheritedField(step, source, inherited)) return step;
   const output: Record<string, PipelineOutputField> = {};
   let placed = false;
   for (const [key, value] of Object.entries(step.output)) {
@@ -344,9 +388,11 @@ export function setOutputField(step: PipelineStepView, name: string, field: Pipe
   return { ...step, output, proof };
 }
 
-export function removeOutputField(step: PipelineStepView, name: string): PipelineStepView {
+/** Removes a field; one the template gives stays until the step is detached. */
+export function removeOutputField(step: PipelineStepView, name: string, inherited?: InheritedContract | null): PipelineStepView {
+  if (isInheritedField(step, name, inherited)) return step;
   const { [name]: _gone, ...output } = step.output;
-  return { ...detachedFromTemplate(step), output };
+  return { ...step, output };
 }
 
 /** Values typed as "a, b, c": trimmed, empty ones dropped. */
@@ -385,16 +431,27 @@ export function canAddApproval(step: PipelineStepView): boolean {
   return step.scope === 'part' && !step.proof.some((p) => p.id === APPROVAL_PROOF);
 }
 
-export function setProof(step: PipelineStepView, index: number, proof: PipelineStepProof): PipelineStepView {
+/**
+ * Adds a proof (`index` past the end) or replaces one. Confirming a proof
+ * unchanged changes nothing; a proof the template gives stays as it is until
+ * the step is detached; adding one, or changing one the pipeline added, keeps
+ * the template.
+ */
+export function setProof(step: PipelineStepView, index: number, proof: PipelineStepProof, inherited?: InheritedContract | null): PipelineStepView {
+  if (index < step.proof.length) {
+    if (canonicalJson(step.proof[index]) === canonicalJson(proof)) return step;
+    if (isInheritedProof(step, index, inherited)) return step;
+  }
   const list = [...step.proof];
   if (index >= list.length) list.push(proof);
   else list[index] = proof;
-  // Replacing a proof rewrites the given contract; adding one does not.
-  return { ...(index < step.proof.length ? detachedFromTemplate(step) : step), proof: list };
+  return { ...step, proof: list };
 }
 
-export function removeProof(step: PipelineStepView, index: number): PipelineStepView {
-  return { ...detachedFromTemplate(step), proof: step.proof.filter((_, i) => i !== index) };
+/** Removes a proof; one the template gives stays until the step is detached. */
+export function removeProof(step: PipelineStepView, index: number, inherited?: InheritedContract | null): PipelineStepView {
+  if (isInheritedProof(step, index, inherited)) return step;
+  return { ...step, proof: step.proof.filter((_, i) => i !== index) };
 }
 
 // ── Saving ─────────────────────────────────────────────────────────────────

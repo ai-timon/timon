@@ -9,7 +9,7 @@
  * daemon.
  */
 
-import { useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { ModelPickerPopover, type ModelPick, type ModelPickerTriggerProps } from '@/components/model-picker';
@@ -26,8 +26,10 @@ import {
   insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, partLine, passBackTargets, setStepConfig,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
-  type PipelineIssue, type ProofId,
+  detachedFromTemplate, isInheritedField, isInheritedProof,
+  type InheritedContract, type PipelineIssue, type ProofId,
 } from './pipeline-edit-model';
+import { readInheritedContract } from './pipeline-api';
 import { hasApproval } from './pipeline-editor-model';
 import type {
   ChainStepKind, GithubStepKind, KanbanPipelineView, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
@@ -40,6 +42,34 @@ const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text
 function useStepPatch(editor: PipelineEditorValue, pipeline: KanbanPipelineView) {
   return (id: string, patch: (step: PipelineStepView) => PipelineStepView) =>
     editor.edit({ name: pipeline.name, steps: updateStep(pipeline.steps, id, patch) });
+}
+
+/**
+ * What the step's template gives it (`readInheritedContract`); null while it
+ * is read, or when it cannot be, and the editor then keeps the whole contract
+ * as given.
+ */
+function useInheritedContract(ref: string | undefined): InheritedContract | null {
+  const [read, setRead] = useState<{ ref: string; value: InheritedContract | null } | null>(null);
+  useEffect(() => {
+    if (!ref) return;
+    let live = true;
+    void readInheritedContract(ref).then((value) => { if (live) setRead({ ref, value }); });
+    return () => { live = false; };
+  }, [ref]);
+  return ref && read?.ref === ref ? read.value : null;
+}
+
+/** A step made from a template: where it comes from, and the deliberate way to rewrite what it gives. */
+function TemplateLink({ template, onDetach }: { template: string; onDetach: () => void }): ReactElement {
+  return (
+    <div data-step-template={template} className="flex flex-col gap-1 rounded-lg bg-muted/50 px-2.5 py-2">
+      <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.templateLinked', { template })}</p>
+      <Button type="button" variant="ghost" size="sm" data-step-template-detach className="self-start" onClick={onDetach}>
+        {t('kanbanPipelines.edit.templateDetach')}
+      </Button>
+    </div>
+  );
 }
 
 /** The API's refusals about one part of a step, in the daemon's words, where the field is. */
@@ -360,6 +390,23 @@ export function AgentFields({
 
 // ─── Hands over (the contract) ───────────────────────────────────────────
 
+/** A field the step's template gives: shown as it is, never edited in place. */
+function GivenFieldRow({ name, field, template, issues }: {
+  name: string; field: PipelineOutputField; template: string; issues: readonly PipelineIssue[];
+}): ReactElement {
+  const type = t(`kanbanPipelines.fieldType.${field.type === 'enum' ? 'enum' : field.type}`);
+  return (
+    <div data-output-field={name} data-output-field-given className={cn('flex flex-col gap-0.5 rounded-lg bg-muted/50 px-2.5 py-2', issues.length && 'ring-1 ring-destructive')}>
+      <span className="truncate text-[12px] font-medium">{name}</span>
+      <span className="text-[11.5px] text-muted-foreground">
+        {[type, field.type === 'enum' ? field.values.join(', ') : null, field.required ? t('kanbanPipelines.inspector.required') : null].filter(Boolean).join(' · ')}
+      </span>
+      <span className="text-[11px] text-muted-foreground">{t('kanbanPipelines.edit.templateGiven', { template })}</span>
+      <IssueLines issues={issues} />
+    </div>
+  );
+}
+
 function FieldRow({
   name, field, taken, onChange, onRemove, issues,
 }: {
@@ -441,6 +488,7 @@ export function ContractFields({
   editor, pipeline, step,
 }: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement {
   const patch = useStepPatch(editor, pipeline);
+  const inherited = useInheritedContract(step.template);
   const fields = Object.entries(step.output);
   const all = stepIssues(editor.issues, pipeline.steps, step.id, ['output']);
   // An issue's path names the field only when it is a schema word: the
@@ -449,12 +497,17 @@ export function ContractFields({
   const loose = all.filter((i) => !fields.some(([name]) => i.path[3] === name));
   return (
     <div data-edit-contract className="flex flex-col gap-1.5">
-      {fields.map(([name, field]) => (
+      {step.template !== undefined && (
+        <TemplateLink template={step.template} onDetach={() => patch(step.id, detachedFromTemplate)} />
+      )}
+      {fields.map(([name, field]) => (step.template !== undefined && isInheritedField(step, name, inherited) ? (
+        <GivenFieldRow key={name} name={name} field={field} template={step.template} issues={ofField(name)} />
+      ) : (
         <FieldRow key={name} name={name} field={field} issues={ofField(name)}
           taken={fields.map(([other]) => other).filter((other) => other !== name)}
-          onChange={(next, value) => patch(step.id, (s) => setOutputField(s, next, value, name))}
-          onRemove={() => patch(step.id, (s) => removeOutputField(s, name))} />
-      ))}
+          onChange={(next, value) => patch(step.id, (s) => setOutputField(s, next, value, name, inherited))}
+          onRemove={() => patch(step.id, (s) => removeOutputField(s, name, inherited))} />
+      )))}
       {!fields.length && <p className="m-0 text-[12px] text-muted-foreground">{t('kanbanPipelines.inspector.handsOverEmpty')}</p>}
       <IssueLines issues={loose} />
       {fields.length < MAX_OUTPUT_FIELDS && (
@@ -475,7 +528,7 @@ export function ContractFields({
  * the row behind it never changes shape while a person is choosing.
  */
 function ProofPopover({
-  step, proof, otherwise, anchor, open, onClose, onValidate, onRemove,
+  step, proof, otherwise, anchor, open, onClose, onValidate, onRemove, given, onDetach,
 }: {
   step: PipelineStepView;
   proof: PipelineStepProof;
@@ -485,6 +538,9 @@ function ProofPopover({
   onClose: () => void;
   onValidate: (proof: PipelineStepProof) => void;
   onRemove: () => void;
+  /** The template that gives this proof: shown, never changed here. */
+  given?: string;
+  onDetach: () => void;
 }): ReactElement {
   const [draft, setDraft] = useState<PipelineStepProof>(proof);
   const enumValues = (field: string) => {
@@ -509,11 +565,11 @@ function ProofPopover({
             <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.approvalWhoText')}</span>
           </div>
         ) : (
-          <ProofFieldSelect step={step} draft={draft} enumValues={enumValues} onChange={setDraft} />
+          <ProofFieldSelect step={step} draft={draft} enumValues={enumValues} onChange={setDraft} disabled={given !== undefined} />
         )}
         {draft.id === 'review_verdict' && (
           <Labelled label={t('kanbanPipelines.edit.proofEquals')}>
-            <select data-proof-equals value={draft.equals} className={SELECT}
+            <select data-proof-equals value={draft.equals} className={SELECT} disabled={given !== undefined}
               onChange={(e) => setDraft({ ...draft, equals: e.target.value })}>
               {!values.includes(draft.equals) && <option value={draft.equals}>{draft.equals}</option>}
               {values.map((v) => <option key={v} value={v}>{v}</option>)}
@@ -526,13 +582,22 @@ function ProofPopover({
           </span>
           <span className="text-[11.5px] text-muted-foreground">{otherwise}</span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <Button type="button" variant="ghost" size="sm" data-proof-remove onClick={onRemove}
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive">
-            <Trash2 aria-hidden />{t('kanbanPipelines.edit.proofRemove')}
-          </Button>
-          <Button type="button" size="sm" data-proof-validate onClick={() => onValidate(draft)}>{t('kanbanPipelines.edit.proofValidate')}</Button>
-        </div>
+        {given !== undefined ? (
+          <div data-proof-given className="flex flex-col gap-1.5">
+            <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.templateGiven', { template: given })}</span>
+            <Button type="button" variant="ghost" size="sm" data-proof-detach className="self-start" onClick={onDetach}>
+              {t('kanbanPipelines.edit.templateDetach')}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="ghost" size="sm" data-proof-remove onClick={onRemove}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+              <Trash2 aria-hidden />{t('kanbanPipelines.edit.proofRemove')}
+            </Button>
+            <Button type="button" size="sm" data-proof-validate onClick={() => onValidate(draft)}>{t('kanbanPipelines.edit.proofValidate')}</Button>
+          </div>
+        )}
       </div>
     </AnchoredPopover>
   );
@@ -540,18 +605,19 @@ function ProofPopover({
 
 /** The contract field a field proof reads; a verdict keeps an expected value of the new field. */
 function ProofFieldSelect({
-  step, draft, enumValues, onChange,
+  step, draft, enumValues, onChange, disabled,
 }: {
   step: PipelineStepView;
   draft: Extract<PipelineStepProof, { field: string }>;
   enumValues: (field: string) => string[];
   onChange: (proof: PipelineStepProof) => void;
+  disabled?: boolean;
 }): ReactElement {
   // A plugin's proof is set in the plugin step's own section, never here.
   const fields = draft.id === 'review_verdict' || draft.id === 'merged_sha' ? proofFields(step, draft.id) : [];
   return (
     <Labelled label={t('kanbanPipelines.edit.proofField')}>
-      <select data-proof-field value={draft.field} className={SELECT}
+      <select data-proof-field value={draft.field} className={SELECT} disabled={disabled}
         onChange={(e) => onChange(draft.id === 'review_verdict'
           ? { ...draft, field: e.target.value, equals: enumValues(e.target.value).includes(draft.equals) ? draft.equals : enumValues(e.target.value)[0] ?? '' }
           : { ...draft, field: e.target.value })}>
@@ -577,7 +643,9 @@ export function ProofRow({
   const patch = useStepPatch(editor, pipeline);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const inherited = useInheritedContract(step.template);
   const proof = step.proof[index]!;
+  const given = step.template !== undefined && isInheritedProof(step, index, inherited) ? step.template : undefined;
   return (
     <>
       <button ref={anchor} type="button" data-proof-open={proof.id} aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -587,8 +655,10 @@ export function ProofRow({
       </button>
       {open && (
         <ProofPopover step={step} proof={proof} otherwise={otherwise} anchor={anchor} open={open} onClose={() => setOpen(false)}
-          onValidate={(next) => { patch(step.id, (s) => setProof(s, index, next)); setOpen(false); }}
-          onRemove={() => { patch(step.id, (s) => removeProof(s, index)); setOpen(false); }} />
+          given={given}
+          onDetach={() => patch(step.id, detachedFromTemplate)}
+          onValidate={(next) => { patch(step.id, (s) => setProof(s, index, next, inherited)); setOpen(false); }}
+          onRemove={() => { patch(step.id, (s) => removeProof(s, index, inherited)); setOpen(false); }} />
       )}
       <IssueLines issues={issues} />
     </>
