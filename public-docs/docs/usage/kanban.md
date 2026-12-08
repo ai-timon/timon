@@ -840,14 +840,19 @@ from it anywhere on the graph, it counts its visits against its budget, and it
 can be the terminal step (its dependents wait until it passes). It is never
 the entry step, and a built-in pipeline has none. A code step that leads to it
 always does, even when it changed nothing, works outside Git or its branch was
-merged by hand: the sign-off is what the pipeline asks for, and when the way to
-the terminal step goes through a person's step, the chain's dependents wait for
-that step's pass whatever the branch holds.
+merged by hand: the sign-off is what the pipeline asks for. The same holds when
+a review or a merge stands between them: with nothing to review or merge, Timon
+skips those steps and opens the person's step they lead to. While the way to
+the terminal step goes through a person's step, every task that depends on the
+chain waits for that step's pass, whatever its type and whatever the branch
+holds; only the chain's own steps go on. A wait for a person never runs out:
+it lasts until they answer, or until the step's deadline.
 
 When the chain reaches it, Timon creates its task and the assignee gets a
 notification. No agent ever picks that task up, and nothing closes it but its
-form: an agent closing it, or a person moving it to done on the board, is
-refused. The assignee, or a superadmin, opens the form from a browser session
+form: an agent closing it, a plugin with access to the task, or a person moving
+it to done on the board, is refused. The step's outcome is read from the
+form's answer, never from the task's comment. The assignee, or a superadmin, opens the form from a browser session
 signed in to the app and sends it once; a second sending is refused, as is one
 that arrives after the deadline, which closes the step as timed out there and
 then. The answer is checked against the
