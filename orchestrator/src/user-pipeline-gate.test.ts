@@ -201,6 +201,49 @@ test('a review whose fail transition leads to a merge: that merge runs on the re
   assert.equal(stepGate(merge, [code, mute], failMerges).ok, false);
 });
 
+test('a chain with a person\'s step holds every dependent from outside it until its terminal step; one without keeps its exceptions', () => {
+  const signed = definition([
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'sign-off' } },
+    { id: 'sign-off', kind: 'human', on: { pass: 'merge' } },
+    { id: 'merge', kind: 'merge', role: 'merge', output: sha, proof: shaProof, terminal: true },
+  ]);
+  const loose: DepRow = { ...code, branch_name: null };
+  const landed: DepRow = { ...code, merged_commit_sha: 'a'.repeat(40) };
+  const outside = [
+    ...(['review', 'doc', 'merge'] as const).map((type) => ({ type, deps: '["c1"]' })),
+    { type: 'code', deps: '["c1"]' },
+  ];
+
+  // Without a person's step: a review, doc or merge next to the code task,
+  // and any dependent of a branchless or merged code task, go as before.
+  for (const task of outside.slice(0, 3)) assert.deepEqual(stepGate(task, [code], codeThenMerge), { ok: true }, task.type);
+  assert.deepEqual(stepGate({ type: 'code', deps: '["c1"]' }, [loose], codeThenMerge), { ok: true }, 'no branch');
+  assert.deepEqual(stepGate({ type: 'code', deps: '["c1"]' }, [landed], codeThenMerge), { ok: true }, 'marked merged');
+  assert.equal(stepGate({ type: 'code', deps: '["c1"]' }, [code], codeThenMerge).ok, false, 'a code dependent waits for the merge');
+
+  // With one: every outside dependent waits, whatever its type or the root's branch.
+  const person = {
+    id: 'h1', type: 'chore' as const, status: 'PENDING' as const, done_comment: null, verification_root_id: 'c1', iteration: 1,
+    deps: '["c1"]', parent_task_id: 'c1', chain_step_id: 'sign-off',
+  };
+  for (const root of [code, loose, landed]) {
+    for (const task of outside) {
+      const held = stepGate(task, [root, person], signed);
+      assert.equal(held.ok, false, `${task.type} after ${root.branch_name ?? 'no branch'}`);
+      assert.match(held.ok ? '' : held.waitingFor ?? '', /sign-off \(h1\) of the chain of code c1 waits for a person/);
+    }
+  }
+  // Past the person, still held until the terminal step, a dependent of the
+  // person's task included; the chain's own merge goes on.
+  const answered = { ...person, status: 'DONE' as const, done_comment: 'Closed by a person through the step\'s form.' };
+  const merge = { id: 'm1', type: 'merge', status: 'PENDING' as const, done_comment: null, verification_root_id: 'c1', iteration: 1, deps: '["h1"]', parent_task_id: 'h1', chain_step_id: 'merge' };
+  assert.deepEqual(stepGate({ type: 'merge', deps: '["h1"]', parent_task_id: 'h1', chain_step_id: 'merge' }, [loose, answered], signed), { ok: true });
+  for (const task of [...outside, { type: 'review', deps: '["h1"]' }]) {
+    assert.equal(stepGate(task, [loose, answered, merge], signed).ok, false, `${task.type} before the merge`);
+    assert.deepEqual(stepGate(task, [loose, answered, { ...merge, status: 'DONE' }], signed), { ok: true }, `${task.type} after the merge`);
+  }
+});
+
 test('without a definition lookup, a user pipeline dependency is held like full, as before', () => {
   const rows = new Map([[code.id, code]]);
   const held = evaluateDeps({ type: 'code', deps: '["c1"]' }, (id) => rows.get(id), () => [code], () => [code]);

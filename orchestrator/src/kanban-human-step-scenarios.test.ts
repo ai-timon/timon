@@ -153,6 +153,16 @@ const TRIAGED = createKanbanPipeline({
   ],
 }, null, noCatalogue).definition.id;
 
+// code → check (1 h deadline: pass or timeout → wrap-up) → wrap-up (the admin, terminal).
+const TIMED_OUT = createKanbanPipeline({
+  id: 'timed-out', name: 'Checked, or wrapped up when nobody checks',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'check' } },
+    { id: 'check', kind: 'human', deadlineHours: 1, on: { pass: 'wrap-up', timeout: 'wrap-up' } },
+    { id: 'wrap-up', kind: 'human', assignee: { user: admin.id }, terminal: true },
+  ],
+}, null, noCatalogue).definition.id;
+
 // The agents' side: the daemon's own auth, a daemon token.
 const agentApp = express();
 agentApp.use((_req, res, next) => { res.setHeader('connection', 'close'); next(); });
@@ -605,6 +615,33 @@ test('a review, doc or merge created next to the chain waits for the person like
   assert.equal((await person('owner', 'POST', `/api/kanban/human-steps/${stepId}/close`, { output: { decision: 'ok' } })).status, 200);
   await chained(task.id);
   for (const { type, gate } of beside) assert.deepEqual(gate(), { ok: true }, `the ${type} is released by the pass`);
+});
+
+test('a branchless code step whose person\'s step times out into the terminal: every outside dependent waits for that terminal', async () => {
+  const loose = randomUUID();
+  dbApi.createTask(loose, 'Sort the inbox', 'atelier.coder', { type: 'code', project: PROJECT, pipeline: TIMED_OUT, ownerUserId: owner.id });
+  const beside = (['code', 'review', 'doc', 'merge'] as const).map((type) => ({ type, ...outsider(loose, type) }));
+  await close(loose, { comment: 'sorted' });
+  const check = only(childrenOf(loose, 'chore'), 'the person\'s step');
+  const row = dbApi.humanStepOfTask(check.id)!;
+  assert.equal(row.step_id, 'check');
+  for (const { type, gate } of beside) assert.equal(gate().ok, false, `a ${type} next to the chain is held while the person's step is open`);
+
+  expireHumanSteps(row.deadline_at! + 1);
+  assert.ok((await chained(check.id)).done_comment?.startsWith(HUMAN_STEP_TIMEOUT_LINE));
+  const wrapUp = only(childrenOf(check.id, 'chore'), 'the terminal step its timeout leads to');
+  assert.equal(wrapUp.chain_step_id, 'wrap-up');
+  // A dependent of the timed-out step itself is from outside the chain too.
+  const afterCheck = outsider(check.id, 'review');
+  for (const { type, gate } of [...beside, { type: 'review of the step', ...afterCheck }]) {
+    assert.equal(gate().ok, false, `${type}: held until the terminal step`);
+  }
+
+  assert.equal((await person('admin', 'POST', `/api/kanban/human-steps/${dbApi.humanStepOfTask(wrapUp.id)!.id}/close`, {})).status, 200);
+  await chained(wrapUp.id);
+  for (const { type, gate } of [...beside, { type: 'review of the step', ...afterCheck }]) {
+    assert.deepEqual(gate(), { ok: true }, `${type}: released by the terminal step`);
+  }
 });
 
 test('a review skipped for want of work (no changes, marked merged, outside Git) still leads to the person past it', async () => {
