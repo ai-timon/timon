@@ -43,7 +43,7 @@ import { decodeDaemonMessage } from './daemon-message.js';
 import { createKanbanPipeline, KanbanPipelineError } from './kanban-pipelines.js';
 import { evaluateDeps } from './merge-gate.js';
 import { depApprovalOf } from './chain-approval.js';
-import { expireHumanSteps, holdsForPerson } from './human-step.js';
+import { expireHumanSteps, holdsForPerson, openHumanStep } from './human-step.js';
 import { HUMAN_STEP_TIMEOUT_LINE } from './pipeline-evaluator.js';
 import { registerRoutes } from './plugins-bundled/kanban/routes.js';
 import { registerHumanStepRoutes } from './plugins-bundled/kanban/human-step-routes.js';
@@ -445,4 +445,86 @@ test('a terminal person\'s step holds the chain\'s dependents until it passes', 
   assert.equal((await person('owner', 'POST', `/api/kanban/human-steps/${stepId}/close`, { output: { decision: 'ok' } })).status, 200);
   await chained(task.id);
   assert.deepEqual(gate(), { ok: true });
+});
+
+/** The dependency gate of a task created after `rootId`. */
+function dependentGate(rootId: string): () => ReturnType<typeof evaluateDeps> {
+  const dependent = randomUUID();
+  dbApi.createTask(dependent, `After ${rootId}`, 'atelier.coder', { type: 'code', project: PROJECT, deps: [rootId], ownerUserId: owner.id });
+  return () => evaluateDeps(
+    dbApi.getTask(dependent)!, (dep) => dbApi.getTask(dep), (r) => dbApi.listTasksByVerificationRoot(r),
+    (r) => dbApi.listVerificationChain(r), () => 'local', (dep) => dbApi.gateDefinitionOf(dep), (dep) => depApprovalOf(dep),
+  );
+}
+
+test('a code step with no changes, marked merged or outside Git still leads to its person\'s step, which holds the dependents', async () => {
+  // No diff: the worktree is there, nothing was committed.
+  const empty = mkCode('Check the wording', FINAL);
+  // Marked merged: the branch landed outside the chain.
+  const landed = mkCode('Land the fix', FINAL);
+  commitWork(landed.wt, 'land the fix');
+  dbApi.setTaskMergedSha(landed.id, git(landed.wt, 'rev-parse', 'HEAD').trim());
+  // No branch at all.
+  const loose = randomUUID();
+  dbApi.createTask(loose, 'Tidy the notes', 'atelier.coder', { type: 'code', project: PROJECT, pipeline: FINAL, ownerUserId: owner.id });
+
+  for (const id of [empty.id, landed.id, loose]) {
+    const gate = dependentGate(id);
+    await close(id, { comment: 'done' });
+    const task = only(childrenOf(id, 'chore'), `person's step after ${id}`);
+    const row = dbApi.humanStepOfTask(task.id);
+    assert.equal(row?.step_id, 'sign-off');
+    assert.equal(gate().ok, false, `${id}: held until the person signs off`);
+    assert.equal((await person('owner', 'POST', `/api/kanban/human-steps/${row!.id}/close`, { output: { decision: 'ok' } })).status, 200);
+    await chained(task.id);
+    assert.deepEqual(gate(), { ok: true }, `${id}: released by the pass`);
+  }
+});
+
+test('an answer past the deadline is refused before any sweep, and the step takes its timeout', async () => {
+  const { task, stepId } = await waitingStep('Add the calendar', DEADLINE);
+  // The deadline passes; no sweep runs before the answer arrives.
+  db.prepare(`UPDATE chain_human_steps SET deadline_at = ? WHERE id = ?`).run(Date.now() - 1000, stepId);
+  const late = await person('owner', 'POST', `/api/kanban/human-steps/${stepId}/close`, { output: { decision: 'ok' } });
+  assert.equal(late.status, 409);
+  assert.equal(late.json.code, 'human_step_closed');
+  assert.equal(dbApi.getHumanStep(stepId)?.status, 'timed_out');
+  assert.equal(dbApi.getTaskStepOutput(task.id), undefined, 'the late answer is not stored');
+  const closed = await chained(task.id);
+  assert.ok(closed.done_comment?.startsWith(HUMAN_STEP_TIMEOUT_LINE));
+  assert.equal(only(childrenOf(task.id, 'chore'), 'the step its timeout leads to').chain_step_id, 'second-look');
+  assert.equal(childrenOf(task.id, 'merge').length, 0, 'a late pass is no pass');
+
+  // The same at the write itself: the deadline passes between the read and the write.
+  const other = await waitingStep('Add the agenda', DEADLINE);
+  const row = dbApi.getHumanStep(other.stepId)!;
+  assert.equal(dbApi.closeHumanStep(other.stepId, owner.id, { decision: 'ok' }, row.deadline_at! + 1), false);
+  assert.equal(dbApi.getHumanStep(other.stepId)?.status, 'timed_out');
+  assert.equal(dbApi.getTaskStepOutput(other.task.id), undefined);
+});
+
+test('opening a person\'s step is one write: interrupted, it leaves no task; a step task with no row is still held', async () => {
+  const { root } = await waitingStep('Add the payroll', SIGNED);
+  const rootRow = dbApi.getTask(root.id)!;
+  const step = dbApi.chainDefinitionOf(rootRow).definition.steps.find((s) => s.id === 'sign-off')!;
+  const before = dbApi.listTasks().length;
+  const real = dbApi.createHumanStep;
+  dbApi.createHumanStep = () => { throw new Error('stopped mid-way'); };
+  try {
+    assert.throws(() => openHumanStep(rootRow, rootRow, step, 1), /stopped mid-way/);
+  } finally {
+    dbApi.createHumanStep = real;
+  }
+  assert.equal(dbApi.listTasks().length, before, 'no task without its row');
+  assert.equal(childrenOf(root.id, 'chore').length, 1, 'only the step the chain opened');
+
+  // A step task left without its row (written before the opening was one
+  // transaction): never an agent's.
+  const orphan = randomUUID();
+  dbApi.createTask(orphan, 'sign-off — orphan', 'atelier.coder', {
+    type: 'chore', project: PROJECT, deps: [root.id], parentTaskId: root.id, chainStepId: 'sign-off', ownerUserId: owner.id,
+  });
+  dbApi.setTaskVerificationMeta(orphan, 1, root.id);
+  assert.equal(dbApi.humanStepOfTask(orphan), undefined);
+  assert.equal(holdsForPerson(dbApi.getTask(orphan)!), true, 'the dispatcher holds it all the same');
 });
