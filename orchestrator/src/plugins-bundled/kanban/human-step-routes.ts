@@ -22,6 +22,7 @@ import { apiError } from '../../api-error.js';
 import { dbApi, type ChainHumanStepRow } from '../../db.js';
 import { closeHumanStepWith, humanStepView, mayCloseHumanStep } from '../../human-step.js';
 import { describeStepOutputIssues } from '../../pipeline-step-output.js';
+import { isSessionAuth } from '../../users/identity.js';
 import { person, type Person } from './approval-routes.js';
 
 const Params = z.object({ id: z.uuid() });
@@ -32,6 +33,33 @@ const CloseBody = z.strictObject({
 });
 
 const WHAT = 'a person\'s step is closed';
+
+/**
+ * What the board's card of a person's step task says: that it waits for a
+ * person, until when, and whether the viewer is the one who may answer (its
+ * assignee's session, or a superadmin's). Never the assignee's name or id:
+ * the card shows "waiting for you" or "waiting for a person", and the form
+ * itself is read through the routes below.
+ */
+export type AwaitingPersonView = { id: string; step_id: string; deadline_at: number | null; can_answer: boolean };
+
+/** The waiting person's steps by task id, read once per board list. */
+export function pendingHumanStepsByTask(): Map<string, ChainHumanStepRow> {
+  return new Map(dbApi.listPendingHumanSteps().map((row) => [row.task_id, row]));
+}
+
+/** The card's view of `row` for the request's viewer; a token never answers. */
+export function awaitingPersonView(req: Request, row: ChainHumanStepRow): AwaitingPersonView {
+  const auth = req.auth;
+  const viewer = isSessionAuth(auth) && auth.user ? { id: auth.user.id, isSuperadmin: auth.isSuperadmin } : null;
+  return { id: row.id, step_id: row.step_id, deadline_at: row.deadline_at, can_answer: !!viewer && mayCloseHumanStep(viewer, row) };
+}
+
+/** What the task detail adds for a person's step task still waiting: its card's view. */
+export function personDetail(req: Request, taskId: string): { awaiting_person?: AwaitingPersonView } {
+  const row = dbApi.humanStepOfTask(taskId);
+  return row && row.status === 'pending' ? { awaiting_person: awaitingPersonView(req, row) } : {};
+}
 
 /** The step `:id` names when this person may close it; answers 404 itself. */
 function stepFor(req: Request, res: Response, auth: Person): ChainHumanStepRow | null {

@@ -421,6 +421,31 @@ test('a named account is checked at save, waits for it alone, and is never echoe
   assert.equal(error.message.includes(ghost), false);
 });
 
+test('the board marks a person\'s step: who may answer it, never who it waits for', async () => {
+  type Card = { id: string; awaiting_person?: { id: string; step_id: string; deadline_at: number | null; can_answer: boolean } };
+  const cardOf = async (who: string, id: string) =>
+    ((await person(who, 'GET', '/api/tasks?view=board')).json.tasks as Card[]).find((t) => t.id === id);
+  const mine = await waitingStep('Add the board pill', SIGNED);
+  assert.deepEqual((await cardOf('owner', mine.task.id))?.awaiting_person,
+    { id: mine.stepId, step_id: 'sign-off', deadline_at: null, can_answer: true });
+  assert.equal((await cardOf('admin', mine.task.id))?.awaiting_person?.can_answer, true, 'a superadmin may answer any');
+  const theirs = await waitingStep('Add the second pill', NAMED);
+  const card = await cardOf('owner', theirs.task.id);
+  assert.deepEqual(card?.awaiting_person, { id: theirs.stepId, step_id: 'check', deadline_at: null, can_answer: false },
+    'the chain\'s owner sees it waits, not for them, and not for whom');
+  assert.equal(JSON.stringify(card).includes(other.id), false);
+  const asToken = await fetch(`${agentApi}/api/tasks?view=board`, { headers: { Authorization: 'Bearer human-test' } });
+  const tokenCard = ((await asToken.json() as { tasks: Card[] }).tasks).find((t) => t.id === mine.task.id);
+  assert.equal(tokenCard?.awaiting_person?.can_answer, false, 'a token never answers');
+  // The task's detail carries the same, for its dialog.
+  const detail = (await person('owner', 'GET', `/api/tasks/${mine.task.id}`)).json.task as Card;
+  assert.deepEqual(detail.awaiting_person, { id: mine.stepId, step_id: 'sign-off', deadline_at: null, can_answer: true });
+  // Answered, it no longer waits.
+  assert.equal((await person('owner', 'POST', `/api/kanban/human-steps/${mine.stepId}/close`, { output: { decision: 'ok' } })).status, 200);
+  assert.equal((await cardOf('owner', mine.task.id))?.awaiting_person, undefined);
+  assert.equal(((await person('owner', 'GET', `/api/tasks/${mine.task.id}`)).json.task as Card).awaiting_person, undefined);
+});
+
 test('a deadline closes the step into its timeout transition; without one nothing expires', async () => {
   const timed = await waitingStep('Add the archive', DEADLINE);
   const row = dbApi.getHumanStep(timed.stepId)!;

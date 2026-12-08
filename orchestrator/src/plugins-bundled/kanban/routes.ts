@@ -34,6 +34,7 @@ import { describePipelineUnavailable, taskPipelineAvailability } from '../../pip
 import { codeAwaitsMerge } from '../../merge-gate.js';
 import { humanStepCloseRefusal } from '../../human-step.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
+import { awaitingPersonView, pendingHumanStepsByTask, personDetail, type AwaitingPersonView } from './human-step-routes.js';
 import { integrationTargetLabel, usesIntegrationBranch } from '../../git-integration.js';
 import { chainLanding, integrationOfTask } from '../../chain-landing.js';
 import { concludeMerged, type Notify } from '../../integration-poller.js';
@@ -1346,6 +1347,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       const row = approvals.get(id);
       return row ? { awaiting_approval: approvalView(req, row) } : {};
     };
+    // A person's step waiting for its answer: the card says for whom.
+    const people = pendingHumanStepsByTask();
+    const personOf = (id: string): { awaiting_person?: AwaitingPersonView } => {
+      const row = people.get(id);
+      return row ? { awaiting_person: awaitingPersonView(req, row) } : {};
+    };
     const withLlm = rows.map((t) => {
       const { backend, model, runner } = taskExecution(t, cache);
       const row = full ? t : boardTaskRow(t);
@@ -1359,6 +1366,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
         ...withDispatchWait(t),
         ...(codeAwaitsMerge(t, listChain, (dep) => dbApi.gateDefinitionOf(dep)) ? { awaiting_merge: true } : {}),
         ...approvalOf(t.id),
+        ...personOf(t.id),
         // Only on a chain merged into an integration branch: 'integrated'
         // until that branch lands, then 'landed' (or 'closed').
         ...(usesIntegrationBranch(t.integration_mode) ? { landing: chainLanding(t) } : {}),
@@ -1816,6 +1824,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       ...(runner ? { run_by: runner } : {}),
       ...withPendingPermission(task, readablePendingPermissions([task], scope)),
       ...approvalDetail(req, task.id),
+      ...personDetail(req, task.id),
       ...withDispatchWait(task),
     } });
   });
