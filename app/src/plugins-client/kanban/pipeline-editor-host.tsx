@@ -16,6 +16,7 @@ import { definitionBody, hasChanges, NEW_PIPELINE_ID, newPipelineDraft, type Pip
 import { PipelineEditorProvider, type PipelineEditorValue } from './pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
+import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
 import { ProductPipelineEditor } from './product-pipeline-editor';
 
@@ -161,6 +162,25 @@ export function PipelineEditorHost(): ReactElement {
   }, [query.project]);
 
   const savedById = useMemo(() => new Map(pipelines.map((p) => [p.id, p])), [pipelines]);
+
+  // An agent's proposal opened from its card ("Open in the editor"): taken
+  // once the list is read, as an unsaved draft of the pipeline it changes
+  // (from the version it was proposed against, so a save over a newer one
+  // answers a conflict) or of a new one. Only for an account that may write.
+  const [handoffs, setHandoffs] = useState(0);
+  useEffect(() => subscribeHandoff(() => setHandoffs((n) => n + 1)), []);
+  useEffect(() => {
+    if (loading || owner === null || !canEdit) return;
+    const next = takeHandoff('pipeline');
+    if (!next) return;
+    const stored = next.id === null ? undefined : savedById.get(next.id);
+    if (next.id !== null && (!stored || stored.builtin)) return;
+    const id = stored ? stored.id : NEW_PIPELINE_ID;
+    const base = stored ?? newPipelineDraft(next.name);
+    setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0 }));
+    setSelectedId(id);
+    setSelectedStepId(null);
+  }, [loading, owner, canEdit, savedById, setDrafts, handoffs]);
   const dirtyIds = useMemo(
     // A draft of a pipeline no longer listed (deleted elsewhere) is nothing to save.
     () => [...drafts].filter(([id, draft]) => id === NEW_PIPELINE_ID || (savedById.has(id) && hasChanges(savedById.get(id), draft)))

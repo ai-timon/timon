@@ -41,6 +41,7 @@ import {
   changeTemplateKind, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues, templateOfStep,
 } from './step-library-model';
 import type { PipelineIssue } from './pipeline-edit-model';
+import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 
 const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px]';
 const KINDS: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
@@ -305,6 +306,22 @@ export function StepLibrary(): ReactElement {
     setLoading(false);
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+
+  // An agent's proposal opened from its card: taken once the library is read,
+  // as the unsaved draft of the template it changes, or of a new one.
+  const [handoffs, setHandoffs] = useState(0);
+  useEffect(() => subscribeHandoff(() => setHandoffs((n) => n + 1)), []);
+  useEffect(() => {
+    if (loading || !canEdit) return;
+    const next = takeHandoff('step');
+    if (!next) return;
+    const target = next.id === null ? null : templates.find((tpl) => tpl.id === next.id);
+    if (next.id !== null && (!target || target.builtin)) return;
+    const id = target ? target.id : NEW_TEMPLATE_ID;
+    setDraft({ id, body: next.body });
+    setNote(NO_NOTE);
+    setSelectedId(id);
+  }, [loading, canEdit, templates, handoffs]);
 
   const stored = useMemo(() => templates.find((tpl) => tpl.id === selectedId) ?? null, [templates, selectedId]);
   const isNew = selectedId === NEW_TEMPLATE_ID;

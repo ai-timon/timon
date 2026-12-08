@@ -179,8 +179,20 @@ export function LayoutProposalCard({
                 data-decision="applied"
               >
                 <Check className="size-3" />
-                {t(kind?.applyLabel ?? 'layoutProposal.apply')}
+                {t(kind?.applyLabelOf?.(shown.payload) ?? kind?.applyLabel ?? 'layoutProposal.apply')}
               </Button>
+              {kind?.secondary && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5"
+                  disabled={busy}
+                  onClick={() => kind.secondary!.run(shown.payload, requestNavigation)}
+                  data-decision="secondary"
+                >
+                  {t(kind.secondary.label)}
+                </Button>
+              )}
               {shown.kind === NAVIGATE_PROPOSAL_KIND && (
                 <Button
                   size="sm"

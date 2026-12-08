@@ -488,6 +488,38 @@
       "sending": "Sending…",
       "sent": "Answer sent: the chain goes on.",
       "noLongerWaits": "This step no longer waits: it was answered, its deadline passed, or its task was moved."
+    },
+    "proposal": {
+      "badge": "proposal",
+      "title": {
+        "pipeline": {
+          "create": "New pipeline “{name}”",
+          "update": "Change of the pipeline “{name}”"
+        },
+        "step": {
+          "create": "New step “{name}”",
+          "update": "Change of the step “{name}”"
+        }
+      },
+      "create": "Create",
+      "apply": "Apply",
+      "openInEditor": "Open in the editor",
+      "dismiss": "Dismiss",
+      "applied": "Stored: it is in your pipelines now.",
+      "stateApplied": "Created",
+      "stale": "Not stored: {reasons}",
+      "expired": "This proposal expired: ask the agent to propose it again.",
+      "steps": "Steps",
+      "models": "models: {models}",
+      "remoteWrites": "Writes on a remote through {steps}: once you create it, you are the person recorded as allowing it.",
+      "changes": "What changes from version {version}",
+      "renamed": "Renamed, from “{from}”",
+      "added": "Steps added: {steps}",
+      "removed": "Steps removed: {steps}",
+      "changed": "Steps changed: {steps}",
+      "stepsUnchanged": "The steps stay as they are.",
+      "fieldsChanged": "Fields changed: {fields}",
+      "fieldsUnchanged": "No field changes."
     }
   }
 }

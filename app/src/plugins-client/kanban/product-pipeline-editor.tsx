@@ -57,7 +57,7 @@ function pipelineName(pipeline: Pick<KanbanPipelineView, 'id' | 'name' | 'builti
 }
 
 /** "Code", or "Code · group-merge" when the step's id says more than its kind. */
-function stepTitle(step: PipelineStepView): string {
+export function stepTitle(step: PipelineStepView): string {
   return step.id === step.kind ? kindLabel(step.kind) : t('kanbanPipelines.stepTitle', { kind: kindLabel(step.kind), id: step.id });
 }
 
@@ -334,7 +334,8 @@ function Arcs({ arrows, boxes }: { arrows: CanvasArrow[]; boxes: ReadonlyMap<str
   );
 }
 
-function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; editor: PipelineEditorValue }): ReactElement {
+/** Also drawn read-only on an agent's proposal card (`kanban-proposal-preview.tsx`). */
+export function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; editor: PipelineEditorValue }): ReactElement {
   const { stack, job } = canvasLayout(pipeline);
   const arrows = canvasArrows(pipeline);
   const arcs = arrows.filter((a) => !a.adjacent);
@@ -458,7 +459,7 @@ function fieldTypeText(field: PipelineOutputField): string {
 }
 
 /** The models of the step: "from the agent" unless the step sets its own. */
-function modelText(step: PipelineStepView): string {
+export function modelText(step: PipelineStepView): string {
   if (!step.backend && !step.model) return t('kanbanPipelines.inspector.modelFromAgent');
   return [step.backend, step.model].filter(Boolean).join(' · ');
 }
@@ -545,7 +546,7 @@ function GithubStepSections({ pipeline, editor, step }: {
 
 /** Who a person's step waits for, by name when the people directory has it
  *  (only a named step reads it). `card`: as the step's card words it. */
-function AssigneeName({ assignee, card = false }: { assignee: PipelineStepView['assignee']; card?: boolean }): ReactElement {
+export function AssigneeName({ assignee, card = false }: { assignee: PipelineStepView['assignee']; card?: boolean }): ReactElement {
   return assignee === undefined || assignee === 'owner'
     ? <>{card ? t('kanbanPipelines.human.card', { who: assigneeText(assignee) }) : assigneeText(assignee)}</>
     : <NamedAssignee assignee={assignee} card={card} />;
