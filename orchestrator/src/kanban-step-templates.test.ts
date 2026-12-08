@@ -239,6 +239,10 @@ test('schema: a person\'s template is accepted, assigned to the owner by default
     [{ model: 'm' }, /model: a person's step takes no model/],
     [{ capabilities: ['writes_worktree'] }, /never writes the worktree/],
     [{ proof: [{ id: 'approved_by_human' }] }, /never waits for another approval/],
+    [{
+      output: { decision: { type: 'enum', values: ['ok', 'redo'] }, severity: { type: 'enum', values: ['minor', 'major'] } },
+      proof: [{ id: 'review_verdict', field: 'decision', equals: 'ok' }, { id: 'review_verdict', field: 'severity', equals: 'minor' }],
+    }, /proof\.1\.id: a person's step template proves one review_verdict at most/],
   ] as const) {
     refused(() => validateStepTemplate({ id: 'h', name: 'H', version: 1, builtin: false, executor: 'human', ...extra }, opts), 'invalid', pattern);
   }

@@ -739,6 +739,28 @@ test('a person\'s step proves only a verdict on what they hand over, never an ap
   assert.ok(pipelineDefinitionSchema.safeParse(passOnly).success);
 });
 
+test('a person\'s step proves one verdict at most: its form has one verdict field; a stored copy reads as written', () => {
+  const twice = withPerson({
+    output: {
+      decision: { type: 'enum', values: ['ok', 'redo'] },
+      severity: { type: 'enum', values: ['minor_7f3a', 'major_7f3a'] },
+    },
+    proof: [
+      { id: 'review_verdict', field: 'decision', equals: 'ok' },
+      { id: 'review_verdict', field: 'severity', equals: 'minor_7f3a' },
+    ],
+  });
+  const message = refusal(twice);
+  assert.match(message, /steps\.1\.proof\.1\.id: the person's step sign-off already proves a review_verdict: its form has one verdict field/);
+  assert.doesNotMatch(message, /severity|7f3a/, 'no value of the proof is echoed');
+  // A stored or frozen copy keeps running as it was written: its first proof decides.
+  const stored = storedPipelineDefinitionSchema.safeParse(twice);
+  assert.ok(stored.success, stored.error?.message);
+  assert.equal(stored.data.steps[1]!.proof.length, 2);
+  // One verdict, as before.
+  assert.deepEqual(pipelineDefinitionSchema.parse(withPerson()).steps[1]!.proof, [{ id: 'review_verdict', field: 'decision', equals: 'ok' }]);
+});
+
 test('a person\'s step is never the entry step, a job step or a built-in\'s', () => {
   const first = withPerson();
   first.steps = [first.steps[1]!, first.steps[0]!, first.steps[2]!];
