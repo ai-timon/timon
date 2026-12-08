@@ -566,13 +566,16 @@ Then:
   writes. Creating needs **Create, update and delete Kanban pipelines**.
 - **Open in the editor** opens it in the pipelines page (the **Steps** tab for a
   template), filled in and not saved: change what you want, then save it
-  yourself.
+  yourself. If you already have unsaved changes there, you are asked before
+  they are replaced. A change is saved from the version the agent proposed it
+  against, so one saved over meanwhile is refused rather than overwritten.
 - **Dismiss** closes the card.
 
 The agent hears your decision as a message. A change proposed from a version
 that someone saved over meanwhile is refused when you click: ask the agent to
-propose it again from the current version. A proposal you leave alone expires
-after 7 days.
+propose it again from the current version. A new pipeline or template is
+stored under the id its card shows; if that id was taken meanwhile, the click
+is refused the same way. A proposal you leave alone expires after 7 days.
 
 Agents propose with `kanban_pipeline_propose` and `kanban_step_propose`, and
 read the outcome (pending, accepted, dismissed or expired) with
