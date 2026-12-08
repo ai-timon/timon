@@ -322,8 +322,9 @@ export function canRenameField(step: PipelineStepView, from: string, name: strin
  * written inline, as every step was before the step library).
  */
 export function detachedFromTemplate(step: PipelineStepView): PipelineStepView {
-  if (step.template === undefined) return step;
-  const { template: _template, ...rest } = step;
+  if (step.template === undefined && step.capabilities === undefined) return step;
+  // An inline step's capabilities follow from its kind: it carries none.
+  const { template: _template, capabilities: _capabilities, ...rest } = step;
   return rest;
 }
 
@@ -398,9 +399,16 @@ export function removeProof(step: PipelineStepView, index: number): PipelineStep
 
 // ── Saving ─────────────────────────────────────────────────────────────────
 
-/** What a save sends: the name and the steps, nothing the store sets. */
+/** What a save sends: the name and the steps, nothing the store sets (a
+ *  step's capabilities, which it derives again from the template and the
+ *  proofs, so a proof added here is not refused for the ones it read). */
 export function definitionBody(pipeline: Pick<KanbanPipelineView, 'name' | 'steps'>): { name: string; steps: PipelineStepView[] } {
-  return { name: pipeline.name.trim(), steps: pipeline.steps };
+  const steps = pipeline.steps.map((step) => {
+    if (step.capabilities === undefined) return step;
+    const { capabilities: _capabilities, ...rest } = step;
+    return rest;
+  });
+  return { name: pipeline.name.trim(), steps };
 }
 
 /** Does the draft differ from what was read? (name and steps only) */

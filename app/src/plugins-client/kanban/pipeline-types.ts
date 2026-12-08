@@ -66,6 +66,9 @@ export type PipelineConfigValue = string | number | boolean | string[];
 
 export type PipelineTransitions = { pass?: string; fail?: string; timeout?: string };
 
+/** What a step does to the chain's Git work (the daemon's `STEP_CAPABILITIES`). */
+export type PipelineStepCapability = 'none' | 'writes_worktree' | 'merges_branch' | 'opens_pr';
+
 export type PipelineStepView = {
   id: string;
   kind: PipelineStepKind;
@@ -73,6 +76,10 @@ export type PipelineStepView = {
    *  fills its kind, contract and proofs from it again, so a step that changes
    *  or removes what the template gave drops it (`detachedFromTemplate`). */
   template?: string;
+  /** What a step made from a user template does to the chain's Git work, as
+   *  the store derived it from the template and the step's proofs: never
+   *  sent back (`definitionBody`), the store derives it again. */
+  capabilities?: PipelineStepCapability[];
   /** Project role whose agent runs the step; absent on a step the daemon runs. */
   role?: string;
   /** A named agent that runs the step instead of the agent of its role (a

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  canNameAgent, canRemoveStep, canRenameField, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
+  canNameAgent, canRemoveStep, canRenameField, changeStepKind, definitionBody, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
   passBackTargets,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
@@ -564,6 +564,19 @@ test('a step keeps its template while the person adds to it, and is written inli
   assert.equal(turned.find((s) => s.id === 'review')!.template, undefined);
   assert.equal(turned.find((s) => s.id === 'code')!.template, 'code@1', 'the other steps keep theirs');
   accepted(schema, steps);
+});
+
+test('the capabilities a step read from its user template are never sent back, and leave with the template', () => {
+  const code: PipelineStepView = { ...defaultStep('code', []), id: 'code', template: 'my-code@1', capabilities: ['writes_worktree'], terminal: true };
+  // The store derives them again: a proof added here gives the step what it gives.
+  const withSha = setProof(code, code.proof.length, { id: 'merged_sha', field: 'merged_sha' });
+  const body = definitionBody({ name: ' Self ', steps: [withSha] });
+  assert.equal(body.name, 'Self');
+  assert.equal('capabilities' in body.steps[0]!, false);
+  assert.equal(body.steps[0]!.template, 'my-code@1');
+  // A step written inline carries none.
+  const detached = removeProof(withSha, 0);
+  assert.deepEqual([detached.template, detached.capabilities], [undefined, undefined]);
 });
 
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {
