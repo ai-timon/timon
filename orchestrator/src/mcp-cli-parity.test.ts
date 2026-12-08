@@ -81,6 +81,13 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['kanban_pipeline_update', { id: 'p', name: 'n', version: 2 }, 'PATCH /api/kanban/pipelines/p', { name: 'n', version: 2 }],
   ['kanban_pipeline_duplicate', { id: 'full', new_id: 'mine', name: 'Mine' }, 'POST /api/kanban/pipelines/full/duplicate', { id: 'mine', name: 'Mine' }],
   ['kanban_pipeline_delete', { id: 'p' }, 'DELETE /api/kanban/pipelines/p'],
+  ['kanban_step_list', {}, 'GET /api/kanban/steps'],
+  ['kanban_step_get', { id: 's' }, 'GET /api/kanban/steps/s'],
+  ['kanban_step_get', { id: 's', version: 2 }, 'GET /api/kanban/steps/s?version=2'],
+  ['kanban_step_create', { name: 'n', id: 's', executor: 'agent', kind: 'code' }, 'POST /api/kanban/steps', { name: 'n', id: 's', executor: 'agent', kind: 'code' }],
+  ['kanban_step_update', { id: 's', instructions: 'i', version: 2 }, 'PATCH /api/kanban/steps/s', { instructions: 'i', version: 2 }],
+  ['kanban_step_duplicate', { id: 'review', new_id: 'mine', name: 'Mine' }, 'POST /api/kanban/steps/review/duplicate', { id: 'mine', name: 'Mine' }],
+  ['kanban_step_delete', { id: 's' }, 'DELETE /api/kanban/steps/s'],
   ['routine_list', {}, 'GET /api/routines'],
   ['routine_create', { name: 'n', agent_name: 'a', cron: '0 * * * *', prompt: 'p' }, 'POST /api/routines', { cron_expr: '0 * * * *', enabled: true }],
   ['routine_update', { id: '7', cron: '1 * * * *', enabled: false }, 'PUT /api/routines/7', { cron_expr: '1 * * * *', enabled: false }],
@@ -713,5 +720,60 @@ test('Kanban pipelines: the MCP tools and `timon task pipeline` take the same ro
     assert.equal((await cli(base, ['task', 'pipeline', 'duplicate'])).code, 64);
     assert.equal((await cli(base, ['task', 'pipeline', 'nope'])).code, 64);
     assert.equal(seen.filter((x) => x.url.startsWith('/api/kanban/pipelines')).length, 0);
+  });
+});
+
+test('Kanban step library: the MCP tools and `timon task step` take the same routes, with the same body', async () => {
+  await withDaemon(async (base, seen) => {
+    const fields = {
+      executor: 'agent', kind: 'review', instructions: 'Look for secrets.',
+      output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } },
+      proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'timon-kanban-step-'));
+    const fieldsFile = join(dir, 'fields.json');
+    writeFileSync(fieldsFile, JSON.stringify(fields));
+    const objectFile = join(dir, 'template.json');
+    writeFileSync(objectFile, JSON.stringify({ id: 'audit', name: 'From the file', ...fields, unknown_key: 'dropped' }));
+    const pairs: Array<[string, Record<string, unknown>, string[]]> = [
+      ['kanban_step_list', {}, ['task', 'step', 'list']],
+      ['kanban_step_get', { id: 'review' }, ['task', 'step', 'get', 'review']],
+      ['kanban_step_get', { id: 'audit', version: 2 }, ['task', 'step', 'get', 'audit', '--version', '2']],
+      ['kanban_step_create', { name: 'Audit', id: 'audit', ...fields }, ['task', 'step', 'create', '--name', 'Audit', '--id', 'audit', '--file', fieldsFile]],
+      ['kanban_step_update', { id: 'audit', name: 'Renamed', ...fields, version: 3 }, ['task', 'step', 'update', 'audit', '--name', 'Renamed', '--file', fieldsFile, '--version', '3']],
+      ['kanban_step_update', { id: 'audit', name: 'Renamed' }, ['task', 'step', 'update', 'audit', '--name', 'Renamed']],
+      ['kanban_step_duplicate', { id: 'review', new_id: 'mine', name: 'Mine' }, ['task', 'step', 'duplicate', 'review', '--id', 'mine', '--name', 'Mine']],
+      ['kanban_step_duplicate', { id: 'review' }, ['task', 'step', 'duplicate', 'review']],
+      ['kanban_step_delete', { id: 'audit' }, ['task', 'step', 'delete', 'audit']],
+    ];
+    for (const [tool, args, argv] of pairs) {
+      seen.length = 0;
+      await session(base, [{ method: 'tools/call', params: { name: tool, arguments: args } }]);
+      const viaMcp = seen.filter((x) => x.url.startsWith('/api/kanban/steps'));
+      assert.equal(viaMcp.length, 1, tool);
+      seen.length = 0;
+      const run = await cli(base, argv);
+      assert.equal(run.code, 0, `${argv.join(' ')}: ${run.out}`);
+      const viaCli = seen.filter((x) => x.url.startsWith('/api/kanban/steps'));
+      assert.deepEqual(viaCli.map((x) => `${x.method} ${x.url}`), viaMcp.map((x) => `${x.method} ${x.url}`), argv.join(' '));
+      assert.deepEqual(viaCli[0]?.body ?? {}, viaMcp[0]?.body ?? {}, argv.join(' '));
+    }
+    // A file holding the whole object gives its id and name, never an unknown key; a flag wins over it.
+    seen.length = 0;
+    assert.equal((await cli(base, ['task', 'step', 'create', '--file', objectFile])).code, 0);
+    assert.deepEqual(seen.find((x) => x.url === '/api/kanban/steps')?.body, { id: 'audit', name: 'From the file', ...fields });
+    seen.length = 0;
+    assert.equal((await cli(base, ['task', 'step', 'create', '--name', 'Flag', '--file', objectFile])).code, 0);
+    assert.equal((seen.find((x) => x.url === '/api/kanban/steps')?.body as { name?: string })?.name, 'Flag');
+    // Missing id, nothing to change, no name, a bad version: a usage error, never a request.
+    seen.length = 0;
+    assert.equal((await cli(base, ['task', 'step', 'get'])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'get', 'audit', '--version', 'two'])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'update', 'audit'])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'create', '--file', fieldsFile])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'delete', 'audit', '--force'])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'duplicate'])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'nope'])).code, 64);
+    assert.equal(seen.filter((x) => x.url.startsWith('/api/kanban/steps')).length, 0);
   });
 });

@@ -42,8 +42,44 @@ const KANBAN_PIPELINE_STEPS_SCHEMA = {
     'After every other step, once each and in this order, the job steps open_pr (role merge, scope job, createdBy pilot), ' +
     'then wait_checks, wait_remote_review, wait_remote_merge (scope job, no role, onFail?: ask|repair on the first two); ' +
     'a pipeline with open_pr lands its job through a pull request; proof [{ id: "approved_by_human" }] on open_pr makes a person approve before anything is pushed. ' +
+    'A part step may name a step template instead of writing its kind, role, contract and proofs: template: "<id>@<version>" or a ' +
+    'template id (its latest version, then pinned; kanban_step_list); it may still set its own instructions, models, role or agent, ' +
+    'and add output fields and proofs. ' +
     'Start from kanban_pipeline_get on a built-in to see a complete example.',
   items: { type: 'object' },
+};
+
+/** The template fields a tool passes through as they were given. */
+const KANBAN_STEP_FIELD_NAMES = [
+  'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'instructions',
+  'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
+];
+
+/** Who may write a step template: a person's right, never a mission's. */
+const KANBAN_STEP_WRITE = 'Needs kanban-pipelines:manage; always refused from inside a mission (an agent never writes a step template).';
+/** The fields of a step template, shared by create and update. */
+const KANBAN_STEP_FIELDS = {
+  icon: { type: 'string', description: 'Icon name shown on the step (lowercase, "-" allowed).' },
+  description: { type: 'string', description: 'What the step is for, in one or two sentences (500 characters at most).' },
+  executor: { type: 'string', enum: ['agent', 'human'], description: 'Who runs a step made from it: an agent, or a person (a person\'s step cannot be used in a pipeline yet).' },
+  kind: { type: 'string', enum: ['code', 'review', 'merge', 'doc'], description: 'What Timon does with an agent\'s step. Required for an agent, absent for a person.' },
+  runner: {
+    type: 'object',
+    description: 'Default runner of an agent\'s step: { role: the project post (code, review, merge, research, doc, chore), agent?: a named agent }. ' +
+      'Absent: the post named after the kind.',
+  },
+  assignee: { type: ['string', 'object'], description: 'Default assignee of a person\'s step: "owner" (the chain root\'s owner, the default) or { user: <account id> }.' },
+  instructions: { type: 'string', description: 'Instructions given to the agent (8000 characters at most).' },
+  backend: { type: 'string', description: 'LLM backend of the step\'s task, used when the agent running it sets none (timon backends).' },
+  model: { type: 'string' },
+  fallbackBackend: { type: 'string', description: 'Backend to fall back on when the primary runs out of quota; "none" forbids the switch.' },
+  fallbackModel: { type: 'string' },
+  output: { type: 'object', description: 'Output contract: { <field>: { type: text|markdown|enum|list|boolean|number|git_sha|url|file_list|link_list, values? (enum), required? } }.' },
+  proof: { type: 'array', items: { type: 'object' }, description: 'Proofs to leave the step, e.g. [{ id: "review_verdict", field: "verdict", equals: "pass" }]; a review needs review_verdict, a merge merged_sha.' },
+  capabilities: {
+    type: 'array', items: { type: 'string', enum: ['none', 'writes_worktree', 'merges_branch', 'opens_pr'] },
+    description: 'What the step does to the chain\'s Git work, read by the pipeline graph rules. Absent: derived from the kind and proofs.',
+  },
 };
 
 export const tools = [
@@ -310,6 +346,78 @@ export const tools = [
       `running on the copy it started with. Built-ins cannot be deleted. ${KANBAN_PIPELINE_WRITE}`,
     inputSchema: { type: 'object', properties: { id: id('Kanban pipeline') }, required: ['id'] },
   },
+  {
+    name: 'kanban_step_list',
+    title: 'List step templates',
+    description: 'Lists the step library: reusable step templates a Kanban pipeline step can name (template: "<id>@<version>"). ' +
+      'The built-ins (code, review, merge, doc) come first, read-only, then the latest version of each template of your account ' +
+      '(CLI `timon task step list`). Needs kanban:read.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'kanban_step_get',
+    title: 'Read a step template',
+    description: 'Reads one step template, its latest version or the one given (CLI `timon task step get`). Needs kanban:read.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: id('Step template'), version: { type: 'integer', minimum: 1, description: 'A version to read instead of the latest.' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'kanban_step_create',
+    title: 'Create a step template',
+    description: 'Creates a step template owned by your account, at version 1 (CLI `timon task step create`). ' +
+      `A refusal names the faulty field. ${KANBAN_STEP_WRITE}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Template id (lowercase letters, digits, "-" or "_"); derived from the name when omitted. Never a built-in id.' },
+        name: { type: 'string', description: 'Name shown to people.' },
+        ...KANBAN_STEP_FIELDS,
+      },
+      required: ['name', 'executor'],
+    },
+  },
+  {
+    name: 'kanban_step_update',
+    title: 'Edit a step template',
+    description: 'Writes a new version of a step template: the fields sent replace the current ones, the others are kept ' +
+      '(CLI `timon task step update`). Pipelines keep the version they name until they are saved with another. ' +
+      `Built-ins are read-only: duplicate one instead. ${KANBAN_STEP_WRITE}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: id('Step template'),
+        name: { type: 'string' },
+        ...KANBAN_STEP_FIELDS,
+        version: { type: 'integer', minimum: 1, description: 'The version your change starts from: a newer stored one is refused instead of overwritten.' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'kanban_step_duplicate',
+    title: 'Duplicate a step template',
+    description: 'Copies a built-in or one of your step templates into a new one owned by your account, at version 1 ' +
+      `(CLI \`timon task step duplicate\`): the way to start from a built-in. ${KANBAN_STEP_WRITE}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: id('Source step template'),
+        new_id: { type: 'string', description: 'Id of the copy; `<id>-copy` (then -2, -3…) when omitted.' },
+        name: { type: 'string', description: 'Name of the copy; "<name> (copy)" when omitted.' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'kanban_step_delete',
+    title: 'Delete a step template',
+    description: 'Deletes every version of one of your step templates (CLI `timon task step delete`). Refused while a pipeline ' +
+      `uses it; a chain already started keeps its own copy. Built-ins cannot be deleted. ${KANBAN_STEP_WRITE}`,
+    inputSchema: { type: 'object', properties: { id: id('Step template') }, required: ['id'] },
+  },
   { name: 'routine_list', title: 'List routines', description: 'Lists the routines: a cron expression that creates a Kanban task on each tick (CLI `timon routine list`).', inputSchema: { type: 'object', properties: {} } },
   {
     name: 'routine_create',
@@ -467,6 +575,34 @@ export const handlers = {
   },
   async kanban_pipeline_delete(args, { call }) {
     await call('DELETE', `/api/kanban/pipelines/${enc(args.id)}`);
+    return { id: args.id, deleted: true };
+  },
+  async kanban_step_list(_args, { call }) {
+    return (await call('GET', '/api/kanban/steps')).templates ?? [];
+  },
+  async kanban_step_get(args, { call }) {
+    const query = args.version !== undefined ? `?version=${enc(args.version)}` : '';
+    return (await call('GET', `/api/kanban/steps/${enc(args.id)}${query}`)).template;
+  },
+  async kanban_step_create(args, { call }) {
+    const body = { name: args.name };
+    if (args.id !== undefined) body.id = args.id;
+    for (const key of KANBAN_STEP_FIELD_NAMES) if (args[key] !== undefined) body[key] = args[key];
+    return (await call('POST', '/api/kanban/steps', body)).template;
+  },
+  async kanban_step_update(args, { call }) {
+    const body = {};
+    for (const key of ['name', ...KANBAN_STEP_FIELD_NAMES, 'version']) if (args[key] !== undefined) body[key] = args[key];
+    return (await call('PATCH', `/api/kanban/steps/${enc(args.id)}`, body)).template;
+  },
+  async kanban_step_duplicate(args, { call }) {
+    const body = {};
+    if (args.new_id !== undefined) body.id = args.new_id;
+    if (args.name !== undefined) body.name = args.name;
+    return (await call('POST', `/api/kanban/steps/${enc(args.id)}/duplicate`, body)).template;
+  },
+  async kanban_step_delete(args, { call }) {
+    await call('DELETE', `/api/kanban/steps/${enc(args.id)}`);
     return { id: args.id, deleted: true };
   },
   async routine_list(_args, { call }) {

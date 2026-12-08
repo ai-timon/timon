@@ -199,7 +199,18 @@ Kanban pipelines (what follows a task on its own: review, merge, doc):
                                                the way to start from a built-in
   timon task pipeline delete <id>              started chains keep running on their copy
 
-  timon backends [--json]                      backends and models actually available
+Kanban step library (reusable steps a pipeline step names: template "<id>@<version>"):
+  timon task step list                         built-ins first (read-only), then your account's
+  timon task step get <id> [--version N]
+  timon task step create --name TEXT [--id ID] [--file PATH]
+                                               template JSON from --file or stdin; needs kanban-pipelines:manage
+  timon task step update <id> [--name TEXT] [--file PATH] [--version N]
+                                               writes a new version; pipelines keep the version they name
+  timon task step duplicate <id> [--id NEW_ID] [--name TEXT]
+                                               the way to start from a built-in
+  timon task step delete <id>                  refused while a pipeline uses it
+
+  timon backends [--json]                     backends and models actually available
 
 Series fallback plan (quota exhausted during a project):
   timon series fallback list [--series ID]     rules in effect (default: THIS mission's series)
@@ -868,6 +879,44 @@ usage: timon task pipeline get <id>
 
 ```text
 usage: timon task pipeline <list|get|create|update|duplicate|delete> …
+```
+
+### timon task step create --name TEXT [--id ID] [--file PATH]  (or pipe the JSON on …
+
+```text
+usage: timon task step create --name TEXT [--id ID] [--file PATH]  (or pipe the JSON on stdin)
+       (the JSON: { "id"?, "name"?, "executor", "kind"?, "runner"?, "instructions"?, "output"?, "proof"?, … })
+```
+
+### timon task step update id [--name TEXT] [--file PATH] [--version N]
+
+```text
+usage: timon task step update <id> [--name TEXT] [--file PATH] [--version N]
+       (--file: the fields to change, as JSON; --version: the version you started from)
+```
+
+### timon task step duplicate id [--id NEW_ID] [--name TEXT]
+
+```text
+usage: timon task step duplicate <id> [--id NEW_ID] [--name TEXT]
+```
+
+### timon task step delete id
+
+```text
+usage: timon task step delete <id>
+```
+
+### timon task step get id [--version N]
+
+```text
+usage: timon task step get <id> [--version N]
+```
+
+### timon task step list|get|create|update|duplicate|delete …
+
+```text
+usage: timon task step <list|get|create|update|duplicate|delete> …
 ```
 
 ### timon task …
