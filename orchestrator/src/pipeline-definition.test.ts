@@ -152,6 +152,21 @@ test('the entry step is a part step, and every part step is reached from it', ()
   assert.match(refusal(orphan), /steps\.1\.id: no transition leads to this step from the entry step/);
 });
 
+test('the entry step is a code step: a doc entry is refused when written, read as written once stored', () => {
+  const docEntry = {
+    id: 'doc-entry', name: 'Doc entry', version: 1, builtin: false,
+    steps: [
+      { id: 'notes', kind: 'doc', role: 'doc', on: { pass: 'code' } },
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+      { id: 'merge', kind: 'merge', role: 'merge', terminal: true },
+    ],
+  };
+  const message = refusal(docEntry);
+  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+  assert.doesNotMatch(message, /doc-entry|notes/, 'the message names the step by its place, never by a value');
+  assert.ok(storedPipelineDefinitionSchema.safeParse(docEntry).success, 'a stored copy keeps reading as written');
+});
+
 test('the terminal step must stay reachable from every step', () => {
   // A refused review sends the work to a polish step that leads nowhere.
   const trapped = userCopy();

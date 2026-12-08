@@ -637,6 +637,12 @@ function entryIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
 function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, number>, ctx: IssueSink): void {
   const entry = steps[0];
   if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') return;
+  // The root task the plan creates is a code task working in its own
+  // worktree: the entry step is a code step. A definition stored before this
+  // rule keeps reading as it was written (no graph rule applies to it).
+  if (entry.kind !== 'code') {
+    ctx.addIssue({ code: 'custom', path: ['steps', 0, 'kind'], message: 'the entry step is the root task the plan creates: it must be a code step' });
+  }
   const part = steps.map((s, i) => ({ s, i })).filter(({ s }) => s.scope === 'part');
   const successors = (i: number): number[] => executableTargets(steps[i]!)
     .map((target) => indexOf.get(target))
