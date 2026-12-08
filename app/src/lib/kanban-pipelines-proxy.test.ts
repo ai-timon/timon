@@ -104,6 +104,73 @@ test('kanban pipelines: a malformed JSON body is refused with 400 and never forw
   assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), {});
 });
 
+/**
+ * The step library proxy: each verb reaches its daemon route, the id is
+ * encoded, only a version number crosses in the query, and only the session
+ * cookie crosses — never a bearer the browser sent; a garbled body never
+ * leaves the app.
+ */
+test('kanban step library: every verb reaches its daemon route with the session cookie only', async (ctx) => {
+  const requestAsyncStorage = await loadRequestScope();
+  const list = await import('../app/api/ui/kanban/steps/route');
+  const one = await import('../app/api/ui/kanban/steps/[id]/route');
+  const duplicate = await import('../app/api/ui/kanban/steps/[id]/duplicate/route');
+  const calls: Call[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: unknown, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ ok: true });
+  });
+  const store = {
+    headers: new Headers({ authorization: 'Bearer untrusted' }),
+    cookies: { get: (name: string) => (name === 'timon_session' ? { value: 'session' } : undefined) },
+  } as never;
+  await requestAsyncStorage.run(store, async () => {
+    await list.GET();
+    await list.POST(new Request('http://localhost/', { method: 'POST', body: JSON.stringify({ name: 'Audit', executor: 'agent', kind: 'review' }) }));
+    await one.GET(new Request('http://localhost/api/ui/kanban/steps/review'), params('review'));
+    await one.GET(new Request('http://localhost/api/ui/kanban/steps/audit?version=2&token=secret'), params('audit'));
+    await one.GET(new Request('http://localhost/api/ui/kanban/steps/audit?version=two'), params('audit'));
+    await one.PATCH(new Request('http://localhost/', { method: 'PATCH', body: JSON.stringify({ instructions: 'x', version: 2 }) }), params('audit'));
+    await one.DELETE(new Request('http://localhost/'), params('../x'));
+    await duplicate.POST(new Request('http://localhost/', { method: 'POST', body: JSON.stringify({ name: 'Copy' }) }), params('review'));
+    const garbled = await list.POST(new Request('http://localhost/', { method: 'POST', body: '{"name": "sk_sentinel' }));
+    assert.equal(garbled.status, 400);
+    assert.ok(!(await garbled.text()).includes('sk_sentinel'));
+  });
+  assert.deepEqual(calls.map((c) => { const url = new URL(c.url); return [c.init.method, url.pathname + url.search]; }), [
+    ['GET', '/api/kanban/steps'],
+    ['POST', '/api/kanban/steps'],
+    ['GET', '/api/kanban/steps/review'],
+    ['GET', '/api/kanban/steps/audit?version=2'],
+    ['GET', '/api/kanban/steps/audit'],
+    ['PATCH', '/api/kanban/steps/audit'],
+    ['DELETE', '/api/kanban/steps/..%2Fx'],
+    ['POST', '/api/kanban/steps/review/duplicate'],
+  ]);
+  assert.deepEqual(JSON.parse(String(calls[5]!.init.body)), { instructions: 'x', version: 2 });
+  for (const call of calls) {
+    const headers = call.init.headers as Record<string, string>;
+    assert.equal(headers.cookie, 'timon_session=session');
+    assert.equal(headers.authorization, undefined, 'no bearer crosses the proxy');
+  }
+});
+
+test('kanban step library: an anonymous request carries no identity, so the daemon refuses it', async (ctx) => {
+  const requestAsyncStorage = await loadRequestScope();
+  const list = await import('../app/api/ui/kanban/steps/route');
+  const calls: Call[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: unknown, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
+  });
+  const store = { headers: new Headers(), cookies: { get: () => undefined } } as never;
+  const res = await requestAsyncStorage.run(store, () => list.GET());
+  assert.equal(res.status, 401);
+  const headers = calls[0]!.init.headers as Record<string, string>;
+  assert.equal(headers.cookie, undefined);
+  assert.equal(headers.authorization, undefined);
+});
+
 test('pipeline extensions: the proxy reaches the daemon route with the session cookie only', async (ctx) => {
   const requestAsyncStorage = await loadRequestScope();
   const extensions = await import('../app/api/ui/kanban/pipeline-extensions/route');
