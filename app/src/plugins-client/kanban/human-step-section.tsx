@@ -43,8 +43,12 @@ export function HumanStepSection({ awaiting, onClosed }: { awaiting: AwaitingPer
     return () => { live = false; };
   }, [awaiting.id, awaiting.can_answer]);
 
-  const deadline = awaiting.deadline_at !== null
-    ? <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.humanForm.deadline', { date: formatDateTime(awaiting.deadline_at, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>
+  // What the step itself says once read: a dialog opened from a link knows
+  // only its id before that.
+  const stepName = step?.step_id ?? awaiting.step_id;
+  const deadlineAt = step ? step.deadline_at : awaiting.deadline_at;
+  const deadline = deadlineAt !== null
+    ? <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.humanForm.deadline', { date: formatDateTime(deadlineAt, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>
     : null;
 
   if (!awaiting.can_answer) {
@@ -99,7 +103,7 @@ export function HumanStepSection({ awaiting, onClosed }: { awaiting: AwaitingPer
       <div className="space-y-1">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <UserRound className="size-3.5" aria-hidden />
-          {t('kanbanPipelines.humanForm.title', { step: awaiting.step_id })}
+          {stepName ? t('kanbanPipelines.humanForm.title', { step: stepName }) : t('kanbanPipelines.humanInbox.dialogTitle')}
         </div>
         <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.humanForm.hint')}</p>
         {deadline}

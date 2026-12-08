@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Select,
   SelectContent,
@@ -41,6 +41,7 @@ import {
 } from '@/lib/kanban-filters';
 import { KanbanFiltersContext } from '@/lib/kanban-filters-context';
 import { MarkMergedDialog } from './mark-merged-dialog';
+import { HumanStepInboxHost } from './human-step-inbox-host';
 import { machineLocalStorage } from '@/lib/machines/machine-storage';
 import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header';
 import { KanbanCardHost } from './kanban-card-slot';
@@ -417,6 +418,12 @@ export function KanbanClient({ defaultAgent }: { defaultAgent?: string }) {
           </Button>
         </div>
       </header>
+
+      {/* The person's steps waiting for the viewer: a named assignee may not
+          read the chain's tasks, so no card below shows them their step. */}
+      <Suspense fallback={null}>
+        <HumanStepInboxHost onAnswered={() => { void fetchData(); }} />
+      </Suspense>
 
       {/* Columns are islands on the chrome fill: the gutter between them is
           the only line, no border draws it. */}

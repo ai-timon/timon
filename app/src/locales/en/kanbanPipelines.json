@@ -456,6 +456,11 @@
       "deadlineHours": "{hours, plural, one {# hour, then its timeout} other {# hours, then its timeout}}",
       "formPreview": "The form the person fills in"
     },
+    "humanInbox": {
+      "title": "{count, plural, one {A step waits for your answer} other {# steps wait for your answer}}",
+      "item": "{title} · {step}",
+      "dialogTitle": "A step waits for your answer"
+    },
     "boardCard": {
       "personYours": "Waiting for your answer",
       "personOther": "Waiting for a person",
@@ -465,7 +470,7 @@
       "title": "Your answer to the step {step}",
       "hint": "No agent runs this step: your answer decides where the chain goes. What you write is handed to the next step as data.",
       "waitingForSomeone": "The step {step} waits for a person",
-      "notYours": "Its assignee answers it from this task. You can follow it here.",
+      "notYours": "Its assignee answers it from their notification or the top of their board. You can follow it here.",
       "deadline": "Without an answer by {date}, the chain takes the step's timeout.",
       "loading": "Loading the form…",
       "instructions": "Instructions",

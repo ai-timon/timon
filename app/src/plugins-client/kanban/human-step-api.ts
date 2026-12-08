@@ -37,6 +37,22 @@ export type HumanFormIssue = { path: (string | number)[]; message: string };
 
 const BASE = '/api/ui/kanban/human-steps';
 
+/**
+ * The steps waiting for the signed-in person (every waiting one for a
+ * superadmin). The assignee's own way in: a named assignee may not read the
+ * chain's tasks, so the board's cards never show them their step.
+ */
+export async function listHumanSteps(): Promise<HumanStepView[] | null> {
+  try {
+    const res = await fetch(BASE, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const steps = ((await res.json().catch(() => null)) as { steps?: unknown } | null)?.steps;
+    return Array.isArray(steps) ? steps as HumanStepView[] : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function readHumanStep(id: string): Promise<{ ok: true; step: HumanStepView } | { ok: false; error: string; status: number }> {
   try {
     const res = await fetch(`${BASE}/${encodeURIComponent(id)}`, { cache: 'no-store' });

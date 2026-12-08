@@ -131,6 +131,11 @@
       "deadlineHours": "{hours, plural, one {# heure, puis son expiration} other {# heures, puis son expiration}}",
       "formPreview": "Le formulaire que remplit la personne"
     },
+    "humanInbox": {
+      "title": "{count, plural, one {Une étape attend votre réponse} other {# étapes attendent votre réponse}}",
+      "item": "{title} · {step}",
+      "dialogTitle": "Une étape attend votre réponse"
+    },
     "boardCard": {
       "personYours": "Attend votre réponse",
       "personOther": "Attend une personne",
@@ -140,7 +145,7 @@
       "title": "Votre réponse à l'étape {step}",
       "hint": "Aucun agent ne mène cette étape : votre réponse décide de la suite de la chaîne. Ce que vous écrivez est transmis à l'étape suivante comme données.",
       "waitingForSomeone": "L'étape {step} attend une personne",
-      "notYours": "La personne désignée y répond depuis cette tâche. Vous pouvez la suivre ici.",
+      "notYours": "La personne désignée y répond depuis sa notification ou le haut de son tableau. Vous pouvez la suivre ici.",
       "deadline": "Sans réponse avant le {date}, la chaîne suit la transition d'expiration de l'étape.",
       "loading": "Chargement du formulaire…",
       "instructions": "Consignes",
