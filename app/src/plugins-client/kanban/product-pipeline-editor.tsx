@@ -173,7 +173,7 @@ function PipelineList({ editor }: { editor: PipelineEditorValue }): ReactElement
 
 function StepCard({ step, editor, pipeline, looped = false }: {
   step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView;
-  /** On a loop: the card says how many times a chain may run it. */
+  /** On a loop: the visit budget the card shows is what stops it, and stands out. */
   looped?: boolean;
 }): ReactElement {
   const selected = editor.selectedStepId === step.id;
@@ -218,8 +218,10 @@ function StepCard({ step, editor, pipeline, looped = false }: {
           {t(`kanbanPipelines.behaviour.${behaviour}`)}
         </span>
       )}
-      {looped && (
-        <span data-visit-budget={visitBudget(step)} className="px-3 pb-2 text-[11px] font-medium text-muted-foreground">
+      {/* Every part step has a visit budget; on a loop it is what stops it, so it stands out. */}
+      {step.scope === 'part' && (
+        <span data-visit-budget={visitBudget(step)} data-visit-looped={looped || undefined}
+          className={cn('px-3 pb-2 text-[11px]', looped ? 'font-medium text-foreground' : 'text-muted-foreground')}>
           {t('kanbanPipelines.badge.visits', { max: visitBudget(step) })}
         </span>
       )}

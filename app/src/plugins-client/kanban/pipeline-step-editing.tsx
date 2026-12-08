@@ -26,7 +26,7 @@ import {
   insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
   failTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
-  rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, stepIssues, uniqueFieldName, updateStep,
+  rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, issueField, stepIssues, uniqueFieldName, updateStep,
   detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
   resetStepModel, setStepNeverSwitch,
   type InheritedContract, type PipelineIssue, type ProofId,
@@ -897,6 +897,9 @@ export function TransitionFields({
         : t(forward, { step: stepName(target) })}
     </option>
   );
+  // About the step's ways out as a whole (no terminal step reachable from
+  // it): no single picker owns it, so it heads the section.
+  const onIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on']).filter((i) => issueField(i) === 'on');
   const passIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.pass', 'terminal']);
   const failIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.fail']);
   const timeoutIssues = stepIssues(editor.issues, pipeline.steps, step.id, ['on.timeout']);
@@ -915,6 +918,7 @@ export function TransitionFields({
   const visits = visitBudget(step);
   return (
     <div data-edit-transitions className="flex flex-col gap-2">
+      <IssueLines issues={onIssues} />
       {targets.length > 0 && (
         <Labelled label={t('kanbanPipelines.edit.passTo')}>
           {/* What the step stores, as it is: no pass ends the chain there. */}

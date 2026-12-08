@@ -740,6 +740,7 @@ test('a refused save puts each API issue on its step and field', async () => {
         error: 'invalid pipeline', code: 'kanban_pipeline_invalid', params: { detail: 'x' },
         issues: [
           { path: ['steps', 1, 'model'], message: 'model not served by this backend (see timon backends)', step: 'review' },
+          { path: ['steps', 1, 'on'], message: 'the terminal step cannot be reached from this step', step: 'review' },
           { path: ['steps'], message: 'exactly one part step must be terminal' },
         ],
       })
@@ -750,7 +751,7 @@ test('a refused save puts each API issue on its step and field', async () => {
     await type(m, document.querySelector('[data-edit-instructions]'), 'Changed.');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => !!document.querySelector('[data-pipeline-refused]'), 'the refusal');
-    assert.equal(card('review')!.getAttribute('data-step-issues'), '1', 'on the faulty step');
+    assert.equal(card('review')!.getAttribute('data-step-issues'), '2', 'on the faulty step');
     assert.equal(card('code')!.hasAttribute('data-step-issues'), false);
     assert.ok(document.querySelector('[data-pipeline-canvas]')!.parentElement!.textContent!.includes('exactly one part step must be terminal'),
       'the pipeline-wide issue under the header');
@@ -758,6 +759,9 @@ test('a refused save puts each API issue on its step and field', async () => {
     const inspector = document.querySelector('[data-pipeline-inspector="review"]')!;
     const agent = inspector.querySelector('[data-edit-agent]')!;
     assert.ok(agent.querySelector('[data-step-issues]')?.textContent?.includes('model not served by this backend'), 'beside the model');
+    // An issue about the step's ways out as a whole heads its transitions.
+    const transitions = inspector.querySelector('[data-edit-transitions]')!;
+    assert.ok(transitions.querySelector('[data-step-issues]')?.textContent?.includes('the terminal step cannot be reached'), 'beside the transitions');
   } finally {
     await m.unmount();
   }
@@ -1896,6 +1900,9 @@ test('a pass may lead back to an earlier step, and the arrow is saved', async ()
     assert.deepEqual(Array.from(document.querySelector<HTMLSelectElement>('[data-pipeline-inspector="code"] [data-edit-pass]')!.options)
       .map((o) => o.textContent), ['End the chain here', 'Go on to Review', 'Go on to Merge']);
     assert.equal(document.querySelector<HTMLSelectElement>('[data-pipeline-inspector="code"] [data-edit-pass]')!.value, 'review');
+    // Every part step shows its visit budget, on a loop or not.
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.textContent, 'runs 3 times at most per chain');
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.hasAttribute('data-visit-looped'), false);
     await m.click(card('merge'));
     const inspector = () => document.querySelector('[data-pipeline-inspector="merge"]')!;
     const pass = () => inspector().querySelector<HTMLSelectElement>('[data-edit-pass]')!;
@@ -1908,7 +1915,7 @@ test('a pass may lead back to an earlier step, and the arrow is saved', async ()
     const arrow = document.querySelector('g[data-arrow="pass"][data-arrow-from="merge"][data-arrow-to="review"]');
     assert.equal(arrow?.getAttribute('data-arrow-back'), 'true');
     assert.equal(arrow?.textContent, 'max 3');
-    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.textContent, 'runs 3 times at most per chain');
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.getAttribute('data-visit-looped'), 'true');
     assert.equal(inspector().querySelector('[data-then="pass"]')?.textContent, 'pass, back');
     // The visit budget is the step's own once set.
     await type(m, inspector().querySelector('[data-edit-max-visits]'), '2');
