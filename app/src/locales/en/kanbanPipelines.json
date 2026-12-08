@@ -22,6 +22,7 @@
       "wait_checks": "Wait for checks",
       "wait_remote_review": "Wait for review",
       "wait_remote_merge": "Wait for merge",
+      "human": "Person's step",
       "plugin": "Plugin step"
     },
     "badge": {
@@ -85,6 +86,8 @@
       "daemon_pushes": "The daemon pushes and opens it, never an agent",
       "github_only": "GitHub only for now",
       "run_by_daemon": "Run by the daemon: no agent, no model, no instructions",
+      "run_by_person": "Run by a person: its assignee fills in a form made from its output",
+      "never_dispatched": "No agent ever picks it up; past its deadline it takes its timeout transition",
       "leaves_on_remote_approval": "Leaves when a reviewer approves on GitHub",
       "holds_dependents_until_merged": "The job’s dependents wait for the merge",
       "plugin_runs_once_parts_complete": "Runs once, when every part of the job is complete",

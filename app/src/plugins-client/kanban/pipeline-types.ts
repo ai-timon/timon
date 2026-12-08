@@ -20,7 +20,10 @@ export type GithubStepKind = (typeof GITHUB_STEP_KINDS)[number];
 export type PluginStepKind = `${string}:${string}`;
 
 export type BuiltinStepKind = ChainStepKind | GithubStepKind;
-export type PipelineStepKind = BuiltinStepKind | PluginStepKind;
+/** A part step a person runs: no agent, an assignee, a form made from its
+ *  output contract (`HUMAN_STEP_KIND` of the daemon). */
+export type HumanStepKind = 'human';
+export type PipelineStepKind = BuiltinStepKind | HumanStepKind | PluginStepKind;
 
 export function isGithubStepKind(kind: string): kind is GithubStepKind {
   return (GITHUB_STEP_KINDS as readonly string[]).includes(kind);
@@ -147,7 +150,7 @@ export type PipelineUnavailable =
  * which `pipeline-editor-model.test.ts` reads back so the two cannot drift.
  * The editor shows them as read-only lines.
  */
-export const STEP_KIND_BEHAVIOURS: Readonly<Record<BuiltinStepKind, readonly string[]>> = {
+export const STEP_KIND_BEHAVIOURS: Readonly<Record<BuiltinStepKind | HumanStepKind, readonly string[]>> = {
   code: ['ends_chain_without_changes'],
   review: ['only_with_changes', 'git_only', 'unreadable_verdict_blocks'],
   merge: ['git_only'],
@@ -156,6 +159,7 @@ export const STEP_KIND_BEHAVIOURS: Readonly<Record<BuiltinStepKind, readonly str
   wait_checks: ['run_by_daemon'],
   wait_remote_review: ['run_by_daemon', 'leaves_on_remote_approval'],
   wait_remote_merge: ['run_by_daemon', 'holds_dependents_until_merged'],
+  human: ['run_by_person', 'never_dispatched'],
 };
 
 /** The order of the built-ins in the list, as the daemon answers them. */

@@ -171,6 +171,53 @@ test('kanban step library: an anonymous request carries no identity, so the daem
   assert.equal(headers.authorization, undefined);
 });
 
+/**
+ * A person's step: the list, the form and the closing reach their daemon
+ * routes with the session cookie only, the id encoded; a garbled body never
+ * leaves the app, and an anonymous request carries no identity.
+ */
+test('person\'s steps: every verb reaches its daemon route with the session cookie only', async (ctx) => {
+  const requestAsyncStorage = await loadRequestScope();
+  const list = await import('../app/api/ui/kanban/human-steps/route');
+  const one = await import('../app/api/ui/kanban/human-steps/[id]/route');
+  const close = await import('../app/api/ui/kanban/human-steps/[id]/close/route');
+  const calls: Call[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: unknown, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ ok: true });
+  });
+  const store = {
+    headers: new Headers({ authorization: 'Bearer untrusted' }),
+    cookies: { get: (name: string) => (name === 'timon_session' ? { value: 'session' } : undefined) },
+  } as never;
+  await requestAsyncStorage.run(store, async () => {
+    await list.GET();
+    await one.GET(new Request('http://localhost/'), params('../x'));
+    await close.POST(new Request('http://localhost/', { method: 'POST', body: JSON.stringify({ output: { decision: 'ok' } }) }), params('s-1'));
+    const garbled = await close.POST(new Request('http://localhost/', { method: 'POST', body: '{"output": "sk_sentinel' }), params('s-1'));
+    assert.equal(garbled.status, 400);
+    assert.ok(!(await garbled.text()).includes('sk_sentinel'));
+  });
+  assert.deepEqual(calls.map((c) => [c.init.method, new URL(c.url).pathname]), [
+    ['GET', '/api/kanban/human-steps'],
+    ['GET', '/api/kanban/human-steps/..%2Fx'],
+    ['POST', '/api/kanban/human-steps/s-1/close'],
+  ]);
+  assert.deepEqual(JSON.parse(String(calls[2]!.init.body)), { output: { decision: 'ok' } });
+  for (const call of calls) {
+    const headers = call.init.headers as Record<string, string>;
+    assert.equal(headers.cookie, 'timon_session=session');
+    assert.equal(headers.authorization, undefined, 'no bearer crosses the proxy');
+  }
+
+  calls.length = 0;
+  const anonymous = { headers: new Headers(), cookies: { get: () => undefined } } as never;
+  await requestAsyncStorage.run(anonymous, () => list.GET());
+  const headers = calls[0]!.init.headers as Record<string, string>;
+  assert.equal(headers.cookie, undefined);
+  assert.equal(headers.authorization, undefined);
+});
+
 test('pipeline extensions: the proxy reaches the daemon route with the session cookie only', async (ctx) => {
   const requestAsyncStorage = await loadRequestScope();
   const extensions = await import('../app/api/ui/kanban/pipeline-extensions/route');

@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
-  BookOpen, Code2, Copy, GitMerge, GitPullRequest, ListChecks, Lock, Plus, Puzzle, SearchCheck, Trash2, UserCheck, type LucideIcon,
+  BookOpen, Code2, Copy, GitMerge, GitPullRequest, ListChecks, Lock, Plus, Puzzle, SearchCheck, Trash2, User, UserCheck, type LucideIcon,
 } from 'lucide-react';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { Button } from '@/components/ui/button';
@@ -23,12 +23,13 @@ import {
   proofText, stepBehaviours, transitionRuns, type CanvasArrow, type CanvasArrowKind,
 } from './pipeline-editor-model';
 import {
-  isDaemonRunKind, isGithubStepKind, isPluginProofId, isPluginStepKind, type BuiltinStepKind, type ChainStepKind, type KanbanPipelineView,
+  isDaemonRunKind, isGithubStepKind, isPluginProofId, isPluginStepKind, type BuiltinStepKind, type ChainStepKind, type HumanStepKind, type KanbanPipelineView,
   type PipelineOutputField, type PipelineStepKind, type PipelineStepView, type PluginFieldView,
 } from './pipeline-types';
 
 /** Each kind's picture and colour (theme tokens: the same in light and dark). */
-const KIND_LOOK: Record<BuiltinStepKind, { icon: LucideIcon; tint: string }> = {
+const KIND_LOOK: Record<BuiltinStepKind | HumanStepKind, { icon: LucideIcon; tint: string }> = {
+  human: { icon: User, tint: '--warning' },
   code: { icon: Code2, tint: '--primary' },
   review: { icon: SearchCheck, tint: '--primary' },
   merge: { icon: GitMerge, tint: '--success' },
