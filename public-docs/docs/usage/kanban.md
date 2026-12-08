@@ -552,9 +552,10 @@ The card shows what you would get:
 
 - for a pipeline, its steps on a read-only canvas, with their arrows (backward
   ones included) and visit budgets, then each step's runner or the person it
-  waits for, its models, and the steps that write on GitHub or another remote;
-- for a step template, who runs it, its models, instructions, contract and
-  proofs;
+  waits for, its models (and its fallback models, when it picks them or turns
+  them off), and the steps that write on GitHub or another remote;
+- for a step template, who runs it, its models and fallback models,
+  instructions, contract and proofs;
 - for a change of one of yours, what differs from its current version;
 - the agent's reason, in a sentence or two.
 
@@ -568,12 +569,15 @@ Then:
   template), filled in and not saved: change what you want, then save it
   yourself. If you already have unsaved changes there, you are asked before
   they are replaced. A change is saved from the version the agent proposed it
-  against, so one saved over meanwhile is refused rather than overwritten.
+  against, so one saved over meanwhile is refused rather than overwritten. A
+  change of a pipeline or template deleted and created again since under the
+  same id is not opened: it was made for the one that is gone.
 - **Dismiss** closes the card.
 
 The agent hears your decision as a message. A change proposed from a version
-that someone saved over meanwhile is refused when you click: ask the agent to
-propose it again from the current version. A new pipeline or template is
+that someone saved over meanwhile is refused when you click, and so is a
+change of a pipeline or template deleted and created again since: ask the
+agent to propose it again from the current one. A new pipeline or template is
 stored under the id its card shows; if that id was taken meanwhile, the click
 is refused the same way. A proposal you leave alone expires after 7 days.
 
@@ -581,8 +585,9 @@ Agents propose with `kanban_pipeline_propose` and `kanban_step_propose`, and
 read the outcome (pending, accepted, dismissed or expired) with
 `kanban_proposal_get`; the CLI equivalents, inside a mission, are
 `timon task pipeline propose`, `timon task step propose` and
-`timon task proposal get`. A proposal is checked as a save would be: a refused
-one names the faulty step and field, and no card appears.
+`timon task proposal get`. A proposal is checked as a save would be, an id
+already taken included: a refused one names the faulty step and field by their
+position, repeats none of the values the agent sent, and no card appears.
 
 ### The step library
 
