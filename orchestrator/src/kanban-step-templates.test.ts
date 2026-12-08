@@ -120,12 +120,60 @@ test('the built-ins are frozen and still parse as they are', () => {
   for (const def of BUILTIN_PIPELINES) assert.equal(pipelineDefinitionSchema.safeParse(structuredClone(def)).success, true, def.id);
 });
 
-test('capabilities follow the kind and the proofs', () => {
+test('capabilities follow the kind and the proofs, unless the step carries its template\'s', () => {
   assert.deepEqual(capabilitiesOf({ kind: 'code', proof: [] }), ['writes_worktree']);
   assert.deepEqual(capabilitiesOf({ kind: 'code', proof: [{ id: 'merged_sha' }] }), ['writes_worktree', 'merges_branch']);
   assert.deepEqual(capabilitiesOf({ kind: 'merge', proof: [{ id: 'merged_sha' }] }), ['merges_branch']);
   assert.deepEqual(capabilitiesOf({ kind: 'open_pr', proof: [] }), ['opens_pr']);
   assert.deepEqual(capabilitiesOf({ kind: 'review', proof: [] }), ['none']);
+  assert.deepEqual(capabilitiesOf({ kind: 'review', proof: [], capabilities: ['merges_branch'] }), ['merges_branch']);
+});
+
+/** A stored code → review definition whose entry step is `entry`. */
+function storedWithEntry(entry: Record<string, unknown>): unknown {
+  return {
+    id: 'probe', name: 'Probe', version: 1, builtin: false, steps: [
+      { id: 'code', kind: 'code', role: 'code', on: { pass: 'audit' }, ...entry },
+      {
+        id: 'audit', kind: 'review', role: 'review', terminal: true, on: { fail: 'code' },
+        output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } },
+        proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+      },
+    ],
+  };
+}
+
+function messagesOf(result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }): string[] {
+  return result.success ? [] : result.error!.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
+}
+
+test('graph: the rules read the capabilities a step carries from its template', () => {
+  // Carried and right: accepted.
+  assert.deepEqual(messagesOf(pipelineDefinitionSchema.safeParse(storedWithEntry({ template: 'my-code@1', capabilities: ['writes_worktree'] }))), []);
+  // Carried and wrong: refused, and the graph judged the entry on what it
+  // carries (`none`), not on its kind's name.
+  const wrong = messagesOf(pipelineDefinitionSchema.safeParse(storedWithEntry({ template: 'my-code@1', capabilities: ['none'] })));
+  assert.ok(wrong.some((m) => /^steps\.0\.capabilities: a code step with these proofs has the capabilities writes_worktree$/.test(m)), wrong.join('\n'));
+  assert.ok(wrong.some((m) => /^steps\.0\.kind: the entry step .* the step that writes the worktree$/.test(m)), wrong.join('\n'));
+  // An inline step's follow from its kind: it carries none.
+  const inline = messagesOf(pipelineDefinitionSchema.safeParse(storedWithEntry({ capabilities: ['writes_worktree'] })));
+  assert.ok(inline.some((m) => /^steps\.0\.capabilities: only a step made from a step template carries capabilities/.test(m)), inline.join('\n'));
+});
+
+test('graph: a job step that opens a pull request needs a part step that writes the worktree', () => {
+  const review = {
+    id: 'audit', kind: 'review', role: 'review', terminal: true,
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  };
+  const pr = { id: 'pr', kind: 'open_pr', role: 'merge', scope: 'job', createdBy: 'pilot' };
+  const none = messagesOf(pipelineDefinitionSchema.safeParse({ id: 'p', name: 'P', version: 1, builtin: false, steps: [review, pr] }));
+  assert.ok(none.some((m) => /^steps\.1\.kind: a step that opens a pull request needs the branch a code step produces/.test(m)), none.join('\n'));
+  const withCode = messagesOf(pipelineDefinitionSchema.safeParse({
+    id: 'p', name: 'P', version: 1, builtin: false,
+    steps: [{ id: 'code', kind: 'code', role: 'code', on: { pass: 'audit' } }, { ...review, on: { fail: 'code' } }, pr],
+  }));
+  assert.equal(withCode.filter((m) => /opens a pull request/.test(m)).length, 0, withCode.join('\n'));
 });
 
 test('schema: an agent template names its kind and gets its default runner and capabilities', () => {
@@ -272,6 +320,51 @@ test('a step overrides its template\'s instructions, models and runner, and adds
   assert.equal(changed.issues[0]!.path.join('.'), 'steps.1.output');
   refused(() => createKanbanPipeline({ name: 'Bad', steps: stepsWith({ template: 'security-review@1', kind: 'code' }) }, A(), opts),
     'invalid', /steps\.1\.kind: the step template fixes the kind of the step: review/);
+});
+
+test('a resolved step carries its user template\'s capabilities, and a built-in template\'s step stays as the built-ins write it', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  duplicateStepTemplate('code', { id: 'my-code' }, A(), opts);
+  const flow = createKanbanPipeline({
+    id: 'secure', name: 'Secure',
+    steps: [{ id: 'code', template: 'my-code@1', on: { pass: 'audit' } }, ...stepsWith({ template: 'security-review@1' }).slice(1)],
+  }, A(), opts);
+  assert.deepEqual(flow.definition.steps.map((s) => s.capabilities), [['writes_worktree'], ['none'], undefined]);
+  // A proof the step adds gives its kind what it gives: a coder that merges its own branch.
+  const self = createKanbanPipeline({
+    id: 'self', name: 'Self', steps: [{
+      id: 'code', template: 'my-code@1', terminal: true,
+      output: { merged_sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'merged_sha' }],
+    }],
+  }, A(), opts);
+  assert.deepEqual(self.definition.steps[0]!.capabilities, ['writes_worktree', 'merges_branch']);
+  // Sent back as read, they are the same; other ones are not the caller's to set.
+  assert.deepEqual(updateKanbanPipeline('self', { steps: structuredClone(self.definition.steps) }, A(), opts).definition.steps, self.definition.steps);
+  refused(() => createKanbanPipeline({ name: 'Claims', steps: stepsWith({ template: 'security-review@1', capabilities: ['merges_branch'] }) }, A(), opts),
+    'invalid', /steps\.1\.capabilities: the step template and the step's proofs give its capabilities: none/);
+  refused(() => createKanbanPipeline({ name: 'Claims', steps: stepsWith({ template: 'security-review@1', capabilities: 'none' }) }, A(), opts),
+    'invalid', /steps\.1\.capabilities/);
+});
+
+test('a malformed override is refused with a template as it is without one', () => {
+  reset();
+  createStepTemplate(securityReview(), A(), opts);
+  const inline = securityReview();
+  delete inline.name; delete inline.icon; delete inline.description; delete inline.executor;
+  for (const [field, value] of [
+    ['instructions', 42], ['instructions', null], ['instructions', { text: 'x' }], ['instructions', ['x']],
+    ['output', 'verdict'], ['proof', { id: 'review_verdict' }], ['role', 7], ['backend', 3],
+  ] as const) {
+    const withTemplate = refused(() => createKanbanPipeline({ name: 'Bad', steps: stepsWith({ template: 'security-review@1', [field]: value }) }, A(), opts), 'invalid');
+    const withoutTemplate = refused(() => createKanbanPipeline({ name: 'Bad', steps: stepsWith({ ...inline, [field]: value }) }, A(), opts), 'invalid');
+    const paths = (e: InstanceType<typeof KanbanPipelineError>) => e.issues.map((i) => i.path.join('.'));
+    assert.ok(paths(withTemplate).includes(`steps.1.${field}`), `${field}=${JSON.stringify(value)}: ${withTemplate.message}`);
+    assert.ok(paths(withoutTemplate).includes(`steps.1.${field}`), `${field}=${JSON.stringify(value)} inline: ${withoutTemplate.message}`);
+  }
+  // An empty text is the one value that still inherits.
+  const empty = createKanbanPipeline({ name: 'Empty', steps: stepsWith({ template: 'security-review@1', instructions: '' }) }, A(), opts);
+  assert.equal(empty.definition.steps[1]!.instructions, 'Check for injection, secrets in logs, missing auth.');
 });
 
 test('a template the owner cannot use is refused at save, and a person\'s template cannot be used in a pipeline yet', () => {

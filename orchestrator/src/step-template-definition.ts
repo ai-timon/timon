@@ -21,7 +21,7 @@
 import { z } from 'zod';
 import { isValidAgentName } from './agent-name.js';
 import {
-  capabilitiesOf, CHAIN_STEP_KINDS, pipelineStepSchema, STEP_CAPABILITIES, storedPipelineDefinitionSchema, TEMPLATE_REF_RE,
+  CHAIN_STEP_KINDS, kindCapabilities, pipelineStepSchema, sameCapabilities, stepCapabilitiesSchema, storedPipelineDefinitionSchema, TEMPLATE_REF_RE,
   type ChainStepKind, type OutputField, type PipelineStep, type StepCapability, type StepProof,
 } from './pipeline-definition.js';
 import { BUILTIN_PIPELINES } from './pipeline-modes.js';
@@ -50,10 +50,6 @@ const assigneeSchema = z.union([
   z.strictObject({ user: z.string().min(1).max(200) }),
 ]);
 
-const capabilitiesSchema = z.array(z.enum(STEP_CAPABILITIES)).min(1).max(STEP_CAPABILITIES.length)
-  .refine((caps) => new Set(caps).size === caps.length, 'each capability once')
-  .refine((caps) => !caps.includes('none') || caps.length === 1, '"none" stands alone');
-
 const templateShape = z.strictObject({
   id: slug,
   name: z.string().trim().min(1).max(120),
@@ -75,8 +71,8 @@ const templateShape = z.strictObject({
   fallbackModel: stepShape.fallbackModel,
   output: stepShape.output,
   proof: stepShape.proof,
-  /** Absent: the capabilities the kind and proofs give (`capabilitiesOf`). */
-  capabilities: capabilitiesSchema.optional(),
+  /** Absent: the capabilities the kind and proofs give (`kindCapabilities`). */
+  capabilities: stepCapabilitiesSchema.optional(),
 });
 
 type TemplateShape = z.output<typeof templateShape>;
@@ -97,11 +93,7 @@ export const stepTemplateSchema = templateShape.superRefine(templateIssues).tran
 export type StepTemplate = Omit<TemplateShape, 'capabilities'> & { capabilities: StepCapability[] };
 
 function defaultCapabilities(t: Pick<TemplateShape, 'kind' | 'proof'>): StepCapability[] {
-  return t.kind ? capabilitiesOf({ kind: t.kind, proof: t.proof }) : ['none'];
-}
-
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((x) => b.includes(x));
+  return t.kind ? kindCapabilities({ kind: t.kind, proof: t.proof }) : ['none'];
 }
 
 /**
@@ -156,8 +148,8 @@ function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
   // An agent's step does what its kind does: its capabilities are the ones
   // the engine gives that kind, declared or not, so the graph rules never
   // read a capability the step does not have.
-  if (t.kind && t.capabilities && !sameSet(t.capabilities, capabilitiesOf({ kind: t.kind, proof: t.proof }))) {
-    add(['capabilities'], `a ${t.kind} step with these proofs has the capabilities ${capabilitiesOf({ kind: t.kind, proof: t.proof }).join(', ')}`);
+  if (t.kind && t.capabilities && !sameCapabilities(t.capabilities, kindCapabilities({ kind: t.kind, proof: t.proof }))) {
+    add(['capabilities'], `a ${t.kind} step with these proofs has the capabilities ${kindCapabilities({ kind: t.kind, proof: t.proof }).join(', ')}`);
   }
   const probe = storedPipelineDefinitionSchema.safeParse({ id: 'probe', name: 'probe', version: 1, builtin: false, steps: [probeStep(t)] });
   if (probe.success) return;
@@ -197,7 +189,7 @@ function builtinTemplate(kind: ChainStepKind): StepTemplate {
     instructions: step.instructions,
     output: structuredClone(step.output),
     proof: structuredClone(step.proof),
-    capabilities: capabilitiesOf(step),
+    capabilities: kindCapabilities(step),
   };
 }
 
@@ -255,14 +247,23 @@ function sameField(a: unknown, b: OutputField): boolean {
   return parsed.success && sameJson(parsed.data.f, b);
 }
 
+/** A template's capabilities with those its kind gains from the step's
+ *  proofs (still raw: one that is not a proof gives nothing), `none` dropped
+ *  once another is there. */
+function effectiveCapabilities(own: readonly StepCapability[], proof: readonly unknown[], kind: ChainStepKind): StepCapability[] {
+  const ids = proof.flatMap((p) => (p && typeof p === 'object' && typeof (p as { id?: unknown }).id === 'string' ? [{ id: (p as { id: string }).id }] : []));
+  const all = [...new Set([...own, ...kindCapabilities({ kind, proof: ids })])];
+  return all.length > 1 ? all.filter((c) => c !== 'none') : all;
+}
+
 /**
  * Fills the steps of a raw definition that reference a template (`template`)
  * from it, before the definition is parsed: the kind, the runner, the
- * instructions, the models, the output contract and the proofs come from the
- * template, and the step may override:
+ * instructions, the models, the output contract, the proofs and the
+ * capabilities come from the template, and the step may override:
  *  - its runner (`role` and/or `agent`: sent, they replace the template's
  *    runner as a whole);
- *  - its instructions (non-empty);
+ *  - its instructions (absent or empty: the template's);
  *  - its models (the primary pair, the fallback pair, each as a whole);
  *  - its contract, by adding output fields and proofs; a field of the
  *    template is never changed nor removed.
@@ -309,7 +310,9 @@ export function resolveStepTemplates(raw: unknown, lookup: TemplateLookup): { ra
     } else if (step.role === undefined && template.runner) {
       out.role = template.runner.role;
     }
-    if (typeof step.instructions !== 'string' || step.instructions === '') out.instructions = template.instructions;
+    // Only an absent or empty text inherits: anything else is the step's own,
+    // for the schema to judge exactly as it judges an inline step's.
+    if (step.instructions === undefined || step.instructions === '') out.instructions = template.instructions;
     if (step.backend === undefined && step.model === undefined) {
       delete out.backend; delete out.model;
       if (template.backend !== undefined) out.backend = template.backend;
@@ -339,6 +342,21 @@ export function resolveStepTemplates(raw: unknown, lookup: TemplateLookup): { ra
       for (const p of step.proof) if (!template.proof.some((tp: StepProof) => sameJson(tp, p))) proof.push(p);
     }
     out.proof = proof;
+    // The template's capabilities, plus what a proof the step adds gives its
+    // kind (a code step proving a `merged_sha` merges its own branch): the
+    // graph rules read these (`capabilitiesOf`). A step sent back as it was
+    // read carries the same; any other value is not the caller's to set. A
+    // built-in template's are its kind's, which a step without them reads
+    // (`capabilitiesOf`): its steps stay as the built-in pipelines write them.
+    const capabilities = effectiveCapabilities(template.capabilities, proof, template.kind);
+    if (step.capabilities !== undefined && !Array.isArray(step.capabilities)) return out;
+    if (Array.isArray(step.capabilities)
+      && !(step.capabilities.every((c) => typeof c === 'string') && sameCapabilities(step.capabilities as string[], capabilities))) {
+      issues.push({ path: at('capabilities'), message: `the step template and the step's proofs give its capabilities: ${capabilities.join(', ')}` });
+      return value;
+    }
+    if (template.builtin) delete out.capabilities;
+    else out.capabilities = capabilities;
     return out;
   });
   return { raw: { ...(raw as object), steps }, issues };

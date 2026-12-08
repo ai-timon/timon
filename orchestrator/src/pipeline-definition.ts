@@ -103,20 +103,28 @@ export const STEP_KIND_BEHAVIOURS = {
  * the worktree the chain's branch lives in, and the entry step creates it),
  * `merges_branch` (it integrates that branch into its base), `opens_pr` (it
  * opens a pull request from it), or `none`. A step template declares them
- * (`step-template-definition.ts`); for the steps the engine runs today they
- * follow from the kind and its proofs (`capabilitiesOf`).
+ * (`step-template-definition.ts`) and a step resolved from one carries them
+ * (`capabilities`); for a step written inline they follow from the kind and
+ * its proofs (`kindCapabilities`).
  */
 export const STEP_CAPABILITIES = ['none', 'writes_worktree', 'merges_branch', 'opens_pr'] as const;
 export type StepCapability = (typeof STEP_CAPABILITIES)[number];
 
+/** A declared set of capabilities: each once, `none` alone. */
+export const stepCapabilitiesSchema = z.array(z.enum(STEP_CAPABILITIES)).min(1).max(STEP_CAPABILITIES.length)
+  .refine((caps) => new Set(caps).size === caps.length, 'each capability once')
+  .refine((caps) => !caps.includes('none') || caps.length === 1, '"none" stands alone');
+
+type CapabilityStep = { kind: string; proof: readonly { id: string }[]; capabilities?: readonly StepCapability[] };
+
 /**
- * The capabilities of a step the engine runs: a code step writes the
- * worktree, and also merges its branch when it proves a `merged_sha` (the
- * coder integrates its own branch, `code-self`); a merge step merges the
- * branch; the `open_pr` step opens the pull request; every other step works
- * without changing the branch.
+ * The capabilities the engine gives a step of this kind with these proofs: a
+ * code step writes the worktree, and also merges its branch when it proves a
+ * `merged_sha` (the coder integrates its own branch, `code-self`); a merge
+ * step merges the branch; the `open_pr` step opens the pull request; every
+ * other step works without changing the branch.
  */
-export function capabilitiesOf(step: { kind: string; proof: readonly { id: string }[] }): StepCapability[] {
+export function kindCapabilities(step: { kind: string; proof: readonly { id: string }[] }): StepCapability[] {
   if (step.kind === 'code') {
     return step.proof.some((p) => p.id === 'merged_sha') ? ['writes_worktree', 'merges_branch'] : ['writes_worktree'];
   }
@@ -125,9 +133,20 @@ export function capabilitiesOf(step: { kind: string; proof: readonly { id: strin
   return ['none'];
 }
 
+/** What the graph rules read: the capabilities a step carries from its
+ *  template, else the ones its kind and proofs give (`kindCapabilities`). */
+export function capabilitiesOf(step: CapabilityStep): StepCapability[] {
+  return step.capabilities ? [...step.capabilities] : kindCapabilities(step);
+}
+
 /** Does the step have the capability (`capabilitiesOf`)? */
-export function hasCapability(step: { kind: string; proof: readonly { id: string }[] }, capability: StepCapability): boolean {
+export function hasCapability(step: CapabilityStep, capability: StepCapability): boolean {
   return capabilitiesOf(step).includes(capability);
+}
+
+/** Do two capability lists name the same capabilities, in any order? */
+export function sameCapabilities(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x) => b.includes(x));
 }
 
 /**
@@ -298,6 +317,11 @@ export const pipelineStepSchema = z.strictObject({
    *  the definition was saved (`kanban-step-templates.ts`). Absent on a step
    *  written inline, as every step was before the step library. */
   template: z.string().regex(TEMPLATE_REF_RE, 'a step template reference: <template id>@<version>').optional(),
+  /** What the step does to the chain's Git work, carried from its template
+   *  (`capabilitiesOf`, which the graph rules read). Only with `template`;
+   *  absent on a step written inline, whose capabilities follow from its kind
+   *  and proofs. Optional, so a built-in's parsed form is unchanged. */
+  capabilities: stepCapabilitiesSchema.optional(),
   /** Project role whose agent runs the step (`timon project roles`). Absent
    *  only on a step the daemon runs itself (`DAEMON_RUN_STEP_KINDS`). */
   role: slug.optional(),
@@ -512,6 +536,15 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
     if (step.template !== undefined && !isChainStepKind(step.kind)) {
       ctx.addIssue({ code: 'custom', path: at('template'), message: 'only a code, review, merge or doc step comes from a step template' });
     }
+    if (step.capabilities !== undefined) {
+      if (step.template === undefined) {
+        ctx.addIssue({ code: 'custom', path: at('capabilities'), message: 'only a step made from a step template carries capabilities: an inline step\'s follow from its kind and proofs' });
+      } else if (!sameCapabilities(step.capabilities, kindCapabilities(step))) {
+        // An agent's step does what its kind does: the graph never reads a
+        // capability the engine would not give it.
+        ctx.addIssue({ code: 'custom', path: at('capabilities'), message: `a ${step.kind} step with these proofs has the capabilities ${kindCapabilities(step).join(', ')}` });
+      }
+    }
     if (step.fallbackBackend === 'none' && step.fallbackModel !== undefined) {
       ctx.addIssue({ code: 'custom', path: at('fallbackModel'), message: 'no fallback model when the fallback backend is "none"' });
     }
@@ -675,11 +708,12 @@ function entryIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
  *  - every part step can be reached from the entry step;
  *  - from every part step the chain can still reach its terminal step, or the
  *    step runs once the terminal step released the dependents (a doc);
- *  - a step that merges the branch, or opens a pull request from it, works on
- *    what a step that writes the worktree produced: every path from the entry
- *    step to it passes through such a step (the entry step is one, so a
- *    definition whose entry is right meets this rule; it still names the step
- *    when the entry is wrong).
+ *  - a step that merges the branch works on what a step that writes the
+ *    worktree produced: every path from the entry step to it passes through
+ *    such a step (the entry step is one, so a definition whose entry is right
+ *    meets this rule; it still names the step when the entry is wrong);
+ *  - a job step that opens a pull request needs a part step that writes the
+ *    worktree, the branch it opens the request from.
  * The rules read the steps' capabilities (`capabilitiesOf`), never the name of
  * their kind. Each message names the step; a transition target is only quoted
  * once the schema accepted it as a step id.
@@ -742,13 +776,19 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
         code: 'custom', path: ['steps', i, 'kind'],
         message: 'a merge step integrates the branch a code step produces: a code step must come before it on every path from the entry step',
       });
-    } else if (hasCapability(s, 'opens_pr')) {
-      ctx.addIssue({
-        code: 'custom', path: ['steps', i, 'kind'],
-        message: 'a step that opens a pull request needs the branch a code step produces: a code step must come before it on every path from the entry step',
-      });
     }
   }
+  // A step that opens a pull request runs once per job, outside the part's
+  // graph, after every part landed: it opens it from the branch the part
+  // steps wrote, so some part step must write the worktree.
+  if (part.some(({ s }) => hasCapability(s, 'writes_worktree'))) return;
+  steps.forEach((s, i) => {
+    if (s.scope !== 'job' || !hasCapability(s, 'opens_pr')) return;
+    ctx.addIssue({
+      code: 'custom', path: ['steps', i, 'kind'],
+      message: 'a step that opens a pull request needs the branch a code step produces: the pipeline has no part step that writes the worktree',
+    });
+  });
 }
 
 /** What one step must be on its own regarding the GitHub steps: a chain step
