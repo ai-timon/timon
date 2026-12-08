@@ -41,11 +41,13 @@ import { startTaskChain } from './task-chain.js';
 import { reconcileMissingUserSteps } from './verification-loop.js';
 import { decodeDaemonMessage } from './daemon-message.js';
 import { createKanbanPipeline, KanbanPipelineError } from './kanban-pipelines.js';
-import { evaluateDeps } from './merge-gate.js';
+import { evaluateDeps, repairWaitStall } from './merge-gate.js';
+import { partsDepsGate } from './task-deps-gate.js';
 import { depApprovalOf } from './chain-approval.js';
-import { expireHumanSteps, holdsForPerson, openHumanStep } from './human-step.js';
+import { expireHumanSteps, holdsForPerson, humanStepOutcome, openHumanStep } from './human-step.js';
 import { HUMAN_STEP_TIMEOUT_LINE } from './pipeline-evaluator.js';
-import { registerRoutes } from './plugins-bundled/kanban/routes.js';
+import { closeTask, registerRoutes } from './plugins-bundled/kanban/routes.js';
+import { PluginTaskError, tasksFor } from './plugins/tasks-facade.js';
 import { registerHumanStepRoutes } from './plugins-bundled/kanban/human-step-routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import type { RequestAuth } from './users/identity.js';
@@ -125,6 +127,30 @@ const ONCE = createKanbanPipeline({
 const FINAL = createKanbanPipeline({
   id: 'final', name: 'Ends on a person',
   steps: [{ id: 'code', kind: 'code', role: 'code', on: { pass: 'sign-off' } }, signOff({ terminal: true, on: { fail: 'code' } })],
+}, null, noCatalogue).definition.id;
+
+const reviewOutput = { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } };
+const reviewProof = [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }];
+
+// code → review → sign-off (terminal): a review that may be skipped.
+const REVIEWED = createKanbanPipeline({
+  id: 'reviewed', name: 'Reviewed, then signed off',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: reviewOutput, proof: reviewProof, on: { pass: 'sign-off', fail: 'code' } },
+    signOff({ terminal: true, on: { fail: 'code' } }),
+  ],
+}, null, noCatalogue).definition.id;
+
+// code → review (fail → triage, a person, no deadline) → merge.
+const TRIAGED = createKanbanPipeline({
+  id: 'triaged', name: 'A refusal goes to a person',
+  steps: [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    { id: 'review', kind: 'review', role: 'review', output: reviewOutput, proof: reviewProof, on: { pass: 'merge', fail: 'triage' } },
+    { id: 'triage', kind: 'human', instructions: 'Decide what to do with the refusal.', on: { pass: 'code' } },
+    MERGE,
+  ],
 }, null, noCatalogue).definition.id;
 
 // The agents' side: the daemon's own auth, a daemon token.
@@ -527,4 +553,96 @@ test('opening a person\'s step is one write: interrupted, it leaves no task; a s
   dbApi.setTaskVerificationMeta(orphan, 1, root.id);
   assert.equal(dbApi.humanStepOfTask(orphan), undefined);
   assert.equal(holdsForPerson(dbApi.getTask(orphan)!), true, 'the dispatcher holds it all the same');
+});
+
+/** A task of `type` created by hand next to the chain of `rootId`, and its
+ *  gate as the dispatcher reads it. */
+function outsider(rootId: string, type: TaskRow['type'] = 'code'): { id: string; gate: () => ReturnType<typeof partsDepsGate> } {
+  const id = randomUUID();
+  dbApi.createTask(id, `${type} after ${rootId}`, 'atelier.coder', { type, project: PROJECT, deps: [rootId], ownerUserId: owner.id });
+  return { id, gate: () => partsDepsGate(dbApi.getTask(id)!) };
+}
+
+test('a plugin with write access closes a person\'s step no more than an agent, and closeTask refuses it too', async () => {
+  const { task, stepId } = await waitingStep('Add the webhooks', SIGNED);
+  for (const [who, superadmin] of [[owner, false], [admin, true]] as const) {
+    const tasks = tasksFor({
+      pluginId: 'acme-sync', viewer: { id: who.id, isSuperadmin: superadmin, permissions: ['kanban:read', 'kanban:write'] },
+      ownerUserId: who.id, job: false, unattended: false, superadmin, projects: [],
+    });
+    assert.ok(tasks.get(task.id), 'the plugin may write the task');
+    let error: unknown;
+    try { tasks.done(task.id, { comment: 'approved by the plugin' }); } catch (err) { error = err; }
+    assert.ok(error instanceof PluginTaskError, String(error));
+    assert.deepEqual({ code: error.code, reason: error.reason }, { code: 'forbidden', reason: 'human_step_form_only' });
+  }
+  assert.throws(() => closeTask(task.id, dbApi.getTask(task.id)!, 'DONE', { doneComment: 'verdict: pass' }), /person's step/);
+  assert.equal(dbApi.getTask(task.id)?.status, 'PENDING');
+  assert.equal(dbApi.getHumanStep(stepId)?.status, 'pending');
+});
+
+test('a step task closed around its form is no answer: the chain and the dependents wait for its settlement', async () => {
+  // What a path that skipped every guard would leave: DONE, a passing comment,
+  // the step's row still pending.
+  const signed = await waitingStep('Add the quotas', SIGNED);
+  dbApi.updateTaskStatus(signed.task.id, 'DONE', { doneComment: 'verdict: pass\n\nlooks fine' });
+  await chained(signed.task.id);
+  assert.equal(humanStepOutcome(signed.task), 'unreadable');
+  await reconcileMissingUserSteps();
+  assert.equal(childrenOf(signed.task.id, 'merge').length, 0, 'no merge without the person\'s answer');
+
+  const final = await waitingStep('Add the limits', FINAL);
+  const after = outsider(final.root.id);
+  dbApi.updateTaskStatus(final.task.id, 'DONE', { doneComment: 'verdict: pass' });
+  await chained(final.task.id);
+  assert.equal(after.gate().ok, false, 'the terminal step is not reached without its settlement');
+});
+
+test('a review, doc or merge created next to the chain waits for the person like any dependent', async () => {
+  const { root, task, stepId } = await waitingStep('Add the reports', FINAL);
+  const beside = (['review', 'doc', 'merge'] as const).map((type) => ({ type, ...outsider(root.id, type) }));
+  for (const { type, gate } of beside) assert.equal(gate().ok, false, `a ${type} next to the chain is held`);
+  assert.equal((await person('owner', 'POST', `/api/kanban/human-steps/${stepId}/close`, { output: { decision: 'ok' } })).status, 200);
+  await chained(task.id);
+  for (const { type, gate } of beside) assert.deepEqual(gate(), { ok: true }, `the ${type} is released by the pass`);
+});
+
+test('a review skipped for want of work (no changes, marked merged, outside Git) still leads to the person past it', async () => {
+  const empty = mkCode('Reword the help', REVIEWED);
+  const landed = mkCode('Land the patch', REVIEWED);
+  commitWork(landed.wt, 'land the patch');
+  dbApi.setTaskMergedSha(landed.id, git(landed.wt, 'rev-parse', 'HEAD').trim());
+  const loose = randomUUID();
+  dbApi.createTask(loose, 'Tidy the glossary', 'atelier.coder', { type: 'code', project: PROJECT, pipeline: REVIEWED, ownerUserId: owner.id });
+
+  for (const id of [empty.id, landed.id, loose]) {
+    const after = outsider(id);
+    await close(id, { comment: 'done' });
+    assert.equal(childrenOf(id, 'review').length, 0, `${id}: nothing to review`);
+    const task = only(childrenOf(id, 'chore'), `person's step after ${id}`);
+    const row = dbApi.humanStepOfTask(task.id);
+    assert.equal(row?.step_id, 'sign-off');
+    assert.equal(after.gate().ok, false, `${id}: held until the person signs off`);
+    // A replay finds the step open and opens no second one.
+    await reconcileMissingUserSteps();
+    assert.equal(childrenOf(id, 'chore').length, 1, `${id}: opened once`);
+    assert.equal((await person('owner', 'POST', `/api/kanban/human-steps/${row!.id}/close`, { output: { decision: 'ok' } })).status, 200);
+    await chained(task.id);
+    assert.deepEqual(after.gate(), { ok: true }, `${id}: released by the pass`);
+  }
+});
+
+test('a refused review that leads to a person: the dependents wait with no limit, never blocked as a stalled repair', async () => {
+  const root = mkCode('Add the ledger', TRIAGED);
+  commitWork(root.wt, 'ledger');
+  const after = outsider(root.id);
+  await close(root.id, { comment: 'ledger done' });
+  const review = only(childrenOf(root.id, 'review'), 'review');
+  await close(review.id, { comment: 'not this way', output: { verdict: 'changes_requested' } });
+  const triage = only(childrenOf(review.id, 'chore'), 'the person\'s step after the refusal');
+  assert.equal(dbApi.humanStepOfTask(triage.id)?.step_id, 'triage');
+  const gate = after.gate();
+  assert.ok(!gate.ok && /waits for a person/.test(gate.waitingFor ?? ''), JSON.stringify(gate));
+  assert.equal(gate.ok ? undefined : gate.awaitingRepairSince, undefined, 'no repair round is awaited');
+  assert.equal(repairWaitStall(gate, Date.now() + 30 * 24 * 60 * 60 * 1000), null, 'a month later, still a wait');
 });
