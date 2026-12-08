@@ -1112,8 +1112,9 @@ export async function reconcileMissingChangesRequested(): Promise<void> {
  * `nextStep` says which step comes next; when the daemon creates that step
  * (`spawned`) and it does not exist, the nominal path is replayed, with every
  * guard it carries (no changes, already merged, a live review, an iteration
- * already there). The doc is not this rule's: `doc-task.ts` creates it when
- * the chain ends.
+ * already there). A doc step is a step like any other here, on both sides: a
+ * finished doc leads on to its next step, and a missing doc step is replayed
+ * through `doc-task.ts`, its only creator.
  *
  * Same bounds as the built-in rules:
  *   - the evaluator's own: an unreadable output, or a loop at its
@@ -1127,7 +1128,7 @@ export async function reconcileMissingChangesRequested(): Promise<void> {
 export async function reconcileMissingUserSteps(): Promise<void> {
   const cutoff = Date.now() - RECONCILE_MAX_AGE_MS;
   for (const task of dbApi.listTasks('DONE')) {
-    if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge') continue;
+    if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge' && task.type !== 'doc') continue;
     if (task.updated_at < cutoff) continue;
     const chain = dbApi.chainDefinitionOf(task);
     if (chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) continue;
@@ -1146,7 +1147,7 @@ export async function reconcileMissingUserSteps(): Promise<void> {
     const next = nextStep(chain.definition, {
       step, outcome, iteration: chainRoundOf(task, chain.rootId), approval, visits: visitsOf(task, chain.rootId, chain.definition),
     });
-    if (next.kind !== 'spawned' || next.step.kind === 'doc') continue;
+    if (next.kind !== 'spawned') continue;
     const root = dbApi.getTask(chain.rootId);
     if (!root || root.status === 'BLOCKED') continue;
     // A review outside its chain's labels (created by hand) is not one of the
@@ -1154,6 +1155,23 @@ export async function reconcileMissingUserSteps(): Promise<void> {
     if (task.type === 'review' && !task.verification_root_id) continue;
     const kind = next.step.kind;
     if (hasStepChild(task.id, next.step.id)) continue;
+    if (kind === 'doc') {
+      // A doc step is `doc-task.ts`'s to create, with its own guards (a doc
+      // past the terminal step waits for the work to land, and for nothing
+      // else to depend on it) and its idempotency: replayed through it, never
+      // created a second way. Imported on use: `doc-task.ts` imports this
+      // module.
+      const { maybeCreateDocTask } = await import('./doc-task.js');
+      try {
+        await maybeCreateDocTask(task, chain);
+      } catch (err) {
+        console.error(`[verification] reconcile: failed on ${task.id}: ${(err as Error).message}`);
+      }
+      if (hasStepChild(task.id, next.step.id)) {
+        console.warn(`[verification] reconcile: ${task.type} ${task.id} of pipeline ${chain.definition.id} had no doc step → caught up`);
+      }
+      continue;
+    }
     if (kind === 'review' || kind === 'merge') {
       if (hasChildTask(task.id, kind)) continue;
       if (task.type === 'code' && task.merged_commit_sha) continue;

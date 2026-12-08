@@ -30,7 +30,7 @@ import express from 'express';
 import { CHAIN_DONE, db, dbApi, type TaskRow } from './db.js';
 import { writeRoles } from './projects.js';
 import { startTaskChain } from './task-chain.js';
-import { chainCapHold, runVerificationChain } from './verification-loop.js';
+import { chainCapHold, reconcileMissingUserSteps, runVerificationChain } from './verification-loop.js';
 import { maybeCreateDocTask } from './doc-task.js';
 import { taskDepsGate } from './task-deps-gate.js';
 import { decodeDaemonMessage } from './daemon-message.js';
@@ -533,6 +533,34 @@ test('a doc on the way to the terminal merge is created though a dependent waits
   assert.equal(startable(outside), false, 'the doc is not the terminal step');
   await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
   assert.equal(startable(outside), true);
+});
+
+test('the catch-up rule crosses an intermediate doc: a lost doc, then a lost merge after it, are recreated', async () => {
+  const root = mkCode('Describe the webhooks', DOC_THEN_MERGE);
+  const outside = dependentOf(root.id);
+  commitWork(root.wt, 'webhooks');
+  await close(root.id, { comment: 'webhooks described' });
+
+  // The doc the code step leads to is lost (a crash between the close and its creation).
+  dbApi.deleteTask(only(childrenOf(root.id, 'doc'), 'doc').id);
+  await reconcileMissingUserSteps();
+  const doc = only(childrenOf(root.id, 'doc'), 'doc recreated');
+  assert.equal(doc.chain_step_id, 'doc');
+  await reconcileMissingUserSteps();
+  only(childrenOf(root.id, 'doc'), 'still one doc: the rule is idempotent');
+
+  // The doc closes, and the merge it leads to is lost in turn.
+  await close(doc.id, { comment: 'documented' });
+  dbApi.deleteTask(only(childrenOf(doc.id, 'merge'), 'merge').id);
+  await reconcileMissingUserSteps();
+  const merge = only(childrenOf(doc.id, 'merge'), 'merge recreated after the doc');
+  assert.equal(merge.chain_step_id, 'merge');
+  await reconcileMissingUserSteps();
+  only(childrenOf(doc.id, 'merge'), 'still one merge');
+
+  assert.equal(startable(outside), false, 'the dependent waits for the terminal merge');
+  await close(merge.id, { comment: 'merged', merged_sha: landOnMain(root.branch) });
+  assert.equal(startable(outside), true, 'the terminal merge released the dependent');
 });
 
 test('a doc on the way to the terminal step does not wait for the work to land', async () => {
