@@ -294,6 +294,34 @@ test('versions: every change writes a new version and keeps the earlier ones; a 
   assert.deepEqual([asCode.template.runner, asCode.template.capabilities], [{ role: 'code' }, ['writes_worktree']]);
 });
 
+test('versions: a reset puts optional fields back to their default; leaving a field out keeps it; earlier versions stay', () => {
+  reset();
+  const withAgent = { ...opts, agentKnown: () => true, agentRepository: () => true };
+  createStepTemplate(securityReview({ runner: { role: 'review', agent: 'auditor-bot' }, fallbackBackend: 'none' }), A(), withAgent);
+  // The whole export sent back without its model fields: nothing is cleared.
+  const { id: _id, name: _name, version: _v, builtin: _b, backend: _be, model: _m, icon: _i, ...exported } = getStepTemplate('security-review', A())!.template;
+  const kept = updateStepTemplate('security-review', exported, A(), withAgent);
+  assert.deepEqual([kept.template.backend, kept.template.model, kept.template.icon], ['claude', 'some-model', 'shield']);
+  const cleared = updateStepTemplate('security-review', {
+    reset: ['backend', 'model', 'icon', 'runner', 'fallbackBackend', 'description'], version: 2,
+  }, A(), opts);
+  const t = cleared.template;
+  assert.equal(t.version, 3);
+  assert.deepEqual([t.backend, t.model, t.icon, t.fallbackBackend, t.description], [undefined, undefined, undefined, undefined, '']);
+  assert.deepEqual(t.runner, { role: 'review' }, 'the post named after the kind');
+  assert.equal(t.instructions, 'Check for injection, secrets in logs, missing auth.', 'what is not reset is kept');
+  const v1 = getStepTemplate('security-review', A(), 1)!.template;
+  assert.deepEqual([v1.backend, v1.model, v1.icon, v1.runner?.agent], ['claude', 'some-model', 'shield', 'auditor-bot']);
+  // A field sent and reset at once, or one that cannot be reset: refused, nothing written.
+  refused(() => updateStepTemplate('security-review', { model: 'other', reset: ['model'] }, A(), opts), 'invalid', /both sent and reset/);
+  refused(() => updateStepTemplate('security-review', { reset: ['kind'] }, A(), opts), 'invalid');
+  refused(() => updateStepTemplate('security-review', { reset: ['secret-value-xyz'] }, A(), opts), 'invalid');
+  try { updateStepTemplate('security-review', { reset: ['secret-value-xyz'] }, A(), opts); } catch (e) {
+    assert.doesNotMatch(JSON.stringify((e as InstanceType<typeof KanbanPipelineError>).issues ?? []) + String(e), /secret-value-xyz/);
+  }
+  assert.equal(getStepTemplate('security-review', A())!.template.version, 3);
+});
+
 test('visibility and writing follow the pipelines: owner, an account that sees every task, a superadmin', () => {
   reset();
   createStepTemplate(securityReview(), A(), opts);

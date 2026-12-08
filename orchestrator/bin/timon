@@ -983,7 +983,7 @@ Kanban step library (reusable steps a pipeline step names: template "<id>@<versi
   timon task step get <id> [--version N]
   timon task step create --name TEXT [--id ID] [--file PATH]
                                                template JSON from --file or stdin; needs kanban-pipelines:manage
-  timon task step update <id> [--name TEXT] [--file PATH] [--version N]
+  timon task step update <id> [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]
                                                writes a new version; pipelines keep the version they name
   timon task step duplicate <id> [--id NEW_ID] [--name TEXT]
                                                the way to start from a built-in
@@ -2838,8 +2838,10 @@ function usageTaskStepCreate() {
 }
 
 function usageTaskStepUpdate() {
-  process.stderr.write('usage: timon task step update <id> [--name TEXT] [--file PATH] [--version N]\n' +
-    '       (--file: the fields to change, as JSON; --version: the version you started from)\n');
+  process.stderr.write('usage: timon task step update <id> [--name TEXT] [--file PATH] [--reset FIELD,…] [--version N]\n' +
+    '       (--file: the fields to change, as JSON, a field left out is kept; --reset: the fields put back to their default,\n' +
+    '        among icon, description, runner, assignee, instructions, backend, model, fallbackBackend, fallbackModel, capabilities;\n' +
+    '        --version: the version you started from)\n');
   process.exit(64);
 }
 
@@ -2946,10 +2948,17 @@ async function cmdTaskStepUpdate(argv) {
   const name = takeValueFlag(argv, 'name', usage, KANBAN_STEP_CMD);
   const version = takeVersion(argv, usage);
   const file = takeValueFlag(argv, 'file', usage, KANBAN_STEP_CMD);
+  const reset = takeValueFlag(argv, 'reset', usage, KANBAN_STEP_CMD);
   refuseLeftovers(argv, usage, KANBAN_STEP_CMD);
-  if (name === undefined && file === undefined) usage();
+  if (name === undefined && file === undefined && reset === undefined) usage();
   const body = {};
   if (name !== undefined) body.name = name;
+  if (reset !== undefined) {
+    // The daemon judges each name against the fields it resets.
+    const fields = reset.split(',').map((f) => f.trim()).filter(Boolean);
+    if (fields.length === 0) usage();
+    body.reset = fields;
+  }
   if (file !== undefined) {
     // The id is the argument's; a name given as a flag wins over the file's.
     const { id: _ignored, name: fileName, ...fields } = await readKanbanStepFile(file, usage);

@@ -55,6 +55,12 @@ const KANBAN_STEP_FIELD_NAMES = [
   'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
 ];
 
+/** The fields an update may put back to their default (`RESETTABLE_TEMPLATE_FIELDS`). */
+const KANBAN_STEP_RESETTABLE = [
+  'icon', 'description', 'runner', 'assignee', 'instructions',
+  'backend', 'model', 'fallbackBackend', 'fallbackModel', 'capabilities',
+];
+
 /** Who may write a step template: a person's right, never a mission's. */
 const KANBAN_STEP_WRITE = 'Needs kanban-pipelines:manage; always refused from inside a mission (an agent never writes a step template).';
 /** The fields of a step template, shared by create and update. */
@@ -382,8 +388,8 @@ export const tools = [
   {
     name: 'kanban_step_update',
     title: 'Edit a step template',
-    description: 'Writes a new version of a step template: the fields sent replace the current ones, the others are kept ' +
-      '(CLI `timon task step update`). Pipelines keep the version they name until they are saved with another. ' +
+    description: 'Writes a new version of a step template: the fields sent replace the current ones, the fields named in `reset` ' +
+      'go back to their default, the others are kept (CLI `timon task step update`). Pipelines keep the version they name until they are saved with another. ' +
       `Built-ins are read-only: duplicate one instead. ${KANBAN_STEP_WRITE}`,
     inputSchema: {
       type: 'object',
@@ -391,6 +397,11 @@ export const tools = [
         id: id('Step template'),
         name: { type: 'string' },
         ...KANBAN_STEP_FIELDS,
+        reset: {
+          type: 'array', items: { type: 'string', enum: KANBAN_STEP_RESETTABLE },
+          description: 'Fields to put back to their default (no icon, empty text, the post named after the kind, the agent\'s own models, ' +
+            'derived capabilities…). A field left out is kept, never reset; one both sent and reset is refused.',
+        },
         version: { type: 'integer', minimum: 1, description: 'The version your change starts from: a newer stored one is refused instead of overwritten.' },
       },
       required: ['id'],
@@ -592,7 +603,7 @@ export const handlers = {
   },
   async kanban_step_update(args, { call }) {
     const body = {};
-    for (const key of ['name', ...KANBAN_STEP_FIELD_NAMES, 'version']) if (args[key] !== undefined) body[key] = args[key];
+    for (const key of ['name', ...KANBAN_STEP_FIELD_NAMES, 'reset', 'version']) if (args[key] !== undefined) body[key] = args[key];
     return (await call('PATCH', `/api/kanban/steps/${enc(args.id)}`, body)).template;
   },
   async kanban_step_duplicate(args, { call }) {

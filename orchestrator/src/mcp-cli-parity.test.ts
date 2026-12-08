@@ -86,6 +86,7 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['kanban_step_get', { id: 's', version: 2 }, 'GET /api/kanban/steps/s?version=2'],
   ['kanban_step_create', { name: 'n', id: 's', executor: 'agent', kind: 'code' }, 'POST /api/kanban/steps', { name: 'n', id: 's', executor: 'agent', kind: 'code' }],
   ['kanban_step_update', { id: 's', instructions: 'i', version: 2 }, 'PATCH /api/kanban/steps/s', { instructions: 'i', version: 2 }],
+  ['kanban_step_update', { id: 's', reset: ['model'] }, 'PATCH /api/kanban/steps/s', { reset: ['model'] }],
   ['kanban_step_duplicate', { id: 'review', new_id: 'mine', name: 'Mine' }, 'POST /api/kanban/steps/review/duplicate', { id: 'mine', name: 'Mine' }],
   ['kanban_step_delete', { id: 's' }, 'DELETE /api/kanban/steps/s'],
   ['routine_list', {}, 'GET /api/routines'],
@@ -742,6 +743,7 @@ test('Kanban step library: the MCP tools and `timon task step` take the same rou
       ['kanban_step_create', { name: 'Audit', id: 'audit', ...fields }, ['task', 'step', 'create', '--name', 'Audit', '--id', 'audit', '--file', fieldsFile]],
       ['kanban_step_update', { id: 'audit', name: 'Renamed', ...fields, version: 3 }, ['task', 'step', 'update', 'audit', '--name', 'Renamed', '--file', fieldsFile, '--version', '3']],
       ['kanban_step_update', { id: 'audit', name: 'Renamed' }, ['task', 'step', 'update', 'audit', '--name', 'Renamed']],
+      ['kanban_step_update', { id: 'audit', reset: ['model', 'backend', 'icon'], version: 2 }, ['task', 'step', 'update', 'audit', '--reset', 'model, backend,icon', '--version', '2']],
       ['kanban_step_duplicate', { id: 'review', new_id: 'mine', name: 'Mine' }, ['task', 'step', 'duplicate', 'review', '--id', 'mine', '--name', 'Mine']],
       ['kanban_step_duplicate', { id: 'review' }, ['task', 'step', 'duplicate', 'review']],
       ['kanban_step_delete', { id: 'audit' }, ['task', 'step', 'delete', 'audit']],
@@ -770,6 +772,7 @@ test('Kanban step library: the MCP tools and `timon task step` take the same rou
     assert.equal((await cli(base, ['task', 'step', 'get'])).code, 64);
     assert.equal((await cli(base, ['task', 'step', 'get', 'audit', '--version', 'two'])).code, 64);
     assert.equal((await cli(base, ['task', 'step', 'update', 'audit'])).code, 64);
+    assert.equal((await cli(base, ['task', 'step', 'update', 'audit', '--reset', ' , '])).code, 64);
     assert.equal((await cli(base, ['task', 'step', 'create', '--file', fieldsFile])).code, 64);
     assert.equal((await cli(base, ['task', 'step', 'delete', 'audit', '--force'])).code, 64);
     assert.equal((await cli(base, ['task', 'step', 'duplicate'])).code, 64);

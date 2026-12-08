@@ -60,7 +60,7 @@ const TEMPLATE_KEYS: ReadonlySet<string> = new Set([
   'id', 'name', 'version', 'builtin', 'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'role', 'agent', 'user',
   'instructions', 'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
   'type', 'values', 'required', 'field', 'equals', 'settings',
-  'owner_user_id', 'created_at', 'updated_at',
+  'owner_user_id', 'created_at', 'updated_at', 'reset',
 ]);
 
 function safeKey(key: PropertyKey): string | number {
@@ -244,9 +244,28 @@ const fields = Object.fromEntries(TEMPLATE_FIELDS.map((k) => [k, z.unknown().opt
 
 export const stepTemplateCreateSchema = z.strictObject({ id: idSchema.optional(), name: nameSchema, ...fields });
 
+/** The fields a change may reset: each one is optional or has a default,
+ *  which a reset brings back (no icon, an empty description or instructions,
+ *  the post named after the kind, the chain root's owner, the agent's own
+ *  models, the capabilities the kind and proofs give). */
+export const RESETTABLE_TEMPLATE_FIELDS = [
+  'icon', 'description', 'runner', 'assignee', 'instructions',
+  'backend', 'model', 'fallbackBackend', 'fallbackModel', 'capabilities',
+] as const;
+
 /** A change replaces the template's fields with the ones sent (the others
- *  are kept); `version` is the version it was made from. */
-export const stepTemplateUpdateSchema = z.strictObject({ name: nameSchema.optional(), version: z.number().int().min(1).optional(), ...fields });
+ *  are kept, so a field left out is never a reset); `reset` names the fields
+ *  that go back to their default; `version` is the version it was made from. */
+export const stepTemplateUpdateSchema = z.strictObject({
+  name: nameSchema.optional(),
+  version: z.number().int().min(1).optional(),
+  reset: z.array(z.enum(RESETTABLE_TEMPLATE_FIELDS)).max(RESETTABLE_TEMPLATE_FIELDS.length).optional(),
+  ...fields,
+}).superRefine((body, ctx) => {
+  for (const key of new Set(body.reset ?? [])) {
+    if (body[key] !== undefined) ctx.addIssue({ code: 'custom', path: ['reset'], message: `${key} is both sent and reset: send one or the other` });
+  }
+});
 
 export const stepTemplateDuplicateSchema = z.strictObject({ id: idSchema.optional(), name: nameSchema.optional() });
 
@@ -312,7 +331,8 @@ export function createStepTemplate(input: unknown, viewer: DbViewer | null | und
 
 /**
  * Writes a new version of a step template: the fields sent replace the
- * current version's, the others are kept. Earlier versions stay, so the
+ * current version's, the fields named in `reset` go back to their default,
+ * the others are kept. Earlier versions stay, so the
  * pipelines that use them keep meaning what they meant until they are saved
  * again.
  */
@@ -341,6 +361,9 @@ export function updateStepTemplate(id: string, input: unknown, viewer: DbViewer 
         if (body[key as (typeof TEMPLATE_FIELDS)[number]] === undefined) delete base[key];
       }
     }
+    // The template's schema fills a default for what is not there: removed
+    // from the current version, a field takes it again.
+    for (const key of body.reset ?? []) delete base[key];
   } else if (body.executor === undefined) {
     throw invalid([{ path: [], message: 'the stored step template is no longer valid: send all its fields again' }]);
   }
