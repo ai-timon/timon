@@ -49,6 +49,7 @@ import { HUMAN_STEP_TIMEOUT_LINE } from './pipeline-evaluator.js';
 import { closeTask, registerRoutes } from './plugins-bundled/kanban/routes.js';
 import { PluginTaskError, tasksFor } from './plugins/tasks-facade.js';
 import { registerHumanStepRoutes } from './plugins-bundled/kanban/human-step-routes.js';
+import { notificationHref } from './plugins-bundled/web-push/push.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import type { RequestAuth } from './users/identity.js';
 import { createTestAccount } from '../tests/helpers/accounts.js';
@@ -74,6 +75,7 @@ mkAgent('atelier.merger', REPO, 'merger', PROJECT);
 
 const owner = createTestAccount(dbApi, { email: 'owner@example.test', name: 'Olivia Owner', passwordHash: 'x', isSuperadmin: false });
 const other = createTestAccount(dbApi, { email: 'other@example.test', name: 'Oscar Other', passwordHash: 'x', isSuperadmin: false });
+const stranger = createTestAccount(dbApi, { email: 'stranger@example.test', name: 'Sam Stranger', passwordHash: 'x', isSuperadmin: false });
 const admin = createTestAccount(dbApi, { email: 'admin@example.test', name: 'Admin', passwordHash: 'x', isSuperadmin: true });
 
 const noCatalogue = { checkModels: () => [] };
@@ -182,6 +184,7 @@ function authOf(who: string | undefined): RequestAuth | undefined {
     case 'device': return { kind: 'device', user: owner, isSuperadmin: false, deviceId: 'd-1' };
     case 'owner': return { kind: 'session', user: owner, isSuperadmin: false };
     case 'other': return { kind: 'session', user: other, isSuperadmin: false };
+    case 'stranger': return { kind: 'session', user: stranger, isSuperadmin: false };
     case 'admin': return { kind: 'session', user: admin, isSuperadmin: true };
     default: return undefined;
   }
@@ -419,6 +422,34 @@ test('a named account is checked at save, waits for it alone, and is never echoe
   assert.ok(error instanceof KanbanPipelineError);
   assert.match(error.message, /steps\.1\.assignee\.user: unknown account/);
   assert.equal(error.message.includes(ghost), false);
+});
+
+test('a named assignee who cannot read the chain finds, opens and answers the step through its own routes alone', async () => {
+  const { task, stepId } = await waitingStep('Add the agenda export', NAMED);
+  // The chain stays its owner's: the assignee's board and task detail do not show it.
+  const board = (await person('other', 'GET', '/api/tasks?view=board')).json.tasks as { id: string }[];
+  assert.equal(board.some((t) => t.id === task.id), false, 'the step task is not on the assignee\'s board');
+  assert.equal((await person('other', 'GET', `/api/tasks/${task.id}`)).status, 404, 'nor its detail');
+  // The notification leads to the step's form, not to that task.
+  const card = db.prepare(`SELECT owner_user_id, anchor, task_id, mission_id FROM notifications WHERE task_id = ?`).get(task.id) as
+    { owner_user_id: string; anchor: string; task_id: string; mission_id: string | null };
+  assert.equal(card.owner_user_id, other.id);
+  assert.equal(notificationHref(card), `/kanban?human-step=${stepId}`);
+  // Discover and open: the session-only list and read.
+  const listed = (await person('other', 'GET', '/api/kanban/human-steps')).json.steps as { id: string; root_title: string; step_id: string }[];
+  assert.deepEqual(listed.filter((s) => s.id === stepId).map((s) => [s.root_title, s.step_id]), [['Add the agenda export', 'check']]);
+  const form = await person('other', 'GET', `/api/kanban/human-steps/${stepId}`);
+  assert.equal(form.status, 200);
+  assert.deepEqual((form.json.step as { fields: unknown }).fields, { notes: { type: 'text', required: false } });
+  // An account with nothing to do with it learns nothing and closes nothing.
+  assert.equal(((await person('stranger', 'GET', '/api/kanban/human-steps')).json.steps as { id: string }[]).some((s) => s.id === stepId), false);
+  assert.equal((await person('stranger', 'GET', `/api/kanban/human-steps/${stepId}`)).status, 404);
+  assert.equal((await person('stranger', 'POST', `/api/kanban/human-steps/${stepId}/close`, { output: {} })).status, 404);
+  assert.equal(dbApi.getHumanStep(stepId)?.status, 'pending');
+  // Submit.
+  assert.equal((await person('other', 'POST', `/api/kanban/human-steps/${stepId}/close`, { output: { notes: 'Looks right.' } })).status, 200);
+  assert.equal(dbApi.getHumanStep(stepId)?.status, 'done');
+  assert.equal(((await person('other', 'GET', '/api/kanban/human-steps')).json.steps as { id: string }[]).some((s) => s.id === stepId), false);
 });
 
 test('the board marks a person\'s step: who may answer it, never who it waits for', async () => {

@@ -164,7 +164,7 @@ export function openHumanStep(after: TaskRow, root: TaskRow, step: PipelineStep,
     createNotification({
       type: 'report',
       title: 'A step is waiting for you',
-      body: `${root.title}: step ${step.id} waits for you. Open the task on the board and fill in its form.`,
+      body: `${root.title}: step ${step.id} waits for you. Open this card to fill in its form.`,
       message: daemonMessage('human_step_waiting', { title: root.title, step: step.id }),
       taskId,
       anchor: `human-step:${id}`,

@@ -118,6 +118,8 @@ export function notificationHref(n: Pick<NotificationRow, 'mission_id' | 'task_i
     const anchor = n.anchor ? `&highlight=${encodeURIComponent(n.anchor)}` : '';
     return `/chat?mission=${encodeURIComponent(n.mission_id)}${anchor}`;
   }
+  const human = n.anchor ? HUMAN_STEP_ANCHOR.exec(n.anchor) : null;
+  if (human) return `/kanban?human-step=${encodeURIComponent(human[1]!)}`;
   if (n.task_id) return `/chat?task=${encodeURIComponent(n.task_id)}`;
   if (n.anchor && n.anchor.startsWith('/')) return n.anchor;
   const consent = n.anchor ? PLUGIN_SECRET_ANCHOR.exec(n.anchor) : null;
@@ -136,6 +138,14 @@ export function notificationHref(n: Pick<NotificationRow, 'mission_id' | 'task_i
  * history looking for it.
  */
 const EGRESS_ANCHOR = /^egress:(.+)$/;
+
+/**
+ * A person's step waiting for its assignee (`human-step.ts`,
+ * `human-step:<id>`): the card opens the step's form over the board, read
+ * through the session-only step routes. Never the step's task: a named
+ * assignee may not read the chain's tasks, which stay their owner's.
+ */
+const HUMAN_STEP_ANCHOR = /^human-step:([0-9a-f-]{36})$/i;
 
 /**
  * A third-party launch refused because its program is not the file authorized
