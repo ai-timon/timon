@@ -106,9 +106,14 @@ export function createStepTemplate(body: StepTemplateBody): Promise<TemplateWrit
  * longer has is reset to its default: the store keeps any field a change
  * leaves out, so an absent one is named rather than silently kept.
  */
-export function updateStepTemplate(stored: StepTemplateView, draft: StepTemplateBody): Promise<TemplateWrite> {
+/** `expectedCreatedAt`: the creation date of the template a draft opened from
+ *  an agent's proposal was made from; one deleted and created again under its
+ *  id since answers a conflict. */
+export function updateStepTemplate(stored: StepTemplateView, draft: StepTemplateBody, expectedCreatedAt?: number): Promise<TemplateWrite> {
   const reset = RESETTABLE_TEMPLATE_FIELDS.filter((key) => stored[key] !== undefined && draft[key] === undefined);
-  return write(`${BASE}/${encodeURIComponent(stored.id)}`, 'PATCH', { ...draft, version: stored.version, ...(reset.length ? { reset } : {}) });
+  return write(`${BASE}/${encodeURIComponent(stored.id)}`, 'PATCH', {
+    ...draft, version: stored.version, ...(reset.length ? { reset } : {}), ...(expectedCreatedAt !== undefined ? { expectedCreatedAt } : {}),
+  });
 }
 
 export function duplicateStepTemplate(id: string, body: { name?: string } = {}): Promise<TemplateWrite> {

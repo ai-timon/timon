@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { useCan, useMe } from '@/hooks/use-me';
 import { actingUser } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { PIPELINE_EDITOR_SLOT } from '@/lib/plugin-host/slots';
 import {
@@ -16,6 +18,8 @@ import { definitionBody, hasChanges, NEW_PIPELINE_ID, newPipelineDraft, type Pip
 import { PipelineEditorProvider, type PipelineEditorValue } from './pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
+import { baseReplaced } from './kanban-proposal-model';
+import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
 import { ProductPipelineEditor } from './product-pipeline-editor';
 
@@ -161,12 +165,54 @@ export function PipelineEditorHost(): ReactElement {
   }, [query.project]);
 
   const savedById = useMemo(() => new Map(pipelines.map((p) => [p.id, p])), [pipelines]);
+
   const dirtyIds = useMemo(
     // A draft of a pipeline no longer listed (deleted elsewhere) is nothing to save.
     () => [...drafts].filter(([id, draft]) => id === NEW_PIPELINE_ID || (savedById.has(id) && hasChanges(savedById.get(id), draft)))
       .map(([id]) => id),
     [drafts, savedById],
   );
+
+  // An agent's proposal opened from its card ("Open in the editor"): taken
+  // once the list is read, as an unsaved draft of the pipeline it changes
+  // (from the version it was proposed against, so a save over a newer one
+  // answers a conflict) or of a new one. Only for an account that may write.
+  // An unsaved draft of that same pipeline is only replaced once the person
+  // agreed; the drafts of the others stay as they are.
+  const [handoffs, setHandoffs] = useState(0);
+  useEffect(() => subscribeHandoff(() => setHandoffs((n) => n + 1)), []);
+  useEffect(() => {
+    if (loading || owner === null || !canEdit) return;
+    const next = takeHandoff('pipeline');
+    if (!next) return;
+    const stored = next.id === null ? undefined : savedById.get(next.id);
+    if (next.id !== null && (!stored || stored.builtin)) return;
+    // Deleted and created again under its id since: the same version names
+    // another pipeline, which the change was never made from.
+    if (stored && baseReplaced(next, stored)) {
+      const replaced: WriteNote = { error: t('kanbanPipelines.proposal.baseReplaced.pipeline'), conflict: false, issues: [] };
+      setNotes((all) => new Map(all).set(stored.id, replaced));
+      setSelectedId(stored.id);
+      setSelectedStepId(null);
+      return;
+    }
+    const id = stored ? stored.id : NEW_PIPELINE_ID;
+    const base = stored ?? newPipelineDraft(next.name);
+    void (async () => {
+      if (dirtyIds.includes(id) && !(await confirmAction({
+        title: t('kanbanPipelines.proposal.replaceTitle'),
+        description: t('kanbanPipelines.proposal.replaceDescription'),
+        confirmLabel: t('kanbanPipelines.proposal.replaceConfirm'),
+        destructive: true,
+      }))) return;
+      // The record it was proposed against goes with the save: replaced after
+      // this point, the daemon refuses it as a conflict.
+      const expected = stored && next.baseCreatedAt != null ? { expectedCreatedAt: next.baseCreatedAt } : {};
+      setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0, ...expected }));
+      setSelectedId(id);
+      setSelectedStepId(null);
+    })();
+  }, [loading, owner, canEdit, savedById, setDrafts, handoffs, dirtyIds]);
 
   // The list as the person sees it: each pipeline with its draft, then the new one.
   const shown = useMemo(() => {
@@ -227,7 +273,9 @@ export function PipelineEditorHost(): ReactElement {
       const written = id === NEW_PIPELINE_ID
         ? await createKanbanPipeline(body)
         // The version the draft was read at, never the list's latest.
-        : await updateKanbanPipeline(id, { ...body, version: sent.version });
+        : await updateKanbanPipeline(id, {
+          ...body, version: sent.version, ...(sent.expectedCreatedAt !== undefined ? { expectedCreatedAt: sent.expectedCreatedAt } : {}),
+        });
       if (!written.ok) {
         setNote(id, { error: written.error, conflict: written.conflict, issues: written.issues });
         return false;

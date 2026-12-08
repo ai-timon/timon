@@ -50,6 +50,9 @@ export type KanbanStepTemplateWriteOptions = {
   now?: () => number;
   /** As for a pipeline: whether the writer may select the models it names. */
   authorize?: (template: StepTemplate) => string | null;
+  /** Checks everything a write checks (an id already taken included) and answers the template it would
+   *  store, storing nothing: an agent's proposal (`kanban-proposals.ts`). */
+  dryRun?: boolean;
 };
 
 // ── Issues ──────────────────────────────────────────────────────────────────
@@ -60,7 +63,7 @@ const TEMPLATE_KEYS: ReadonlySet<string> = new Set([
   'id', 'name', 'version', 'builtin', 'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'role', 'agent', 'user',
   'instructions', 'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
   'type', 'values', 'required', 'field', 'equals', 'settings',
-  'owner_user_id', 'created_at', 'updated_at', 'reset',
+  'owner_user_id', 'created_at', 'updated_at', 'reset', 'expectedCreatedAt',
 ]);
 
 function safeKey(key: PropertyKey): string | number {
@@ -255,10 +258,13 @@ export const RESETTABLE_TEMPLATE_FIELDS = [
 
 /** A change replaces the template's fields with the ones sent (the others
  *  are kept, so a field left out is never a reset); `reset` names the fields
- *  that go back to their default; `version` is the version it was made from. */
+ *  that go back to their default; `version` is the version it was made from,
+ *  and `expectedCreatedAt` the creation date of the stored template it was
+ *  made from (one deleted and created again starts at version 1 again). */
 export const stepTemplateUpdateSchema = z.strictObject({
   name: nameSchema.optional(),
   version: z.number().int().min(1).optional(),
+  expectedCreatedAt: z.number().int().min(0).optional(),
   reset: z.array(z.enum(RESETTABLE_TEMPLATE_FIELDS)).max(RESETTABLE_TEMPLATE_FIELDS.length).optional(),
   ...fields,
 }).superRefine((body, ctx) => {
@@ -324,6 +330,11 @@ export function createStepTemplate(input: unknown, viewer: DbViewer | null | und
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
   const t = authorized(validateStepTemplate({ ...sentFields(body), id, name: body.name, version: 1, builtin: false }, opts), opts);
+  if (opts.dryRun) {
+    // The insert is what finds a taken id: a dry run, which skips it, asks.
+    if (dbApi.getKanbanStepTemplate(t.id)) throw new KanbanPipelineError('conflict', `the step template id "${t.id}" is already taken`);
+    return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: null, updated_at: null };
+  }
   const now = (opts.now ?? Date.now)();
   store(t, viewer?.id ?? null, now, now);
   return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: now, updated_at: now };
@@ -341,6 +352,9 @@ export function updateStepTemplate(id: string, input: unknown, viewer: DbViewer 
   const row = writableRow(id, viewer);
   if (body.version !== undefined && body.version !== row.version) {
     throw new KanbanPipelineError('conflict', `step template "${id}" is at version ${row.version}, not ${body.version}: reload it`);
+  }
+  if (body.expectedCreatedAt !== undefined && body.expectedCreatedAt !== row.created_at) {
+    throw new KanbanPipelineError('conflict', `step template "${id}" was deleted and created again since: reload it`);
   }
   const current = fromRow(row);
   let base: Record<string, unknown> = {};
@@ -370,6 +384,7 @@ export function updateStepTemplate(id: string, input: unknown, viewer: DbViewer 
   const t = authorized(validateStepTemplate({
     ...base, ...sentFields(body), id, name: body.name ?? row.name, version: row.version + 1, builtin: false,
   }, opts), opts);
+  if (opts.dryRun) return { template: t, builtin: false, owner_user_id: row.owner_user_id, created_at: row.created_at, updated_at: row.updated_at };
   const now = (opts.now ?? Date.now)();
   store(t, row.owner_user_id, row.created_at, now);
   return { template: t, builtin: false, owner_user_id: row.owner_user_id, created_at: row.created_at, updated_at: now };

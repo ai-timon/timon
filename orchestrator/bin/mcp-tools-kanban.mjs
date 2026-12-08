@@ -31,8 +31,9 @@ const ROUTINE_EXTRA_KEYS = Object.keys(ROUTINE_EXTRAS);
 /** Who may write a Kanban pipeline: a person's right, never a mission's. */
 const KANBAN_PIPELINE_WRITE = 'Needs kanban-pipelines:manage; always refused from inside a mission (an agent never writes a pipeline).';
 const KANBAN_PIPELINE_STEPS =
-  'A pipeline is a line of steps run in order, with bounded loops back on `fail` only: it starts with a `code` step, ' +
-  'each step leads to the next one on `pass`, and exactly one step is `terminal`.';
+  'A pipeline is a graph of steps from one entry step: each step leads to another on `pass`, `fail` or `timeout`, ' +
+  'backwards too, a loop being bounded by each step\'s visit budget (maxVisits, 1-10); every step is reachable from the entry ' +
+  'and reaches a `terminal` step.';
 const KANBAN_PIPELINE_STEPS_SCHEMA = {
   type: 'array',
   description: 'The steps, in order. Each: { id, kind: code|review|merge|doc, role (the project role whose agent runs it: ' +
@@ -429,6 +430,61 @@ export const tools = [
       `uses it; a chain already started keeps its own copy. Built-ins cannot be deleted. ${KANBAN_STEP_WRITE}`,
     inputSchema: { type: 'object', properties: { id: id('Step template') }, required: ['id'] },
   },
+  {
+    name: 'kanban_pipeline_propose',
+    title: 'Propose a Kanban pipeline',
+    description: 'Proposes a new Kanban pipeline, or a change of one of the account\'s pipelines from a given version, to the user ' +
+      '(CLI `timon task pipeline propose`). An agent never writes a pipeline: this checks the definition as a save would ' +
+      '(a refusal names the faulty step and field) and shows a card in THIS conversation with the steps, their arrows and ' +
+      'visit budgets, runners, models and remote writes; nothing is stored until the user clicks Create (or Apply). ' +
+      'The card expires after 7 days. Their decision comes back to you as a message, and kanban_proposal_get reads it; ' +
+      `never propose the same thing twice. ${KANBAN_PIPELINE_STEPS} Only inside a mission.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pipeline_id: { type: 'string', description: 'The pipeline to change (kanban_pipeline_list); omitted = a new pipeline.' },
+        version: { type: 'integer', minimum: 1, description: 'With pipeline_id: the version your change starts from (kanban_pipeline_get). A newer stored one makes the user\'s click fail.' },
+        id: { type: 'string', description: 'A new pipeline\'s id (lowercase letters, digits, "-" or "_"); derived from the name when omitted.' },
+        name: { type: 'string', description: 'Name shown to people. Required for a new pipeline.' },
+        steps: KANBAN_PIPELINE_STEPS_SCHEMA,
+        rationale: { type: 'string', description: 'Why, in a sentence or two, shown on the card (500 characters at most).' },
+      },
+      required: ['rationale'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'kanban_step_propose',
+    title: 'Propose a step template',
+    description: 'Proposes a new step template, or a change of one of the account\'s templates from a given version, to the user ' +
+      '(CLI `timon task step propose`). An agent never writes a template: this checks it as a save would (a refusal names ' +
+      'the faulty field) and shows a card in THIS conversation; nothing is stored until the user clicks Create (or Apply). ' +
+      'The card expires after 7 days; the decision comes back as a message, and kanban_proposal_get reads it. Only inside a mission.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        template_id: { type: 'string', description: 'The template to change (kanban_step_list); omitted = a new template.' },
+        version: { type: 'integer', minimum: 1, description: 'With template_id: the version your change starts from (kanban_step_get).' },
+        id: { type: 'string', description: 'A new template\'s id; derived from the name when omitted.' },
+        name: { type: 'string', description: 'Name shown to people. Required for a new template.' },
+        ...KANBAN_STEP_FIELDS,
+        reset: {
+          type: 'array', items: { type: 'string', enum: KANBAN_STEP_RESETTABLE },
+          description: 'With template_id: fields put back to their default. A field left out is kept.',
+        },
+        rationale: { type: 'string', description: 'Why, in a sentence or two, shown on the card (500 characters at most).' },
+      },
+      required: ['rationale'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'kanban_proposal_get',
+    title: 'Read a Kanban proposal',
+    description: 'Reads the outcome of a Kanban pipeline or step proposal of this mission (CLI `timon task proposal get`): ' +
+      'pending, accepted (with the id and version stored), dismissed or expired.',
+    inputSchema: { type: 'object', properties: { id: id('Proposal') }, required: ['id'] },
+  },
   { name: 'routine_list', title: 'List routines', description: 'Lists the routines: a cron expression that creates a Kanban task on each tick (CLI `timon routine list`).', inputSchema: { type: 'object', properties: {} } },
   {
     name: 'routine_create',
@@ -615,6 +671,25 @@ export const handlers = {
   async kanban_step_delete(args, { call }) {
     await call('DELETE', `/api/kanban/steps/${enc(args.id)}`);
     return { id: args.id, deleted: true };
+  },
+  async kanban_pipeline_propose(args, { call, env }) {
+    if (!env.missionId) throw new Error('kanban_pipeline_propose only works inside a mission (TIMON_MISSION_ID is not set)');
+    const body = {};
+    for (const key of ['pipeline_id', 'version', 'id', 'name', 'steps', 'rationale']) if (args[key] !== undefined) body[key] = args[key];
+    const r = await call('POST', '/api/kanban/pipeline-proposals', body);
+    return { id: r.id, status: r.status, expires_at: r.expires_at, message: r.message };
+  },
+  async kanban_step_propose(args, { call, env }) {
+    if (!env.missionId) throw new Error('kanban_step_propose only works inside a mission (TIMON_MISSION_ID is not set)');
+    const body = {};
+    for (const key of ['template_id', 'version', 'id', 'name', ...KANBAN_STEP_FIELD_NAMES, 'reset', 'rationale']) {
+      if (args[key] !== undefined) body[key] = args[key];
+    }
+    const r = await call('POST', '/api/kanban/step-proposals', body);
+    return { id: r.id, status: r.status, expires_at: r.expires_at, message: r.message };
+  },
+  async kanban_proposal_get(args, { call }) {
+    return (await call('GET', `/api/kanban/proposals/${enc(args.id)}`)).proposal;
   },
   async routine_list(_args, { call }) {
     return (await call('GET', '/api/routines')).routines ?? [];

@@ -681,7 +681,7 @@ function humanStepIssues(step: StepOutput, i: number, builtin: boolean, authorin
       if (proof.id !== 'review_verdict' || step.proof.findIndex((q) => q.id === 'review_verdict') === p) return;
       ctx.addIssue({
         code: 'custom', path: at('proof', p, 'id'),
-        message: `the person's step ${step.id} already proves a review_verdict: its form has one verdict field`,
+        message: `the person's step "${step.id}" already proves a review_verdict: its form has one verdict field`,
       });
     });
   }

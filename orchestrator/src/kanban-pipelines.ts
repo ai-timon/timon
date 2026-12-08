@@ -151,6 +151,13 @@ export type KanbanPipelineWriteOptions = {
    * ever allows a remote write.
    */
   decidesRemoteWrites?: boolean;
+  /**
+   * Checks everything a write checks (the body, the rights on the stored
+   * pipeline, the version, the definition, an id already taken) and answers the definition it
+   * would store, storing nothing: an agent's proposal (`kanban-proposals.ts`).
+   * Nobody decided on remote writes yet, so the answer records none.
+   */
+  dryRun?: boolean;
 };
 
 /** Runs `opts.authorize` on a definition about to be stored. */
@@ -223,6 +230,8 @@ const SCHEMA_KEYS: ReadonlySet<string> = new Set([
   'settings', 'plugin',
   // What a pipeline answers with beside its definition (the route's view).
   'owner_user_id', 'created_at', 'updated_at',
+  // The stored record a change was made from (`kanbanPipelineUpdateSchema`).
+  'expectedCreatedAt',
 ]);
 const HIDDEN_KEY = '(field)';
 
@@ -546,11 +555,15 @@ export const kanbanPipelineCreateSchema = z.strictObject({
 
 /** What a caller sends to change a pipeline. `version`, when sent, is the
  *  version the change was made from: a newer stored one is a conflict
- *  instead of a silent overwrite. */
+ *  instead of a silent overwrite. `expectedCreatedAt`, when sent, is the
+ *  creation date of the stored record it was made from: a pipeline deleted
+ *  and created again under its id starts at version 1 again, and only that
+ *  date tells it from the one the change was made on. */
 export const kanbanPipelineUpdateSchema = z.strictObject({
   name: nameSchema.optional(),
   steps: z.array(z.unknown()).optional(),
   version: z.number().int().min(1).optional(),
+  expectedCreatedAt: z.number().int().min(0).optional(),
 });
 
 export const kanbanPipelineDuplicateSchema = z.strictObject({
@@ -642,7 +655,19 @@ export function createKanbanPipeline(
     opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   const now = (opts.now ?? Date.now)();
+  if (opts.dryRun) {
+    // The insert is what finds a taken id: a dry run, which skips it, asks.
+    if (dbApi.getKanbanPipeline(def.id)) throw new KanbanPipelineError('conflict', `the pipeline id "${def.id}" is already taken`);
+    return unstored(def, viewer?.id ?? null);
+  }
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
+}
+
+/** What a dry run answers: the definition as it would be stored, without
+ *  any remote-writes record (nobody decided yet), and no dates. */
+function unstored(def: PipelineDefinition, ownerUserId: string | null): KanbanPipeline {
+  const { remoteWrites: _none, ...rest } = def;
+  return { definition: rest, builtin: false, owner_user_id: ownerUserId, created_at: null, updated_at: null };
 }
 
 /**
@@ -667,6 +692,9 @@ export function updateKanbanPipeline(
   if (body.version !== undefined && body.version !== row.version) {
     throw new KanbanPipelineError('conflict', `pipeline "${id}" is at version ${row.version}, not ${body.version}: reload it`);
   }
+  if (body.expectedCreatedAt !== undefined && body.expectedCreatedAt !== row.created_at) {
+    throw new KanbanPipelineError('conflict', `pipeline "${id}" was deleted and created again since: reload it`);
+  }
   let def = validateUserPipeline({
     id,
     name: body.name ?? row.name,
@@ -676,6 +704,7 @@ export function updateKanbanPipeline(
   // The templates its owner sees: whoever edits it, the pipeline runs for them.
   }, opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookupForAccount(row.owner_user_id), opts.userKnown);
   authorized(def, opts);
+  if (opts.dryRun) return { ...unstored(def, row.owner_user_id), created_at: row.created_at, updated_at: row.updated_at };
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
   // remote-writing steps stay as they were; one that starts to, or changes or

@@ -517,6 +517,57 @@ test('computer: computer_use_propose and `timon computer propose` take the same 
   });
 });
 
+test('Kanban proposals: the propose tools and `timon task … propose` take the same routes with the same body; a proposal needs a mission', async () => {
+  await withDaemon(async (base, seen) => {
+    const dir = mkdtempSync(join(tmpdir(), 'timon-parity-proposal-'));
+    const steps = [{ id: 'code', kind: 'code', role: 'code', terminal: true }];
+    const wanted = { name: 'Flow', steps, rationale: 'why' };
+    const [outside] = await session(base, [{ method: 'tools/call', params: { name: 'kanban_pipeline_propose', arguments: wanted } }]);
+    assert.equal(outside!.result?.isError, true, 'outside a mission there is no conversation to show the card in');
+    seen.length = 0;
+    await session(base, [{ method: 'tools/call', params: { name: 'kanban_pipeline_propose', arguments: wanted } }], true);
+    assert.deepEqual(seen.find((s) => s.url === '/api/kanban/pipeline-proposals')?.body, wanted);
+    seen.length = 0;
+    const file = join(dir, 'steps.json');
+    writeFileSync(file, JSON.stringify(steps));
+    let run = await cli(base, ['task', 'pipeline', 'propose', '--name', 'Flow', '--file', file, '--rationale', 'why']);
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(seen.find((s) => s.url === '/api/kanban/pipeline-proposals')?.body, wanted);
+    // A change: the pipeline, the version it starts from, what changes.
+    const change = { pipeline_id: 'p', version: 2, name: 'Renamed', rationale: 'clearer' };
+    seen.length = 0;
+    await session(base, [{ method: 'tools/call', params: { name: 'kanban_pipeline_propose', arguments: change } }], true);
+    assert.deepEqual(seen.find((s) => s.url === '/api/kanban/pipeline-proposals')?.body, change);
+    seen.length = 0;
+    run = await cli(base, ['task', 'pipeline', 'propose', '--pipeline', 'p', '--version', '2', '--name', 'Renamed', '--rationale', 'clearer']);
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(seen.find((s) => s.url === '/api/kanban/pipeline-proposals')?.body, change);
+    assert.equal((await cli(base, ['task', 'pipeline', 'propose', '--pipeline', 'p', '--name', 'x', '--rationale', 'r'])).code, 64, 'a change names its version');
+    assert.equal((await cli(base, ['task', 'pipeline', 'propose', '--name', 'x', '--file', file])).code, 64, 'a rationale is required');
+    // A step template.
+    const step = { template_id: 's', version: 1, instructions: 'i', reset: ['model'], rationale: 'why' };
+    seen.length = 0;
+    await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_propose', arguments: step } }], true);
+    assert.deepEqual(seen.find((s) => s.url === '/api/kanban/step-proposals')?.body, step);
+    seen.length = 0;
+    const fields = join(dir, 'step.json');
+    writeFileSync(fields, JSON.stringify({ instructions: 'i' }));
+    run = await cli(base, ['task', 'step', 'propose', '--template', 's', '--version', '1', '--file', fields, '--reset', 'model', '--rationale', 'why']);
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(seen.find((s) => s.url === '/api/kanban/step-proposals')?.body, step);
+    const [stepOutside] = await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_propose', arguments: step } }]);
+    assert.equal(stepOutside!.result?.isError, true);
+    // Reading the outcome.
+    seen.length = 0;
+    await session(base, [{ method: 'tools/call', params: { name: 'kanban_proposal_get', arguments: { id: 'x' } } }], true);
+    assert.ok(seen.some((s) => s.method === 'GET' && s.url === '/api/kanban/proposals/x'));
+    seen.length = 0;
+    assert.equal((await cli(base, ['task', 'proposal', 'get', 'x'])).code, 0);
+    assert.ok(seen.some((s) => s.method === 'GET' && s.url === '/api/kanban/proposals/x'));
+    assert.equal((await cli(base, ['task', 'proposal', 'get'])).code, 64);
+  });
+});
+
 test('skill attachments: the MCP tools and `timon skill` take the same routes, with the same body', async () => {
   await withDaemon(async (base, seen) => {
     await session(base, [

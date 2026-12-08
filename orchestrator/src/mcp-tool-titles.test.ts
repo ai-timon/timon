@@ -35,6 +35,7 @@ const TITLED = [
   'pipeline_run_status', 'pipeline_delete', 'kanban_pipeline_list', 'kanban_pipeline_get', 'kanban_pipeline_create',
   'kanban_pipeline_update', 'kanban_pipeline_duplicate', 'kanban_pipeline_delete',
   'kanban_step_list', 'kanban_step_get', 'kanban_step_create', 'kanban_step_update', 'kanban_step_duplicate', 'kanban_step_delete',
+  'kanban_pipeline_propose', 'kanban_step_propose', 'kanban_proposal_get',
 'routine_list', 'routine_create', 'routine_update',
   'routine_delete',
   // mcp-tools-projects.mjs

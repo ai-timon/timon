@@ -163,6 +163,48 @@
       "sending": "Envoi…",
       "sent": "Réponse envoyée : la chaîne continue.",
       "noLongerWaits": "Cette étape n'attend plus : elle a reçu sa réponse, son délai est passé, ou sa tâche a été déplacée."
+    },
+    "proposal": {
+      "badge": "proposition",
+      "title": {
+        "pipeline": {
+          "create": "Nouveau pipeline « {name} »",
+          "update": "Modification du pipeline « {name} »"
+        },
+        "step": {
+          "create": "Nouvelle étape « {name} »",
+          "update": "Modification de l'étape « {name} »"
+        }
+      },
+      "create": "Créer",
+      "apply": "Appliquer",
+      "openInEditor": "Ouvrir dans l'éditeur",
+      "replaceTitle": "Remplacer vos modifications non enregistrées par la proposition ?",
+      "replaceDescription": "Vos modifications ici ne sont pas enregistrées. Ouvrir la proposition de l'agent les abandonne.",
+      "replaceConfirm": "Ouvrir la proposition",
+      "dismiss": "Écarter",
+      "applied": "Enregistré : il est dans vos pipelines.",
+      "stateApplied": "Créé",
+      "stale": "Non enregistré : {reasons}",
+      "forbidden": "Non enregistré : {reasons}. Demandez cette permission à un administrateur.",
+      "expired": "Cette proposition a expiré : demandez à l'agent de la proposer à nouveau.",
+      "steps": "Étapes",
+      "models": "modèles : {models}",
+      "remoteWrites": "Écrit sur un dépôt distant via {steps} : en le créant, c'est vous qui êtes enregistré comme l'ayant autorisé.",
+      "changes": "Ce qui change depuis la version {version}",
+      "renamed": "Renommé, depuis « {from} »",
+      "added": "Étapes ajoutées : {steps}",
+      "removed": "Étapes retirées : {steps}",
+      "changed": "Étapes modifiées : {steps}",
+      "stepsUnchanged": "Les étapes restent telles quelles.",
+      "fieldsChanged": "Champs modifiés : {fields}",
+      "fieldsUnchanged": "Aucun champ ne change.",
+      "fallback": "repli : {models}",
+      "fallbackNone": "repli : ne bascule jamais",
+      "baseReplaced": {
+        "pipeline": "Non ouvert : le pipeline visé par ce changement a été supprimé puis recréé depuis. Demandez à l'agent de le proposer à nouveau à partir de l'actuel.",
+        "step": "Non ouvert : l'étape visée par ce changement a été supprimée puis recréée depuis. Demandez à l'agent de la proposer à nouveau à partir de l'actuelle."
+      }
     }
   }
 }

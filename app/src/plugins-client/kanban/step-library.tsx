@@ -14,6 +14,7 @@
  * template (`step-library-model.ts`); nothing of a graph is shown.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import {
   BookOpen, Bug, Code2, Copy, FileText, GitMerge, Plus, Rocket, SearchCheck, ShieldCheck, Shapes, Trash2, User, type LucideIcon,
 } from 'lucide-react';
@@ -41,6 +42,8 @@ import {
   changeTemplateKind, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues, templateOfStep,
 } from './step-library-model';
 import type { PipelineIssue } from './pipeline-edit-model';
+import { baseReplaced } from './kanban-proposal-model';
+import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 
 const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px]';
 const KINDS: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
@@ -295,7 +298,12 @@ export function StepLibrary(): ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // One draft at a time: the template being changed, or a new one.
-  const [draft, setDraft] = useState<{ id: string; body: StepTemplateBody } | null>(null);
+  // `baseVersion`: an agent's change opened from its card is saved from the
+  // version it was proposed against, not the one listed now (a newer one
+  // answers a conflict instead of being overwritten). `baseCreatedAt`: the
+  // template it was proposed against, which a save names, so one deleted and
+  // created again under its id since answers a conflict too.
+  const [draft, setDraft] = useState<{ id: string; body: StepTemplateBody; baseVersion?: number; baseCreatedAt?: number } | null>(null);
   const [note, setNote] = useState<Note>(NO_NOTE);
   const [saving, setSaving] = useState(false);
 
@@ -305,6 +313,9 @@ export function StepLibrary(): ReactElement {
     setLoading(false);
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+
+  const [handoffs, setHandoffs] = useState(0);
+  useEffect(() => subscribeHandoff(() => setHandoffs((n) => n + 1)), []);
 
   const stored = useMemo(() => templates.find((tpl) => tpl.id === selectedId) ?? null, [templates, selectedId]);
   const isNew = selectedId === NEW_TEMPLATE_ID;
@@ -327,6 +338,39 @@ export function StepLibrary(): ReactElement {
       destructive: true,
     });
   };
+  // An agent's proposal opened from its card: taken once the library is read,
+  // as the unsaved draft of the template it changes, or of a new one. An
+  // unsaved draft already here is only replaced once the person agreed.
+  useEffect(() => {
+    if (loading || !canEdit) return;
+    const next = takeHandoff('step');
+    if (!next) return;
+    const target = next.id === null ? null : templates.find((tpl) => tpl.id === next.id);
+    if (next.id !== null && (!target || target.builtin)) return;
+    // Deleted and created again under its id since: not the template the
+    // change was made from. Said aside, so a draft being edited keeps its notes.
+    if (target && baseReplaced(next, target)) {
+      toast.error(t('kanbanPipelines.proposal.baseReplaced.step'));
+      return;
+    }
+    const id = target ? target.id : NEW_TEMPLATE_ID;
+    void (async () => {
+      if (dirty && !(await confirmAction({
+        title: t('kanbanPipelines.proposal.replaceTitle'),
+        description: t('kanbanPipelines.proposal.replaceDescription'),
+        confirmLabel: t('kanbanPipelines.proposal.replaceConfirm'),
+        destructive: true,
+      }))) return;
+      setDraft({
+        id, body: next.body,
+        ...(target && next.version !== null ? { baseVersion: next.version } : {}),
+        ...(target && next.baseCreatedAt != null ? { baseCreatedAt: next.baseCreatedAt } : {}),
+      });
+      setNote(NO_NOTE);
+      setSelectedId(id);
+    })();
+  }, [loading, canEdit, templates, handoffs, dirty]);
+
   const select = async (id: string) => {
     if (id === selectedId) return;
     if (!(await leave())) return;
@@ -342,14 +386,26 @@ export function StepLibrary(): ReactElement {
   };
   const change = (next: StepTemplateBody) => {
     if (readOnly || saving) return;
-    setDraft({ id: isNew ? NEW_TEMPLATE_ID : selected!.id, body: next });
+    const id = isNew ? NEW_TEMPLATE_ID : selected!.id;
+    setDraft((current) => {
+      const kept = current?.id === id ? current : null;
+      return {
+        id, body: next,
+        ...(kept?.baseVersion !== undefined ? { baseVersion: kept.baseVersion } : {}),
+        ...(kept?.baseCreatedAt !== undefined ? { baseCreatedAt: kept.baseCreatedAt } : {}),
+      };
+    });
   };
 
   const save = async () => {
     if (!body || readOnly || saving) return;
     setSaving(true);
     try {
-      const written = isNew ? await createStepTemplate(templateBody(body)) : await updateStepTemplate(selected!, templateBody(body));
+      const own = draft?.id === selected?.id ? draft : null;
+      const from = own?.baseVersion !== undefined ? { ...selected!, version: own.baseVersion } : selected!;
+      const written = isNew
+        ? await createStepTemplate(templateBody(body))
+        : await updateStepTemplate(from, templateBody(body), own?.baseCreatedAt);
       if (!written.ok) { setNote({ error: written.error, conflict: written.conflict, issues: written.issues }); return; }
       setNote(NO_NOTE);
       setDraft(null);

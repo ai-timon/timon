@@ -140,6 +140,10 @@ export type KanbanPipelineView = {
   /** Why it cannot run in the project the list was asked about
    *  (`?project=`); absent when it can, or when none was asked. */
   unavailable?: PipelineUnavailable;
+  /** Only on a draft opened from an agent's proposal of a change: the
+   *  creation date of the stored pipeline it was proposed against, sent with
+   *  its save so that one deleted and created again under its id is refused. */
+  expectedCreatedAt?: number;
 };
 
 /** Why a pipeline cannot run in a project: the first step an agent runs that

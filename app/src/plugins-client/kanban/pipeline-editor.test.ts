@@ -2076,3 +2076,89 @@ test('the "+" inserts a step from the account\'s library, linked to its template
     await m.unmount();
   }
 });
+
+test('an agent\'s proposal opened in the editor: asks before replacing unsaved changes, saved from the version it was proposed against', async () => {
+  const m = await mount([], { can: true });
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  const { handOff } = await import('./proposal-handoff');
+  const asked: string[] = [];
+  let answer = false;
+  answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
+  const name = () => (document.querySelector('[data-pipeline-name]') as HTMLInputElement | null)?.value;
+  const propose = (proposed: string) => m.React.act(async () => {
+    handOff({ target: 'pipeline', id: 'review-twice', version: 1, name: proposed, steps: userPipeline().steps });
+  });
+  try {
+    await openUserPipeline(m);
+    await type(m, document.querySelector('[data-pipeline-name]'), 'My own name');
+
+    // Unsaved changes of that pipeline: asked; refused, they stay.
+    await propose('The agent\'s name');
+    await m.until(() => asked.length === 1, 'the question');
+    assert.deepEqual(asked, ['Replace your unsaved changes with the proposal?']);
+    await m.until(() => true, 'the answer applied');
+    assert.equal(name(), 'My own name', 'the person\'s changes are kept');
+
+    // Agreed: the proposal replaces them, and saves from its own version.
+    answer = true;
+    await propose('The agent\'s name');
+    await m.until(() => name() === 'The agent\'s name', 'the proposal as the draft');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 1, 'the PATCH');
+    assert.equal((patches(m)[0]!.body as { version: number }).version, 1, 'the version it was proposed against, not the listed 2');
+
+    // A pipeline with no unsaved change takes it without asking.
+    await m.click(document.querySelector('[data-pipeline-item="review-once"]'));
+    await m.React.act(async () => {
+      handOff({ target: 'pipeline', id: 'review-once', version: 1, name: 'Once, renamed', steps: noRepairPipeline().steps });
+    });
+    await m.until(() => name() === 'Once, renamed', 'the second proposal');
+    assert.equal(asked.length, 2, 'nothing more asked');
+
+    // Proposed against a pipeline since deleted and created again under the
+    // same id (another creation date, the same version): not opened, said so.
+    await m.click(document.querySelector('[data-pipeline-item="review-twice"]'));
+    await m.React.act(async () => {
+      handOff({ target: 'pipeline', id: 'review-twice', version: 2, baseCreatedAt: 99, name: 'Over a replacement', steps: userPipeline().steps });
+    });
+    await m.until(() => !!document.querySelector('[data-pipeline-write-error]'), 'the refusal');
+    assert.match(document.querySelector('[data-pipeline-write-error]')?.textContent ?? '', /deleted and created again/);
+    assert.notEqual(name(), 'Over a replacement', 'no draft from it');
+    assert.equal(asked.length, 2, 'nothing asked');
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});
+
+test('a proposal opened in the editor saves naming the pipeline it was proposed against; replaced since, the save is a conflict', async () => {
+  const m = await mount([], {
+    can: true,
+    // The daemon's answer once the pipeline was deleted and created again under its id.
+    respond: ({ url, method, body }) => (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH'
+      && (body as { expectedCreatedAt?: number }).expectedCreatedAt !== undefined
+      ? json(409, { error: 'pipeline "review-twice" was deleted and created again since: reload it', code: 'kanban_pipeline_conflict', params: { detail: 'x' } })
+      : undefined),
+  });
+  const { handOff } = await import('./proposal-handoff');
+  try {
+    await openUserPipeline(m);
+    await m.React.act(async () => {
+      handOff({ target: 'pipeline', id: 'review-twice', version: 2, baseCreatedAt: 1, name: 'The agent\'s name', steps: userPipeline().steps });
+    });
+    await m.until(() => (document.querySelector('[data-pipeline-name]') as HTMLInputElement | null)?.value === 'The agent\'s name', 'the draft');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 1, 'the PATCH');
+    assert.equal((patches(m)[0]!.body as { expectedCreatedAt?: number }).expectedCreatedAt, 1, 'the record it was proposed against');
+    await m.until(() => !!document.querySelector('[data-pipeline-conflict]'), 'the conflict');
+    // Reloaded, the draft is gone: a save of the person's own makes no claim.
+    await m.click(document.querySelector('[data-pipeline-reload]'));
+    await m.until(() => !document.querySelector('[data-pipeline-conflict]'), 'reloaded');
+    await type(m, document.querySelector('[data-pipeline-name]'), 'My own name');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 2, 'the second PATCH');
+    assert.equal('expectedCreatedAt' in (patches(m)[1]!.body as object), false, 'a normal save sends no expectedCreatedAt');
+  } finally {
+    await m.unmount();
+  }
+});

@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { toast } from 'sonner';
 import { waitUntil } from '../../lib/test-wait';
 import { templateBody, templateChanged, type StepTemplateView } from './step-library-api';
 import { changeTemplateKind, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from './step-library-model';
@@ -254,6 +255,129 @@ test('an own template is saved as a new version from the one read; a field taken
   } finally {
     answerConfirmsForTests(null);
     await m.unmount();
+  }
+});
+
+test('an agent\'s change opened in the library: asks before replacing a draft, saved from the version it was proposed against', async () => {
+  const patches: Record<string, unknown>[] = [];
+  const m = await mount({
+    respond: ({ url, method, body }) => {
+      if (url !== '/api/ui/kanban/steps/security' || method !== 'PATCH') return undefined;
+      patches.push(body as Record<string, unknown>);
+      return Response.json({ error: 'step template "security" is at version 3, not 2: reload it' }, { status: 409 });
+    },
+  });
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  const { handOff } = await import('./proposal-handoff');
+  const asked: string[] = [];
+  let answer = false;
+  answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
+  const instructions = () => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value;
+  const propose = () => import('react').then((React) => React.act(async () => {
+    handOff({ target: 'step', id: 'security', version: 2, body: { ...templateBody(SECURITY), instructions: 'The agent\'s instructions.' } });
+  }));
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    await m.type(document.querySelector('[data-edit-instructions]'), 'My own instructions.');
+
+    // A draft here: asked; refused, it stays.
+    await propose();
+    await m.until(() => asked.length === 1, 'the question');
+    assert.deepEqual(asked, ['Replace your unsaved changes with the proposal?']);
+    await m.until(() => true, 'the answer applied');
+    assert.equal(instructions(), 'My own instructions.');
+
+    // Agreed: the proposal is the draft, saved from version 2, not the listed 3.
+    answer = true;
+    await propose();
+    await m.until(() => instructions() === 'The agent\'s instructions.', 'the proposal as the draft');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => patches.length === 1, 'the save');
+    assert.equal(patches[0]!.version, 2, 'a newer stored version answers a conflict instead of being overwritten');
+    assert.equal(patches[0]!.instructions, 'The agent\'s instructions.');
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});
+
+test('an agent\'s change of a template since deleted and created again is not opened in the library', async (t) => {
+  const toasts = t.mock.method(toast, 'error', () => '');
+  const m = await mount();
+  const { handOff } = await import('./proposal-handoff');
+  const instructions = () => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value;
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    // The listed one was created at 1: the change was made from another record.
+    await import('react').then((React) => React.act(async () => {
+      handOff({ target: 'step', id: 'security', version: 3, baseCreatedAt: 99, body: { ...templateBody(SECURITY), instructions: 'Over a replacement.' } });
+    }));
+    await m.until(() => toasts.mock.callCount() === 1, 'the refusal');
+    assert.match(String(toasts.mock.calls[0]!.arguments[0]), /deleted and created again/);
+    assert.notEqual(instructions(), 'Over a replacement.');
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a change opened in the library saves naming the template it was proposed against; a plain save names none', async () => {
+  const patches: Record<string, unknown>[] = [];
+  const m = await mount({
+    respond: ({ url, method, body }) => {
+      if (url !== '/api/ui/kanban/steps/security' || method !== 'PATCH') return undefined;
+      patches.push(body as Record<string, unknown>);
+      // The daemon's answer once the template was deleted and created again under its id.
+      if ((body as { expectedCreatedAt?: number }).expectedCreatedAt !== undefined) {
+        return Response.json({ error: 'step template "security" was deleted and created again since: reload it' }, { status: 409 });
+      }
+      return Response.json({ template: { ...SECURITY, version: 4, instructions: 'Plain save.' } });
+    },
+  });
+  const { handOff } = await import('./proposal-handoff');
+  try {
+    await m.render();
+    await m.until(() => items().includes('security'), 'the library');
+    await m.click(document.querySelector('[data-template-item="security"]'));
+    await m.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    await import('react').then((React) => React.act(async () => {
+      handOff({ target: 'step', id: 'security', version: 3, baseCreatedAt: 1, body: { ...templateBody(SECURITY), instructions: 'The agent\'s instructions.' } });
+    }));
+    await m.until(() => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value === 'The agent\'s instructions.', 'the draft');
+    // Edited further, the draft still names the template it was proposed against.
+    await m.type(document.querySelector('[data-edit-instructions]'), 'The agent\'s instructions, edited.');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => patches.length === 1, 'the save');
+    assert.equal(patches[0]!.expectedCreatedAt, 1);
+    await m.until(() => !!document.querySelector('[data-template-conflict]'), 'the conflict');
+  } finally {
+    await m.unmount();
+  }
+
+  // A save of the person's own names no record.
+  const plain = await mount({
+    respond: ({ url, method, body }) => {
+      if (url !== '/api/ui/kanban/steps/security' || method !== 'PATCH') return undefined;
+      patches.push(body as Record<string, unknown>);
+      return Response.json({ template: { ...SECURITY, version: 4, instructions: 'Plain save.' } });
+    },
+  });
+  try {
+    await plain.render();
+    await plain.until(() => items().includes('security'), 'the library');
+    await plain.click(document.querySelector('[data-template-item="security"]'));
+    await plain.until(() => !!document.querySelector('[data-edit-instructions]'), 'the fields');
+    await plain.type(document.querySelector('[data-edit-instructions]'), 'Plain save.');
+    await plain.click(document.querySelector('[data-template-save]'));
+    await plain.until(() => patches.length === 2, 'the plain save');
+    assert.equal('expectedCreatedAt' in patches[1]!, false);
+  } finally {
+    await plain.unmount();
   }
 });
 
