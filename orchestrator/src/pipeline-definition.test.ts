@@ -296,7 +296,10 @@ test('a definition stored with an implicit doc step is read with the transition 
 test('a review or merge needs a code step before it on every path from the entry step', () => {
   const reviewFirst = userCopy();
   reviewFirst.steps = [reviewFirst.steps[1]!, reviewFirst.steps[0]!, reviewFirst.steps[2]!, reviewFirst.steps[3]!];
-  assert.match(refusal(reviewFirst), /steps\.0\.kind: a review step reads the branch a code step produces/);
+  // The entry rule says it, once.
+  const first = refusal(reviewFirst);
+  assert.match(first, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+  assert.doesNotMatch(first, /steps\.0\.kind: a review step reads the branch/);
 
   // One path reaches the merge without a code step: the entry review skips it.
   const skip = userCopy();
@@ -306,7 +309,7 @@ test('a review or merge needs a code step before it on every path from the entry
     skip.steps[2]!, skip.steps[3]!,
   ];
   const message = refusal(skip);
-  assert.match(message, /steps\.0\.kind: a review step reads the branch/);
+  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates/);
   assert.match(message, /steps\.2\.kind: a merge step integrates the branch a code step produces/);
 
   // Every path passes through the code step: accepted, whatever the order written.
@@ -366,13 +369,12 @@ test('a job step stays outside the chain: no transition leads to it or leaves it
   }
 });
 
-test('a pipeline that starts with its review is refused by the graph, not by a kind rule', () => {
+test('a pipeline that starts with its review is refused by the entry rule', () => {
   const def = fullCopy();
   def.steps = def.steps.slice(1);
   def.steps[1]!.terminal = true;
   const message = refusal(def);
-  assert.doesNotMatch(message, /starts with a code step/);
-  assert.match(message, /steps\.0\.kind: a review step reads the branch a code step produces/);
+  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
 });
 
 test('visitBudgetOf: maxVisits, else maxIterations, never past the ceiling', () => {

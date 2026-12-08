@@ -680,7 +680,8 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
   // branch exists there yet.
   const beforeCode = walk([0], (i) => steps[i]!.kind !== 'code');
   for (const { s, i } of part) {
-    if (!WORKTREE_KINDS.has(s.kind) || !beforeCode.has(i)) continue;
+    // The entry step itself: the entry rule above already said it.
+    if (!WORKTREE_KINDS.has(s.kind) || !beforeCode.has(i) || i === 0) continue;
     ctx.addIssue({
       code: 'custom', path: ['steps', i, 'kind'],
       message: s.kind === 'merge'
