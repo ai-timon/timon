@@ -223,10 +223,31 @@ test('accepting needs the person\'s own kanban-pipelines:manage', async () => {
   const pipelineName = name();
   const id = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why' }, 'readerMission');
   const r = await accept(id, 'reader');
-  assert.equal(r.status, 409, r.text);
+  // A right the person lacks, not a stale card: 403, nothing claimed.
+  assert.equal(r.status, 403, r.text);
+  assert.equal(r.json.error, 'forbidden');
   assert.equal(r.json.problems?.[0]?.code, 'forbidden');
   assert.equal(dbApi.getLayoutProposal(id)?.status, 'pending');
   assert.equal(dbApi.listKanbanPipelines().some((p) => p.name === pipelineName), false);
+  // Granted since, the same card is accepted.
+  grantTestPermissions(dbApi, reader.id, [KANBAN_PIPELINES_MANAGE]);
+  assert.equal((await accept(id, 'reader')).status, 200);
+  assert.equal(dbApi.listKanbanPipelines().some((p) => p.name === pipelineName), true);
+});
+
+test('a new pipeline is stored under the id its card showed; a taken one answers 409 and stays pending', async () => {
+  const pipelineName = name('Same name');
+  const first = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why' });
+  const second = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why again' });
+  const shown = (id: string) => (JSON.parse(dbApi.getLayoutProposal(id)!.payload) as { proposed: { id: string } }).proposed.id;
+  assert.equal(shown(first), shown(second), 'nothing stored yet: both derive the same id');
+  assert.equal((await accept(first, 'editor')).status, 200);
+  assert.equal(dbApi.getKanbanPipeline(shown(first))?.name, pipelineName, 'stored under the id the card showed');
+  const refused = await accept(second, 'editor');
+  assert.equal(refused.status, 409, refused.text);
+  assert.equal(refused.json.problems?.[0]?.code, 'id_taken');
+  assert.equal(dbApi.getLayoutProposal(second)?.status, 'pending');
+  assert.equal(dbApi.listKanbanPipelines().filter((p) => p.name === pipelineName).length, 1);
 });
 
 test('a change proposed from a version that moved answers 409 on accept; from the current one it applies', async () => {

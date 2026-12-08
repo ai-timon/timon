@@ -231,6 +231,9 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
     if (b.pipeline_id === undefined) {
       const body = pick(sent, ['id', 'name', 'steps']);
       const proposed = createKanbanPipeline(body, viewer, { dryRun: true });
+      // The id the card shows is the one stored: derived from the name now, it
+      // could otherwise differ from the one derived at the person's click.
+      body.id = proposed.definition.id;
       return record({
         req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
         proposal: {
@@ -271,6 +274,8 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
     if (b.template_id === undefined) {
       const body = pick(sent, ['id', 'name', ...TEMPLATE_FIELDS]);
       const proposed = createStepTemplate(body, viewer, { dryRun: true });
+      // As for a pipeline: the id shown on the card is the one stored.
+      body.id = proposed.template.id;
       return record({
         req, ...who, kind: KANBAN_STEP_PROPOSAL_KIND,
         proposal: {
@@ -313,9 +318,9 @@ function applyProblems(err: unknown, proposal: KanbanProposal): { problems: Prob
   if (err instanceof KanbanPipelineError) {
     switch (err.code) {
       case 'conflict':
-        return problem('stale_version', proposal.op === 'update'
-          ? `the ${what} changed since the agent proposed this (${err.message}): ask it to propose again from the current version`
-          : err.message);
+        return proposal.op === 'update'
+          ? problem('stale_version', `the ${what} changed since the agent proposed this (${err.message}): ask it to propose again from the current version`)
+          : problem('id_taken', `${err.message}: ask the agent to propose it again under another id`);
       case 'invalid': {
         const issues = proposal.target === 'pipeline' ? locatedIssues(err.issues, (proposal.body as { steps?: unknown }).steps) : err.issues;
         return problem('invalid', `invalid ${what}: ${issues.length ? describeIssues(issues) : err.message}`);
@@ -329,17 +334,29 @@ function applyProblems(err: unknown, proposal: KanbanProposal): { problems: Prob
 }
 
 /**
- * Inside the claim: a person signed in to the app (the resolve route already
+ * Who may accept: a person signed in to the app (the resolve route already
  * refuses tokens; a paired device is refused here, as for an approval),
- * holding `kanban-pipelines:manage`, writes through the store as a save from
- * the editor would, under their own override grid. A refusal leaves the card
- * pending.
+ * holding `kanban-pipelines:manage`. A refusal is the person's rights, not a
+ * stale card: the route answers 403 before claiming anything.
+ */
+function whoAccepts(req: Request): Problem[] {
+  if (!isSessionAuth(req.auth) || !req.auth.user) {
+    return problem('forbidden', 'only a person signed in to the app creates a proposed Kanban pipeline or step').problems;
+  }
+  if (!requestHasPermission(req, KANBAN_PIPELINES_MANAGE)) {
+    return problem('forbidden', `creating a Kanban pipeline or step needs the ${KANBAN_PIPELINES_MANAGE} permission`).problems;
+  }
+  return [];
+}
+
+/**
+ * Inside the claim: the person `whoAccepts` lets through (checked again here,
+ * the claim's own guard) writes through the store as a save from the editor
+ * would, under their own override grid. A refusal leaves the card pending.
  */
 function accept(row: LayoutProposalRow, payload: unknown, req: Request) {
-  if (!isSessionAuth(req.auth) || !req.auth.user) return problem('forbidden', 'only a person signed in to the app creates a proposed Kanban pipeline or step');
-  if (!requestHasPermission(req, KANBAN_PIPELINES_MANAGE)) {
-    return problem('forbidden', `creating a Kanban pipeline or step needs the ${KANBAN_PIPELINES_MANAGE} permission`);
-  }
+  const refused = whoAccepts(req);
+  if (refused.length) return { problems: refused };
   const valid = stillValid(payload, Date.now());
   if ('problems' in valid) return valid;
   const { proposal } = valid;
@@ -392,6 +409,7 @@ function replyFor(label: string) {
 function kind(label: string, prefix: string): ProposalKind {
   return {
     label,
+    authorize: whoAccepts,
     revalidate: (payload) => {
       const valid = stillValid(payload, Date.now());
       return 'problems' in valid ? valid.problems : [];
