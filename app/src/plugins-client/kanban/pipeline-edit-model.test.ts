@@ -752,6 +752,26 @@ test('a step linked to a template whose fallback is a model: "never switch" on a
   assert.deepEqual(models(await savedAndReloaded(again, template)), models(again));
 });
 
+test('a person\'s step linked to a template that names its assignee: choosing the owner survives a save then a reload', async () => {
+  const sign = humanStep([]);
+  const template = {
+    id: 'legal', name: 'Legal sign-off', version: 1, builtin: false, executor: 'human', assignee: { user: 'u-legal' },
+    instructions: 'Check the licences.', output: sign.output, proof: sign.proof,
+  };
+  const linked = templateStep({ ...template, executor: 'human' as const }, [])!;
+  linked.terminal = true;
+  assert.deepEqual(linked.assignee, { user: 'u-legal' });
+  assert.deepEqual((await savedAndReloaded(linked, template)).assignee, { user: 'u-legal' }, 'the template\'s person by default');
+
+  const owner = setAssignee(linked, 'owner');
+  assert.equal(owner.assignee, 'owner', 'kept explicit: absent would read as the template\'s person');
+  assert.equal((await savedAndReloaded(owner, template)).assignee, 'owner');
+  const other = setAssignee(owner, { user: 'u-2' });
+  assert.deepEqual((await savedAndReloaded(other, template)).assignee, { user: 'u-2' });
+  // Detached, the step no longer inherits: the owner is stored as absent again.
+  assert.equal(setAssignee(detachedFromTemplate(other), 'owner').assignee, undefined);
+});
+
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {
   return steps.map((s) => (s.id === id ? patch(s) : s));
 }

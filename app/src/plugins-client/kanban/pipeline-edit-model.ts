@@ -264,10 +264,17 @@ export function templateStep(template: LibraryTemplate, steps: readonly Pipeline
   return step;
 }
 
-/** Sets who a person's step waits for; the chain root's owner is the default, stored as absent. */
+/**
+ * Sets who a person's step waits for; the chain root's owner is the default,
+ * stored as absent. A step linked to a template keeps `owner` explicit: the
+ * daemon reads an absent assignee there as the template's, which may name
+ * another account, and that person would then receive and answer the step.
+ */
 export function setAssignee(step: PipelineStepView, assignee: PipelineStepView['assignee']): PipelineStepView {
   const { assignee: _old, ...rest } = step;
-  return assignee === undefined || assignee === 'owner' ? rest : { ...rest, assignee };
+  if (assignee === undefined) return rest;
+  if (assignee === 'owner') return step.template !== undefined ? { ...rest, assignee } : rest;
+  return { ...rest, assignee };
 }
 
 /** Longest deadline a person's step may set, in hours (`MAX_DEADLINE_HOURS` of the daemon). */
