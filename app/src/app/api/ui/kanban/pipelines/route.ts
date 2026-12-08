@@ -22,8 +22,9 @@ const AGENT = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}._-]{0,199}$/u;
  * says which pipelines a task on that agent, in that project or in none,
  * could not run, as it judges the task's creation.
  */
-export async function GET(req?: Request): Promise<Response> {
-  const params = req ? new URL(req.url).searchParams : null;
+// The request is required: Next's route type check refuses an optional one.
+export async function GET(req: Request): Promise<Response> {
+  const params = new URL(req.url).searchParams;
   const query = new URLSearchParams();
   const agent = params?.get('agent');
   const project = params?.get('project');

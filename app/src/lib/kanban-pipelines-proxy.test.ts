@@ -35,7 +35,7 @@ test('kanban pipelines: every verb reaches its daemon route with the session coo
     cookies: { get: (name: string) => (name === 'timon_session' ? { value: 'session' } : undefined) },
   } as never;
   await requestAsyncStorage.run(store, async () => {
-    await list.GET();
+    await list.GET(new Request('http://localhost/'));
     await list.POST(new Request('http://localhost/', { method: 'POST', body: JSON.stringify({ name: 'Mine', steps: [] }) }));
     await one.GET(new Request('http://localhost/'), params('full'));
     await one.PATCH(new Request('http://localhost/', { method: 'PATCH', body: JSON.stringify({ name: 'Renamed', version: 2 }) }), params('mine'));
@@ -67,7 +67,7 @@ test('kanban pipelines: an anonymous request carries no identity, so the daemon 
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   });
   const store = { headers: new Headers(), cookies: { get: () => undefined } } as never;
-  const res = await requestAsyncStorage.run(store, () => list.GET());
+  const res = await requestAsyncStorage.run(store, () => list.GET(new Request('http://localhost/')));
   assert.equal(res.status, 401);
   const headers = calls[0]!.init.headers as Record<string, string>;
   assert.equal(headers.cookie, undefined);
