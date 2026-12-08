@@ -1,0 +1,324 @@
+/**
+ * An agent proposes a Kanban pipeline or a step template, a person creates it
+ * (`kanban-proposals.ts`, `kanban-proposal-routes.ts`), behind the real
+ * authentication middleware and the shared resolve route of the layout
+ * proposals:
+ *
+ * - proposing is a mission's: checked as a save would be, issues by path and
+ *   never a value sent back, and nothing stored;
+ * - accepting is a person's session: anonymous 401, the daemon token and a
+ *   mission token 403, another account 404; the person's own
+ *   `kanban-pipelines:manage` is needed; the person owns what is created and
+ *   is named on its remote-writes record;
+ * - a change proposed from a version that moved meanwhile answers 409, as
+ *   does a proposal past its delay;
+ * - the proposing mission reads the outcome.
+ *
+ * `npm test -- src/plugins-bundled/kanban/kanban-proposal-routes.test.ts`
+ */
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtempSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import express from 'express';
+
+process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-kanban-proposal-routes-'));
+await import('../../../tests/helpers/paid-license.js');
+const { createTestAccount, grantTestPermissions } = await import('../../../tests/helpers/accounts.js');
+const { db, dbApi } = await import('../../db.js');
+const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../http/auth.js');
+const { issueMissionApiToken } = await import('../../users/api-tokens.js');
+const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
+const { registerKanbanPipelineRoutes, KANBAN_PIPELINES_MANAGE } = await import('./kanban-pipeline-routes.js');
+const { registerKanbanStepTemplateRoutes } = await import('./kanban-step-template-routes.js');
+const { registerKanbanProposalRoutes } = await import('./kanban-proposal-routes.js');
+const { registerLayoutProposalRoutes } = await import('../settings/layout-proposals.js');
+
+const editor = createTestAccount(dbApi, { email: 'editor@example.test', name: 'Editor Person', passwordHash: 'x' });
+const other = createTestAccount(dbApi, { email: 'other@example.test', name: 'Other', passwordHash: 'x' });
+const reader = createTestAccount(dbApi, { email: 'reader@example.test', name: 'Reader', passwordHash: 'x' });
+grantTestPermissions(dbApi, editor.id, ['kanban:read', 'kanban:write', KANBAN_PIPELINES_MANAGE]);
+grantTestPermissions(dbApi, other.id, ['kanban:read', 'kanban:write', KANBAN_PIPELINES_MANAGE]);
+grantTestPermissions(dbApi, reader.id, ['kanban:read', 'kanban:write']);
+
+function sessionOf(userId: string): string {
+  const raw = randomBytes(32).toString('hex');
+  dbApi.createSession({ tokenHash: hashSessionToken(raw), userId, expiresAt: Date.now() + 3_600_000 });
+  return `${SESSION_COOKIE}=${encodeURIComponent(raw)}`;
+}
+
+const missions = new Map<string, string>();
+function missionTokenOf(userId: string, name: string): string {
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'planner.agent', 'brief', undefined, userId);
+  missions.set(name, missionId);
+  return issueMissionApiToken(missionId);
+}
+
+const daemonToken = ensureDaemonToken();
+const CALLERS = {
+  anonymous: {} as Record<string, string>,
+  daemon: { authorization: `Bearer ${daemonToken}` },
+  editor: { cookie: sessionOf(editor.id) },
+  other: { cookie: sessionOf(other.id) },
+  reader: { cookie: sessionOf(reader.id) },
+  editorMission: { authorization: `Bearer ${missionTokenOf(editor.id, 'editorMission')}` },
+  otherMission: { authorization: `Bearer ${missionTokenOf(other.id, 'otherMission')}` },
+  readerMission: { authorization: `Bearer ${missionTokenOf(reader.id, 'readerMission')}` },
+};
+type Caller = keyof typeof CALLERS;
+
+const delivered: { missionId: string; text: string }[] = [];
+const app = express();
+app.use(createDaemonAuthMiddleware({ token: daemonToken, required: false }));
+app.use(express.json());
+registerKanbanPipelineRoutes(app);
+registerKanbanStepTemplateRoutes(app);
+registerKanbanProposalRoutes(app);
+registerLayoutProposalRoutes(app, { deliver: (missionId, text) => { delivered.push({ missionId, text }); } });
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+after(() => { server.closeAllConnections(); server.close(); });
+const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+type Json = Record<string, unknown> & {
+  id?: string; status?: string; code?: string; error?: string;
+  issues?: { path: unknown[]; message: string }[]; problems?: { code: string; message: string }[];
+  proposal?: Record<string, unknown>; pipeline?: Record<string, unknown>; template?: Record<string, unknown>;
+};
+
+async function call(method: string, path: string, as: Caller, body?: unknown): Promise<{ status: number; json: Json; text: string }> {
+  const headers: Record<string, string> = { ...CALLERS[as] };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const r = await fetch(`${base}${path}`, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const text = await r.text();
+  let json: Json = {};
+  try { json = JSON.parse(text) as Json; } catch { /* a non-JSON answer keeps an empty body */ }
+  return { status: r.status, json, text };
+}
+
+/** code → review (2 rounds) → merge, no doc. */
+function steps(): unknown[] {
+  return [
+    { id: 'code', kind: 'code', role: 'code', on: { pass: 'review' } },
+    {
+      id: 'review', kind: 'review', role: 'review', maxIterations: 2,
+      output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } },
+      proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+      on: { pass: 'merge', fail: 'code' },
+    },
+    {
+      id: 'merge', kind: 'merge', role: 'merge', terminal: true,
+      output: { merged_sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'merged_sha' }],
+    },
+  ];
+}
+
+/** The steps above, then a job that opens a pull request: a remote write. */
+function githubSteps(): unknown[] {
+  return [...steps(), { id: 'pr', kind: 'open_pr', role: 'merge', scope: 'job', createdBy: 'pilot' }];
+}
+
+const name = (what = 'Flow') => `${what} ${randomUUID().slice(0, 8)}`;
+const accept = (id: string, as: Caller) => call('POST', `/api/layout/proposals/${id}/resolve`, as, { decision: 'applied' });
+const dismiss = (id: string, as: Caller) => call('POST', `/api/layout/proposals/${id}/resolve`, as, { decision: 'dismissed' });
+const outcome = (id: string, as: Caller) => call('GET', `/api/kanban/proposals/${id}`, as);
+const pipelineCount = () => dbApi.listKanbanPipelines().length;
+
+async function proposePipeline(body: Record<string, unknown>, as: Caller = 'editorMission'): Promise<string> {
+  const r = await call('POST', '/api/kanban/pipeline-proposals', as, body);
+  assert.equal(r.status, 202, r.text);
+  return String(r.json.id);
+}
+
+test('a mission proposes a pipeline: checked, shown as a card, nothing stored', async () => {
+  const before = pipelineCount();
+  const r = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { name: name(), steps: steps(), rationale: 'Two review rounds.' });
+  assert.equal(r.status, 202, r.text);
+  assert.equal(r.json.status, 'pending');
+  assert.equal(pipelineCount(), before, 'a proposal stores no pipeline');
+  const row = dbApi.getLayoutProposal(String(r.json.id))!;
+  assert.equal(row.kind, 'kanban-pipeline');
+  assert.equal(row.owner_user_id, editor.id);
+  assert.equal(row.mission_id, missions.get('editorMission'));
+  assert.equal(row.note, 'Two review rounds.');
+  const payload = JSON.parse(row.payload) as { op: string; proposed: { steps: unknown[] }; expiresAt: number };
+  assert.equal(payload.op, 'create');
+  assert.equal(payload.proposed.steps.length, 3);
+  assert.ok(payload.expiresAt > Date.now());
+  // The mission reads it as pending.
+  const read = await outcome(String(r.json.id), 'editorMission');
+  assert.equal(read.status, 200, read.text);
+  assert.equal(read.json.proposal?.status, 'pending');
+});
+
+test('a refused proposal names its fields by path and never repeats a value or a key it was sent', async () => {
+  const secret = 'sk-live-DO-NOT-ECHO-4242';
+  const bad = steps();
+  (bad[1] as Record<string, unknown>).kind = secret;
+  (bad[0] as Record<string, unknown>)[`x_${secret}`] = 1;
+  const before = pipelineCount();
+  const r = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { name: name(), steps: bad, rationale: 'why' });
+  assert.equal(r.status, 400, r.text);
+  assert.ok(r.json.issues?.some((i) => i.path.join('.').startsWith('steps.1')), r.text);
+  assert.ok(!r.text.includes(secret), 'no value sent comes back');
+  const unknownKey = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { name: name(), steps: steps(), rationale: 'why', [secret]: 1 });
+  assert.equal(unknownKey.status, 400);
+  assert.ok(!unknownKey.text.includes(secret));
+  const noRationale = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { name: name(), steps: steps() });
+  assert.equal(noRationale.status, 400);
+  assert.deepEqual(noRationale.json.issues?.map((i) => i.path.join('.')), ['rationale']);
+  // A graph without a reachable terminal step is refused at proposal time.
+  const loop = [{ id: 'code', kind: 'code', role: 'code', on: { pass: 'code' } }];
+  assert.equal((await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { name: name(), steps: loop, rationale: 'why' })).status, 400);
+  assert.equal(pipelineCount(), before);
+  assert.equal(dbApi.listLayoutProposals({ ownerUserId: editor.id }).filter((p) => p.kind === 'kanban-pipeline').length, 1, 'only the first test\'s card');
+});
+
+test('only a mission proposes: a person, the daemon token and anonymous are refused', async () => {
+  const body = { name: name(), steps: steps(), rationale: 'why' };
+  assert.equal((await call('POST', '/api/kanban/pipeline-proposals', 'anonymous', body)).status, 401);
+  assert.equal((await call('POST', '/api/kanban/pipeline-proposals', 'daemon', body)).status, 403);
+  assert.equal((await call('POST', '/api/kanban/pipeline-proposals', 'editor', body)).status, 403);
+  assert.equal((await call('POST', '/api/kanban/step-proposals', 'editor', { name: 'S', executor: 'agent', kind: 'code', rationale: 'why' })).status, 403);
+  // And a mission still never writes a pipeline itself.
+  assert.equal((await call('POST', '/api/kanban/pipelines', 'editorMission', { name: name(), steps: steps() })).status, 403);
+  assert.equal((await call('POST', '/api/kanban/steps', 'editorMission', { name: 'S', executor: 'agent', kind: 'code' })).status, 403);
+});
+
+test('accepting is a person\'s session: anonymous 401, tokens 403, another account 404; the person owns what is created', async () => {
+  const pipelineName = name('Forge flow');
+  const id = await proposePipeline({ name: pipelineName, steps: githubSteps(), rationale: 'Land through a pull request.' });
+  assert.equal((await accept(id, 'anonymous')).status, 401);
+  assert.equal((await accept(id, 'daemon')).status, 403);
+  assert.equal((await accept(id, 'editorMission')).status, 403);
+  assert.equal((await accept(id, 'other')).status, 404);
+  assert.equal(dbApi.getLayoutProposal(id)?.status, 'pending');
+  const ok = await accept(id, 'editor');
+  assert.equal(ok.status, 200, ok.text);
+  const stored = dbApi.listKanbanPipelines().find((p) => p.name === pipelineName);
+  assert.ok(stored, 'the pipeline is stored once accepted');
+  assert.equal(stored.owner_user_id, editor.id);
+  assert.equal(stored.version, 1);
+  const def = JSON.parse(stored.definition) as { remoteWrites?: { userId: string | null; name: string; steps: string[] } };
+  assert.equal(def.remoteWrites?.userId, editor.id, 'the person who accepted allowed the remote writes');
+  assert.equal(def.remoteWrites?.name, 'Editor Person');
+  assert.deepEqual(def.remoteWrites?.steps, ['pr']);
+  // Decided once; the agent heard it and reads the outcome.
+  assert.equal((await accept(id, 'editor')).status, 409);
+  assert.ok(delivered.some((d) => d.missionId === missions.get('editorMission') && /accepted your Kanban pipeline proposal/.test(d.text)));
+  const read = await outcome(id, 'editorMission');
+  assert.equal(read.json.proposal?.status, 'accepted');
+  assert.deepEqual(read.json.proposal?.result, { id: stored.id, version: 1 });
+  assert.equal((await outcome(id, 'otherMission')).status, 404, 'another mission does not read it');
+  assert.equal((await outcome(id, 'other')).status, 404, 'nor another person');
+  assert.equal((await outcome(id, 'editor')).status, 200, 'the person it was proposed to does');
+});
+
+test('accepting needs the person\'s own kanban-pipelines:manage', async () => {
+  const pipelineName = name();
+  const id = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why' }, 'readerMission');
+  const r = await accept(id, 'reader');
+  assert.equal(r.status, 409, r.text);
+  assert.equal(r.json.problems?.[0]?.code, 'forbidden');
+  assert.equal(dbApi.getLayoutProposal(id)?.status, 'pending');
+  assert.equal(dbApi.listKanbanPipelines().some((p) => p.name === pipelineName), false);
+});
+
+test('a change proposed from a version that moved answers 409 on accept; from the current one it applies', async () => {
+  const created = await call('POST', '/api/kanban/pipelines', 'editor', { name: name(), steps: steps() });
+  assert.equal(created.status, 201, created.text);
+  const pid = String(created.json.pipeline?.id);
+  // Proposing from a version that is not the stored one is refused at once.
+  const early = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { pipeline_id: pid, version: 7, name: 'Renamed', rationale: 'why' });
+  assert.equal(early.status, 409, early.text);
+  // A change needs its version.
+  assert.equal((await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { pipeline_id: pid, name: 'Renamed', rationale: 'why' })).status, 400);
+  const stale = await proposePipeline({ pipeline_id: pid, version: 1, name: 'Renamed by the agent', rationale: 'A clearer name.' });
+  const payload = JSON.parse(dbApi.getLayoutProposal(stale)!.payload) as { before: { name: string }; proposed: { name: string; version: number } };
+  assert.equal(payload.before.name, String(created.json.pipeline?.name), 'the card compares with the current version');
+  assert.equal(payload.proposed.name, 'Renamed by the agent');
+  assert.equal((await call('PATCH', `/api/kanban/pipelines/${pid}`, 'editor', { name: 'Renamed by hand', version: 1 })).status, 200);
+  const refused = await accept(stale, 'editor');
+  assert.equal(refused.status, 409, refused.text);
+  assert.equal(refused.json.problems?.[0]?.code, 'stale_version');
+  assert.equal(dbApi.getKanbanPipeline(pid)?.name, 'Renamed by hand');
+  assert.equal(dbApi.getLayoutProposal(stale)?.status, 'pending');
+  const fresh = await proposePipeline({ pipeline_id: pid, version: 2, name: 'Renamed by the agent', rationale: 'A clearer name.' });
+  assert.equal((await accept(fresh, 'editor')).status, 200);
+  assert.equal(dbApi.getKanbanPipeline(pid)?.name, 'Renamed by the agent');
+  assert.equal(dbApi.getKanbanPipeline(pid)?.version, 3);
+  // Someone else's pipeline is not found for this mission.
+  const theirs = await call('POST', '/api/kanban/pipelines', 'other', { name: name(), steps: steps() });
+  const foreign = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission',
+    { pipeline_id: String(theirs.json.pipeline?.id), version: 1, name: 'Mine now', rationale: 'why' });
+  assert.equal(foreign.status, 404, foreign.text);
+  // A built-in is read-only: duplicate it instead.
+  const builtin = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission', { pipeline_id: 'full', version: 1, name: 'Mine', rationale: 'why' });
+  assert.equal(builtin.status, 403, builtin.text);
+});
+
+test('a proposal expires: the mission reads it so, and it is no longer accepted', async () => {
+  const pipelineName = name();
+  const id = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why' });
+  const row = dbApi.getLayoutProposal(id)!;
+  const payload = { ...(JSON.parse(row.payload) as Record<string, unknown>), expiresAt: Date.now() - 1 };
+  db.prepare('UPDATE layout_proposals SET payload = ? WHERE id = ?').run(JSON.stringify(payload), id);
+  assert.equal((await outcome(id, 'editorMission')).json.proposal?.status, 'expired');
+  const r = await accept(id, 'editor');
+  assert.equal(r.status, 409, r.text);
+  assert.equal(r.json.problems?.[0]?.code, 'expired');
+  assert.equal(dbApi.listKanbanPipelines().some((p) => p.name === pipelineName), false);
+  // Dismissing it still closes the card.
+  assert.equal((await dismiss(id, 'editor')).status, 200);
+  assert.equal((await outcome(id, 'editorMission')).json.proposal?.status, 'dismissed');
+});
+
+test('a dismissed proposal stores nothing and the agent is told', async () => {
+  const pipelineName = name();
+  const id = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why' });
+  assert.equal((await dismiss(id, 'editorMission')).status, 403);
+  assert.equal((await dismiss(id, 'editor')).status, 200);
+  assert.equal(dbApi.listKanbanPipelines().some((p) => p.name === pipelineName), false);
+  assert.ok(delivered.some((d) => /dismissed your Kanban pipeline proposal/.test(d.text)));
+  assert.equal((await outcome(id, 'editorMission')).json.proposal?.status, 'dismissed');
+});
+
+test('step templates: proposed new or changed, created by the person who accepts', async () => {
+  const templateName = name('Audit');
+  const body = {
+    name: templateName, executor: 'agent', kind: 'review', instructions: 'Look for secrets.',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'] } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  };
+  const r = await call('POST', '/api/kanban/step-proposals', 'editorMission', { ...body, rationale: 'A security pass.' });
+  assert.equal(r.status, 202, r.text);
+  const id = String(r.json.id);
+  assert.equal(dbApi.getLayoutProposal(id)?.kind, 'kanban-step');
+  assert.equal(dbApi.listKanbanStepTemplates().some((tpl) => tpl.name === templateName), false, 'nothing stored yet');
+  assert.equal((await accept(id, 'editorMission')).status, 403);
+  assert.equal((await accept(id, 'editor')).status, 200);
+  const stored = dbApi.listKanbanStepTemplates().find((tpl) => tpl.name === templateName);
+  assert.ok(stored);
+  assert.equal(stored.owner_user_id, editor.id);
+  // A change from its version: a new version once accepted; from a stale one, 409.
+  const change = await call('POST', '/api/kanban/step-proposals', 'editorMission',
+    { template_id: stored.id, version: 1, instructions: 'Look for secrets and tokens.', rationale: 'Tokens too.' });
+  assert.equal(change.status, 202, change.text);
+  const stale = await call('POST', '/api/kanban/step-proposals', 'editorMission',
+    { template_id: stored.id, version: 1, description: 'Security.', rationale: 'A description.' });
+  assert.equal((await accept(String(change.json.id), 'editor')).status, 200);
+  assert.equal(dbApi.getKanbanStepTemplate(stored.id)?.version, 2);
+  const refused = await accept(String(stale.json.id), 'editor');
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.problems?.[0]?.code, 'stale_version');
+  // A built-in template is read-only, and an invalid one is refused by path.
+  assert.equal((await call('POST', '/api/kanban/step-proposals', 'editorMission', { template_id: 'review', version: 1, instructions: 'x', rationale: 'why' })).status, 403);
+  const invalid = await call('POST', '/api/kanban/step-proposals', 'editorMission', { name: 'Bad', executor: 'robot', rationale: 'why' });
+  assert.equal(invalid.status, 400, invalid.text);
+  assert.ok(invalid.json.issues?.some((i) => i.path[0] === 'executor'));
+});

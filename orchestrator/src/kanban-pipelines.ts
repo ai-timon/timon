@@ -151,6 +151,13 @@ export type KanbanPipelineWriteOptions = {
    * ever allows a remote write.
    */
   decidesRemoteWrites?: boolean;
+  /**
+   * Checks everything a write checks (the body, the rights on the stored
+   * pipeline, the version, the definition) and answers the definition it
+   * would store, storing nothing: an agent's proposal (`kanban-proposals.ts`).
+   * Nobody decided on remote writes yet, so the answer records none.
+   */
+  dryRun?: boolean;
 };
 
 /** Runs `opts.authorize` on a definition about to be stored. */
@@ -642,7 +649,15 @@ export function createKanbanPipeline(
     opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   const now = (opts.now ?? Date.now)();
+  if (opts.dryRun) return unstored(def, viewer?.id ?? null);
   return store(remoteWritesOf(def, undefined, viewer, now, opts), viewer?.id ?? null, now);
+}
+
+/** What a dry run answers: the definition as it would be stored, without
+ *  any remote-writes record (nobody decided yet), and no dates. */
+function unstored(def: PipelineDefinition, ownerUserId: string | null): KanbanPipeline {
+  const { remoteWrites: _none, ...rest } = def;
+  return { definition: rest, builtin: false, owner_user_id: ownerUserId, created_at: null, updated_at: null };
 }
 
 /**
@@ -676,6 +691,7 @@ export function updateKanbanPipeline(
   // The templates its owner sees: whoever edits it, the pipeline runs for them.
   }, opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookupForAccount(row.owner_user_id), opts.userKnown);
   authorized(def, opts);
+  if (opts.dryRun) return { ...unstored(def, row.owner_user_id), created_at: row.created_at, updated_at: row.updated_at };
   const now = (opts.now ?? Date.now)();
   // A pipeline that already wrote on a remote keeps who allowed it while its
   // remote-writing steps stay as they were; one that starts to, or changes or

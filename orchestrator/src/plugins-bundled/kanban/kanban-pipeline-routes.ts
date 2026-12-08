@@ -59,7 +59,7 @@ export function readable(req: Request, res: Response): boolean {
  * is delegable apart from `agents:privileged-config`, so holding it must not
  * select a backend the task routes would refuse the same account.
  */
-function writeOptions(req: Request): KanbanPipelineWriteOptions {
+export function writeOptions(req: Request): KanbanPipelineWriteOptions {
   if (isPrivilegedCaller(req)) return {};
   const authority = overrideAuthority(req);
   return { authorize: (def) => pipelineLlmRefusal(def.steps, authority) };
@@ -75,7 +75,7 @@ export function writable(req: Request, res: Response, what = 'a Kanban pipeline'
       kind: 'permission',
       permission: KANBAN_PIPELINES_MANAGE,
       reason: `a mission never writes ${what}`,
-      hint: 'Ask the user to change it from the board or with the CLI outside a mission.',
+      hint: 'Propose it instead (kanban_pipeline_propose, kanban_step_propose): the user creates it from a card in the conversation.',
     });
     return false;
   }
@@ -107,7 +107,7 @@ export function locatedIssues(issues: KanbanPipelineIssue[], steps: unknown): Ro
   });
 }
 
-function describeIssues(issues: RouteIssue[]): string {
+export function describeIssues(issues: RouteIssue[]): string {
   return issues.map((issue) => {
     const where = issue.path.length ? issue.path.join('.') : '';
     const label = issue.step ? `step "${issue.step}" (${where})` : where;

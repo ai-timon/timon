@@ -50,6 +50,9 @@ export type KanbanStepTemplateWriteOptions = {
   now?: () => number;
   /** As for a pipeline: whether the writer may select the models it names. */
   authorize?: (template: StepTemplate) => string | null;
+  /** Checks everything a write checks and answers the template it would
+   *  store, storing nothing: an agent's proposal (`kanban-proposals.ts`). */
+  dryRun?: boolean;
 };
 
 // ── Issues ──────────────────────────────────────────────────────────────────
@@ -324,6 +327,7 @@ export function createStepTemplate(input: unknown, viewer: DbViewer | null | und
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
   const t = authorized(validateStepTemplate({ ...sentFields(body), id, name: body.name, version: 1, builtin: false }, opts), opts);
+  if (opts.dryRun) return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: null, updated_at: null };
   const now = (opts.now ?? Date.now)();
   store(t, viewer?.id ?? null, now, now);
   return { template: t, builtin: false, owner_user_id: viewer?.id ?? null, created_at: now, updated_at: now };
@@ -370,6 +374,7 @@ export function updateStepTemplate(id: string, input: unknown, viewer: DbViewer 
   const t = authorized(validateStepTemplate({
     ...base, ...sentFields(body), id, name: body.name ?? row.name, version: row.version + 1, builtin: false,
   }, opts), opts);
+  if (opts.dryRun) return { template: t, builtin: false, owner_user_id: row.owner_user_id, created_at: row.created_at, updated_at: row.updated_at };
   const now = (opts.now ?? Date.now)();
   store(t, row.owner_user_id, row.created_at, now);
   return { template: t, builtin: false, owner_user_id: row.owner_user_id, created_at: row.created_at, updated_at: now };

@@ -31,7 +31,7 @@ import { readable, writable } from './kanban-pipeline-routes.js';
 const WHAT = 'a Kanban step template';
 
 /** The writer's own override grid judges the models a template selects. */
-function writeOptions(req: Request): KanbanStepTemplateWriteOptions {
+export function writeOptions(req: Request): KanbanStepTemplateWriteOptions {
   if (isPrivilegedCaller(req)) return {};
   const authority = overrideAuthority(req);
   return { authorize: (t) => pipelineLlmRefusal([t], authority) };
