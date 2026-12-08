@@ -17,6 +17,14 @@ A named agent that runs a part step instead of the role's agent; the pipeline is
 
 ***
 
+### capabilities?
+
+> `optional` **capabilities?**: (`"none"` \| `"writes_worktree"` \| `"merges_branch"` \| `"opens_pr"`)[]
+
+What a step made from a template does to the chain's Git work, set by the store from the template; absent on a step written inline.
+
+***
+
 ### config?
 
 > `optional` **config?**: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>

@@ -2731,6 +2731,8 @@ declare module '@timon/ui' {
     kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | `${string}:${string}`;
     /** The step template the step was made from (`<id>@<version>`); the built-in steps come from the built-in templates `code`, `review`, `merge` and `doc`. */
     template?: string;
+    /** What a step made from a user template does to the chain's Git work, carried from that template; absent on a built-in or an inline step, whose capabilities follow from its kind. */
+    capabilities?: ('none' | 'writes_worktree' | 'merges_branch' | 'opens_pr')[];
     /** Project role whose agent runs the step; absent on a `wait_*` step, which the daemon runs. */
     role?: string;
     /** A named agent that runs a part step instead of the agent of its role (the post); the pipeline then only runs in that agent's project. */
