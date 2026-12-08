@@ -928,6 +928,12 @@ step. A required field left empty, or one the contract refuses, is said on the
 field; a step that no longer waits (answered, past its deadline, its task
 moved) closes the dialog and says so.
 
+The steps waiting for you are also listed at the top of the board, under
+**A step waits for your answer**, and the notification opens the step's form
+directly. This is how a named person answers a step in a chain that is not
+theirs: they need no access to the chain's tasks, which stay their owner's,
+and they see the step's instructions and form, nothing else of the chain.
+
 ### Wait for your approval
 
 A person's step is the general way to put someone in a chain. When an agent
