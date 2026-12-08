@@ -563,16 +563,24 @@ pipelines, an agent only reads them.
 In a pipeline, a step names its template with `template`, its id and the
 version it was made from, `"security-review@2"` (an id alone takes the latest
 version, which saving then writes down). Saving fills the step's kind, runner,
-instructions, models, contract and proofs from the template; the step keeps
-what belongs to its place in the pipeline (`on`, `maxIterations`, `maxVisits`,
-`terminal`) and may set its own:
+instructions, models, contract, proofs and capabilities from the template; the
+step keeps what belongs to its place in the pipeline (`on`, `maxIterations`,
+`maxVisits`, `terminal`) and may set its own:
 
 - `role` and `agent`, which replace the template's runner;
-- `instructions`, when it has some;
+- `instructions`, when it has some (an empty text keeps the template's; a value
+  that is not text is refused, as on a step written without a template);
 - `backend` and `model`, or `fallbackBackend` and `fallbackModel`, each pair
   replacing the template's;
 - more `output` fields and `proof`s. A field of the template is never changed
   or removed: a step that declares it differently is refused.
+
+A step made from one of your templates carries its `capabilities`, plus what a
+proof it adds gives its kind (a code step that adds a `merged_sha` proof also
+merges its branch). Timon sets them when you save: a step sent back as it was
+read keeps them, and any other value is refused. A step written inline, or made
+from a built-in template, has none written: its capabilities follow from its
+kind and proofs.
 
 Each change to a template writes a new version and keeps the earlier ones: a
 pipeline keeps the version it names until you save it with another, so editing
@@ -580,7 +588,8 @@ a template never changes a pipeline behind your back. A chain keeps the
 resolved steps it started with, like the rest of its pipeline.
 
 A template belongs to the account that wrote it, as a pipeline does: a
-pipeline uses the templates its owner sees. Deleting a template is refused
+pipeline uses the templates its owner sees. On an install with no account yet,
+what the CLI saves belongs to the operator, who sees every template. Deleting a template is refused
 while a pipeline uses it, and the refusal names your pipelines that do (the
 others are only counted). When a template a pipeline uses is no longer one its
 owner sees, the pipeline is shown unavailable when you launch work, and a task
@@ -596,6 +605,7 @@ Each step has these fields:
 | `id` | The step's name in the pipeline, in lowercase letters, digits, `-` or `_` |
 | `kind` | `code`, `review`, `merge` or `doc` for a part; `open_pr`, `wait_checks`, `wait_remote_review`, `wait_remote_merge` ([GitHub steps](#github-steps)) or a plugin's kind ([Plugin steps](#plugin-steps)) once per job |
 | `template` | Optional, on a `code`, `review`, `merge` or `doc` step: the step template it comes from, `<id>@<version>` ([The step library](#the-step-library)) |
+| `capabilities` | Set by Timon on a step made from one of your templates: what it does to the branch, which the graph checks read ([The step library](#the-step-library)) |
 | `role` | The project role whose agent runs the step (`code`, `review`, `merge`, `research`, `chore`; see `timon project roles`): that role's agent, settings and planner models run it, and its `kind` still decides what the step does. A `doc` step has the `doc` role by default and runs on the agent that holds the librarian role, or another role; no other step can have the `doc` role. The wait steps and plugin steps, which the daemon runs, have none |
 | `agent` | Optional: an agent that runs a part step instead of the agent of its `role`, which stays the step's post for the planner's models. Only in a pipeline of your own, never on a step run once per job; saving checks that the agent exists and works in its project's repository. The pipeline then only runs in that agent's project ([Kind and runner of a step](#kind-and-runner-of-a-step)) |
 | `on` | Where the chain goes next on `pass`, `fail` and `timeout`: any part step, forward or back to an earlier one (a loop), never the step itself |
@@ -622,8 +632,9 @@ second code round). Saving checks the graph:
   step. Only doc steps written after it may stop reaching it: they run once it
   released its dependents. A loop past the terminal step that never comes back
   to it is refused;
-- a step that merges the branch, or opens a pull request from it, comes after
-  a step that writes the worktree on every path from the entry step.
+- a step that merges the branch comes after a step that writes the worktree on
+  every path from the entry step, and a pipeline with a step that opens a pull
+  request (run once per job) has a part step that writes the worktree.
 
 These checks read what each step does to the branch (its capabilities, see
 [The step library](#the-step-library)), not the name of its kind.
