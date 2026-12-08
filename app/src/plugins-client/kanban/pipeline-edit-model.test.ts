@@ -661,6 +661,47 @@ test('a person\'s step and a library step inserted on the line: the daemon accep
   assert.deepEqual(setAssignee(step, { user: 'u-1' }).assignee, { user: 'u-1' });
 });
 
+test('a person\'s step or a human template inserted on the terminal step before a trailing doc takes the terminal flag: drawn order and daemon agree', async () => {
+  const schema = await daemonSchema();
+  let base = newPipelineDraft('Mine').steps;
+  base = insertStep(base, 'code', 'merge').steps;
+  base = insertStep(base, 'merge', 'doc').steps;
+  assert.deepEqual(line(base), [
+    { id: 'code', pass: 'merge', fail: undefined, terminal: false },
+    { id: 'merge', pass: 'doc', fail: undefined, terminal: true },
+    { id: 'doc', pass: undefined, fail: undefined, terminal: false },
+  ]);
+  accepted(schema, base);
+
+  const person = insertBuiltStep(base, 'merge', humanStep(base));
+  assert.deepEqual(line(person.steps), [
+    { id: 'code', pass: 'merge', fail: undefined, terminal: false },
+    { id: 'merge', pass: 'sign-off', fail: undefined, terminal: false },
+    { id: 'sign-off', pass: 'doc', fail: undefined, terminal: true },
+    { id: 'doc', pass: undefined, fail: undefined, terminal: false },
+  ]);
+  accepted(schema, person.steps);
+
+  const legal = templateStep({
+    id: 'legal', version: 1, executor: 'human', assignee: { user: 'u-2' },
+    output: { decision: { type: 'enum', values: ['approve', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'decision', equals: 'approve' }],
+  }, base)!;
+  const linked = insertBuiltStep(base, 'merge', legal);
+  assert.deepEqual(line(linked.steps), [
+    { id: 'code', pass: 'merge', fail: undefined, terminal: false },
+    { id: 'merge', pass: 'legal', fail: undefined, terminal: false },
+    { id: 'legal', pass: 'doc', fail: undefined, terminal: true },
+    { id: 'doc', pass: undefined, fail: undefined, terminal: false },
+  ]);
+  accepted(schema, linked.steps);
+
+  // Inserted before the terminal step, nothing moves: the flag stays on merge.
+  const before = insertBuiltStep(base, 'code', humanStep(base));
+  assert.deepEqual(line(before.steps).map((s) => [s.id, s.terminal]), [['code', false], ['sign-off', false], ['merge', true], ['doc', false]]);
+  accepted(schema, before.steps);
+});
+
 type Resolver = {
   resolveStepTemplates: (raw: unknown, lookup: (id: string, version: number | null) => unknown) => { raw: unknown; issues: unknown[] };
   stepTemplateSchema: { parse: (input: unknown) => unknown };

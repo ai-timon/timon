@@ -177,9 +177,12 @@ export function insertableKinds(steps: readonly PipelineStepView[], afterId: str
  * `afterId` now passes to the new step, which passes on to where `afterId`
  * led (a doc only to another doc). Only that arrow changes; every other
  * transition and the terminal flag stay as they were, so an edit never alters
- * a path it did not touch. The one exception: a step added after the terminal
- * step at the end of its path (no pass of its own) becomes the terminal step,
- * unless it is a doc, which is written once the chain has ended.
+ * a path it did not touch. The one exception: a step added right after the
+ * terminal step, at the end of its path or before the doc written once the
+ * chain has ended, becomes the terminal step (unless it is a doc itself): it
+ * is drawn after the terminal step, and the daemon refuses a step that leads
+ * only past the terminal one, so the flag moves to where the drawing ends the
+ * chain.
  */
 export function insertStep(steps: readonly PipelineStepView[], afterId: string, kind: ChainStepKind): { steps: PipelineStepView[]; id: string } {
   return insertBuiltStep(steps, afterId, defaultStep(kind, steps));
@@ -192,8 +195,9 @@ export function insertBuiltStep(steps: readonly PipelineStepView[], afterId: str
   const after = steps[index];
   if (!after || after.scope !== 'part') return { steps: [...steps, step], id: step.id };
   const onward = after.on.pass;
-  const leadsOn = onward !== undefined && (kind !== 'doc' || steps.find((s) => s.id === onward)?.kind === 'doc');
-  const takesTerminal = after.terminal && onward === undefined && kind !== 'doc';
+  const onwardIsDoc = onward !== undefined && steps.find((s) => s.id === onward)?.kind === 'doc';
+  const leadsOn = onward !== undefined && (kind !== 'doc' || onwardIsDoc);
+  const takesTerminal = after.terminal && (onward === undefined || onwardIsDoc) && kind !== 'doc';
   const inserted: PipelineStepView = {
     ...step,
     on: leadsOn ? { ...step.on, pass: onward } : step.on,
