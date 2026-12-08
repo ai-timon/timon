@@ -313,7 +313,9 @@ export function StepLibrary(): ReactElement {
     ? draft.body : selected ? templateBody(selected) : null;
   const dirty = !!draft && (draft.id === NEW_TEMPLATE_ID || (selected !== null && draft.id === selected.id && templateChanged(selected, draft.body)));
   const readOnly = !canEdit || (!isNew && (selected?.builtin ?? true));
-  useLeaveGuard(dirty);
+  // The library's draft lives in this component only: the page's tab back to
+  // the pipelines unmounts it, so that tab asks as a link out does.
+  useLeaveGuard(dirty, '[data-leaves-steps]');
 
   /** Moving to another template drops an unsaved change, once the person agreed. */
   const leave = async (): Promise<boolean> => {

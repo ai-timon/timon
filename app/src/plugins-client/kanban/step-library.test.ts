@@ -272,3 +272,49 @@ test('the page opens on the tab its address names, and the tabs switch between p
     await m.unmount();
   }
 });
+
+test('a step template not yet saved asks before the pipelines tab drops it; cancelling keeps the tab and the draft', async () => {
+  const m = await mount({ page: true });
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  const asked: string[] = [];
+  let answer = false;
+  answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
+  const pipelinesTab = () => document.querySelector('[data-pipelines-tab="pipelines"]');
+  const settle = () => m.until(() => true, 'the dialog answered');
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-template-create]'), 'the library');
+
+    // Clean: the tab switches at once, nothing asked.
+    await m.click(pipelinesTab());
+    await m.until(() => !document.querySelector('[data-step-library]'), 'the pipelines tab');
+    assert.deepEqual(asked, []);
+    await m.click(document.querySelector('[data-pipelines-tab="steps"]'));
+    await m.until(() => !!document.querySelector('[data-template-create]'), 'the library again');
+
+    // A draft: the tab asks; cancelled, the steps tab and the draft stay.
+    await m.click(document.querySelector('[data-template-create]'));
+    await m.until(() => !!document.querySelector('[data-template-name]'), 'the new template');
+    await m.type(document.querySelector('[data-template-name]'), 'Legal sign-off');
+    await m.click(pipelinesTab());
+    await settle();
+    assert.deepEqual(asked, ['Leave with unsaved changes?'], 'the confirmation a link out asks');
+    assert.ok(document.querySelector('[data-step-library]'), 'still on the steps tab');
+    assert.equal(window.location.search, '?tab=steps');
+    assert.equal(document.querySelector<HTMLInputElement>('[data-template-name]')?.value, 'Legal sign-off');
+
+    // Confirmed: the pipelines tab opens and the draft is gone.
+    answer = true;
+    await m.click(pipelinesTab());
+    await m.until(() => !document.querySelector('[data-step-library]'), 'the pipelines tab after the confirmation');
+    assert.equal(asked.length, 2);
+    assert.equal(window.location.search, '');
+    await m.click(document.querySelector('[data-pipelines-tab="steps"]'));
+    await m.until(() => !!document.querySelector('[data-template-create]'), 'the library once more');
+    assert.equal(document.querySelector('[data-template-item=":new"]'), null);
+    assert.notEqual(editorOf()?.getAttribute('data-template-editor'), ':new', 'the draft was dropped');
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});

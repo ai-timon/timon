@@ -29,7 +29,7 @@ export function KanbanPipelinesPage(): ReactElement {
   };
   const tabButton = (id: Tab, label: string) => (
     <button type="button" role="tab" id={`kanban-pipelines-tab-${id}`} aria-selected={tab === id} aria-controls={`kanban-pipelines-panel-${id}`}
-      data-pipelines-tab={id} onClick={() => open(id)}
+      data-pipelines-tab={id} data-leaves-steps={tab === 'steps' && id !== 'steps' ? '' : undefined} onClick={() => open(id)}
       className={cn('rounded-md px-3 py-1 text-[13px] font-medium transition-colors',
         tab === id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
       {label}
