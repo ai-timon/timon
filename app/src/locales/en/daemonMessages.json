@@ -381,6 +381,11 @@
       "title": "A step is waiting for your approval",
       "body": "{title}: step {step} is done and waits for your decision. Approve it or request changes from the task on the board."
     },
+    "human_step_waiting": {
+      "title": "A step is waiting for you",
+      "body": "{title}: step {step} waits for you. Open the task on the board and fill in its form."
+    },
+    "human_step_assignee_unavailable": "Step {step} waits for an account that no longer exists or is disabled. Choose another assignee in the pipeline, or let a superadmin close the step once the task is back in the queue.",
     "publication_approval_requested": {
       "title": "A pull request is waiting for your approval",
       "body": "{title}: nothing of {branch} is pushed until you approve its pull request. Approve it or request changes from the task on the board."

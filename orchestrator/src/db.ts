@@ -2221,6 +2221,28 @@ CREATE TABLE IF NOT EXISTS chain_approvals (
   resolved_at INTEGER,
   comment TEXT
 )`);
+// A person's step of a user pipeline (`human-step.ts`): the step's task is
+// never dispatched; this row says who it waits for and until when. The
+// assignee is resolved when the step opens (the chain root's owner, or the
+// account the step names); null when there is none (a root with no owner),
+// which leaves it to a superadmin. `deadline_at` null: it never expires.
+// `status`: `pending`, `done` (closed through its form) or `timed_out` (the
+// deadline passed). Goes with its task.
+db.exec(`
+CREATE TABLE IF NOT EXISTS chain_human_steps (
+  id TEXT PRIMARY KEY,
+  root_task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL UNIQUE REFERENCES tasks(id) ON DELETE CASCADE,
+  step_id TEXT NOT NULL,
+  iteration INTEGER NOT NULL,
+  assignee_user_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  opened_at INTEGER NOT NULL,
+  deadline_at INTEGER,
+  closed_by TEXT,
+  closed_at INTEGER
+)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_chain_human_steps_status ON chain_human_steps(status)`);
 // The step of its chain's pipeline a task stands for (`pipeline-chain.ts`
 // `chainStepOf`), written by the daemon on every chain task it creates. The
 // root carries none: it stands for the entry step. The chain engine follows
@@ -2936,6 +2958,21 @@ export type ChainApprovalRow = {
   comment: string | null;
   /** 'step' (a closed chain step) or 'publish' (a job's pull request); see the `kind` migration. */
   kind?: 'step' | 'publish';
+};
+
+/** A person's step of a chain (`chain_human_steps`). */
+export type ChainHumanStepRow = {
+  id: string;
+  root_task_id: string;
+  task_id: string;
+  step_id: string;
+  iteration: number;
+  assignee_user_id: string | null;
+  status: 'pending' | 'done' | 'timed_out';
+  opened_at: number;
+  deadline_at: number | null;
+  closed_by: string | null;
+  closed_at: number | null;
 };
 
 /** A plugin step of a job, as the daemon ran it (`plugin_job_steps`). */
@@ -6388,6 +6425,58 @@ export const dbApi = {
       resetChainStmt.run(row.task_id);
       return true;
     }).immediate();
+  },
+  /** Opens a person's step on its task. Once per task: false when the task
+   *  already has its row (a replay of the chain that created it). */
+  createHumanStep(h: Pick<ChainHumanStepRow, 'id' | 'root_task_id' | 'task_id' | 'step_id' | 'iteration' | 'assignee_user_id' | 'opened_at' | 'deadline_at'>): boolean {
+    return db.prepare(
+      `INSERT OR IGNORE INTO chain_human_steps (id, root_task_id, task_id, step_id, iteration, assignee_user_id, status, opened_at, deadline_at)
+       VALUES (@id, @root_task_id, @task_id, @step_id, @iteration, @assignee_user_id, 'pending', @opened_at, @deadline_at)`,
+    ).run(h).changes === 1;
+  },
+  getHumanStep(id: string): ChainHumanStepRow | undefined {
+    return db.prepare(`SELECT * FROM chain_human_steps WHERE id = ?`).get(id) as ChainHumanStepRow | undefined;
+  },
+  /** The person's step a task stands for, if it is one. */
+  humanStepOfTask(taskId: string): ChainHumanStepRow | undefined {
+    return db.prepare(`SELECT * FROM chain_human_steps WHERE task_id = ?`).get(taskId) as ChainHumanStepRow | undefined;
+  },
+  /** Every person's step still waiting, oldest first. */
+  listPendingHumanSteps(): ChainHumanStepRow[] {
+    return db.prepare(`SELECT * FROM chain_human_steps WHERE status = 'pending' ORDER BY opened_at ASC, rowid ASC`).all() as ChainHumanStepRow[];
+  },
+  /**
+   * Records that a person closed their step with `output` (its contract
+   * checked), in one transaction: the row and the output together, or
+   * neither. False when it no longer waits (closed or expired already): only
+   * the first closing counts. The caller then closes the task.
+   */
+  closeHumanStep(id: string, userId: string, output: Record<string, unknown>): boolean {
+    return db.transaction((): boolean => {
+      const row = db.prepare(`SELECT task_id, step_id FROM chain_human_steps WHERE id = ? AND status = 'pending'`).get(id) as
+        { task_id: string; step_id: string } | undefined;
+      if (!row) return false;
+      db.prepare(`UPDATE chain_human_steps SET status = 'done', closed_by = ?, closed_at = ? WHERE id = ? AND status = 'pending'`)
+        .run(userId, Date.now(), id);
+      dbApi.setTaskStepOutput(row.task_id, row.step_id, output);
+      return true;
+    }).immediate();
+  },
+  /** Marks a person's step expired once its deadline passed. False when it
+   *  no longer waits, or its deadline has not passed at `now`. */
+  expireHumanStep(id: string, now: number): boolean {
+    return db.prepare(
+      `UPDATE chain_human_steps SET status = 'timed_out', closed_at = ?
+        WHERE id = ? AND status = 'pending' AND deadline_at IS NOT NULL AND deadline_at <= ?`,
+    ).run(now, id, now).changes === 1;
+  },
+  /** Persons' steps settled (closed or expired) whose task is not DONE yet:
+   *  a daemon stopped between the two writes. */
+  listSettledHumanStepsAwaitingTask(): ChainHumanStepRow[] {
+    return db.prepare(
+      `SELECT h.* FROM chain_human_steps h JOIN tasks t ON t.id = h.task_id
+        WHERE h.status != 'pending' AND t.status = 'PENDING'`,
+    ).all() as ChainHumanStepRow[];
   },
   /** The plugin steps a job ran or tried, in no order (the definition orders them). */
   listPluginJobSteps(jobId: string): PluginJobStepRow[] {

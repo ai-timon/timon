@@ -1526,7 +1526,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       verdict: typeof body.verdict === 'string' ? body.verdict : null,
       mergedSha: typeof body.merged_sha === 'string' ? body.merged_sha : task.merged_commit_sha,
     });
-    if (!step.ok) { res.status(400).json(stepCloseErrorBody(step.error)); return; }
+    if (!step.ok) { res.status(step.error.status).json(stepCloseErrorBody(step.error)); return; }
     const accepted = step.accepted;
     let verdict: 'pass' | 'changes_requested' | null = null;
     // A checked contract judged the verdict against the step's own values.
@@ -1911,7 +1911,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
         verdict: null,
         mergedSha: sha ?? task.merged_commit_sha,
       });
-      if (!step.ok) { res.status(400).json(stepCloseErrorBody(step.error)); return; }
+      if (!step.ok) { res.status(step.error.status).json(stepCloseErrorBody(step.error)); return; }
       accepted = step.accepted;
       if (accepted?.mergedSha && accepted.mergedSha !== task.merged_commit_sha && sha === null) {
         if (!/^[0-9a-f]{7,40}$/i.test(accepted.mergedSha)) {

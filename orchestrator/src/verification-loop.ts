@@ -52,7 +52,8 @@ import { randomUUID } from 'node:crypto';
 import { dbApi, type TaskRow, type TaskType } from './db.js';
 import { builtinDefinitionFor, definitionFor, DEFAULT_PIPELINE } from './pipeline-modes.js';
 import type { ChainDefinition } from './pipeline-chain.js';
-import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
+import { isHumanStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import { humanStepFeedback, openHumanStep } from './human-step.js';
 import {
   maxIterationsOf, nextStep, partStepById, partStepOf, spawnsNext, stepOutcome, type ChainNext,
 } from './pipeline-evaluator.js';
@@ -329,6 +330,23 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   // A user pipeline may also lead from a code step to another code step, or
   // loop back to an earlier one: the same branch, a new round of work.
   if (spawnsNext(next, 'code') || (next.kind === 'waiting' && next.reason === 'max_iterations')) {
+    await followStep(task, chain, definition, next);
+    return;
+  }
+  // A person's step after the code step: the code kind's own behaviours
+  // still apply (nothing after a branch marked merged or with no changes:
+  // the chain ends there), then the person is asked.
+  if (next.kind === 'spawned' && isHumanStepKind(next.step.kind)) {
+    if (task.merged_commit_sha) {
+      console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip step ${next.step.id}`);
+      return;
+    }
+    const diff = await diffSummary(task);
+    const integrated = diff && !diff.hasChanges ? await integratedWork(task) : null;
+    if (!diff || (!diff.hasChanges && !integrated)) {
+      console.log(`[verification] code ${task.id} DONE with no diff — skip step ${next.step.id}`);
+      return;
+    }
     await followStep(task, chain, definition, next);
     return;
   }
@@ -769,6 +787,11 @@ async function followStep(
     spawnReviewRound(task, root, chain, next.iteration, feedback ?? null, next.step);
     return true;
   }
+  if (isHumanStepKind(next.step.kind)) {
+    // A person's step: its task waits for its assignee, never an agent.
+    openHumanStep(task, root, next.step, next.iteration);
+    return true;
+  }
   return false;
 }
 
@@ -1128,7 +1151,9 @@ export async function reconcileMissingChangesRequested(): Promise<void> {
 export async function reconcileMissingUserSteps(): Promise<void> {
   const cutoff = Date.now() - RECONCILE_MAX_AGE_MS;
   for (const task of dbApi.listTasks('DONE')) {
-    if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge' && task.type !== 'doc') continue;
+    // A person's step closes as a chore; a chore that stands for no step is
+    // skipped just below.
+    if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge' && task.type !== 'doc' && task.type !== 'chore') continue;
     if (task.updated_at < cutoff) continue;
     const chain = dbApi.chainDefinitionOf(task);
     if (chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) continue;
@@ -1202,6 +1227,9 @@ export async function runVerificationChain(task: TaskRow, chain?: ChainDefinitio
   if (task.type === 'code') return handleCodeDone(task, chain);
   if (task.type === 'review') return handleReviewDone(task, chain);
   if (task.type === 'merge' || task.type === 'doc') return handleStepDone(task, chain);
+  // A person's step closes as a chore of its chain; any other chore stands
+  // for no step, and `userChainNext` leaves it alone.
+  if (task.type === 'chore') return handleStepDone(task, chain);
 }
 
 /**
@@ -1227,16 +1255,18 @@ export function userChainNext(
 }
 
 /**
- * A merge or doc step of a user pipeline whose transition leads on to a
- * step other than a doc (a review, a code round, another merge), or loops
- * past its bound. A doc the transition leads to is `doc-task.ts`'s to create.
- * A built-in's merge only leads to its doc, and its doc to nothing, so
- * nothing here runs for one.
+ * A merge, doc or person's step of a user pipeline whose transition leads on
+ * to a step other than a doc (a review, a code round, another merge, a
+ * person's step), or loops past its bound. A doc the transition leads to is
+ * `doc-task.ts`'s to create. A built-in's merge only leads to its doc, and
+ * its doc to nothing, so nothing here runs for one. What a person handed over
+ * reaches the next step's brief as data.
  */
 async function handleStepDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
   const evaluated = userChainNext(task, resolved);
   if (!evaluated) return;
-  await followStep(task, evaluated.chain, evaluated.definition, evaluated.next);
+  const feedback = isHumanStepKind(evaluated.step.kind) ? humanStepFeedback(task, evaluated.step) : undefined;
+  await followStep(task, evaluated.chain, evaluated.definition, evaluated.next, feedback);
 }
 
 /** The repair loop's bound in the default pipeline (`full`), read from its

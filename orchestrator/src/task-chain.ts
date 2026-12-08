@@ -66,6 +66,9 @@ import { holdChainForApproval } from './chain-approval-flow.js';
 // The landing replay of an integration branch is the second half of a chain's
 // closure; re-exported so `reconcile.ts` keeps its three imports.
 export { reconcileLandedIntegrations } from './integration-landing.js';
+// A person's step past its deadline closes into its `timeout` transition, the
+// start of its chain's next run: re-exported for `reconcile.ts` likewise.
+export { expireHumanSteps } from './human-step.js';
 
 /**
  * Chaining attempts before explicitly giving up.

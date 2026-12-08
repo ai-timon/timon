@@ -30,7 +30,7 @@ import type { TaskRow } from '../../db.js';
 import { describeStepOutputIssues, readUserStepOutput, type StepOutputIssue } from '../../pipeline-step-output.js';
 import { userPipelineStepOf } from '../../user-pipeline-step.js';
 import { parseReviewVerdict } from '../../review-verdict.js';
-import type { PipelineStep } from '../../pipeline-definition.js';
+import { isHumanStepKind, type PipelineStep } from '../../pipeline-definition.js';
 import { apiError } from '../../api-error.js';
 
 export type StepCloseCheck =
@@ -44,7 +44,17 @@ export type StepCloseCheck =
         mergedSha: string | null;
       } | null;
     }
-  | { ok: false; error: { code: 'step_output_invalid' | 'step_output_unexpected'; message: string; issues: StepOutputIssue[]; step?: string } };
+  | {
+      ok: false;
+      error: {
+        code: 'step_output_invalid' | 'step_output_unexpected' | 'human_step_form_only';
+        message: string;
+        issues: StepOutputIssue[];
+        step?: string;
+        /** 403 for a person's step closed here, 400 otherwise. */
+        status: 400 | 403;
+      };
+    };
 
 /**
  * Checks a DONE closing of `task` against its user pipeline step, if it has
@@ -66,6 +76,21 @@ export function checkStepClose(
         code: 'step_output_unexpected',
         message: 'output is only for a task of a Kanban pipeline step with an output contract: close with comment, verdict and merged_sha',
         issues: [{ path: ['output'], message: 'this task has no step contract' }],
+        status: 400,
+      },
+    };
+  }
+  // A person's step is closed by its assignee through its form, never here:
+  // not by an agent or a token, and not by a person bypassing its contract.
+  if (isHumanStepKind(user.step.kind)) {
+    return {
+      ok: false,
+      error: {
+        code: 'human_step_form_only',
+        message: `step "${user.step.id}" is a person's step: its assignee closes it from the board, through its form (/api/kanban/human-steps)`,
+        issues: [],
+        step: user.step.id,
+        status: 403,
       },
     };
   }
@@ -84,6 +109,7 @@ export function checkStepClose(
         message: `the closing does not meet the contract of step "${user.step.id}": ${describeStepOutputIssues(reading.issues)}. Fix these fields and close again.`,
         issues: reading.issues,
         step: user.step.id,
+        status: 400,
       },
     };
   }
@@ -126,6 +152,8 @@ export function withVerdictLine(comment: string, verdict: 'pass' | 'changes_requ
 export function stepCloseErrorBody(error: Extract<StepCloseCheck, { ok: false }>['error']): Record<string, unknown> {
   const body = error.code === 'step_output_invalid'
     ? apiError('step_output_invalid', error.message, { detail: error.message, step: error.step ?? '' })
-    : apiError('step_output_unexpected', error.message, { detail: error.message });
+    : error.code === 'human_step_form_only'
+      ? apiError('human_step_form_only', error.message, { step: error.step ?? '' })
+      : apiError('step_output_unexpected', error.message, { detail: error.message });
   return { ...body, issues: error.issues };
 }
