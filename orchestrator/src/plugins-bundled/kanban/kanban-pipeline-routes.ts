@@ -48,7 +48,7 @@ import { forbidden, rejectIfDenied, requireAuth, viewerFromRequest } from '../..
 export const KANBAN_PIPELINES_MANAGE = 'kanban-pipelines:manage';
 
 /** Identity and `kanban:read`; answers the refusal itself. */
-function readable(req: Request, res: Response): boolean {
+export function readable(req: Request, res: Response): boolean {
   if (!requireAuth(req, res)) return false;
   return !rejectIfDenied(req, res, 'kanban:read');
 }
@@ -65,15 +65,16 @@ function writeOptions(req: Request): KanbanPipelineWriteOptions {
   return { authorize: (def) => pipelineLlmRefusal(def.steps, authority) };
 }
 
-/** Identity, not a mission, and `kanban-pipelines:manage`; answers the refusal itself. */
-function writable(req: Request, res: Response): boolean {
+/** Identity, not a mission, and `kanban-pipelines:manage`; answers the refusal
+ *  itself. `what` names what is written, for the refusal. */
+export function writable(req: Request, res: Response, what = 'a Kanban pipeline'): boolean {
   const auth = requireAuth(req, res);
   if (!auth) return false;
   if (auth.missionId != null) {
     forbidden(req, res, {
       kind: 'permission',
       permission: KANBAN_PIPELINES_MANAGE,
-      reason: 'a mission never writes a Kanban pipeline',
+      reason: `a mission never writes ${what}`,
       hint: 'Ask the user to change it from the board or with the CLI outside a mission.',
     });
     return false;
