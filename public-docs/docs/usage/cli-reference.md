@@ -198,6 +198,8 @@ Kanban pipelines (what follows a task on its own: review, merge, doc):
   timon task pipeline duplicate <id> [--id NEW_ID] [--name TEXT]
                                                the way to start from a built-in
   timon task pipeline delete <id>              started chains keep running on their copy
+  timon task pipeline propose --rationale TEXT [--pipeline ID --version N] [--name TEXT] [--id ID] [--file PATH]
+                                               inside a mission: a card the user creates, nothing stored before
 
 Kanban step library (reusable steps a pipeline step names: template "<id>@<version>"):
   timon task step list                         built-ins first (read-only), then your account's
@@ -209,6 +211,9 @@ Kanban step library (reusable steps a pipeline step names: template "<id>@<versi
   timon task step duplicate <id> [--id NEW_ID] [--name TEXT]
                                                the way to start from a built-in
   timon task step delete <id>                  refused while a pipeline uses it
+  timon task step propose --rationale TEXT [--template ID --version N] [--name TEXT] [--id ID] [--file PATH] [--reset FIELD,…]
+                                               inside a mission: a card the user creates, nothing stored before
+  timon task proposal get <id>                 a proposal's outcome: pending, accepted, dismissed or expired
 
   timon backends [--json]                     backends and models actually available
 
@@ -875,10 +880,18 @@ usage: timon task pipeline delete <id>
 usage: timon task pipeline get <id>
 ```
 
-### timon task pipeline list|get|create|update|duplicate|delete …
+### timon task pipeline propose --rationale TEXT [--pipeline ID --version N] …
 
 ```text
-usage: timon task pipeline <list|get|create|update|duplicate|delete> …
+usage: timon task pipeline propose --rationale TEXT [--pipeline ID --version N] [--name TEXT] [--id ID] [--file PATH]
+       (inside a mission: a card the user creates or dismisses, nothing stored before; without --pipeline, a new
+        pipeline whose steps come from --file or stdin; with it, a change from version N, --file giving the new steps)
+```
+
+### timon task pipeline list|get|create|update|duplicate|propose|delete …
+
+```text
+usage: timon task pipeline <list|get|create|update|duplicate|propose|delete> …
 ```
 
 ### timon task step create --name TEXT [--id ID] [--file PATH]  (or pipe the JSON on …
@@ -915,10 +928,24 @@ usage: timon task step delete <id>
 usage: timon task step get <id> [--version N]
 ```
 
-### timon task step list|get|create|update|duplicate|delete …
+### timon task step propose --rationale TEXT [--template ID --version N] [--name TEXT] …
 
 ```text
-usage: timon task step <list|get|create|update|duplicate|delete> …
+usage: timon task step propose --rationale TEXT [--template ID --version N] [--name TEXT] [--id ID] [--file PATH] [--reset FIELD,…]
+       (inside a mission: a card the user creates or dismisses, nothing stored before; without --template, a new
+        template whose fields come from --file or stdin; with it, a change from version N)
+```
+
+### timon task step list|get|create|update|duplicate|propose|delete …
+
+```text
+usage: timon task step <list|get|create|update|duplicate|propose|delete> …
+```
+
+### timon task proposal get id
+
+```text
+usage: timon task proposal get <id>
 ```
 
 ### timon task …

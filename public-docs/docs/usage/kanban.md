@@ -537,9 +537,49 @@ theirs. Agents and MCP clients have the same operations as tools:
 `kanban_pipeline_list`, `kanban_pipeline_get`, `kanban_pipeline_create`,
 `kanban_pipeline_update`, `kanban_pipeline_duplicate` and
 `kanban_pipeline_delete` ([Tools Timon gives agents](agent-tools.md#pipelines-and-routines));
-an agent only reads them (see [Who can see and change a
-pipeline](#who-can-see-and-change-a-pipeline)). The commands are listed in the
-[CLI reference](cli-reference.md).
+an agent reads them and proposes new ones ([An agent proposes a pipeline or a
+step](#an-agent-proposes-a-pipeline-or-a-step)), but never writes one (see
+[Who can see and change a pipeline](#who-can-see-and-change-a-pipeline)). The
+commands are listed in the [CLI reference](cli-reference.md).
+
+### An agent proposes a pipeline or a step
+
+Ask an agent to design a pipeline ("a code step, two reviews on different
+models, then a merge") or a step template, and it answers with a **proposal**:
+a card in your conversation with it. Nothing is stored until you decide.
+
+The card shows what you would get:
+
+- for a pipeline, its steps on a read-only canvas, with their arrows (backward
+  ones included) and visit budgets, then each step's runner or the person it
+  waits for, its models, and the steps that write on GitHub or another remote;
+- for a step template, who runs it, its models, instructions, contract and
+  proofs;
+- for a change of one of yours, what differs from its current version;
+- the agent's reason, in a sentence or two.
+
+Then:
+
+- **Create** (a new one) or **Apply** (a change) stores it as if you had saved
+  it from the editor: it is yours, the models it names must be ones your
+  account may choose, and you are the person recorded as allowing its remote
+  writes. Creating needs **Create, update and delete Kanban pipelines**.
+- **Open in the editor** opens it in the pipelines page (the **Steps** tab for a
+  template), filled in and not saved: change what you want, then save it
+  yourself.
+- **Dismiss** closes the card.
+
+The agent hears your decision as a message. A change proposed from a version
+that someone saved over meanwhile is refused when you click: ask the agent to
+propose it again from the current version. A proposal you leave alone expires
+after 7 days.
+
+Agents propose with `kanban_pipeline_propose` and `kanban_step_propose`, and
+read the outcome (pending, accepted, dismissed or expired) with
+`kanban_proposal_get`; the CLI equivalents, inside a mission, are
+`timon task pipeline propose`, `timon task step propose` and
+`timon task proposal get`. A proposal is checked as a save would be: a refused
+one names the faulty step and field, and no card appears.
 
 ### The step library
 
@@ -1200,7 +1240,9 @@ pipelines** (`kanban-pipelines:manage`), which a superadmin holds and which you
 can give through a role. Your own `timon` CLI on the machine that runs Timon
 holds it, so `timon task pipeline create` works for you as it is. An agent
 never writes a pipeline: inside a mission, every write is refused, whatever the
-account that started it holds. Step templates follow the same rules. Approving a step stays a person's decision
+account that started it holds; it proposes one instead, which a person creates
+from a card ([An agent proposes a pipeline or a
+step](#an-agent-proposes-a-pipeline-or-a-step)). Step templates follow the same rules. Approving a step stays a person's decision
 ([Wait for your approval](#wait-for-your-approval)).
 
 ## Task returns in the chat
