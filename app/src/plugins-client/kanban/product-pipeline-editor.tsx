@@ -16,11 +16,12 @@ import {
 } from './pipeline-edit-model';
 import {
   AddJobStepButton, AddProof, AgentFields, ContractFields, InsertStepButton, IssueLines, KindField, OnFailField, PluginConfigFields, ProofRow,
-  PublicationApprovalField, TransitionFields,
+  PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
 } from './pipeline-step-editing';
+import { HumanStepForm } from './human-step-form';
 import {
   canvasArrows, canvasLayout, chainSummary, approvalOtherwise, failGoesBack, hasOwnInstructions, leavesWhen, orderPipelines, passTarget, proofOtherwise,
-  proofText, stepBehaviours, transitionRuns, type CanvasArrow, type CanvasArrowKind,
+  proofText, stepBehaviours, transitionRuns, type CanvasArrow, type CanvasArrowKind, goesBack, stepsInLoops, visitBudget,
 } from './pipeline-editor-model';
 import {
   isDaemonRunKind, isGithubStepKind, isPluginProofId, isPluginStepKind, type BuiltinStepKind, type ChainStepKind, type HumanStepKind, type KanbanPipelineView,
@@ -170,7 +171,11 @@ function PipelineList({ editor }: { editor: PipelineEditorValue }): ReactElement
 
 // ─── Canvas ──────────────────────────────────────────────────────────────
 
-function StepCard({ step, editor, pipeline }: { step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView }): ReactElement {
+function StepCard({ step, editor, pipeline, looped = false }: {
+  step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView;
+  /** On a loop: the visit budget the card shows is what stops it, and stands out. */
+  looped?: boolean;
+}): ReactElement {
   const selected = editor.selectedStepId === step.id;
   const behaviour = stepBehaviours(step)[0];
   // The API's refusals land on their step: a ring and a count, the card's layout unchanged.
@@ -194,7 +199,9 @@ function StepCard({ step, editor, pipeline }: { step: PipelineStepView; editor: 
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] font-semibold">{stepTitle(step)}</span>
           <span className="truncate text-[11.5px] text-muted-foreground">
-            {isPluginStepKind(step.kind) ? pluginRunnerText(step, editor) : runnerText(step, editor.agents)}
+            {isPluginStepKind(step.kind) ? pluginRunnerText(step, editor)
+              : step.kind === 'human' ? <AssigneeName assignee={step.assignee} card />
+                : runnerText(step, editor.agents)}
           </span>
           {issues > 0 && (
             <span className="truncate text-[11.5px] font-medium text-destructive">{t('kanbanPipelines.edit.issueCount', { count: issues })}</span>
@@ -209,6 +216,13 @@ function StepCard({ step, editor, pipeline }: { step: PipelineStepView; editor: 
       {behaviour && (
         <span data-behaviour-line className="px-3 pb-2 text-[11px] text-muted-foreground">
           {t(`kanbanPipelines.behaviour.${behaviour}`)}
+        </span>
+      )}
+      {/* Every part step has a visit budget; on a loop it is what stops it, so it stands out. */}
+      {step.scope === 'part' && (
+        <span data-visit-budget={visitBudget(step)} data-visit-looped={looped || undefined}
+          className={cn('px-3 pb-2 text-[11px]', looped ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+          {t('kanbanPipelines.badge.visits', { max: visitBudget(step) })}
         </span>
       )}
       {exits.length > 0 && (
@@ -283,17 +297,20 @@ function Arcs({ arrows, boxes }: { arrows: CanvasArrow[]; boxes: ReadonlyMap<str
         const notRun = declared ? ` · ${t('kanbanPipelines.arrow.notRun')}` : '';
         const look = { 'data-arrow': arrow.kind, 'data-arrow-from': arrow.from, 'data-arrow-to': arrow.to,
           'data-declared': declared ? 'true' : undefined, opacity: declared ? 0.5 : undefined };
-        if (arrow.kind === 'loop') {
+        // Every arrow back, whatever its event, takes the loop side of the
+        // column, dashed, with its round bound; its colour says its event.
+        if (arrow.kind === 'loop' || arrow.back) {
           left += 1;
           const ax = a?.left ?? 0;
           const bx = b?.left ?? 0;
           const lx = Math.min(ax, bx) - 18 - left * 16;
+          const word = arrow.kind === 'timeout' ? `${t('kanbanPipelines.arrow.timeout')} · ` : '';
           return (
-            <g key={key} {...look}>
-              <path d={`M${ax} ${ay} C${lx} ${ay},${lx} ${by},${bx - 2} ${by}`} stroke={ARROW_TINT.loop} strokeWidth="1.4"
-                strokeDasharray="5 3" fill="none" markerEnd="url(#kp-arrow-loop)" />
-              <text x={lx - 4} y={(ay + by) / 2 + 4} fill={ARROW_TINT.loop} fontSize="10.5" textAnchor="end">
-                {t('kanbanPipelines.arrow.max', { max: arrow.max ?? 0 })}{notRun}
+            <g key={key} {...look} data-arrow-back={arrow.back ? 'true' : undefined}>
+              <path d={`M${ax} ${ay} C${lx} ${ay},${lx} ${by},${bx - 2} ${by}`} stroke={ARROW_TINT[arrow.kind]} strokeWidth="1.4"
+                strokeDasharray="5 3" fill="none" markerEnd={`url(#kp-arrow-${arrow.kind})`} />
+              <text x={lx - 4} y={(ay + by) / 2 + 4} fill={ARROW_TINT[arrow.kind]} fontSize="10.5" textAnchor="end">
+                {word}{t('kanbanPipelines.arrow.max', { max: arrow.max ?? 0 })}{notRun}
               </text>
             </g>
           );
@@ -321,6 +338,7 @@ function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; editor: Pi
   const { stack, job } = canvasLayout(pipeline);
   const arrows = canvasArrows(pipeline);
   const arcs = arrows.filter((a) => !a.adjacent);
+  const looped = stepsInLoops(pipeline);
   const area = useRef<HTMLDivElement>(null);
   // By step id in a `Map`: a step named `constructor` must not read `Object.prototype`.
   const [boxes, setBoxes] = useState<ReadonlyMap<string, Box>>(() => new Map());
@@ -365,7 +383,7 @@ function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; editor: Pi
             const insert = <InsertStepButton editor={editor} pipeline={pipeline} afterId={step.id} kindLabel={kindLabel} />;
             return (
               <div key={step.id} className="flex flex-col items-center">
-                <StepCard step={step} editor={editor} pipeline={pipeline} />
+                <StepCard step={step} editor={editor} pipeline={pipeline} looped={looped.has(step.id)} />
                 {next ? (
                   <div className="relative flex flex-col items-center">
                     {adjacent ? <Connector tint={ARROW_TINT.pass} arrow={adjacent} /> : <div aria-hidden className="h-[30px]" />}
@@ -525,6 +543,64 @@ function GithubStepSections({ pipeline, editor, step }: {
   );
 }
 
+/** Who a person's step waits for, by name when the people directory has it
+ *  (only a named step reads it). `card`: as the step's card words it. */
+function AssigneeName({ assignee, card = false }: { assignee: PipelineStepView['assignee']; card?: boolean }): ReactElement {
+  return assignee === undefined || assignee === 'owner'
+    ? <>{card ? t('kanbanPipelines.human.card', { who: assigneeText(assignee) }) : assigneeText(assignee)}</>
+    : <NamedAssignee assignee={assignee} card={card} />;
+}
+
+function NamedAssignee({ assignee, card }: { assignee: { user: string }; card: boolean }): ReactElement {
+  const who = assigneeText(assignee, usePeople());
+  return <>{card ? t('kanbanPipelines.human.card', { who }) : who}</>;
+}
+
+/** The verdict a person's step proves on what they hand over, for its form. */
+function humanVerdictOf(step: PipelineStepView): { field: string; passes: string } | null {
+  const proof = step.proof.find((p) => p.id === 'review_verdict');
+  return proof && proof.id === 'review_verdict' ? { field: proof.field, passes: proof.equals } : null;
+}
+
+/**
+ * What a person's step shows in place of an agent: who answers it (the chain
+ * root's owner, or a named account), the instructions they read above the
+ * form, and its deadline, past which it takes its timeout.
+ */
+function HumanStepSections({ pipeline, editor, step }: {
+  pipeline: KanbanPipelineView; editor: PipelineEditorValue; step: PipelineStepView;
+}): ReactElement {
+  const editing = !editor.readOnly;
+  const own = hasOwnInstructions(step);
+  return (
+    <>
+      <Section title={t('kanbanPipelines.human.who')}>
+        {editing ? <AssigneeField editor={editor} pipeline={pipeline} step={step} />
+          : <Row><span data-human-assignee><AssigneeName assignee={step.assignee} /></span></Row>}
+        <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.human.notified')}</p>
+      </Section>
+      <Section title={t('kanbanPipelines.human.instructions')}>
+        {editing ? <HumanInstructionsField editor={editor} pipeline={pipeline} step={step} /> : (
+          <p className="m-0 whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
+            {own ? step.instructions : t('kanbanPipelines.human.instructionsHint')}
+          </p>
+        )}
+      </Section>
+      <Section title={t('kanbanPipelines.human.deadline')}>
+        {editing ? <DeadlineField editor={editor} pipeline={pipeline} step={step} /> : (
+          <Row>
+            <span data-human-deadline={step.deadlineHours ?? 'none'}>
+              {step.deadlineHours === undefined
+                ? t('kanbanPipelines.human.noDeadline')
+                : t('kanbanPipelines.human.deadlineHours', { hours: step.deadlineHours })}
+            </span>
+          </Row>
+        )}
+      </Section>
+    </>
+  );
+}
+
 /** "text", "enum: a, b", as a plugin's field reads in the inspector. */
 function pluginFieldText(field: PluginFieldView): string {
   return field.type === 'enum' ? `enum: ${(field.values ?? []).join(', ')}` : field.type;
@@ -619,6 +695,8 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
   const loops = !!fail && failGoesBack(pipeline, step);
   const timeout = byId(step.on.timeout);
   const failRuns = transitionRuns(pipeline, step, 'fail');
+  const timeoutRuns = transitionRuns(pipeline, step, 'timeout');
+  const passBack = goesBack(pipeline, step, 'pass');
   // What the daemon does, not only what the definition declares.
   const unmet = proofOtherwise(pipeline, step);
   const failName = fail ? stepTitle(fail) : '';
@@ -682,6 +760,7 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
           <KindField editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} />
         </Section>
 
+        {step.kind === 'human' ? <HumanStepSections pipeline={pipeline} editor={editor} step={step} /> : (
         <Section title={t('kanbanPipelines.inspector.agent')}>
           {editing ? <AgentFields editor={editor} pipeline={pipeline} step={step} /> : (
             <>
@@ -721,6 +800,7 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
             </p>
           </Locked>
         </Section>
+        )}
 
         <Section title={t('kanbanPipelines.inspector.handsOver')}>
           {editing ? <ContractFields editor={editor} pipeline={pipeline} step={step} /> : fields.length ? fields.map(([name, field]) => (
@@ -734,6 +814,15 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
           )) : <p className="m-0 text-[12px] text-muted-foreground">{t('kanbanPipelines.inspector.handsOverEmpty')}</p>}
           <p className="m-0 text-[11.5px] text-muted-foreground/80">{t('kanbanPipelines.inspector.handsOverNote')}</p>
         </Section>
+
+        {step.kind === 'human' && (
+          <Section title={t('kanbanPipelines.human.formPreview')}>
+            {/* The form its assignee will fill in, drawn from the contract as it stands. */}
+            <div data-human-preview className="rounded-lg bg-muted/40 p-3">
+              <HumanStepForm fields={step.output} verdict={humanVerdictOf(step)} values={{}} preview />
+            </div>
+          </Section>
+        )}
 
         <Section title={t('kanbanPipelines.leavesWhen')}>
           {step.proof.length ? step.proof.map((proof, i) => {
@@ -776,8 +865,12 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
         </>)}
 
         <Section title={t('kanbanPipelines.inspector.then')}>
-          <Row aside={next ? null : t(step.scope === 'job' ? 'kanbanPipelines.inspector.endOfJob' : 'kanbanPipelines.inspector.endOfChain')}>
-            <span data-then="pass" className="font-medium text-success">{t('kanbanPipelines.port.pass')}</span>
+          <Row aside={next
+            ? passBack ? t('kanbanPipelines.inspector.maxRounds', { max: step.maxIterations }) : null
+            : t(step.scope === 'job' ? 'kanbanPipelines.inspector.endOfJob' : 'kanbanPipelines.inspector.endOfChain')}>
+            <span data-then="pass" data-then-back={passBack ? 'true' : undefined} className="font-medium text-success">
+              {t(passBack ? 'kanbanPipelines.port.passBack' : 'kanbanPipelines.port.pass')}
+            </span>
             {' → '}
             {next ? stepTitle(next) : t('kanbanPipelines.inspector.end')}
           </Row>
@@ -793,8 +886,12 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
             </Row>
           )}
           {timeout && (
-            <Row aside={t('kanbanPipelines.inspector.declaredOnly')}>
-              <span data-then="timeout" data-declared="true" className="font-medium text-muted-foreground">{t('kanbanPipelines.port.timeout')}</span>
+            <Row aside={!timeoutRuns
+              ? t('kanbanPipelines.inspector.declaredOnly')
+              : t('kanbanPipelines.inspector.afterHours', { hours: step.deadlineHours ?? 0 })}>
+              <span data-then="timeout" data-declared={timeoutRuns ? undefined : 'true'} className="font-medium text-muted-foreground">
+                {t('kanbanPipelines.port.timeout')}
+              </span>
               {' → '}
               {stepTitle(timeout)}
             </Row>

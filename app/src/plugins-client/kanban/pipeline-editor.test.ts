@@ -258,26 +258,55 @@ test('the model draws the three built-ins exactly as the daemon defines them', a
   assert.deepEqual(types.STEP_KIND_BEHAVIOURS, behaviours);
 
   // A forward fail stays a fail, distinct from a timeout to the same step,
-  // and carries no bound: only a backward fail is a loop.
+  // and carries no bound: only a backward fail is a loop. The engine follows
+  // a review's fail wherever it leads; only a person's step with a deadline
+  // times out, so the review's timeout is declared, not run.
   const skip = forwardFailPipeline();
   assert.deepEqual(model.canvasArrows(skip), [
     { from: 'code', to: 'review', kind: 'pass', adjacent: true },
     { from: 'review', to: 'merge', kind: 'pass', adjacent: true },
-    { from: 'review', to: 'doc', kind: 'fail', adjacent: false, declared: true },
+    { from: 'review', to: 'doc', kind: 'fail', adjacent: false },
     { from: 'review', to: 'doc', kind: 'timeout', adjacent: false, declared: true },
     { from: 'merge', to: 'doc', kind: 'pass', adjacent: true },
   ]);
   assert.equal(model.failGoesBack(skip, skip.steps[1]!), false);
   assert.equal(model.failGoesBack(full, full.steps[1]!), true);
 
-  // What the daemon does when a review's proof is not met: the repair loop
-  // when it fails back to code, a stop when it declares no fail or a fail the
-  // daemon does not run; any other kind is blocked by its own guard.
+  // What the daemon does when a review's proof is not met: back along its
+  // fail (a loop), on along a forward one, a stop when it declares none; any
+  // other kind is blocked by its own guard.
   assert.equal(model.proofOtherwise(full, full.steps[1]!), 'loop');
   assert.equal(model.transitionRuns(full, full.steps[1]!, 'fail'), true);
-  assert.equal(model.proofOtherwise(skip, skip.steps[1]!), 'declared');
-  assert.equal(model.transitionRuns(skip, skip.steps[1]!, 'fail'), false);
+  assert.equal(model.proofOtherwise(skip, skip.steps[1]!), 'forward');
+  assert.equal(model.transitionRuns(skip, skip.steps[1]!, 'fail'), true);
   assert.equal(model.transitionRuns(skip, skip.steps[1]!, 'timeout'), false);
+
+  // The free graph: a pass and a timeout may lead back too. Each is drawn on
+  // the loop side with its own event and its round bound, and every step a
+  // loop can run again shows its visit budget.
+  const back: KanbanPipelineView = {
+    ...userPipeline(), id: 'back', steps: [
+      step('code', 'code', { on: { pass: 'sign-off' } }),
+      step('sign-off', 'human', {
+        role: undefined, deadlineHours: 24, maxVisits: 2,
+        output: { decision: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+        proof: [{ id: 'review_verdict', field: 'decision', equals: 'pass' }],
+        on: { pass: 'merge', fail: 'code', timeout: 'code' }, maxIterations: 4,
+      }),
+      step('merge', 'merge', { on: { pass: 'code' }, terminal: true }),
+    ],
+  };
+  assert.deepEqual(model.canvasArrows(back), [
+    { from: 'code', to: 'sign-off', kind: 'pass', adjacent: true },
+    { from: 'sign-off', to: 'merge', kind: 'pass', adjacent: true },
+    { from: 'sign-off', to: 'code', kind: 'loop', adjacent: false, max: 4 },
+    { from: 'sign-off', to: 'code', kind: 'timeout', adjacent: false, max: 4, back: true },
+    { from: 'merge', to: 'code', kind: 'pass', adjacent: false, max: 3, back: true },
+  ]);
+  assert.deepEqual([...model.stepsInLoops(back)].sort(), ['code', 'merge', 'sign-off']);
+  assert.deepEqual(back.steps.map((s) => model.visitBudget(s)), [3, 2, 3]);
+  assert.deepEqual([...model.stepsInLoops(full)].sort(), ['code', 'review']);
+  assert.deepEqual([...model.stepsInLoops(skip)], [], 'a forward fail loops nowhere');
   const once = noRepairPipeline();
   assert.equal(model.proofOtherwise(once, once.steps[1]!), 'end');
   assert.equal(model.proofOtherwise(full, full.steps[2]!), 'block');
@@ -374,7 +403,7 @@ test('clicking a step shows it in the read-only inspector, a user pipeline inclu
   }
 });
 
-test('a forward fail and a timeout to the same step are two declared outcomes, neither of them a loop nor a promise', async () => {
+test('a forward fail and a timeout to the same step are two outcomes: the fail runs, the review\'s timeout is only declared', async () => {
   const m = await mount();
   const errors: unknown[][] = [];
   const consoleError = console.error;
@@ -386,20 +415,20 @@ test('a forward fail and a timeout to the same step are two declared outcomes, n
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="skip-merge"]'), 'the forward-fail pipeline');
 
     // Canvas: two arcs from the review to the doc, each with its own word, no
-    // loop, no bound, both drawn as declared but not run by the daemon.
+    // loop, no bound; the fail runs, the timeout is drawn as declared only.
     const fail = document.querySelector('g[data-arrow="fail"][data-arrow-from="review"][data-arrow-to="doc"]');
     const timeout = document.querySelector('g[data-arrow="timeout"][data-arrow-from="review"][data-arrow-to="doc"]');
-    assert.equal(fail?.textContent, 'fail · not run');
+    assert.equal(fail?.textContent, 'fail');
     assert.equal(timeout?.textContent, 'timeout · not run');
-    assert.equal(fail?.getAttribute('data-declared'), 'true');
+    assert.equal(fail?.getAttribute('data-declared'), null);
     assert.equal(timeout?.getAttribute('data-declared'), 'true');
     assert.equal(document.querySelectorAll('g[data-arrow="loop"]').length, 0);
     assert.equal(document.querySelector('[data-pipeline-canvas]')!.textContent?.includes('max'), false);
     assert.deepEqual(Array.from(document.querySelectorAll('[data-legend-kind]')).map((el) => el.getAttribute('data-legend-kind')),
       ['pass', 'fail', 'timeout', 'declared']);
 
-    // Inspector: "fail → Doc" and "timeout → Doc" as declared only, no round
-    // limit, and the proof promises no hop: the chain stops after the review.
+    // Inspector: "fail → Doc" runs with no round limit, "timeout → Doc" is
+    // declared only, and the proof says the chain goes on to the doc.
     await m.click(card('review'));
     await m.until(() => !!document.querySelector('[data-pipeline-inspector="review"]'), 'the review in the inspector');
     const inspector = document.querySelector<HTMLElement>('[data-pipeline-inspector="review"]')!;
@@ -408,12 +437,11 @@ test('a forward fail and a timeout to the same step are two declared outcomes, n
     assert.equal(inspector.querySelector('[data-then="timeout"]')?.textContent, 'timeout');
     const text = inspector.textContent ?? '';
     assert.equal(text.includes('rounds'), false, 'a forward fail has no round limit');
-    assert.equal(inspector.querySelector('[data-then="fail"]')?.getAttribute('data-declared'), 'true');
+    assert.equal(inspector.querySelector('[data-then="fail"]')?.getAttribute('data-declared'), null);
     assert.equal(inspector.querySelector('[data-then="timeout"]')?.getAttribute('data-declared'), 'true');
     assert.ok(text.includes('declared, not run yet'));
-    assert.equal(inspector.querySelector('[data-proof]')?.getAttribute('data-otherwise'), 'declared');
-    assert.ok(text.includes('Otherwise: no repair round, the verification ends after this review (a doc step can still follow when the pipeline has one). The step declares a way on to Doc, which the daemon does not run yet'));
-    assert.equal(text.includes('Otherwise: on to Doc'), false, 'no promise of a hop the daemon does not make');
+    assert.equal(inspector.querySelector('[data-proof]')?.getAttribute('data-otherwise'), 'forward');
+    assert.ok(text.includes('Otherwise: on to Doc'));
     assert.equal(inspector.querySelector('[data-unreadable]')?.textContent, 'No readable verdict: the review is blocked');
     assert.equal(errors.some((args) => String(args[0]).includes('same key')), false, 'each arrow has its own key');
   } finally {
@@ -656,7 +684,7 @@ test('editing a pipeline: instructions, a step inserted with the "+", kept acros
     // The "+" after the last step offers every kind, the doc included.
     await m.click(document.querySelector('[data-insert-after="merge"]'));
     await m.until(() => !!document.querySelector('[data-insert-kind]'), 'the kinds');
-    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-kind]')).map((b) => b.getAttribute('data-insert-kind')), ['code', 'review', 'merge', 'doc']);
+    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-kind]')).map((b) => b.getAttribute('data-insert-kind')), ['code', 'review', 'merge', 'doc', 'human']);
     await m.click(document.querySelector('[data-insert-kind="doc"]'));
     await m.until(() => !!card('doc'), 'the doc card');
     assert.ok(document.querySelector('[data-pipeline-inspector="doc"]'), 'the new step is selected');
@@ -712,6 +740,7 @@ test('a refused save puts each API issue on its step and field', async () => {
         error: 'invalid pipeline', code: 'kanban_pipeline_invalid', params: { detail: 'x' },
         issues: [
           { path: ['steps', 1, 'model'], message: 'model not served by this backend (see timon backends)', step: 'review' },
+          { path: ['steps', 1, 'on'], message: 'the terminal step cannot be reached from this step', step: 'review' },
           { path: ['steps'], message: 'exactly one part step must be terminal' },
         ],
       })
@@ -722,7 +751,7 @@ test('a refused save puts each API issue on its step and field', async () => {
     await type(m, document.querySelector('[data-edit-instructions]'), 'Changed.');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => !!document.querySelector('[data-pipeline-refused]'), 'the refusal');
-    assert.equal(card('review')!.getAttribute('data-step-issues'), '1', 'on the faulty step');
+    assert.equal(card('review')!.getAttribute('data-step-issues'), '2', 'on the faulty step');
     assert.equal(card('code')!.hasAttribute('data-step-issues'), false);
     assert.ok(document.querySelector('[data-pipeline-canvas]')!.parentElement!.textContent!.includes('exactly one part step must be terminal'),
       'the pipeline-wide issue under the header');
@@ -730,6 +759,9 @@ test('a refused save puts each API issue on its step and field', async () => {
     const inspector = document.querySelector('[data-pipeline-inspector="review"]')!;
     const agent = inspector.querySelector('[data-edit-agent]')!;
     assert.ok(agent.querySelector('[data-step-issues]')?.textContent?.includes('model not served by this backend'), 'beside the model');
+    // An issue about the step's ways out as a whole heads its transitions.
+    const transitions = inspector.querySelector('[data-edit-transitions]')!;
+    assert.ok(transitions.querySelector('[data-step-issues]')?.textContent?.includes('the terminal step cannot be reached'), 'beside the transitions');
   } finally {
     await m.unmount();
   }
@@ -792,7 +824,9 @@ test('"Approved by you" is offered on any part step, once, and says who approves
     await m.until(() => !!code().querySelector('[data-proof="approved_by_human"]'), 'the approval on the code step');
     assert.equal(code().querySelector('[data-proof="approved_by_human"]')?.getAttribute('data-otherwise'), 'waits');
     assert.match(code().textContent ?? '', /the chain waits and its pilot is told/);
-    assert.ok(!code().querySelector('[data-edit-fail]'), 'no earlier step to send the work back to');
+    // The free graph: the request for changes may lead on to a later step, never back from the first one.
+    assert.deepEqual(Array.from(code().querySelector<HTMLSelectElement>('[data-edit-fail]')!.options).map((o) => o.textContent),
+      ['End the verification', 'On to Review', 'On to Merge']);
 
     // A merge a person approves may send the work back to the code step.
     await m.click(card('merge'));
@@ -1862,17 +1896,34 @@ test('a pass may lead back to an earlier step, and the arrow is saved', async ()
   try {
     await openUserPipeline(m);
     await m.click(card('code'));
-    assert.ok(!document.querySelector('[data-pipeline-inspector="code"] [data-edit-pass]'), 'nothing before the first step');
+    // The first step can only go forward: nothing comes before it.
+    assert.deepEqual(Array.from(document.querySelector<HTMLSelectElement>('[data-pipeline-inspector="code"] [data-edit-pass]')!.options)
+      .map((o) => o.textContent), ['End the chain here', 'Go on to Review', 'Go on to Merge']);
+    assert.equal(document.querySelector<HTMLSelectElement>('[data-pipeline-inspector="code"] [data-edit-pass]')!.value, 'review');
+    // Every part step shows its visit budget, on a loop or not.
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.textContent, 'runs 3 times at most per chain');
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.hasAttribute('data-visit-looped'), false);
     await m.click(card('merge'));
     const inspector = () => document.querySelector('[data-pipeline-inspector="merge"]')!;
     const pass = () => inspector().querySelector<HTMLSelectElement>('[data-edit-pass]')!;
     assert.deepEqual(Array.from(pass().options).map((o) => o.textContent), ['End the chain here', 'Back to Code', 'Back to Review']);
     await type(m, pass(), 'review');
     assert.equal(pass().value, 'review');
-    assert.match(inspector().textContent ?? '', /or back to an earlier one: a loop/);
+    assert.match(inspector().textContent ?? '', /an earlier one included: a loop/);
+    // The arrow back is drawn on the loop side, with its round bound, and both
+    // steps on the loop say how many times a chain may run them.
+    const arrow = document.querySelector('g[data-arrow="pass"][data-arrow-from="merge"][data-arrow-to="review"]');
+    assert.equal(arrow?.getAttribute('data-arrow-back'), 'true');
+    assert.equal(arrow?.textContent, 'max 3');
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.getAttribute('data-visit-looped'), 'true');
+    assert.equal(inspector().querySelector('[data-then="pass"]')?.textContent, 'pass, back');
+    // The visit budget is the step's own once set.
+    await type(m, inspector().querySelector('[data-edit-max-visits]'), '2');
+    assert.equal(card('merge')?.querySelector('[data-visit-budget]')?.getAttribute('data-visit-budget'), '2');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => saved !== null, 'the save');
     assert.deepEqual(saved!.find((s) => s.id === 'merge')!.on, { pass: 'review' });
+    assert.equal(saved!.find((s) => s.id === 'merge')!.maxVisits, 2);
   } finally {
     await m.unmount();
   }
@@ -1911,6 +1962,116 @@ test('run by a specific agent: the card says who runs it, the step names it, the
     // Back to the default: the agent goes.
     await type(m, choice(), 'default');
     assert.match(card('review')!.textContent ?? '', /run by acme\.reviewer, the review agent of the project/);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a person\'s step from the "+": its assignee, its deadline with a timeout way out, and the form it makes', async () => {
+  let saved: KanbanPipelineView['steps'] | null = null;
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/users/directory') return json(200, { users: [{ id: 'u-1', name: 'Olivia' }, { id: 'u-2', name: 'Oscar' }] });
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
+        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+      }
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    await m.click(document.querySelector('[data-insert-after="code"]'));
+    await m.until(() => !!document.querySelector('[data-insert-kind="human"]'), 'the person\'s step offered');
+    await m.click(document.querySelector('[data-insert-kind="human"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-inspector="sign-off"]'), 'the person\'s step selected');
+    assert.deepEqual(stackCards(), ['code', 'sign-off', 'review', 'merge']);
+    assert.match(card('sign-off')!.textContent ?? '', /answered by The chain's owner/);
+    const inspector = () => document.querySelector('[data-pipeline-inspector="sign-off"]')!;
+    // No agent, no model: who answers, what they read, until when.
+    assert.equal(inspector().querySelector('[data-edit-agent]'), null);
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-assignee-choice]')?.value, 'owner');
+    // The form the person fills in, from the contract: the choice says which value passes.
+    const preview = inspector().querySelector('[data-human-preview]')!;
+    assert.deepEqual(Array.from(preview.querySelectorAll('[data-human-choice]')).map((b) => [b.textContent, (b as HTMLButtonElement).disabled]),
+      [['approvethe step passes', true], ['changes_requestedsends the work back', true]]);
+    assert.ok(preview.querySelector('[data-human-field="comment"] textarea'));
+    // A person's step proves one verdict, never an approval.
+    assert.equal(inspector().querySelector('[data-proof-add]'), null);
+    assert.deepEqual(Array.from(inspector().querySelector<HTMLSelectElement>('[data-edit-fail]')!.options).map((o) => o.textContent),
+      ['End the verification', 'Back to Code', 'On to Review', 'On to Merge']);
+    await type(m, inspector().querySelector('[data-edit-fail]'), 'code');
+
+    // A deadline brings its timeout way out, on to the next step; the person is named.
+    await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '24');
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-timeout]')?.value, 'review');
+    // Clearing the deadline takes its timeout away; set again, it comes back.
+    await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '');
+    assert.equal(inspector().querySelector('[data-edit-timeout]'), null);
+    await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '24');
+    await type(m, inspector().querySelector('[data-edit-assignee-choice]'), 'user');
+    await m.until(() => !!inspector().querySelector('select[data-edit-assignee-user]'), 'the people of the directory');
+    await type(m, inspector().querySelector('select[data-edit-assignee-user]'), 'u-2');
+    assert.match(card('sign-off')!.textContent ?? '', /answered by Oscar/);
+    // The canvas draws the timeout as a way out that runs, and the loop back.
+    assert.equal(document.querySelector('g[data-arrow="timeout"][data-arrow-from="sign-off"]')?.getAttribute('data-declared'), null);
+    assert.ok(document.querySelector('g[data-arrow="loop"][data-arrow-from="sign-off"][data-arrow-to="code"]'));
+
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => saved !== null, 'the save');
+    const sent = saved!.find((s) => s.id === 'sign-off')!;
+    assert.deepEqual(
+      { kind: sent.kind, role: sent.role, assignee: sent.assignee, deadline: sent.deadlineHours, on: sent.on },
+      { kind: 'human', role: undefined, assignee: { user: 'u-2' }, deadline: 24, on: { pass: 'review', fail: 'code', timeout: 'review' } },
+    );
+    assert.deepEqual(saved!.find((s) => s.id === 'code')!.on, { pass: 'sign-off' });
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('the "+" inserts a step from the account\'s library, linked to its template', async () => {
+  let saved: KanbanPipelineView['steps'] | null = null;
+  const security = {
+    id: 'security', name: 'Security review', version: 2, builtin: false, description: 'An agent looks for unsafe code.',
+    executor: 'agent', kind: 'review', runner: { role: 'review', agent: 'test-coder' }, instructions: 'Look for injections.',
+    backend: 'claude', model: 'opus',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }], capabilities: ['none'],
+    owner_user_id: 'u1', created_at: 1, updated_at: 2,
+  };
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/steps') return json(200, { templates: [{ ...security, id: 'code', name: 'Code', builtin: true, kind: 'code' }, security] });
+      if (url === '/api/ui/kanban/steps/security?version=2') return json(200, { template: security });
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
+        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+      }
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    await m.click(document.querySelector('[data-insert-after="review"]'));
+    await m.until(() => !!document.querySelector('[data-insert-template]'), 'the library');
+    // Only the account's own: the built-in ones are the kinds.
+    assert.deepEqual(Array.from(document.querySelectorAll('[data-insert-template]')).map((b) => b.getAttribute('data-insert-template')), ['security@2']);
+    assert.match(document.querySelector('[data-insert-template]')!.textContent ?? '', /Security review.*unsafe code/);
+    await m.click(document.querySelector('[data-insert-template="security@2"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-inspector="security"]'), 'the step selected');
+    assert.deepEqual(stackCards(), ['code', 'review', 'security', 'merge']);
+    assert.match(card('security')!.textContent ?? '', /run by test-coder/);
+    const inspector = document.querySelector('[data-pipeline-inspector="security"]')!;
+    assert.equal(inspector.querySelector('[data-step-template]')?.getAttribute('data-step-template'), 'security@2');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => saved !== null, 'the save');
+    const sent = saved!.find((s) => s.id === 'security')!;
+    assert.deepEqual(
+      { template: sent.template, kind: sent.kind, role: sent.role, agent: sent.agent, instructions: sent.instructions, on: sent.on, backend: sent.backend },
+      { template: 'security@2', kind: 'review', role: 'review', agent: 'test-coder', instructions: '', on: { pass: 'merge', fail: 'code' }, backend: 'claude' },
+    );
+    assert.deepEqual(saved!.find((s) => s.id === 'review')!.on, { pass: 'security', fail: 'code' });
   } finally {
     await m.unmount();
   }

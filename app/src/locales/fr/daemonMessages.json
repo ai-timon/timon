@@ -383,7 +383,7 @@
     },
     "human_step_waiting": {
       "title": "Une étape vous attend",
-      "body": "{title} : l'étape {step} vous attend. Ouvrez la tâche sur le tableau et remplissez son formulaire."
+      "body": "{title} : l'étape {step} vous attend. Ouvrez cette carte pour remplir son formulaire."
     },
     "human_step_assignee_unavailable": "L'étape {step} attend un compte qui n'existe plus ou est désactivé. Choisissez une autre personne dans le pipeline, ou laissez un superadmin fermer l'étape une fois la tâche remise dans la file.",
     "publication_approval_requested": {

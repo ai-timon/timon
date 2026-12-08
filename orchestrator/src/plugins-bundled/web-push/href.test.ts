@@ -55,6 +55,12 @@ test('anything that is not a well-formed consent anchor keeps its old meaning', 
   );
 });
 
+test("a person's step opens its form over the board, never the task its assignee may not read", () => {
+  const id = '6f1e2b0a-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
+  assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor: `human-step:${id}` }), `/kanban?human-step=${id}`);
+  assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor: 'human-step:not-an-id' }), '/chat?task=t-1');
+});
+
 test('a proposed GitHub publication opens its dialog, named by project and id', () => {
   const id = '0f9c2a54-61f7-4c55-9b0e-0d6b2f6c1e11';
   assert.equal(

@@ -10,10 +10,11 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   canNameAgent, canRemoveStep, canRenameField, changeStepKind, definitionBody, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, defaultStep, failTargets, hasChanges, insertableKinds, insertStep, issueField, issueStep, NEW_PIPELINE_ID,
-  passBackTargets,
+  passBackTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setDeadline, setAssignee,
   newPipelineDraft, newProof, normalizeLine, pipelineIssues, readIssues, removeOutputField, removeProof, removeStep, setOutputField, setProof, setStepFallback,
   rolesFor, setStepModel, SLUG, stepIssues,
   detachedFromTemplate, inheritedContractOf, isInheritedField, isInheritedProof,
+  fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback, resetStepModel, setStepNeverSwitch,
   type PipelineIssue,
 } from './pipeline-edit-model';
 import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
@@ -111,7 +112,16 @@ test('normalizing keeps every arrow back, of any event, and drops a forward fail
     { pass: 'merge', timeout: 'code' },
     { pass: 'review' },
   ]);
+  // The free graph: any other part step, earlier or later, whatever the event;
+  // a review still never fails into a merge.
   assert.deepEqual(failTargets(steps, 'review').map((s) => s.id), ['code']);
+  assert.deepEqual(failTargets(steps, 'merge').map((s) => s.id), ['code', 'review']);
+  assert.deepEqual(transitionTargets(steps, 'code').map((s) => s.id), ['review', 'merge']);
+  assert.deepEqual([isEarlier(steps, 'merge', 'code'), isEarlier(steps, 'code', 'merge')], [true, false]);
+  assert.deepEqual(setTransition(steps[2]!, 'timeout', 'code').on, { pass: 'review', timeout: 'code' });
+  assert.deepEqual(setTransition(steps[2]!, 'pass', undefined).on, {});
+  assert.equal(setMaxVisits(steps[1]!, 25).maxVisits, 10, 'never above the ceiling');
+  assert.equal('maxVisits' in setMaxVisits({ ...steps[1]!, maxVisits: 4 }, undefined), false);
   assert.deepEqual(passBackTargets(steps, 'merge').map((s) => s.id), ['code', 'review']);
   assert.deepEqual(passBackTargets(steps, 'code'), []);
   accepted(schema, steps);
@@ -603,10 +613,204 @@ test('the capabilities a step read from its user template are never sent back, a
   assert.equal(body.steps[0]!.template, 'my-code@1');
   // The proof the pipeline added goes with the template kept, and the store
   // derives the capabilities again.
-  assert.equal(removeProof(withSha, withSha.proof.length - 1, { fields: [], proofs: 0 }).template, 'my-code@1');
+  assert.equal(removeProof(withSha, withSha.proof.length - 1, { fields: [], proofs: 0, models: {} }).template, 'my-code@1');
   // A step written inline carries none.
   const detached = detachedFromTemplate(withSha);
   assert.deepEqual([detached.template, detached.capabilities], [undefined, undefined]);
+});
+
+test('a person\'s step and a library step inserted on the line: the daemon accepts them, a deadline brings its timeout', async () => {
+  const schema = await daemonSchema();
+  const base = newPipelineDraft('Mine').steps;
+  const person = insertBuiltStep(base, 'code', humanStep(base));
+  assert.equal(person.id, 'sign-off');
+  assert.equal(person.steps.find((s) => s.id === 'sign-off')!.terminal, true, 'the step at the end of the path takes the terminal flag');
+  accepted(schema, person.steps);
+  // No kind to switch to: a person's step stays one.
+  assert.equal(kindChoices(person.steps, 'sign-off'), null);
+
+  const security = templateStep({
+    id: 'security', version: 2, executor: 'agent', kind: 'review', runner: { role: 'review', agent: 'acme.reviewer' }, backend: 'claude', model: 'opus',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  }, person.steps)!;
+  assert.deepEqual(
+    { id: security.id, template: security.template, kind: security.kind, role: security.role, agent: security.agent, on: security.on, backend: security.backend },
+    { id: 'security', template: 'security@2', kind: 'review', role: 'review', agent: 'acme.reviewer', on: { fail: 'code' }, backend: 'claude' },
+  );
+  const both = insertBuiltStep(person.steps, 'code', security);
+  assert.deepEqual(line(both.steps).map((s) => [s.id, s.pass]), [['code', 'security'], ['security', 'sign-off'], ['sign-off', undefined]]);
+  accepted(schema, both.steps);
+  const named = templateStep({ id: 'legal', version: 1, executor: 'human', assignee: { user: 'u-2' }, output: {}, proof: [] }, both.steps)!;
+  assert.deepEqual([named.kind, named.role, named.assignee, named.template], ['human', undefined, { user: 'u-2' }, 'legal@1']);
+  assert.equal(templateStep({ id: 'odd', version: 1, executor: 'agent', output: {}, proof: [] }, both.steps), null, 'no kind, no step');
+
+  // The deadline and its timeout go together, both ways.
+  const timed = setDeadline(both.steps, 'security', 5).find((s) => s.id === 'security')!;
+  assert.deepEqual([timed.deadlineHours, timed.on.timeout], [5, 'sign-off']);
+  const person24 = setDeadline(both.steps, 'sign-off', 24.4);
+  const step = person24.find((s) => s.id === 'sign-off')!;
+  assert.deepEqual([step.deadlineHours, step.on.timeout], [24, 'code'], 'the last step times out to another one');
+  accepted(schema, person24);
+  const cleared = setDeadline(person24, 'sign-off', undefined).find((s) => s.id === 'sign-off')!;
+  assert.deepEqual(['deadlineHours' in cleared, cleared.on.timeout], [false, undefined]);
+  assert.equal(setDeadline(person24, 'sign-off', 99999).find((s) => s.id === 'sign-off')!.deadlineHours, 24 * 90);
+
+  // The owner is the default, stored as absent.
+  assert.deepEqual(setAssignee({ ...step, assignee: { user: 'u-1' } }, 'owner').assignee, undefined);
+  assert.deepEqual(setAssignee(step, { user: 'u-1' }).assignee, { user: 'u-1' });
+});
+
+test('a person\'s step or a human template inserted on the terminal step before a trailing doc takes the terminal flag: drawn order and daemon agree', async () => {
+  const schema = await daemonSchema();
+  let base = newPipelineDraft('Mine').steps;
+  base = insertStep(base, 'code', 'merge').steps;
+  base = insertStep(base, 'merge', 'doc').steps;
+  assert.deepEqual(line(base), [
+    { id: 'code', pass: 'merge', fail: undefined, terminal: false },
+    { id: 'merge', pass: 'doc', fail: undefined, terminal: true },
+    { id: 'doc', pass: undefined, fail: undefined, terminal: false },
+  ]);
+  accepted(schema, base);
+
+  const person = insertBuiltStep(base, 'merge', humanStep(base));
+  assert.deepEqual(line(person.steps), [
+    { id: 'code', pass: 'merge', fail: undefined, terminal: false },
+    { id: 'merge', pass: 'sign-off', fail: undefined, terminal: false },
+    { id: 'sign-off', pass: 'doc', fail: undefined, terminal: true },
+    { id: 'doc', pass: undefined, fail: undefined, terminal: false },
+  ]);
+  accepted(schema, person.steps);
+
+  const legal = templateStep({
+    id: 'legal', version: 1, executor: 'human', assignee: { user: 'u-2' },
+    output: { decision: { type: 'enum', values: ['approve', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'decision', equals: 'approve' }],
+  }, base)!;
+  const linked = insertBuiltStep(base, 'merge', legal);
+  assert.deepEqual(line(linked.steps), [
+    { id: 'code', pass: 'merge', fail: undefined, terminal: false },
+    { id: 'merge', pass: 'legal', fail: undefined, terminal: false },
+    { id: 'legal', pass: 'doc', fail: undefined, terminal: true },
+    { id: 'doc', pass: undefined, fail: undefined, terminal: false },
+  ]);
+  accepted(schema, linked.steps);
+
+  // Inserted before the terminal step, nothing moves: the flag stays on merge.
+  const before = insertBuiltStep(base, 'code', humanStep(base));
+  assert.deepEqual(line(before.steps).map((s) => [s.id, s.terminal]), [['code', false], ['sign-off', false], ['merge', true], ['doc', false]]);
+  accepted(schema, before.steps);
+});
+
+type Resolver = {
+  resolveStepTemplates: (raw: unknown, lookup: (id: string, version: number | null) => unknown) => { raw: unknown; issues: unknown[] };
+  stepTemplateSchema: { parse: (input: unknown) => unknown };
+};
+
+/**
+ * A save then a reload, as the daemon does them: the draft's body
+ * (`definitionBody`), its steps resolved from their template
+ * (`resolveStepTemplates`, loaded by path), parsed by the pipeline schema.
+ * The step the editor reads back.
+ */
+async function savedAndReloaded(step: PipelineStepView, template: Record<string, unknown>): Promise<PipelineStepView> {
+  const src = resolve(process.cwd(), '..', 'orchestrator', 'src');
+  const resolver = await import(pathToFileURL(resolve(src, 'step-template-definition.ts')).href) as Resolver;
+  const stored = resolver.stepTemplateSchema.parse(template);
+  // A step that is not a code step reviews the code a step before it wrote.
+  const steps = step.kind === 'code' ? [step] : [{ ...defaultStep('code', []), id: 'write', on: { pass: step.id } }, step];
+  const { raw, issues } = resolver.resolveStepTemplates(
+    { id: 'mine', version: 1, builtin: false, ...definitionBody({ name: 'Mine', steps }) },
+    (id) => (id === template.id ? stored : null),
+  );
+  assert.deepEqual(issues, []);
+  const definition = await import(pathToFileURL(resolve(src, 'pipeline-definition.ts')).href) as {
+    pipelineDefinitionSchema: { parse: (input: unknown) => { steps: PipelineStepView[] } };
+  };
+  return definition.pipelineDefinitionSchema.parse(raw).steps.find((s) => s.id === step.id)!;
+}
+
+const models = (s: PipelineStepView) => ({ backend: s.backend, model: s.model, fallbackBackend: s.fallbackBackend, fallbackModel: s.fallbackModel });
+
+test('a step linked to a template that sets its models: the reset shows the template\'s, and a save then a reload keeps what the draft showed', async () => {
+  const template = {
+    id: 'careful', name: 'Careful code', version: 1, builtin: false, executor: 'agent', kind: 'code',
+    backend: 'claude', model: 'opus', fallbackBackend: 'none', output: {}, proof: [],
+  };
+  const inherited = inheritedContractOf(template);
+  assert.deepEqual(inherited.models, { backend: 'claude', model: 'opus', fallbackBackend: 'none' });
+  const read = await savedAndReloaded({ ...defaultStep('code', []), id: 'code', template: 'careful@1', terminal: true }, template);
+  assert.deepEqual(models(read), { backend: 'claude', model: 'opus', fallbackBackend: 'none', fallbackModel: undefined });
+
+  // A primary model of the step's own survives the reload; its reset shows
+  // the template's (never "from the agent", which the save would not keep).
+  const own = setStepModel(read, { backend: 'codex', model: 'gpt-5' });
+  assert.deepEqual([(await savedAndReloaded(own, template)).backend, (await savedAndReloaded(own, template)).model], ['codex', 'gpt-5']);
+  const reset = resetStepModel(own, inherited);
+  assert.deepEqual([reset.backend, reset.model], ['claude', 'opus']);
+  assert.ok(modelFromTemplate(reset, inherited));
+  assert.deepEqual(models(await savedAndReloaded(reset, template)), models(reset), 'the draft reads as the reload will');
+  // While the template is not read, the reset promises nothing.
+  assert.equal(resetStepModel(own, null), own);
+
+  // "Never switch" comes from the template: unticking it has nowhere to go
+  // and does nothing, so it never silently comes back after the save.
+  assert.ok(fallbackNeverLocked(read, inherited));
+  assert.equal(setStepNeverSwitch(read, false, inherited), read);
+  assert.equal((await savedAndReloaded(read, template)).fallbackBackend, 'none');
+  // A pick in the fallback picker is how such a step switches; its reset gives the template's none back.
+  const switching = setStepFallback(read, { backend: 'codex', model: 'gpt-5' });
+  assert.ok(!fallbackNeverLocked(switching, inherited));
+  assert.deepEqual(models(await savedAndReloaded(switching, template)), models(switching));
+  const back = resetStepFallback(switching, inherited);
+  assert.equal(back.fallbackBackend, 'none');
+  assert.deepEqual(models(await savedAndReloaded(back, template)), models(back));
+
+  // The agent's model goes through the detach: then the reset clears the pair.
+  const detached = resetStepModel(resetStepFallback(detachedFromTemplate(read), null), null);
+  assert.deepEqual(models(await savedAndReloaded(detached, template)), { backend: undefined, model: undefined, fallbackBackend: undefined, fallbackModel: undefined });
+});
+
+test('a step linked to a template whose fallback is a model: "never switch" on and off round-trips through a save', async () => {
+  const template = {
+    id: 'fast', name: 'Fast review', version: 1, builtin: false, executor: 'agent', kind: 'review',
+    fallbackBackend: 'claude', fallbackModel: 'sonnet',
+    output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }],
+  };
+  const inherited = inheritedContractOf(template);
+  const read = await savedAndReloaded({ ...defaultStep('review', []), id: 'review', template: 'fast@1', terminal: true, on: {} }, template);
+  assert.deepEqual([read.backend, read.fallbackBackend, read.fallbackModel], [undefined, 'claude', 'sonnet']);
+  assert.ok(fallbackFromTemplate(read, inherited));
+  // The primary stays "from the agent": the template sets none.
+  assert.equal(resetStepModel(setStepModel(read, { backend: 'codex', model: 'gpt-5' }), inherited).backend, undefined);
+
+  const never = setStepNeverSwitch(read, true, inherited);
+  assert.ok(!fallbackNeverLocked(never, inherited), 'the template has a fallback to go back to');
+  assert.equal((await savedAndReloaded(never, template)).fallbackBackend, 'none');
+  const again = setStepNeverSwitch(never, false, inherited);
+  assert.deepEqual([again.fallbackBackend, again.fallbackModel], ['claude', 'sonnet']);
+  assert.deepEqual(models(await savedAndReloaded(again, template)), models(again));
+});
+
+test('a person\'s step linked to a template that names its assignee: choosing the owner survives a save then a reload', async () => {
+  const sign = humanStep([]);
+  const template = {
+    id: 'legal', name: 'Legal sign-off', version: 1, builtin: false, executor: 'human', assignee: { user: 'u-legal' },
+    instructions: 'Check the licences.', output: sign.output, proof: sign.proof,
+  };
+  const linked = templateStep({ ...template, executor: 'human' as const }, [])!;
+  linked.terminal = true;
+  assert.deepEqual(linked.assignee, { user: 'u-legal' });
+  assert.deepEqual((await savedAndReloaded(linked, template)).assignee, { user: 'u-legal' }, 'the template\'s person by default');
+
+  const owner = setAssignee(linked, 'owner');
+  assert.equal(owner.assignee, 'owner', 'kept explicit: absent would read as the template\'s person');
+  assert.equal((await savedAndReloaded(owner, template)).assignee, 'owner');
+  const other = setAssignee(owner, { user: 'u-2' });
+  assert.deepEqual((await savedAndReloaded(other, template)).assignee, { user: 'u-2' });
+  // Detached, the step no longer inherits: the owner is stored as absent again.
+  assert.equal(setAssignee(detachedFromTemplate(other), 'owner').assignee, undefined);
 });
 
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {

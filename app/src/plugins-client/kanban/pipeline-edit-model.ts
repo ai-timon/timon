@@ -177,18 +177,27 @@ export function insertableKinds(steps: readonly PipelineStepView[], afterId: str
  * `afterId` now passes to the new step, which passes on to where `afterId`
  * led (a doc only to another doc). Only that arrow changes; every other
  * transition and the terminal flag stay as they were, so an edit never alters
- * a path it did not touch. The one exception: a step added after the terminal
- * step at the end of its path (no pass of its own) becomes the terminal step,
- * unless it is a doc, which is written once the chain has ended.
+ * a path it did not touch. The one exception: a step added right after the
+ * terminal step, at the end of its path or before the doc written once the
+ * chain has ended, becomes the terminal step (unless it is a doc itself): it
+ * is drawn after the terminal step, and the daemon refuses a step that leads
+ * only past the terminal one, so the flag moves to where the drawing ends the
+ * chain.
  */
 export function insertStep(steps: readonly PipelineStepView[], afterId: string, kind: ChainStepKind): { steps: PipelineStepView[]; id: string } {
-  const step = defaultStep(kind, steps);
+  return insertBuiltStep(steps, afterId, defaultStep(kind, steps));
+}
+
+/** `insertStep` for a step already built (from the step library, or a person's step). */
+export function insertBuiltStep(steps: readonly PipelineStepView[], afterId: string, step: PipelineStepView): { steps: PipelineStepView[]; id: string } {
+  const kind = step.kind;
   const index = steps.findIndex((s) => s.id === afterId);
   const after = steps[index];
   if (!after || after.scope !== 'part') return { steps: [...steps, step], id: step.id };
   const onward = after.on.pass;
-  const leadsOn = onward !== undefined && (kind !== 'doc' || steps.find((s) => s.id === onward)?.kind === 'doc');
-  const takesTerminal = after.terminal && onward === undefined && kind !== 'doc';
+  const onwardIsDoc = onward !== undefined && steps.find((s) => s.id === onward)?.kind === 'doc';
+  const leadsOn = onward !== undefined && (kind !== 'doc' || onwardIsDoc);
+  const takesTerminal = after.terminal && (onward === undefined || onwardIsDoc) && kind !== 'doc';
   const inserted: PipelineStepView = {
     ...step,
     on: leadsOn ? { ...step.on, pass: onward } : step.on,
@@ -199,6 +208,101 @@ export function insertStep(steps: readonly PipelineStepView[], afterId: string, 
     : s));
   next.splice(index + 1, 0, inserted);
   return { steps: next, id: inserted.id };
+}
+
+/**
+ * A new person's step, written inline: no agent, the chain root's owner as
+ * assignee, and a decision whose `approve` passes and `changes_requested`
+ * sends the work back (its fail picked by the person, as a review's), with an
+ * optional comment handed over to the next step.
+ */
+export function humanStep(steps: readonly PipelineStepView[]): PipelineStepView {
+  return {
+    id: uniqueStepId('sign-off', steps), kind: 'human', instructions: '',
+    output: {
+      decision: { type: 'enum', values: ['approve', 'changes_requested'], required: true },
+      comment: { type: 'markdown', required: false },
+    },
+    proof: [{ id: 'review_verdict', field: 'decision', equals: 'approve' }],
+    on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon',
+  };
+}
+
+/** What a library template gives a new pipeline step (`step-library-api.ts`). */
+export type LibraryTemplate = {
+  id: string; version: number; executor: 'agent' | 'human'; kind?: ChainStepKind;
+  runner?: { role: string; agent?: string }; assignee?: PipelineStepView['assignee'];
+  backend?: string; model?: string; fallbackBackend?: string; fallbackModel?: string;
+  output: Record<string, PipelineOutputField>; proof: PipelineStepProof[];
+};
+
+/**
+ * A new step made from a library template, as saving will resolve it: its
+ * reference, its kind, runner or assignee, models, contract and proofs
+ * copied, so the draft shows what the step will be. Its instructions stay
+ * empty: the template's are given at save. Null for a template with no kind.
+ */
+export function templateStep(template: LibraryTemplate, steps: readonly PipelineStepView[]): PipelineStepView | null {
+  const kind = template.executor === 'human' ? 'human' : template.kind;
+  if (!kind) return null;
+  const base = SLUG.test(template.id) ? template.id : 'step';
+  const step: PipelineStepView = {
+    id: uniqueStepId(base, steps), kind, template: `${template.id}@${template.version}`, instructions: '',
+    output: structuredClone(template.output), proof: structuredClone(template.proof),
+    on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon',
+  };
+  if (kind === 'human') {
+    if (template.assignee !== undefined) step.assignee = structuredClone(template.assignee);
+  } else {
+    step.role = template.runner?.role ?? kind;
+    if (template.runner?.agent) step.agent = template.runner.agent;
+    // A review fails back to the code step before it, as a new review does.
+    if (kind === 'review') {
+      const code = partLine(steps).find((s) => s.kind === 'code');
+      if (code) step.on = { fail: code.id };
+    }
+  }
+  for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
+    if (template[key] !== undefined) step[key] = template[key];
+  }
+  return step;
+}
+
+/**
+ * Sets who a person's step waits for; the chain root's owner is the default,
+ * stored as absent. A step linked to a template keeps `owner` explicit: the
+ * daemon reads an absent assignee there as the template's, which may name
+ * another account, and that person would then receive and answer the step.
+ */
+export function setAssignee(step: PipelineStepView, assignee: PipelineStepView['assignee']): PipelineStepView {
+  const { assignee: _old, ...rest } = step;
+  if (assignee === undefined) return rest;
+  if (assignee === 'owner') return step.template !== undefined ? { ...rest, assignee } : rest;
+  return { ...rest, assignee };
+}
+
+/** Longest deadline a person's step may set, in hours (`MAX_DEADLINE_HOURS` of the daemon). */
+export const MAX_DEADLINE_HOURS = 24 * 90;
+
+/**
+ * Sets (hours) or clears (`undefined`) a person's step deadline. The two go
+ * with the step's `timeout` transition (the daemon refuses one without the
+ * other): a deadline set on a step without a timeout leads it to the next
+ * step on the line, or the first other one; a deadline cleared takes its
+ * timeout away.
+ */
+export function setDeadline(steps: readonly PipelineStepView[], id: string, hours: number | undefined): PipelineStepView[] {
+  return steps.map((step) => {
+    if (step.id !== id) return step;
+    const { deadlineHours: _old, ...rest } = step;
+    if (hours === undefined) return setTransition(rest, 'timeout', undefined);
+    const deadlineHours = Math.min(MAX_DEADLINE_HOURS, Math.max(1, Math.round(hours)));
+    if (step.on.timeout !== undefined) return { ...rest, deadlineHours };
+    const line = partLine(steps);
+    const at = line.findIndex((s) => s.id === id);
+    const to = line[at + 1] ?? line.find((s) => s.id !== id);
+    return setTransition({ ...rest, deadlineHours }, 'timeout', to?.id);
+  });
 }
 
 /** A step can go unless it is the code step the pipeline starts with. */
@@ -249,16 +353,43 @@ export function updateStep(
   return steps.map((s) => (s.id === id ? patch(s) : s));
 }
 
-/** The earlier part steps a step may fail back to: any of them, the request
- *  for changes of a person who approves the step included. A review never
- *  fails back to a merge (the merge waits for a passing review). */
-export function failTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
+/** The part steps a step's transitions may lead to (the free graph): any
+ *  part step but itself, earlier ones included, whatever the event. The
+ *  daemon judges the graph as a whole (reachability, prerequisites) on save. */
+export function transitionTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
   const line = partLine(steps);
-  const at = line.findIndex((s) => s.id === id);
-  if (at < 0) return [];
-  const earlier = line.slice(0, at);
-  return line[at]!.kind === 'review' ? earlier.filter((s) => s.kind !== 'merge') : earlier;
+  return line.some((s) => s.id === id) ? line.filter((s) => s.id !== id) : [];
 }
+
+/** The part steps a step may fail to: any of them but itself, the request
+ *  for changes of a person who approves the step included. A review never
+ *  fails into a merge (the merge waits for a passing review). */
+export function failTargets(steps: readonly PipelineStepView[], id: string): PipelineStepView[] {
+  const targets = transitionTargets(steps, id);
+  return steps.find((s) => s.id === id)?.kind === 'review' ? targets.filter((s) => s.kind !== 'merge') : targets;
+}
+
+/** Is `target` placed before `id` on the line? A transition there goes back. */
+export function isEarlier(steps: readonly PipelineStepView[], id: string, target: string): boolean {
+  const line = partLine(steps);
+  const to = line.findIndex((s) => s.id === target);
+  return to >= 0 && to < line.findIndex((s) => s.id === id);
+}
+
+/** Sets (or, `undefined`, removes) one transition of a step. */
+export function setTransition(step: PipelineStepView, event: 'pass' | 'fail' | 'timeout', to: string | undefined): PipelineStepView {
+  const { [event]: _old, ...on } = step.on;
+  return { ...step, on: to ? { ...on, [event]: to } : on };
+}
+
+/** Sets the step's visit budget; `undefined` reads as its round bound again. */
+export function setMaxVisits(step: PipelineStepView, visits: number | undefined): PipelineStepView {
+  const { maxVisits: _old, ...rest } = step;
+  return visits === undefined ? rest : { ...rest, maxVisits: Math.min(MAX_VISITS, Math.max(1, Math.round(visits))) };
+}
+
+/** Hard ceiling of a visit budget (`MAX_VISITS` of the daemon's `pipeline-definition.ts`). */
+export const MAX_VISITS = 10;
 
 /** The earlier part steps a step's `pass` may lead back to, starting a loop
  *  bounded by the visit budgets: none from a doc, which leads nowhere. */
@@ -325,15 +456,89 @@ export function detachedFromTemplate(step: PipelineStepView): PipelineStepView {
 }
 
 /**
- * What a step's template gives it, read from the template version the step
- * names: its contract's field names and how many proofs it has. A resolved
- * step holds the template's proofs first, then the ones the pipeline added.
+ * The models a step template sets: its primary pair and its fallback pair
+ * (`fallbackBackend: 'none'` when it never switches). Absent keys: the
+ * template leaves that choice to the agent.
  */
-export type InheritedContract = { fields: readonly string[]; proofs: number };
+export type TemplateModels = { backend?: string; model?: string; fallbackBackend?: string; fallbackModel?: string };
 
-export function inheritedContractOf(template: { output?: unknown; proof?: unknown }): InheritedContract {
+/**
+ * What a step's template gives it, read from the template version the step
+ * names: its contract's field names, how many proofs it has, and its models.
+ * A resolved step holds the template's proofs first, then the ones the
+ * pipeline added.
+ */
+export type InheritedContract = { fields: readonly string[]; proofs: number; models: TemplateModels };
+
+export function inheritedContractOf(template: {
+  output?: unknown; proof?: unknown; backend?: unknown; model?: unknown; fallbackBackend?: unknown; fallbackModel?: unknown;
+}): InheritedContract {
   const output = template.output && typeof template.output === 'object' && !Array.isArray(template.output) ? template.output : {};
-  return { fields: Object.keys(output), proofs: Array.isArray(template.proof) ? template.proof.length : 0 };
+  const models: TemplateModels = {};
+  for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
+    const value = template[key];
+    if (typeof value === 'string' && value) models[key] = value;
+  }
+  return { fields: Object.keys(output), proofs: Array.isArray(template.proof) ? template.proof.length : 0, models };
+}
+
+/**
+ * Saving a step that names a template and sets neither model key gives it the
+ * template's model again (`resolveStepTemplates` of the daemon): "from the
+ * agent" does not exist on such a step while the template sets one. Resetting
+ * its model therefore restores the template's pair, written out so the draft
+ * reads exactly as the reloaded step will; on a template that sets none, it
+ * clears the pair (the agent's). Unknown template (`inherited` null): the step
+ * is left as it is rather than promising a value the save would not keep.
+ * Running a linked step on the agent's model goes through **Detach from the
+ * template** (`detachedFromTemplate`), after which the reset clears the pair.
+ */
+export function resetStepModel(step: PipelineStepView, inherited: InheritedContract | null | undefined): PipelineStepView {
+  if (step.template === undefined) return setStepModel(step, null);
+  if (!inherited) return step;
+  const { backend, model } = inherited.models;
+  return setStepModel(step, backend ? { backend, model: model ?? '' } : null);
+}
+
+/** The fallback twin of `resetStepModel`: the template's fallback, `none` included. */
+export function resetStepFallback(step: PipelineStepView, inherited: InheritedContract | null | undefined): PipelineStepView {
+  if (step.template === undefined) return setStepFallback(step, null);
+  if (!inherited) return step;
+  const { fallbackBackend, fallbackModel } = inherited.models;
+  if (fallbackBackend === 'none') return setStepFallback(step, 'none');
+  return setStepFallback(step, fallbackBackend ? { backend: fallbackBackend, model: fallbackModel ?? '' } : null);
+}
+
+/**
+ * Turns "never switch" on (`none`) or off. Off on a step linked to a template
+ * goes back to the template's fallback, never silently to its `none`: a
+ * template that never switches keeps the box locked (`fallbackNeverLocked`),
+ * and a pick in the fallback picker is how such a step switches anyway.
+ */
+export function setStepNeverSwitch(step: PipelineStepView, never: boolean, inherited: InheritedContract | null | undefined): PipelineStepView {
+  if (never) return setStepFallback(step, 'none');
+  if (step.template === undefined) return setStepFallback(step, null);
+  if (!inherited || inherited.models.fallbackBackend === 'none') return step;
+  return resetStepFallback(step, inherited);
+}
+
+/** Does unticking "never switch" have nowhere to go? A linked step whose
+ *  template never switches (or whose template is not read yet). */
+export function fallbackNeverLocked(step: PipelineStepView, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || step.fallbackBackend !== 'none') return false;
+  return !inherited || inherited.models.fallbackBackend === 'none';
+}
+
+/** Is the step's primary pair the one its template sets (`resetStepModel` would change nothing)? */
+export function modelFromTemplate(step: PipelineStepView, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || !inherited?.models.backend) return false;
+  return step.backend === inherited.models.backend && (step.model ?? '') === (inherited.models.model ?? '');
+}
+
+/** Is the step's fallback the one its template sets? */
+export function fallbackFromTemplate(step: PipelineStepView, inherited: InheritedContract | null | undefined): boolean {
+  if (step.template === undefined || !inherited?.models.fallbackBackend) return false;
+  return step.fallbackBackend === inherited.models.fallbackBackend && (step.fallbackModel ?? '') === (inherited.models.fallbackModel ?? '');
 }
 
 /**
@@ -709,6 +914,8 @@ export function kindChoices(steps: readonly PipelineStepView[], id: string): Kin
     if (kind === 'code' || !(STEP_KIND_ORDER as readonly string[]).includes(kind)) return null;
     return STEP_KIND_ORDER.map((k) => ({ kind: k, refusal: k === 'code' || k === kind ? null : { reason: 'entry' } }));
   }
+  // A person's step stays one: its kind is not an agent's to switch to.
+  if (!(STEP_KIND_ORDER as readonly string[]).includes(line[at]!.kind)) return null;
   const last = at === line.length - 1;
   return STEP_KIND_ORDER.map((kind) => {
     if (kind === line[at]!.kind || kind !== 'doc' || last) return { kind, refusal: null };

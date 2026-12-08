@@ -263,3 +263,23 @@ test('a done step whose chain waits for a person carries the approval pill, word
     await m.unmount();
   }
 });
+
+test('a person\'s step waiting for its answer says for whom, until when, and opens the task', async () => {
+  const m = await mount();
+  const person = { id: 'h-1', step_id: 'sign-off', deadline_at: null, can_answer: true };
+  try {
+    await m.render(task({ type: 'chore', awaiting_person: person }));
+    const pill = () => m.zone('context')?.querySelector<HTMLElement>('[data-awaiting-person="h-1"]');
+    assert.equal(pill()?.textContent, 'Waiting for your answer');
+    assert.equal(pill()?.getAttribute('data-can-answer'), 'true');
+    await m.click(pill());
+    assert.deepEqual(m.gestures, ['open'], 'the pill opens the task, where the form is');
+    await m.render(task({ type: 'chore', awaiting_person: { ...person, can_answer: false, deadline_at: Date.UTC(2026, 10, 5, 9, 30) } }));
+    assert.match(pill()?.textContent ?? '', /^Waiting for a person · until /);
+    assert.equal(pill()?.getAttribute('data-can-answer'), null);
+    await m.render(task({ type: 'chore' }));
+    assert.equal(m.zone('context'), null, 'answered, no pill');
+  } finally {
+    await m.unmount();
+  }
+});

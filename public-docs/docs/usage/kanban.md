@@ -378,8 +378,10 @@ runs after a task, step by step. New work belongs in Kanban pipelines.
 
 ### The pipeline editor
 
-**Pipelines**, next to **New task** on the board (`/kanban/pipelines`), lists
-the **Built-in** pipelines, then **Mine**, and draws the selected one. Opened
+**Pipelines**, next to **New task** on the board (`/kanban/pipelines`), has two
+tabs: **Pipelines**, described here, and **Steps**, the step library ([The
+step library](#the-step-library)). The **Pipelines** tab lists the
+**Built-in** pipelines, then **Mine**, and draws the selected one. Opened
 while the board shows one project, it names that project's agents:
 
 - the chain of one part as a stack, **× N parts, in parallel**; the steps a job
@@ -392,10 +394,13 @@ while the board shows one project, it names that project's agents:
   what a kind always does (a review only when the branch has changes, a merge
   only in a Git project, a doc only when an agent holds the librarian role)
   shows as grey lines;
-- the arrows between steps: a pass leads to the next step, a dashed red arrow
-  goes back for a new round, with its maximum (**max 3**). In a step's
-  **Then**, **On pass** may also lead back to an earlier step: a loop, bounded
-  like any other ([Loops and visit budgets](#loops-and-visit-budgets)).
+- the arrows between steps: a pass leads to the next step; an arrow that goes
+  back to an earlier step, whatever its outcome (a fail in red, a pass in
+  green, a timeout in grey), is dashed on the left of the stack with its
+  maximum of rounds (**max 3**). Each step a loop can run again says how many
+  times a chain may run it (**runs 3 times at most per chain**). An arrow the
+  daemon does not run (a timeout on a step that never expires) is drawn faded,
+  **not run**.
 
 Selecting a step opens it in the inspector, from top to bottom: its **Built-in
 behaviour** (part of the kind, not editable); its **Kind**; the **Agent**
@@ -406,12 +411,24 @@ where it goes **Then**.
 
 A built-in opens read-only, with **Duplicate to edit**. In a pipeline of your
 own you can rename it, insert a step with the **+** on an arrow (**Insert a
-step**), add a step run once per job with the **+** after the stack, remove a
-step, and change a step's kind and who runs it ([Kind and runner of a
-step](#kind-and-runner-of-a-step)), its models (from the live catalogue), instructions,
-contract fields, proofs (clicking one opens what it checks, its settings and
-what happens otherwise), its way back and its **Max rounds**. **New** starts a
-pipeline from scratch, **Delete** removes one after a confirmation.
+step**: a code, review, merge or doc step, **Person's step**
+([A person's step](#a-persons-step)), or a step of **your step library**,
+linked to its template), add a step run once per job with the **+** after the
+stack, remove a step, and change a step's kind and who runs it ([Kind and
+runner of a step](#kind-and-runner-of-a-step)), its models (from the live
+catalogue), instructions, contract fields, proofs (clicking one opens what it
+checks, its settings and what happens otherwise), where each way out leads
+under **Then** (**On pass**, **On changes requested**, **When the deadline
+passes**: any other step, an earlier one included), its **Max rounds** and its
+**Visit budget** ([Loops and visit budgets](#loops-and-visit-budgets)). **New**
+starts a pipeline from scratch, **Delete** removes one after a confirmation.
+
+On a step linked to a template that sets a model, the model pickers say
+**From the step template** and their reset gives the template's model back:
+such a step runs on the template's model until you pick another one. To run it
+on the agent's own model, **Detach from the template** first. When the
+template never switches to a fallback model, **Never switch** stays ticked;
+pick a fallback model to switch anyway.
 
 **Save** sends the whole pipeline. A problem the daemon finds shows on the
 faulty step and field (**Not saved: 1 problem, shown on its step.**). When
@@ -547,7 +564,24 @@ of `full`, read-only, at version 1. Every step of the built-in pipelines comes
 from one of them, which a built-in shows in its steps' `template`, and behaves
 exactly as before: a chain started on a built-in keeps the copy it always
 kept, and a duplicate of a built-in writes its steps inline, as before.
-Duplicate a template to start your own:
+
+The **Steps** tab of the Pipelines page (`/kanban/pipelines?tab=steps`) lists
+the built-in templates, then yours, with their version. A built-in opens
+read-only, with **Duplicate to edit**. **New** starts a template of your own:
+its name, a description and an icon, then the same fields as a step in the
+pipeline inspector, label above field: **Run by** (**An agent**, with its kind,
+post or named agent, models and instructions, or **A person**, with who answers
+and the instructions they read, and a preview of the form they fill in), what
+it **Hands over** and when it **Leaves when**. Where the chain goes next is not
+set here: each pipeline that uses the step sets it. **Save** writes a new
+version from the one you opened (a field you clear goes back to its default);
+a problem shows on its field, and someone else's save in between asks you to
+reload. **Duplicate** and **Delete** do what they say; a template a pipeline
+still uses is not deleted, and the message names those pipelines. Your
+templates then show in the **+** of every pipeline's canvas, under **From your
+step library**.
+
+From the CLI, duplicate a template to start your own:
 
 ```bash
 timon task step list                                   # the built-ins first, then yours
@@ -712,6 +746,10 @@ told, as when a review loop reaches its cap: nothing more runs until a person
 moves that task off **Blocked** and decides what follows. The built-ins keep
 their review loop of three rounds.
 
+In the pipeline editor, every step card of a part says how many times a chain
+may run it, set with **Visit budget** in its inspector; on a step a loop runs
+again, that line stands out, since it is what stops the loop.
+
 #### Steps run once per job
 
 A step with `"scope": "job"` sits outside the parts' chains: it has no `on`
@@ -869,6 +907,32 @@ A named account that can no longer sign in when the step opens blocks its task
 with the reason, instead of asking someone else: choose another assignee in
 the pipeline, or a superadmin closes the step once the task is back in the
 queue.
+
+In the pipeline editor, the **+** on an arrow inserts a **Person's step** with
+a decision (`approve` passes, `changes_requested` fails) and an optional
+comment, or one of your person's templates. Its inspector shows, in place of
+an agent: **Who answers** (**The chain's owner**, or **A specific person…**,
+picked from the people of the instance when you may list them, else by account
+id; on a step taken from a template that names a person, choosing the chain's
+owner is kept as `owner`, so the template's person never comes back at the
+save), the **Instructions for the person**, its **Deadline** in hours (setting
+one adds a **When the deadline passes** way out to the next step, clearing it
+takes that away) and **The form the person fills in**, drawn from the contract
+as it stands, the choice that passes marked.
+
+On the board, the step's task says **Waiting for your answer** to the person
+who may answer it (with its deadline, when it has one) and **Waiting for a
+person** to anyone else, without naming them. Open the task: the step's
+instructions and its form are at the top, and **Send the answer** closes the
+step. A required field left empty, or one the contract refuses, is said on the
+field; a step that no longer waits (answered, past its deadline, its task
+moved) closes the dialog and says so.
+
+The steps waiting for you are also listed at the top of the board, under
+**A step waits for your answer**, and the notification opens the step's form
+directly. This is how a named person answers a step in a chain that is not
+theirs: they need no access to the chain's tasks, which stay their owner's,
+and they see the step's instructions and form, nothing else of the chain.
 
 ### Wait for your approval
 

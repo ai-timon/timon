@@ -1,6 +1,7 @@
 'use client';
 
-import { Clock, GitMerge, Hourglass, Network, Paperclip, ShieldAlert, Square, SquareArrowOutUpRight, UserCheck } from 'lucide-react';
+import { Clock, GitMerge, Hourglass, Network, Paperclip, ShieldAlert, Square, SquareArrowOutUpRight, UserCheck, UserRound } from 'lucide-react';
+import { formatDateTime } from '@/lib/intl';
 import { BoardCard } from '@/components/board-card';
 import { ChatLink } from '@/components/chat/chat-link';
 import { RoleBadge } from '@/components/role-badge';
@@ -145,8 +146,33 @@ export function KanbanTaskCard({
 
   const validation = running && needsAction && !waiting;
   const approval = t.awaiting_approval ?? null;
-  const context = (waiting || held || validation || approval || t.interrupted_reason || t.blocked_reason) ? (
+  const person = t.awaiting_person ?? null;
+  const context = (waiting || held || validation || approval || person || t.interrupted_reason || t.blocked_reason) ? (
     <>
+      {person && (
+        // A person's step: no agent picks it up; its assignee answers its form
+        // from the task, which the card opens.
+        <button
+          type="button"
+          data-awaiting-person={person.id}
+          data-can-answer={person.can_answer ? 'true' : undefined}
+          onClick={(e) => { e.stopPropagation(); onOpen(); }}
+          className={cn(
+            'flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] font-semibold',
+            person.can_answer ? 'bg-warning/10 text-warning hover:bg-warning/20' : 'bg-muted text-muted-foreground hover:bg-muted/80',
+          )}
+        >
+          <UserRound className="size-3.5 flex-none" aria-hidden />
+          <span className="min-w-0 truncate">
+            {person.can_answer ? i18n('kanbanPipelines.boardCard.personYours') : i18n('kanbanPipelines.boardCard.personOther')}
+            {person.deadline_at !== null && (
+              <span className="font-normal">
+                {' · '}{i18n('kanbanPipelines.boardCard.personDeadline', { date: formatDateTime(person.deadline_at, { dateStyle: 'short', timeStyle: 'short' }) })}
+              </span>
+            )}
+          </span>
+        </button>
+      )}
       {held && (
         <div
           data-dispatch-wait={t.dispatch_wait?.code}

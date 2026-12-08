@@ -43,7 +43,7 @@ export function readInheritedContract(ref: string): Promise<InheritedContract | 
     try {
       const res = await fetch(`/api/ui/kanban/steps/${encodeURIComponent(match[1]!)}?version=${match[2]}`, { cache: 'no-store' });
       if (!res.ok) return null;
-      const body = (await res.json()) as { template?: { output?: unknown; proof?: unknown } };
+      const body = (await res.json()) as { template?: Parameters<typeof inheritedContractOf>[0] };
       return body.template ? inheritedContractOf(body.template) : null;
     } catch {
       return null;

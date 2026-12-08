@@ -3,6 +3,15 @@
     "kind": {
       "human": "Étape d'une personne"
     },
+    "badge": {
+      "visits": "{max, plural, one {exécutée # fois au plus par chaîne} other {exécutée # fois au plus par chaîne}}"
+    },
+    "port": {
+      "passBack": "réussite, retour"
+    },
+    "inspector": {
+      "afterHours": "après {hours, plural, one {# heure} other {# heures}} sans réponse"
+    },
     "behaviour": {
       "run_by_person": "Menée par une personne : la personne désignée remplit un formulaire tiré de ce que l'étape doit fournir",
       "never_dispatched": "Aucun agent ne la prend ; passé son délai, elle suit sa transition d'expiration"
@@ -15,12 +24,145 @@
       "templateLinked": "Issue du modèle d'étape {template} : les champs et preuves qu'il donne restent tels quels. Vous pouvez ajouter les vôtres.",
       "templateGiven": "Donné par le modèle d'étape {template}. Détachez l'étape du modèle pour le modifier.",
       "templateDetach": "Détacher du modèle",
-      "lineNote": "Une réussite mène à l'étape suivante, ou revient à une étape antérieure : une boucle, qui s'arrête au nombre de passages permis par l'étape.",
+      "modelFromTemplate": "Celui du modèle d'étape",
+      "modelFromTemplateHint": "Le modèle d'IA que fixe le modèle d'étape",
+      "modelIsTemplate": "Le modèle d'IA du modèle d'étape",
+      "fallbackNeverTemplate": "Le modèle d'étape ne bascule jamais. Choisissez un modèle de secours pour basculer quand même, ou détachez l'étape de son modèle.",
+      "modelAgentNeedsDetach": "Le modèle d'étape fixe un modèle d'IA : pour utiliser celui de l'agent, détachez l'étape de son modèle.",
+      "lineNote": "Chaque sortie peut mener à n'importe quelle autre étape, antérieure comprise : une boucle, qui s'arrête à la limite de tours et au nombre de passages permis des étapes qu'elle parcourt.",
+      "goTo": "Vers {step}",
+      "insertPersonHint": "Une personne remplit un formulaire ; aucun agent ne la mène",
+      "fromLibrary": "Depuis votre bibliothèque d'étapes",
+      "failToHuman": "Si la personne refuse",
+      "timeoutLabel": "Une fois le délai passé",
+      "timeoutNone": "Aucune suite",
+      "timeoutNotRun": "Seule l'étape d'une personne avec un délai expire : celle-ci est déclarée, pas exécutée.",
+      "maxIterationsHint": "Nombre de tours qu'une chaîne peut faire en revenant depuis cette étape avant que son pilote reprenne la main.",
+      "maxVisits": "Passages permis",
+      "maxVisitsHint": "Combien de fois une chaîne peut exécuter cette étape ({max} actuellement, 10 au plus), quel que soit le chemin ; ensuite son pilote reprend la main.",
       "kindFirst": "La première étape est toujours une étape de code : la tâche que vous créez la représente.",
       "kindRefused": {
         "order": "{kind} — seulement en dernière étape : la doc s'écrit une fois la chaîne terminée",
         "entry": "{kind} — pas en première étape : la tâche que vous créez est une tâche de code"
       }
+    },
+    "tabs": {
+      "label": "Pipelines et étapes",
+      "pipelines": "Pipelines",
+      "steps": "Étapes"
+    },
+    "library": {
+      "label": "Bibliothèque d'étapes",
+      "editor": "Modèle d'étape",
+      "builtin": "Intégrées",
+      "mine": "Les miennes",
+      "new": "Nouvelle",
+      "newName": "Nouvelle étape",
+      "notSavedYet": "Nouvelle étape (pas encore enregistrée)",
+      "mineEmpty": "Aucune étape à vous pour l'instant. Dupliquez une étape intégrée, ou créez-en une.",
+      "version": "version {version}",
+      "loading": "Chargement de la bibliothèque d'étapes…",
+      "empty": "Aucune étape à afficher.",
+      "name": "Nom de l'étape",
+      "description": "Description",
+      "descriptionHint": "Ce que fait cette étape, tel que le « + » du canevas l'affiche",
+      "icon": "Icône",
+      "iconDefault": "Celle du type",
+      "icons": {
+        "code": "Code",
+        "search-check": "Loupe",
+        "git-merge": "Fusion",
+        "book-open": "Livre",
+        "user": "Personne",
+        "shield-check": "Bouclier",
+        "file-text": "Document",
+        "bug": "Bogue",
+        "rocket": "Fusée"
+      },
+      "runs": "Qui la mène",
+      "executor": "Menée par",
+      "anAgent": "Un agent",
+      "aPerson": "Une personne",
+      "executorAgent": "Un agent du projet la mène, au poste que chaque étape de pipeline peut changer.",
+      "executorHuman": "Aucun agent : une personne remplit un formulaire tiré de ce que l'étape doit fournir.",
+      "otherwise": "La suite en cas d'échec est fixée par chaque pipeline qui utilise cette étape.",
+      "builtinNote": "Une étape intégrée ne peut pas être modifiée. Dupliquez-la pour en faire votre version.",
+      "newNote": "Pas encore enregistrée. Une fois enregistrée, elle apparaît dans le « + » du canevas de vos pipelines.",
+      "versionNote": "Version {version}. Chaque enregistrement écrit une nouvelle version : les pipelines qui en nomment une plus ancienne la gardent jusqu'à leur prochain enregistrement.",
+      "conflict": "Cette étape a changé ailleurs depuis que vous l'avez ouverte. Rechargez-la pour voir la version actuelle ; vos modifications ici seront perdues.",
+      "refused": "{count, plural, one {Non enregistrée : # problème, affiché sur son champ.} other {Non enregistrée : # problèmes, affichés sur leurs champs.}}",
+      "leaveTitle": "Abandonner vos modifications de cette étape ?",
+      "leaveDescription": "Elles ne sont pas enregistrées. Ouvrir une autre étape les abandonne.",
+      "leaveConfirm": "Abandonner les modifications",
+      "deleteTitle": "Supprimer l'étape {name} ?",
+      "deleteDescription": "Toutes ses versions disparaissent. Une étape encore utilisée par un pipeline ne peut pas être supprimée : modifiez d'abord ces pipelines.",
+      "builtinName": {
+        "code": "Code",
+        "review": "Relecture",
+        "merge": "Fusion",
+        "doc": "Doc"
+      },
+      "builtinDescription": {
+        "code": "Un agent écrit le changement sur la branche propre à la chaîne, dans son worktree.",
+        "review": "Un agent lit la branche et la valide ou demande des changements.",
+        "merge": "Un agent intègre la branche relue dans sa base et prouve le commit de fusion.",
+        "doc": "Le bibliothécaire du projet documente ce que la chaîne a changé."
+      }
+    },
+    "human": {
+      "who": "Qui répond",
+      "assignee": "Confiée à",
+      "owner": "Le propriétaire de la chaîne",
+      "someone": "Une personne précise…",
+      "person": "Personne",
+      "named": "{name}",
+      "card": "répondue par {who}",
+      "ownerHint": "La personne qui a lancé le chantier y répond. Un administrateur peut toujours y répondre aussi.",
+      "namedHint": "Seul ce compte y répond (et un administrateur). Il doit encore pouvoir se connecter quand l'étape s'ouvre.",
+      "accountId": "Identifiant du compte",
+      "accountIdHint": "L'identifiant d'un compte de cette instance : Timon le vérifie à l'enregistrement.",
+      "notified": "La personne est notifiée quand l'étape s'ouvre, et répond depuis la tâche sur le tableau.",
+      "instructions": "Consignes pour la personne",
+      "instructionsHint": "Ce que la personne doit regarder avant de répondre. Affiché au-dessus du formulaire.",
+      "deadline": "Délai",
+      "deadlinePlaceholder": "En heures, vide pour aucun",
+      "noDeadline": "Aucun délai : l'étape attend le temps qu'il faut.",
+      "deadlineHint": "Passé ce nombre d'heures sans réponse, l'étape suit sa sortie d'expiration, réglée sous Ensuite.",
+      "deadlineHours": "{hours, plural, one {# heure, puis son expiration} other {# heures, puis son expiration}}",
+      "formPreview": "Le formulaire que remplit la personne"
+    },
+    "humanInbox": {
+      "title": "{count, plural, one {Une étape attend votre réponse} other {# étapes attendent votre réponse}}",
+      "item": "{title} · {step}",
+      "dialogTitle": "Une étape attend votre réponse"
+    },
+    "boardCard": {
+      "personYours": "Attend votre réponse",
+      "personOther": "Attend une personne",
+      "personDeadline": "jusqu'au {date}"
+    },
+    "humanForm": {
+      "title": "Votre réponse à l'étape {step}",
+      "hint": "Aucun agent ne mène cette étape : votre réponse décide de la suite de la chaîne. Ce que vous écrivez est transmis à l'étape suivante comme données.",
+      "waitingForSomeone": "L'étape {step} attend une personne",
+      "notYours": "La personne désignée y répond depuis sa notification ou le haut de son tableau. Vous pouvez la suivre ici.",
+      "deadline": "Sans réponse avant le {date}, la chaîne suit la transition d'expiration de l'étape.",
+      "loading": "Chargement du formulaire…",
+      "instructions": "Consignes",
+      "nothing": "Rien à remplir : clore l'étape est la réponse.",
+      "optional": "facultatif",
+      "decides": "décide de l'étape",
+      "passes": "l'étape réussit",
+      "fails": "renvoie le travail",
+      "listHint": "Un élément par ligne",
+      "filesHint": "Un chemin de fichier par ligne",
+      "linksHint": "Un lien par ligne (https://…)",
+      "required": "Obligatoire.",
+      "notANumber": "Ce n'est pas un nombre.",
+      "submit": "Envoyer la réponse",
+      "sending": "Envoi…",
+      "sent": "Réponse envoyée : la chaîne continue.",
+      "noLongerWaits": "Cette étape n'attend plus : elle a reçu sa réponse, son délai est passé, ou sa tâche a été déplacée."
     }
   }
 }
