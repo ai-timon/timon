@@ -150,6 +150,8 @@ export type KanbanPipelineView = {
  *  resolves to no agent there (`pipeline-step-runner.ts` of the daemon). */
 export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'no_agent' }
+  /** The step's agent type has no agent in the project. */
+  | { step: string; kind: string; reason: 'no_agent_type'; agentType: string }
   | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
   | { step: string; kind: string; reason: 'agent_other_repo'; agent: string }
   /** The agent the step falls to (its post's, or the task's own) works outside
