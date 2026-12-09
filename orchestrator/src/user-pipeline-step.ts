@@ -12,6 +12,7 @@ import type { TaskFallbackOverride } from './backend-fallback.js';
 import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
 import { getKanbanPipelineForAccount } from './kanban-pipelines.js';
 import { unresolvedTemplateStep } from './kanban-step-templates.js';
+import { projectDefinitionOf } from './kanban-pipeline-adjustments.js';
 import { isChainRoot } from './pipeline-chain.js';
 import { stepRunnerOf } from './pipeline-step-runner.js';
 import { loadConfig } from './agent-config.js';
@@ -29,7 +30,10 @@ export type PendingRoot =
   | { definition: PipelineDefinition }
   /** `templateStep`: the pipeline resolves, but the step template that step
    *  was made from no longer does for the owner (`unresolvedTemplateStep`). */
-  | { unresolvedPipelineId: string; templateStep?: string };
+  | { unresolvedPipelineId: string; templateStep?: string;
+    /** The project whose adjustment of the pipeline no longer fits it
+     *  (`kanban-pipeline-adjustments.ts`). */
+    adjustmentProject?: string };
 
 /**
  * A `tasks.pipeline` value that can only have been written as a user
@@ -74,7 +78,12 @@ export function pendingRootOf(task: TaskRow): PendingRoot | null {
   // A template its owner can no longer use: the pipeline is not what it was
   // saved as for them, so it is not frozen as it is.
   const unresolved = unresolvedTemplateStep(stored);
-  return unresolved ? { unresolvedPipelineId: id, templateStep: unresolved.id } : { definition: stored };
+  if (unresolved) return { unresolvedPipelineId: id, templateStep: unresolved.id };
+  // The pipeline as the task's project adjusted it: frozen with the patch on
+  // it, or not started at all when the patch no longer fits.
+  const project = taskProjectOf(task);
+  const adjusted = projectDefinitionOf(stored, project);
+  return 'issues' in adjusted ? { unresolvedPipelineId: id, adjustmentProject: project ?? undefined } : adjusted;
 }
 
 /**

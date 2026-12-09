@@ -2392,6 +2392,20 @@ CREATE TABLE IF NOT EXISTS kanban_step_templates (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (id, version)
 )`);
+// What a project changes in a Kanban pipeline for itself
+// (`kanban-pipeline-adjustments.ts`): `steps` is a JSON object of step id →
+// the fields that project sets, only the changed ones. The pipeline stays one
+// row; a chain root of that project freezes the pipeline with this patch on
+// it. Removed with its pipeline.
+db.exec(`
+CREATE TABLE IF NOT EXISTS kanban_pipeline_adjustments (
+  project TEXT NOT NULL,
+  pipeline_id TEXT NOT NULL,
+  steps TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (project, pipeline_id)
+)`);
 // One row per integration branch of a repository. The branch is created here
 // (state 'branch'); the later steps of the pull request pipeline fill the PR
 // columns and move the state to 'open', 'merged' or 'closed'. Keyed by the
@@ -3344,6 +3358,16 @@ export type KanbanPipelineRow = {
   definition: string;
   version: number;
   created_at: number;
+  updated_at: number;
+};
+/** A project's adjustment of a Kanban pipeline (`kanban_pipeline_adjustments`). */
+export type KanbanPipelineAdjustmentRow = {
+  project: string;
+  pipeline_id: string;
+  /** JSON: step id → the fields the project sets for that step. */
+  steps: string;
+  /** The account that last wrote it; NULL = the operator. */
+  updated_by: string | null;
   updated_at: number;
 };
 /** One version of a Kanban step template written by an account (`kanban_step_templates`). */
@@ -9863,8 +9887,32 @@ export const dbApi = {
       `UPDATE kanban_pipelines SET name = ?, definition = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?`,
     ).run(fields.name, fields.definition, fields.version, fields.updated_at, id, fromVersion).changes === 1;
   },
+  /** Removes the pipeline and every project's adjustment of it: a pipeline
+   *  created again under the id starts with none. */
   deleteKanbanPipeline(id: string): boolean {
-    return db.prepare(`DELETE FROM kanban_pipelines WHERE id = ?`).run(id).changes === 1;
+    return db.transaction(() => {
+      db.prepare(`DELETE FROM kanban_pipeline_adjustments WHERE pipeline_id = ?`).run(id);
+      return db.prepare(`DELETE FROM kanban_pipelines WHERE id = ?`).run(id).changes === 1;
+    })();
+  },
+  getKanbanPipelineAdjustment(project: string, pipelineId: string): KanbanPipelineAdjustmentRow | undefined {
+    return db.prepare(`SELECT * FROM kanban_pipeline_adjustments WHERE project = ? AND pipeline_id = ?`)
+      .get(project, pipelineId) as KanbanPipelineAdjustmentRow | undefined;
+  },
+  /** The adjustments of a project, or of a pipeline, in id order. */
+  listKanbanPipelineAdjustments(where: { project: string } | { pipelineId: string }): KanbanPipelineAdjustmentRow[] {
+    return 'project' in where
+      ? db.prepare(`SELECT * FROM kanban_pipeline_adjustments WHERE project = ? ORDER BY pipeline_id`).all(where.project) as KanbanPipelineAdjustmentRow[]
+      : db.prepare(`SELECT * FROM kanban_pipeline_adjustments WHERE pipeline_id = ? ORDER BY project`).all(where.pipelineId) as KanbanPipelineAdjustmentRow[];
+  },
+  putKanbanPipelineAdjustment(row: KanbanPipelineAdjustmentRow): void {
+    db.prepare(
+      `INSERT INTO kanban_pipeline_adjustments (project, pipeline_id, steps, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(project, pipeline_id) DO UPDATE SET steps = excluded.steps, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+    ).run(row.project, row.pipeline_id, row.steps, row.updated_by, row.updated_at);
+  },
+  deleteKanbanPipelineAdjustment(project: string, pipelineId: string): boolean {
+    return db.prepare(`DELETE FROM kanban_pipeline_adjustments WHERE project = ? AND pipeline_id = ?`).run(project, pipelineId).changes === 1;
   },
   /** The latest version of every step template, oldest template first. */
   listKanbanStepTemplates(): KanbanStepTemplateRow[] {
