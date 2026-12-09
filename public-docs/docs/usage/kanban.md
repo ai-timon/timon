@@ -387,9 +387,10 @@ while the board shows one project, it names that project's agents:
 - the chain of one part as a stack, **× N parts, in parallel**; the steps a job
   runs once (the built-in `code-group`'s grouped merge, the GitHub and plugin
   steps) sit after it, marked **once per job**;
-- on each step card, its kind (title and icon), who runs it in plain words
-  (**run by acme.reviewer, the review agent of the project**, or **run by
-  test-coder** for an agent the step names), an instructions badge (**no instructions** or **own
+- on each step card, its title and icon, who runs it in plain words
+  (**run by a Reviewer agent**; for a step saved before agent types, **run by
+  acme.reviewer, the review agent of the project**, or **run by test-coder**
+  for an agent the step names), an instructions badge (**no instructions** or **own
   instructions**) and a **Leaves when** band with its proofs in plain words;
   what a kind always does (a review only when the branch has changes, a merge
   only in a Git project, a doc only when an agent holds the librarian role)
@@ -402,20 +403,32 @@ while the board shows one project, it names that project's agents:
   daemon does not run (a timeout on a step that never expires) is drawn faded,
   **not run**.
 
+The pipeline's name, its badges (**mine**, **not saved yet**…) and its
+actions (**Delete**, **Save**) sit in one bar over the canvas and the
+inspector; the list of pipelines runs the full height of the page on the
+left.
+
 Selecting a step opens it in the inspector, from top to bottom: its **Built-in
-behaviour** (part of the kind, not editable); its **Kind**; the **Agent**
-(**Run by**, **Model, backend**, **Fallback**, **Instructions for this step**, then the
-**Generated context**, **Workspace rules** and **Closing rules** Timon adds
-itself, shown locked); what it **Hands over**; when it **Leaves when**; and
-where it goes **Then**.
+behaviour** (not editable); **Run by**, the agent type that runs it or **A
+person**, and for an agent type its **Repository** and **Passes when**, each
+with one line on what the choice means ([Steps run by an agent
+type](#steps-run-by-an-agent-type)); the **Agent** (**Model, backend**,
+**Fallback**, **Instructions for this step**, then the **Generated context**,
+**Workspace rules** and **Closing rules** Timon adds itself, shown locked);
+what it **Hands over**; when it **Leaves when**; and where it goes **Then**.
+There is no kind to choose: what Timon does with the step follows from its
+repository setting.
 
 A built-in opens read-only, with **Duplicate to edit**. In a pipeline of your
 own you can rename it, insert a step with the **+** on an arrow (**Insert a
-step**: a code, review, merge or doc step, **Person's step**
-([A person's step](#a-persons-step)), or a step of **your step library**,
-linked to its template), add a step run once per job with the **+** after the
-stack, remove a step, and change a step's kind and who runs it ([Kind and
-runner of a step](#kind-and-runner-of-a-step)), its models (from the live
+step**: each step template by its icon and name, the built-in code, review,
+merge and doc steps, **Person's step** ([A person's step](#a-persons-step))
+and the steps of **your step library**, linked to their template; the menu
+ends with **Create a new step type…**, which opens the **Steps** tab on a new
+template while your pipeline's changes wait: **Save** brings you back with a
+step of that type inserted at that **+**, **Cancel** brings you back with the
+pipeline unchanged), add a step run once per job with the **+** after the
+stack, remove a step, and choose who runs a step, its models (from the live
 catalogue), instructions, contract fields, proofs (clicking one opens what it
 checks, its settings and what happens otherwise), where each way out leads
 under **Then** (**On pass**, **On changes requested**, **When the deadline
@@ -441,8 +454,8 @@ Without the right to manage Kanban pipelines, the page is read-only and says
 so.
 
 Each setting of the inspector shows its label above its control, and what the
-control resolves to (the agent of the project, "from the agent") in a lighter
-line under it.
+control means or resolves to ("from the agent", the least busy agent of the
+type) in a lighter line under it.
 
 ### Steps run by an agent type
 
@@ -497,37 +510,25 @@ verdict, a merge and its sha, a doc), and a **runner**, the agent that does it.
 The two are told apart: the card's title and icon are the kind's, its second
 line says who runs it.
 
-**Kind.** Every part step but the first can change kind (the code task you
-create stands for the first step, always a code step; a pipeline saved with
-another first step offers only code there). A part may hold several steps of one kind;
-only the doc, which leads nowhere, is offered for the last step alone, and
-disabled elsewhere with the reason. The **+** on an arrow offers every kind the
-same way. Changing the kind gives the
-step what inserting a step of that kind would: a review gets its `verdict`
-field, its verdict proof and its way back to the code step; a merge gets its
-`merged_sha` field and proof. What belonged to the old kind goes (its default
-fields, its own proof, a way back the new kind cannot take); the fields and
-proofs you added that still make sense stay, and so do the instructions, the
-models and a named agent. The other steps keep every way back that is still
-valid, such as the return of a step a person approves, which may lead to any
-earlier step. Everything removed is listed under the picker until your
-next change, each way back with the step it left from. Built-ins stay read-only, and GitHub and plugin steps keep
-their kind.
+**In the editor.** Such a step shows the agent type it stands for: its
+post's (the `review` post is the reviewer type), or the role of the agent it
+names. A line under **Run by** says what it was saved with, and **Run it by
+the … type** (or picking a type) converts it: its post and named agent go,
+its repository setting and pass rule follow from its kind and proofs, and its
+arrows stay. Until you save, it keeps running as written. The editor no longer
+offers a kind, another post or a named agent. A doc step keeps running on the
+librarian's post.
 
-**Run by.** Three choices:
+**Run by, as saved.** A step saved before agent types runs on one of:
 
-- **The `<kind>` agent of the project** (the default): the agent that holds
-  the project role of the same name, as for every built-in;
-- **Another post…**: the agent of another project role (`research`,
-  `chore`…); the planner then shows the step's models under that role;
-- **A specific agent…**: an agent picked from your agents, which runs the step
-  whatever the project's roles say. Its own model is the step's default (below
-  the step's models and the planner's choice, as always); the project role's
-  settings belong to that role's agent and do not apply to it.
-
-When the kind changes, a runner still on its default follows the kind; one you
-chose stays. A doc step runs on the librarian by default; it can run on
-another post or a named agent like any other step.
+- the agent of the project role named after its kind (`code`, `review`,
+  `merge`), as every built-in does;
+- the agent of another project role (`research`, `chore`…); the planner then
+  shows the step's models under that role;
+- a named agent, which runs the step whatever the project's roles say. Its own
+  model is the step's default (below the step's models and the planner's
+  choice, as always); the project role's settings belong to that role's agent
+  and do not apply to it.
 
 **Where a named agent runs.** A named agent works in its own folder, so it
 only runs tasks of the project its configuration names (`project`; a folder
@@ -669,11 +670,18 @@ kept, and a duplicate of a built-in writes its steps inline, as before.
 The **Steps** tab of the Pipelines page (`/kanban/pipelines?tab=steps`) lists
 the built-in templates, then yours, with their version. A built-in opens
 read-only, with **Duplicate to edit**. **New** starts a template of your own:
-its name, a description and an icon, then the same fields as a step in the
-pipeline inspector, label above field: **Run by** (**An agent**, with its kind,
-post or named agent, models and instructions, or **A person**, with who answers
-and the instructions they read, and a preview of the form they fill in), what
-it **Hands over** and when it **Leaves when**. Where the chain goes next is not
+its name, a description and an icon (the list shows each icon beside its
+name), then the same fields as a step in the pipeline inspector, label above
+field: **Run by**, an agent type (with **Repository** and **Passes when**,
+filled in from the type and editable, then its models and instructions; [Steps
+run by an agent type](#steps-run-by-an-agent-type)) or **A person** (who
+answers, the instructions they read, and a preview of the form they fill in),
+what it **Hands over** and when it **Leaves when**. There is no kind to
+choose. The agent types are the roles of your instance: **Manage agent types**
+under the picker opens the roles page, where you create one. A template saved
+with a kind or a named agent says so under the picker, with **Run it by the
+… type** to convert it. The template's name, badges and actions sit in one bar
+above its fields, as in the Pipelines tab. Where the chain goes next is not
 set here: each pipeline that uses the step sets it. **Save** writes a new
 version from the one you opened (a field you clear goes back to its default);
 a problem shows on its field, and someone else's save in between asks you to
@@ -729,7 +737,8 @@ contract. The fields and proofs the template gives are shown as they are; the
 ones you add stay yours to change or remove, and the step keeps its template.
 To rewrite what the template gives, choose **Detach from the template**: the
 step is then written out in full in the pipeline, and no longer follows the
-template. Changing the step's kind detaches it too.
+template. Who runs such a step is the template's: its **Run by** is shown,
+not offered, until the step is detached.
 
 A step made from one of your templates carries its `capabilities`, plus what a
 proof it adds gives its kind (a code step that adds a `merged_sha` proof also
@@ -1326,6 +1335,18 @@ removed a step the project adjusts, or a changed setting breaks a rule), the
 adjustment is kept, never dropped: saving the pipeline lists the projects
 concerned, and a task of such a project is blocked before it starts, with the
 reason, until you fix or reset the adjustment and retry the task.
+
+In the app, open the project's settings: under **Integrations**, the row
+**Pipelines for this project** says how many of your pipelines the project
+adjusts, and **Adjust** opens them. Pick a pipeline: its canvas is drawn as
+the project runs it, read-only for its structure (no **+**, no arrow, no agent
+type to change), and a click on a step opens its settings beside it. A setting
+you change is marked **adjusted for this project**, on the step's card and in
+a list at the top of the step, each line saying what the pipeline has
+(**Pipeline: …**) with **Reset** to follow the pipeline again for that
+setting. **Save** stores only what differs; **Follow the pipeline again**
+removes the whole adjustment. Without both rights below, the screen reads
+only.
 
 To read a pipeline as a project adjusted it, run
 `timon task pipeline get <id> --project <slug>`, or ask an agent
