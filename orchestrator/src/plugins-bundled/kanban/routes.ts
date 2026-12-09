@@ -865,6 +865,9 @@ function pilotMissionOf(
 export function createTaskFromBody(
   req: express.Request,
   body: TaskCreateBody,
+  // In-process callers only, never the wire: a workflow's Pipeline block
+  // follows its chain itself, so nothing of it goes up to a pilot.
+  opts: { silentReturn?: boolean } = {},
 ): { status: number; json: Record<string, unknown> } {
   if (!body.title || !body.agent_name) {
     return { status: 400, json: { ...apiError('task_fields_required', 'title and agent_name required') } };
@@ -1009,6 +1012,7 @@ export function createTaskFromBody(
     project: body.project || availability.project || null,
     traceId: typeof body.trace_id === 'string' ? body.trace_id : null,
     landing: body.landing || null,
+    silentReturn: opts.silentReturn === true,
   });
   if (base) dbApi.setTaskBaseBranch(id, base);
   if (todo.value) dbApi.setTaskTodoId(id, todo.value);

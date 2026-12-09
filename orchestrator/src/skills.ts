@@ -392,6 +392,11 @@ Each type has its own \`config\`. The ones that matter:
   A vault secret goes in a header only, never in the URL or the body. HTTPS
   only; \`allowPrivateNetwork: true\` (LAN, loopback) is for an administrator's
   workflow. The owner's account needs \`http:outbound\`.
+- \`kanban.pipeline\`: \`{ "pipeline": "full", "project": "<slug>", "title": "…",
+  "description": "…" }\` — ports \`done\` / \`failed\`. It creates the root task
+  of a Kanban pipeline in that project for the workflow owner and waits for
+  its chain to end; the pipeline's own steps decide everything else. Output
+  \`{ taskId, pipeline, project, outcome, reason?, mergedSha?, output? }\`.
 - \`wait\`: \`{ "ms": 60000 }\` · \`join\`: \`{ "mode": "all" }\` ·
   \`output\`: \`{ "template": "{{nodes.digest.output.text}}" }\`
 
