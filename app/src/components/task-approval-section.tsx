@@ -98,7 +98,7 @@ export function TaskApprovalSection({ approval, output, onDecided }: {
               onChange={(e) => setComment(e.target.value)}
               placeholder={t('taskForm.approval.commentPlaceholder')}
               rows={4}
-              className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-[13px] font-normal focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-[13px] [@media_(pointer:coarse)]:text-[16px] font-normal focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
           <div className="flex flex-wrap gap-2">

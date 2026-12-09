@@ -45,7 +45,7 @@ import type { PipelineIssue } from './pipeline-edit-model';
 import { baseReplaced } from './kanban-proposal-model';
 import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 
-const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px]';
+const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
 const KINDS: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
 
 /** The icons a template may name, and what each draws. */

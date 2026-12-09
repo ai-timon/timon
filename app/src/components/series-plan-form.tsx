@@ -1453,7 +1453,7 @@ function GroupPipelineSelect({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           aria-label={t('taskForm.seriesPlan.pipeline.groupLabel', { group })}
-          className={cn('h-8 min-w-0 flex-1 rounded px-2 text-[11.5px]', INSET, FOCUS_RING)}
+          className={cn('h-8 min-w-0 flex-1 rounded px-2 text-[11.5px] [@media_(pointer:coarse)]:text-[16px]', INSET, FOCUS_RING)}
         >
           <option value="">{t('taskForm.seriesPlan.pipeline.sameAsSeries', { name: pipelineName(series) })}</option>
           {options.filter((o) => o.id !== series.id).map((o) => (

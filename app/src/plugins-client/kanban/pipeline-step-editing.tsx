@@ -39,7 +39,7 @@ import type {
   PipelineStepView, PluginFieldView, PluginStepKindView,
 } from './pipeline-types';
 
-const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px]';
+const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
 
 /** Applies `patch` to one step of the selected pipeline. */
 function useStepPatch(editor: PipelineEditorValue, pipeline: KanbanPipelineView) {
