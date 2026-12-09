@@ -7,6 +7,7 @@
  * person left are kept in the tab's session storage: a new pipeline is the
  * one the list did not hold then. Nothing of a pipeline travels in a URL.
  */
+import { machineSessionStorage } from '@/lib/machines/machine-storage';
 import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
 
 /** The Pipelines page, on a pipeline or on the list, with a way back. */
@@ -47,7 +48,7 @@ export type PipelineReturn = { workflowId: string; nodeId: string; known: string
 type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function sessionStore(): SessionStore | null {
-  try { return typeof window === 'undefined' ? null : window.sessionStorage; } catch { return null; }
+  return machineSessionStorage();
 }
 
 export function rememberPipelineReturn(value: Omit<PipelineReturn, 'at'>, store: SessionStore | null = sessionStore(), now = Date.now()): void {

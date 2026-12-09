@@ -29,7 +29,7 @@ test('the palette offers "Pipeline" in the agents section, next to Agent and Ski
     assert.equal(nodeTypeLabel('kanban.pipeline'), 'Pipeline');
     assert.equal(nodeTypeDescription('kanban.pipeline'), 'Runs a Kanban pipeline and waits for its result.');
     setLocale('fr');
-    assert.equal(nodeTypeDescription('kanban.pipeline'), 'Lance un pipeline Kanban et attend son résultat.');
+    assert.equal(nodeTypeDescription('kanban.pipeline'), 'Lance un pipeline Kanban et attend son résultat.'); // french-ok: the French translation under test
     assert.deepEqual(defaultConfig('kanban.pipeline'), { pipeline: 'full', project: '', title: '{{input.text}}', description: '' });
   } finally {
     setLocale(previous);
