@@ -2332,7 +2332,11 @@ test('"Replace with…", from the step\'s menu or the inspector: the step keeps 
 
     // From the inspector: the merge replaced by a person's step.
     await m.click(card('merge'));
-    await m.until(() => !!document.querySelector('[data-step-replace="merge"]'), 'the inspector\'s Replace with…');
+    await m.until(() => !!document.querySelector('[data-step-actions="merge"]'), 'the inspector\'s "…" menu');
+    assert.ok(!document.querySelector('[data-pipeline-inspector] [data-step-remove]:not([role="menuitem"])'), 'no bare delete icon in the header');
+    await m.click(document.querySelector('[data-step-actions="merge"]'));
+    await m.until(() => !!document.querySelector('[data-step-replace="merge"]'), 'Replace with… in the menu');
+    assert.ok(document.querySelector('[data-step-remove="merge"]'), 'and Delete beside it');
     await m.click(document.querySelector('[data-step-replace="merge"]'));
     await m.until(() => !!document.querySelector('[data-insert-kind="human"]'), 'the list');
     await m.click(document.querySelector('[data-insert-kind="human"]'));
@@ -2356,6 +2360,7 @@ test('"Replace with…", from the step\'s menu or the inspector: the step keeps 
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="full"]'), 'the built-in');
     assert.ok(!document.querySelector('[data-step-menu]'));
     assert.ok(!document.querySelector('[data-step-replace]'));
+    assert.ok(!document.querySelector('[data-step-actions]'));
   } finally {
     await m.unmount();
   }

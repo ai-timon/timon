@@ -19,7 +19,7 @@ import {
 import {
   AddJobStepButton, AddProof, AgentFields, agentTypeLabel, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, StepRunnerFields,
   PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
-  canReplaceStep, FirstStepButton, ReplaceStepButton, ReplaceStepList, replaceRemovalText,
+  canReplaceStep, FirstStepButton, ReplaceStepList, replaceRemovalText,
 } from './pipeline-step-editing';
 import { currentReplaceNotice, replaceNoticeFor, subscribeReplaceNotice } from './replace-notice';
 import { HumanStepForm } from './human-step-form';
@@ -178,34 +178,47 @@ function PipelineList({ editor }: { editor: PipelineEditorValue }): ReactElement
 // ─── Canvas ──────────────────────────────────────────────────────────────
 
 /**
- * The menu of a step on the canvas: "Replace with…", which opens the same
- * list as "+" in place, and removing the step when it can go.
+ * The "…" menu of a step, on its canvas card and in the inspector's header:
+ * "Replace with…", which opens the same list as "+" in place, and removing
+ * the step when it can go. The two places differ only by where the button
+ * sits and the hooks tests read.
  */
-function StepMenu({ step, editor, pipeline }: { step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView }): ReactElement {
+function StepMenu({ step, editor, pipeline, where = 'card' }: {
+  step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView; where?: 'card' | 'inspector';
+}): ReactElement | null {
   const [open, setOpen] = useState<false | 'menu' | 'replace'>(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
+  const replaceable = canReplaceStep(editor, step);
+  const removable = !editor.readOnly && canRemoveStep(pipeline.steps, step.id);
+  if (!replaceable && !removable) return null;
+  const card = where === 'card';
+  const label = t('kanbanPipelines.replace.menu', { step: stepTitle(step) });
   return (
     <>
-      <button ref={anchor} type="button" data-step-menu={step.id} aria-haspopup="menu" aria-expanded={!!open} disabled={editor.saving}
-        aria-label={t('kanbanPipelines.replace.menu', { step: stepTitle(step) })} title={t('kanbanPipelines.replace.menu', { step: stepTitle(step) })}
+      <button ref={anchor} type="button" {...(card ? { 'data-step-menu': step.id } : { 'data-step-actions': step.id })}
+        aria-haspopup="menu" aria-expanded={!!open} disabled={editor.saving} aria-label={label} title={label}
         onClick={() => setOpen((o) => (o ? false : 'menu'))}
-        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+        className={cn('grid place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
+          card ? 'absolute right-1.5 top-1.5 size-7' : 'size-8 flex-none rounded-lg')}>
         <MoreHorizontal className="size-4" aria-hidden />
       </button>
-      <AnchoredPopover open={!!open} onClose={close} anchorRef={anchor} align="end" width={260} label={t('kanbanPipelines.replace.menu', { step: stepTitle(step) })}>
+      <AnchoredPopover open={!!open} onClose={close} anchorRef={anchor} align="end" width={260} label={label}>
         {open === 'replace' ? (
           <ReplaceStepList editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} open onDone={close} />
         ) : (
           <div role="menu" className="flex flex-col gap-0.5 p-1.5">
-            <button type="button" role="menuitem" data-step-menu-replace={step.id} onClick={() => setOpen('replace')}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted">
-              <Replace className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.replace.action')}
-            </button>
-            {canRemoveStep(pipeline.steps, step.id) && (
-              <button type="button" role="menuitem" data-step-menu-remove={step.id}
-                onClick={() => { close(); editor.edit({ name: pipeline.name, steps: removeStep(pipeline.steps, step.id) }); }}
+            {replaceable && (
+              <button type="button" role="menuitem" {...(card ? { 'data-step-menu-replace': step.id } : { 'data-step-replace': step.id })}
+                onClick={() => setOpen('replace')}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted">
+                <Replace className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.replace.action')}
+              </button>
+            )}
+            {removable && (
+              <button type="button" role="menuitem" {...(card ? { 'data-step-menu-remove': step.id } : { 'data-step-remove': step.id })}
+                onClick={() => { close(); editor.edit({ name: pipeline.name, steps: removeStep(pipeline.steps, step.id) }); }}
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-destructive hover:bg-destructive/10">
                 <Trash2 className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.replace.remove')}
               </button>
             )}
@@ -837,18 +850,9 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
               {!editing && <>{' · '}{t('kanbanPipelines.readOnly')}</>}
             </span>
           </div>
-          {editing && canRemoveStep(pipeline.steps, step.id) && (
-            <button type="button" data-step-remove={step.id} disabled={editor.saving}
-              aria-label={t('kanbanPipelines.edit.removeStep', { step: stepTitle(step) })}
-              title={t('kanbanPipelines.edit.removeStep', { step: stepTitle(step) })}
-              onClick={() => editor.edit({ name: pipeline.name, steps: removeStep(pipeline.steps, step.id) })}
-              className="grid size-8 flex-none place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
-              <Trash2 className="size-4" aria-hidden />
-            </button>
-          )}
+          {editing && <StepMenu step={step} editor={editor} pipeline={pipeline} where="inspector" />}
         </header>
         <IssueLines issues={headIssues} />
-        <ReplaceStepButton editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} />
 
         {behaviours.length > 0 && (
           <Section title={t('kanbanPipelines.inspector.builtinBehaviour')}>

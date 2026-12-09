@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ChevronDown, Plus, Replace, Trash2, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { ModelPickerPopover, type ModelPick, type ModelPickerTriggerProps } from '@/components/model-picker';
 import { Button } from '@/components/ui/button';
@@ -290,25 +290,6 @@ export function ReplaceStepList({ editor, pipeline, step, kindLabel, open, onDon
 /** Can this step be replaced? A part step the daemon chains, of a pipeline that can be changed. */
 export function canReplaceStep(editor: Pick<PipelineEditorValue, 'readOnly'>, step: Pick<PipelineStepView, 'scope' | 'createdBy'>): boolean {
   return !editor.readOnly && step.scope === 'part' && step.createdBy === 'daemon';
-}
-
-/** "Replace with…" as a button of the inspector, opening the step list. */
-export function ReplaceStepButton(props: Omit<Parameters<typeof ReplaceStepList>[0], 'open' | 'onDone'>): ReactElement | null {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  if (!canReplaceStep(props.editor, props.step)) return null;
-  return (
-    <>
-      <Button ref={anchor} type="button" variant="ghost" size="sm" data-step-replace={props.step.id} aria-expanded={open}
-        disabled={props.editor.saving} onClick={() => setOpen((o) => !o)} className="self-start">
-        <Replace aria-hidden />{t('kanbanPipelines.replace.action')}
-      </Button>
-      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={260}
-        label={t('kanbanPipelines.replace.action')}>
-        <ReplaceStepList {...props} open={open} onDone={() => setOpen(false)} />
-      </AnchoredPopover>
-    </>
-  );
 }
 
 /** One line on an arrow a replacement took away, in plain words. */
