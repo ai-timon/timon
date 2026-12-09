@@ -34,6 +34,7 @@ const ProductPublishDialog = dynamic(() => import('./kanban/product-publish-dial
 const ProductConflictDialog = dynamic(() => import('./kanban/product-conflict-dialog').then((m) => m.ProductConflictDialog), { ssr: false });
 const ProductPullRequestDialog = dynamic(() => import('./kanban/product-pull-request-dialog').then((m) => m.ProductPullRequestDialog), { ssr: false });
 const PullRequestSetting = dynamic(() => import('./kanban/pull-request-setting').then((m) => m.PullRequestSetting), { ssr: false });
+const PipelineAdjustmentsSetting = dynamic(() => import('./kanban/pipeline-adjustments-setting').then((m) => m.PipelineAdjustmentsSetting), { ssr: false });
 const ContributorConflictsSetting = dynamic(() => import('./kanban/contributor-conflicts-setting').then((m) => m.ContributorConflictsSetting), { ssr: false });
 
 /**
@@ -99,6 +100,9 @@ export const kanbanClient: BundledClientPlugin = {
     // resolve a conflict of their pull request, or may resolve it itself.
     // It paints nothing for a project that does not open pull requests on GitHub.
     ctx.register({ slot: PROJECT_SETTINGS_SLOT, key: 'contributor-conflicts', order: 20 }, ContributorConflictsSetting);
+    // A row of a project's window: the project's own adjustments of the
+    // account's pipelines (each step field, the arrows and runners excepted).
+    ctx.register({ slot: PROJECT_SETTINGS_SLOT, key: 'pipeline-adjustments', order: 30 }, PipelineAdjustmentsSetting);
     registerPage(ctx, { route: '/kanban', Component: KanbanPage });
     // How a job goes through the Kanban: the pipelines a code task can follow.
     registerPage(ctx, { route: '/kanban/pipelines', Component: KanbanPipelinesPage });

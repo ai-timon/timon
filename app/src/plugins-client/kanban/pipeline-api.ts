@@ -6,6 +6,7 @@
  */
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model';
+import type { AdjustmentSteps } from './pipeline-adjustment-model';
 import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -135,6 +136,57 @@ export function duplicateKanbanPipeline(id: string, body: { name?: string } = {}
 export async function deleteKanbanPipeline(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const res = await fetch(`${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) return { ok: false, error: await responseErrorMessage(res) };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** A project's adjustment of a pipeline, as the daemon answers it. */
+export type PipelineAdjustment = { pipeline_id: string; steps: AdjustmentSteps; issues: PipelineIssue[] };
+
+const adjustmentsUrl = (project: string) => `/api/ui/kanban/projects/${encodeURIComponent(project)}/pipeline-adjustments`;
+
+/** Every adjustment `project` keeps, by pipeline id; empty when none or unreadable. */
+export async function listPipelineAdjustments(project: string): Promise<Read<Map<string, PipelineAdjustment>>> {
+  try {
+    const res = await fetch(adjustmentsUrl(project), { cache: 'no-store' });
+    if (!res.ok) return { ok: false, error: await responseErrorMessage(res) };
+    const body = (await res.json()) as { adjustments?: unknown };
+    const out = new Map<string, PipelineAdjustment>();
+    for (const item of Array.isArray(body.adjustments) ? body.adjustments : []) {
+      const a = item as { pipeline_id?: unknown; steps?: unknown };
+      if (typeof a.pipeline_id !== 'string' || !a.steps || typeof a.steps !== 'object') continue;
+      out.set(a.pipeline_id, { pipeline_id: a.pipeline_id, steps: a.steps as AdjustmentSteps, issues: readIssues(item) });
+    }
+    return { ok: true, value: out };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export type AdjustmentWrite = { ok: true; steps: AdjustmentSteps } | { ok: false; error: string; issues: PipelineIssue[] };
+
+/** Replaces `project`'s adjustment of `pipelineId` with `steps` (an empty patch removes it). */
+export async function savePipelineAdjustment(project: string, pipelineId: string, steps: AdjustmentSteps): Promise<AdjustmentWrite> {
+  try {
+    const res = await fetch(`${adjustmentsUrl(project)}/${encodeURIComponent(pipelineId)}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ steps }),
+    });
+    const json: unknown = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: apiErrorMessage(json, { status: res.status }), issues: res.status === 400 ? readIssues(json) : [] };
+    const stored = (json as { adjustment?: { steps?: AdjustmentSteps } } | null)?.adjustment?.steps;
+    return { ok: true, steps: stored ?? steps };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err), issues: [] };
+  }
+}
+
+/** Removes `project`'s adjustment of `pipelineId`: the project follows the pipeline again. */
+export async function resetPipelineAdjustment(project: string, pipelineId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`${adjustmentsUrl(project)}/${encodeURIComponent(pipelineId)}`, { method: 'DELETE' });
     if (!res.ok) return { ok: false, error: await responseErrorMessage(res) };
     return { ok: true };
   } catch (err) {
