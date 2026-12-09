@@ -23,6 +23,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { agentConfig } from './paths.js';
+import { getRole } from './agent-roles.js';
 import { agentProjectOf, inProjectRepository } from './pipeline-step-runner.js';
 import { dbApi, TASK_TYPES, viewerSeesAll, type DbViewer, type KanbanPipelineRow } from './db.js';
 import { catalogBackend, catalogClaimsModel } from './backends/catalog.js';
@@ -223,7 +224,7 @@ const SCHEMA_KEYS: ReadonlySet<string> = new Set([
   ...Object.keys(pipelineStepSchema.shape),
   // Output fields, proofs and transitions (schemas `pipeline-definition.ts`
   // keeps to itself).
-  'type', 'values', 'required', 'field', 'equals', 'pass', 'fail', 'timeout',
+  'type', 'values', 'required', 'field', 'equals', 'passing', 'rule', 'pass', 'fail', 'timeout',
   // Who allowed the remote writes (set by the store, read back by a client).
   'userId', 'at',
   // A plugin proof's settings, and the plugin record (set by the store).
@@ -435,6 +436,13 @@ export function validateUserPipeline(
     // nobody. Never repeated: the caller knows what it sent.
     if (step.assignee && step.assignee !== 'owner' && !userKnown(step.assignee.user)) {
       issues.push({ path: ['steps', i, 'assignee', 'user'], message: 'unknown account' });
+    }
+    // A step run by an agent type: a role that exists (the step editor
+    // creates none), and models the catalogue knows.
+    if (step.agentType !== undefined) {
+      if (getRole(step.agentType) === null) issues.push({ path: ['steps', i, 'agentType'], message: 'unknown agent type: pick a role of the roles page' });
+      for (const issue of checkModels(step)) issues.push({ path: ['steps', i, ...issue.path], message: issue.message });
+      return;
     }
     // A step the daemon runs, or a person's, has no role, which the schema
     // already checked.

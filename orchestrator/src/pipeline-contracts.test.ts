@@ -111,7 +111,9 @@ test('each parser hands over only fields its built-in step declares, the require
       }
     }
   }
-  assert.deepEqual([...CHAIN_STEP_KINDS], ['code', 'review', 'merge', 'doc']);
+  // `chore` is a step run by an agent type that touches no repository: no
+  // built-in has one.
+  assert.deepEqual([...CHAIN_STEP_KINDS], ['code', 'review', 'merge', 'doc', 'chore']);
 });
 
 test('a merged sha stored on a code task reaches the next step only where the contract declares it', () => {

@@ -21,8 +21,9 @@
 import { z } from 'zod';
 import { isValidAgentName } from './agent-name.js';
 import {
-  CHAIN_STEP_KINDS, HUMAN_STEP_KIND, kindCapabilities, pipelineStepSchema, sameCapabilities, stepCapabilitiesSchema, storedPipelineDefinitionSchema, TEMPLATE_REF_RE,
-  type ChainStepKind, type OutputField, type PipelineStep, type StepCapability, type StepProof,
+  agentTypeSchema, CHAIN_STEP_KINDS, HUMAN_STEP_KIND, kindCapabilities, passWhenSchema, pipelineStepSchema, REPOSITORY_KIND, sameCapabilities,
+  STEP_REPOSITORY, stepCapabilitiesSchema, storedPipelineDefinitionSchema, TEMPLATE_REF_RE, withAgentTypeDefaults,
+  type ChainStepKind, type OutputField, type PassWhen, type PipelineStep, type StepCapability, type StepProof, type StepRepository,
 } from './pipeline-definition.js';
 import { BUILTIN_PIPELINES } from './pipeline-modes.js';
 
@@ -59,9 +60,23 @@ const templateShape = z.strictObject({
   icon: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'an icon name: lowercase letters, digits or "-"').optional(),
   description: z.string().max(MAX_TEMPLATE_DESCRIPTION).default(''),
   executor: z.enum(STEP_EXECUTORS),
-  /** What the engine does with an agent's step: a code task, a review
-   *  verdict, a merge sha, a doc. Absent on a person's step. */
+  /** The agent type that runs an agent's step (an agent role id): the step
+   *  is its own type, and its repository setting and pass rule say what the
+   *  engine does with it. Absent on a person's step, and on a template stored
+   *  before agent types (it names a `kind` and a `runner`). A built-in
+   *  template names both: its kind is what it always ran as. */
+  agentType: agentTypeSchema.optional(),
+  /** What the step does to the chain's Git work; absent: the agent type's
+   *  default (`defaultRepositoryOf`). Agent type only. */
+  repository: z.enum(STEP_REPOSITORY).optional(),
+  /** How the step passes; absent: its proofs say (`contract` without any).
+   *  Agent type only. */
+  passWhen: passWhenSchema.optional(),
+  /** Stored before agent types: what the engine did with an agent's step (a
+   *  code task, a review verdict, a merge sha, a doc). Still read and run as
+   *  written; a new template names its agent type instead. */
   kind: z.enum(CHAIN_STEP_KINDS).optional(),
+  /** Stored before agent types: the post or named agent that ran the step. */
   runner: runnerSchema.optional(),
   assignee: assigneeSchema.optional(),
   instructions: stepShape.instructions,
@@ -78,13 +93,84 @@ const templateShape = z.strictObject({
 type TemplateShape = z.output<typeof templateShape>;
 
 /**
+ * What an agent type does to the repository unless its template says
+ * otherwise: a coder writes the chain's worktree, a reviewer reads it, a
+ * merger lands its branch; any other type (a writer, a researcher, a custom
+ * role) works in its own folder, without Git.
+ */
+export function defaultRepositoryOf(agentType: string): StepRepository {
+  if (agentType === 'coder') return 'writes_worktree';
+  if (agentType === 'reviewer') return 'reads_worktree';
+  if (agentType === 'merger') return 'merges_branch';
+  return 'none';
+}
+
+/**
+ * Everything a new template of `agentType` starts from, for an editor to
+ * pre-fill (every field stays editable): its repository setting, its pass
+ * rule and the contract that rule reads. A reviewer decides on a `verdict`
+ * field; a merger proves the merge commit; every other type passes once its
+ * contract is met.
+ */
+export function agentTypeDefaults(agentType: string): {
+  repository: StepRepository; passWhen: PassWhen; output: Record<string, OutputField>; proof: StepProof[];
+} {
+  const repository = defaultRepositoryOf(agentType);
+  if (agentType === 'reviewer') {
+    return {
+      repository,
+      passWhen: { rule: 'decision', field: 'verdict', passing: ['pass'] },
+      output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+      proof: [],
+    };
+  }
+  if (repository === 'merges_branch') {
+    return {
+      repository,
+      passWhen: { rule: 'contract' },
+      output: { merged_sha: { type: 'git_sha', required: true } },
+      proof: [{ id: 'merged_sha', field: 'merged_sha' }],
+    };
+  }
+  return { repository, passWhen: { rule: 'contract' }, output: {}, proof: [] };
+}
+
+/** Is the template written in the agent-type shape (no kind of its own)? */
+function namesAgentType(t: Pick<TemplateShape, 'executor' | 'agentType' | 'kind'>): boolean {
+  return t.executor === 'agent' && t.agentType !== undefined && t.kind === undefined;
+}
+
+/**
+ * The settings of an agent-type template once its defaults are applied: its
+ * repository setting (the agent type's default), its pass rule (what its
+ * proofs say, `contract` without any) and its proofs with the one that rule
+ * compiles to (`withAgentTypeDefaults`, as a pipeline step reads them).
+ */
+function agentTypeSettings(t: TemplateShape): { repository: StepRepository; passWhen: PassWhen | undefined; proof: StepProof[] } {
+  const repository = t.repository ?? defaultRepositoryOf(t.agentType!);
+  const filled = withAgentTypeDefaults({ agentType: t.agentType, repository, passWhen: t.passWhen, proof: t.proof }) as {
+    passWhen?: unknown; proof?: StepProof[];
+  };
+  const passWhen = passWhenSchema.safeParse(filled.passWhen);
+  return { repository, passWhen: passWhen.success ? passWhen.data : undefined, proof: filled.proof ?? t.proof };
+}
+
+/**
  * A template as a person or an agent writes it, every rule applied, and every
- * default filled: an agent's step runs by default on the post named after its
- * kind, a person's step is assigned to the chain root's owner, and the
- * capabilities follow from the kind and the proofs when none are declared.
+ * default filled: an agent's step written with an agent type gets that
+ * type's repository setting and the pass rule its proofs say; one stored
+ * with a kind runs by default on the post named after that kind; a person's
+ * step is assigned to the chain root's owner; and the capabilities follow
+ * from the engine kind and the proofs when none are declared.
  */
 export const stepTemplateSchema = templateShape.superRefine(templateIssues).transform((t): StepTemplate => {
-  const out: StepTemplate = { ...t, capabilities: t.capabilities ?? defaultCapabilities(t) };
+  let out: StepTemplate = { ...t, capabilities: t.capabilities ?? defaultCapabilities(t) };
+  if (namesAgentType(t)) {
+    const settings = agentTypeSettings(t);
+    out = { ...out, repository: settings.repository, proof: settings.proof };
+    if (settings.passWhen) out.passWhen = settings.passWhen;
+    out.capabilities = t.capabilities ?? defaultCapabilities({ ...t, ...settings });
+  }
   if (t.executor === 'agent' && !t.runner && t.kind) out.runner = { role: t.kind };
   if (t.executor === 'human' && !t.assignee) out.assignee = 'owner';
   return out;
@@ -92,8 +178,17 @@ export const stepTemplateSchema = templateShape.superRefine(templateIssues).tran
 
 export type StepTemplate = Omit<TemplateShape, 'capabilities'> & { capabilities: StepCapability[] };
 
-function defaultCapabilities(t: Pick<TemplateShape, 'kind' | 'proof'>): StepCapability[] {
-  return t.kind ? kindCapabilities({ kind: t.kind, proof: t.proof }) : ['none'];
+/** The engine kind of an agent's step made from the template: the one its
+ *  repository setting gives, else the kind it was stored with. */
+export function templateKindOf(t: Pick<TemplateShape, 'executor' | 'agentType' | 'kind' | 'repository'>): ChainStepKind | undefined {
+  if (t.executor !== 'agent') return undefined;
+  if (t.kind) return t.kind;
+  return t.agentType !== undefined ? REPOSITORY_KIND[t.repository ?? defaultRepositoryOf(t.agentType)] : undefined;
+}
+
+function defaultCapabilities(t: Pick<TemplateShape, 'executor' | 'agentType' | 'kind' | 'repository' | 'proof'>): StepCapability[] {
+  const kind = templateKindOf(t);
+  return kind ? kindCapabilities({ kind, proof: t.proof }) : ['none'];
 }
 
 /**
@@ -109,6 +204,20 @@ function probeStep(t: TemplateShape): Record<string, unknown> {
     // proofs follow the rules of a person's step (`humanStepIssues`).
     return { id: 'step', kind: HUMAN_STEP_KIND, instructions: t.instructions, output: t.output, proof: t.proof, terminal: true };
   }
+  const models = {
+    ...(t.backend !== undefined ? { backend: t.backend } : {}),
+    ...(t.model !== undefined ? { model: t.model } : {}),
+    ...(t.fallbackBackend !== undefined ? { fallbackBackend: t.fallbackBackend } : {}),
+    ...(t.fallbackModel !== undefined ? { fallbackModel: t.fallbackModel } : {}),
+  };
+  if (namesAgentType(t)) {
+    // Judged as the pipeline step it resolves to, its pass rule included.
+    return {
+      id: 'step', agentType: t.agentType, repository: t.repository ?? defaultRepositoryOf(t.agentType!),
+      ...(t.passWhen !== undefined ? { passWhen: t.passWhen } : {}),
+      instructions: t.instructions, output: t.output, proof: t.proof, terminal: true, ...models,
+    };
+  }
   return {
     id: 'step',
     kind: t.kind ?? 'code',
@@ -118,21 +227,31 @@ function probeStep(t: TemplateShape): Record<string, unknown> {
     output: t.output,
     proof: t.proof,
     terminal: true,
-    ...(t.backend !== undefined ? { backend: t.backend } : {}),
-    ...(t.model !== undefined ? { model: t.model } : {}),
-    ...(t.fallbackBackend !== undefined ? { fallbackBackend: t.fallbackBackend } : {}),
-    ...(t.fallbackModel !== undefined ? { fallbackModel: t.fallbackModel } : {}),
+    ...models,
   };
 }
 
 function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
   const add = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
   if (t.executor === 'agent') {
-    if (!t.kind) add(['kind'], 'an agent\'s step names its kind: code, review, merge or doc');
+    if (t.kind === undefined && t.agentType === undefined) add(['agentType'], 'an agent\'s step names the agent type that runs it');
+    if (t.kind !== undefined && t.agentType !== undefined && !t.builtin) {
+      add(['kind'], 'a step run by an agent type has no kind: its repository setting and pass rule say what it does');
+    }
+    if (namesAgentType(t) && t.runner !== undefined) {
+      add(['runner'], 'a step run by an agent type has no runner: the least busy agent of its type runs it');
+    }
+    if (!namesAgentType(t)) {
+      if (t.repository !== undefined) add(['repository'], 'only a step run by an agent type has a repository setting');
+      if (t.passWhen !== undefined) add(['passWhen'], 'only a step run by an agent type has a pass rule');
+    }
     if (t.assignee !== undefined) add(['assignee'], 'only a person\'s step has an assignee: an agent\'s step has a runner');
   } else {
     if (t.kind !== undefined) add(['kind'], 'a person\'s step has no kind: what they hand over is its contract');
     if (t.runner !== undefined) add(['runner'], 'a person\'s step has no runner: it has an assignee');
+    for (const key of ['agentType', 'repository', 'passWhen'] as const) {
+      if (t[key] !== undefined) add([key], 'a person\'s step has no agent type: it has an assignee');
+    }
     for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
       if (t[key] !== undefined) add([key], 'a person\'s step takes no model');
     }
@@ -157,11 +276,13 @@ function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
   if (t.kind === 'merge' && !t.proof.some((p) => p.id === 'merged_sha')) {
     add(['proof'], 'a merge step needs a merged_sha proof: the merge guard refuses a merge closed without its sha');
   }
-  // An agent's step does what its kind does: its capabilities are the ones
-  // the engine gives that kind, declared or not, so the graph rules never
+  // An agent's step does what its engine kind does: its capabilities are the
+  // ones the engine gives that kind, declared or not, so the graph rules never
   // read a capability the step does not have.
-  if (t.kind && t.capabilities && !sameCapabilities(t.capabilities, kindCapabilities({ kind: t.kind, proof: t.proof }))) {
-    add(['capabilities'], `a ${t.kind} step with these proofs has the capabilities ${kindCapabilities({ kind: t.kind, proof: t.proof }).join(', ')}`);
+  const kind = templateKindOf(t);
+  const proof = namesAgentType(t) ? agentTypeSettings(t).proof : t.proof;
+  if (kind && t.capabilities && !sameCapabilities(t.capabilities, kindCapabilities({ kind, proof }))) {
+    add(['capabilities'], `a ${kind} step with these proofs has the capabilities ${kindCapabilities({ kind, proof }).join(', ')}`);
   }
   const probe = storedPipelineDefinitionSchema.safeParse({ id: 'probe', name: 'probe', version: 1, builtin: false, steps: [probeStep(t)] });
   if (probe.success) return;
@@ -172,6 +293,8 @@ function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
     const rest = issue.path.slice(2).map((k) => (typeof k === 'symbol' ? String(k) : k));
     const field = rest[0];
     if (field === 'role' || field === 'agent') add(['runner', ...rest], issue.message);
+    // The probe's kind follows from the template's repository setting.
+    else if (field === 'kind' && namesAgentType(t)) add(['repository'], issue.message);
     else add(rest, issue.message);
   }
 }
@@ -181,14 +304,20 @@ function templateIssues(t: TemplateShape, ctx: z.RefinementCtx): void {
 /** The built-in template ids: the steps of the `full` pipeline. */
 export const BUILTIN_TEMPLATE_IDS = ['code', 'review', 'merge', 'doc'] as const satisfies readonly ChainStepKind[];
 
-const TEMPLATE_TEXT: Record<ChainStepKind, { name: string; icon: string; description: string }> = {
+const TEMPLATE_TEXT: Record<BuiltinTemplateId, { name: string; icon: string; description: string }> = {
   code: { name: 'Code', icon: 'code', description: 'An agent writes the change on the chain\'s own branch, in its worktree.' },
   review: { name: 'Review', icon: 'search-check', description: 'An agent reads the branch and passes it or requests changes.' },
   merge: { name: 'Merge', icon: 'git-merge', description: 'An agent integrates the reviewed branch into its base and proves the merge commit.' },
   doc: { name: 'Doc', icon: 'book-open', description: 'The project\'s librarian documents what the chain changed.' },
 };
 
-function builtinTemplate(kind: ChainStepKind): StepTemplate {
+/** The agent type of each built-in template: the role of the agent its post
+ *  runs on (`roleForTaskType`, the doc post's librarian). */
+const BUILTIN_AGENT_TYPE: Record<BuiltinTemplateId, string> = { code: 'coder', review: 'reviewer', merge: 'merger', doc: 'librarian' };
+
+type BuiltinTemplateId = (typeof BUILTIN_TEMPLATE_IDS)[number];
+
+function builtinTemplate(kind: BuiltinTemplateId): StepTemplate {
   const step = BUILTIN_PIPELINES[0]!.steps.find((s) => s.kind === kind && s.scope === 'part')!;
   return {
     id: kind,
@@ -196,6 +325,9 @@ function builtinTemplate(kind: ChainStepKind): StepTemplate {
     builtin: true,
     ...TEMPLATE_TEXT[kind],
     executor: 'agent',
+    // Shown as the step's agent type; the kind and the post are what a step
+    // made from it runs as, exactly as the built-in pipelines' steps.
+    agentType: BUILTIN_AGENT_TYPE[kind],
     kind,
     runner: { role: step.role ?? kind },
     instructions: step.instructions,
@@ -303,9 +435,9 @@ export function resolveStepTemplates(raw: unknown, lookup: TemplateLookup): { ra
       issues.push({ path: at('template'), message: 'no step template of this id and version is available to the pipeline\'s owner' });
       return value;
     }
-    const kind = template.executor === 'human' ? HUMAN_STEP_KIND : template.kind;
+    const kind = template.executor === 'human' ? HUMAN_STEP_KIND : templateKindOf(template);
     if (!kind) {
-      issues.push({ path: at('template'), message: 'the step template names no kind' });
+      issues.push({ path: at('template'), message: 'the step template names no agent type' });
       return value;
     }
     if (step.kind !== undefined && step.kind !== kind) {
@@ -314,7 +446,23 @@ export function resolveStepTemplates(raw: unknown, lookup: TemplateLookup): { ra
     }
     const out: Record<string, unknown> = { ...step, kind, template: templateRef(template) };
     const ownRunner = step.role !== undefined || step.agent !== undefined;
-    if (template.executor === 'human') {
+    // A template run by an agent type fixes who runs the step, what it does to
+    // the repository and how it passes: a step sent back as it was read
+    // carries the same, anything else is not the step's to change. A post or
+    // agent sent on it is the schema's to refuse.
+    const byAgentType = template.executor === 'agent' && template.kind === undefined && template.agentType !== undefined;
+    if (byAgentType) {
+      const fixed = { agentType: template.agentType, repository: template.repository, passWhen: template.passWhen };
+      for (const [key, own] of Object.entries(fixed)) {
+        if (step[key] !== undefined && !sameJson(step[key], own)) {
+          issues.push({ path: at(key), message: `the step template fixes the ${key} of the step` });
+          return value;
+        }
+        if (own === undefined) delete out[key];
+        else out[key] = structuredClone(own);
+      }
+    }
+    if (template.executor === 'human' || byAgentType) {
       // A person's step: its assignee is the template's unless the step names
       // its own; a runner sent on it is the schema's to refuse.
       if (step.assignee === undefined && template.assignee !== undefined) out.assignee = template.assignee;

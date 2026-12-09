@@ -179,11 +179,10 @@ function messagesOf(result: { success: boolean; error?: { issues: { path: Proper
 test('graph: the rules read the capabilities a step carries from its template', () => {
   // Carried and right: accepted.
   assert.deepEqual(messagesOf(pipelineDefinitionSchema.safeParse(storedWithEntry({ template: 'my-code@1', capabilities: ['writes_worktree'] }))), []);
-  // Carried and wrong: refused, and the graph judged the entry on what it
-  // carries (`none`), not on its kind's name.
+  // Carried and wrong: refused, and the graph judged the merge after the
+  // entry on what the entry carries (`none`), not on its kind's name.
   const wrong = messagesOf(pipelineDefinitionSchema.safeParse(storedWithEntry({ template: 'my-code@1', capabilities: ['none'] })));
   assert.ok(wrong.some((m) => /^steps\.0\.capabilities: a code step with these proofs has the capabilities writes_worktree$/.test(m)), wrong.join('\n'));
-  assert.ok(wrong.some((m) => /^steps\.0\.kind: the entry step .* the step that writes the worktree$/.test(m)), wrong.join('\n'));
   // An inline step's follow from its kind: it carries none.
   const inline = messagesOf(pipelineDefinitionSchema.safeParse(storedWithEntry({ capabilities: ['writes_worktree'] })));
   assert.ok(inline.some((m) => /^steps\.0\.capabilities: only a step made from a step template carries capabilities/.test(m)), inline.join('\n'));
@@ -209,7 +208,7 @@ test('schema: an agent template names its kind and gets its default runner and c
   const t = validateStepTemplate({ ...securityReview(), version: 1, builtin: false }, opts);
   assert.deepEqual(t.runner, { role: 'review' });
   assert.deepEqual(t.capabilities, ['none']);
-  refused(() => validateStepTemplate({ ...securityReview({ kind: undefined }), version: 1, builtin: false }, opts), 'invalid', /kind: an agent's step names its kind/);
+  refused(() => validateStepTemplate({ ...securityReview({ kind: undefined }), version: 1, builtin: false }, opts), 'invalid', /agentType: an agent's step names the agent type that runs it/);
   refused(() => validateStepTemplate({ ...securityReview({ proof: [] }), version: 1, builtin: false }, opts), 'invalid', /proof: a review step needs a review_verdict proof/);
   refused(() => validateStepTemplate({ ...securityReview({ capabilities: ['writes_worktree'] }), version: 1, builtin: false }, opts),
     'invalid', /capabilities: a review step with these proofs has the capabilities none/);

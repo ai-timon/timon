@@ -152,7 +152,7 @@ test('the entry step is a part step, and every part step is reached from it', ()
   assert.match(refusal(orphan), /steps\.1\.id: no transition leads to this step from the entry step/);
 });
 
-test('the entry step is a code step: a doc entry is refused when written, read as written once stored', () => {
+test('a doc entry is refused when written, read as written once stored', () => {
   const docEntry = {
     id: 'doc-entry', name: 'Doc entry', version: 1, builtin: false,
     steps: [
@@ -162,7 +162,7 @@ test('the entry step is a code step: a doc entry is refused when written, read a
     ],
   };
   const message = refusal(docEntry);
-  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+  assert.match(message, /steps\.0\.kind: a doc step documents the step before it: it cannot be the entry step/);
   assert.doesNotMatch(message, /doc-entry|notes/, 'the message names the step by its place, never by a value');
   assert.ok(storedPipelineDefinitionSchema.safeParse(docEntry).success, 'a stored copy keeps reading as written');
 });
@@ -296,10 +296,9 @@ test('a definition stored with an implicit doc step is read with the transition 
 test('a review or merge needs a code step before it on every path from the entry step', () => {
   const reviewFirst = userCopy();
   reviewFirst.steps = [reviewFirst.steps[1]!, reviewFirst.steps[0]!, reviewFirst.steps[2]!, reviewFirst.steps[3]!];
-  // The entry rule says it, once.
+  // A review entry reads a worktree nothing wrote yet.
   const first = refusal(reviewFirst);
-  assert.match(first, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
-  assert.doesNotMatch(first, /steps\.0\.kind: a review step reads the branch/);
+  assert.match(first, /steps\.0\.kind: a step that reads the worktree reads what a step that writes it produced/);
 
   // One path reaches the merge without a code step: the entry review skips it.
   const skip = userCopy();
@@ -309,7 +308,7 @@ test('a review or merge needs a code step before it on every path from the entry
     skip.steps[2]!, skip.steps[3]!,
   ];
   const message = refusal(skip);
-  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates/);
+  assert.match(message, /steps\.0\.kind: a step that reads the worktree reads what a step that writes it produced/);
   assert.match(message, /steps\.2\.kind: a merge step integrates the branch a code step produces/);
 
   // Every path passes through the code step: accepted, whatever the order written.
@@ -369,12 +368,12 @@ test('a job step stays outside the chain: no transition leads to it or leaves it
   }
 });
 
-test('a pipeline that starts with its review is refused by the entry rule', () => {
+test('a pipeline that starts with its review is refused: nothing wrote the worktree it reads', () => {
   const def = fullCopy();
   def.steps = def.steps.slice(1);
   def.steps[1]!.terminal = true;
   const message = refusal(def);
-  assert.match(message, /steps\.0\.kind: the entry step is the root task the plan creates: it must be a code step/);
+  assert.match(message, /steps\.0\.kind: a step that reads the worktree reads what a step that writes it produced/);
 });
 
 test('visitBudgetOf: maxVisits, else maxIterations, never past the ceiling', () => {
@@ -761,10 +760,13 @@ test('a person\'s step proves one verdict at most: its form has one verdict fiel
   assert.deepEqual(pipelineDefinitionSchema.parse(withPerson()).steps[1]!.proof, [{ id: 'review_verdict', field: 'decision', equals: 'ok' }]);
 });
 
-test('a person\'s step is never the entry step, a job step or a built-in\'s', () => {
+test('a person\'s step may be the entry step, never a job step or a built-in\'s', () => {
   const first = withPerson();
   first.steps = [first.steps[1]!, first.steps[0]!, first.steps[2]!];
-  assert.match(refusal(first), /steps\.0\.kind: the entry step is the root task the plan creates/);
+  first.steps[0]!.on = { pass: 'code' };
+  first.steps[1]!.on = { pass: 'merge' };
+  const parsed = pipelineDefinitionSchema.safeParse(first);
+  assert.ok(parsed.success, parsed.error?.message);
   assert.match(refusal(withPerson({ scope: 'job', createdBy: 'pilot', on: {} })), /steps\.1\.scope: a person's step is a part step/);
   const builtin = fullCopy();
   builtin.steps[1] = { id: 'review', kind: 'human', on: { pass: 'merge' } };

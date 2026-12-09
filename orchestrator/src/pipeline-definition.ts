@@ -23,15 +23,48 @@ import { isValidAgentName } from './agent-name.js';
  *  are accepted by the schema today: the others are named so that the list
  *  stays closed and a later slice adds an implementation, not a new word. */
 export const STEP_KINDS = [
-  'code', 'review', 'merge', 'doc',
+  'code', 'review', 'merge', 'doc', 'chore',
   'tests', 'approval', 'open_pr', 'wait_checks', 'wait_remote_review', 'wait_remote_merge', 'notify', 'human',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** The kinds a part's chain runs: a task each, created by the daemon (or,
- *  for a job's grouped merge, by the pilot). */
-export const CHAIN_STEP_KINDS = ['code', 'review', 'merge', 'doc'] as const satisfies readonly StepKind[];
+ *  for a job's grouped merge, by the pilot). `chore` is the engine kind of a
+ *  step an agent type runs without touching the repository (`repository:
+ *  none`): only a step that names its agent type has it. */
+export const CHAIN_STEP_KINDS = ['code', 'review', 'merge', 'doc', 'chore'] as const satisfies readonly StepKind[];
 export type ChainStepKind = (typeof CHAIN_STEP_KINDS)[number];
+
+/**
+ * What a step run by an agent type does to the chain's Git work, a setting of
+ * its template: `none` (no Git: the agent works in its own folder),
+ * `reads_worktree` (it sees the chain's work and commits nothing),
+ * `writes_worktree` (it commits in the chain's worktree; the first such step
+ * creates it), `merges_branch` (it lands the chain's branch). The engine kind
+ * and the task type follow from it (`REPOSITORY_KIND`), never the other way.
+ */
+export const STEP_REPOSITORY = ['none', 'reads_worktree', 'writes_worktree', 'merges_branch'] as const;
+export type StepRepository = (typeof STEP_REPOSITORY)[number];
+
+/** The engine kind, and task type, a repository setting gives a step. */
+export const REPOSITORY_KIND = {
+  none: 'chore',
+  reads_worktree: 'review',
+  writes_worktree: 'code',
+  merges_branch: 'merge',
+} as const satisfies Record<StepRepository, ChainStepKind>;
+
+/** The repository setting an engine kind stands for, when it has one. */
+export function repositoryOfKind(kind: string): StepRepository | undefined {
+  return (Object.keys(REPOSITORY_KIND) as StepRepository[]).find((r) => REPOSITORY_KIND[r] === kind);
+}
+
+/**
+ * An agent type: the id of an agent role (`config.role`, `agent-roles.ts`),
+ * built-in (coder, reviewer, merger…) or one a person created. Whether the
+ * role exists is the store's to judge, never here: the schema stays pure.
+ */
+export const agentTypeSchema = z.string().regex(/^[a-z][a-z0-9-]{1,31}$/, 'an agent type: the id of an agent role');
 
 /**
  * How a job reaches the forge, once per job and after every other step, in
@@ -106,6 +139,7 @@ export const STEP_KIND_BEHAVIOURS = {
   review: ['only_with_changes', 'git_only', 'unreadable_verdict_blocks'],
   merge: ['git_only'],
   doc: ['only_with_librarian'],
+  chore: [],
   open_pr: ['lands_through_pull_request', 'daemon_pushes', 'github_only'],
   wait_checks: ['run_by_daemon'],
   wait_remote_review: ['run_by_daemon', 'leaves_on_remote_approval'],
@@ -256,7 +290,14 @@ const fieldSchema = z.discriminatedUnion('type', [
 ]);
 
 const builtinProofSchema = z.discriminatedUnion('id', [
-  z.strictObject({ id: z.literal('review_verdict'), field: slug, equals: enumValue }),
+  // `equals`: the value that passes. `passing`: every value that passes, when
+  // more than one does (a decision on an enum field, `passWhen`); `equals` is
+  // then its first. Optional, so a built-in's parsed form is unchanged.
+  z.strictObject({
+    id: z.literal('review_verdict'), field: slug, equals: enumValue,
+    passing: z.array(enumValue).min(1).max(20)
+      .refine((values) => new Set(values).size === values.length, 'each passing value once').optional(),
+  }),
   z.strictObject({ id: z.literal('merged_sha'), field: slug }),
   // A person approves the step once its other proofs pass (`chain-approval.ts`).
   z.strictObject({ id: z.literal('approved_by_human') }),
@@ -329,6 +370,83 @@ export const stepAssigneeSchema = z.union([
 ]);
 export type StepAssignee = z.output<typeof stepAssigneeSchema>;
 
+/**
+ * How a step run by an agent type passes, a setting of its template:
+ *  - `contract`: its closing meets its output contract;
+ *  - `decision`: an enum field of its contract takes one of the `passing`
+ *    values (any other value fails it), the general form of a review's
+ *    verdict;
+ *  - `approved_by_human`: a person approves it once its contract is met.
+ * Stored beside the proof it compiles to (`passWhenProof`), which the engine
+ * reads as it reads any step's proofs.
+ */
+export const passWhenSchema = z.discriminatedUnion('rule', [
+  z.strictObject({ rule: z.literal('contract') }),
+  z.strictObject({
+    rule: z.literal('decision'),
+    field: slug,
+    passing: z.array(enumValue).min(1).max(20)
+      .refine((values) => new Set(values).size === values.length, 'each passing value once'),
+  }),
+  z.strictObject({ rule: z.literal('approved_by_human') }),
+]);
+export type PassWhen = z.output<typeof passWhenSchema>;
+
+/** The proof a pass rule compiles to, or null for `contract`. */
+export function passWhenProof(passWhen: PassWhen): StepProof | null {
+  if (passWhen.rule === 'approved_by_human') return { id: 'approved_by_human' };
+  if (passWhen.rule === 'decision') {
+    return {
+      id: 'review_verdict', field: passWhen.field, equals: passWhen.passing[0]!,
+      ...(passWhen.passing.length > 1 ? { passing: [...passWhen.passing] } : {}),
+    };
+  }
+  return null;
+}
+
+/** Does `value` pass a `review_verdict` proof (its `passing` values, else `equals`)? */
+export function verdictPasses(proof: { equals: string; passing?: readonly string[] }, value: unknown): boolean {
+  return proof.passing ? proof.passing.includes(value as string) : value === proof.equals;
+}
+
+/** The pass rule a step's proofs say, for a step stored without one. */
+function passWhenOfProofs(proof: readonly unknown[]): unknown {
+  const ids = proof.map((p) => (p && typeof p === 'object' ? (p as { id?: unknown }).id : undefined));
+  if (ids.includes('approved_by_human')) return { rule: 'approved_by_human' };
+  const verdict = proof.find((p) => p && typeof p === 'object' && (p as { id?: unknown }).id === 'review_verdict') as
+    { field?: unknown; equals?: unknown; passing?: unknown } | undefined;
+  if (verdict) return { rule: 'decision', field: verdict.field, passing: Array.isArray(verdict.passing) ? verdict.passing : [verdict.equals] };
+  return { rule: 'contract' };
+}
+
+/**
+ * Fills, on a raw step that names its agent type, what follows from its
+ * settings before it is parsed: its engine kind from its repository setting
+ * (or the setting from a kind it was sent with), its pass rule from its
+ * proofs when it has none, and the proof its pass rule compiles to when its
+ * proofs lack it. A step that names no agent type, or anything not shaped
+ * like a step, is returned as it is, for the schema to judge.
+ */
+export function withAgentTypeDefaults(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const step = value as Record<string, unknown>;
+  if (step.agentType === undefined) return value;
+  const out: Record<string, unknown> = { ...step };
+  const repository = typeof step.repository === 'string' && (STEP_REPOSITORY as readonly string[]).includes(step.repository)
+    ? step.repository as StepRepository : undefined;
+  if (repository && out.kind === undefined) out.kind = REPOSITORY_KIND[repository];
+  if (out.repository === undefined && typeof step.kind === 'string') out.repository = repositoryOfKind(step.kind);
+  const proof = Array.isArray(step.proof) ? step.proof : step.proof === undefined ? [] : null;
+  if (proof === null) return out;
+  if (out.passWhen === undefined) out.passWhen = passWhenOfProofs(proof);
+  const parsed = passWhenSchema.safeParse(out.passWhen);
+  const compiled = parsed.success ? passWhenProof(parsed.data) : null;
+  if (compiled && !proof.some((p) => p && typeof p === 'object' && (p as { id?: unknown }).id === compiled.id)) {
+    out.proof = [...proof, compiled];
+  }
+  return out;
+}
+
 const transitionsSchema = z.strictObject({
   pass: slug.optional(),
   fail: slug.optional(),
@@ -358,6 +476,17 @@ export const pipelineStepSchema = z.strictObject({
    *  runs only in a task of that agent's own project (`pipeline-step-runner.ts`).
    *  Optional rather than defaulted, so a built-in's parsed form is unchanged. */
   agent: z.string().refine(isValidAgentName, 'not an agent name').optional(),
+  /** The agent type that runs the step (an agent role id), instead of a post
+   *  or a named agent: the least busy agent of that type in the task's
+   *  project runs it (`pipeline-step-runner.ts`). Its `kind` then follows
+   *  from `repository`. Optional, so a built-in's parsed form is unchanged. */
+  agentType: agentTypeSchema.optional(),
+  /** A step that names its agent type only: what it does to the chain's Git
+   *  work (`STEP_REPOSITORY`). */
+  repository: z.enum(STEP_REPOSITORY).optional(),
+  /** A step that names its agent type only: how it passes (`passWhenSchema`),
+   *  beside the proof it compiles to. */
+  passWhen: passWhenSchema.optional(),
   /** Step instructions given to the agent; always empty for built-ins. */
   instructions: z.string().max(MAX_INSTRUCTIONS_LENGTH).default(''),
   output: z.record(slug, fieldSchema)
@@ -436,7 +565,7 @@ const definitionShape = z.strictObject({
   name: z.string().trim().min(1).max(120),
   version: z.number().int().min(1),
   builtin: z.boolean(),
-  steps: z.array(pipelineStepSchema).min(1).max(MAX_STEPS),
+  steps: z.array(z.preprocess(withAgentTypeDefaults, pipelineStepSchema)).min(1).max(MAX_STEPS),
   /** Present when, and only when, a step writes on the forge (`open_pr`). */
   remoteWrites: remoteWritesSchema.optional(),
   /** Present when a step names a plugin kind or proof. */
@@ -543,8 +672,21 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
         ctx.addIssue({ code: 'custom', path: at('proof', p, 'field'), message: `proof ${proof.id} needs a ${PROOF_FIELD_TYPE[proof.id]} field` });
       } else if (proof.id === 'review_verdict' && field.type === 'enum' && !field.values.includes(proof.equals)) {
         ctx.addIssue({ code: 'custom', path: at('proof', p, 'equals'), message: 'not a value of the enum output field this proof names' });
+      } else if (proof.id === 'review_verdict' && field.type === 'enum' && proof.passing) {
+        if (!proof.passing.includes(proof.equals)) {
+          ctx.addIssue({ code: 'custom', path: at('proof', p, 'equals'), message: 'the value that passes is one of the passing values' });
+        }
+        proof.passing.forEach((value, v) => {
+          if (!field.values.includes(value)) ctx.addIssue({ code: 'custom', path: at('proof', p, 'passing', v), message: 'not a value of the enum output field this proof names' });
+        });
       }
     });
+    if (step.agentType !== undefined) agentTypeStepIssues(step, i, def.builtin, ctx);
+    else {
+      if (step.repository !== undefined) ctx.addIssue({ code: 'custom', path: at('repository'), message: 'only a step run by an agent type has a repository setting' });
+      if (step.passWhen !== undefined) ctx.addIssue({ code: 'custom', path: at('passWhen'), message: 'only a step run by an agent type has a pass rule: another step passes on its proofs' });
+      if (step.kind === 'chore') ctx.addIssue({ code: 'custom', path: at('kind'), message: 'a step that touches no repository names the agent type that runs it' });
+    }
     if (isPluginStepKind(step.kind)) pluginStepIssues(step, i, ctx);
     else if (step.config !== undefined) ctx.addIssue({ code: 'custom', path: at('config'), message: 'only a plugin step has config' });
     if (isHumanStepKind(step.kind)) humanStepIssues(step, i, def.builtin, graph, ctx);
@@ -616,6 +758,54 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
 }
 
 type StepOutput = z.output<typeof pipelineStepSchema>;
+
+/**
+ * What a step run by an agent type must be on its own: a part step the daemon
+ * chains, never a built-in's, with no post or named agent (its agent type
+ * picks who runs it), its engine kind the one its repository setting gives,
+ * and its proofs the ones its pass rule compiles to. A step that lands the
+ * branch proves the merge commit: the merge guard refuses a merge without it.
+ */
+function agentTypeStepIssues(step: StepOutput, i: number, builtin: boolean, ctx: IssueSink): void {
+  const at = (...rest: (string | number)[]) => ['steps', i, ...rest];
+  const add = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+  if (builtin) add(at('agentType'), 'a built-in pipeline runs its steps on the project roles: it names no agent type');
+  if (step.scope !== 'part' || step.createdBy !== 'daemon') add(at('agentType'), 'only a part step the daemon chains runs on an agent type');
+  if (step.role !== undefined) add(at('role'), 'a step run by an agent type has no post: its agent type picks who runs it');
+  if (step.agent !== undefined) add(at('agent'), 'a step run by an agent type names no agent: the least busy agent of its type runs it');
+  if (step.repository === undefined) {
+    add(at('repository'), 'a step run by an agent type says what it does to the repository: none, reads_worktree, writes_worktree or merges_branch');
+  } else if (REPOSITORY_KIND[step.repository] !== step.kind) {
+    add(at('kind'), `a step whose repository setting is ${step.repository} is a ${REPOSITORY_KIND[step.repository]} step`);
+  }
+  if (step.repository === 'merges_branch' && !step.proof.some((p) => p.id === 'merged_sha')) {
+    add(at('proof'), 'a step that lands the branch needs a merged_sha proof: the merge guard refuses a merge closed without its sha');
+  }
+  const verdicts = step.proof.filter((p) => p.id === 'review_verdict');
+  const approval = step.proof.some((p) => p.id === 'approved_by_human');
+  const passWhen = step.passWhen;
+  if (!passWhen) {
+    add(at('passWhen'), 'a step run by an agent type says how it passes: contract, decision or approved_by_human');
+    return;
+  }
+  if (passWhen.rule === 'decision') {
+    const field = step.output[passWhen.field];
+    if (!field || field.type !== 'enum') add(at('passWhen', 'field'), 'a decision reads an enum field of the step\'s output');
+    else {
+      passWhen.passing.forEach((value, v) => {
+        if (!field.values.includes(value)) add(at('passWhen', 'passing', v), 'not a value of the enum field the decision reads');
+      });
+    }
+    const same = verdicts.length === 1 && verdicts[0]!.id === 'review_verdict' && verdicts[0]!.field === passWhen.field
+      && (verdicts[0]!.passing ?? [verdicts[0]!.equals]).join(' ') === passWhen.passing.join(' ');
+    if (!same) add(at('proof'), 'the step\'s review_verdict proof is its decision: the same field and passing values, once');
+    if (approval) add(at('proof'), 'a step that passes on a decision waits for no approval');
+    return;
+  }
+  if (verdicts.length > 0) add(at('proof'), `a step that passes on ${passWhen.rule === 'contract' ? 'its contract' : 'a person\'s approval'} has no review_verdict proof: its pass rule would be a decision`);
+  if (passWhen.rule === 'approved_by_human' && !approval) add(at('proof'), 'a step that passes on a person\'s approval carries the approved_by_human proof');
+  if (passWhen.rule === 'contract' && approval) add(at('proof'), 'a step that passes on its contract waits for no approval: its pass rule would be approved_by_human');
+}
 
 /** The plugin kinds and proofs a definition uses, each once, in step order. */
 export function pluginExtensionsOf(def: { steps: readonly { kind: string; proof: readonly { id: string }[] }[] }): string[] {
@@ -718,7 +908,11 @@ export type StepEvent = 'pass' | 'fail' | 'timeout';
  * a person's step with a deadline. A transition on any other event is
  * accepted but leads nowhere: the graph rules do not count it.
  */
-export function executableEvents(step: Pick<PipelineStep, 'kind' | 'proof'> & { deadlineHours?: number }): readonly StepEvent[] {
+export function executableEvents(step: Pick<PipelineStep, 'kind' | 'proof'> & { deadlineHours?: number; agentType?: string }): readonly StepEvent[] {
+  // A step run by an agent type fails only on its decision or a person's
+  // refusal, whatever its kind: a step that reads the worktree may pass on
+  // its contract alone.
+  if (step.agentType !== undefined) return decidesOutcome(step) || requiresApproval(step) ? ['pass', 'fail'] : ['pass'];
   if (isHumanStepKind(step.kind)) {
     return [
       'pass',
@@ -818,15 +1012,12 @@ function entryIssues(steps: readonly StepOutput[], ctx: IssueSink): void {
 function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, number>, ctx: IssueSink): void {
   const entry = steps[0];
   if (!entry || entry.scope !== 'part' || entry.createdBy !== 'daemon') return;
-  // The root task the plan creates is a code task working in its own
-  // worktree, which it creates: the entry step writes the worktree, and only
-  // a code step does. A definition stored before this rule keeps reading as
-  // it was written (no graph rule applies to it).
-  if (!hasCapability(entry, 'writes_worktree')) {
-    ctx.addIssue({
-      code: 'custom', path: ['steps', 0, 'kind'],
-      message: 'the entry step is the root task the plan creates: it must be a code step, the step that writes the worktree',
-    });
+  // The entry step is chosen freely: the root task the plan creates follows
+  // it (`rootTaskTypeOf`). A doc documents a step before it, so it is never
+  // the entry; a step that reads or lands the branch is judged below, with
+  // every other step that needs a branch.
+  if (entry.kind === 'doc') {
+    ctx.addIssue({ code: 'custom', path: ['steps', 0, 'kind'], message: 'a doc step documents the step before it: it cannot be the entry step' });
   }
   const part = steps.map((s, i) => ({ s, i })).filter(({ s }) => s.scope === 'part');
   const successors = (i: number): number[] => executableTargets(steps[i]!)
@@ -865,13 +1056,18 @@ function graphIssues(steps: readonly StepOutput[], indexOf: ReadonlyMap<string, 
   // the worktree: no branch exists there yet.
   const beforeWorktree = walk([0], (i) => !hasCapability(steps[i]!, 'writes_worktree'));
   for (const { s, i } of part) {
-    // The entry step itself: the entry rule above already said it. A step
-    // that writes the worktree merges its own branch (`code-self`).
-    if (!beforeWorktree.has(i) || i === 0 || hasCapability(s, 'writes_worktree')) continue;
+    // A step that writes the worktree creates it, and merges its own branch
+    // (`code-self`).
+    if (!beforeWorktree.has(i) || hasCapability(s, 'writes_worktree')) continue;
     if (hasCapability(s, 'merges_branch')) {
       ctx.addIssue({
         code: 'custom', path: ['steps', i, 'kind'],
         message: 'a merge step integrates the branch a code step produces: a code step must come before it on every path from the entry step',
+      });
+    } else if (s.kind === 'review') {
+      ctx.addIssue({
+        code: 'custom', path: ['steps', i, 'kind'],
+        message: 'a step that reads the worktree reads what a step that writes it produced: such a step must come before it on every path from the entry step',
       });
     }
   }
@@ -895,7 +1091,9 @@ function githubStepIssues(step: StepOutput, i: number, ctx: IssueSink): void {
   const at = (...rest: (string | number)[]) => ['steps', i, ...rest];
   if (isPluginStepKind(step.kind) || isHumanStepKind(step.kind)) return;
   if (!isGithubStepKind(step.kind)) {
-    if (step.role === undefined) ctx.addIssue({ code: 'custom', path: at('role'), message: 'the step needs the project role whose agent runs it' });
+    if (step.role === undefined && step.agentType === undefined) {
+      ctx.addIssue({ code: 'custom', path: at('role'), message: 'the step needs the project role whose agent runs it' });
+    }
     if (step.onFail !== undefined) ctx.addIssue({ code: 'custom', path: at('onFail'), message: 'only a wait_checks or wait_remote_review step has onFail' });
     return;
   }
@@ -962,6 +1160,17 @@ export function isPluginProof(proof: StepProof): proof is PluginStepProof {
   return isNamespaced(proof.id);
 }
 
+/**
+ * The type of the root task a plan creates for a pipeline: it follows the
+ * entry step. A step that writes the worktree is a code task, as every root
+ * was; a step that touches no repository, or a person's step, is a chore
+ * (a person's entry waits for them, `human-step.ts`).
+ */
+export function rootTaskTypeOf(def: { steps: readonly Pick<PipelineStep, 'kind'>[] }): 'code' | 'chore' {
+  const entry = def.steps[0];
+  return entry && (entry.kind === 'chore' || isHumanStepKind(entry.kind)) ? 'chore' : 'code';
+}
+
 /** The GitHub steps of a definition, by kind (each absent when it has none). */
 export function githubSteps(def: Pick<PipelineDefinition, 'steps'>): Partial<Record<GithubStepKind, PipelineStep>> {
   const out: Partial<Record<GithubStepKind, PipelineStep>> = {};
@@ -978,6 +1187,17 @@ export function opensPullRequest(def: { steps: readonly { kind: string }[] }): b
 export function coveredRemoteSteps(def: Pick<PipelineDefinition, 'steps' | 'remoteWrites'>): string[] {
   if (!def.remoteWrites) return [];
   return def.remoteWrites.steps ?? def.steps.filter((s) => s.kind === 'open_pr').map((s) => s.id);
+}
+
+/**
+ * Does the step's closing decide whether it passes, through a verdict read
+ * from its contract? A review always does (its verdict); a step run by an
+ * agent type does when its pass rule is a decision (its `review_verdict`
+ * proof); any other agent step passes once DONE.
+ */
+export function decidesOutcome(step: Pick<PipelineStep, 'kind' | 'proof'> & { agentType?: string }): boolean {
+  if (step.agentType !== undefined) return step.proof.some((p) => p.id === 'review_verdict');
+  return step.kind === 'review';
 }
 
 /** Does the step wait for a person's approval once its other proofs pass? */

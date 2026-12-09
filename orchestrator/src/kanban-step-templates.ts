@@ -24,9 +24,10 @@ import {
   agentInOwnRepository, agentOnDisk, catalogueModelCheck, KanbanPipelineError,
   type KanbanPipelineIssue, type StepAgentCheck, type StepModelCheck,
 } from './kanban-pipelines.js';
-import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
+import type { PipelineDefinition, PipelineStep, StepProof } from './pipeline-definition.js';
+import { getRole } from './agent-roles.js';
 import {
-  BUILTIN_STEP_TEMPLATES, BUILTIN_TEMPLATE_IDS, isBuiltinTemplateId, parseTemplateRef, stepTemplateSchema,
+  BUILTIN_STEP_TEMPLATES, BUILTIN_TEMPLATE_IDS, defaultRepositoryOf, isBuiltinTemplateId, parseTemplateRef, stepTemplateSchema,
   type StepTemplate, type TemplateLookup,
 } from './step-template-definition.js';
 import { OPERATOR_VIEWER_ID, operatorViewer } from './users/identity.js';
@@ -45,6 +46,8 @@ export type KanbanStepTemplateWriteOptions = {
   checkModels?: StepModelCheck;
   agentKnown?: StepAgentCheck;
   agentRepository?: StepAgentCheck;
+  /** Is there an agent role of this id? (a step's agent type; tests). */
+  roleKnown?: (id: string) => boolean;
   /** Does an account of this id exist? (a person's step assignee; tests). */
   userKnown?: (id: string) => boolean;
   now?: () => number;
@@ -61,6 +64,7 @@ export type KanbanStepTemplateWriteOptions = {
  *  are repeated in an issue (`kanban-pipelines.ts` explains why). */
 const TEMPLATE_KEYS: ReadonlySet<string> = new Set([
   'id', 'name', 'version', 'builtin', 'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'role', 'agent', 'user',
+  'agentType', 'repository', 'passWhen', 'rule', 'passing',
   'instructions', 'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
   'type', 'values', 'required', 'field', 'equals', 'settings',
   'owner_user_id', 'created_at', 'updated_at', 'reset', 'expectedCreatedAt',
@@ -92,6 +96,11 @@ function invalid(issues: KanbanPipelineIssue[]): KanbanPipelineError {
 
 const KNOWN_ROLES: readonly string[] = TASK_TYPES;
 
+/** Is there an agent role of this id, built-in or created on the roles page? */
+export function roleExists(id: string): boolean {
+  return getRole(id) !== null;
+}
+
 function accountExists(id: string): boolean {
   return dbApi.getUserById(id) !== undefined;
 }
@@ -109,6 +118,10 @@ export function validateStepTemplate(input: unknown, opts: KanbanStepTemplateWri
   const issues: KanbanPipelineIssue[] = [];
   if (isBuiltinTemplateId(t.id)) issues.push({ path: ['id'], message: `"${t.id}" is a built-in step template id` });
   if (t.builtin) issues.push({ path: ['builtin'], message: 'a step template of an account is never built-in' });
+  // Picked among the roles that exist: the step editor creates none.
+  if (t.agentType !== undefined && !(opts.roleKnown ?? roleExists)(t.agentType)) {
+    issues.push({ path: ['agentType'], message: 'unknown agent type: pick a role of the roles page' });
+  }
   if (t.runner) {
     if (!KNOWN_ROLES.includes(t.runner.role)) {
       issues.push({ path: ['runner', 'role'], message: `unknown role (expected: ${KNOWN_ROLES.join(' | ')})` });
@@ -240,7 +253,7 @@ const nameSchema = z.string().trim().min(1).max(120);
 /** The fields of a template a caller writes; `id`, `version` and `builtin`
  *  are the store's to set (an id may be chosen on creation). */
 const TEMPLATE_FIELDS = [
-  'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'instructions',
+  'icon', 'description', 'executor', 'agentType', 'repository', 'passWhen', 'kind', 'runner', 'assignee', 'instructions',
   'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
 ] as const;
 const fields = Object.fromEntries(TEMPLATE_FIELDS.map((k) => [k, z.unknown().optional()])) as Record<(typeof TEMPLATE_FIELDS)[number], z.ZodOptional<z.ZodUnknown>>;
@@ -365,13 +378,27 @@ export function updateStepTemplate(id: string, input: unknown, viewer: DbViewer 
     // again, unless the change sends it too: the capabilities from the kind
     // and the proofs, the default runner from the kind, and whatever belongs
     // only to the other executor.
-    if ((body.kind !== undefined || body.proof !== undefined) && body.capabilities === undefined) delete base.capabilities;
+    const settingsSent = body.agentType !== undefined || body.repository !== undefined || body.passWhen !== undefined;
+    if ((body.kind !== undefined || body.proof !== undefined || settingsSent) && body.capabilities === undefined) delete base.capabilities;
+    // An agent type sent converts a template stored with a kind: its kind and
+    // post go, and a repository setting that was the old type's default
+    // follows the new type.
+    if (body.agentType !== undefined) {
+      if (body.kind === undefined) delete base.kind;
+      if (body.runner === undefined) delete base.runner;
+      const old = current.template.agentType;
+      if (body.repository === undefined && (old === undefined || current.template.repository === defaultRepositoryOf(old))) delete base.repository;
+    }
+    // A new pass rule replaces the proof the old one compiled to.
+    if (body.passWhen !== undefined && body.proof === undefined && Array.isArray(base.proof)) {
+      base.proof = (base.proof as StepProof[]).filter((p) => p.id !== 'review_verdict' && p.id !== 'approved_by_human');
+    }
     const runner = current.template.runner;
     if (body.kind !== undefined && body.runner === undefined && runner && runner.agent === undefined && runner.role === current.template.kind) {
       delete base.runner;
     }
     if (body.executor !== undefined && body.executor !== current.template.executor) {
-      for (const key of ['kind', 'runner', 'assignee', 'backend', 'model', 'fallbackBackend', 'fallbackModel', 'capabilities']) {
+      for (const key of ['agentType', 'repository', 'passWhen', 'kind', 'runner', 'assignee', 'backend', 'model', 'fallbackBackend', 'fallbackModel', 'capabilities']) {
         if (body[key as (typeof TEMPLATE_FIELDS)[number]] === undefined) delete base[key];
       }
     }
@@ -400,6 +427,9 @@ export function duplicateStepTemplate(
   if (!source) throw new KanbanPipelineError('not_found', `unknown step template "${sourceId}"`);
   if (body.id !== undefined) claimedId(body.id);
   const { id: _id, name: sourceName, version: _version, builtin: _builtin, ...rest } = structuredClone(source.template);
+  // A built-in names its agent type only to show it: the copy runs exactly
+  // as the built-in does, on its kind and post.
+  if (source.builtin) delete rest.agentType;
   const name = body.name ?? `${sourceName} (copy)`.slice(0, 120);
   const id = body.id ?? freeIdFrom(`${source.template.id}-copy`);
   const t = authorized(validateStepTemplate({ ...rest, id, name, version: 1, builtin: false }, opts), opts);
