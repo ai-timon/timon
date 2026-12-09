@@ -17,8 +17,10 @@
  * a proof on a field just removed) comes back from the API as issues, placed
  * on their step and field.
  */
+import { decidesOutcome, defaultRepositoryOf, passWhenOf } from './agent-type-model';
 import {
-  GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind,
+  GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind, REPOSITORY_KIND,
+  type PassWhen, type StepRepository,
   type BuiltinStepKind, type ChainStepKind, type GithubStepKind, type KanbanPipelineView, type PipelineConfigValue,
   type PipelineExtensions, type PipelineFieldType, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof,
   type PipelineStepView, type PluginFieldView, type PluginStepKindView,
@@ -82,6 +84,7 @@ export function defaultStep(kind: BuiltinStepKind, steps: readonly PipelineStepV
   switch (kind) {
     case 'code':
     case 'doc':
+    case 'chore':
       return { ...base, output: { summary: { type: 'markdown', required: false } } };
     case 'review': {
       const code = partLine(steps).find((s) => s.kind === 'code');
@@ -231,19 +234,29 @@ export function humanStep(steps: readonly PipelineStepView[]): PipelineStepView 
 /** What a library template gives a new pipeline step (`step-library-api.ts`). */
 export type LibraryTemplate = {
   id: string; version: number; executor: 'agent' | 'human'; kind?: ChainStepKind;
+  agentType?: string; repository?: StepRepository; passWhen?: PassWhen;
   runner?: { role: string; agent?: string }; assignee?: PipelineStepView['assignee'];
   backend?: string; model?: string; fallbackBackend?: string; fallbackModel?: string;
   output: Record<string, PipelineOutputField>; proof: PipelineStepProof[];
 };
 
+/** The engine kind of a step made from the template (`templateKindOf` of the
+ *  daemon): its stored kind, else the one its repository setting gives. */
+export function templateKindOf(template: Pick<LibraryTemplate, 'executor' | 'kind' | 'agentType' | 'repository'>): PipelineStepKind | undefined {
+  if (template.executor === 'human') return 'human';
+  if (template.kind) return template.kind;
+  return template.agentType !== undefined ? REPOSITORY_KIND[template.repository ?? defaultRepositoryOf(template.agentType)] : undefined;
+}
+
 /**
  * A new step made from a library template, as saving will resolve it: its
- * reference, its kind, runner or assignee, models, contract and proofs
- * copied, so the draft shows what the step will be. Its instructions stay
- * empty: the template's are given at save. Null for a template with no kind.
+ * reference, its kind, agent type (or stored runner) or assignee, repository
+ * setting and pass rule, models, contract and proofs copied, so the draft
+ * shows what the step will be. Its instructions stay empty: the template's
+ * are given at save. Null for a template that names neither.
  */
 export function templateStep(template: LibraryTemplate, steps: readonly PipelineStepView[]): PipelineStepView | null {
-  const kind = template.executor === 'human' ? 'human' : template.kind;
+  const kind = templateKindOf(template);
   if (!kind) return null;
   const base = SLUG.test(template.id) ? template.id : 'step';
   const step: PipelineStepView = {
@@ -253,6 +266,16 @@ export function templateStep(template: LibraryTemplate, steps: readonly Pipeline
   };
   if (kind === 'human') {
     if (template.assignee !== undefined) step.assignee = structuredClone(template.assignee);
+  } else if (template.kind === undefined && template.agentType !== undefined) {
+    // The template fixes who runs the step, what it does to the repository
+    // and how it passes: the step carries the same, as the daemon resolves it.
+    step.agentType = template.agentType;
+    step.repository = template.repository ?? defaultRepositoryOf(template.agentType);
+    step.passWhen = passWhenOf({ passWhen: template.passWhen, proof: template.proof });
+    if (kind === 'review') {
+      const code = partLine(steps).find((s) => s.kind === 'code');
+      if (code && decidesOutcome(step)) step.on = { fail: code.id };
+    }
   } else {
     step.role = template.runner?.role ?? kind;
     if (template.runner?.agent) step.agent = template.runner.agent;

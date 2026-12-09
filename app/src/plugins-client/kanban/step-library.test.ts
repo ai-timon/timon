@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { toast } from 'sonner';
 import { waitUntil } from '../../lib/test-wait';
 import { templateBody, templateChanged, type StepTemplateView } from './step-library-api';
-import { changeTemplateKind, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from './step-library-model';
+import { changeTemplateAgentType, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from './step-library-model';
 
 /** The daemon's built-in templates, as `GET /api/kanban/steps` answers them. */
 async function builtins(): Promise<StepTemplateView[]> {
@@ -45,11 +45,26 @@ test('a template is its one step and back: the built-ins and an own template rea
   const person = switchExecutor({ ...templateBody(SECURITY), backend: 'claude' }, 'human');
   assert.deepEqual([person.executor, person.kind, person.runner, person.backend, person.assignee, person.proof.length], ['human', undefined, undefined, undefined, 'owner', 1]);
   assert.equal(stepOfTemplate(person).kind, 'human');
+  // Back to an agent: a coder's step, named by its agent type, never a kind.
   const agent = switchExecutor(person, 'agent');
-  assert.deepEqual([agent.kind, agent.runner, agent.proof], ['code', { role: 'code' }, []]);
-  // Another kind brings its contract and proof.
-  const merge = changeTemplateKind(agent, 'merge');
-  assert.deepEqual([merge.kind, merge.runner, merge.proof], ['merge', { role: 'merge' }, [{ id: 'merged_sha', field: 'merged_sha' }]]);
+  assert.deepEqual([agent.agentType, agent.kind, agent.runner, agent.repository, agent.passWhen, agent.proof],
+    ['coder', undefined, undefined, 'writes_worktree', { rule: 'contract' }, []]);
+  // Another agent type pre-fills its repository setting, pass rule and the field the rule reads.
+  const merger = changeTemplateAgentType(agent, 'merger');
+  assert.deepEqual([merger.agentType, merger.repository, merger.proof, merger.output.merged_sha],
+    ['merger', 'merges_branch', [{ id: 'merged_sha', field: 'merged_sha' }], { type: 'git_sha', required: true }]);
+  const reviewer = changeTemplateAgentType(agent, 'reviewer');
+  assert.deepEqual([reviewer.repository, reviewer.passWhen, reviewer.proof],
+    ['reads_worktree', { rule: 'decision', field: 'verdict', passing: ['pass'] }, [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }]]);
+  assert.ok(reviewer.output.verdict, 'the decision field comes with it');
+  // A custom agent type touches no repository and passes on its contract.
+  assert.deepEqual([changeTemplateAgentType(agent, 'writer').repository, changeTemplateAgentType(agent, 'writer').passWhen], ['none', { rule: 'contract' }]);
+  // A template stored with a kind is converted: its kind and post go.
+  const converted = changeTemplateAgentType(templateBody(SECURITY), 'reviewer');
+  assert.deepEqual([converted.kind, converted.runner, converted.agentType, converted.repository, converted.proof],
+    [undefined, undefined, 'reviewer', 'reads_worktree', [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }]]);
+  // Read back as the store fills it, an agent-type template reads unchanged.
+  assert.deepEqual(templateOfStep(stepOfTemplate(converted), converted), converted);
 
   // The API's refusals: the step's fields on the step, the runner as its post and agent, the name on the header.
   const placed = templateIssues([
@@ -185,7 +200,13 @@ test('a new step run by a person: its form previewed from the contract, created 
     await m.click(document.querySelector('[data-template-create]'));
     await m.until(() => editorOf()?.getAttribute('data-template-editor') === ':new', 'the new template');
     await m.type(document.querySelector('[data-template-name]'), 'Legal sign-off');
-    await m.type(document.querySelector('[data-template-executor]'), 'human');
+    // No kind to choose: the runner picker lists the agent types, then a person.
+    assert.equal(document.querySelector('[data-template-kind], [data-edit-kind-select]'), null);
+    assert.equal((document.querySelector('[data-edit-agent-type]') as HTMLSelectElement).value, 'coder');
+    assert.ok(document.querySelector('[data-agent-types-link][href="/agents"]'), 'agent types are managed in the roles page');
+    assert.equal((document.querySelector('[data-edit-repository]') as HTMLSelectElement).value, 'writes_worktree');
+    assert.equal((document.querySelector('[data-edit-pass-when]') as HTMLSelectElement).value, 'contract');
+    await m.type(document.querySelector('[data-edit-agent-type]'), ':person');
     await m.until(() => !!document.querySelector('[data-edit-assignee-choice]'), 'who answers');
     assert.equal(document.querySelector('[data-edit-agent]'), null, 'no agent, no model');
     await m.type(document.querySelector('[data-edit-instructions]'), 'Check the licence of every new dependency.');
@@ -234,18 +255,25 @@ test('an own template is saved as a new version from the one read; a field taken
     await m.click(document.querySelector('[data-template-item="security"]'));
     await m.until(() => !!document.querySelector('[data-template-fields]'), 'the inspector\'s fields');
     // Label above field, as in the pipeline inspector.
-    assert.ok(document.querySelector('[data-edit-run-by] [data-labelled]'));
+    assert.ok(document.querySelector('[data-edit-runner] [data-labelled]'));
+    // Stored with a kind and a post: said, with the way to its agent type.
+    assert.equal((document.querySelector('[data-edit-agent-type]') as HTMLSelectElement).value, 'reviewer');
+    assert.ok(document.querySelector('[data-legacy-runner="post"] [data-legacy-convert]'));
     await m.type(document.querySelector('[data-edit-instructions]'), 'Look for injections and secrets.');
-    await m.type(document.querySelector('[data-template-icon]'), '');
+    // The icon picker previews each icon beside its name.
+    await m.click(document.querySelector('[data-template-icon]'));
+    await m.until(() => !!document.querySelector('[data-template-icon-option="rocket"] svg'), 'the icons, each drawn');
+    assert.equal(document.querySelector('[data-template-icon-option="bug"]')?.getAttribute('aria-selected'), 'true');
+    await m.click(document.querySelector('[data-template-icon-option="default"]'));
     await m.click(document.querySelector('[data-template-save]'));
     await m.until(() => patches.length === 1, 'the first save');
     assert.equal(patches[0]!.version, 3, 'from the version read');
     assert.deepEqual(patches[0]!.reset, ['icon'], 'the icon taken away goes back to its default');
     assert.equal(patches[0]!.instructions, 'Look for injections and secrets.');
-    await m.until(() => /only a doc step has the doc role/.test(document.querySelector('[data-edit-run-by]')?.textContent ?? ''), 'the refusal on the run-by field');
+    await m.until(() => /only a doc step has the doc role/.test(document.querySelector('[data-edit-runner]')?.textContent ?? ''), 'the refusal on the runner field');
     assert.match(document.querySelector('[data-template-refused]')?.textContent ?? '', /1 problem/);
     await m.click(document.querySelector('[data-template-save]'));
-    await m.until(() => patches.length === 2 && /Version 4/.test(editorOf()?.textContent ?? ''), 'saved as version 4');
+    await m.until(() => patches.length === 2 && /Version 4/.test(document.querySelector('[data-template-header]')?.textContent ?? ''), 'saved as version 4');
 
     // A template a pipeline uses is not deleted: the daemon says which pipeline.
     await m.click(document.querySelector('[data-template-delete]'));
@@ -392,6 +420,71 @@ test('the page opens on the tab its address names, and the tabs switch between p
     assert.equal(window.location.search, '');
     await m.click(document.querySelector('[data-pipelines-tab="steps"]'));
     assert.equal(window.location.search, '?tab=steps');
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('the canvas "+" lists the templates by icon and creates a new step type: Cancel comes back unchanged, Save inserts it there', async () => {
+  const line = {
+    id: 'mine', name: 'Mine', version: 1, builtin: false, owner_user_id: 'u1', created_at: 1, updated_at: 1,
+    steps: [
+      { id: 'code', kind: 'code', role: 'code', instructions: '', output: {}, proof: [], on: { pass: 'review' }, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon' },
+      { id: 'review', kind: 'review', role: 'review', instructions: '', output: { verdict: { type: 'enum', values: ['pass', 'changes_requested'], required: true } },
+        proof: [{ id: 'review_verdict', field: 'verdict', equals: 'pass' }], on: { fail: 'code' }, maxIterations: 3, terminal: true, scope: 'part', createdBy: 'daemon' },
+    ],
+  };
+  let created: Record<string, unknown> | null = null;
+  const m = await mount({
+    page: true,
+    url: 'http://localhost/kanban/pipelines',
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/pipelines' && method === 'GET') return Response.json({ pipelines: [line] });
+      if (url === '/api/ui/kanban/steps' && method === 'POST') {
+        created = body as Record<string, unknown>;
+        return Response.json({ template: { ...created, id: 'writer', version: 1, builtin: false, capabilities: ['none'], owner_user_id: 'u1', created_at: 5, updated_at: 5 } },
+          { status: 201 });
+      }
+      return undefined;
+    },
+  });
+  const plus = () => document.querySelector('[data-insert-after="code"]');
+  const stack = () => Array.from(document.querySelectorAll('[data-part-stack] [data-step-card]')).map((el) => el.getAttribute('data-step-card'));
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-pipeline-item="mine"]'), 'the pipelines');
+    await m.click(document.querySelector('[data-pipeline-item="mine"]'));
+    await m.until(() => !!plus(), 'the "+" after the code step');
+    await m.click(plus());
+    await m.until(() => !!document.querySelector('[data-insert-new-type]'), 'the menu');
+    // Each template by its icon and name; the menu ends with "Create a new step type…".
+    assert.ok(document.querySelector('[data-insert-kind="review"] svg'));
+    assert.match(document.querySelector('[data-insert-new-type]')!.textContent ?? '', /Create a new step type…/);
+
+    // Cancel: back to the pipeline, unchanged.
+    await m.click(document.querySelector('[data-insert-new-type]'));
+    await m.until(() => editorOf()?.getAttribute('data-template-editor') === ':new', 'a fresh draft in the Steps tab');
+    assert.ok(document.querySelector('[data-template-new-type]'), 'says where saving puts it');
+    await m.click(document.querySelector('[data-template-cancel-new-type]'));
+    await m.until(() => !document.querySelector('[data-step-library]') && stack().length === 2, 'the pipeline again');
+    assert.deepEqual(stack(), ['code', 'review']);
+    assert.equal(document.querySelector('[data-unsaved-dot]'), null);
+
+    // Save: back to the pipeline with the new step at that "+".
+    await m.click(plus());
+    await m.until(() => !!document.querySelector('[data-insert-new-type]'), 'the menu again');
+    await m.click(document.querySelector('[data-insert-new-type]'));
+    await m.until(() => !!document.querySelector('[data-template-name]'), 'the draft again');
+    await m.type(document.querySelector('[data-template-name]'), 'Write the article');
+    await m.type(document.querySelector('[data-edit-agent-type]'), 'research');
+    await m.click(document.querySelector('[data-template-save]'));
+    await m.until(() => created !== null, 'the template created');
+    assert.deepEqual([created!.agentType, created!.repository, created!.kind], ['research', 'none', undefined]);
+    await m.until(() => stack().length === 3, 'the step inserted');
+    assert.deepEqual(stack(), ['code', 'writer', 'review']);
+    assert.equal(document.querySelector('[data-step-card="writer"]')?.getAttribute('data-step-kind'), 'chore');
+    assert.ok(document.querySelector('[data-pipeline-item="mine"] [data-unsaved-dot]'), 'in the pipeline\'s draft, to save');
+    assert.equal(document.querySelector('[data-pipeline-inspector]')?.getAttribute('data-pipeline-inspector'), 'writer', 'selected');
   } finally {
     await m.unmount();
   }

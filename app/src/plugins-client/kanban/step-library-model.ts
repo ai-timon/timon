@@ -6,8 +6,9 @@
  * A template keeps nothing of a step's place in a graph (transitions, visit
  * budget, terminal flag): those belong to each pipeline that uses it.
  */
-import { changeStepKind, type PipelineIssue } from './pipeline-edit-model';
-import type { ChainStepKind, PipelineStepView } from './pipeline-types';
+import { defaultRepositoryOf, passWhenOf, setAgentType } from './agent-type-model';
+import type { PipelineIssue } from './pipeline-edit-model';
+import { REPOSITORY_KIND, type ChainStepKind, type PipelineStepView } from './pipeline-types';
 import type { StepTemplateBody, StepTemplateView } from './step-library-api';
 
 /** The id the template's one step carries in the inspector. */
@@ -15,6 +16,12 @@ export const TEMPLATE_STEP_ID = 'step';
 
 /** The id of a template not saved yet: outside the grammar of a stored id. */
 export const NEW_TEMPLATE_ID = ':new';
+
+/** Is the template written in the agent-type shape (no kind of its own)?
+ *  A built-in names both: its kind is what it always ran as. */
+export function namesAgentType(t: Pick<StepTemplateBody, 'executor' | 'agentType' | 'kind'>): boolean {
+  return t.executor === 'agent' && t.agentType !== undefined && t.kind === undefined;
+}
 
 /** The step a template stands for, in the inspector. */
 export function stepOfTemplate(t: StepTemplateBody): PipelineStepView {
@@ -27,8 +34,16 @@ export function stepOfTemplate(t: StepTemplateBody): PipelineStepView {
     if (t.assignee !== undefined && t.assignee !== 'owner') step.assignee = structuredClone(t.assignee);
     return step;
   }
-  step.role = t.runner?.role ?? step.kind;
-  if (t.runner?.agent) step.agent = t.runner.agent;
+  if (namesAgentType(t)) {
+    const repository = t.repository ?? defaultRepositoryOf(t.agentType!);
+    step.agentType = t.agentType;
+    step.repository = repository;
+    step.kind = REPOSITORY_KIND[repository];
+    step.passWhen = passWhenOf({ passWhen: t.passWhen, proof: t.proof });
+  } else {
+    step.role = t.runner?.role ?? step.kind;
+    if (t.runner?.agent) step.agent = t.runner.agent;
+  }
   for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
     if (t[key] !== undefined) step[key] = t[key];
   }
@@ -38,8 +53,10 @@ export function stepOfTemplate(t: StepTemplateBody): PipelineStepView {
 /**
  * The template the inspector's step now describes, its name, description
  * and icon kept from `base`. Written the way the store fills its defaults
- * (an agent's runner, a person's assignee), so a template read back reads
- * unchanged.
+ * (an agent type's repository setting and pass rule, a stored kind's runner,
+ * a person's assignee), so a template read back reads unchanged. A step that
+ * names its agent type writes no kind nor runner: saving it converts a
+ * template stored with a kind.
  */
 export function templateOfStep(step: PipelineStepView, base: StepTemplateBody): StepTemplateBody {
   const out: StepTemplateBody = {
@@ -51,8 +68,18 @@ export function templateOfStep(step: PipelineStepView, base: StepTemplateBody): 
     out.assignee = step.assignee ?? 'owner';
     return out;
   }
-  out.kind = step.kind as ChainStepKind;
-  out.runner = step.agent ? { role: step.role ?? step.kind, agent: step.agent } : { role: step.role ?? step.kind };
+  if (step.agentType !== undefined) {
+    out.agentType = step.agentType;
+    out.repository = step.repository ?? defaultRepositoryOf(step.agentType);
+    out.passWhen = passWhenOf(step);
+  } else {
+    out.kind = step.kind as ChainStepKind;
+    out.runner = step.agent ? { role: step.role ?? step.kind, agent: step.agent } : { role: step.role ?? step.kind };
+    // A built-in (or a copy of one) names its agent type beside its kind: kept as read.
+    if (base.agentType !== undefined) out.agentType = base.agentType;
+    if (base.repository !== undefined) out.repository = base.repository;
+    if (base.passWhen !== undefined) out.passWhen = base.passWhen;
+  }
   for (const key of ['backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
     if (step[key] !== undefined) out[key] = step[key];
   }
@@ -62,32 +89,38 @@ export function templateOfStep(step: PipelineStepView, base: StepTemplateBody): 
 /**
  * Turns the template's step into the other executor's: a person's step keeps
  * its contract and its first verdict proof (it proves one at most, never a
- * merge or an approval), with no runner nor model; an agent's step starts as
- * a code step with the person's contract.
+ * merge or an approval), with no agent type nor model; an agent's step starts
+ * as a coder's, with the person's contract.
  */
 export function switchExecutor(t: StepTemplateBody, executor: 'agent' | 'human'): StepTemplateBody {
   if (t.executor === executor) return t;
-  const { kind: _kind, runner: _runner, assignee: _assignee, backend: _b, model: _m, fallbackBackend: _fb, fallbackModel: _fm, ...rest } = t;
+  const {
+    kind: _kind, runner: _runner, agentType: _type, repository: _repository, passWhen: _passWhen, assignee: _assignee,
+    backend: _b, model: _m, fallbackBackend: _fb, fallbackModel: _fm, ...rest
+  } = t;
   if (executor === 'human') {
     const verdict = t.proof.find((p) => p.id === 'review_verdict');
     return { ...rest, executor, assignee: 'owner', proof: verdict ? [verdict] : [] };
   }
-  return { ...rest, executor, kind: 'code', runner: { role: 'code' }, proof: t.proof.filter((p) => p.id !== 'review_verdict') };
+  return changeTemplateAgentType({ ...rest, executor, proof: t.proof.filter((p) => p.id !== 'review_verdict') }, 'coder');
 }
 
-/** Changes an agent's template to another kind, with that kind's contract
- *  and proof as inserting a step of it would give them. */
-export function changeTemplateKind(t: StepTemplateBody, kind: ChainStepKind): StepTemplateBody {
-  const step = stepOfTemplate(t);
-  const changed = changeStepKind([step], step.id, kind).steps[0]!;
-  return templateOfStep(changed, t);
+/**
+ * The template run by `agentType`, pre-filled with that type's repository
+ * setting, pass rule and the contract field the rule reads (every value stays
+ * editable). A template stored with a kind is converted: its kind and runner go.
+ */
+export function changeTemplateAgentType(t: StepTemplateBody, agentType: string): StepTemplateBody {
+  const { kind: _kind, runner: _runner, ...rest } = t;
+  const step = setAgentType(stepOfTemplate({ ...rest, agentType }), agentType, true);
+  return templateOfStep(step, t);
 }
 
-/** A new template, not saved yet: an agent's code step handing over a summary. */
+/** A new template, not saved yet: a coder's step handing over a summary. */
 export function newTemplateDraft(name: string): StepTemplateBody {
   return {
-    name, description: '', executor: 'agent', kind: 'code', runner: { role: 'code' }, instructions: '',
-    output: { summary: { type: 'markdown', required: false } }, proof: [],
+    name, description: '', executor: 'agent', agentType: 'coder', repository: 'writes_worktree', passWhen: { rule: 'contract' },
+    instructions: '', output: { summary: { type: 'markdown', required: false } }, proof: [],
   };
 }
 

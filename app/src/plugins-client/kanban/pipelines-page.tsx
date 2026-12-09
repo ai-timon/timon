@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { finishNewStepType, hasNewStepTypeOutcome, newStepTypePending, subscribeNewStepType } from './new-step-type';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { t } from '@/lib/i18n';
@@ -19,14 +20,21 @@ export function readPipelinesTab(search: string): Tab {
  *  pipeline, and the library of steps the pipelines are made of. */
 export function KanbanPipelinesPage(): ReactElement {
   const [tab, setTab] = useState<Tab>(() => readPipelinesTab(typeof window === 'undefined' ? '' : window.location.search));
-  const open = (next: Tab) => {
+  const open = useCallback((next: Tab) => {
+    // Leaving the Steps tab another way than Save or Cancel gives the pipeline nothing.
+    if (next === 'pipelines' && newStepTypePending()) finishNewStepType(null);
     setTab(next);
     // The tab is in the address, so a reload or a shared link opens it again.
     const url = new URL(window.location.href);
     if (next === 'steps') url.searchParams.set('tab', 'steps');
     else url.searchParams.delete('tab');
     window.history.replaceState(window.history.state, '', url);
-  };
+  }, []);
+  // "Create a new step type…" opens the Steps tab; its save or cancel comes back.
+  useEffect(() => subscribeNewStepType(() => {
+    if (newStepTypePending()) open('steps');
+    else if (hasNewStepTypeOutcome()) open('pipelines');
+  }), [open]);
   const tabButton = (id: Tab, label: string) => (
     <button type="button" role="tab" id={`kanban-pipelines-tab-${id}`} aria-selected={tab === id} aria-controls={`kanban-pipelines-panel-${id}`}
       data-pipelines-tab={id} data-leaves-steps={tab === 'steps' && id !== 'steps' ? '' : undefined} onClick={() => open(id)}

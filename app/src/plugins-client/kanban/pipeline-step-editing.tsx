@@ -10,23 +10,29 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { ModelPickerPopover, type ModelPick, type ModelPickerTriggerProps } from '@/components/model-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { t } from '@/lib/i18n';
+import { hasKey, t } from '@/lib/i18n';
 import { useAgents } from '@/plugins-client/agent-chat/use-agents';
 import { cn } from '@/lib/utils';
 import type { PipelineEditorValue } from './pipeline-editor-context';
 import {
-  APPROVAL_PROOF, canAddApproval, canNameAgent, changeStepKind, kindChoices, runnerChoice, setDefaultRunner, setRunnerAgent, setRunnerPost, STEP_KIND_ORDER,
-  type KindChangeRemoval, type StepRunnerChoice, ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
-  insertPluginStep, insertStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
+  agentTypeOfPost, BUILTIN_AGENT_TYPES, canChooseAgentType, decisionFields, decisionOn, defaultRepositoryOf, passWhenOf, setAgentType, setPassWhen,
+  setRepository, shownAgentType, toAgentStep, toPersonStep,
+} from './agent-type-model';
+import { startNewStepType } from './new-step-type';
+import { templateIcon } from './step-icons';
+import {
+  APPROVAL_PROOF, canAddApproval, defaultStep, templateKindOf,
+  ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
+  insertPluginStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
   failTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
-  rolesFor, setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, issueField, stepIssues, uniqueFieldName, updateStep,
+  setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, issueField, stepIssues, uniqueFieldName, updateStep,
   detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
   resetStepModel, setStepNeverSwitch,
   type InheritedContract, type PipelineIssue, type ProofId,
@@ -34,9 +40,10 @@ import {
 import { readInheritedContract } from './pipeline-api';
 import { useStepLibrary, type StepTemplateView } from './step-library-api';
 import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model';
+import { STEP_REPOSITORY } from './pipeline-types';
 import type {
-  ChainStepKind, GithubStepKind, KanbanPipelineView, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
-  PipelineStepView, PluginFieldView, PluginStepKindView,
+  ChainStepKind, GithubStepKind, KanbanPipelineView, PassWhen, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
+  PipelineStepView, PluginFieldView, PluginStepKindView, StepRepository,
 } from './pipeline-types';
 
 const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
@@ -89,8 +96,28 @@ export function IssueLines({ issues }: { issues: readonly PipelineIssue[] }): Re
 
 // ─── "+" on an arrow ─────────────────────────────────────────────────────
 
-/** The "+" on the arrow after `afterId`: inserts a step of a kind the line
- *  still lacks and that fits there. Absent when none fits. */
+/** One entry of the "+" menu: the template's icon, its name and a muted line. */
+function InsertEntry({ icon: Icon, name, hint, onClick, data }: {
+  icon: LucideIcon; name: string; hint?: string; onClick: () => void; data: Record<string, string>;
+}): ReactElement {
+  return (
+    <button type="button" {...data} onClick={onClick} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted">
+      <Icon className="size-4 flex-none text-muted-foreground" aria-hidden />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-[13px]">{name}</span>
+        {hint && <span className="truncate text-[11.5px] text-muted-foreground">{hint}</span>}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The "+" on the arrow after `afterId`: the step templates by name and icon
+ * (the built-in ones, a person's step, then the account's own), ending with
+ * "Create a new step type…", which opens the Steps tab on a fresh draft and
+ * comes back with the new step inserted here. Absent when nothing fits after
+ * that step (a doc leads nowhere).
+ */
 export function InsertStepButton({
   editor, pipeline, afterId, kindLabel,
 }: {
@@ -110,15 +137,26 @@ export function InsertStepButton({
     editor.selectStep(next.id);
     setOpen(false);
   };
-  const insert = (kind: ChainStepKind) => done(insertStep(pipeline.steps, afterId, kind));
+  const insert = (kind: ChainStepKind) => {
+    const step = defaultStep(kind, pipeline.steps);
+    // A new agent's step names its agent type. A doc keeps its post, the
+    // librarian's, which only a doc step holds.
+    done(insertBuiltStep(pipeline.steps, afterId, kind === 'doc' ? step : setAgentType(step, agentTypeOfPost(kind))));
+  };
   const insertPerson = () => done(insertBuiltStep(pipeline.steps, afterId, humanStep(pipeline.steps)));
   const insertTemplate = (template: StepTemplateView) => {
     const step = templateStep(template, pipeline.steps);
     if (step) done(insertBuiltStep(pipeline.steps, afterId, step));
   };
-  // A doc is written once the chain has ended: nothing is inserted after it,
-  // and a doc template only where a doc fits.
-  const fits = (template: StepTemplateView) => template.executor === 'human' || (template.kind !== undefined && kinds.includes(template.kind));
+  const createType = () => {
+    setOpen(false);
+    startNewStepType({ pipelineId: pipeline.id, afterId });
+  };
+  // A doc is written once the chain has ended: a doc template only where a doc fits.
+  const fits = (template: StepTemplateView) => {
+    const kind = templateKindOf(template);
+    return kind === 'human' || (kind !== undefined && (kind !== 'doc' || kinds.includes('doc')));
+  };
   return (
     <>
       <button
@@ -138,30 +176,25 @@ export function InsertStepButton({
         <div className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto p-2">
           <p className="m-0 px-2 pb-1 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.insertTitle')}</p>
           {kinds.map((kind) => (
-            <button key={kind} type="button" data-insert-kind={kind} onClick={() => insert(kind)}
-              className="rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted">
-              {kindLabel(kind)}
-            </button>
+            <InsertEntry key={kind} data={{ 'data-insert-kind': kind }} onClick={() => insert(kind)}
+              icon={templateIcon({ executor: 'agent', kind })} name={kindLabel(kind)} />
           ))}
-          <button type="button" data-insert-kind="human" onClick={insertPerson}
-            className="flex flex-col rounded-md px-2 py-1.5 text-left hover:bg-muted">
-            <span className="text-[13px]">{kindLabel('human')}</span>
-            <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.insertPersonHint')}</span>
-          </button>
+          <InsertEntry data={{ 'data-insert-kind': 'human' }} onClick={insertPerson} icon={templateIcon({ executor: 'human' })}
+            name={kindLabel('human')} hint={t('kanbanPipelines.edit.insertPersonHint')} />
           {library.some(fits) && (
             <p className="m-0 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               {t('kanbanPipelines.edit.fromLibrary')}
             </p>
           )}
           {library.filter(fits).map((template) => (
-            <button key={template.id} type="button" data-insert-template={`${template.id}@${template.version}`}
-              onClick={() => insertTemplate(template)} className="flex flex-col rounded-md px-2 py-1.5 text-left hover:bg-muted">
-              <span className="text-[13px]">{template.name}</span>
-              <span className="truncate text-[11.5px] text-muted-foreground">
-                {template.description || kindLabel(template.executor === 'human' ? 'human' : template.kind ?? 'code')}
-              </span>
-            </button>
+            <InsertEntry key={template.id} data={{ 'data-insert-template': `${template.id}@${template.version}` }}
+              onClick={() => insertTemplate(template)} icon={templateIcon(template)} name={template.name}
+              hint={template.description || undefined} />
           ))}
+          <button type="button" data-insert-new-type onClick={createType}
+            className="mt-1 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-primary hover:bg-primary/10">
+            <Plus className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.edit.newStepType')}
+          </button>
         </div>
       </AnchoredPopover>
     </>
@@ -200,138 +233,243 @@ export function Labelled({ label, children, aside }: { label: string; children: 
   );
 }
 
-// ─── Kind and runner ─────────────────────────────────────────────────────
+// ─── Who runs the step, its repository and how it passes ─────────────────
 
-/** One line on what a kind removal took away, in plain words. */
-function removalText(removal: KindChangeRemoval, editedId: string, stepName: (id: string) => string): string {
-  switch (removal.type) {
-    case 'field': return t('kanbanPipelines.kindChange.field', { field: removal.name });
-    case 'proof': return t('kanbanPipelines.kindChange.proof', { proof: t(`kanbanPipelines.proofKind.${removal.id}`) });
-    case 'transition': return removal.step === editedId
-      ? t(`kanbanPipelines.kindChange.${removal.event}`, { step: stepName(removal.to) })
-      : t(`kanbanPipelines.kindChange.${removal.event}From`, { from: stepName(removal.step), step: stepName(removal.to) });
-    case 'role': return t('kanbanPipelines.kindChange.role', { role: removal.role });
-  }
+export type AgentRole = { id: string; label: string };
+
+let rolesRead: Promise<AgentRole[]> | null = null;
+
+/** The agent roles of the instance (`roles.json`, custom ones included),
+ *  read once for the page; a failed read is tried again next time. */
+function readAgentRoles(): Promise<AgentRole[]> {
+  if (rolesRead) return rolesRead;
+  const read = fetch('/api/ui/agent-roles', { cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() as Promise<{ roles?: unknown }> : { roles: undefined }))
+    .then((body) => (Array.isArray(body.roles) ? body.roles : []).flatMap((r: unknown): AgentRole[] => {
+      const role = r as { id?: unknown; label?: unknown };
+      // The orchestrator steers a series: it runs no step.
+      if (typeof role.id !== 'string' || role.id === 'orchestrator') return [];
+      return [{ id: role.id, label: typeof role.label === 'string' && role.label ? role.label : role.id }];
+    }))
+    .catch(() => [] as AgentRole[]);
+  rolesRead = read;
+  void read.then((list) => { if (!list.length && rolesRead === read) rolesRead = null; });
+  return read;
 }
 
+/** The agent types a step may name; the built-in ones until the roles are read. */
+export function useAgentRoles(): AgentRole[] {
+  const [roles, setRoles] = useState<AgentRole[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readAgentRoles().then((list) => { if (live) setRoles(list); });
+    return () => { live = false; };
+  }, []);
+  return roles?.length ? roles : BUILTIN_AGENT_TYPES.map((id) => ({ id, label: id }));
+}
+
+/** An agent type in words: a built-in one translated, a custom one by the label its author gave it. */
+export function agentTypeLabel(id: string, roles: readonly AgentRole[] = []): string {
+  const key = `kanbanPipelines.agentType.role.${id}`;
+  if (BUILTIN_AGENT_TYPES.includes(id) && hasKey(key)) return t(key);
+  return roles.find((r) => r.id === id)?.label ?? id;
+}
+
+/** The value of the runner picker that stands for a person. */
+export const PERSON = ':person';
+
 /**
- * The step's kind (what Timon does with it), changeable on a part step of an
- * own pipeline. A kind another step holds, or one out of the line's order,
- * is offered disabled with why. A change lists what it took away under the
- * picker until the next edit.
+ * Who runs the step: an agent type (an agent role; the least busy agent of
+ * that type in the task's project) or, where the step allows it, a person.
+ * Roles are created in the roles page, linked under the picker, never here.
+ * `legacy` is said under it: a step stored with a post or a named agent.
  */
-export function KindField({
-  editor, pipeline, step, kindLabel,
-}: {
-  editor: PipelineEditorValue;
-  pipeline: KanbanPipelineView;
-  step: PipelineStepView;
-  kindLabel: (kind: PipelineStepKind) => string;
+export function RunnerField({ value, allowPerson, onChange, issues = [], legacy }: {
+  /** An agent type, `PERSON`, or null when the type cannot be told yet. */
+  value: string | null;
+  allowPerson: boolean;
+  onChange: (next: string) => void;
+  issues?: readonly PipelineIssue[];
+  legacy?: ReactNode;
 }): ReactElement {
-  const [notice, setNotice] = useState<{ after: string; id: string; removed: KindChangeRemoval[] } | null>(null);
-  const choices = editor.readOnly ? null : kindChoices(pipeline.steps, step.id);
-  const name = (id: string) => pipeline.steps.find((s) => s.id === id)?.id ?? id;
-  // The notice stays until the next edit: shown while the steps are still
-  // the ones the change produced.
-  const shown = notice && notice.id === step.id && notice.after === JSON.stringify(pipeline.steps) ? notice.removed : [];
-  const help = (STEP_KIND_ORDER as readonly string[]).includes(step.kind) ? t(`kanbanPipelines.kindDescription.${step.kind}`) : null;
-  if (!choices) {
-    return (
-      <div data-kind-readonly={step.kind} className="flex flex-col gap-1 text-[12px]">
-        <span className="font-medium">{t('kanbanPipelines.inspector.kind')}</span>
-        <span>{kindLabel(step.kind)}</span>
-        {help && <span className="text-[11.5px] text-muted-foreground">{help}</span>}
-        {!editor.readOnly && step.kind === 'code' && step.scope === 'part' && (
-          <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.kindFirst')}</span>
-        )}
-      </div>
-    );
-  }
-  const change = (kind: ChainStepKind) => {
-    const next = changeStepKind(pipeline.steps, step.id, kind);
-    editor.edit({ name: pipeline.name, steps: next.steps });
-    setNotice({ after: JSON.stringify(next.steps), id: step.id, removed: next.removed });
-  };
+  const roles = useAgentRoles();
+  const known = value === null || value === PERSON || roles.some((r) => r.id === value);
+  const aside = value === PERSON ? t('kanbanPipelines.agentType.personHint')
+    : value ? t('kanbanPipelines.agentType.hint', { type: agentTypeLabel(value, roles) }) : null;
   return (
-    <div data-edit-kind className="flex flex-col gap-1 text-[12px]">
-      <Labelled label={t('kanbanPipelines.inspector.kind')} aside={help}>
-        <select data-edit-kind-select value={step.kind} className={SELECT}
-          onChange={(e) => change(e.target.value as ChainStepKind)}>
-          {choices.map((c) => (
-            <option key={c.kind} value={c.kind} disabled={c.refusal !== null}>
-              {c.refusal ? t(`kanbanPipelines.edit.kindRefused.${c.refusal.reason}`, { kind: kindLabel(c.kind) }) : kindLabel(c.kind)}
-            </option>
-          ))}
+    <div data-edit-runner className="flex flex-col gap-1">
+      <Labelled label={t('kanbanPipelines.agentType.label')} aside={aside}>
+        <select data-edit-agent-type value={value ?? ''} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+          onChange={(e) => { if (e.target.value) onChange(e.target.value); }}>
+          {value === null && <option value="">{t('kanbanPipelines.agentType.choose')}</option>}
+          {!known && <option value={value!}>{value}</option>}
+          {roles.map((r) => <option key={r.id} value={r.id}>{agentTypeLabel(r.id, roles)}</option>)}
+          {allowPerson && <option value={PERSON}>{t('kanbanPipelines.agentType.person')}</option>}
         </select>
       </Labelled>
-      {shown.length > 0 && (
-        <div data-kind-change-notice role="status" className="flex flex-col gap-0.5 rounded-md bg-warning/10 px-2.5 py-2 text-[11.5px]">
-          <span className="font-medium">{t('kanbanPipelines.kindChange.title')}</span>
-          {shown.map((r, i) => <span key={i} className="text-muted-foreground">{removalText(r, step.id, name)}</span>)}
-        </div>
+      <a href="/agents" data-agent-types-link className="self-start text-[11.5px] font-medium text-primary hover:underline">
+        {t('kanbanPipelines.agentType.manage')}
+      </a>
+      {legacy}
+      <IssueLines issues={issues} />
+    </div>
+  );
+}
+
+/** A step stored with a post or a named agent: what it was, and the way to its agent type. */
+export function LegacyRunner({ step, agentType, onConvert }: {
+  step: Pick<PipelineStepView, 'kind' | 'role' | 'agent'>;
+  agentType: string | null;
+  onConvert?: () => void;
+}): ReactElement {
+  const roles = useAgentRoles();
+  const said = step.agent
+    ? t('kanbanPipelines.agentType.legacyAgent', { agent: step.agent })
+    : t('kanbanPipelines.agentType.legacyPost', { role: step.role ?? step.kind });
+  return (
+    <div data-legacy-runner={step.agent ? 'agent' : 'post'} className="flex flex-col gap-1 rounded-md bg-muted/50 px-2.5 py-2 text-[11.5px] text-muted-foreground">
+      <span>{said}</span>
+      {onConvert && agentType && (
+        <Button type="button" size="sm" variant="ghost" data-legacy-convert className="self-start" onClick={onConvert}>
+          {t('kanbanPipelines.agentType.convert', { type: agentTypeLabel(agentType, roles) })}
+        </Button>
       )}
     </div>
   );
 }
 
-/**
- * Who runs the step: the agent of the project post named after its kind (the
- * default), the agent of another post, or a specific agent. With a project in
- * context, the agent it resolves to is said under it; a named agent of
- * another project is said too, since the pipeline is then not available there.
- */
-function RunByField({
-  editor, pipeline, step,
-}: { editor: PipelineEditorValue; pipeline: KanbanPipelineView; step: PipelineStepView }): ReactElement {
-  const patch = useStepPatch(editor, pipeline);
-  const agents = useAgents();
-  const choice = runnerChoice(step);
-  const role = step.role ?? step.kind;
-  const issues = stepIssues(editor.issues, pipeline.steps, step.id, ['role', 'agent']);
-  const named = step.agent ? agents.find((a) => a.name.toLowerCase() === step.agent!.toLowerCase()) : undefined;
-  const elsewhere = !!(editor.project && step.agent && named && (named.project ?? '').toLowerCase() !== editor.project.toLowerCase());
-  const resolved = choice === 'agent' ? null : editor.agents[role]
-    ? t('kanbanPipelines.runBy.resolved', { agent: editor.agents[role]! })
-    : editor.project ? null : t('kanbanPipelines.runBy.noProject');
-  const roles = rolesFor(step.kind).filter((r) => r !== step.kind);
+/** What the step does to the chain's Git work, one line under it on what that means. */
+export function RepositoryField({ value, onChange, issues = [] }: {
+  value: StepRepository; onChange: (next: StepRepository) => void; issues?: readonly PipelineIssue[];
+}): ReactElement {
   return (
-    <div data-edit-run-by className="flex flex-col gap-2">
-      <Labelled label={t('kanbanPipelines.runBy.label')} aside={resolved}>
-        <select data-edit-run-by-choice value={choice} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
-          onChange={(e) => {
-            const next = e.target.value as StepRunnerChoice;
-            if (next === 'default') patch(step.id, setDefaultRunner);
-            else if (next === 'post') patch(step.id, (s) => setRunnerPost(s, roles.includes(s.role ?? '') ? s.role! : roles[0] ?? s.kind));
-            else patch(step.id, (s) => setRunnerAgent(s, s.agent ?? agents.find((a) => !editor.project || a.project === editor.project)?.name ?? agents[0]?.name ?? ''));
-          }}>
-          <option value="default">{t('kanbanPipelines.runBy.default', { role: step.kind })}</option>
-          {roles.length > 0 && <option value="post">{t('kanbanPipelines.runBy.post')}</option>}
-          {canNameAgent(step) && <option value="agent">{t('kanbanPipelines.runBy.agent')}</option>}
+    <div data-edit-repository-field className="flex flex-col gap-1">
+      <Labelled label={t('kanbanPipelines.repository.label')} aside={t(`kanbanPipelines.repository.help.${value}`)}>
+        <select data-edit-repository value={value} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+          onChange={(e) => onChange(e.target.value as StepRepository)}>
+          {STEP_REPOSITORY.map((r) => <option key={r} value={r}>{t(`kanbanPipelines.repository.option.${r}`)}</option>)}
         </select>
       </Labelled>
-      {step.kind === 'doc' && choice === 'default' && <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.docRole')}</p>}
-      {choice === 'post' && (
-        <Labelled label={t('kanbanPipelines.runBy.postLabel')}>
-          <select data-edit-role value={role} className={SELECT}
-            onChange={(e) => patch(step.id, (s) => setRunnerPost(s, e.target.value))}>
-            {!roles.includes(role) && <option value={role}>{role}</option>}
-            {roles.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </Labelled>
-      )}
-      {choice === 'agent' && (
-        <Labelled label={t('kanbanPipelines.runBy.agentLabel')}
-          aside={elsewhere ? t('kanbanPipelines.runBy.elsewhere', { agent: step.agent!, project: editor.project! }) : t('kanbanPipelines.runBy.agentHint')}>
-          <select data-edit-agent-name value={step.agent ?? ''} className={SELECT}
-            onChange={(e) => patch(step.id, (s) => setRunnerAgent(s, e.target.value))}>
-            {step.agent && !named && <option value={step.agent}>{step.agent}</option>}
-            {agents.filter((a) => !a.ephemeral).map((a) => (
-              <option key={a.name} value={a.name}>{a.project ? t('kanbanPipelines.runBy.agentOption', { agent: a.name, project: a.project }) : a.name}</option>
-            ))}
-          </select>
-        </Labelled>
+      <IssueLines issues={issues} />
+    </div>
+  );
+}
+
+/**
+ * How the step passes: once its contract holds, on a decision (an enum field
+ * of its contract taking a passing value), or once a person approves it. A
+ * decision needs a choice field: offered disabled, with why, until there is one.
+ */
+export function PassWhenField({ step, onChange, issues = [] }: {
+  step: Pick<PipelineStepView, 'output' | 'proof' | 'passWhen'>;
+  onChange: (next: PassWhen) => void;
+  issues?: readonly PipelineIssue[];
+}): ReactElement {
+  const pass = passWhenOf(step);
+  const enums = decisionFields(step);
+  const values = pass.rule === 'decision' ? (step.output[pass.field]?.type === 'enum' ? (step.output[pass.field] as { values: string[] }).values : []) : [];
+  const pick = (rule: string) => {
+    if (rule === 'contract') onChange({ rule: 'contract' });
+    else if (rule === 'approved_by_human') onChange({ rule: 'approved_by_human' });
+    else if (enums[0]) {
+      const next = decisionOn(step, enums[0]);
+      if (next) onChange(next);
+    }
+  };
+  return (
+    <div data-edit-pass-when-field className="flex flex-col gap-2">
+      <Labelled label={t('kanbanPipelines.passWhen.label')} aside={t(`kanbanPipelines.passWhen.help.${pass.rule}`)}>
+        <select data-edit-pass-when value={pass.rule} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+          onChange={(e) => pick(e.target.value)}>
+          <option value="contract">{t('kanbanPipelines.passWhen.option.contract')}</option>
+          <option value="decision" disabled={!enums.length && pass.rule !== 'decision'}>
+            {t(enums.length || pass.rule === 'decision' ? 'kanbanPipelines.passWhen.option.decision' : 'kanbanPipelines.passWhen.option.decisionNeedsField')}
+          </option>
+          <option value="approved_by_human">{t('kanbanPipelines.passWhen.option.approved_by_human')}</option>
+        </select>
+      </Labelled>
+      {pass.rule === 'decision' && (
+        <>
+          <Labelled label={t('kanbanPipelines.passWhen.field')}>
+            <select data-edit-pass-field value={pass.field} className={SELECT}
+              onChange={(e) => { const next = decisionOn(step, e.target.value, pass.passing); if (next) onChange(next); }}>
+              {!enums.includes(pass.field) && <option value={pass.field}>{pass.field}</option>}
+              {enums.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </Labelled>
+          {values.length > 0 && (
+            <fieldset data-edit-passing className="m-0 flex flex-col gap-1 border-0 p-0 text-[12px]">
+              <legend className="pb-1 font-medium">{t('kanbanPipelines.passWhen.passing')}</legend>
+              {values.map((v) => {
+                const on = pass.passing.includes(v);
+                return (
+                  <label key={v} className="flex items-center gap-2">
+                    <input type="checkbox" data-edit-passing-value={v} checked={on}
+                      // At least one value passes: the last one stays checked.
+                      disabled={on && pass.passing.length === 1}
+                      onChange={(e) => onChange({
+                        rule: 'decision', field: pass.field,
+                        passing: e.target.checked ? values.filter((x) => x === v || pass.passing.includes(x)) : pass.passing.filter((x) => x !== v),
+                      })} />
+                    {v}
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+        </>
       )}
       <IssueLines issues={issues} />
+    </div>
+  );
+}
+
+/**
+ * Who runs a pipeline step and, for an agent type, what it does to the
+ * repository and how it passes. A step whose runner the pipeline fixes
+ * otherwise (a doc on the librarian's post, a step given by a template, a
+ * job step) says who runs it and has no picker.
+ */
+export function StepRunnerFields({ editor, pipeline, step, readOnlyText }: {
+  editor: PipelineEditorValue;
+  pipeline: KanbanPipelineView;
+  step: PipelineStepView;
+  /** Who runs it, in words, for a step without a picker. */
+  readOnlyText: string;
+}): ReactElement {
+  const patch = useStepPatch(editor, pipeline);
+  const agents = useAgents();
+  const issuesOf = (...prefixes: string[]) => stepIssues(editor.issues, pipeline.steps, step.id, prefixes);
+  const person = step.kind === 'human';
+  const free = step.scope === 'part' && step.createdBy === 'daemon' && step.template === undefined;
+  if (editor.readOnly || !(canChooseAgentType(step) || (person && free))) {
+    return (
+      <div data-runner-readonly className="flex flex-col gap-1 text-[12px]">
+        <span className="font-medium">{t('kanbanPipelines.agentType.label')}</span>
+        <span className="text-muted-foreground">{readOnlyText}</span>
+      </div>
+    );
+  }
+  const roleOf = (name: string) => agents.find((a) => a.name.toLowerCase() === name.toLowerCase())?.role ?? undefined;
+  const shown = person ? { agentType: PERSON, legacy: null } : shownAgentType(step, roleOf);
+  const change = (next: string) => patch(step.id, (s) => {
+    if (next === PERSON) return s.kind === 'human' ? s : toPersonStep(s);
+    if (s.kind === 'human') return toAgentStep(s, next);
+    return setAgentType(s, next);
+  });
+  return (
+    <div data-edit-agent-type-fields className="flex flex-col gap-3">
+      <RunnerField value={shown.agentType} allowPerson onChange={change} issues={issuesOf('agentType', 'role', 'agent')}
+        legacy={shown.legacy ? (
+          <LegacyRunner step={step} agentType={shown.agentType} onConvert={() => shown.agentType && change(shown.agentType)} />
+        ) : undefined} />
+      {step.agentType !== undefined && (
+        <>
+          <RepositoryField value={step.repository ?? defaultRepositoryOf(step.agentType)} issues={issuesOf('repository', 'kind')}
+            onChange={(r) => patch(step.id, (s) => setRepository(s, r))} />
+          <PassWhenField step={step} issues={issuesOf('passWhen')} onChange={(p) => patch(step.id, (s) => setPassWhen(s, p))} />
+        </>
+      )}
     </div>
   );
 }
@@ -369,7 +507,6 @@ export function AgentFields({
   const fallbackAside = fallbackFromTemplate(step, inherited) ? t('kanbanPipelines.edit.modelIsTemplate') : null;
   return (
     <div data-edit-agent className="flex flex-col gap-3">
-      <RunByField editor={editor} pipeline={pipeline} step={step} />
 
       <Labelled label={t('kanbanPipelines.inspector.models')} aside={modelAside}>
         <span data-edit-model className="flex min-w-0 flex-1 justify-end">

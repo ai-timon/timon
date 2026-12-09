@@ -13,11 +13,10 @@
  * fields are handed a one-step pipeline whose edits are read back into the
  * template (`step-library-model.ts`); nothing of a graph is shown.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import {
-  BookOpen, Bug, Code2, Copy, FileText, GitMerge, Plus, Rocket, SearchCheck, ShieldCheck, Shapes, Trash2, User, type LucideIcon,
-} from 'lucide-react';
+import { ChevronDown, Copy, Plus, Trash2 } from 'lucide-react';
+import { AnchoredPopover } from '@/components/anchored-popover';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,34 +30,26 @@ import type { PipelineEditorValue } from './pipeline-editor-context';
 import { MAX_PROOFS } from './pipeline-edit-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
 import {
-  AddProof, AgentFields, AssigneeField, assigneeText, ContractFields, HumanInstructionsField, IssueLines, Labelled, ProofRow,
+  AddProof, AgentFields, agentTypeLabel, AssigneeField, assigneeText, ContractFields, HumanInstructionsField, IssueLines, Labelled, LegacyRunner,
+  PassWhenField, PERSON, ProofRow, RepositoryField, RunnerField,
 } from './pipeline-step-editing';
-import type { ChainStepKind, KanbanPipelineView, PipelineOutputField } from './pipeline-types';
+import { agentTypeOfPost, setPassWhen, setRepository, shownAgentType } from './agent-type-model';
+import { finishNewStepType, newStepTypePending, subscribeNewStepType, type NewStepTypeRequest } from './new-step-type';
+import { STEP_ICONS, templateIcon } from './step-icons';
+import { useAgents } from '@/plugins-client/agent-chat/use-agents';
+import { repositoryOfKind, type KanbanPipelineView, type PipelineOutputField } from './pipeline-types';
 import {
   createStepTemplate, deleteStepTemplate, duplicateStepTemplate, listStepTemplates, templateBody, templateChanged, updateStepTemplate,
   type StepTemplateBody, type StepTemplateView,
 } from './step-library-api';
 import {
-  changeTemplateKind, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues, templateOfStep,
+  changeTemplateAgentType, namesAgentType, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues, templateOfStep,
 } from './step-library-model';
 import type { PipelineIssue } from './pipeline-edit-model';
 import { baseReplaced } from './kanban-proposal-model';
 import { subscribeHandoff, takeHandoff } from './proposal-handoff';
 
-const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
-const KINDS: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
-
-/** The icons a template may name, and what each draws. */
-const ICONS: Readonly<Record<string, LucideIcon>> = {
-  code: Code2, 'search-check': SearchCheck, 'git-merge': GitMerge, 'book-open': BookOpen, user: User,
-  'shield-check': ShieldCheck, 'file-text': FileText, bug: Bug, rocket: Rocket,
-};
-
-function iconOf(tpl: Pick<StepTemplateBody, 'icon' | 'executor' | 'kind'>): LucideIcon {
-  if (tpl.icon && ICONS[tpl.icon]) return ICONS[tpl.icon]!;
-  if (tpl.executor === 'human') return User;
-  return { code: Code2, review: SearchCheck, merge: GitMerge, doc: BookOpen }[tpl.kind ?? 'code'] ?? Shapes;
-}
+type TileTemplate = Pick<StepTemplateBody, 'icon' | 'executor' | 'kind' | 'agentType' | 'repository'>;
 
 /** A built-in's name and description are the daemon's English: translated by id. */
 function nameOf(tpl: StepTemplateView): string {
@@ -71,21 +62,23 @@ function descriptionOf(tpl: StepTemplateView): string {
   return tpl.builtin && hasKey(key) ? t(key) : tpl.description;
 }
 
-function executorText(tpl: Pick<StepTemplateBody, 'executor' | 'kind'>): string {
-  return tpl.executor === 'human' ? t('kanbanPipelines.kind.human') : t(`kanbanPipelines.kind.${tpl.kind ?? 'code'}`);
+/** Who runs a template's steps: a person, its agent type, else the post its kind stands for. */
+function executorText(tpl: Pick<StepTemplateBody, 'executor' | 'kind' | 'agentType' | 'runner'>): string {
+  if (tpl.executor === 'human') return t('kanbanPipelines.agentType.person');
+  return agentTypeLabel(tpl.agentType ?? agentTypeOfPost(tpl.runner?.role ?? tpl.kind ?? 'code'));
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }): ReactElement {
+function Section({ title, children }: { title?: string; children: ReactNode }): ReactElement {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      {title && <h3 className="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>}
       {children}
     </section>
   );
 }
 
-function TemplateTile({ tpl, size = 'sm' }: { tpl: Pick<StepTemplateBody, 'icon' | 'executor' | 'kind'>; size?: 'sm' | 'md' }): ReactElement {
-  const Icon = iconOf(tpl);
+function TemplateTile({ tpl, size = 'sm' }: { tpl: TileTemplate; size?: 'sm' | 'md' }): ReactElement {
+  const Icon = templateIcon(tpl);
   const tint = tpl.executor === 'human' ? '--warning' : '--primary';
   return (
     <span aria-hidden className={cn('grid flex-none place-items-center rounded-lg', size === 'md' ? 'size-9' : 'size-7')}
@@ -187,15 +180,33 @@ function TemplateFields({ draft, readOnly, saving, issues, onChange }: {
   const verdict = step.proof.find((p) => p.id === 'review_verdict');
   const otherwise = t('kanbanPipelines.library.otherwise');
   const fields = Object.entries(step.output);
+  const agents = useAgents();
+  const roleOf = (name: string) => agents.find((a) => a.name.toLowerCase() === name.toLowerCase())?.role ?? undefined;
+  const shown = human ? { agentType: null, legacy: null } : shownAgentType(step, roleOf);
+  // A new agent type pre-fills the template with that type's settings; a
+  // template stored with a kind is converted on the way.
+  const run = (next: string) => {
+    if (next === PERSON) onChange(switchExecutor(draft, 'human'));
+    else onChange(changeTemplateAgentType(human ? switchExecutor(draft, 'agent') : draft, next));
+  };
+  // A step run by an agent type sets the proof of its pass rule through "Passes when".
+  const ruled = (id: string) => namesAgentType(draft) && (id === 'review_verdict' || id === 'approved_by_human');
 
   if (readOnly) {
     return (
       <div data-template-readonly className="flex flex-col gap-4">
-        <Section title={t('kanbanPipelines.library.runs')}>
-          <p className="m-0 rounded-lg bg-muted/50 px-3 py-2 text-[12.5px]">
-            {human ? assigneeText(step.assignee) : t('kanbanPipelines.runBy.card.post', { role: step.role ?? step.kind })}
+        <Section title={t('kanbanPipelines.agentType.label')}>
+          <p data-template-runs className="m-0 rounded-lg bg-muted/50 px-3 py-2 text-[12.5px]">
+            {human ? assigneeText(step.assignee) : executorText(draft)}
           </p>
         </Section>
+        {!human && (
+          <Section title={t('kanbanPipelines.repository.label')}>
+            <p data-template-repository className="m-0 rounded-lg bg-muted/50 px-3 py-2 text-[12.5px]">
+              {t(`kanbanPipelines.repository.option.${draft.repository ?? repositoryOfKind(step.kind) ?? 'none'}`)}
+            </p>
+          </Section>
+        )}
         <Section title={t('kanbanPipelines.inspector.instructions')}>
           <p className="m-0 whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
             {step.instructions || t('kanbanPipelines.inspector.noInstructionsHint')}
@@ -221,26 +232,23 @@ function TemplateFields({ draft, readOnly, saving, issues, onChange }: {
 
   return (
     <fieldset disabled={saving} data-template-fields className="contents">
-      <Section title={t('kanbanPipelines.library.runs')}>
-        <Labelled label={t('kanbanPipelines.library.executor')}
-          aside={t(human ? 'kanbanPipelines.library.executorHuman' : 'kanbanPipelines.library.executorAgent')}>
-          <select data-template-executor value={draft.executor} className={SELECT}
-            onChange={(e) => onChange(switchExecutor(draft, e.target.value === 'human' ? 'human' : 'agent'))}>
-            <option value="agent">{t('kanbanPipelines.library.anAgent')}</option>
-            <option value="human">{t('kanbanPipelines.library.aPerson')}</option>
-          </select>
-        </Labelled>
-        {!human && (
-          <Labelled label={t('kanbanPipelines.inspector.kind')} aside={t(`kanbanPipelines.kindDescription.${draft.kind ?? 'code'}`)}>
-            <select data-template-kind value={draft.kind ?? 'code'} className={SELECT}
-              onChange={(e) => onChange(changeTemplateKind(draft, e.target.value as ChainStepKind))}>
-              {KINDS.map((k) => <option key={k} value={k}>{t(`kanbanPipelines.kind.${k}`)}</option>)}
-            </select>
-          </Labelled>
+      <Section>
+        <RunnerField value={human ? PERSON : shown.agentType} allowPerson onChange={run}
+          issues={issues.filter((x) => RUNNER_FIELDS.has(String(x.path[2])))}
+          legacy={shown.legacy ? (
+            <LegacyRunner step={step} agentType={shown.agentType} onConvert={() => shown.agentType && run(shown.agentType)} />
+          ) : undefined} />
+        {namesAgentType(draft) && (
+          <>
+            <RepositoryField value={step.repository ?? 'none'} issues={issues.filter((x) => x.path[2] === 'repository')}
+              onChange={(r) => editor.edit({ name: draft.name, steps: [setRepository(step, r)] })} />
+            <PassWhenField step={step} issues={issues.filter((x) => x.path[2] === 'passWhen')}
+              onChange={(p) => editor.edit({ name: draft.name, steps: [setPassWhen(step, p)] })} />
+          </>
         )}
       </Section>
       {human ? (
-        <Section title={t('kanbanPipelines.human.who')}>
+        <Section>
           <AssigneeField editor={editor} pipeline={pipeline} step={step} />
           <HumanInstructionsField editor={editor} pipeline={pipeline} step={step} />
         </Section>
@@ -263,6 +271,9 @@ function TemplateFields({ draft, readOnly, saving, issues, onChange }: {
       <Section title={t('kanbanPipelines.leavesWhen')}>
         {step.proof.map((proof, i) => {
           const { key, vars } = proofText(proof);
+          if (ruled(proof.id)) {
+            return <p key={`${i}:${proof.id}`} data-proof={proof.id} className="m-0 rounded-lg bg-muted/50 px-3 py-2 text-[12px] font-medium">{t(key, vars)}</p>;
+          }
           return (
             <div key={`${i}:${proof.id}`} data-proof={proof.id} className="flex flex-col gap-1">
               <ProofRow editor={editor} pipeline={pipeline} step={step} index={i} otherwise={otherwise}
@@ -277,6 +288,59 @@ function TemplateFields({ draft, readOnly, saving, issues, onChange }: {
         <p className="m-0 text-[11.5px] text-muted-foreground/80">{otherwise}</p>
       </Section>
     </fieldset>
+  );
+}
+
+/** The issues the runner picker shows: who runs the template's steps. */
+const RUNNER_FIELDS = new Set(['agentType', 'role', 'agent', 'executor', 'kind', 'runner']);
+
+/**
+ * The template's icon: a dropdown whose every entry shows the icon beside
+ * its name, the first one the icon the template draws when it names none.
+ */
+function IconPicker({ tpl, disabled, onChange }: { tpl: TileTemplate; disabled: boolean; onChange: (icon: string) => void }): ReactElement {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const { icon: current, ...rest } = tpl;
+  const Current = templateIcon(tpl);
+  const label = (name: string) => (name ? t(`kanbanPipelines.library.icons.${name}`) : t('kanbanPipelines.library.iconDefault'));
+  return (
+    <>
+      <button ref={anchor} type="button" data-template-icon={current ?? ''} aria-haspopup="listbox" aria-expanded={open} disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-8 min-w-0 items-center gap-2 rounded-md border border-input bg-muted/40 px-2 text-left text-[12.5px] disabled:opacity-60 [@media_(pointer:coarse)]:text-[16px]">
+        <Current className="size-4 flex-none" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{label(current ?? '')}</span>
+        <ChevronDown className="size-3.5 flex-none text-muted-foreground" aria-hidden />
+      </button>
+      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={240} label={t('kanbanPipelines.library.icon')}>
+        <ul role="listbox" aria-label={t('kanbanPipelines.library.icon')} className="m-0 flex max-h-[50vh] list-none flex-col gap-0.5 overflow-y-auto p-1.5">
+          {['', ...Object.keys(STEP_ICONS)].map((name) => {
+            const Icon = name ? STEP_ICONS[name]! : templateIcon(rest);
+            const selected = (current ?? '') === name;
+            return (
+              <li key={name || 'default'}>
+                <button type="button" role="option" aria-selected={selected} data-template-icon-option={name || 'default'}
+                  onClick={() => { onChange(name); setOpen(false); }}
+                  className={cn('flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted', selected && 'bg-primary/10')}>
+                  <Icon className="size-4 flex-none text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{label(name)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </AnchoredPopover>
+    </>
+  );
+}
+
+function Chip({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'accent' }): ReactElement {
+  return (
+    <span className={cn('inline-flex flex-none items-center rounded-full px-2 py-0.5 text-[11px] font-medium',
+      tone === 'accent' ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
+      {children}
+    </span>
   );
 }
 
@@ -371,6 +435,24 @@ export function StepLibrary(): ReactElement {
     })();
   }, [loading, canEdit, templates, handoffs, dirty]);
 
+  // "Create a new step type…" from a pipeline's "+": a fresh draft, once per
+  // request; saving it hands the template back to the pipeline, Cancel nothing.
+  const [pendingType, setPendingType] = useState(() => newStepTypePending());
+  useEffect(() => subscribeNewStepType(() => setPendingType(newStepTypePending())), []);
+  const answered = useRef<NewStepTypeRequest | null>(null);
+  useEffect(() => {
+    if (loading || !canEdit || !pendingType || answered.current === pendingType) return;
+    answered.current = pendingType;
+    setDraft({ id: NEW_TEMPLATE_ID, body: newTemplateDraft(t('kanbanPipelines.library.newName')) });
+    setNote(NO_NOTE);
+    setSelectedId(NEW_TEMPLATE_ID);
+  }, [loading, canEdit, pendingType]);
+  const cancelNewType = () => {
+    setDraft(null);
+    setNote(NO_NOTE);
+    finishNewStepType(null);
+  };
+
   const select = async (id: string) => {
     if (id === selectedId) return;
     if (!(await leave())) return;
@@ -411,6 +493,7 @@ export function StepLibrary(): ReactElement {
       setDraft(null);
       setTemplates((all) => [...all.filter((tpl) => tpl.id !== written.value.id), written.value]);
       setSelectedId(written.value.id);
+      if (isNew && newStepTypePending()) finishNewStepType(written.value);
     } finally {
       setSaving(false);
     }
@@ -466,28 +549,38 @@ export function StepLibrary(): ReactElement {
     <div data-step-library className="timon-island-backdrop flex min-h-0 flex-1 flex-col gap-[var(--timon-island-gap)] overflow-y-auto rounded-[var(--timon-island-radius)] p-[var(--timon-island-gap)] lg:flex-row lg:overflow-hidden">
       <LibraryList templates={templates} selectedId={isNew ? NEW_TEMPLATE_ID : selected?.id ?? null} dirtyNew={draft?.id === NEW_TEMPLATE_ID}
         canEdit={canEdit} onSelect={(id) => void select(id)} onCreate={() => void create()} />
-      <section aria-label={t('kanbanPipelines.library.editor')} className="timon-island flex min-w-0 flex-1 flex-col overflow-y-auto">
-        {error ? <p role="alert" className="m-auto p-6 text-[13px] text-destructive">{error}</p>
-          : !shownTemplate ? <p className="m-auto p-6 text-[13px] text-muted-foreground">{t(loading ? 'kanbanPipelines.library.loading' : 'kanbanPipelines.library.empty')}</p>
-            : (
-              <div data-template-editor={isNew ? NEW_TEMPLATE_ID : selected?.id} className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5">
-                <header className="flex flex-wrap items-center gap-2.5">
-                  <TemplateTile tpl={shownTemplate} size="md" />
-                  {readOnly ? (
-                    <h2 className="m-0 min-w-0 flex-1 truncate text-[16px] font-semibold">{selected ? nameOf(selected) : shownTemplate.name}</h2>
-                  ) : (
-                    <Input data-template-name aria-label={t('kanbanPipelines.library.name')} value={shownTemplate.name} maxLength={120}
-                      disabled={saving} onChange={(e) => change({ ...shownTemplate, name: e.target.value })}
-                      className={cn('h-8 min-w-0 flex-1 text-[15px] font-semibold', nameIssues.length && 'ring-1 ring-destructive')} />
-                  )}
-                  <span className="flex flex-wrap items-center gap-1.5">
+      {/* The same layout as the pipelines: one header bar (name and badges
+          on the left, actions on the right), the template's fields below. */}
+      <div data-template-workspace className="flex min-w-0 flex-none flex-col gap-[var(--timon-island-gap)] lg:min-h-0 lg:flex-1">
+        {shownTemplate && !error && (
+          <div data-template-header className="timon-island flex flex-none flex-col gap-2 px-4 py-3">
+                <header className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <TemplateTile tpl={shownTemplate} />
+                    {readOnly ? (
+                      <h2 className="m-0 min-w-0 truncate text-[16px] font-semibold">{selected ? nameOf(selected) : shownTemplate.name}</h2>
+                    ) : (
+                      <Input data-template-name aria-label={t('kanbanPipelines.library.name')} value={shownTemplate.name} maxLength={120}
+                        disabled={saving} onChange={(e) => change({ ...shownTemplate, name: e.target.value })}
+                        className={cn('h-8 w-64 min-w-0 max-w-full text-[15px] font-semibold', nameIssues.length && 'ring-1 ring-destructive')} />
+                    )}
+                    {!isNew && selected && <Chip>{t(selected.builtin ? 'kanbanPipelines.badge.builtin' : 'kanbanPipelines.badge.mine')}</Chip>}
+                    {readOnly && <Chip>{t('kanbanPipelines.readOnly')}</Chip>}
+                    {dirty && <Chip tone="accent">{t(isNew ? 'kanbanPipelines.edit.notSavedYet' : 'kanbanPipelines.edit.unsaved')}</Chip>}
+                  </span>
+                  <span className="flex flex-none flex-wrap items-center gap-1.5">
+                    {isNew && pendingType && (
+                      <Button type="button" size="sm" variant="ghost" data-template-cancel-new-type disabled={saving} onClick={cancelNewType}>
+                        {t('kanbanPipelines.library.cancelNewType')}
+                      </Button>
+                    )}
                     {canEdit && !isNew && selected && (
                       <Button type="button" size="sm" variant={selected.builtin ? 'default' : 'ghost'} data-template-duplicate disabled={saving}
                         onClick={() => void duplicate()}>
                         <Copy aria-hidden />{t(selected.builtin ? 'kanbanPipelines.edit.duplicateToEdit' : 'kanbanPipelines.edit.duplicate')}
                       </Button>
                     )}
-                    {!readOnly && (
+                    {!readOnly && !(isNew && pendingType) && (
                       <Button type="button" size="sm" variant="ghost" data-template-delete disabled={saving} onClick={() => void remove()}
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive">
                         <Trash2 aria-hidden />{t('kanbanPipelines.edit.delete')}
@@ -527,7 +620,19 @@ export function StepLibrary(): ReactElement {
                 ) : note.error && (
                   <p role="alert" data-template-error className="m-0 rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">{note.error}</p>
                 )}
+                {isNew && pendingType && (
+                  <p data-template-new-type className="m-0 rounded-lg bg-muted/60 px-3 py-2 text-[12.5px] text-muted-foreground">
+                    {t('kanbanPipelines.library.newTypeNote')}
+                  </p>
+                )}
                 <IssueLines issues={placed.header} />
+          </div>
+        )}
+        <section aria-label={t('kanbanPipelines.library.editor')} className="timon-island flex min-w-0 flex-none flex-col overflow-y-auto lg:min-h-0 lg:flex-1">
+          {error ? <p role="alert" className="m-auto p-6 text-[13px] text-destructive">{error}</p>
+            : !shownTemplate ? <p className="m-auto p-6 text-[13px] text-muted-foreground">{t(loading ? 'kanbanPipelines.library.loading' : 'kanbanPipelines.library.empty')}</p>
+              : (
+              <div data-template-editor={isNew ? NEW_TEMPLATE_ID : selected?.id} className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5">
                 {readOnly ? (
                   <p className="m-0 text-[12.5px]">{selected ? descriptionOf(selected) : shownTemplate.description}</p>
                 ) : (
@@ -539,21 +644,19 @@ export function StepLibrary(): ReactElement {
                   </Labelled>
                 )}
                 {!readOnly && (
-                  <Labelled label={t('kanbanPipelines.library.icon')}>
-                    <select data-template-icon value={shownTemplate.icon ?? ''} className={SELECT} disabled={saving}
-                      onChange={(e) => {
-                        const { icon: _old, ...rest } = shownTemplate;
-                        change(e.target.value ? { ...rest, icon: e.target.value } : rest);
-                      }}>
-                      <option value="">{t('kanbanPipelines.library.iconDefault')}</option>
-                      {Object.keys(ICONS).map((name) => <option key={name} value={name}>{t(`kanbanPipelines.library.icons.${name}`)}</option>)}
-                    </select>
-                  </Labelled>
+                  <div className="flex flex-col gap-1 text-[12px]">
+                    <span className="font-medium">{t('kanbanPipelines.library.icon')}</span>
+                    <IconPicker tpl={shownTemplate} disabled={saving} onChange={(icon) => {
+                      const { icon: _old, ...rest } = shownTemplate;
+                      change(icon ? { ...rest, icon } : rest);
+                    }} />
+                  </div>
                 )}
                 <TemplateFields draft={shownTemplate} readOnly={readOnly} saving={saving} issues={placed.step} onChange={change} />
               </div>
             )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

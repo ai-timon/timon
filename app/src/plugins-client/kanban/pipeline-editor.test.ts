@@ -153,7 +153,8 @@ async function mount(plugins: unknown[] = [], options: {
     if (url === '/api/ui/kanban/pipelines') return Response.json({ pipelines: [...served, forwardFailPipeline(), userPipeline(), noRepairPipeline()] });
     if (url === '/api/ui/agents') {
       return Response.json({ agents: [
-        { name: 'acme.reviewer', project: 'acme' }, { name: 'test-coder', project: 'acme' }, { name: 'globex.tester', project: 'globex' },
+        { name: 'acme.reviewer', project: 'acme', role: 'reviewer' }, { name: 'test-coder', project: 'acme', role: 'coder' },
+        { name: 'globex.tester', project: 'globex' },
       ] });
     }
     if (url === '/api/ui/projects/acme/roles') {
@@ -753,7 +754,7 @@ test('a refused save puts each API issue on its step and field', async () => {
     await m.until(() => !!document.querySelector('[data-pipeline-refused]'), 'the refusal');
     assert.equal(card('review')!.getAttribute('data-step-issues'), '2', 'on the faulty step');
     assert.equal(card('code')!.hasAttribute('data-step-issues'), false);
-    assert.ok(document.querySelector('[data-pipeline-canvas]')!.parentElement!.textContent!.includes('exactly one part step must be terminal'),
+    assert.ok(document.querySelector('[data-pipeline-header]')!.textContent!.includes('exactly one part step must be terminal'),
       'the pipeline-wide issue under the header');
     await m.click(card('review'));
     const inspector = document.querySelector('[data-pipeline-inspector="review"]')!;
@@ -859,14 +860,22 @@ test('a read-only pipeline shows its approval without the popover', async () => 
   }
 });
 
-test('the contract, the role, the fail transition and its rounds are edited in the inspector', async () => {
+test('the contract, the agent type, the fail transition and its rounds are edited in the inspector', async () => {
   const m = await mount([], { can: true });
   try {
     await openUserPipeline(m);
     await m.click(card('review'));
     const inspector = () => document.querySelector('[data-pipeline-inspector="review"]')!;
-    await type(m, inspector().querySelector('[data-edit-run-by-choice]'), 'post');
-    await type(m, inspector().querySelector('[data-edit-role]'), 'research');
+    // A step stored with a post: picking an agent type converts it, its
+    // repository setting and pass rule read from what it was.
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-agent-type]')!.value, 'reviewer');
+    assert.ok(inspector().querySelector('[data-legacy-runner="post"]'));
+    await type(m, inspector().querySelector('[data-edit-agent-type]'), 'research');
+    assert.equal(inspector().querySelector('[data-legacy-runner]'), null);
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-repository]')!.value, 'reads_worktree');
+    assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-pass-when]')!.value, 'decision');
+    assert.deepEqual(Array.from(inspector().querySelectorAll<HTMLInputElement>('[data-edit-passing-value]')).map((el) => [el.getAttribute('data-edit-passing-value'), el.checked]),
+      [['pass', true], ['changes_requested', false]]);
     await m.click(inspector().querySelector('[data-edit-field-add]'));
     await m.until(() => !!inspector().querySelector('[data-output-field="field"]'), 'the new field');
     await type(m, inspector().querySelector('[data-output-field="field"] [data-edit-field-type]'), 'enum');
@@ -875,7 +884,7 @@ test('the contract, the role, the fail transition and its rounds are edited in t
     assert.equal(document.querySelector('g[data-arrow="loop"]')?.textContent, 'max 7');
     await type(m, inspector().querySelector('[data-edit-fail]'), '');
     assert.ok(!document.querySelector('g[data-arrow="loop"]'), 'no loop drawn once the fail is gone');
-    assert.equal(card('review')!.textContent?.includes('run by the research agent of the project'), true);
+    assert.equal(card('review')!.textContent?.includes('run by a Research agent'), true);
     assert.deepEqual(Array.from(inspector().querySelectorAll('[data-output-field]')).map((el) => el.getAttribute('data-output-field')),
       ['verdict', 'field']);
     assert.equal(inspector().querySelector<HTMLSelectElement>('[data-output-field="field"] [data-edit-field-type]')!.value, 'enum');
@@ -1830,53 +1839,90 @@ test('the inspector shows each setting\'s label above its control', async () => 
     await m.click(card('review'));
     const inspector = document.querySelector('[data-pipeline-inspector="review"]')!;
     const labelled = Array.from(inspector.querySelectorAll('[data-labelled]'));
-    assert.ok(labelled.length >= 4, 'kind, run by, model, fallback at least');
+    assert.ok(labelled.length >= 3, 'run by, model, fallback at least');
     for (const el of labelled) {
       assert.match(el.className, /flex-col/, 'label, then the control below it');
       assert.equal(el.firstElementChild?.tagName, 'SPAN', 'the label comes first');
     }
-    // What the run-by resolves to is a muted line under the control.
-    const runBy = inspector.querySelector('[data-edit-run-by] [data-labelled]')!;
-    assert.equal(runBy.querySelector('[data-labelled-aside]')?.textContent, 'In this project: acme.reviewer');
+    // What the runner means is a muted line under the control.
+    const runner = inspector.querySelector('[data-edit-runner] [data-labelled]')!;
+    assert.equal(runner.querySelector('[data-labelled-aside]')?.textContent, 'The least busy Reviewer agent of the task\'s project runs it.');
+    // One label per setting: no heading repeats the label of the field under it.
+    const labels = new Set(labelled.map((el) => el.firstElementChild!.textContent!.toLowerCase()));
+    for (const heading of Array.from(inspector.querySelectorAll('h3'))) {
+      assert.equal(labels.has(heading.textContent!.toLowerCase()), false, `the heading ${heading.textContent} repeats a label`);
+    }
   } finally {
     await m.unmount();
   }
 });
 
-test('the kind picker: the first step has none, a doc only at the end with why, a change lists what it removed', async () => {
+test('one header bar spans the canvas and the inspector; the list runs the full height; the canvas starts with the steps', async () => {
   const m = await mount([], { can: true });
   try {
     await openUserPipeline(m);
-    await m.click(card('code'));
-    const code = () => document.querySelector('[data-pipeline-inspector="code"]')!;
-    assert.ok(!code().querySelector('[data-edit-kind-select]'), 'a pipeline starts with a code step');
-    assert.match(code().querySelector('[data-kind-readonly]')?.textContent ?? '', /The first step is always a code step/);
+    const header = document.querySelector('[data-pipeline-header]')!;
+    const workspace = document.querySelector('[data-pipeline-workspace]')!;
+    assert.equal(workspace.firstElementChild, header, 'the bar comes first, over the canvas and the inspector');
+    assert.ok(workspace.querySelector('[data-pipeline-inspector]'), 'the inspector sits under the same bar');
+    const bar = header.querySelector('header')!;
+    assert.match(bar.className, /lg:flex-nowrap/, 'one line');
+    const [left, right] = Array.from(bar.children);
+    assert.ok(left!.querySelector('[data-pipeline-name]'), 'the name and its badges on the left');
+    assert.ok(right!.querySelector('[data-pipeline-delete]') && right!.querySelector('[data-pipeline-save]'), 'Delete and Save on the right');
+    const canvas = document.querySelector('[data-pipeline-canvas]')!;
+    assert.equal(canvas.parentElement!.firstElementChild, canvas, 'the canvas starts directly with the steps');
+    assert.equal(document.querySelector('[data-pipeline-editor]')!.firstElementChild?.tagName, 'NAV', 'the list, from the top');
+  } finally {
+    await m.unmount();
+  }
+});
 
-    await m.click(card('review'));
-    const inspector = () => document.querySelector('[data-pipeline-inspector="review"]')!;
-    const select = () => inspector().querySelector<HTMLSelectElement>('[data-edit-kind-select]')!;
-    const options = Array.from(select().options).map((o) => [o.value, o.disabled, o.textContent]);
-    assert.deepEqual(options, [
-      ['code', false, 'Code'],
-      ['review', false, 'Review'],
-      ['merge', false, 'Merge'],
-      ['doc', true, 'Doc — only as the last step: the doc is written once the chain has ended'],
-    ]);
-    // The last step can become a doc, then a merge again: the doc's summary
-    // field belongs to the doc kind, so it goes, and the notice says so.
+test('no kind picker: a step is run by an agent type or a person, with its repository and pass rule', async () => {
+  let saved: KanbanPipelineView['steps'] | null = null;
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
+        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+      }
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    assert.equal(document.querySelector('[data-edit-kind-select], [data-kind-readonly]'), null, 'no kind control anywhere');
     await m.click(card('merge'));
     const merge = () => document.querySelector('[data-pipeline-inspector="merge"]')!;
-    await type(m, merge().querySelector('[data-edit-kind-select]'), 'doc');
-    assert.equal(card('merge')!.getAttribute('data-step-kind'), 'doc', 'the card takes the new kind\'s title and icon');
-    assert.match(card('merge')!.textContent ?? '', /^Doc/);
-    assert.ok(!merge().querySelector('[data-kind-change-notice]'), 'nothing of the merge was removed');
-    await type(m, merge().querySelector('[data-edit-kind-select]'), 'merge');
-    const notice = merge().querySelector('[data-kind-change-notice]');
-    assert.ok(notice, 'what was removed is listed under the picker');
-    assert.equal(notice.textContent, 'Changing the kind removed:the field summary');
-    // The next edit clears it.
-    await type(m, merge().querySelector('[data-edit-instructions]'), 'Write it short.');
-    assert.ok(!merge().querySelector('[data-kind-change-notice]'));
+    const picker = () => merge().querySelector<HTMLSelectElement>('[data-edit-agent-type]')!;
+    // The agent types (the roles; the built-in ones when the roles cannot be read), then a person.
+    assert.deepEqual(Array.from(picker().options).map((o) => o.value), ['coder', 'reviewer', 'merger', 'librarian', 'ops', 'research', ':person']);
+    assert.equal(picker().value, 'merger');
+    assert.ok(merge().querySelector('[data-agent-types-link][href="/agents"]'), 'roles are created in the roles page, never here');
+
+    // A person instead: the card becomes a person's step; back to an agent type, its settings again.
+    await type(m, picker(), ':person');
+    assert.equal(card('merge')!.getAttribute('data-step-kind'), 'human');
+    await type(m, picker(), 'merger');
+    assert.equal(card('merge')!.getAttribute('data-step-kind'), 'merge');
+    assert.equal(merge().querySelector<HTMLSelectElement>('[data-edit-repository]')!.value, 'merges_branch');
+    assert.match(merge().querySelector('[data-edit-repository-field]')!.textContent ?? '', /Merges the chain's branch into its base/);
+
+    // No Git: the step becomes a chore of the chain, and no longer proves a merge commit.
+    await type(m, merge().querySelector('[data-edit-repository]'), 'none');
+    assert.equal(card('merge')!.getAttribute('data-step-kind'), 'chore');
+    assert.match(merge().querySelector('[data-edit-repository-field]')!.textContent ?? '', /no Git: writing, research, images/);
+    // A decision needs a choice field: offered disabled until there is one.
+    const decision = merge().querySelector<HTMLOptionElement>('[data-edit-pass-when] option[value="decision"]')!;
+    assert.equal(decision.disabled, true);
+    await type(m, merge().querySelector('[data-edit-pass-when]'), 'approved_by_human');
+
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => saved !== null, 'the save');
+    const sent = saved!.find((s) => s.id === 'merge')!;
+    assert.deepEqual([sent.kind, sent.agentType, sent.repository, sent.passWhen, sent.role, sent.agent],
+      ['chore', 'merger', 'none', { rule: 'approved_by_human' }, undefined, undefined]);
+    assert.deepEqual(sent.proof, [{ id: 'approved_by_human' }]);
   } finally {
     await m.unmount();
   }
@@ -1929,14 +1975,18 @@ test('a pass may lead back to an earlier step, and the arrow is saved', async ()
   }
 });
 
-test('run by a specific agent: the card says who runs it, the step names it, the post stays', async () => {
+test('a step stored with a named agent keeps running as written; the editor offers its agent type', async () => {
   let saved: KanbanPipelineView['steps'] | null = null;
+  const named = (): KanbanPipelineView => ({
+    ...userPipeline(), steps: userPipeline().steps.map((s) => (s.id === 'review' ? { ...s, agent: 'acme.reviewer' } : s)),
+  });
   const m = await mount([], {
     can: true,
     respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/pipelines' && method === 'GET') return Response.json({ pipelines: [...m.builtins, named()] });
       if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
         saved = (body as { steps: KanbanPipelineView['steps'] }).steps;
-        return json(200, { pipeline: { ...userPipeline(), version: 3, steps: saved } });
+        return json(200, { pipeline: { ...named(), version: 3, steps: saved } });
       }
     },
   });
@@ -1944,24 +1994,18 @@ test('run by a specific agent: the card says who runs it, the step names it, the
     await openUserPipeline(m);
     await m.click(card('review'));
     const inspector = () => document.querySelector('[data-pipeline-inspector="review"]')!;
-    const choice = () => inspector().querySelector<HTMLSelectElement>('[data-edit-run-by-choice]')!;
-    assert.deepEqual(Array.from(choice().options).map((o) => o.textContent),
-      ['The review agent of the project', 'Another post…', 'A specific agent…']);
-    await type(m, choice(), 'agent');
-    await m.until(() => !!inspector().querySelector('[data-edit-agent-name] option[value="test-coder"]'), 'the agent picker, from the agent list');
-    await type(m, inspector().querySelector('[data-edit-agent-name]'), 'test-coder');
-    assert.match(card('review')!.textContent ?? '', /run by test-coder/);
-    assert.match(card('review')!.textContent ?? '', /^Review/, 'the title stays the kind\'s');
-    await type(m, inspector().querySelector('[data-edit-agent-name]'), 'globex.tester');
-    assert.match(inspector().textContent ?? '', /globex\.tester is not in acme: this pipeline is not available in this project/);
+    assert.match(card('review')!.textContent ?? '', /run by acme\.reviewer/, 'as written');
+    await m.until(() => inspector().querySelector<HTMLSelectElement>('[data-edit-agent-type]')?.value === 'reviewer', 'the agent\'s role, read from the agents');
+    assert.match(inspector().querySelector('[data-legacy-runner="agent"]')?.textContent ?? '', /Stored with the agent acme\.reviewer/);
+    await m.click(inspector().querySelector('[data-legacy-convert]'));
+    assert.equal(inspector().querySelector('[data-legacy-runner]'), null);
+    assert.match(card('review')!.textContent ?? '', /run by a Reviewer agent/);
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => saved !== null, 'the save');
     const review = saved!.find((s) => s.id === 'review')!;
-    assert.equal(review.agent, 'globex.tester');
-    assert.equal(review.role, 'review');
-    // Back to the default: the agent goes.
-    await type(m, choice(), 'default');
-    assert.match(card('review')!.textContent ?? '', /run by acme\.reviewer, the review agent of the project/);
+    assert.deepEqual([review.agentType, review.agent, review.role, review.repository, review.passWhen],
+      ['reviewer', undefined, undefined, 'reads_worktree', { rule: 'decision', field: 'verdict', passing: ['pass'] }]);
+    assert.deepEqual(review.on, { pass: 'merge', fail: 'code' }, 'its arrows stay');
   } finally {
     await m.unmount();
   }

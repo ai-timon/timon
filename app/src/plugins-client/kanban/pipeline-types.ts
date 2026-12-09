@@ -8,8 +8,34 @@
  * whose value carries these types on every page.
  */
 
-/** The kinds of a part's chain, each a task. */
-export type ChainStepKind = 'code' | 'review' | 'merge' | 'doc';
+/** The kinds of a part's chain, each a task. `chore` is the engine kind of a
+ *  step an agent type runs without touching the repository: only a step that
+ *  names its agent type has it. */
+export type ChainStepKind = 'code' | 'review' | 'merge' | 'doc' | 'chore';
+
+/**
+ * What a step run by an agent type does to the chain's Git work
+ * (`STEP_REPOSITORY` of the daemon's `pipeline-definition.ts`): the engine
+ * kind follows from it (`REPOSITORY_KIND`), never the other way.
+ */
+export const STEP_REPOSITORY = ['none', 'reads_worktree', 'writes_worktree', 'merges_branch'] as const;
+export type StepRepository = (typeof STEP_REPOSITORY)[number];
+
+export const REPOSITORY_KIND: Readonly<Record<StepRepository, ChainStepKind>> = {
+  none: 'chore', reads_worktree: 'review', writes_worktree: 'code', merges_branch: 'merge',
+};
+
+/** The repository setting an engine kind stands for, when it has one. */
+export function repositoryOfKind(kind: string): StepRepository | undefined {
+  return STEP_REPOSITORY.find((r) => REPOSITORY_KIND[r] === kind);
+}
+
+/** How a step run by an agent type passes (`passWhenSchema` of the daemon). */
+export type PassWhen =
+  | { rule: 'contract' }
+  /** An enum field of the contract takes one of the `passing` values. */
+  | { rule: 'decision'; field: string; passing: string[] }
+  | { rule: 'approved_by_human' };
 
 /** How the job reaches the forge: once per job, after every other step, in
  *  this order (`GITHUB_STEP_KINDS` of the daemon's `pipeline-definition.ts`). */
@@ -54,7 +80,9 @@ export type PipelineOutputField =
   | { type: Exclude<PipelineFieldType, 'enum'>; required: boolean };
 
 export type PipelineStepProof =
-  | { id: 'review_verdict'; field: string; equals: string }
+  /** `passing`: every value that passes, when more than one does (a
+   *  decision); `equals` is then its first. */
+  | { id: 'review_verdict'; field: string; equals: string; passing?: string[] }
   | { id: 'merged_sha'; field: string }
   /** A person approves the step once its other proofs pass: no field. */
   | { id: 'approved_by_human' }
@@ -91,6 +119,14 @@ export type PipelineStepView = {
   /** A named agent that runs the step instead of the agent of its role (a
    *  part step of an own pipeline only); `role` stays its post. */
   agent?: string;
+  /** The agent type that runs the step (an agent role id) instead of a post:
+   *  the least busy agent of that type in the task's project runs it. */
+  agentType?: string;
+  /** A step run by an agent type: what it does to the chain's Git work; its
+   *  `kind` follows from it. */
+  repository?: StepRepository;
+  /** A step run by an agent type: how it passes, beside the proof it compiles to. */
+  passWhen?: PassWhen;
   instructions: string;
   output: Record<string, PipelineOutputField>;
   proof: PipelineStepProof[];
@@ -167,7 +203,7 @@ export type PipelineUnavailable =
  * which `pipeline-editor-model.test.ts` reads back so the two cannot drift.
  * The editor shows them as read-only lines.
  */
-export const STEP_KIND_BEHAVIOURS: Readonly<Record<BuiltinStepKind | HumanStepKind, readonly string[]>> = {
+export const STEP_KIND_BEHAVIOURS: Readonly<Partial<Record<BuiltinStepKind | HumanStepKind, readonly string[]>>> = {
   code: ['ends_chain_without_changes'],
   review: ['only_with_changes', 'git_only', 'unreadable_verdict_blocks'],
   merge: ['git_only'],
