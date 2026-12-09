@@ -1268,6 +1268,10 @@ within six hours, as it does for the built-ins; never past a loop's last round,
 never while the chain waits for your approval, and never when the chain's
 first task is blocked.
 
+A workflow can start a pipeline too, and wait for its result before going on:
+see [Run a Kanban pipeline](workflows.md#run-a-kanban-pipeline). The chain it
+starts is an ordinary chain of the board.
+
 ### When a pipeline changes or goes away
 
 The first task of a chain reads its pipeline once, as its owner sees it, and
