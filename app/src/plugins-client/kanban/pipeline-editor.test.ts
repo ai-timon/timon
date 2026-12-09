@@ -973,6 +973,65 @@ test('a new pipeline is created through POST; deleting one asks first', async ()
   }
 });
 
+test('a pipeline never saved offers Cancel, not Delete; Cancel asks only once it holds steps', async () => {
+  const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
+  let answer = false;
+  const asked: string[] = [];
+  answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
+  const m = await mount([], { can: true });
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-pipeline-create]'), 'the New button');
+    await m.click(document.querySelector('[data-pipeline-create]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-canvas=":new"]'), 'the draft');
+    assert.ok(document.querySelector('[data-pipeline-cancel]'), 'Cancel on a draft');
+    assert.ok(!document.querySelector('[data-pipeline-delete]'), 'no Delete: nothing is stored');
+    // Empty: cancelled at once, nothing asked, nothing sent.
+    await m.click(document.querySelector('[data-pipeline-cancel]'));
+    await m.until(() => !document.querySelector('[data-pipeline-canvas=":new"]'), 'the draft dropped');
+    assert.deepEqual(asked, []);
+    assert.equal(m.sent.some((s) => s.method === 'DELETE'), false);
+
+    // With a step: asked first, kept on "no".
+    await m.click(document.querySelector('[data-pipeline-create]'));
+    await m.until(() => !!document.querySelector('[data-add-first-step]'), 'a new draft');
+    await m.click(document.querySelector('[data-add-first-step]'));
+    await m.until(() => !!document.querySelector('[data-insert-kind="code"]'), 'the step list');
+    await m.click(document.querySelector('[data-insert-kind="code"]'));
+    await m.until(() => stackCards().length === 1, 'the first step');
+    await m.click(document.querySelector('[data-pipeline-cancel]'));
+    await m.until(() => asked.length === 1, 'the question');
+    assert.equal(asked[0], 'Drop this new pipeline?');
+    assert.ok(document.querySelector('[data-pipeline-canvas=":new"]'), 'kept on "no"');
+    answer = true;
+    await m.click(document.querySelector('[data-pipeline-cancel]'));
+    await m.until(() => !document.querySelector('[data-pipeline-canvas=":new"]'), 'dropped on "yes"');
+    assert.equal(m.sent.some((s) => s.method === 'DELETE'), false, 'never a DELETE');
+  } finally {
+    answerConfirmsForTests(null);
+    await m.unmount();
+  }
+});
+
+test('the lists of the step inspector share one bordered style, their chevron off the border', async () => {
+  const m = await mount([], { can: true });
+  try {
+    await openUserPipeline(m);
+    const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('[data-pipeline-inspector] select'));
+    assert.ok(selects.length > 0, 'the inspector has lists');
+    for (const select of selects) {
+      assert.match(select.className, /\bborder-input\b/, 'bordered');
+      assert.match(select.className, /\bappearance-none\b/, 'the browser arrow is replaced');
+      assert.match(select.className, /\bpr-8\b/, 'room for the chevron');
+      assert.ok(select.parentElement!.querySelector('svg'), 'its own chevron');
+    }
+    const model = document.querySelector('[data-edit-model] button');
+    if (model) assert.match(model.className, /\bborder-input\b/, 'the model picker has the same surface');
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('with unsaved changes, closing or reloading the page (beforeunload) and leaving it by an in-app link ask first', async () => {
   const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
   const asked: string[] = [];

@@ -43,12 +43,12 @@ import { readInheritedContract } from './pipeline-api';
 import { useStepLibrary, type StepTemplateView } from './step-library-api';
 import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model';
 import { STEP_REPOSITORY } from './pipeline-types';
+import { InspectorSelect, INSPECTOR_FIELD } from './inspector-select';
 import type {
   ChainStepKind, GithubStepKind, KanbanPipelineView, PassWhen, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
   PipelineStepView, PluginFieldView, PluginStepKindView, StepRepository,
 } from './pipeline-types';
 
-const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
 
 /** Applies `patch` to one step of the selected pipeline. */
 function useStepPatch(editor: PipelineEditorValue, pipeline: KanbanPipelineView) {
@@ -327,7 +327,7 @@ function modelTrigger(
 ): ReactElement {
   return (
     <button type="button" {...props} title={label}
-      className={cn('flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/50 px-2 text-left text-[12px] hover:bg-muted disabled:opacity-60',
+      className={cn(INSPECTOR_FIELD, 'flex flex-1 items-center gap-1.5 pl-2 pr-2.5 text-left hover:bg-muted disabled:opacity-60',
         issue && 'ring-1 ring-destructive')}>
       <span className={cn('min-w-0 flex-1 truncate', !value && 'text-muted-foreground')}>{value ?? inherit}</span>
       <ChevronDown className="size-3.5 flex-none text-muted-foreground" aria-hidden />
@@ -416,13 +416,13 @@ export function RunnerField({ value, allowPerson, onChange, issues = [], legacy 
   return (
     <div data-edit-runner className="flex flex-col gap-1">
       <Labelled label={t('kanbanPipelines.agentType.label')} aside={aside}>
-        <select data-edit-agent-type value={value ?? ''} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+        <InspectorSelect data-edit-agent-type value={value ?? ''} className={cn(issues.length && 'ring-1 ring-destructive')}
           onChange={(e) => { if (e.target.value) onChange(e.target.value); }}>
           {value === null && <option value="">{t('kanbanPipelines.agentType.choose')}</option>}
           {!known && <option value={value!}>{value}</option>}
           {roles.map((r) => <option key={r.id} value={r.id}>{agentTypeLabel(r.id, roles)}</option>)}
           {allowPerson && <option value={PERSON}>{t('kanbanPipelines.agentType.person')}</option>}
-        </select>
+        </InspectorSelect>
       </Labelled>
       <a href="/agents" data-agent-types-link className="self-start text-[11.5px] font-medium text-primary hover:underline">
         {t('kanbanPipelines.agentType.manage')}
@@ -462,10 +462,10 @@ export function RepositoryField({ value, onChange, issues = [] }: {
   return (
     <div data-edit-repository-field className="flex flex-col gap-1">
       <Labelled label={t('kanbanPipelines.repository.label')} aside={t(`kanbanPipelines.repository.help.${value}`)}>
-        <select data-edit-repository value={value} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+        <InspectorSelect data-edit-repository value={value} className={cn(issues.length && 'ring-1 ring-destructive')}
           onChange={(e) => onChange(e.target.value as StepRepository)}>
           {STEP_REPOSITORY.map((r) => <option key={r} value={r}>{t(`kanbanPipelines.repository.option.${r}`)}</option>)}
-        </select>
+        </InspectorSelect>
       </Labelled>
       <IssueLines issues={issues} />
     </div>
@@ -496,23 +496,23 @@ export function PassWhenField({ step, onChange, issues = [] }: {
   return (
     <div data-edit-pass-when-field className="flex flex-col gap-2">
       <Labelled label={t('kanbanPipelines.passWhen.label')} aside={t(`kanbanPipelines.passWhen.help.${pass.rule}`)}>
-        <select data-edit-pass-when value={pass.rule} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+        <InspectorSelect data-edit-pass-when value={pass.rule} className={cn(issues.length && 'ring-1 ring-destructive')}
           onChange={(e) => pick(e.target.value)}>
           <option value="contract">{t('kanbanPipelines.passWhen.option.contract')}</option>
           <option value="decision" disabled={!enums.length && pass.rule !== 'decision'}>
             {t(enums.length || pass.rule === 'decision' ? 'kanbanPipelines.passWhen.option.decision' : 'kanbanPipelines.passWhen.option.decisionNeedsField')}
           </option>
           <option value="approved_by_human">{t('kanbanPipelines.passWhen.option.approved_by_human')}</option>
-        </select>
+        </InspectorSelect>
       </Labelled>
       {pass.rule === 'decision' && (
         <>
           <Labelled label={t('kanbanPipelines.passWhen.field')}>
-            <select data-edit-pass-field value={pass.field} className={SELECT}
+            <InspectorSelect data-edit-pass-field value={pass.field}
               onChange={(e) => { const next = decisionOn(step, e.target.value, pass.passing); if (next) onChange(next); }}>
               {!enums.includes(pass.field) && <option value={pass.field}>{pass.field}</option>}
               {enums.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
+            </InspectorSelect>
           </Labelled>
           {values.length > 0 && (
             <fieldset data-edit-passing className="m-0 flex flex-col gap-1 border-0 p-0 text-[12px]">
@@ -746,21 +746,21 @@ export function AssigneeField({ editor, pipeline, step }: { editor: PipelineEdit
     <div data-edit-assignee className="flex flex-col gap-2">
       <Labelled label={t('kanbanPipelines.human.assignee')}
         aside={named === null ? t('kanbanPipelines.human.ownerHint') : t('kanbanPipelines.human.namedHint')}>
-        <select data-edit-assignee-choice value={named === null ? 'owner' : 'user'} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+        <InspectorSelect data-edit-assignee-choice value={named === null ? 'owner' : 'user'} className={cn(issues.length && 'ring-1 ring-destructive')}
           onChange={(e) => patch(step.id, (s) => (e.target.value === 'owner'
             ? setAssignee(s, 'owner')
             : setAssignee(s, { user: named ?? (directory ? people![0]!.id : typed.trim() || 'account') })))}>
           <option value="owner">{t('kanbanPipelines.human.owner')}</option>
           <option value="user">{t('kanbanPipelines.human.someone')}</option>
-        </select>
+        </InspectorSelect>
       </Labelled>
       {named !== null && (directory ? (
         <Labelled label={t('kanbanPipelines.human.person')}>
-          <select data-edit-assignee-user value={named} className={SELECT}
+          <InspectorSelect data-edit-assignee-user value={named}
             onChange={(e) => patch(step.id, (s) => setAssignee(s, { user: e.target.value }))}>
             {!people!.some((p) => p.id === named) && <option value={named}>{named}</option>}
             {people!.map((p) => <option key={p.id} value={p.id}>{p.name || p.id}</option>)}
-          </select>
+          </InspectorSelect>
         </Labelled>
       ) : (
         <Labelled label={t('kanbanPipelines.human.accountId')} aside={t('kanbanPipelines.human.accountIdHint')}>
@@ -872,15 +872,15 @@ function FieldRow({
         />
       </Labelled>
       <Labelled label={t('kanbanPipelines.edit.fieldType')}>
-        <select data-edit-field-type value={field.type}
+        <InspectorSelect data-edit-field-type value={field.type}
           onChange={(e) => {
             const next = fieldOfType(e.target.value as PipelineFieldType, field);
             if (next.type === 'enum') setTypedValues(next.values.join(', '));
             onChange(name, next);
           }}
-          className={SELECT}>
+         >
           {FIELD_TYPES.map((type) => <option key={type} value={type}>{t(`kanbanPipelines.fieldType.${type === 'enum' ? 'enum' : type}`)}</option>)}
-        </select>
+        </InspectorSelect>
       </Labelled>
       {nameTaken && (
         <p data-field-name-taken className="m-0 text-[11.5px] text-destructive">
@@ -995,11 +995,11 @@ function ProofPopover({
         )}
         {draft.id === 'review_verdict' && (
           <Labelled label={t('kanbanPipelines.edit.proofEquals')}>
-            <select data-proof-equals value={draft.equals} className={SELECT} disabled={given !== undefined}
+            <InspectorSelect data-proof-equals value={draft.equals} disabled={given !== undefined}
               onChange={(e) => setDraft({ ...draft, equals: e.target.value })}>
               {!values.includes(draft.equals) && <option value={draft.equals}>{draft.equals}</option>}
               {values.map((v) => <option key={v} value={v}>{v}</option>)}
-            </select>
+            </InspectorSelect>
           </Labelled>
         )}
         <div className="flex flex-col gap-0.5 rounded-md bg-muted/50 px-2.5 py-2">
@@ -1043,13 +1043,13 @@ function ProofFieldSelect({
   const fields = draft.id === 'review_verdict' || draft.id === 'merged_sha' ? proofFields(step, draft.id) : [];
   return (
     <Labelled label={t('kanbanPipelines.edit.proofField')}>
-      <select data-proof-field value={draft.field} className={SELECT} disabled={disabled}
+      <InspectorSelect data-proof-field value={draft.field} disabled={disabled}
         onChange={(e) => onChange(draft.id === 'review_verdict'
           ? { ...draft, field: e.target.value, equals: enumValues(e.target.value).includes(draft.equals) ? draft.equals : enumValues(e.target.value)[0] ?? '' }
           : { ...draft, field: e.target.value })}>
         {!fields.includes(draft.field) && <option value={draft.field}>{draft.field}</option>}
         {fields.map((f) => <option key={f} value={f}>{f}</option>)}
-      </select>
+      </InspectorSelect>
     </Labelled>
   );
 }
@@ -1176,26 +1176,26 @@ export function TransitionFields({
       {targets.length > 0 && (
         <Labelled label={t('kanbanPipelines.edit.passTo')}>
           {/* What the step stores, as it is: no pass ends the chain there. */}
-          <select data-edit-pass value={step.on.pass ?? ''}
-            className={cn(SELECT, passIssues.length && 'ring-1 ring-destructive')}
+          <InspectorSelect data-edit-pass value={step.on.pass ?? ''}
+            className={cn(passIssues.length && 'ring-1 ring-destructive')}
             onChange={(e) => patch(step.id, (s) => setTransition(s, 'pass', e.target.value || undefined))}>
             <option value="">{t('kanbanPipelines.edit.passEnd')}</option>
             {next && option(next, 'kanbanPipelines.edit.passNext')}
             {targets.filter((target) => target.id !== next?.id).map((target) => option(target, 'kanbanPipelines.edit.passNext'))}
-          </select>
+          </InspectorSelect>
         </Labelled>
       )}
       <IssueLines issues={passIssues} />
       {fails && (
         <>
           <Labelled label={t(step.kind === 'human' ? 'kanbanPipelines.edit.failToHuman' : 'kanbanPipelines.edit.failTo')}>
-            <select data-edit-fail value={step.on.fail ?? ''} className={cn(SELECT, failIssues.length && 'ring-1 ring-destructive')}
+            <InspectorSelect data-edit-fail value={step.on.fail ?? ''} className={cn(failIssues.length && 'ring-1 ring-destructive')}
               onChange={(e) => patch(step.id, (s) => setTransition(s, 'fail', e.target.value || undefined))}>
               <option value="">{t('kanbanPipelines.edit.failNone')}</option>
               {/* A fail stored where the picker offers none (a review into a merge) shows as it is, for the save to refuse. */}
               {failElsewhere && <option value={failElsewhere.id}>{stepName(failElsewhere)}</option>}
               {failOptions.map((target) => option(target, 'kanbanPipelines.edit.goTo'))}
-            </select>
+            </InspectorSelect>
           </Labelled>
           <IssueLines issues={failIssues} />
         </>
@@ -1204,11 +1204,11 @@ export function TransitionFields({
         <>
           <Labelled label={t('kanbanPipelines.edit.timeoutLabel')}
             aside={events.includes('timeout') ? null : t('kanbanPipelines.edit.timeoutNotRun')}>
-            <select data-edit-timeout value={step.on.timeout ?? ''} className={cn(SELECT, timeoutIssues.length && 'ring-1 ring-destructive')}
+            <InspectorSelect data-edit-timeout value={step.on.timeout ?? ''} className={cn(timeoutIssues.length && 'ring-1 ring-destructive')}
               onChange={(e) => patch(step.id, (s) => setTransition(s, 'timeout', e.target.value || undefined))}>
               <option value="">{t('kanbanPipelines.edit.timeoutNone')}</option>
               {targets.map((target) => option(target, 'kanbanPipelines.edit.goTo'))}
-            </select>
+            </InspectorSelect>
           </Labelled>
           <IssueLines issues={timeoutIssues} />
         </>
@@ -1342,11 +1342,11 @@ function PluginConfigInput({
     case 'enum':
       return (
         <Labelled label={label}>
-          <select data-plugin-config={name} value={typeof value === 'string' ? value : ''} className={SELECT}
+          <InspectorSelect data-plugin-config={name} value={typeof value === 'string' ? value : ''}
             onChange={(e) => onChange(e.target.value || undefined)}>
             <option value="">{t(field.required ? 'kanbanPipelines.plugin.choose' : 'kanbanPipelines.plugin.none')}</option>
             {(field.values ?? []).map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
+          </InspectorSelect>
         </Labelled>
       );
     case 'number':
@@ -1435,11 +1435,11 @@ export function OnFailField({
   return (
     <div data-edit-onfail className="flex flex-col gap-1">
       <Labelled label={t('kanbanPipelines.onFail.label')}>
-        <select data-onfail value={mode} className={cn(SELECT, issues.length && 'ring-1 ring-destructive')}
+        <InspectorSelect data-onfail value={mode} className={cn(issues.length && 'ring-1 ring-destructive')}
           onChange={(e) => patch(step.id, (s) => setOnFail(s, e.target.value === 'repair' ? 'repair' : 'ask'))}>
           <option value="ask">{t('kanbanPipelines.onFail.ask')}</option>
           <option value="repair">{t('kanbanPipelines.onFail.repair')}</option>
-        </select>
+        </InspectorSelect>
       </Labelled>
       <IssueLines issues={issues} />
     </div>

@@ -1066,6 +1066,19 @@ function PipelineHeader({ pipeline, editor, onEmptySave }: {
     });
     if (yes) await editor.remove(pipeline.id);
   };
+  // A pipeline never saved is cancelled, not deleted: nothing is stored yet.
+  // Asked only when it already holds steps, which the person would lose.
+  const cancelNew = async () => {
+    if (pipeline.steps.length > 0) {
+      const yes = await confirmAction({
+        title: t('kanbanPipelines.edit.cancelNewTitle'),
+        description: t('kanbanPipelines.edit.deleteNewDescription'),
+        confirmLabel: t('kanbanPipelines.edit.cancelNewConfirm'),
+      });
+      if (!yes) return;
+    }
+    await editor.remove(pipeline.id);
+  };
   // A pipeline that writes on a remote is a decision the person takes: asked
   // whenever a remote-writing step is not one the stored decision covers as
   // it is (a new one, a duplicate, one that gains or changes such a step),
@@ -1131,7 +1144,12 @@ function PipelineHeader({ pipeline, editor, onEmptySave }: {
               <Copy aria-hidden />{t(pipeline.builtin ? 'kanbanPipelines.edit.duplicateToEdit' : 'kanbanPipelines.edit.duplicate')}
             </Button>
           )}
-          {editing && (
+          {editing && isNew && (
+            <Button type="button" size="sm" variant="ghost" data-pipeline-cancel disabled={editor.saving} onClick={() => void cancelNew()}>
+              {t('kanbanPipelines.edit.cancel')}
+            </Button>
+          )}
+          {editing && !isNew && (
             <Button type="button" size="sm" variant="ghost" data-pipeline-delete disabled={editor.saving} onClick={() => void remove()}
               className="text-destructive hover:bg-destructive/10 hover:text-destructive">
               <Trash2 aria-hidden />{t('kanbanPipelines.edit.delete')}

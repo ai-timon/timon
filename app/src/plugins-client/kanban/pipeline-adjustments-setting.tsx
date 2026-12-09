@@ -36,8 +36,8 @@ import {
 import { Canvas, runnerText, stepTitle } from './product-pipeline-editor';
 import { proofText } from './pipeline-editor-model';
 import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
+import { InspectorSelect } from './inspector-select';
 
-const SELECT = 'h-8 min-w-0 rounded-md border border-input bg-muted/40 px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
 const NO_EXTENSIONS: PipelineExtensions = { kinds: [], proofs: [] };
 const NO_AGENTS: Readonly<Record<string, string>> = Object.freeze(Object.create(null) as Record<string, string>);
 const noop = () => {};
@@ -236,12 +236,12 @@ function AdjustmentsDialog({ project, pipelines, stored, canWrite, onClose, onSa
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <select data-adjust-pipeline aria-label={t('kanbanPipelines.adjust.pipeline')} value={pipelineId} className={cn(SELECT, 'w-64 max-w-full')}
+              <InspectorSelect data-adjust-pipeline aria-label={t('kanbanPipelines.adjust.pipeline')} value={pipelineId} className={cn('w-64 max-w-full')}
                 disabled={saving} onChange={(e) => pick(e.target.value)}>
                 {pipelines.map((p) => (
                   <option key={p.id} value={p.id}>{stored.has(p.id) ? t('kanbanPipelines.adjust.pipelineAdjusted', { name: p.name }) : p.name}</option>
                 ))}
-              </select>
+              </InspectorSelect>
               {readOnly && <span className="text-[11.5px] text-muted-foreground">{t('kanbanPipelines.adjust.noRight')}</span>}
             </div>
             {error && <p role="alert" data-adjust-error className="m-0 rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">{error}</p>}
