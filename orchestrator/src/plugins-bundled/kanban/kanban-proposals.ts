@@ -171,8 +171,10 @@ function bodyIssues(error: z.ZodError): KanbanPipelineIssue[] {
 
 export type ProposeReply = { status: number; body: unknown };
 
-function refusal(status: number, code: string, message: string, issues?: KanbanPipelineIssue[]): ProposeReply {
-  return { status, body: issues ? { ...apiError(code, message, { detail: message }), issues } : apiError(code, message) };
+/** A refusal with its error body (`apiError` called with a literal code, so the
+ *  app's error-code check reads it) and, for a refused definition, its issues. */
+function refusal(status: number, body: ReturnType<typeof apiError>, issues?: KanbanPipelineIssue[]): ProposeReply {
+  return { status, body: issues ? { ...body, issues } : body };
 }
 
 /** Every string the caller sent, at any depth: what a refusal must not repeat. */
@@ -206,37 +208,38 @@ function storeRefusal(err: unknown, target: Target, op: 'create' | 'update', sen
         // Never `err.message` nor the step labels of the routes: both repeat what was sent.
         const issues = valueFreeIssues(err.issues, sentStrings(sent));
         const detail = issues.length ? describeIssues(issues) : `the ${what} is refused`;
-        return refusal(400, 'kanban_proposal_invalid', `invalid ${what}: ${detail}`, issues);
+        const message = `invalid ${what}: ${detail}`;
+        return refusal(400, apiError('kanban_proposal_invalid', message, { detail: message }), issues);
       }
-      case 'not_found': return refusal(404, 'kanban_proposal_target_not_found', `no such ${what} for this account`);
+      case 'not_found': return refusal(404, apiError('kanban_proposal_target_not_found', `no such ${what} for this account`));
       case 'forbidden':
-        return refusal(403, 'kanban_proposal_target_read_only',
-          `this ${what} cannot be changed: a built-in one is duplicated first, and another account's stays theirs`);
+        return refusal(403, apiError('kanban_proposal_target_read_only',
+          `this ${what} cannot be changed: a built-in one is duplicated first, and another account's stays theirs`));
       case 'conflict':
         return op === 'update'
-          ? refusal(409, 'kanban_proposal_conflict', `the ${what} is no longer at the version sent: read it again and propose from its current version`)
-          : refusal(409, 'kanban_proposal_id_taken', `the ${what} id is already taken, or none is left for that name: propose another id`);
+          ? refusal(409, apiError('kanban_proposal_conflict', `the ${what} is no longer at the version sent: read it again and propose from its current version`))
+          : refusal(409, apiError('kanban_proposal_id_taken', `the ${what} id is already taken, or none is left for that name: propose another id`));
       // A dry run passes no model grid (the person's is checked on accepting),
       // so this is the store's own refusal: its message names the step.
-      case 'denied': return refusal(403, 'kanban_proposal_denied', `the ${what} is refused for this account`);
+      case 'denied': return refusal(403, apiError('kanban_proposal_denied', `the ${what} is refused for this account`));
     }
   }
   // Never the error's text: a parser may quote the body.
   const kind = err instanceof Error ? err.name : typeof err;
   console.error(`[kanban] Kanban proposal failed (${kind})`);
-  return refusal(500, 'kanban_proposal_failed', 'the proposal could not be checked');
+  return refusal(500, apiError('kanban_proposal_failed', 'the proposal could not be checked'));
 }
 
 /** The proposing mission and the account it acts for, or why not. */
 function proposer(req: Request): { mission: MissionRow; owner: UserRow } | ProposeReply {
   const missionId = req.auth?.kind === 'api-token' ? req.auth.missionId : undefined;
   if (!missionId) {
-    return refusal(403, 'kanban_proposal_mission_required',
-      'Only an agent mission proposes a Kanban pipeline or step: a person writes it from the editor.');
+    return refusal(403, apiError('kanban_proposal_mission_required',
+      'Only an agent mission proposes a Kanban pipeline or step: a person writes it from the editor.'));
   }
   const mission = scopedDb(viewerFromRequest(req)).getMission(missionId);
   const owner = req.auth?.user ?? null;
-  if (!mission || !owner) return refusal(403, 'kanban_proposal_mission_unknown', 'This mission has no account to propose to.');
+  if (!mission || !owner) return refusal(403, apiError('kanban_proposal_mission_unknown', 'This mission has no account to propose to.'));
   return { mission, owner };
 }
 
@@ -331,7 +334,8 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
   const parsed = PipelineProposalBody.safeParse(raw ?? {});
   if (!parsed.success) {
     const issues = bodyIssues(parsed.error);
-    return refusal(400, 'kanban_proposal_invalid', `invalid proposal: ${describeIssues(issues)}`, issues);
+    const message = `invalid proposal: ${describeIssues(issues)}`;
+    return refusal(400, apiError('kanban_proposal_invalid', message, { detail: message }), issues);
   }
   const b = parsed.data;
   // As the proposing mission sees them: a pipeline it cannot read is not found.
@@ -381,7 +385,8 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
   const parsed = StepProposalBody.safeParse(raw ?? {});
   if (!parsed.success) {
     const issues = bodyIssues(parsed.error);
-    return refusal(400, 'kanban_proposal_invalid', `invalid proposal: ${describeIssues(issues)}`, issues);
+    const message = `invalid proposal: ${describeIssues(issues)}`;
+    return refusal(400, apiError('kanban_proposal_invalid', message, { detail: message }), issues);
   }
   const b = parsed.data;
   const viewer = viewerFromRequest(req);
