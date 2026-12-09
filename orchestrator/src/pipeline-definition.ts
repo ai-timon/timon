@@ -139,13 +139,14 @@ export const STEP_KIND_BEHAVIOURS = {
   review: ['only_with_changes', 'git_only', 'unreadable_verdict_blocks'],
   merge: ['git_only'],
   doc: ['only_with_librarian'],
-  chore: [],
   open_pr: ['lands_through_pull_request', 'daemon_pushes', 'github_only'],
   wait_checks: ['run_by_daemon'],
   wait_remote_review: ['run_by_daemon', 'leaves_on_remote_approval'],
   wait_remote_merge: ['run_by_daemon', 'holds_dependents_until_merged'],
   human: ['run_by_person', 'never_dispatched'],
-} as const satisfies Record<ImplementedStepKind, readonly string[]>;
+  // `chore` has none: it is the kind of a step run by an agent type that
+  // touches no repository, whose settings, not its kind, say what it does.
+} as const satisfies Record<Exclude<ImplementedStepKind, 'chore'>, readonly string[]>;
 
 /**
  * What a step does to the chain's Git work, as the graph rules read it
