@@ -282,11 +282,7 @@ function StepCardFace({ step, editor, pipeline, looped, adjusted, menu }: {
             <span className="truncate text-[11.5px] font-medium text-destructive">{t('kanbanPipelines.edit.issueCount', { count: issues })}</span>
           )}
         </span>
-        {step.scope === 'job'
-          ? <Chip>{t('kanbanPipelines.badge.oncePerJob')}</Chip>
-          : <Chip tone={hasOwnInstructions(step) ? 'accent' : 'muted'}>
-              {t(hasOwnInstructions(step) ? 'kanbanPipelines.badge.ownInstructions' : 'kanbanPipelines.badge.noInstructions')}
-            </Chip>}
+        {step.scope === 'job' && <Chip>{t('kanbanPipelines.badge.oncePerJob')}</Chip>}
       </span>
       {adjusted && (
         <span data-step-adjusted className="px-3 pb-2 text-[11px] font-medium text-primary">{t('kanbanPipelines.adjust.adjusted')}</span>
@@ -874,12 +870,7 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
             <>
               <Row aside={modelText(step)}>{t('kanbanPipelines.inspector.models')}</Row>
               {fallback && <Row aside={fallback}>{t('kanbanPipelines.inspector.fallback')}</Row>}
-              <div className="flex items-center justify-between gap-2 pt-1 text-[12px]">
-                <span className="font-medium">{t('kanbanPipelines.inspector.instructions')}</span>
-                <Chip tone={own ? 'accent' : 'muted'}>
-                  {t(own ? 'kanbanPipelines.badge.ownInstructions' : 'kanbanPipelines.badge.noInstructions')}
-                </Chip>
-              </div>
+              <span className="pt-1 text-[12px] font-medium">{t('kanbanPipelines.inspector.instructions')}</span>
               <p className="m-0 whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
                 {own ? step.instructions : t('kanbanPipelines.inspector.noInstructionsHint')}
               </p>

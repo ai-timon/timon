@@ -29,8 +29,6 @@
     "badge": {
       "builtin": "intégré",
       "mine": "à moi",
-      "noInstructions": "sans consignes",
-      "ownInstructions": "consignes propres",
       "oncePerJob": "une fois par chantier",
       "visits": "{max, plural, one {exécutée # fois au plus par chaîne} other {exécutée # fois au plus par chaîne}}"
     },

@@ -29,8 +29,6 @@
     "badge": {
       "builtin": "built-in",
       "mine": "mine",
-      "noInstructions": "no instructions",
-      "ownInstructions": "own instructions",
       "oncePerJob": "once per job",
       "visits": "{max, plural, one {runs # time at most per chain} other {runs # times at most per chain}}"
     },

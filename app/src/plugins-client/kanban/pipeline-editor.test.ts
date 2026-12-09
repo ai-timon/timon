@@ -341,10 +341,10 @@ test('the page lists the built-ins then the account\'s own, and draws each built
     const stackText = document.querySelector('[data-part-stack]')!.textContent ?? '';
     assert.ok(stackText.includes('Per part') && stackText.includes('× N parts, in parallel'));
 
-    // The review card: who runs it (the project's agent), its badge, a built-in line, its "Leaves when" band.
+    // The review card: who runs it (the project's agent), a built-in line, its "Leaves when" band; no instructions badge.
     const review = card('review')!;
     assert.ok(review.textContent?.includes('run by acme.reviewer, the review agent of the project'));
-    assert.ok(review.textContent?.includes('no instructions'));
+    assert.ok(!review.textContent?.includes('no instructions'), 'no instructions badge on a card');
     assert.equal(review.querySelector('[data-behaviour-line]')?.textContent, 'Only when the branch has changes; otherwise the chain ends');
     assert.equal(review.querySelector('[data-leaves-when]')?.textContent, 'Leaves whenverdict is pass');
     assert.ok(card('merge')!.querySelector('[data-leaves-when]')?.textContent?.includes('the merged sha (merged_sha) is a real commit'));
@@ -396,7 +396,7 @@ test('clicking a step shows it in the read-only inspector, a user pipeline inclu
 
     await m.click(document.querySelector('[data-pipeline-item="review-twice"]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="review-twice"]'), 'the user pipeline');
-    assert.ok(card('code')!.textContent?.includes('own instructions'));
+    assert.ok(!card('code')!.textContent?.includes('own instructions'), 'no instructions badge on a card');
     assert.equal(document.querySelector('g[data-arrow="loop"]')?.textContent, 'max 5');
     await m.click(card('review'));
     const own = document.querySelector('[data-pipeline-inspector="review"]')?.textContent ?? '';
