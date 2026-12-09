@@ -262,3 +262,64 @@ test('kanban pipelines: the list forwards an agent name and a project slug, and 
     '/api/kanban/pipelines?project=acme',
   ]);
 });
+
+/**
+ * A project's pipeline adjustments: each verb reaches its daemon route with
+ * the slug and id encoded and the session cookie only; a garbled body never
+ * leaves the app; an anonymous request carries no identity.
+ */
+test('pipeline adjustments: every verb reaches its daemon route with the session cookie only', async (ctx) => {
+  const requestAsyncStorage = await loadRequestScope();
+  const list = await import('../app/api/ui/kanban/projects/[slug]/pipeline-adjustments/route');
+  const one = await import('../app/api/ui/kanban/projects/[slug]/pipeline-adjustments/[id]/route');
+  const calls: Call[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: unknown, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ ok: true });
+  });
+  const store = {
+    headers: new Headers({ authorization: 'Bearer untrusted' }),
+    cookies: { get: (name: string) => (name === 'timon_session' ? { value: 'session' } : undefined) },
+  } as never;
+  const at = (slug: string, id?: string) => ({ params: Promise.resolve({ slug, id: id ?? '' }) });
+  await requestAsyncStorage.run(store, async () => {
+    await list.GET(new Request('http://localhost/'), at('shop'));
+    await one.GET(new Request('http://localhost/'), at('shop', 'flow'));
+    await one.PUT(new Request('http://localhost/', { method: 'PUT', body: JSON.stringify({ steps: { write: { instructions: 'x' } } }) }), at('shop', 'flow'));
+    await one.DELETE(new Request('http://localhost/'), at('../x', 'a/b'));
+    const garbled = await one.PUT(new Request('http://localhost/', { method: 'PUT', body: '{"steps": "sk_sentinel' }), at('shop', 'flow'));
+    assert.equal(garbled.status, 400);
+    assert.ok(!(await garbled.text()).includes('sk_sentinel'));
+  });
+  assert.deepEqual(calls.map((c) => [c.init.method, new URL(c.url).pathname]), [
+    ['GET', '/api/kanban/projects/shop/pipeline-adjustments'],
+    ['GET', '/api/kanban/projects/shop/pipeline-adjustments/flow'],
+    ['PUT', '/api/kanban/projects/shop/pipeline-adjustments/flow'],
+    ['DELETE', '/api/kanban/projects/..%2Fx/pipeline-adjustments/a%2Fb'],
+  ]);
+  assert.deepEqual(JSON.parse(String(calls[2]!.init.body)), { steps: { write: { instructions: 'x' } } });
+  for (const call of calls) {
+    const headers = call.init.headers as Record<string, string>;
+    assert.equal(headers.cookie, 'timon_session=session');
+    assert.equal(headers.authorization, undefined, 'no bearer crosses the proxy');
+  }
+});
+
+test('pipeline adjustments: an anonymous request carries no identity, so the daemon refuses it', async (ctx) => {
+  const requestAsyncStorage = await loadRequestScope();
+  const one = await import('../app/api/ui/kanban/projects/[slug]/pipeline-adjustments/[id]/route');
+  const calls: Call[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: unknown, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
+  });
+  const store = { headers: new Headers(), cookies: { get: () => undefined } } as never;
+  const res = await requestAsyncStorage.run(store, () => one.PUT(
+    new Request('http://localhost/', { method: 'PUT', body: JSON.stringify({ steps: {} }) }),
+    { params: Promise.resolve({ slug: 'shop', id: 'flow' }) },
+  ));
+  assert.equal(res.status, 401);
+  const headers = calls[0]!.init.headers as Record<string, string>;
+  assert.equal(headers.cookie, undefined);
+  assert.equal(headers.authorization, undefined);
+});

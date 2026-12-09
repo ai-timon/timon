@@ -36,6 +36,7 @@ import { registerForgeProposalRoutes } from './forge-proposal-routes.js';
 import { registerForgeBranchRoutes } from './forge-branch-routes.js';
 import { registerForgeAvatarRoutes } from './forge-avatar-routes.js';
 import { registerKanbanPipelineRoutes } from './kanban-pipeline-routes.js';
+import { registerKanbanPipelineAdjustmentRoutes } from './kanban-pipeline-adjustment-routes.js';
 import { registerKanbanStepTemplateRoutes } from './kanban-step-template-routes.js';
 import { registerKanbanProposalRoutes } from './kanban-proposal-routes.js';
 import { registerApprovalRoutes } from './approval-routes.js';
@@ -77,6 +78,7 @@ export function apply(ctx: Context): void {
   registerForgeBranchRoutes(ctx.http.router());
   registerForgeAvatarRoutes(ctx.http.router());
   registerKanbanPipelineRoutes(ctx.http.router());
+  registerKanbanPipelineAdjustmentRoutes(ctx.http.router());
   registerKanbanStepTemplateRoutes(ctx.http.router());
   registerKanbanProposalRoutes(ctx.http.router());
   registerApprovalRoutes(ctx.http.router());

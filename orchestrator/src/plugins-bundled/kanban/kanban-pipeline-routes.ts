@@ -37,6 +37,7 @@ import {
   listKanbanPipelines, updateKanbanPipeline, type KanbanPipeline, type KanbanPipelineIssue,
 } from '../../kanban-pipelines.js';
 import { emitKanbanPipelineEvent } from '../../kanban-pipeline-events.js';
+import { readProjectAdjustment, unfitAdjustments } from '../../kanban-pipeline-adjustments.js';
 import { listRegisteredProofs, listRegisteredStepKinds } from '../../kanban-step-registry.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { writeOriginFromRequest } from '../../write-origin.js';
@@ -240,7 +241,12 @@ export function registerKanbanPipelineRoutes(app: Router): void {
     if (!readable(req, res)) return;
     const pipeline = getKanbanPipeline(idParam(req), viewerFromRequest(req));
     if (!pipeline) { res.status(404).json(apiError('kanban_pipeline_not_found', 'Kanban pipeline not found')); return; }
-    res.json({ pipeline: view(pipeline) });
+    // `?project=`: how that project adjusted it, and the definition its chains
+    // start from there (null while the adjustment no longer fits).
+    const project = pipeline.builtin ? null : projectOf(req);
+    if (!project) { res.json({ pipeline: view(pipeline) }); return; }
+    const { effective, ...adjustment } = readProjectAdjustment(project, pipeline.definition.id, viewerFromRequest(req));
+    res.json({ pipeline: view(pipeline), adjustment, effective });
   });
 
   app.post('/api/kanban/pipelines', (req, res) => {
@@ -263,7 +269,10 @@ export function registerKanbanPipelineRoutes(app: Router): void {
       const updated = updateKanbanPipeline(idParam(req), req.body, viewerFromRequest(req), writeOptions(req));
       auditRequest(req, 'kanban_pipeline.update', `${updated.definition.id} v${updated.definition.version}`);
       emitKanbanPipelineEvent({ kind: 'kanban_pipeline_updated', pipeline: updated, origin: writeOriginFromRequest(req) });
-      res.json({ pipeline: view(updated) });
+      // The projects whose adjustment the new version no longer fits: kept,
+      // and told to whoever changed it, never dropped behind their back.
+      const unfit = unfitAdjustments(updated.definition);
+      res.json(unfit.length ? { pipeline: view(updated), adjustments_unfit: unfit } : { pipeline: view(updated) });
     } catch (err) {
       answerError(req, res, err, sentSteps(req.body));
     }

@@ -1292,6 +1292,48 @@ the whole chain then follows that copy until its end:
   disabled or removed, a job that reaches that step waits, and its pilot and
   owner are told; it runs the step once the plugin is back, never a built-in
   step instead. Saving such a pipeline needs the plugin back.
+- **A project's adjustment no longer fits it**: see below.
+
+### Adjust a pipeline for one project
+
+A pipeline stays one, shared by every project of its account. A project can
+still change, for itself only, the settings of its steps: the instructions,
+the output contract and proofs, how a step passes and what it does to the
+repository, its rounds and visits, its models and fallback, a plugin step's
+settings, and who a person's step waits for and for how long. Two things are
+not adjusted per project: the **arrows** between the steps and the **agent
+type** that runs a step; adding or removing a step is not an adjustment
+either. For any of those, duplicate the pipeline. Built-in pipelines and a
+step that writes on a remote (opening a pull request, a plugin's remote
+write) are not adjusted.
+
+Only what you change is stored, step by step; every other setting keeps
+following the pipeline as it changes, and a setting goes back to the
+pipeline's by removing it from the adjustment. The pipeline with the
+project's adjustment on it is checked as a pipeline is (the arrows still
+lead somewhere, a decision reads an enum field the step hands over, the
+models exist, every agent type has an agent in that project), and a refusal
+names the step and the setting.
+
+A task of that project starts its chain on the pipeline **with** the
+project's adjustment, frozen like any chain: a later change of the
+adjustment or of the pipeline leaves a started chain as it was. A setting
+then resolves, from weakest to strongest: the agent's own, the pipeline's
+step, the project's adjustment, the series plan, the task.
+
+When the pipeline changes so that an adjustment no longer fits it (it
+removed a step the project adjusts, or a changed setting breaks a rule), the
+adjustment is kept, never dropped: saving the pipeline lists the projects
+concerned, and a task of such a project is blocked before it starts, with the
+reason, until you fix or reset the adjustment and retry the task.
+
+To read a pipeline as a project adjusted it, run
+`timon task pipeline get <id> --project <slug>`, or ask an agent
+(`kanban_pipeline_get` with `project`): you get the adjustment, why it no
+longer fits when it does not, and the steps the project's chains start
+from. Changing an adjustment needs **Create, update and delete Kanban
+pipelines** and **Create, update and delete projects**; an agent reads adjustments but never
+writes one.
 
 ### Who can see and change a pipeline
 

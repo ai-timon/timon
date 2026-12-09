@@ -77,6 +77,7 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['pipeline_delete', { id: 'p' }, 'DELETE /api/pipelines/p'],
   ['kanban_pipeline_list', {}, 'GET /api/kanban/pipelines'],
   ['kanban_pipeline_get', { id: 'p' }, 'GET /api/kanban/pipelines/p'],
+  ['kanban_pipeline_get', { id: 'p', project: 'shop' }, 'GET /api/kanban/pipelines/p?project=shop'],
   ['kanban_pipeline_create', { name: 'n', id: 'p', steps: [{ id: 'code' }] }, 'POST /api/kanban/pipelines', { name: 'n', id: 'p', steps: [{ id: 'code' }] }],
   ['kanban_pipeline_update', { id: 'p', name: 'n', version: 2 }, 'PATCH /api/kanban/pipelines/p', { name: 'n', version: 2 }],
   ['kanban_pipeline_duplicate', { id: 'full', new_id: 'mine', name: 'Mine' }, 'POST /api/kanban/pipelines/full/duplicate', { id: 'mine', name: 'Mine' }],
@@ -737,6 +738,7 @@ test('Kanban pipelines: the MCP tools and `timon task pipeline` take the same ro
     const pairs: Array<[string, Record<string, unknown>, string[]]> = [
       ['kanban_pipeline_list', {}, ['task', 'pipeline', 'list']],
       ['kanban_pipeline_get', { id: 'full' }, ['task', 'pipeline', 'get', 'full']],
+      ['kanban_pipeline_get', { id: 'mine', project: 'shop' }, ['task', 'pipeline', 'get', 'mine', '--project', 'shop']],
       ['kanban_pipeline_create', { name: 'Mine', id: 'mine', steps }, ['task', 'pipeline', 'create', '--name', 'Mine', '--id', 'mine', '--file', stepsFile]],
       ['kanban_pipeline_update', { id: 'mine', name: 'Renamed', steps, version: 3 }, ['task', 'pipeline', 'update', 'mine', '--name', 'Renamed', '--file', stepsFile, '--version', '3']],
       ['kanban_pipeline_update', { id: 'mine', name: 'Renamed' }, ['task', 'pipeline', 'update', 'mine', '--name', 'Renamed']],
@@ -766,6 +768,7 @@ test('Kanban pipelines: the MCP tools and `timon task pipeline` take the same ro
     // Missing id, nothing to change, no name, a bad version: a usage error, never a request.
     seen.length = 0;
     assert.equal((await cli(base, ['task', 'pipeline', 'get'])).code, 64);
+    assert.equal((await cli(base, ['task', 'pipeline', 'get', 'mine', '--project'])).code, 64);
     assert.equal((await cli(base, ['task', 'pipeline', 'update', 'mine'])).code, 64);
     assert.equal((await cli(base, ['task', 'pipeline', 'update', 'mine', '--name', 'x', '--version', 'two'])).code, 64);
     assert.equal((await cli(base, ['task', 'pipeline', 'create', '--file', stepsFile])).code, 64);

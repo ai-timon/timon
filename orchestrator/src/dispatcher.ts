@@ -1138,11 +1138,18 @@ export function blockIfPipelineDenied(task: TaskRow, definition: PipelineDefinit
  * BLOCKED before its first start: the root names a user pipeline that no
  * longer resolves for its owner (deleted, or no longer visible to them, see
  * `pendingRootOf`), or one a step of which comes from a step template that
- * no longer resolves for them (`templateStep`). Running it as `full` would chain steps nobody chose, so
+ * no longer resolves for them (`templateStep`), or that the task's project
+ * adjusted in a way the pipeline no longer fits (`adjustmentProject`). Running it as `full` would chain steps nobody chose, so
  * nothing is spawned and no copy is frozen; the person picks another
  * pipeline and retries the task.
  */
-export function blockIfPipelineUnresolved(task: TaskRow, pipelineId: string, templateStep?: string): void {
+export function blockIfPipelineUnresolved(task: TaskRow, pipelineId: string, templateStep?: string, adjustmentProject?: string): void {
+  if (adjustmentProject !== undefined) {
+    const why = `The project ${adjustmentProject} adjusted the Kanban pipeline "${pipelineId}" this task was created with, and that adjustment `
+      + 'no longer fits the pipeline. The task was not started: fix or reset the adjustment in the project\'s settings, then retry the task.';
+    blockTask(task, why, daemonMessage('kanban_pipeline_adjustment_unfit', { pipeline: pipelineId, project: adjustmentProject }));
+    return;
+  }
   if (templateStep !== undefined) {
     const why = `The step "${templateStep}" of the Kanban pipeline "${pipelineId}" this task was created with comes from a step template `
       + 'that no longer exists, or that its owner\'s account no longer sees. The task was not started: fix the pipeline or choose another one, then retry the task.';
@@ -2120,7 +2127,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // which reads its chain's frozen copy.
       const pendingRoot = pendingRootOf(task);
       if (pendingRoot && 'unresolvedPipelineId' in pendingRoot) {
-        blockIfPipelineUnresolved(task, pendingRoot.unresolvedPipelineId, pendingRoot.templateStep);
+        blockIfPipelineUnresolved(task, pendingRoot.unresolvedPipelineId, pendingRoot.templateStep, pendingRoot.adjustmentProject);
         continue;
       }
       const rootDefinition = pendingRoot?.definition ?? null;
