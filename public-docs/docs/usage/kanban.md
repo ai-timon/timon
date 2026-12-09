@@ -444,9 +444,55 @@ Each setting of the inspector shows its label above its control, and what the
 control resolves to (the agent of the project, "from the agent") in a lighter
 line under it.
 
+### Steps run by an agent type
+
+A step is its own type: "Write the article", "Check the figures" or "Security
+review" is not a renamed code or review step. Its template says which **agent
+type** runs it, an agent role (coder, reviewer, merger, research, ops, or a
+role you created on the roles page), and two settings, filled in from the
+agent type and editable:
+
+| Setting | Values |
+| --- | --- |
+| `repository`, what the step does to Git | `none` (no Git: writing, research, images; the agent works in its own folder), `reads_worktree` (it sees the chain's work and commits nothing), `writes_worktree` (it commits in the chain's worktree; the first such step creates it), `merges_branch` (it lands the chain's branch, and proves the merge commit) |
+| `passWhen`, how it passes | `{ "rule": "contract" }` (its closing meets its output contract), `{ "rule": "decision", "field": "<enum field>", "passing": ["<value>", …] }` (that field takes one of the passing values; any other value fails it and takes its `fail` arrow), `{ "rule": "approved_by_human" }` (a person approves it, [Wait for your approval](#wait-for-your-approval)) |
+
+A coder writes the worktree and passes on its contract; a reviewer reads it
+and decides on a `verdict` field (`pass` passes); a merger lands the branch
+and proves its `merged_sha`; any other type works without Git and passes on
+its contract.
+
+**Who runs it.** An agent of that type in the task's project, never a named
+agent: when the project has several, the **least busy** runs the step (the
+fewest tasks waiting or running, ties by name), chosen when the step's task is
+dispatched. A pipeline is offered in a project only when every agent type it
+uses has an agent there; otherwise the planner card and the **New task** form
+show it disabled with the reason (**Not available in this project: no research
+agent in this project**), and `kanban_plan`, `kanban_add` and
+`timon task create` refuse it. An agent of that type removed since the task
+was created: the step's task is blocked with the reason before it starts, and
+runs once you add one and put the task back in the queue.
+
+**The entry step is yours to choose.** The first step may be a step of any
+agent type, or a person's step. The task the planner creates for each part
+follows it: a code task when it writes the worktree, a chore otherwise
+(`timon task create` and `kanban_add` give the task that type when you leave
+it out, and refuse another). A person's entry step waits for that person, as
+any person's step does, before the chain goes on. The one rule left: in a
+pipeline where some step touches the repository, a step that writes the
+worktree comes before any step that reads it or lands it, on every path. A
+pipeline with no step that touches the repository runs in a project without
+Git.
+
+The built-in templates `code`, `review`, `merge` and `doc` show the coder,
+reviewer, merger and librarian agent types, and run exactly as before: the
+built-in pipelines do not change. Pipelines and templates saved with a kind, a
+post or a named agent (below) keep reading and running as they were written.
+
 ### Kind and runner of a step
 
-A step has a **kind**, what Timon does with it (a code task, a review and its
+This section describes the steps saved before agent types, which keep running
+as written. A step has a **kind**, what Timon does with it (a code task, a review and its
 verdict, a merge and its sha, a doc), and a **runner**, the agent that does it.
 The two are told apart: the card's title and icon are the kind's, its second
 line says who runs it.
@@ -606,8 +652,9 @@ pipeline it sits in:
 | --- | --- |
 | `name`, `icon`, `description` | How the step shows in the library and on the canvas |
 | `executor` | Who runs it: `agent`, or `human` for a step a person takes ([A person's step](#a-persons-step)) |
-| `kind` | What Timon does with an agent's step: `code`, `review`, `merge` or `doc` |
-| `runner` | Who runs it by default: `{ "role": "<post>" }`, with an `agent` to name one; without it, the post named after the kind |
+| `agentType` | An agent's step: the agent role whose least busy agent in the task's project runs it ([Steps run by an agent type](#steps-run-by-an-agent-type)) |
+| `repository`, `passWhen` | An agent's step: what it does to Git (`none`, `reads_worktree`, `writes_worktree`, `merges_branch`; the agent type's default when left out) and how it passes (`contract`, `decision` on an enum field, `approved_by_human`; what its proofs say when left out) |
+| `kind`, `runner` | A template saved before agent types: what Timon did with the step (`code`, `review`, `merge` or `doc`) and its post or named agent. Still read and run as written; sending an `agentType` in a change converts the template |
 | `assignee` | A person's step only: `owner` (the chain's owner, the default) or `{ "user": "<account id>" }` |
 | `instructions`, `backend`, `model`, `fallbackBackend`, `fallbackModel` | What the agent is told and the models of its task |
 | `output`, `proof` | The contract it hands over and what lets it leave, as on a pipeline step |
@@ -1138,7 +1185,9 @@ timon task create --type code --agent shop.coder --pipeline careful \
   --title "Add the cart" --description "..."
 ```
 
-`kanban_add` takes the same `pipeline`, and so does the promotion of an idea.
+A pipeline whose entry step touches no repository, or is a person's, starts
+with a chore instead (`--type chore`, or no `--type` at all: the task takes
+its entry step's type). `kanban_add` takes the same `pipeline`, and so does the promotion of an idea.
 In the board's **New task** form, a code task offers your pipelines after the
 three built-ins, `full` by default; once the task exists, its pipeline is
 fixed. A pipeline you cannot see is refused like one that does not exist.

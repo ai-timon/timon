@@ -17,6 +17,14 @@ A named agent that runs a part step instead of the role's agent; the pipeline is
 
 ***
 
+### agentType?
+
+> `optional` **agentType?**: `string`
+
+The agent type (an agent role id) whose least busy agent in the task's project runs a part step, instead of a role or a named agent.
+
+***
+
 ### assignee?
 
 > `optional` **assignee?**: `"owner"` \| \{ `user`: `string`; \}
@@ -69,7 +77,9 @@ A person's step only: hours before it takes its `timeout` transition (1 to 2160)
 
 ### kind
 
-> **kind**: `"code"` \| `"review"` \| `"merge"` \| `"doc"` \| `"open_pr"` \| `"wait_checks"` \| `"wait_remote_review"` \| `"wait_remote_merge"` \| `"human"` \| `` `${string}:${string}` ``
+> **kind**: `"code"` \| `"review"` \| `"merge"` \| `"doc"` \| `"chore"` \| `"open_pr"` \| `"wait_checks"` \| `"wait_remote_review"` \| `"wait_remote_merge"` \| `"human"` \| `` `${string}:${string}` ``
+
+`chore`: a step run by an agent type that touches no repository; a step that names its agent type takes the kind its `repository` gives, and may leave it out on write.
 
 ***
 
@@ -121,9 +131,25 @@ Any event may lead to any part step, an earlier one included (a loop).
 
 ***
 
+### passWhen?
+
+> `optional` **passWhen?**: \{ `rule`: `"contract"`; \} \| \{ `field`: `string`; `passing`: `string`[]; `rule`: `"decision"`; \} \| \{ `rule`: `"approved_by_human"`; \}
+
+A step run by an agent type: how it passes; stored beside the proof it compiles to.
+
+***
+
 ### proof?
 
 > `optional` **proof?**: [`PluginPipelineProof`](PluginPipelineProof.md)[]
+
+***
+
+### repository?
+
+> `optional` **repository?**: `"none"` \| `"reads_worktree"` \| `"writes_worktree"` \| `"merges_branch"`
+
+A step run by an agent type: what it does to the chain's Git work.
 
 ***
 

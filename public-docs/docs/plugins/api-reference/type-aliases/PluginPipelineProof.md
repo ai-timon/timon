@@ -3,6 +3,6 @@
 
 # Type Alias: PluginPipelineProof
 
-> **PluginPipelineProof** = \{ `equals`: `string`; `field`: `string`; `id`: `"review_verdict"`; \} \| \{ `field`: `string`; `id`: `"merged_sha"`; \} \| \{ `id`: `"approved_by_human"`; \} \| \{ `id`: `"checks_green"`; \} \| \{ `id`: `"pr_merged"`; \} \| \{ `field`: `string`; `id`: `` `${string}:${string}` ``; `settings?`: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>; \}
+> **PluginPipelineProof** = \{ `equals`: `string`; `field`: `string`; `id`: `"review_verdict"`; `passing?`: `string`[]; \} \| \{ `field`: `string`; `id`: `"merged_sha"`; \} \| \{ `id`: `"approved_by_human"`; \} \| \{ `id`: `"checks_green"`; \} \| \{ `id`: `"pr_merged"`; \} \| \{ `field`: `string`; `id`: `` `${string}:${string}` ``; `settings?`: `Record`\<`string`, [`PluginPipelineConfigValue`](PluginPipelineConfigValue.md)\>; \}
 
 A proof that gates a step's exit. A namespaced id (`<plugin-id>:<proof>`) is a plugin's.
