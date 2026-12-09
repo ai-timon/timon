@@ -62,7 +62,7 @@ import { taskProjectSlug } from './task-project.js';
 import { readRoles } from './projects.js';
 import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js';
 import { stepRoleOf } from './user-pipeline-step.js';
-import { stepAgentOf } from './pipeline-step-runner.js';
+import { stepRunnerOf } from './pipeline-step-runner.js';
 import { approvalStateOf } from './chain-approval.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage, decodeDaemonMessage, type DaemonMessage } from './daemon-message.js';
@@ -278,7 +278,25 @@ function stepRunnerFor(
   definition: PipelineDefinition, step: PipelineStep | undefined, kind: 'review' | 'merge',
   slug: string | null, cwd: string | null, root: TaskRow,
 ): string | null {
-  return stepAgentOf(definition, step) ?? roleAgentForProject(slug, cwd, stepRoleOf(definition, step, kind), root);
+  const runner = stepRunnerOf(definition, step, slug);
+  if (runner) return runner;
+  // A step run by an agent type with no agent of it in the project: created
+  // on the root's agent, never on (nor seeding) a post's; the dispatcher
+  // blocks it with the reason until a person adds one.
+  if (step?.agentType !== undefined && !definition.builtin) return root.agent_name;
+  return roleAgentForProject(slug, cwd, stepRoleOf(definition, step, kind), root);
+}
+
+/**
+ * The task that holds a chain's branch and worktree: its root when the root
+ * wrote the worktree, as every root did; else, for a chain whose entry step
+ * touches no repository or is a person's, its first code task that has one.
+ */
+function chainBranchOf(root: TaskRow): TaskRow {
+  if (root.branch_name) return root;
+  return dbApi.listTasksByVerificationRoot(root.id)
+    .filter((t) => t.type === 'code' && t.branch_name)
+    .sort((a, b) => a.iteration - b.iteration)[0] ?? root;
 }
 
 /** True if a task of the given type already depends on `taskId`.
@@ -338,6 +356,12 @@ async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promis
   // code step with no changes, outside Git or marked merged still leads to
   // it, and its chain's dependents wait for its pass (`merge-gate.ts`).
   if (next.kind === 'spawned' && isHumanStepKind(next.step.kind)) {
+    await followStep(task, chain, definition, next);
+    return;
+  }
+  // A step that touches no repository follows whatever the branch holds: it
+  // reads the chain's handover, not a diff.
+  if (next.kind === 'spawned' && next.step.kind === 'chore') {
     await followStep(task, chain, definition, next);
     return;
   }
@@ -530,10 +554,9 @@ export function spawnMergeStep(review: TaskRow, step: PipelineStep, iteration?: 
   // slug cannot be found (the root's cwd is the project root for the seed).
   // The project role the pipeline's merge step declares (`merge` for a built-in).
   const mergeDefinition = definitionOf(chain, root.pipeline);
-  const mergeRole = stepRoleOf(mergeDefinition, step, 'merge');
-  const merger = stepAgentOf(mergeDefinition, step) ?? roleAgentForProject(project, cwdOfTask(root), mergeRole, root) ?? root.agent_name;
+  const merger = stepRunnerFor(mergeDefinition, step, 'merge', project, cwdOfTask(root), root) ?? root.agent_name;
 
-  const branch = root.branch_name ?? review.branch_name ?? '?';
+  const branch = chainBranchOf(root).branch_name ?? review.branch_name ?? '?';
   // Known base only: a null stays null so the dispatcher's fallback is the one
   // that decides, rather than a 'main' this task never had.
   const knownBase = root.base_branch ?? review.base_branch ?? null;
@@ -651,7 +674,9 @@ async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Prom
   const step = stepOfTask(task, definition, chain);
   const visits = visitsOf(task, chain.rootId, definition);
   const parsed = parseReviewVerdict(task.done_comment);
-  const outcome = stepOutcome('review', task);
+  // A review a step run by an agent type stands for decides on its pass rule:
+  // one that passes on its contract passes once DONE.
+  const outcome = stepOutcome('review', task, step);
   if (outcome === 'pass') {
     const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: approvalStateOf(task), visits });
     if (spawnsNext(next, 'merge')) {
@@ -808,7 +833,62 @@ async function followStep(
     openHumanStep(task, root, next.step, next.iteration);
     return true;
   }
+  if (next.step.kind === 'chore') {
+    spawnAgentStep(task, root, definition, next.step, next.iteration, feedback);
+    return true;
+  }
   return false;
+}
+
+/**
+ * A step run by an agent type that touches no repository (`repository:
+ * none`), created after `task` in round `iteration` of the chain rooted at
+ * `root`: a chore of the chain, on the least busy agent of its type in the
+ * project (the dispatcher reads it again at dispatch, and blocks the task
+ * when the project has none). Its brief is the chain's context: the original
+ * mission and what the step before handed over (`feedback`, a person's form
+ * included); the dispatcher adds the step's instructions, its contract and
+ * the previous step's output (`stepInstructionsDirective`, `stepClosingRules`,
+ * `stepHandoverData`), never the code or review boilerplate. The caller has
+ * checked the visit budget and that the step does not follow `task` yet.
+ */
+export function spawnAgentStep(
+  task: TaskRow,
+  root: TaskRow,
+  definition: PipelineDefinition,
+  step: PipelineStep,
+  iteration: number,
+  feedback?: { heading: string; body: string },
+): string {
+  const project = projectOfTask(root);
+  const runner = stepRunnerOf(definition, step, project) ?? root.agent_name;
+  const id = randomUUID();
+  const description = [
+    `Step \`${step.id}\` of the chain of [${root.id}] "${root.title}" (round ${iteration}). It follows ${task.type} task [${task.id}].`,
+    ``,
+    `## Original mission (root ${root.id})`,
+    root.description ?? root.title,
+    ...(feedback ? [``, `---`, feedback.heading, feedback.body] : []),
+  ].join('\n');
+  dbApi.createTask(id, `${step.id} — ${root.title}`, runner, {
+    description,
+    priority: root.priority,
+    deps: [task.id],
+    type: 'chore',
+    project: root.project,
+    baseBranch: root.base_branch,
+    integrationMode: root.integration_mode ?? null,
+    baseRef: root.base_ref ?? null,
+    seriesId: root.series_id,
+    planGroup: root.plan_group,
+    groupId: root.group_id,
+    creatorMissionId: root.creator_mission_id,
+    parentTaskId: task.id,
+    chainStepId: step.id,
+  });
+  dbApi.setTaskVerificationMeta(id, iteration, root.id);
+  console.log(`[verification] ${task.type} ${task.id} → step ${step.id}: chore ${id} (agent type ${step.agentType ?? '?'}, runner=${runner})`);
+  return id;
 }
 
 /**
@@ -855,6 +935,10 @@ export function spawnRepairIteration(
   const llmSource = reviewed ?? root;
 
   const codeId = randomUUID();
+  // The chain's branch: the root's, or, when the root wrote none (its entry
+  // step touches no repository), the first code task's. None yet: this step
+  // is the first to write, and the dispatcher creates its worktree.
+  const holder = chainBranchOf(root);
   const description = [
     root.description ?? '',
     ``,
@@ -862,12 +946,15 @@ export function spawnRepairIteration(
     feedback.heading,
     feedback.body,
     ``,
-    `You are working on the same branch \`${root.branch_name ?? '?'}\` and the same worktree as the previous version. Amend or extend the existing commits to answer the points raised.`,
+    holder.branch_name || root.type === 'code'
+      ? `You are working on the same branch \`${holder.branch_name ?? '?'}\` and the same worktree as the previous version. Amend or extend the existing commits to answer the points raised.`
+      : 'You are the first step of this chain to write in the repository: the dispatcher gives you the chain\'s own branch and worktree.',
   ].join('\n');
 
-  // The code step's named agent, when it names one: the iteration is that
-  // step again, and the dispatcher routes it there in any case.
-  const coder = stepAgentOf(definitionOf(chain, root.pipeline), at.step) ?? root.agent_name;
+  // The code step's named agent, or the least busy agent of its type, when it
+  // has one: the iteration is that step again, and the dispatcher routes it
+  // there in any case.
+  const coder = stepRunnerOf(definitionOf(chain, root.pipeline), at.step, projectOfTask(root), undefined) ?? root.agent_name;
   dbApi.createTask(codeId, `${root.title} [iter:${nextIter}]`, coder, {
     description,
     priority: root.priority,
@@ -902,8 +989,8 @@ export function spawnRepairIteration(
   // Pre-fills the worktree → the dispatcher sees the columns are already set
   // and reuses them as is (see the idempotent branch of resolveWorktree),
   // instead of creating a new branch for this task.
-  if (root.worktree_path && root.branch_name && root.base_branch) {
-    dbApi.setTaskWorktree(codeId, root.worktree_path, root.branch_name, root.base_branch);
+  if (holder.worktree_path && holder.branch_name && holder.base_branch) {
+    dbApi.setTaskWorktree(codeId, holder.worktree_path, holder.branch_name, holder.base_branch);
   }
   console.log(
     `[verification] review ${task.id} changes_requested → code ${codeId} (iter ${nextIter})`,
@@ -1177,7 +1264,7 @@ export async function reconcileMissingUserSteps(): Promise<void> {
     // job's merge, stand for none.
     const step = stepOfTask(task, chain.definition, chain);
     if (!step) continue;
-    const outcome = chainStepOutcome(step.kind, task);
+    const outcome = chainStepOutcome(step.kind, task, step);
     if (outcome === 'unreadable') continue;
     // A step waiting for a person, or one a person sent back (its iteration
     // is created by the decision itself, `chain-approval-flow.ts`), is never
@@ -1268,7 +1355,7 @@ export function userChainNext(
   const step = stepOfTask(task, definition, chain);
   if (!step) return null;
   const next = nextStep(definition, {
-    step, outcome: chainStepOutcome(step.kind, task), iteration: chainRoundOf(task, chain.rootId),
+    step, outcome: chainStepOutcome(step.kind, task, step), iteration: chainRoundOf(task, chain.rootId),
     approval: approvalStateOf(task), visits: visitsOf(task, chain.rootId, definition),
   });
   return { chain, definition, step, next };

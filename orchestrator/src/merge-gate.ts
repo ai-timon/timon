@@ -24,7 +24,7 @@ import { builtinDefinitionFor } from './pipeline-modes.js';
 import {
   entryStepOf, hasPartStepOfKind, partStepById, reachedTerminal, stepOutcome, type StepOutcome,
 } from './pipeline-evaluator.js';
-import { isHumanStepKind, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
+import { decidesOutcome, isHumanStepKind, type PipelineDefinition, type PipelineStep, type StepEvent } from './pipeline-definition.js';
 import { parseReviewVerdict } from './review-verdict.js';
 
 /** Result of the evaluation of a task's deps.
@@ -117,9 +117,9 @@ const NO_USER_CHAIN: UserChainLookup = () => null;
 /** How a finished step of a user pipeline's chain left. Injected: a person's
  *  step is read from its settlement, which lives in SQLite
  *  (`human-step.ts` `chainStepOutcome`). Default: its task's comment. */
-export type OutcomeLookup = (kind: string, task: DepTask) => StepOutcome;
-const OUTCOME_OF_COMMENT: OutcomeLookup = (kind, task) =>
-  stepOutcome(kind, { done_comment: task.done_comment, merged_commit_sha: task.merged_commit_sha ?? null });
+export type OutcomeLookup = (kind: string, task: DepTask, step?: PipelineStep) => StepOutcome;
+const OUTCOME_OF_COMMENT: OutcomeLookup = (kind, task, step) =>
+  stepOutcome(kind, { done_comment: task.done_comment, merged_commit_sha: task.merged_commit_sha ?? null }, step);
 
 /** Other reviews living on the same state of the code as `dep`: same verification
  *  chain, iteration >= its own.
@@ -276,7 +276,12 @@ function stepReached(
   const of = tasks.filter((t) => stepIdOfChainTask(t, rootId, definition) === step.id);
   const latest = of[of.length - 1];
   if (!latest || latest.status !== 'DONE') return false;
-  if (step.kind === 'review' && parseReviewVerdict(latest.done_comment).verdict !== 'pass') return false;
+  // A step that decides (a review's verdict, an agent type's decision) is
+  // reached on its pass; a step run by an agent type that passes on its
+  // contract is reached once DONE, a review included.
+  if (step.agentType !== undefined) {
+    if (decidesOutcome(step) && outcomeOf(step.kind, latest, step) !== 'pass') return false;
+  } else if (step.kind === 'review' && parseReviewVerdict(latest.done_comment).verdict !== 'pass') return false;
   // A person's step reaches the terminal only on a pass: a failed verdict or
   // a deadline that passed leads elsewhere, or ends the chain unreached.
   if (isHumanStepKind(step.kind) && outcomeOf(step.kind, latest) !== 'pass') return false;
@@ -311,7 +316,7 @@ function chainTransitionOf(
   let event: StepEvent;
   if (sentBack) event = 'fail';
   else {
-    const outcome = outcomeOf(from.kind, dep);
+    const outcome = outcomeOf(from.kind, dep, from);
     if (outcome === 'unreadable') return false;
     event = outcome;
   }

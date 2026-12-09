@@ -27,6 +27,7 @@
 
 import { isTaskType, type FallbackScope, type TaskType } from './db.js';
 import { isBuiltinPipelineId, PIPELINES } from './pipeline-modes.js';
+import { rootTaskTypeOf } from './pipeline-definition.js';
 import type {
   SeriesPlanAnswer, SeriesPlanBranch, SeriesPlanFinish, SeriesPlanGroupRole as ContractGroupRole,
   SeriesPlanMode as ContractMode, SeriesPlanRole as ContractRole, SeriesPlanRoleConfig,
@@ -648,6 +649,13 @@ export function planPartPipelineIds(
  * stands for that step and is created for it, as the dispatcher would route
  * it there anyway.
  */
+/** The type of a part's root task: it follows the pipeline's entry step
+ *  (`rootTaskTypeOf`), a code task for a built-in or an unknown id. */
+function rootTaskType(pipeline: string, lookup?: PlanPipelineLookup): 'code' | 'chore' {
+  const steps = userPipelineSteps(pipeline, lookup);
+  return steps ? rootTaskTypeOf({ steps }) : 'code';
+}
+
 function codeStepAgent(pipeline: string, lookup?: PlanPipelineLookup): string | null {
   const entry = userPipelineSteps(pipeline, lookup)?.[0];
   const chained = entry && (entry.scope ?? 'part') === 'part' && (entry.createdBy ?? 'daemon') === 'daemon';
@@ -848,7 +856,7 @@ export function seriesPlanCommands(
       const coder = codeStepAgent(own, lookup);
       const agent = coder ? ` --agent ${shellQuote(coder)}` : '';
       cmds.push(
-        `timon task create --type code --pipeline ${own}${agent}${group}${planGroup}${base} `
+        `timon task create --type ${rootTaskType(own, lookup)} --pipeline ${own}${agent}${group}${planGroup}${base} `
         + `--title ${shellQuote(title)} --description '<part brief>'`,
       );
     }

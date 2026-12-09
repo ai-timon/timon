@@ -26,7 +26,7 @@ import { bus } from './bus.js';
 import { db, dbApi, type ChainHumanStepRow, type TaskRow } from './db.js';
 import { daemonMessage } from './daemon-message.js';
 import { createNotification } from './notifications.js';
-import { isHumanStepKind, type OutputField, type PipelineStep } from './pipeline-definition.js';
+import { isHumanStepKind, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { HUMAN_STEP_TIMEOUT_LINE, stepOutcome, type StepOutcome } from './pipeline-evaluator.js';
 import { readUserStepOutput, type StepOutputIssue } from './pipeline-step-output.js';
 import { userPipelineStepOf } from './user-pipeline-step.js';
@@ -88,10 +88,11 @@ export function humanStepOutcome(task: Pick<TaskRow, 'id'>): StepOutcome {
  *  settlement (`humanStepOutcome`), any other from its task's contract. */
 export function chainStepOutcome(
   kind: string, task: Pick<TaskRow, 'id' | 'done_comment'> & { merged_commit_sha?: string | null },
+  step?: Pick<PipelineStep, 'kind' | 'proof' | 'agentType'>,
 ): StepOutcome {
   return isHumanStepKind(kind)
     ? humanStepOutcome(task)
-    : stepOutcome(kind, { done_comment: task.done_comment, merged_commit_sha: task.merged_commit_sha ?? null });
+    : stepOutcome(kind, { done_comment: task.done_comment, merged_commit_sha: task.merged_commit_sha ?? null }, step);
 }
 
 /** Who a person's step waits for: the account it names when that account
@@ -176,6 +177,51 @@ export function openHumanStep(after: TaskRow, root: TaskRow, step: PipelineStep,
     console.error(`[human-step] notification for ${id} not created: ${(err as Error).message}`);
   }
   return taskId;
+}
+
+/**
+ * Starts a chain whose entry step is a person's (`step`), on its root task:
+ * the root freezes `definition`, stands for the entry step, and waits for
+ * its assignee as any person's step does (`holdsForPerson`); no mission ever
+ * runs it. Called by the dispatcher instead of a spawn. A named assignee who
+ * can no longer sign in blocks the root with the reason. False when the root
+ * had already started (nothing to open).
+ */
+export function openHumanEntry(root: TaskRow, definition: PipelineDefinition, step: PipelineStep, now = Date.now()): boolean {
+  const assignee = assigneeOf(step, root);
+  const id = randomUUID();
+  const opened = dbApi.openHumanEntry(root.id, definition, {
+    id, step_id: step.id,
+    assignee_user_id: assignee === 'unavailable' ? null : assignee.userId,
+    opened_at: now,
+    deadline_at: step.deadlineHours !== undefined ? now + step.deadlineHours * HOUR_MS : null,
+  });
+  if (!opened) return false;
+  if (assignee === 'unavailable') {
+    dbApi.updateTaskStatus(root.id, 'BLOCKED', {
+      blockedReason: `Step ${step.id} waits for an account that no longer exists or is disabled. Choose another assignee in the pipeline, `
+        + 'or let a superadmin close the step once the task is back in the queue.',
+      blockedReasonCode: daemonMessage('human_step_assignee_unavailable', { step: step.id }),
+    });
+    console.warn(`[human-step] root ${root.id} (entry step ${step.id}) → BLOCKED: its named assignee is unavailable`);
+    return true;
+  }
+  console.log(`[human-step] root ${root.id} starts on the person's step ${step.id} (${id}): waits for its assignee`);
+  try {
+    createNotification({
+      type: 'report',
+      title: 'A step is waiting for you',
+      body: `${root.title}: step ${step.id} waits for you. Open this card to fill in its form.`,
+      message: daemonMessage('human_step_waiting', { title: root.title, step: step.id }),
+      taskId: root.id,
+      anchor: `human-step:${id}`,
+      ownerUserId: assignee.userId,
+      dismissOn: ['task_done'],
+    });
+  } catch (err) {
+    console.error(`[human-step] notification for ${id} not created: ${(err as Error).message}`);
+  }
+  return true;
 }
 
 /** Writes the task of a person's step, unannounced: `openHumanStep` holds

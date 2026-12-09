@@ -1166,7 +1166,7 @@ export function isPluginProof(proof: StepProof): proof is PluginStepProof {
  * was; a step that touches no repository, or a person's step, is a chore
  * (a person's entry waits for them, `human-step.ts`).
  */
-export function rootTaskTypeOf(def: { steps: readonly Pick<PipelineStep, 'kind'>[] }): 'code' | 'chore' {
+export function rootTaskTypeOf(def: { steps: readonly { kind: string }[] }): 'code' | 'chore' {
   const entry = def.steps[0];
   return entry && (entry.kind === 'chore' || isHumanStepKind(entry.kind)) ? 'chore' : 'code';
 }

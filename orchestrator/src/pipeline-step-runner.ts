@@ -18,13 +18,15 @@
  * blocks a step whose named agent was removed or moved since
  * (`stepAgentRefusal`), never falling back on the post in silence.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { loadConfig } from './agent-config.js';
 import { repositoryOfSync } from './git.js';
 import { previewRoleAgent, roleForTaskType } from './agent-seed.js';
-import { agentNameKey } from './agent-name.js';
+import { agentNameKey, isValidAgentName } from './agent-name.js';
+import { canonicalAgentRoleId } from './agent-roles.js';
 import { dbApi, isTaskType } from './db.js';
-import { agentConfig } from './paths.js';
+import { AGENTS_DIR, agentConfig } from './paths.js';
+import { projectFromCwd } from './task-project.js';
 import { isChainStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { entryStepOf, partStepById } from './pipeline-evaluator.js';
 import { readRoles, type TaskRole } from './projects.js';
@@ -39,6 +41,67 @@ import { unresolvedTemplateStep } from './kanban-step-templates.js';
 export function stepAgentOf(definition: PipelineDefinition, step: PipelineStep | string | undefined): string | null {
   if (definition.builtin) return null;
   return partStepById(definition, typeof step === 'string' ? step : step?.id)?.agent ?? null;
+}
+
+/**
+ * The agents of the agent type `agentType` (`config.role`, a legacy alias
+ * read as its role) that belong to `project` (`config.project`, else the
+ * project their folder names), by name. Orchestrators and ephemeral agents
+ * never run a step.
+ */
+export function agentsOfType(agentType: string, project: string): string[] {
+  if (!existsSync(AGENTS_DIR)) return [];
+  const key = project.toLowerCase();
+  const out: string[] = [];
+  for (const name of readdirSync(AGENTS_DIR)) {
+    if (!isValidAgentName(name) || !existsSync(agentConfig(name))) continue;
+    let cfg;
+    try { cfg = loadConfig(name); } catch { continue; }
+    if (!cfg.role || canonicalAgentRoleId(cfg.role) !== agentType) continue;
+    if (cfg.orchestrator === true || cfg.ephemeral === true) continue;
+    if ((cfg.project ?? projectFromCwd(cfg.cwd))?.toLowerCase() !== key) continue;
+    out.push(name);
+  }
+  return out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * The agent of `agentType` in `project` that runs a step's task: the least
+ * busy one (fewest PENDING and IN_PROGRESS tasks assigned to it, `exclude`
+ * the task being dispatched, which would count against the agent it was
+ * created on), ties broken by name. Null when the project has no agent of
+ * that type: the dispatcher blocks the task with the reason
+ * (`stepAgentRefusal`), never runs it on another type.
+ */
+export function leastBusyAgentOf(agentType: string, project: string | null, exclude?: string): string | null {
+  if (!project) return null;
+  const agents = agentsOfType(agentType, project);
+  if (agents.length <= 1) return agents[0] ?? null;
+  const load = new Map<string, number>(agents.map((a) => [agentNameKey(a), 0]));
+  for (const status of ['PENDING', 'IN_PROGRESS'] as const) {
+    for (const task of dbApi.listTasks(status)) {
+      if (task.id === exclude) continue;
+      const k = agentNameKey(task.agent_name);
+      const n = load.get(k);
+      if (n !== undefined) load.set(k, n + 1);
+    }
+  }
+  // `agents` is sorted by name, and the sort is stable: a tie keeps that order.
+  return [...agents].sort((a, b) => load.get(agentNameKey(a))! - load.get(agentNameKey(b))!)[0]!;
+}
+
+/**
+ * Who runs `step` in a chain of `project`: the agent it names, else, for a
+ * step run by an agent type, the least busy agent of that type there
+ * (`leastBusyAgentOf`), else null (the step runs on its post, resolved by
+ * the caller as always).
+ */
+export function stepRunnerOf(
+  definition: PipelineDefinition, step: PipelineStep | undefined, project: string | null, exclude?: string,
+): string | null {
+  if (definition.builtin || !step) return null;
+  if (step.agent !== undefined) return step.agent;
+  return step.agentType !== undefined ? leastBusyAgentOf(step.agentType, project, exclude) : null;
 }
 
 /** Does the agent exist? A name that is not one path segment does not. */
@@ -73,6 +136,9 @@ function sameProject(a: string | null | undefined, b: string | null | undefined)
  *  resolves to no agent there. `agent` is the step's own, never the caller's. */
 export type PipelineUnavailable =
   | { step: string; kind: string; reason: 'no_agent' }
+  /** The step's agent type has no agent in the project (or there is no
+   *  project to look in). `agentType` is the pipeline's, never the caller's. */
+  | { step: string; kind: string; reason: 'no_agent_type'; agentType: string }
   | { step: string; kind: string; reason: 'agent_elsewhere'; agent: string }
   | { step: string; kind: string; reason: 'agent_other_repo'; agent: string }
   /** An agent the step falls to (its post's, or the task's own when the post
@@ -193,6 +259,14 @@ export function pipelineUnavailable(
   const repository = oneRepository && project ? projectRepositoryOf(project) : null;
   const outside = (agent: string) => repository === null || agentRepositoryOf(agent) !== repository;
   for (const step of agentRunSteps(definition)) {
+    // A step run by an agent type needs one agent of that type in the
+    // project: the least busy one runs it, chosen at dispatch.
+    if (step.agentType !== undefined) {
+      if (!project || agentsOfType(step.agentType, project).length === 0) {
+        return { step: step.id, kind: step.kind, reason: 'no_agent_type', agentType: step.agentType };
+      }
+      continue;
+    }
     if (step.agent !== undefined) {
       if (!project || !sameProject(agentProjectOf(step.agent), project)) {
         return { step: step.id, kind: step.kind, reason: 'agent_elsewhere', agent: step.agent };
@@ -278,6 +352,7 @@ export function taskPipelineAvailability(
 /** The reason in one English sentence, for an error or a log. */
 export function describePipelineUnavailable(u: PipelineUnavailable): string {
   if (u.reason === 'no_agent') return `not available in this project: no agent for the ${u.kind} step`;
+  if (u.reason === 'no_agent_type') return `not available in this project: no ${u.agentType} agent in this project`;
   if (u.reason === 'agent_other_repo') return `not available in this project: ${u.agent}, who runs the ${u.kind} step, works in another repository`;
   if (u.reason === 'runner_other_repo') return `not available in this project: the agent that would run the ${u.kind} step works outside this project's Git repository`;
   if (u.reason === 'template_unresolved') return `not available: the step template of the ${u.kind} step "${u.step}" no longer exists, or its owner no longer sees it`;
@@ -290,7 +365,14 @@ export function describePipelineUnavailable(u: PipelineUnavailable): string {
  * no longer works in the project's repository.
  * The dispatcher blocks the task with it before the spawn.
  */
-export function stepAgentRefusal(step: Pick<PipelineStep, 'agent' | 'kind'>, project: string | null): string | null {
+export function stepAgentRefusal(step: Pick<PipelineStep, 'agent' | 'kind'> & { agentType?: string }, project: string | null): string | null {
+  // A step run by an agent type: one agent of that type in the project, or
+  // the step waits for a person to add one.
+  if (step.agentType !== undefined) {
+    if (!project) return `the ${step.kind} step runs on a ${step.agentType} agent of the task's project, and this task has no project`;
+    if (agentsOfType(step.agentType, project).length === 0) return `no ${step.agentType} agent in this task's project runs the ${step.kind} step: add one, then put the task back in the queue`;
+    return null;
+  }
   if (step.agent === undefined) return null;
   const home = agentProjectOf(step.agent);
   if (home === undefined) return `the agent ${step.agent} that runs the ${step.kind} step no longer exists`;

@@ -12,6 +12,10 @@ import type { TaskFallbackOverride } from './backend-fallback.js';
 import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
 import { getKanbanPipelineForAccount } from './kanban-pipelines.js';
 import { unresolvedTemplateStep } from './kanban-step-templates.js';
+import { isChainRoot } from './pipeline-chain.js';
+import { stepRunnerOf } from './pipeline-step-runner.js';
+import { loadConfig } from './agent-config.js';
+import { taskProjectSlug } from './task-project.js';
 
 export type UserPipelineStep = { definition: PipelineDefinition; step: PipelineStep };
 
@@ -59,10 +63,12 @@ function namesUserPipeline(id: string | null): id is string {
  * cannot give the agent one contract and its closing another.
  */
 export function pendingRootOf(task: TaskRow): PendingRoot | null {
-  if (task.type !== 'code' || task.verification_root_id || task.started_at != null) return null;
+  if (!isChainRoot(task) || task.verification_root_id || task.started_at != null) return null;
   if (dbApi.getChainPipeline(task.id)) return null;
   const id = task.pipeline;
-  if (!namesUserPipeline(id)) return { definition: builtinDefinitionFor(id) };
+  // A chore root names a user pipeline (`isChainRoot`); a code root may name
+  // none, or a built-in.
+  if (!namesUserPipeline(id)) return task.type === 'code' ? { definition: builtinDefinitionFor(id) } : null;
   const stored = getKanbanPipelineForAccount(id, task.owner_user_id ?? null)?.definition;
   if (!stored) return { unresolvedPipelineId: id };
   // A template its owner can no longer use: the pipeline is not what it was
@@ -137,7 +143,9 @@ export type StepLlmCache = { userRoots?: ReadonlySet<string> };
  * board of built-in chains as cheap as it was.
  */
 function cheapUserStepOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?: PipelineDefinition | null): UserPipelineStep | null {
-  if (!['code', 'review', 'merge', 'doc'].includes(task.type)) return null;
+  // A chore stands for a step run by an agent type that touches no
+  // repository, a person's step, or a root that starts with either.
+  if (!['code', 'review', 'merge', 'doc', 'chore'].includes(task.type)) return null;
   if (rootDefinition) return userPipelineStepOf(task, rootDefinition);
   const roots = cache?.userRoots ?? dbApi.listUserChainRoots();
   if (cache && !cache.userRoots) cache.userRoots = roots;
@@ -156,12 +164,29 @@ export function taskRoleOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?:
 }
 
 /**
- * The agent a task's user pipeline step names (`agent`), which runs it instead
- * of the agent of its post, or null: a built-in step, a step that runs on its
- * post, a task that stands for no step.
+ * The agent that runs a task's user pipeline step instead of the agent of its
+ * post, or null: the agent the step names (`agent`), or, for a step run by an
+ * agent type, the least busy agent of that type in the task's project
+ * (`leastBusyAgentOf`, read again at each dispatch, null when there is none:
+ * `taskAgentTypeOf` then tells the dispatcher to block it). Null too for a
+ * built-in step, a step that runs on its post, a task that stands for no step.
  */
 export function taskStepAgentOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?: PipelineDefinition | null): string | null {
-  return cheapUserStepOf(task, cache, rootDefinition)?.step.agent ?? null;
+  const user = cheapUserStepOf(task, cache, rootDefinition);
+  if (!user) return null;
+  if (user.step.agent !== undefined) return user.step.agent;
+  if (user.step.agentType === undefined) return null;
+  return stepRunnerOf(user.definition, user.step, taskProjectOf(task), task.id);
+}
+
+/** The agent type a task's user pipeline step runs on, or null. */
+export function taskAgentTypeOf(task: TaskRow, cache?: StepLlmCache, rootDefinition?: PipelineDefinition | null): string | null {
+  return cheapUserStepOf(task, cache, rootDefinition)?.step.agentType ?? null;
+}
+
+/** The project a task runs in, as the dispatcher reads it (`taskProjectSlug`). */
+function taskProjectOf(task: TaskRow): string | null {
+  try { return taskProjectSlug(task, loadConfig(task.agent_name)); } catch { return task.project ?? null; }
 }
 
 /**

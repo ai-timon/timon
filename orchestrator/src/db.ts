@@ -3,7 +3,7 @@ import { backfillWakeParentsOnce } from './wake-parent-backfill.js';
 import { builtinDefinitionFor, definitionFor, isBuiltinPipelineId, isSelfMergePipeline, setUserPipelineResolver } from './pipeline-modes.js';
 import type { PipelineDefinition, PipelineStep } from './pipeline-definition.js';
 import {
-  chainDefinitionOf, chainStepOf, freezePipelineCopy, readPipelineCopy, type ChainDefinition, type FrozenPipelineCopy,
+  chainDefinitionOf, chainStepOf, freezePipelineCopy, isChainRoot, readPipelineCopy, type ChainDefinition, type FrozenPipelineCopy,
 } from './pipeline-chain.js';
 import { withPluginRecord } from './kanban-step-registry.js';
 import { landingRankSql, TODO_LANDING_RANK, type TodoIntegrationRow, type TodoLandingState } from './todo-landing.js';
@@ -6349,7 +6349,9 @@ export const dbApi = {
     const firstStart = db.transaction((): boolean => {
       const now = Date.now();
       const started = markTaskStartedStmt.run(now, id).changes === 1;
-      if (started && prev?.type === 'code' && !prev.verification_root_id) {
+      // A chore root (a pipeline that starts with a step touching no
+      // repository) freezes only the definition its dispatch read.
+      if (started && prev && !prev.verification_root_id && (prev.type === 'code' || (isChainRoot(prev) && rootDefinition))) {
         // The copy records which plugin, at which version, provides each
         // plugin kind or proof it names (`kanban-step-registry.ts`).
         const copy = freezePipelineCopy(withPluginRecord(rootDefinition ?? definitionFor(prev.pipeline)));
@@ -6449,6 +6451,29 @@ export const dbApi = {
       `INSERT OR IGNORE INTO chain_human_steps (id, root_task_id, task_id, step_id, iteration, assignee_user_id, status, opened_at, deadline_at)
        VALUES (@id, @root_task_id, @task_id, @step_id, @iteration, @assignee_user_id, 'pending', @opened_at, @deadline_at)`,
     ).run(h).changes === 1;
+  },
+  /**
+   * Starts a chain whose entry step is a person's, on its root task itself:
+   * the definition its dispatch read is frozen, the root stands for the entry
+   * step, and the person's row opens, in one transaction, so the root never
+   * waits for a person without its copy. No mission runs it. False when the
+   * root already started (a replay).
+   */
+  openHumanEntry(
+    rootId: string, definition: PipelineDefinition,
+    h: Pick<ChainHumanStepRow, 'id' | 'step_id' | 'assignee_user_id' | 'opened_at' | 'deadline_at'>,
+  ): boolean {
+    return db.transaction((): boolean => {
+      if (markTaskStartedStmt.run(h.opened_at, rootId).changes !== 1) return false;
+      const copy = freezePipelineCopy(withPluginRecord(definition));
+      insertChainPipelineStmt.run(rootId, copy.pipeline_id, copy.version, copy.definition, h.opened_at);
+      setTaskChainStepStmt.run(h.step_id, rootId);
+      db.prepare(
+        `INSERT OR IGNORE INTO chain_human_steps (id, root_task_id, task_id, step_id, iteration, assignee_user_id, status, opened_at, deadline_at)
+         VALUES (@id, @root_task_id, @task_id, @step_id, 1, @assignee_user_id, 'pending', @opened_at, @deadline_at)`,
+      ).run({ ...h, root_task_id: rootId, task_id: rootId });
+      return true;
+    }).immediate();
   },
   getHumanStep(id: string): ChainHumanStepRow | undefined {
     return db.prepare(`SELECT * FROM chain_human_steps WHERE id = ?`).get(id) as ChainHumanStepRow | undefined;

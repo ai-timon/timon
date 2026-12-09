@@ -288,7 +288,9 @@ function runIssues(def: PipelineDefinition): KanbanPipelineIssue[] {
     if (step.kind === 'review' && failTarget?.kind === 'merge') {
       issues.push({ path: ['steps', index, 'on', 'fail'], message: 'a refused review never leads to a merge step: the merge waits for a passing review' });
     }
-    if (step.kind === 'review' && !step.proof.some((p) => p.id === 'review_verdict')) {
+    // A step run by an agent type that reads the worktree may pass on its
+    // contract alone: its pass rule says how it leaves.
+    if (step.kind === 'review' && step.agentType === undefined && !step.proof.some((p) => p.id === 'review_verdict')) {
       issues.push({ path: ['steps', index, 'proof'], message: 'a review step needs a review_verdict proof: its verdict is what it passes or fails on' });
     }
     if (step.kind === 'merge' && !step.proof.some((p) => p.id === 'merged_sha')) {

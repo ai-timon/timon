@@ -32,7 +32,7 @@
  * digest read it, and both must stay testable without the database.
  */
 import {
-  isHumanStepKind, requiresApproval, visitBudgetOf, type ChainStepKind, type PipelineDefinition, type PipelineStep, type StepEvent,
+  decidesOutcome, isHumanStepKind, requiresApproval, visitBudgetOf, type ChainStepKind, type PipelineDefinition, type PipelineStep, type StepEvent,
 } from './pipeline-definition.js';
 import { readReviewOutput, type ContractSource } from './pipeline-contracts.js';
 import { parseReviewVerdict } from './review-verdict.js';
@@ -236,13 +236,20 @@ export function maxIterationsOf(def: PipelineDefinition, stepId: string): number
  * is DONE (a merge without a sha is refused or blocked by its own guard
  * before it gets here).
  */
-export function stepOutcome(kind: string, task: ContractSource): StepOutcome {
+export function stepOutcome(
+  kind: string, task: ContractSource, step?: Pick<PipelineStep, 'kind' | 'proof' | 'agentType'>,
+): StepOutcome {
   if (isHumanStepKind(kind)) {
     // Written by the daemon alone (`human-step.ts`), never by the person.
     if (task.done_comment?.startsWith(HUMAN_STEP_TIMEOUT_LINE)) return 'timeout';
     return parseReviewVerdict(task.done_comment).verdict === 'changes_requested' ? 'fail' : 'pass';
   }
-  if (kind !== 'review') return 'pass';
+  // A step run by an agent type decides only through its pass rule: a
+  // decision is the verdict line its checked closing was stored with
+  // (`withVerdictLine`), whatever its kind; a contract passes once DONE.
+  if (step?.agentType !== undefined) {
+    if (!decidesOutcome(step)) return 'pass';
+  } else if (kind !== 'review') return 'pass';
   const reading = readReviewOutput(task);
   if (!reading.ok) return 'unreadable';
   return reading.output.verdict === 'pass' ? 'pass' : 'fail';

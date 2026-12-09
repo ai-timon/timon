@@ -37,7 +37,7 @@ export function approvalGateOf(task: TaskRow): ApprovalGate | null {
   if (task.status !== 'DONE') return null;
   const user = userPipelineStepOf(task);
   if (!user || !requiresApproval(user.step)) return null;
-  if (stepOutcome(user.step.kind, task) !== 'pass') return null;
+  if (stepOutcome(user.step.kind, task, user.step) !== 'pass') return null;
   const rootId = dbApi.chainDefinitionOf(task).rootId;
   if (!rootId) return null;
   return { definition: user.definition, step: user.step, rootId, approval: dbApi.chainApprovalOfTask(task.id) };
