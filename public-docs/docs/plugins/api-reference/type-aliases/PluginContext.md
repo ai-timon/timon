@@ -288,6 +288,19 @@ The picture's URL, or `null` once removed.
 
 > **approvals**: [`PluginApprovals`](PluginApprovals.md)
 
+Tool-use approvals (Allow / Deny) that wait for a person, across every
+project, `approvals:read` / `approvals:resolve` (API 25). Same bound as
+`ctx.questions`: in a request, the caller's missions; in a job, the
+missions owned by `plugin:<id>`. A card outside that view answers as one
+that does not exist. `resolve` goes through the same path as a click, so
+the agent resumes exactly as it would. The card is a projection (tool,
+a bounded and redacted view of the input, mission, agent, created and
+expires); the raw payload never leaves. `relayedVia` is the same optional
+channel label as on `ctx.questions.resolve`. Both permissions are
+sensitive. Errors carry a `code` (`PluginApprovalErrorCode`); the events
+are `approval_pending` / `approval_resolved` (`events:subscribe` +
+`approvals:read`).
+
 ***
 
 ### backendAccounts
@@ -924,6 +937,8 @@ them (`origin`); they run as the plugin itself.
 ##### Call Signature
 
 > **on**\<`K`\>(`kind`, `handler`): () => `void`
+
+API 25: `approval_pending` / `approval_resolved` also need `approvals:read`.
 
 ###### Type Parameters
 
@@ -2571,9 +2586,12 @@ an answer, across every project, `questions:read` / `questions:answer`
 conversation: a card outside that view answers as one that does not exist.
 `answer` is sensitive: it unblocks the agent on the user's behalf, and
 answering a Kanban plan has the agent apply it. Tool-use approvals are not
-questions and are not listed. Errors carry a `code` (`PluginQuestionErrorCode`);
+questions and are not listed (`ctx.approvals`). `resolve` takes an optional
+`relayedVia`: a short label of the channel that carried the person's
+decision, journaled next to who answered, with the account of the request.
+Errors carry a `code` (`PluginQuestionErrorCode`);
 the events are `question_pending` / `question_resolved` (`events:subscribe`
-+ `questions:read`).
++ `questions:read`). A resolved event also carries `decidedBy` and `relayedVia`.
 
 ***
 

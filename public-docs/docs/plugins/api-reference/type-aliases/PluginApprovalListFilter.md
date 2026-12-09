@@ -17,8 +17,12 @@
 
 > `optional` **project?**: `string`
 
+Project slug of the agent that asks.
+
 ***
 
 ### tool?
 
 > `optional` **tool?**: `string`
+
+Tool name, matched exactly.
