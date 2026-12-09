@@ -63,7 +63,7 @@ export type PipelineEditorValue = {
    *  `saving` holds while it reads. False when the read failed: the draft
    *  and the conflict stay, `writeError` says why. */
   resolveConflict: () => Promise<boolean>;
-  /** Starts a new pipeline (one code step), not saved until `save`. */
+  /** Starts a new pipeline with no step, not saved until `save` (which refuses it while it has none). */
   create: (name: string) => void;
   /** Copies a pipeline (a built-in or one of the account's) and selects the copy. */
   duplicate: (id: string, name?: string) => Promise<boolean>;

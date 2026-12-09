@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import {
-  BookOpen, Code2, Copy, GitMerge, GitPullRequest, ListChecks, Lock, Plus, Puzzle, SearchCheck, Shapes, Trash2, User, UserCheck, type LucideIcon,
+  BookOpen, Code2, Copy, GitMerge, GitPullRequest, ListChecks, Lock, MoreHorizontal, Plus, Puzzle, Replace, SearchCheck, Shapes, Trash2, User, UserCheck,
+  type LucideIcon,
 } from 'lucide-react';
+import { AnchoredPopover } from '@/components/anchored-popover';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +19,9 @@ import {
 import {
   AddJobStepButton, AddProof, AgentFields, agentTypeLabel, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, StepRunnerFields,
   PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
+  canReplaceStep, FirstStepButton, ReplaceStepButton, ReplaceStepList, replaceRemovalText,
 } from './pipeline-step-editing';
+import { currentReplaceNotice, replaceNoticeFor, subscribeReplaceNotice } from './replace-notice';
 import { HumanStepForm } from './human-step-form';
 import {
   canvasArrows, canvasLayout, chainSummary, approvalOtherwise, failGoesBack, hasOwnInstructions, leavesWhen, orderPipelines, passTarget, proofOtherwise,
@@ -173,12 +177,79 @@ function PipelineList({ editor }: { editor: PipelineEditorValue }): ReactElement
 
 // ─── Canvas ──────────────────────────────────────────────────────────────
 
+/**
+ * The menu of a step on the canvas: "Replace with…", which opens the same
+ * list as "+" in place, and removing the step when it can go.
+ */
+function StepMenu({ step, editor, pipeline }: { step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView }): ReactElement {
+  const [open, setOpen] = useState<false | 'menu' | 'replace'>(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <button ref={anchor} type="button" data-step-menu={step.id} aria-haspopup="menu" aria-expanded={!!open} disabled={editor.saving}
+        aria-label={t('kanbanPipelines.replace.menu', { step: stepTitle(step) })} title={t('kanbanPipelines.replace.menu', { step: stepTitle(step) })}
+        onClick={() => setOpen((o) => (o ? false : 'menu'))}
+        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+        <MoreHorizontal className="size-4" aria-hidden />
+      </button>
+      <AnchoredPopover open={!!open} onClose={close} anchorRef={anchor} align="end" width={260} label={t('kanbanPipelines.replace.menu', { step: stepTitle(step) })}>
+        {open === 'replace' ? (
+          <ReplaceStepList editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} open onDone={close} />
+        ) : (
+          <div role="menu" className="flex flex-col gap-0.5 p-1.5">
+            <button type="button" role="menuitem" data-step-menu-replace={step.id} onClick={() => setOpen('replace')}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted">
+              <Replace className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.replace.action')}
+            </button>
+            {canRemoveStep(pipeline.steps, step.id) && (
+              <button type="button" role="menuitem" data-step-menu-remove={step.id}
+                onClick={() => { close(); editor.edit({ name: pipeline.name, steps: removeStep(pipeline.steps, step.id) }); }}
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted">
+                <Trash2 className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.replace.remove')}
+              </button>
+            )}
+          </div>
+        )}
+      </AnchoredPopover>
+    </>
+  );
+}
+
+/** What the last replacement of this step took away, until the next edit. */
+function ReplaceNoticeLines({ step, pipeline }: { step: PipelineStepView; pipeline: KanbanPipelineView }): ReactElement | null {
+  const notice = useSyncExternalStore(subscribeReplaceNotice, currentReplaceNotice, () => null);
+  const removed = replaceNoticeFor(notice, pipeline.id, step.id, pipeline.steps);
+  if (!removed.length) return null;
+  return (
+    <div data-replace-notice={step.id} role="status" className="mt-1.5 flex w-60 flex-col gap-0.5 rounded-md bg-warning/10 px-2.5 py-2 text-[11.5px]">
+      <span className="font-medium">{t('kanbanPipelines.replace.removedTitle')}</span>
+      {removed.map((r, i) => <span key={i} data-replace-removed={`${r.step}:${r.event}`} className="text-muted-foreground">{replaceRemovalText(r, step.id)}</span>)}
+    </div>
+  );
+}
+
 function StepCard({ step, editor, pipeline, looped = false, adjusted = false }: {
   step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView;
   /** On a loop: the visit budget the card shows is what stops it, and stands out. */
   looped?: boolean;
   /** A project changed this step for itself (its settings' adjustments screen). */
   adjusted?: boolean;
+}): ReactElement {
+  const menu = canReplaceStep(editor, step);
+  return (
+    <div className="relative flex flex-col items-center">
+      <StepCardFace step={step} editor={editor} pipeline={pipeline} looped={looped} adjusted={adjusted} menu={menu} />
+      {menu && <StepMenu step={step} editor={editor} pipeline={pipeline} />}
+      <ReplaceNoticeLines step={step} pipeline={pipeline} />
+    </div>
+  );
+}
+
+function StepCardFace({ step, editor, pipeline, looped, adjusted, menu }: {
+  step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView; looped: boolean; adjusted: boolean;
+  /** The step's menu sits in the card's corner: the header leaves it room. */
+  menu: boolean;
 }): ReactElement {
   const selected = editor.selectedStepId === step.id;
   const behaviour = stepBehaviours(step)[0];
@@ -198,7 +269,7 @@ function StepCard({ step, editor, pipeline, looped = false, adjusted = false }: 
         selected ? 'ring-2 ring-primary' : issues ? 'ring-2 ring-destructive' : 'hover:shadow-md',
       )}
     >
-      <span className="flex items-center gap-2.5 px-3 py-2.5">
+      <span className={cn('flex items-center gap-2.5 py-2.5 pl-3', menu ? 'pr-10' : 'pr-3')}>
         <KindTile kind={step.kind} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] font-semibold">{stepTitle(step)}</span>
@@ -342,10 +413,34 @@ function Arcs({ arrows, boxes }: { arrows: CanvasArrow[]; boxes: ReadonlyMap<str
 }
 
 /** Also drawn read-only on an agent's proposal card (`kanban-proposal-preview.tsx`). */
-export function Canvas({ pipeline, editor, adjusted }: {
+export function Canvas({ pipeline, editor, adjusted, emptyRefused = false }: {
   pipeline: KanbanPipelineView; editor: PipelineEditorValue;
   /** The steps a project adjusted, marked on their card. */
   adjusted?: ReadonlySet<string>;
+  /** A save of this empty pipeline was just tried: say why it was not sent. */
+  emptyRefused?: boolean;
+}): ReactElement {
+  if (!pipeline.steps.length) return <EmptyCanvas pipeline={pipeline} editor={editor} refused={emptyRefused} />;
+  return <StepsCanvas pipeline={pipeline} editor={editor} adjusted={adjusted} />;
+}
+
+/** A new pipeline starts with no step: one control picks the first, from the same list as every "+". */
+function EmptyCanvas({ pipeline, editor, refused }: { pipeline: KanbanPipelineView; editor: PipelineEditorValue; refused: boolean }): ReactElement {
+  return (
+    <div data-pipeline-canvas={pipeline.id} data-pipeline-empty className="m-auto flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <p className="m-0 max-w-sm text-[13px] text-muted-foreground">{t('kanbanPipelines.edit.emptyHint')}</p>
+      <FirstStepButton editor={editor} pipeline={pipeline} kindLabel={kindLabel} />
+      {refused && (
+        <p role="alert" data-pipeline-no-steps className="m-0 rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
+          {t('kanbanPipelines.edit.noSteps')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StepsCanvas({ pipeline, editor, adjusted }: {
+  pipeline: KanbanPipelineView; editor: PipelineEditorValue; adjusted?: ReadonlySet<string>;
 }): ReactElement {
   const { stack, job } = canvasLayout(pipeline);
   const arrows = canvasArrows(pipeline);
@@ -757,6 +852,7 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
           )}
         </header>
         <IssueLines issues={headIssues} />
+        <ReplaceStepButton editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} />
 
         {behaviours.length > 0 && (
           <Section title={t('kanbanPipelines.inspector.builtinBehaviour')}>
@@ -952,7 +1048,11 @@ function Banner({ tone, children, action }: { tone: 'muted' | 'danger' | 'warnin
   );
 }
 
-function PipelineHeader({ pipeline, editor }: { pipeline: KanbanPipelineView; editor: PipelineEditorValue }): ReactElement {
+function PipelineHeader({ pipeline, editor, onEmptySave }: {
+  pipeline: KanbanPipelineView; editor: PipelineEditorValue;
+  /** Save pressed on a pipeline with no step: the canvas says why nothing is sent. */
+  onEmptySave: () => void;
+}): ReactElement {
   const editing = !editor.readOnly;
   const isNew = pipeline.id === NEW_PIPELINE_ID;
   const nameIssues = editor.issues.filter((i) => i.path[0] === 'name' || i.path[0] === 'id');
@@ -978,6 +1078,7 @@ function PipelineHeader({ pipeline, editor }: { pipeline: KanbanPipelineView; ed
     confirmLabel: t('kanbanPipelines.remoteWrites.confirm'),
   });
   const save = async () => {
+    if (!pipeline.steps.length) { onEmptySave(); return; }
     const stored = editor.pipelines.find((p) => p.id === pipeline.id) ?? null;
     if (needsRemoteWriteConfirmation(stored, pipeline, editor.extensions) && !(await confirmRemoteWrites())) return;
     await editor.save();
@@ -1085,6 +1186,8 @@ function PipelineHeader({ pipeline, editor }: { pipeline: KanbanPipelineView; ed
  */
 export function ProductPipelineEditor(): ReactElement | null {
   const editor = usePipelineEditor();
+  // The pipeline whose save was refused for having no step; said while it still has none.
+  const [emptySaved, setEmptySaved] = useState<string | null>(null);
   if (!editor) return null;
   const pipeline = editor.selected;
   return (
@@ -1099,7 +1202,7 @@ export function ProductPipelineEditor(): ReactElement | null {
           the inspector, and the canvas starts directly with the steps. */}
       <PipelineList editor={editor} />
       <div data-pipeline-workspace className="flex min-w-0 flex-none flex-col gap-[var(--timon-island-gap)] lg:min-h-0 lg:flex-1">
-        {pipeline && !editor.error && <PipelineHeader pipeline={pipeline} editor={editor} />}
+        {pipeline && !editor.error && <PipelineHeader pipeline={pipeline} editor={editor} onEmptySave={() => setEmptySaved(pipeline.id)} />}
         <div className="flex min-w-0 flex-none flex-col gap-[var(--timon-island-gap)] lg:min-h-0 lg:flex-1 lg:flex-row">
           <section aria-label={t('kanbanPipelines.canvas.label')} className="timon-island flex min-w-0 flex-none flex-col overflow-x-auto lg:flex-1 lg:overflow-auto">
             {editor.error ? (
@@ -1110,7 +1213,7 @@ export function ProductPipelineEditor(): ReactElement | null {
               </p>
             ) : (
               <>
-                <Canvas pipeline={pipeline} editor={editor} />
+                <Canvas pipeline={pipeline} editor={editor} emptyRefused={emptySaved === pipeline.id} />
                 <div className="flex px-5 pb-4"><Legend pipeline={pipeline} /></div>
               </>
             )}

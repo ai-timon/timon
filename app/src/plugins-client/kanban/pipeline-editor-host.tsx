@@ -15,8 +15,9 @@ import {
   beginWrite, endWrite, isWriting, keptDrafts, subscribeDrafts, updateDrafts, type Drafts,
 } from './pipeline-draft-store';
 import {
-  definitionBody, hasChanges, insertBuiltStep, NEW_PIPELINE_ID, newPipelineDraft, templateStep, type PipelineIssue,
+  definitionBody, hasChanges, insertBuiltStep, insertFirstStep, NEW_PIPELINE_ID, newPipelineDraft, replaceStep, templateStep, type PipelineIssue,
 } from './pipeline-edit-model';
+import { setReplaceNotice } from './replace-notice';
 import { hasNewStepTypeOutcome, subscribeNewStepType, takeNewStepTypeOutcome } from './new-step-type';
 import { PipelineEditorProvider, type PipelineEditorValue } from './pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
@@ -218,8 +219,9 @@ export function PipelineEditorHost(): ReactElement {
   }, [loading, owner, canEdit, savedById, setDrafts, handoffs, dirtyIds]);
 
   // Back from "Create a new step type…": the saved template becomes a step at
-  // the "+" it was asked from, in that pipeline's draft; a cancel only selects
-  // the pipeline again, unchanged.
+  // the "+" it was asked from (the first step of an empty pipeline), or takes
+  // the place of the step "Replace with…" was asked from, in that pipeline's
+  // draft; a cancel only selects the pipeline again, unchanged.
   const [stepTypes, setStepTypes] = useState(0);
   useEffect(() => subscribeNewStepType(() => setStepTypes((n) => n + 1)), []);
   useEffect(() => {
@@ -227,13 +229,25 @@ export function PipelineEditorHost(): ReactElement {
     const outcome = takeNewStepTypeOutcome()!;
     const base = drafts.get(outcome.pipelineId) ?? savedById.get(outcome.pipelineId);
     setSelectedId(outcome.pipelineId);
-    setSelectedStepId(outcome.afterId);
-    if (!outcome.template || !base || base.builtin || !base.steps.some((s) => s.id === outcome.afterId)) return;
-    const step = templateStep(outcome.template, base.steps);
+    setSelectedStepId(outcome.afterId || null);
+    if (!outcome.template || !base || base.builtin) return;
+    const first = !outcome.replace && outcome.afterId === '' && base.steps.length === 0;
+    if (!first && !base.steps.some((s) => s.id === outcome.afterId)) return;
+    const others = outcome.replace ? base.steps.filter((s) => s.id !== outcome.afterId) : base.steps;
+    const step = templateStep(outcome.template, others);
     if (!step) return;
-    const next = insertBuiltStep(base.steps, outcome.afterId, step);
-    setDrafts((all) => withDraft(all, outcome.pipelineId, { ...(all.get(outcome.pipelineId) ?? base), steps: next.steps }));
-    setSelectedStepId(next.id);
+    let steps: PipelineStepView[];
+    let id: string;
+    if (outcome.replace) {
+      const next = replaceStep(base.steps, outcome.afterId, step);
+      setReplaceNotice(outcome.pipelineId, outcome.afterId, next.steps, next.removed);
+      ({ steps } = next);
+      id = outcome.afterId;
+    } else {
+      ({ steps, id } = first ? insertFirstStep(step) : insertBuiltStep(base.steps, outcome.afterId, step));
+    }
+    setDrafts((all) => withDraft(all, outcome.pipelineId, { ...(all.get(outcome.pipelineId) ?? base), steps }));
+    setSelectedStepId(id);
   }, [loading, owner, drafts, savedById, setDrafts, stepTypes]);
 
   // The list as the person sees it: each pipeline with its draft, then the new one.
@@ -286,6 +300,11 @@ export function PipelineEditorHost(): ReactElement {
 
   const save = useCallback(async (): Promise<boolean> => {
     if (readOnly || !selected) return false;
+    // The daemon needs a step; said before anything is sent.
+    if (!selected.steps.length) {
+      setNote(selected.id, { error: t('kanbanPipelines.edit.noSteps'), conflict: false, issues: [] });
+      return false;
+    }
     const who = begin();
     if (who === null) return false;
     const id = selected.id;

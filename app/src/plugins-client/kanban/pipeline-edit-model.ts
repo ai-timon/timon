@@ -709,14 +709,107 @@ export function hasChanges(saved: Pick<KanbanPipelineView, 'name' | 'steps'> | n
  */
 export const NEW_PIPELINE_ID = ':new';
 
-/** A pipeline not saved yet: one code step, terminal. `version` 0 says so. */
-
+/** A pipeline not saved yet, with no step: the person picks the first one,
+ *  as any other, from the step list. `version` 0 says it was never saved. */
 export function newPipelineDraft(name: string): KanbanPipelineView {
   return {
-    id: NEW_PIPELINE_ID, name, version: 0, builtin: false,
-    steps: normalizeLine([defaultStep('code', [])]),
+    id: NEW_PIPELINE_ID, name, version: 0, builtin: false, steps: [],
     owner_user_id: null, created_at: null, updated_at: null,
   };
+}
+
+/** The first step of an empty pipeline: alone, it ends the chain (a doc
+ *  never does, and the daemon then says what is missing). */
+export function insertFirstStep(step: PipelineStepView): { steps: PipelineStepView[]; id: string } {
+  return { steps: [{ ...step, on: {}, terminal: step.kind !== 'doc' }], id: step.id };
+}
+
+/** The kinds a step may be replaced by: any, a doc only at the end of a line
+ *  of more than one step (it leads nowhere, and is written once the chain has
+ *  ended). */
+export function replaceableKinds(steps: readonly PipelineStepView[], id: string): ChainStepKind[] {
+  const line = partLine(steps).filter((s) => s.createdBy === 'daemon');
+  const at = line.findIndex((s) => s.id === id);
+  if (at < 0) return [];
+  const docFits = line.length > 1 && at === line.length - 1;
+  return STEP_KIND_ORDER.filter((k) => k !== 'doc' || docFits);
+}
+
+/** An arrow a replacement took away, from whichever step it left. */
+export type ReplaceRemoval = { step: string; event: TransitionEvent; to: string };
+
+/** The events a step can leave on (`stepEvents` of the editor model, the
+ *  daemon's `executableEvents`), here to keep this module free of a cycle. */
+function eventsOf(step: PipelineStepView): TransitionEvent[] {
+  if (step.kind === 'human') {
+    return ['pass', ...(step.proof.some((p) => p.id === 'review_verdict') ? ['fail' as const] : []),
+      ...(step.deadlineHours !== undefined ? ['timeout' as const] : [])];
+  }
+  return decidesOutcome(step) || step.proof.some((p) => p.id === APPROVAL_PROOF) ? ['pass', 'fail'] : ['pass'];
+}
+
+/**
+ * Replaces a part step by `replacement` (a step built from the "+" list): the
+ * step keeps its id, its place, its visit budget and round bound, and every
+ * arrow it can still carry; it takes everything else from the replacement
+ * (who runs it, repository, pass rule, contract, proofs, instructions,
+ * models, template). An arrow it can no longer carry goes: a fail off a step
+ * that cannot fail, a timeout off a step with no deadline (a person's step
+ * keeps its deadline), a doc's pass to anything but a doc, a review's fail
+ * into a merge. The arrows of the other steps stay, less those that now lead
+ * where their kind cannot go. A new review with no fail gets the repair loop
+ * a new one would. Everything taken away is listed in `removed`.
+ */
+export function replaceStep(
+  steps: readonly PipelineStepView[], id: string, replacement: PipelineStepView,
+): { steps: PipelineStepView[]; removed: ReplaceRemoval[] } {
+  const old = steps.find((s) => s.id === id);
+  if (!old || old.scope !== 'part') return { steps: [...steps], removed: [] };
+  const { deadlineHours: _deadline, maxVisits: _visits, ...taken } = replacement;
+  const placed: PipelineStepView = {
+    ...taken, id, scope: old.scope, createdBy: old.createdBy, maxIterations: old.maxIterations, on: {},
+    terminal: old.terminal && replacement.kind !== 'doc',
+  };
+  if (old.maxVisits !== undefined) placed.maxVisits = old.maxVisits;
+  if (placed.kind === 'human' && old.deadlineHours !== undefined) placed.deadlineHours = old.deadlineHours;
+  const carried = eventsOf(placed);
+  for (const event of TRANSITION_EVENTS) {
+    const to = old.on[event];
+    if (to === undefined || !carried.includes(event)) continue;
+    if (event !== 'fail' && placed.kind === 'doc' && kindOf(steps, to) !== 'doc') continue;
+    if (event === 'fail' && placed.kind === 'review' && kindOf(steps, to) === 'merge') continue;
+    placed.on[event] = to;
+  }
+  const repair = replacement.on.fail;
+  if (carried.includes('fail') && placed.on.fail === undefined && repair !== undefined && repair !== id && steps.some((s) => s.id === repair)) {
+    placed.on.fail = repair;
+  }
+  let next = steps.map((s) => {
+    if (s.id === id) return placed;
+    const dropFail = s.on.fail === id && s.kind === 'review' && placed.kind === 'merge';
+    const dropOn = s.kind === 'doc' && placed.kind !== 'doc';
+    if (!dropFail && !(dropOn && (s.on.pass === id || s.on.timeout === id))) return s;
+    const kept = { ...s.on };
+    if (dropFail) delete kept.fail;
+    if (dropOn && kept.pass === id) delete kept.pass;
+    if (dropOn && kept.timeout === id) delete kept.timeout;
+    return { ...s, on: kept };
+  });
+  // A terminal step replaced by a doc hands the flag back, as a removal does.
+  if (old.terminal && !placed.terminal) {
+    const heir = next.find((s) => s.on.pass === id && s.kind !== 'doc' && s.scope === 'part')
+      ?? [...partLine(next)].reverse().find((s) => s.kind !== 'doc');
+    next = next.map((s) => (s.id === heir?.id ? { ...s, terminal: true } : s));
+  }
+  const removed: ReplaceRemoval[] = [];
+  for (const was of steps) {
+    const now = next.find((s) => s.id === was.id);
+    for (const event of TRANSITION_EVENTS) {
+      const to = was.on[event];
+      if (to && now?.on[event] !== to) removed.push({ step: was.id, event, to });
+    }
+  }
+  return { steps: next, removed };
 }
 
 // ── Issues ─────────────────────────────────────────────────────────────────

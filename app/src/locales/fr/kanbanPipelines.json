@@ -228,6 +228,9 @@
       "insertPersonHint": "Une personne remplit un formulaire ; aucun agent ne la mène",
       "fromLibrary": "Depuis votre bibliothèque d'étapes",
       "newStepType": "Créer un nouveau type d'étape…",
+      "addFirstStep": "Ajouter la première étape",
+      "emptyHint": "Ce pipeline n'a pas encore d'étape. Choisissez la première ; chaque étape propose ensuite un + pour ajouter la suivante.",
+      "noSteps": "Ajoutez au moins une étape avant d'enregistrer : un pipeline sans étape ne lance rien.",
       "removeStep": "Retirer l'étape {step}",
       "modelFromAgentHint": "Le modèle réglé sur l'agent du rôle",
       "fallbackNever": "Ne jamais basculer vers un autre modèle quand le quota est épuisé",
@@ -386,8 +389,7 @@
     "adjust": {
       "rowTitle": "Pipelines de ce projet",
       "rowNone": "Chaque pipeline s'exécute tel qu'il est écrit",
-      "rowAdjusted": "{count, plural, one {# pipeline ajusté pour ce projet} other {# pipelines ajustés pour ce projet}}",
-      "open": "Ajuster",
+      "rowAdjusted": "{count, plural, one {# pipeline ajusté pour ce projet} other {# pipelines ajustés pour ce projet}}",      "open": "Ajuster",
       "title": "Ajuster un pipeline pour ce projet",
       "description": "Ce que vous changez ici ne vaut que pour {project} : le pipeline reste tel quel partout ailleurs. Ses étapes, leurs flèches et qui mène chacune restent celles du pipeline : dupliquez-le pour les changer.",
       "none": "Vous n'avez pas encore de pipeline à vous. Dupliquez un pipeline intégré, puis ajustez la copie.",
@@ -432,6 +434,21 @@
       "label": "Pipelines et étapes",
       "pipelines": "Pipelines",
       "steps": "Étapes"
+    },
+    "replace": {
+      "action": "Remplacer par…",
+      "title": "Remplacer {step} par",
+      "menu": "Actions de l'étape {step}",
+      "remove": "Retirer l'étape",
+      "removedTitle": "Retiré par le remplacement :",
+      "removed": {
+        "pass": "la flèche quand elle passe, vers {step}",
+        "fail": "la flèche quand elle échoue, vers {step}",
+        "timeout": "la flèche après son échéance, vers {step}",
+        "passFrom": "la flèche de {from} quand elle passe, vers {step}",
+        "failFrom": "la flèche de {from} quand elle échoue, vers {step}",
+        "timeoutFrom": "la flèche de {from} après son échéance, vers {step}"
+      }
     },
     "library": {
       "label": "Bibliothèque d'étapes",
