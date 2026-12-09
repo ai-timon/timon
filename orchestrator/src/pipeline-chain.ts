@@ -16,7 +16,7 @@ import {
   storedPipelineDefinitionSchema, withLegacyDocTransition, type PipelineDefinition, type PipelineStep,
 } from './pipeline-definition.js';
 import { entryStepOf, hasPartStepOfKind, partStepById, partStepOf } from './pipeline-evaluator.js';
-import { builtinDefinitionFor } from './pipeline-modes.js';
+import { builtinDefinitionFor, isBuiltinPipelineId } from './pipeline-modes.js';
 
 /** The columns of a task the resolution reads. */
 export type ChainTaskLike = {
@@ -50,6 +50,18 @@ const FOLLOW_UP_TYPES: ReadonlySet<string> = new Set(['review', 'merge', 'doc'])
  *  links; the margin covers follow-ups created by hand, never a cycle. */
 const MAX_DEPTH = 16;
 
+/**
+ * Can the task be a chain's root? A `code` task, as every root was; or a
+ * `chore` that names a user pipeline, the root of a pipeline whose entry
+ * step touches no repository or is a person's (`rootTaskTypeOf`). A chore
+ * that names none (`pipeline` null, or a built-in) is the ordinary chore it
+ * always was.
+ */
+export function isChainRoot(task: Pick<ChainTaskLike, 'type' | 'pipeline' | 'verification_root_id'>): boolean {
+  if (task.type === 'code') return true;
+  return task.type === 'chore' && !task.verification_root_id && task.pipeline != null && !isBuiltinPipelineId(task.pipeline);
+}
+
 function firstDep(task: ChainTaskLike): string | null {
   let deps: unknown;
   try { deps = JSON.parse(task.deps); } catch { return null; }
@@ -74,9 +86,9 @@ export function chainRootOf<T extends ChainTaskLike>(task: T, getTask: (id: stri
     seen.add(current.id);
     if (current.verification_root_id) {
       const root = getTask(current.verification_root_id);
-      return root?.type === 'code' ? root : null;
+      return root && isChainRoot(root) ? root : null;
     }
-    if (current.type === 'code') return current;
+    if (isChainRoot(current)) return current;
     if (!FOLLOW_UP_TYPES.has(current.type)) return null;
     const up = firstDep(current);
     current = up ? getTask(up) : undefined;

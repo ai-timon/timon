@@ -23,7 +23,7 @@
  *
  * Pure: no SQLite, no I/O.
  */
-import type { OutputField, PipelineStep } from './pipeline-definition.js';
+import { verdictPasses, type OutputField, type PipelineStep } from './pipeline-definition.js';
 
 export type StepOutputIssue = { path: (string | number)[]; message: string };
 
@@ -178,7 +178,7 @@ export function readUserStepOutput(step: Pick<PipelineStep, 'output' | 'proof'>,
 
   let verdict: 'pass' | 'changes_requested' | null = null;
   if (verdictProof && verdictProof.id === 'review_verdict') {
-    verdict = given[verdictProof.field] === verdictProof.equals ? 'pass' : 'changes_requested';
+    verdict = verdictPasses(verdictProof, given[verdictProof.field]) ? 'pass' : 'changes_requested';
   }
   const sha = shaProof ? given[shaProof.field] : undefined;
   return { ok: true, output: given, verdict, mergedSha: typeof sha === 'string' ? sha : null };

@@ -57,8 +57,9 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
-import { pendingRootOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskStepAgentOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
-import { requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import { pendingRootOf, taskAgentTypeOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskStepAgentOf, userPipelineStepOf, userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
+import { isHumanStepKind, requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import { entryStepOf } from './pipeline-evaluator.js';
 import { describeStepOutputIssues, readUserStepOutput } from './pipeline-step-output.js';
 import { GIT_MISSING_MESSAGE, GIT_MISSING_REASON, GIT_TASK_TYPES, gitTaskRefusal } from './task-git.js';
 import { repositoryOfSync } from './git.js';
@@ -69,7 +70,7 @@ import {
 import { integrationBaseRef, readProjectIntegration } from './project-integration.js';
 import { plannedJobOf } from './job-landing-policy.js';
 import { holdForPublication } from './publication-approval.js';
-import { holdsForPerson } from './human-step.js';
+import { holdsForPerson, openHumanEntry } from './human-step.js';
 import { accountOverrideAuthority, bypassMissionGrant, pipelineLlmRefusal, spawnWideningRefusal } from './users/privileged-overrides.js';
 import { isMirrorTask } from './task-mirror.js';
 import { liveTaskHolder } from './task-launch-guard.js';
@@ -198,6 +199,11 @@ function routeTask(task: TaskRow, seed: boolean): TaskRouting {
   // never a silent fallback on the post.
   const stepAgent = taskStepAgentOf(task);
   if (stepAgent) return { agent: stepAgent, source: 'named', role: roleFromTaskType(taskRoleOf(task)) };
+  // A step run by an agent type with no agent of that type in the project:
+  // routed as named, so the dispatch blocks it (`blockIfStepAgentUnavailable`)
+  // rather than run it on the post of its task type.
+  const agentType = taskAgentTypeOf(task);
+  if (agentType) return { agent: task.agent_name, source: 'named', role: agentType };
   if (!slug) return asNamed;
   // A user pipeline step runs on the project role it declares; any other
   // task on the role of its type.
@@ -1169,11 +1175,38 @@ function chainProjectOf(task: TaskRow): string | null {
  * doc and repair tasks the daemon creates on it are judged here.
  */
 export function blockIfStepAgentUnavailable(task: TaskRow, step: UserPipelineStep | null): boolean {
+  const agentType = step?.step.agentType;
+  if (step && agentType !== undefined) {
+    // A step run by an agent type with no agent of that type in the project:
+    // never run on another type, nor on the agent the task was created on.
+    const refusal = stepAgentRefusal(step.step, chainProjectOf(task));
+    if (!refusal) return false;
+    blockTask(task, `${refusal}.`, daemonMessage('kanban_pipeline_step_agent_type_missing', { agentType, kind: step.step.kind }));
+    return true;
+  }
   if (!step?.step.agent) return false;
   const refusal = stepAgentRefusal(step.step, chainProjectOf(task));
   if (!refusal) return blockIfRunnersNotDelegated(task, [step.step]);
   const reason = `${refusal}. The task was not started: choose another agent for this step in the pipeline, or move the agent back, then retry the task.`;
   blockTask(task, reason, daemonMessage('kanban_pipeline_step_agent_unavailable', { agent: step.step.agent, kind: step.step.kind }));
+  return true;
+}
+
+/**
+ * A root about to start whose pipeline's entry step is a person's: the chain
+ * starts on the root itself, which then waits for its assignee
+ * (`openHumanEntry`), never for an agent. True when the root was handled
+ * (opened, or blocked by its pipeline's LLM rule); false for any other task,
+ * which dispatches as usual (an unresolved pipeline is blocked further on).
+ */
+export function openPersonEntry(task: TaskRow): boolean {
+  if (task.type !== 'chore') return false;
+  const pending = pendingRootOf(task);
+  if (!pending || !('definition' in pending)) return false;
+  const entry = entryStepOf(pending.definition);
+  if (!entry || !isHumanStepKind(entry.kind)) return false;
+  if (blockIfPipelineDenied(task, pending.definition)) return true;
+  openHumanEntry(task, pending.definition, entry);
   return true;
 }
 
@@ -2040,6 +2073,9 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       continue;
     }
     lastWaitLogged.delete(task.id);
+    // A chain whose entry step is a person's starts on its root, which waits
+    // for them: no mission, no slot.
+    if (openPersonEntry(task)) continue;
     // Re-check the global cap on every iteration: we may have spawned
     // enough within this same tick to reach it (the live count climbs
     // along the loop).

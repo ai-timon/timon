@@ -129,7 +129,7 @@ const PipelineProposalBody = z.strictObject({
 
 /** The template fields a proposal carries as they were sent: the store's schema judges them. */
 const TEMPLATE_FIELDS = [
-  'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'instructions',
+  'icon', 'description', 'executor', 'agentType', 'repository', 'passWhen', 'kind', 'runner', 'assignee', 'instructions',
   'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
 ] as const;
 const templateFields = Object.fromEntries(TEMPLATE_FIELDS.map((k) => [k, z.unknown().optional()])) as

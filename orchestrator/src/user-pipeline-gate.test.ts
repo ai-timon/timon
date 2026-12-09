@@ -45,7 +45,7 @@ test('the kinds run in any order the graph allows: a review after a merge, but n
     { id: 'code', kind: 'code', role: 'code', terminal: true },
   ]);
   assert.deepEqual(issues.map((i) => i.path.join('.')), ['steps.0.kind']);
-  assert.match(issues[0]!.message, /the entry step is the root task the plan creates: it must be a code step/);
+  assert.match(issues[0]!.message, /a step that reads the worktree reads what a step that writes it produced/);
 });
 
 test('a review proves its verdict, a merge its sha, only a review fails; a doc step may be terminal', () => {

@@ -69,13 +69,16 @@ export function readDocOutput(task: ContractSource): ContractReading<DocOutput> 
   return { ok: true, output: { summary: text(task.done_comment) } };
 }
 
-type OutputOf = { code: CodeOutput; review: ReviewOutput; merge: MergeOutput; doc: DocOutput };
+type OutputOf = { code: CodeOutput; review: ReviewOutput; merge: MergeOutput; doc: DocOutput; chore: DocOutput };
 
 const READERS: { [K in ChainStepKind]: (task: ContractSource) => ContractReading<OutputOf[K]> } = {
   code: readCodeOutput,
   review: readReviewOutput,
   merge: readMergeOutput,
   doc: readDocOutput,
+  // Only a step run by an agent type is a chore of its chain, and it closes
+  // on its own contract: its comment is all a built-in reading has.
+  chore: readDocOutput,
 };
 
 /** The output of a built-in step of kind `kind`, read from its task. */

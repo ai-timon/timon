@@ -16,6 +16,7 @@ import { config } from '../../config/load.js';
 import { FALLBACK_SCOPES, TASK_TYPES, db, dbApi, isFallbackScope, isTaskType, normalizeTaskStatusInput, rowVisible, type MissionRunnerRow, type TaskDeleteOutcome, type TaskDeleteResult, type TaskRow, type TaskType } from '../../db.js';
 import { isBuiltinPipelineId, isCodeOnlyPipeline } from '../../pipeline-modes.js';
 import { getKanbanPipeline } from '../../kanban-pipelines.js';
+import { rootTaskTypeOf } from '../../pipeline-definition.js';
 import { forbidden, forbiddenBody, isPersonAuth, rejectIfDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { describeRouting, missionLlm, previewTaskRouting, resolveTaskLlm, type SeriesLlmChoice, type TaskLlmCache, type TaskRouting } from '../../dispatcher.js';
@@ -679,6 +680,14 @@ function pipelineAvailability(
   return { refusal: null, project: names && !body.project ? project : null };
 }
 
+/** The type of the root task the user pipeline `pipeline` starts with
+ *  (`rootTaskTypeOf`), or null for a built-in, none, or one not visible. */
+function pipelineRootType(req: express.Request, pipeline: string | null | undefined): 'code' | 'chore' | null {
+  if (pipeline == null || isBuiltinPipelineId(pipeline)) return null;
+  const chosen = getKanbanPipeline(pipeline, viewerFromRequest(req))?.definition;
+  return chosen ? rootTaskTypeOf(chosen) : null;
+}
+
 /**
  * Why the caller may not choose `pipeline` for a task: an agent one of its
  * steps names is one the caller does not orchestrate. Choosing the pipeline
@@ -908,6 +917,15 @@ export function createTaskFromBody(
       return { status: 400, json: { ...apiError('task_type_invalid', `invalid type "${body.type}"`, { type: String(body.type) }) } };
     }
     type = body.type;
+  }
+  // The root task of a Kanban pipeline follows its entry step: a chore when
+  // that step touches no repository or is a person's, a code task otherwise.
+  // Left out, the type is the entry step's; given, it must be.
+  const rootType = pipelineRootType(req, body.pipeline);
+  if (rootType && type === undefined) type = rootType;
+  else if (rootType && (type === 'code' || type === 'chore') && type !== rootType) {
+    const detail = `the chosen Kanban pipeline starts with a step whose root task is a ${rootType} task: create the task with type ${rootType}`;
+    return { status: 400, json: { ...apiError('task_field_invalid', detail, { detail }) } };
   }
   const landing = landingRefusal(body.landing, type);
   if (landing) return { status: 400, json: { ...apiError('task_field_invalid', landing, { detail: landing }) } };
