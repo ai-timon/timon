@@ -19,6 +19,8 @@ import { t } from '@/lib/i18n';
 import { proofText, visitBudget } from './pipeline-editor-model';
 import type { PipelineEditorValue } from './pipeline-editor-context';
 import { AssigneeName, Canvas, modelText, runnerText, stepTitle } from './product-pipeline-editor';
+import { defaultRepositoryOf } from './agent-type-model';
+import { agentTypeLabel } from './pipeline-step-editing';
 import {
   fallbackLabel, isExpired, pipelineDiff, proposedPipelineView, templateDiff, type KanbanProposal, type PipelineProposal, type TemplateProposal,
 } from './kanban-proposal-model';
@@ -136,13 +138,21 @@ export function TemplateProposalPreview({ proposal }: { proposal: TemplatePropos
           </Line>
         </Block>
       )}
-      <Block title={t('kanbanPipelines.library.runs')}>
+      <Block title={t('kanbanPipelines.agentType.label')}>
         <Line data-proposal-runs={tpl.executor}>
           {human
             ? <AssigneeName assignee={tpl.assignee} card />
             : <>
-                {t(`kanbanPipelines.kind.${tpl.kind ?? 'code'}`)}{' · '}
-                {runnerText({ role: tpl.runner?.role ?? tpl.kind ?? 'code', agent: tpl.runner?.agent }, {})}
+                {tpl.agentType !== undefined && tpl.kind === undefined
+                  // A template written now: its agent type and what it does to the repository.
+                  ? <>
+                      {agentTypeLabel(tpl.agentType)}{' · '}
+                      {t(`kanbanPipelines.repository.option.${tpl.repository ?? defaultRepositoryOf(tpl.agentType)}`)}
+                    </>
+                  : <>
+                      {t(`kanbanPipelines.kind.${tpl.kind ?? 'code'}`)}{' · '}
+                      {runnerText({ role: tpl.runner?.role ?? tpl.kind ?? 'code', agent: tpl.runner?.agent }, {})}
+                    </>}
                 {' · '}{t('kanbanPipelines.proposal.models', { models })}
                 <Fallback choice={tpl} />
               </>}

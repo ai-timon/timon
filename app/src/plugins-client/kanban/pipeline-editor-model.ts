@@ -7,6 +7,7 @@
 import type { KanbanPipelineView, PipelineStepKind, PipelineStepProof, PipelineStepView } from './pipeline-types';
 import { isDaemonRunKind, isPluginStepKind, STEP_KIND_BEHAVIOURS } from './pipeline-types';
 import { MAX_VISITS } from './pipeline-edit-model';
+import { decidesOutcome } from './agent-type-model';
 
 /**
  * The canvas, top to bottom. The chain of one part is drawn once, as a stack
@@ -116,13 +117,13 @@ export function transitionRuns(
   if (!target) return false;
   if (outcome === 'pass') return true;
   if (outcome === 'timeout') return step.kind === 'human' && step.deadlineHours !== undefined;
-  return step.kind === 'review' || hasApproval(step) || humanFails(step);
+  return decidesOutcome(step) || hasApproval(step) || humanFails(step);
 }
 
 /** The events a step can actually leave on (`executableEvents` of the daemon). */
 export function stepEvents(step: PipelineStepView): ('pass' | 'fail' | 'timeout')[] {
   if (step.kind === 'human') return ['pass', ...(humanFails(step) ? ['fail' as const] : []), ...(step.deadlineHours !== undefined ? ['timeout' as const] : [])];
-  return step.kind === 'review' || hasApproval(step) ? ['pass', 'fail'] : ['pass'];
+  return decidesOutcome(step) || hasApproval(step) ? ['pass', 'fail'] : ['pass'];
 }
 
 /** How many times one chain may run the step (`visitBudgetOf` of the daemon):
@@ -192,7 +193,7 @@ export function approvalOtherwise(pipeline: Pick<KanbanPipelineView, 'steps'>, s
 export type ProofOtherwise = 'loop' | 'forward' | 'end' | 'declared' | 'block';
 
 export function proofOtherwise(pipeline: Pick<KanbanPipelineView, 'steps'>, step: PipelineStepView): ProofOtherwise {
-  if (step.kind !== 'review' && !humanFails(step)) return 'block';
+  if (!decidesOutcome(step) && !humanFails(step)) return 'block';
   if (!step.on.fail) return 'end';
   if (!transitionRuns(pipeline, step, 'fail')) return 'declared';
   // A code step placed after the review: created, with no round count.
@@ -217,7 +218,7 @@ export function stepBehaviours(step: PipelineStepView): string[] {
 /** A proof in plain words: the dictionary key and its arguments. */
 export function proofText(proof: PipelineStepProof): { key: string; vars: Record<string, string> } {
   switch (proof.id) {
-    case 'review_verdict': return { key: 'kanbanPipelines.proof.review_verdict', vars: { field: proof.field, value: proof.equals } };
+    case 'review_verdict': return { key: 'kanbanPipelines.proof.review_verdict', vars: { field: proof.field, value: (proof.passing ?? [proof.equals]).join(' / ') } };
     case 'merged_sha': return { key: 'kanbanPipelines.proof.merged_sha', vars: { field: proof.field } };
     case 'approved_by_human': return { key: 'kanbanPipelines.proof.approved_by_human', vars: {} };
     case 'checks_green': return { key: 'kanbanPipelines.proof.checks_green', vars: {} };

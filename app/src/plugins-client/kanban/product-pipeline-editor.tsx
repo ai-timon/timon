@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
-  BookOpen, Code2, Copy, GitMerge, GitPullRequest, ListChecks, Lock, Plus, Puzzle, SearchCheck, Trash2, User, UserCheck, type LucideIcon,
+  BookOpen, Code2, Copy, GitMerge, GitPullRequest, ListChecks, Lock, Plus, Puzzle, SearchCheck, Shapes, Trash2, User, UserCheck, type LucideIcon,
 } from 'lucide-react';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import {
   canRemoveStep, needsRemoteWriteConfirmation, NEW_PIPELINE_ID, pipelineIssues, pluginKindOf, removeStep, stepIssues, writesOnForge,
 } from './pipeline-edit-model';
 import {
-  AddJobStepButton, AddProof, AgentFields, ContractFields, InsertStepButton, IssueLines, KindField, OnFailField, PluginConfigFields, ProofRow,
+  AddJobStepButton, AddProof, AgentFields, agentTypeLabel, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, StepRunnerFields,
   PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
 } from './pipeline-step-editing';
 import { HumanStepForm } from './human-step-form';
@@ -35,6 +35,7 @@ const KIND_LOOK: Record<BuiltinStepKind | HumanStepKind, { icon: LucideIcon; tin
   review: { icon: SearchCheck, tint: '--primary' },
   merge: { icon: GitMerge, tint: '--success' },
   doc: { icon: BookOpen, tint: '--info' },
+  chore: { icon: Shapes, tint: '--primary' },
   open_pr: { icon: GitPullRequest, tint: '--success' },
   wait_checks: { icon: ListChecks, tint: '--warning' },
   wait_remote_review: { icon: UserCheck, tint: '--info' },
@@ -66,7 +67,8 @@ export function stepTitle(step: PipelineStepView): string {
  * kind: the agent the step names, else the agent of its post in the project
  * in context, else the post itself ("the review agent of the project").
  */
-export function runnerText(step: Pick<PipelineStepView, 'role' | 'agent'>, agents: Readonly<Record<string, string>>): string {
+export function runnerText(step: Pick<PipelineStepView, 'role' | 'agent' | 'agentType'>, agents: Readonly<Record<string, string>>): string {
+  if (step.agentType) return t('kanbanPipelines.agentType.card', { type: agentTypeLabel(step.agentType) });
   if (step.agent) return t('kanbanPipelines.runBy.card.agent', { agent: step.agent });
   if (step.role === undefined) return t('kanbanPipelines.runnerDaemon');
   const agent = agents[step.role];
@@ -171,10 +173,12 @@ function PipelineList({ editor }: { editor: PipelineEditorValue }): ReactElement
 
 // ─── Canvas ──────────────────────────────────────────────────────────────
 
-function StepCard({ step, editor, pipeline, looped = false }: {
+function StepCard({ step, editor, pipeline, looped = false, adjusted = false }: {
   step: PipelineStepView; editor: PipelineEditorValue; pipeline: KanbanPipelineView;
   /** On a loop: the visit budget the card shows is what stops it, and stands out. */
   looped?: boolean;
+  /** A project changed this step for itself (its settings' adjustments screen). */
+  adjusted?: boolean;
 }): ReactElement {
   const selected = editor.selectedStepId === step.id;
   const behaviour = stepBehaviours(step)[0];
@@ -213,6 +217,9 @@ function StepCard({ step, editor, pipeline, looped = false }: {
               {t(hasOwnInstructions(step) ? 'kanbanPipelines.badge.ownInstructions' : 'kanbanPipelines.badge.noInstructions')}
             </Chip>}
       </span>
+      {adjusted && (
+        <span data-step-adjusted className="px-3 pb-2 text-[11px] font-medium text-primary">{t('kanbanPipelines.adjust.adjusted')}</span>
+      )}
       {behaviour && (
         <span data-behaviour-line className="px-3 pb-2 text-[11px] text-muted-foreground">
           {t(`kanbanPipelines.behaviour.${behaviour}`)}
@@ -335,7 +342,11 @@ function Arcs({ arrows, boxes }: { arrows: CanvasArrow[]; boxes: ReadonlyMap<str
 }
 
 /** Also drawn read-only on an agent's proposal card (`kanban-proposal-preview.tsx`). */
-export function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; editor: PipelineEditorValue }): ReactElement {
+export function Canvas({ pipeline, editor, adjusted }: {
+  pipeline: KanbanPipelineView; editor: PipelineEditorValue;
+  /** The steps a project adjusted, marked on their card. */
+  adjusted?: ReadonlySet<string>;
+}): ReactElement {
   const { stack, job } = canvasLayout(pipeline);
   const arrows = canvasArrows(pipeline);
   const arcs = arrows.filter((a) => !a.adjacent);
@@ -384,7 +395,7 @@ export function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; edi
             const insert = <InsertStepButton editor={editor} pipeline={pipeline} afterId={step.id} kindLabel={kindLabel} />;
             return (
               <div key={step.id} className="flex flex-col items-center">
-                <StepCard step={step} editor={editor} pipeline={pipeline} looped={looped.has(step.id)} />
+                <StepCard step={step} editor={editor} pipeline={pipeline} looped={looped.has(step.id)} adjusted={adjusted?.has(step.id)} />
                 {next ? (
                   <div className="relative flex flex-col items-center">
                     {adjacent ? <Connector tint={ARROW_TINT.pass} arrow={adjacent} /> : <div aria-hidden className="h-[30px]" />}
@@ -404,7 +415,7 @@ export function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; edi
               for the pull request), then runs once for the job. */}
           <div className="h-3.5" aria-hidden />
           <Connector tint={ARROW_TINT.timeout} dashed />
-          <StepCard step={step} editor={editor} pipeline={pipeline} />
+          <StepCard step={step} editor={editor} pipeline={pipeline} adjusted={adjusted?.has(step.id)} />
         </div>
       ))}
       {/* After the stack: the GitHub steps the job still lacks, in order, or a plugin's step. */}
@@ -420,10 +431,11 @@ export function Canvas({ pipeline, editor }: { pipeline: KanbanPipelineView; edi
 
 // ─── Inspector ───────────────────────────────────────────────────────────
 
-function Section({ title, children }: { title: string; children: ReactNode }): ReactElement {
+/** A group of the inspector; untitled when its one field carries the same label. */
+function Section({ title, children }: { title?: string; children: ReactNode }): ReactElement {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      {title && <h3 className="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>}
       {children}
     </section>
   );
@@ -470,7 +482,7 @@ function fallbackText(step: PipelineStepView): string | null {
   return [step.fallbackBackend, step.fallbackModel].filter(Boolean).join(' · ');
 }
 
-const CONTEXT_LINES: Record<ChainStepKind, number> = { code: 3, review: 4, merge: 2, doc: 1 };
+const CONTEXT_LINES: Record<ChainStepKind, number> = { code: 3, review: 4, merge: 2, doc: 1, chore: 1 };
 
 /** Repairs per job the landing allows (`REPAIR_CAP` of the daemon's `landing-repair.ts`). */
 const REPAIR_CAP = 3;
@@ -580,14 +592,14 @@ function HumanStepSections({ pipeline, editor, step }: {
           : <Row><span data-human-assignee><AssigneeName assignee={step.assignee} /></span></Row>}
         <p className="m-0 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.human.notified')}</p>
       </Section>
-      <Section title={t('kanbanPipelines.human.instructions')}>
+      <Section title={editing ? undefined : t('kanbanPipelines.human.instructions')}>
         {editing ? <HumanInstructionsField editor={editor} pipeline={pipeline} step={step} /> : (
           <p className="m-0 whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
             {own ? step.instructions : t('kanbanPipelines.human.instructionsHint')}
           </p>
         )}
       </Section>
-      <Section title={t('kanbanPipelines.human.deadline')}>
+      <Section title={editing ? undefined : t('kanbanPipelines.human.deadline')}>
         {editing ? <DeadlineField editor={editor} pipeline={pipeline} step={step} /> : (
           <Row>
             <span data-human-deadline={step.deadlineHours ?? 'none'}>
@@ -757,15 +769,13 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
 
         {isGithubStepKind(step.kind) ? <GithubStepSections pipeline={pipeline} editor={editor} step={step} />
           : isPluginStepKind(step.kind) ? <PluginStepSections pipeline={pipeline} editor={editor} step={step} /> : (<>
-        <Section title={t('kanbanPipelines.inspector.kindSection')}>
-          <KindField editor={editor} pipeline={pipeline} step={step} kindLabel={kindLabel} />
-        </Section>
+        <StepRunnerFields editor={editor} pipeline={pipeline} step={step}
+          readOnlyText={step.kind === 'human' ? t('kanbanPipelines.agentType.person') : runnerText(step, editor.agents)} />
 
         {step.kind === 'human' ? <HumanStepSections pipeline={pipeline} editor={editor} step={step} /> : (
         <Section title={t('kanbanPipelines.inspector.agent')}>
           {editing ? <AgentFields editor={editor} pipeline={pipeline} step={step} /> : (
             <>
-              <Row aside={runnerText(step, editor.agents)}>{t('kanbanPipelines.runBy.label')}</Row>
               <Row aside={modelText(step)}>{t('kanbanPipelines.inspector.models')}</Row>
               {fallback && <Row aside={fallback}>{t('kanbanPipelines.inspector.fallback')}</Row>}
               <div className="flex items-center justify-between gap-2 pt-1 text-[12px]">
@@ -841,7 +851,9 @@ function Inspector({ pipeline, editor }: { pipeline: KanbanPipelineView; editor:
                 )}
               </>
             );
-            return editing ? (
+            // A step run by an agent type sets the proof of its pass rule through "Passes when".
+            const ruled = step.agentType !== undefined && (proof.id === 'review_verdict' || proof.id === 'approved_by_human');
+            return editing && !ruled ? (
               // Keyed by place and kind: a removed proof does not hand its popover to the next one.
               <div key={`${i}:${proof.id}`} data-proof={proof.id} data-otherwise={state} className="flex flex-col gap-1">
                 <ProofRow editor={editor} pipeline={pipeline} step={step} index={i} otherwise={said} issues={issuesOf(`proof.${i}`)}>
@@ -988,26 +1000,30 @@ function PipelineHeader({ pipeline, editor }: { pipeline: KanbanPipelineView; ed
     }
   };
   return (
-    <div className="flex flex-col gap-2 px-5 pt-4">
-      <header className="flex flex-wrap items-center gap-2">
-        {editing ? (
-          <Input
-            data-pipeline-name
-            aria-label={t('kanbanPipelines.edit.name')}
-            value={pipeline.name}
-            maxLength={120}
-            placeholder={t('kanbanPipelines.edit.untitled')}
-            disabled={editor.saving}
-            onChange={(e) => editor.edit({ name: e.target.value, steps: pipeline.steps })}
-            className={cn('h-8 w-64 max-w-full text-[15px] font-semibold', nameIssues.length && 'ring-1 ring-destructive')}
-          />
-        ) : (
-          <h2 className="m-0 text-[16px] font-semibold">{pipelineName(pipeline)}</h2>
-        )}
-        <Chip>{t(pipeline.builtin ? 'kanbanPipelines.badge.builtin' : 'kanbanPipelines.badge.mine')}</Chip>
-        {!editing && <Chip>{t('kanbanPipelines.readOnly')}</Chip>}
-        {editor.dirty && <Chip tone="accent">{t(isNew ? 'kanbanPipelines.edit.notSavedYet' : 'kanbanPipelines.edit.unsaved')}</Chip>}
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+    // One bar over the canvas and the inspector: the name and its badges on
+    // the left, the actions on the right, on one line; what the save said below.
+    <div data-pipeline-header className="timon-island flex flex-none flex-col gap-2 px-4 py-3">
+      <header className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          {editing ? (
+            <Input
+              data-pipeline-name
+              aria-label={t('kanbanPipelines.edit.name')}
+              value={pipeline.name}
+              maxLength={120}
+              placeholder={t('kanbanPipelines.edit.untitled')}
+              disabled={editor.saving}
+              onChange={(e) => editor.edit({ name: e.target.value, steps: pipeline.steps })}
+              className={cn('h-8 w-64 min-w-0 max-w-full text-[15px] font-semibold', nameIssues.length && 'ring-1 ring-destructive')}
+            />
+          ) : (
+            <h2 className="m-0 min-w-0 truncate text-[16px] font-semibold">{pipelineName(pipeline)}</h2>
+          )}
+          <Chip>{t(pipeline.builtin ? 'kanbanPipelines.badge.builtin' : 'kanbanPipelines.badge.mine')}</Chip>
+          {!editing && <Chip>{t('kanbanPipelines.readOnly')}</Chip>}
+          {editor.dirty && <Chip tone="accent">{t(isNew ? 'kanbanPipelines.edit.notSavedYet' : 'kanbanPipelines.edit.unsaved')}</Chip>}
+        </span>
+        <span className="flex flex-none flex-wrap items-center gap-1.5">
           {editor.canEdit && !isNew && (
             <Button type="button" size="sm" variant={pipeline.builtin ? 'default' : 'ghost'} data-pipeline-duplicate
               disabled={editor.saving} onClick={() => void duplicate()}>
@@ -1055,7 +1071,6 @@ function PipelineHeader({ pipeline, editor }: { pipeline: KanbanPipelineView; ed
         <Banner tone="danger"><span data-pipeline-write-error>{editor.writeError}</span></Banner>
       )}
       <IssueLines issues={[...nameIssues, ...wholeIssues]} />
-      <Legend pipeline={pipeline} />
     </div>
   );
 }
@@ -1080,22 +1095,29 @@ export function ProductPipelineEditor(): ReactElement | null {
       data-pipeline-editor
       className="timon-island-backdrop flex min-h-0 flex-1 flex-col gap-[var(--timon-island-gap)] overflow-y-auto rounded-[var(--timon-island-radius)] p-[var(--timon-island-gap)] lg:flex-row lg:overflow-hidden"
     >
+      {/* The list runs the full height; the header bar spans the canvas and
+          the inspector, and the canvas starts directly with the steps. */}
       <PipelineList editor={editor} />
-      <section aria-label={t('kanbanPipelines.canvas.label')} className="timon-island flex min-w-0 flex-none flex-col overflow-x-auto lg:flex-1 lg:overflow-auto">
-        {editor.error ? (
-          <p role="alert" className="m-auto p-6 text-[13px] text-destructive">{editor.error}</p>
-        ) : !pipeline ? (
-          <p className="m-auto p-6 text-[13px] text-muted-foreground">
-            {t(editor.loading ? 'kanbanPipelines.loading' : 'kanbanPipelines.empty')}
-          </p>
-        ) : (
-          <>
-            <PipelineHeader pipeline={pipeline} editor={editor} />
-            <Canvas pipeline={pipeline} editor={editor} />
-          </>
-        )}
-      </section>
-      {pipeline && !editor.error && <Inspector pipeline={pipeline} editor={editor} />}
+      <div data-pipeline-workspace className="flex min-w-0 flex-none flex-col gap-[var(--timon-island-gap)] lg:min-h-0 lg:flex-1">
+        {pipeline && !editor.error && <PipelineHeader pipeline={pipeline} editor={editor} />}
+        <div className="flex min-w-0 flex-none flex-col gap-[var(--timon-island-gap)] lg:min-h-0 lg:flex-1 lg:flex-row">
+          <section aria-label={t('kanbanPipelines.canvas.label')} className="timon-island flex min-w-0 flex-none flex-col overflow-x-auto lg:flex-1 lg:overflow-auto">
+            {editor.error ? (
+              <p role="alert" className="m-auto p-6 text-[13px] text-destructive">{editor.error}</p>
+            ) : !pipeline ? (
+              <p className="m-auto p-6 text-[13px] text-muted-foreground">
+                {t(editor.loading ? 'kanbanPipelines.loading' : 'kanbanPipelines.empty')}
+              </p>
+            ) : (
+              <>
+                <Canvas pipeline={pipeline} editor={editor} />
+                <div className="flex px-5 pb-4"><Legend pipeline={pipeline} /></div>
+              </>
+            )}
+          </section>
+          {pipeline && !editor.error && <Inspector pipeline={pipeline} editor={editor} />}
+        </div>
+      </div>
     </div>
   );
 }

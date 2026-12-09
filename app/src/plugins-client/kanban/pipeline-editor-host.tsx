@@ -14,7 +14,10 @@ import {
 import {
   beginWrite, endWrite, isWriting, keptDrafts, subscribeDrafts, updateDrafts, type Drafts,
 } from './pipeline-draft-store';
-import { definitionBody, hasChanges, NEW_PIPELINE_ID, newPipelineDraft, type PipelineIssue } from './pipeline-edit-model';
+import {
+  definitionBody, hasChanges, insertBuiltStep, NEW_PIPELINE_ID, newPipelineDraft, templateStep, type PipelineIssue,
+} from './pipeline-edit-model';
+import { hasNewStepTypeOutcome, subscribeNewStepType, takeNewStepTypeOutcome } from './new-step-type';
 import { PipelineEditorProvider, type PipelineEditorValue } from './pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
@@ -213,6 +216,25 @@ export function PipelineEditorHost(): ReactElement {
       setSelectedStepId(null);
     })();
   }, [loading, owner, canEdit, savedById, setDrafts, handoffs, dirtyIds]);
+
+  // Back from "Create a new step type…": the saved template becomes a step at
+  // the "+" it was asked from, in that pipeline's draft; a cancel only selects
+  // the pipeline again, unchanged.
+  const [stepTypes, setStepTypes] = useState(0);
+  useEffect(() => subscribeNewStepType(() => setStepTypes((n) => n + 1)), []);
+  useEffect(() => {
+    if (loading || owner === null || !hasNewStepTypeOutcome()) return;
+    const outcome = takeNewStepTypeOutcome()!;
+    const base = drafts.get(outcome.pipelineId) ?? savedById.get(outcome.pipelineId);
+    setSelectedId(outcome.pipelineId);
+    setSelectedStepId(outcome.afterId);
+    if (!outcome.template || !base || base.builtin || !base.steps.some((s) => s.id === outcome.afterId)) return;
+    const step = templateStep(outcome.template, base.steps);
+    if (!step) return;
+    const next = insertBuiltStep(base.steps, outcome.afterId, step);
+    setDrafts((all) => withDraft(all, outcome.pipelineId, { ...(all.get(outcome.pipelineId) ?? base), steps: next.steps }));
+    setSelectedStepId(next.id);
+  }, [loading, owner, drafts, savedById, setDrafts, stepTypes]);
 
   // The list as the person sees it: each pipeline with its draft, then the new one.
   const shown = useMemo(() => {

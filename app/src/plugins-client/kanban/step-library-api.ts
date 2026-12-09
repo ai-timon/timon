@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { readIssues, type PipelineIssue } from './pipeline-edit-model';
 import type {
-  ChainStepKind, PipelineOutputField, PipelineStepAssignee, PipelineStepCapability, PipelineStepProof,
+  ChainStepKind, PassWhen, PipelineOutputField, PipelineStepAssignee, PipelineStepCapability, PipelineStepProof, StepRepository,
 } from './pipeline-types';
 
 /** Who runs a step made from the template. */
@@ -26,9 +26,16 @@ export type StepTemplateView = {
   icon?: string;
   description: string;
   executor: StepExecutor;
-  /** An agent's step: what the engine does with it. Absent on a person's step. */
+  /** An agent's step: the agent type that runs it (an agent role id). */
+  agentType?: string;
+  /** An agent type's step: what it does to the repository (the store fills the type's default). */
+  repository?: StepRepository;
+  /** An agent type's step: how it passes (the store fills what its proofs say). */
+  passWhen?: PassWhen;
+  /** Stored before agent types (and on a built-in): what the engine does with
+   *  an agent's step. A template written now names its agent type instead. */
   kind?: ChainStepKind;
-  /** An agent's step: the post it runs on, or the agent it names. */
+  /** Stored before agent types: the post it runs on, or the agent it names. */
   runner?: { role: string; agent?: string };
   /** A person's step: who it waits for. */
   assignee?: PipelineStepAssignee;
@@ -47,7 +54,8 @@ export type StepTemplateView = {
 
 /** The fields a template is written with (`TEMPLATE_FIELDS` of the store). */
 export type StepTemplateBody = Pick<StepTemplateView, 'name' | 'description' | 'executor' | 'instructions' | 'output' | 'proof'>
-  & Partial<Pick<StepTemplateView, 'icon' | 'kind' | 'runner' | 'assignee' | 'backend' | 'model' | 'fallbackBackend' | 'fallbackModel'>>;
+  & Partial<Pick<StepTemplateView, 'icon' | 'agentType' | 'repository' | 'passWhen' | 'kind' | 'runner' | 'assignee' | 'backend' | 'model'
+    | 'fallbackBackend' | 'fallbackModel'>>;
 
 /** The fields a change may take back to their default (`RESETTABLE_TEMPLATE_FIELDS`). */
 export const RESETTABLE_TEMPLATE_FIELDS = [
@@ -136,7 +144,7 @@ export function templateBody(t: StepTemplateView | StepTemplateBody): StepTempla
     name: t.name, description: t.description, executor: t.executor, instructions: t.instructions,
     output: t.output, proof: t.proof,
   };
-  for (const key of ['icon', 'kind', 'runner', 'assignee', 'backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
+  for (const key of ['icon', 'agentType', 'repository', 'passWhen', 'kind', 'runner', 'assignee', 'backend', 'model', 'fallbackBackend', 'fallbackModel'] as const) {
     if (t[key] !== undefined) (body as Record<string, unknown>)[key] = t[key];
   }
   return body;
