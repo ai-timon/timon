@@ -157,7 +157,7 @@
       "noInstructionsHint": "Pas de consignes d'étape : l'agent travaille à partir de ses propres consignes, du contexte généré et des règles de clôture.",
       "fromDaemon": "du démon",
       "generatedContext": "Contexte généré",
-      "workspaceRules": "Règles de l'espace de travail",
+      "workspaceRules": "Règles du workspace",
       "closingRules": "Règles de clôture",
       "handsOver": "Fournit",
       "handsOverEmpty": "Rien.",
