@@ -8,6 +8,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { PipelineEditorHost } from './pipeline-editor-host';
 import { StepLibrary } from './step-library';
+import { WorkflowReturnLink } from '@/plugins-client/workflows/workflow-return-link';
 
 type Tab = 'pipelines' | 'steps';
 
@@ -55,6 +56,7 @@ export function KanbanPipelinesPage(): ReactElement {
         </Link>
         <h1 className="m-0 text-[22px] font-semibold -tracking-[0.01em]">{t('kanbanPipelines.title')}</h1>
         <span className="text-[13px] text-muted-foreground">{t('kanbanPipelines.subtitle')}</span>
+        <WorkflowReturnLink />
         <div role="tablist" aria-label={t('kanbanPipelines.tabs.label')} className="ml-auto flex items-center gap-1 rounded-lg bg-muted/60 p-1">
           {tabButton('pipelines', t('kanbanPipelines.tabs.pipelines'))}
           {tabButton('steps', t('kanbanPipelines.tabs.steps'))}
