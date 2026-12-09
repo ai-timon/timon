@@ -1013,6 +1013,27 @@ test('a pipeline never saved offers Cancel, not Delete; Cancel asks only once it
   }
 });
 
+test('a step that can be deleted offers Delete both on its card and in the inspector, the first step included', async () => {
+  const m = await mount([], { can: true });
+  try {
+    await openUserPipeline(m);
+    const first = stackCards()[0]!;
+    await m.click(document.querySelector(`[data-step-menu="${first}"]`));
+    await m.until(() => !!document.querySelector(`[data-step-menu-replace="${first}"]`), 'the card menu');
+    assert.ok(document.querySelector(`[data-step-menu-remove="${first}"]`), 'Delete on the card of the first step');
+    await m.click(document.querySelector(`[data-step-menu="${first}"]`));
+    await m.click(card(first));
+    await m.until(() => !!document.querySelector(`[data-step-actions="${first}"]`), 'the inspector menu');
+    await m.click(document.querySelector(`[data-step-actions="${first}"]`));
+    await m.until(() => !!document.querySelector(`[data-step-replace="${first}"]`), 'its items');
+    assert.ok(document.querySelector(`[data-step-remove="${first}"]`), 'Delete in the inspector too');
+    await m.click(document.querySelector(`[data-step-remove="${first}"]`));
+    await m.until(() => !stackCards().includes(first), 'the first step deleted');
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('the lists of the step inspector share one bordered style, their chevron off the border', async () => {
   const m = await mount([], { can: true });
   try {

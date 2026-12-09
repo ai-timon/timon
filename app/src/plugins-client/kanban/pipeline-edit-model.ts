@@ -328,10 +328,14 @@ export function setDeadline(steps: readonly PipelineStepView[], id: string, hour
   });
 }
 
-/** A step can go unless it is the code step the pipeline starts with. */
+/**
+ * Any step can go (slice 11: the first step is free, and a pipeline may be
+ * empty while it is drawn). Removing the first one makes the next step the
+ * first; removing the only one leaves the empty canvas. A result the daemon
+ * would refuse shows its error on the step, like any edit.
+ */
 export function canRemoveStep(steps: readonly PipelineStepView[], id: string): boolean {
-  const first = partLine(steps)[0];
-  return steps.some((s) => s.id === id) && first?.id !== id;
+  return steps.some((s) => s.id === id);
 }
 
 /**

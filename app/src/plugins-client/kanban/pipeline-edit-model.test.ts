@@ -160,13 +160,16 @@ test('inserting keeps a line: each step passes to the next, the review loops bac
   assert.equal(steps.find((s) => s.id === 'doc')!.role, 'doc');
 });
 
-test('removing a step closes the line over it; the first code step stays', async () => {
+test('removing a step closes the line over it; the first step can go too', async () => {
   const schema = await daemonSchema();
   let steps = codeLine();
   steps = insertStep(steps, 'code', 'review').steps;
   steps = insertStep(steps, 'review', 'merge').steps;
-  assert.equal(canRemoveStep(steps, 'code'), false);
-  assert.deepEqual(removeStep(steps, 'code').map((s) => s.id), ['code', 'review', 'merge'], 'refused, unchanged');
+  assert.equal(canRemoveStep(steps, 'code'), true);
+  const noCode = removeStep(steps, 'code');
+  assert.deepEqual(noCode.map((s) => s.id), ['review', 'merge'], 'the next step becomes the first');
+  assert.equal(noCode[0]!.on.fail, undefined, 'its way back to the removed step goes');
+  assert.deepEqual(removeStep(codeLine(), 'code'), [], 'the only step removed: an empty pipeline');
   const noReview = removeStep(steps, 'review');
   assert.deepEqual(line(noReview), [
     { id: 'code', pass: 'merge', fail: undefined, terminal: false },
