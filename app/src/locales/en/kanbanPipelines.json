@@ -389,7 +389,8 @@
     "adjust": {
       "rowTitle": "Pipelines for this project",
       "rowNone": "Each pipeline runs as written",
-      "rowAdjusted": "{count, plural, one {# pipeline adjusted for this project} other {# pipelines adjusted for this project}}",      "open": "Adjust",
+      "rowAdjusted": "{count, plural, one {# pipeline adjusted for this project} other {# pipelines adjusted for this project}}",
+      "openPage": "Open the Pipelines page",      "open": "Adjust",
       "title": "Adjust a pipeline for this project",
       "description": "What you change here applies to {project} only: the pipeline stays as it is everywhere else. Its steps, their arrows and who runs each one stay the pipeline's: duplicate it to change them.",
       "none": "You have no pipeline of your own yet. Duplicate a built-in pipeline, then adjust the copy.",
@@ -433,7 +434,9 @@
     "tabs": {
       "label": "Pipelines and steps",
       "pipelines": "Pipelines",
-      "steps": "Steps"
+      "steps": "Steps",
+      "pipelinesHint": "The chains a job follows on the Kanban, step after step: the built-in ones and your own.",
+      "stepsHint": "The step types the pipelines assemble: who runs each one, what it hands over and how it passes."
     },
     "replace": {
       "action": "Replace with…",

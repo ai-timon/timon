@@ -302,6 +302,11 @@ export function PipelineAdjustmentsSetting(): ReactElement | null {
         <div data-pipeline-adjustments-status={count} className="truncate text-[11px] text-muted-foreground">
           {count ? t('kanbanPipelines.adjust.rowAdjusted', { count }) : t('kanbanPipelines.adjust.rowNone')}
         </div>
+        {/* The pipelines themselves are written there; a plain link, the settings may have no router. */}
+        <a href={`/kanban/pipelines?project=${encodeURIComponent(project)}`} data-pipeline-adjustments-page
+          className="text-[11px] font-medium text-primary hover:underline">
+          {t('kanbanPipelines.adjust.openPage')}
+        </a>
       </div>
       <Button type="button" variant="outline" size="sm" data-pipeline-adjustments-open onClick={() => setOpen(true)} className="shrink-0">
         {t('kanbanPipelines.adjust.open')}

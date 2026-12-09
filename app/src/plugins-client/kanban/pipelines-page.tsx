@@ -60,6 +60,10 @@ export function KanbanPipelinesPage(): ReactElement {
           {tabButton('steps', t('kanbanPipelines.tabs.steps'))}
         </div>
       </header>
+      {/* What the open tab holds, in one line: the two are siblings, not a page and its annex. */}
+      <p data-pipelines-tab-hint={tab} className="m-0 pb-3 text-[12.5px] text-muted-foreground">
+        {t(tab === 'steps' ? 'kanbanPipelines.tabs.stepsHint' : 'kanbanPipelines.tabs.pipelinesHint')}
+      </p>
       <div role="tabpanel" id={`kanban-pipelines-panel-${tab}`} aria-labelledby={`kanban-pipelines-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
         {tab === 'steps' ? <StepLibrary /> : <PipelineEditorHost />}
       </div>

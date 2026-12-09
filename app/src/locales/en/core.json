@@ -132,6 +132,7 @@
     "multichat": "Multichat",
     "projects": "Projects",
     "kanban": "Kanban",
+    "pipelines": "Pipelines",
     "git": "Git",
     "routines": "Routines",
     "triggers": "Triggers",

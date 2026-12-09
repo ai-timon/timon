@@ -389,7 +389,8 @@
     "adjust": {
       "rowTitle": "Pipelines de ce projet",
       "rowNone": "Chaque pipeline s'exécute tel qu'il est écrit",
-      "rowAdjusted": "{count, plural, one {# pipeline ajusté pour ce projet} other {# pipelines ajustés pour ce projet}}",      "open": "Ajuster",
+      "rowAdjusted": "{count, plural, one {# pipeline ajusté pour ce projet} other {# pipelines ajustés pour ce projet}}",
+      "openPage": "Ouvrir la page Pipelines",      "open": "Ajuster",
       "title": "Ajuster un pipeline pour ce projet",
       "description": "Ce que vous changez ici ne vaut que pour {project} : le pipeline reste tel quel partout ailleurs. Ses étapes, leurs flèches et qui mène chacune restent celles du pipeline : dupliquez-le pour les changer.",
       "none": "Vous n'avez pas encore de pipeline à vous. Dupliquez un pipeline intégré, puis ajustez la copie.",
@@ -433,7 +434,9 @@
     "tabs": {
       "label": "Pipelines et étapes",
       "pipelines": "Pipelines",
-      "steps": "Étapes"
+      "steps": "Étapes",
+      "pipelinesHint": "Les chaînes qu'un job suit sur le Kanban, étape après étape : celles intégrées et les vôtres.",
+      "stepsHint": "Les types d'étapes que les pipelines assemblent : qui mène chacune, ce qu'elle transmet et comment elle passe."
     },
     "replace": {
       "action": "Remplacer par…",
