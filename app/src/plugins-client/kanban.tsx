@@ -1,6 +1,6 @@
 'use client';
 
-import { KanbanSquare } from 'lucide-react';
+import { KanbanSquare, Route } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { registerNavItem } from './nav';
 import { registerPage } from './page';
@@ -35,6 +35,9 @@ const ProductConflictDialog = dynamic(() => import('./kanban/product-conflict-di
 const ProductPullRequestDialog = dynamic(() => import('./kanban/product-pull-request-dialog').then((m) => m.ProductPullRequestDialog), { ssr: false });
 const PullRequestSetting = dynamic(() => import('./kanban/pull-request-setting').then((m) => m.PullRequestSetting), { ssr: false });
 const PipelineAdjustmentsSetting = dynamic(() => import('./kanban/pipeline-adjustments-setting').then((m) => m.PipelineAdjustmentsSetting), { ssr: false });
+/** The Pipelines page: its address predates its nav entry, and links already published keep it. */
+const PIPELINES_PAGE = '/kanban/pipelines';
+
 const ContributorConflictsSetting = dynamic(() => import('./kanban/contributor-conflicts-setting').then((m) => m.ContributorConflictsSetting), { ssr: false });
 
 /**
@@ -60,7 +63,13 @@ export const kanbanClient: BundledClientPlugin = {
     );
     const ProjectWidget = (props: WidgetProps) => <ProjectTodoWidget {...props} realtime={ctx.realtime} />;
 
-    registerNavItem(ctx, { href: '/kanban', labelKey: 'nav.kanban', icon: KanbanSquare, order: 60, zone: 'nav.kanban' });
+    registerNavItem(ctx, {
+      href: '/kanban', labelKey: 'nav.kanban', icon: KanbanSquare, order: 60, zone: 'nav.kanban', exceptRoutes: [PIPELINES_PAGE],
+    });
+    // The pipelines and their steps serve the Kanban, the workflows and the
+    // projects' adjustments: an entry of their own, right after the Kanban,
+    // lit on both tabs (the tab is a query, not a route).
+    registerNavItem(ctx, { href: PIPELINES_PAGE, labelKey: 'nav.pipelines', icon: Route, order: 61, zone: 'nav.kanban' });
     // Default occupant of `task.form` (a boot slot): the task form of the board,
     // the Agents page and the agents grid. A plugin that takes the slot replaces
     // it on the three screens at once; with this module off, each host still

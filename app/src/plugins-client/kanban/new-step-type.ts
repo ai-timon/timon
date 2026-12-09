@@ -8,8 +8,10 @@
  */
 import type { LibraryTemplate } from './pipeline-edit-model';
 
-/** Where the new step goes: after `afterId` in the pipeline `pipelineId`. */
-export type NewStepTypeRequest = { pipelineId: string; afterId: string };
+/** Where the new step goes: after `afterId` in the pipeline `pipelineId`
+ *  (`''` in an empty pipeline: its first step), or in place of the step
+ *  `afterId` when `replace` is set ("Replace with…"). */
+export type NewStepTypeRequest = { pipelineId: string; afterId: string; replace?: boolean };
 /** `template`: the one saved, or null when the person cancelled. */
 export type NewStepTypeOutcome = NewStepTypeRequest & { template: LibraryTemplate | null };
 

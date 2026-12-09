@@ -174,10 +174,14 @@ test('the project settings row opens the adjustments screen: structure read-only
     await React.act(async () => { root.render(React.createElement(ProjectSettingsSlot, { project: 'acme' })); });
     await until(() => !!document.querySelector('[data-pipeline-adjustments="acme"]'), 'the row');
     assert.match(document.querySelector('[data-pipeline-adjustments-status]')!.textContent ?? '', /Each pipeline runs as written/);
+    // The pipelines themselves are written on their page, in this project.
+    const page = document.querySelector('[data-pipeline-adjustments-page]');
+    assert.equal(page?.getAttribute('href'), '/kanban/pipelines?project=acme');
+    assert.match(page?.textContent ?? '', /Open the Pipelines page/);
     await click(document.querySelector('[data-pipeline-adjustments-open]'));
     await until(() => !!document.querySelector('[data-pipeline-canvas="careful"]'), 'the screen');
-    // The structure is the pipeline's: no "+", no arrow or runner control.
-    assert.equal(document.querySelector('[data-insert-after], [data-edit-agent-type], [data-edit-pass], [data-edit-fail]'), null);
+    // The structure is the pipeline's: no "+", no arrow or runner control, no replacement.
+    assert.equal(document.querySelector('[data-insert-after], [data-edit-agent-type], [data-edit-pass], [data-edit-fail], [data-step-menu], [data-step-replace]'), null);
     assert.match(document.querySelector('[data-adjust-runner]')!.textContent ?? '', /run by a Coder agent/);
 
     // A field changed for this project: marked on its card and in the inspector, with the pipeline's value.

@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ChevronDown, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Plus, Replace, Trash2, type LucideIcon } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { ModelPickerPopover, type ModelPick, type ModelPickerTriggerProps } from '@/components/model-picker';
 import { Button } from '@/components/ui/button';
@@ -25,12 +25,14 @@ import {
   setRepository, shownAgentType, toAgentStep, toPersonStep,
 } from './agent-type-model';
 import { startNewStepType } from './new-step-type';
+import { setReplaceNotice } from './replace-notice';
 import { templateIcon } from './step-icons';
 import {
   APPROVAL_PROOF, canAddApproval, defaultStep, templateKindOf,
   ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
   insertPluginStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
   failTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
+  insertFirstStep, replaceableKinds, replaceStep, STEP_KIND_ORDER, type ReplaceRemoval,
   MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
   setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, issueField, stepIssues, uniqueFieldName, updateStep,
   detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
@@ -111,12 +113,68 @@ function InsertEntry({ icon: Icon, name, hint, onClick, data }: {
   );
 }
 
+/** A step of the "+" list, built against the pipeline's steps (null for a
+ *  template that names no runner). A new agent's step names its agent type;
+ *  a doc keeps its post, the librarian's, which only a doc step holds. */
+export type StepChoice = (steps: readonly PipelineStepView[]) => PipelineStepView | null;
+
+const kindChoice = (kind: ChainStepKind): StepChoice => (steps) => {
+  const step = defaultStep(kind, steps);
+  return kind === 'doc' ? step : setAgentType(step, agentTypeOfPost(kind));
+};
+
 /**
- * The "+" on the arrow after `afterId`: the step templates by name and icon
- * (the built-in ones, a person's step, then the account's own), ending with
- * "Create a new step type…", which opens the Steps tab on a fresh draft and
- * comes back with the new step inserted here. Absent when nothing fits after
- * that step (a doc leads nowhere).
+ * The list every "+" opens, and "Replace with…" too: the built-in kinds that
+ * fit (`kinds`), a person's step, then the account's own templates by name and
+ * icon, ending with "Create a new step type…", which opens the Steps tab on a
+ * fresh draft and comes back with the step made from it (`onCreateType`).
+ */
+function StepChoices({ open, title, kinds, kindLabel, onPick, onCreateType }: {
+  open: boolean;
+  title: string;
+  kinds: readonly ChainStepKind[];
+  kindLabel: (kind: PipelineStepKind) => string;
+  onPick: (choice: StepChoice) => void;
+  onCreateType: () => void;
+}): ReactElement {
+  // The account's own templates: the built-in ones are the kinds above.
+  const library = useStepLibrary(open).filter((tpl) => !tpl.builtin);
+  // A doc is written once the chain has ended: a doc template only where a doc fits.
+  const fits = (template: StepTemplateView) => {
+    const kind = templateKindOf(template);
+    return kind === 'human' || (kind !== undefined && (kind !== 'doc' || kinds.includes('doc')));
+  };
+  return (
+    <div className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto p-2">
+      <p className="m-0 px-2 pb-1 text-[11.5px] text-muted-foreground">{title}</p>
+      {kinds.map((kind) => (
+        <InsertEntry key={kind} data={{ 'data-insert-kind': kind }} onClick={() => onPick(kindChoice(kind))}
+          icon={templateIcon({ executor: 'agent', kind })} name={kindLabel(kind)} />
+      ))}
+      <InsertEntry data={{ 'data-insert-kind': 'human' }} onClick={() => onPick(humanStep)} icon={templateIcon({ executor: 'human' })}
+        name={kindLabel('human')} hint={t('kanbanPipelines.edit.insertPersonHint')} />
+      {library.some(fits) && (
+        <p className="m-0 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {t('kanbanPipelines.edit.fromLibrary')}
+        </p>
+      )}
+      {library.filter(fits).map((template) => (
+        <InsertEntry key={template.id} data={{ 'data-insert-template': `${template.id}@${template.version}` }}
+          onClick={() => onPick((steps) => templateStep(template, steps))} icon={templateIcon(template)} name={template.name}
+          hint={template.description || undefined} />
+      ))}
+      <button type="button" data-insert-new-type onClick={onCreateType}
+        className="mt-1 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-primary hover:bg-primary/10">
+        <Plus className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.edit.newStepType')}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The "+" on the arrow after `afterId`, opening the step list; the step
+ * picked is inserted there. Absent when nothing fits after that step (a doc
+ * leads nowhere).
  */
 export function InsertStepButton({
   editor, pipeline, afterId, kindLabel,
@@ -129,33 +187,14 @@ export function InsertStepButton({
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const kinds = insertableKinds(pipeline.steps, afterId);
-  // The account's own templates: the built-in ones are the kinds above.
-  const library = useStepLibrary(open && !editor.readOnly).filter((tpl) => !tpl.builtin);
   if (editor.readOnly || !kinds.length) return null;
-  const done = (next: { steps: PipelineStepView[]; id: string }) => {
+  const pick = (choice: StepChoice) => {
+    const step = choice(pipeline.steps);
+    if (!step) return;
+    const next = insertBuiltStep(pipeline.steps, afterId, step);
     editor.edit({ name: pipeline.name, steps: next.steps });
     editor.selectStep(next.id);
     setOpen(false);
-  };
-  const insert = (kind: ChainStepKind) => {
-    const step = defaultStep(kind, pipeline.steps);
-    // A new agent's step names its agent type. A doc keeps its post, the
-    // librarian's, which only a doc step holds.
-    done(insertBuiltStep(pipeline.steps, afterId, kind === 'doc' ? step : setAgentType(step, agentTypeOfPost(kind))));
-  };
-  const insertPerson = () => done(insertBuiltStep(pipeline.steps, afterId, humanStep(pipeline.steps)));
-  const insertTemplate = (template: StepTemplateView) => {
-    const step = templateStep(template, pipeline.steps);
-    if (step) done(insertBuiltStep(pipeline.steps, afterId, step));
-  };
-  const createType = () => {
-    setOpen(false);
-    startNewStepType({ pipelineId: pipeline.id, afterId });
-  };
-  // A doc is written once the chain has ended: a doc template only where a doc fits.
-  const fits = (template: StepTemplateView) => {
-    const kind = templateKindOf(template);
-    return kind === 'human' || (kind !== undefined && (kind !== 'doc' || kinds.includes('doc')));
   };
   return (
     <>
@@ -173,32 +212,110 @@ export function InsertStepButton({
       </button>
       <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={260}
         label={t('kanbanPipelines.edit.insertTitle')}>
-        <div className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto p-2">
-          <p className="m-0 px-2 pb-1 text-[11.5px] text-muted-foreground">{t('kanbanPipelines.edit.insertTitle')}</p>
-          {kinds.map((kind) => (
-            <InsertEntry key={kind} data={{ 'data-insert-kind': kind }} onClick={() => insert(kind)}
-              icon={templateIcon({ executor: 'agent', kind })} name={kindLabel(kind)} />
-          ))}
-          <InsertEntry data={{ 'data-insert-kind': 'human' }} onClick={insertPerson} icon={templateIcon({ executor: 'human' })}
-            name={kindLabel('human')} hint={t('kanbanPipelines.edit.insertPersonHint')} />
-          {library.some(fits) && (
-            <p className="m-0 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {t('kanbanPipelines.edit.fromLibrary')}
-            </p>
-          )}
-          {library.filter(fits).map((template) => (
-            <InsertEntry key={template.id} data={{ 'data-insert-template': `${template.id}@${template.version}` }}
-              onClick={() => insertTemplate(template)} icon={templateIcon(template)} name={template.name}
-              hint={template.description || undefined} />
-          ))}
-          <button type="button" data-insert-new-type onClick={createType}
-            className="mt-1 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-primary hover:bg-primary/10">
-            <Plus className="size-4 flex-none" aria-hidden />{t('kanbanPipelines.edit.newStepType')}
-          </button>
-        </div>
+        <StepChoices open={open} title={t('kanbanPipelines.edit.insertTitle')} kinds={kinds} kindLabel={kindLabel} onPick={pick}
+          onCreateType={() => { setOpen(false); startNewStepType({ pipelineId: pipeline.id, afterId }); }} />
       </AnchoredPopover>
     </>
   );
+}
+
+/**
+ * The one control of an empty pipeline's canvas: "+ Add the first step",
+ * opening the same list as every "+". The step picked starts the chain.
+ */
+export function FirstStepButton({ editor, pipeline, kindLabel }: {
+  editor: PipelineEditorValue;
+  pipeline: KanbanPipelineView;
+  kindLabel: (kind: PipelineStepKind) => string;
+}): ReactElement | null {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  if (editor.readOnly) return null;
+  const pick = (choice: StepChoice) => {
+    const step = choice([]);
+    if (!step) return;
+    const next = insertFirstStep(step);
+    editor.edit({ name: pipeline.name, steps: next.steps });
+    editor.selectStep(next.id);
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button ref={anchor} type="button" variant="outline" size="sm" data-add-first-step aria-expanded={open} disabled={editor.saving}
+        onClick={() => setOpen((o) => !o)}>
+        <Plus aria-hidden />{t('kanbanPipelines.edit.addFirstStep')}
+      </Button>
+      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={260}
+        label={t('kanbanPipelines.edit.insertTitle')}>
+        {/* A doc is written once the chain has ended: never the first step. */}
+        <StepChoices open={open} title={t('kanbanPipelines.edit.insertTitle')} kinds={STEP_KIND_ORDER.filter((k) => k !== 'doc')}
+          kindLabel={kindLabel} onPick={pick}
+          onCreateType={() => { setOpen(false); startNewStepType({ pipelineId: pipeline.id, afterId: '' }); }} />
+      </AnchoredPopover>
+    </>
+  );
+}
+
+/**
+ * "Replace with…" on a part step: the same list as "+"; the step picked takes
+ * the place, id and arrows of this one (`replaceStep`), and what it could not
+ * keep is said under the step until the next edit (`replace-notice.ts`).
+ * Opened from the step's menu on the canvas and from the inspector.
+ */
+export function ReplaceStepList({ editor, pipeline, step, kindLabel, open, onDone }: {
+  editor: PipelineEditorValue;
+  pipeline: KanbanPipelineView;
+  step: PipelineStepView;
+  kindLabel: (kind: PipelineStepKind) => string;
+  open: boolean;
+  onDone: () => void;
+}): ReactElement {
+  const pick = (choice: StepChoice) => {
+    // Built against the other steps: its own id never shadows another's.
+    const built = choice(pipeline.steps.filter((s) => s.id !== step.id));
+    if (!built) return;
+    const next = replaceStep(pipeline.steps, step.id, built);
+    editor.edit({ name: pipeline.name, steps: next.steps });
+    editor.selectStep(step.id);
+    setReplaceNotice(pipeline.id, step.id, next.steps, next.removed);
+    onDone();
+  };
+  return (
+    <StepChoices open={open} title={t('kanbanPipelines.replace.title', { step: step.id })} kinds={replaceableKinds(pipeline.steps, step.id)}
+      kindLabel={kindLabel} onPick={pick}
+      onCreateType={() => { onDone(); startNewStepType({ pipelineId: pipeline.id, afterId: step.id, replace: true }); }} />
+  );
+}
+
+/** Can this step be replaced? A part step the daemon chains, of a pipeline that can be changed. */
+export function canReplaceStep(editor: Pick<PipelineEditorValue, 'readOnly'>, step: Pick<PipelineStepView, 'scope' | 'createdBy'>): boolean {
+  return !editor.readOnly && step.scope === 'part' && step.createdBy === 'daemon';
+}
+
+/** "Replace with…" as a button of the inspector, opening the step list. */
+export function ReplaceStepButton(props: Omit<Parameters<typeof ReplaceStepList>[0], 'open' | 'onDone'>): ReactElement | null {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  if (!canReplaceStep(props.editor, props.step)) return null;
+  return (
+    <>
+      <Button ref={anchor} type="button" variant="ghost" size="sm" data-step-replace={props.step.id} aria-expanded={open}
+        disabled={props.editor.saving} onClick={() => setOpen((o) => !o)} className="self-start">
+        <Replace aria-hidden />{t('kanbanPipelines.replace.action')}
+      </Button>
+      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="start" width={260}
+        label={t('kanbanPipelines.replace.action')}>
+        <ReplaceStepList {...props} open={open} onDone={() => setOpen(false)} />
+      </AnchoredPopover>
+    </>
+  );
+}
+
+/** One line on an arrow a replacement took away, in plain words. */
+export function replaceRemovalText(removal: ReplaceRemoval, editedId: string): string {
+  return removal.step === editedId
+    ? t(`kanbanPipelines.replace.removed.${removal.event}`, { step: removal.to })
+    : t(`kanbanPipelines.replace.removed.${removal.event}From`, { from: removal.step, step: removal.to });
 }
 
 // ─── Agent ───────────────────────────────────────────────────────────────

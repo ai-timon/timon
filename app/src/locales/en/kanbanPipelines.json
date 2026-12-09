@@ -228,6 +228,9 @@
       "insertPersonHint": "A person answers a form; no agent runs it",
       "fromLibrary": "From your step library",
       "newStepType": "Create a new step type…",
+      "addFirstStep": "Add the first step",
+      "emptyHint": "This pipeline has no step yet. Pick the first one; each step then offers a + to add the next.",
+      "noSteps": "Add at least one step before saving: a pipeline with no step runs nothing.",
       "removeStep": "Remove the step {step}",
       "modelFromAgentHint": "The model the agent of the role is set to",
       "fallbackNever": "Never switch to another model when the quota runs out",
@@ -387,7 +390,7 @@
       "rowTitle": "Pipelines for this project",
       "rowNone": "Each pipeline runs as written",
       "rowAdjusted": "{count, plural, one {# pipeline adjusted for this project} other {# pipelines adjusted for this project}}",
-      "open": "Adjust",
+      "openPage": "Open the Pipelines page",      "open": "Adjust",
       "title": "Adjust a pipeline for this project",
       "description": "What you change here applies to {project} only: the pipeline stays as it is everywhere else. Its steps, their arrows and who runs each one stay the pipeline's: duplicate it to change them.",
       "none": "You have no pipeline of your own yet. Duplicate a built-in pipeline, then adjust the copy.",
@@ -431,7 +434,24 @@
     "tabs": {
       "label": "Pipelines and steps",
       "pipelines": "Pipelines",
-      "steps": "Steps"
+      "steps": "Steps",
+      "pipelinesHint": "The chains a job follows on the Kanban, step after step: the built-in ones and your own.",
+      "stepsHint": "The step types the pipelines assemble: who runs each one, what it hands over and how it passes."
+    },
+    "replace": {
+      "action": "Replace with…",
+      "title": "Replace {step} with",
+      "menu": "Actions of the step {step}",
+      "remove": "Remove the step",
+      "removedTitle": "Removed by the replacement:",
+      "removed": {
+        "pass": "the arrow when it passes, to {step}",
+        "fail": "the arrow when it fails, to {step}",
+        "timeout": "the arrow past its deadline, to {step}",
+        "passFrom": "the arrow from {from} when it passes, to {step}",
+        "failFrom": "the arrow from {from} when it fails, to {step}",
+        "timeoutFrom": "the arrow from {from} past its deadline, to {step}"
+      }
     },
     "library": {
       "label": "Step library",

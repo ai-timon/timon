@@ -15,8 +15,10 @@ import {
   rolesFor, setStepModel, SLUG, stepIssues,
   detachedFromTemplate, inheritedContractOf, isInheritedField, isInheritedProof,
   fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback, resetStepModel, setStepNeverSwitch,
+  insertFirstStep, replaceableKinds, replaceStep,
   type PipelineIssue,
 } from './pipeline-edit-model';
+import { setAgentType } from './agent-type-model';
 import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
 
 type SafeParse = { safeParse: (input: unknown) => { success: boolean; error?: { issues: unknown[] } } };
@@ -36,18 +38,93 @@ const line = (steps: PipelineStepView[]) => steps.filter((s) => s.scope === 'par
   id: s.id, pass: s.on.pass, fail: s.on.fail, terminal: s.terminal,
 }));
 
-test('a new pipeline is one terminal code step, and the "+" offers every kind', async () => {
+/** A line of one code step, as a pipeline started with a code step is. */
+function codeLine(): PipelineStepView[] {
+  return insertFirstStep(defaultStep('code', [])).steps;
+}
+
+test('a new pipeline starts with no step; its first step alone ends the chain, and the "+" after it offers every kind', async () => {
   const schema = await daemonSchema();
   const draft = newPipelineDraft('Mine');
   assert.equal(draft.version, 0);
-  assert.deepEqual(line(draft.steps), [{ id: 'code', pass: undefined, fail: undefined, terminal: true }]);
-  accepted(schema, draft.steps);
-  assert.deepEqual(insertableKinds(draft.steps, 'code'), ['code', 'review', 'merge', 'doc']);
+  assert.deepEqual(draft.steps, []);
+  assert.equal(schema.safeParse({ id: 'mine', name: 'Mine', version: 1, builtin: false, steps: [] }).success, false, 'the daemon needs a step');
+  const first = insertFirstStep(defaultStep('code', []));
+  assert.equal(first.id, 'code');
+  assert.deepEqual(line(first.steps), [{ id: 'code', pass: undefined, fail: undefined, terminal: true }]);
+  accepted(schema, first.steps);
+  assert.deepEqual(insertableKinds(first.steps, 'code'), ['code', 'review', 'merge', 'doc']);
+  // A person's step or a review may start the chain too (the entry step is free).
+  accepted(schema, insertFirstStep(humanStep([])).steps);
+  assert.equal(insertFirstStep(defaultStep('doc', [])).steps[0]!.terminal, false, 'a doc never ends the chain');
+});
+
+test('a step replaced keeps its id, place and the arrows it can carry; what it cannot carry is listed', async () => {
+  const schema = await daemonSchema();
+  // code → review (fails back to code) → merge, terminal.
+  let steps = insertStep(codeLine(), 'code', 'merge').steps;
+  steps = insertStep(steps, 'code', 'review').steps;
+  assert.deepEqual(line(steps).map((s) => s.id), ['code', 'review', 'merge']);
+  assert.equal(steps[1]!.on.fail, 'code');
+
+  // The review replaced by a code step: same id and place, the pass kept, the
+  // fail gone (a code step cannot fail), and said.
+  const asCode = replaceStep(steps, 'review', setAgentType(defaultStep('code', steps), 'coder'));
+  assert.deepEqual(asCode.steps.map((s) => s.id), ['code', 'review', 'merge']);
+  const replaced = asCode.steps[1]!;
+  assert.equal(replaced.kind, 'code');
+  assert.equal(replaced.agentType, 'coder');
+  assert.deepEqual(replaced.on, { pass: 'merge' });
+  assert.deepEqual(asCode.removed, [{ step: 'review', event: 'fail', to: 'code' }]);
+  accepted(schema, asCode.steps);
+
+  // Replaced by a person's step with a decision: it may fail, the fail stays;
+  // the template's fields come with it, the round bound stays the step's.
+  const person = replaceStep(steps, 'review', humanStep(steps));
+  assert.equal(person.steps[1]!.kind, 'human');
+  assert.equal(person.steps[1]!.id, 'review');
+  assert.deepEqual(person.steps[1]!.on, { pass: 'merge', fail: 'code' });
+  assert.equal(person.steps[1]!.maxIterations, steps[1]!.maxIterations);
+  assert.deepEqual(Object.keys(person.steps[1]!.output), ['decision', 'comment']);
+  assert.deepEqual(person.removed, []);
+  accepted(schema, person.steps);
+
+  // A template's settings: its reference, contract, proofs and models.
+  const template = {
+    id: 'audit', version: 2, executor: 'agent' as const, agentType: 'reviewer',
+    output: { verdict: { type: 'enum' as const, values: ['pass', 'changes_requested'], required: true } },
+    proof: [{ id: 'review_verdict' as const, field: 'verdict', equals: 'pass' }],
+    backend: 'claude', model: 'opus',
+  };
+  const fromTemplate = replaceStep(steps, 'merge', templateStep(template, steps.filter((s) => s.id !== 'merge'))!);
+  const merge = fromTemplate.steps[2]!;
+  assert.equal(merge.id, 'merge');
+  assert.equal(merge.template, 'audit@2');
+  assert.deepEqual([merge.agentType, merge.backend, merge.model], ['reviewer', 'claude', 'opus']);
+  assert.equal(merge.terminal, true, 'still the end of the chain');
+  // A review's fail never leads into a merge: the review's way back to the
+  // code step goes when the code step becomes a merge, and is listed.
+  const intoMerge = replaceStep(steps, 'code', setAgentType(defaultStep('merge', []), 'merger'));
+  assert.deepEqual(intoMerge.removed, [{ step: 'review', event: 'fail', to: 'code' }], 'the arrow of another step is listed too');
+
+  // A person's step with a deadline replaced by an agent's: the timeout goes.
+  const timed = setDeadline(replaceStep(steps, 'review', humanStep(steps)).steps, 'review', 24);
+  assert.equal(timed[1]!.on.timeout, 'merge');
+  const untimed = replaceStep(timed, 'review', setAgentType(defaultStep('code', timed), 'coder'));
+  assert.equal(untimed.steps[1]!.deadlineHours, undefined);
+  assert.equal(untimed.steps[1]!.on.timeout, undefined);
+  assert.ok(untimed.removed.some((r) => r.event === 'timeout'));
+  accepted(schema, untimed.steps);
+
+  // A doc only replaces the last step of a line, never the only one.
+  assert.deepEqual(replaceableKinds(steps, 'merge'), ['code', 'review', 'merge', 'doc']);
+  assert.deepEqual(replaceableKinds(steps, 'review'), ['code', 'review', 'merge']);
+  assert.deepEqual(replaceableKinds(codeLine(), 'code'), ['code', 'review', 'merge']);
 });
 
 test('inserting keeps a line: each step passes to the next, the review loops back, the terminal is the last non-doc step', async () => {
   const schema = await daemonSchema();
-  let steps = newPipelineDraft('Mine').steps;
+  let steps = codeLine();
   steps = insertStep(steps, 'code', 'merge').steps;
   assert.deepEqual(line(steps), [
     { id: 'code', pass: 'merge', fail: undefined, terminal: false },
@@ -85,7 +162,7 @@ test('inserting keeps a line: each step passes to the next, the review loops bac
 
 test('removing a step closes the line over it; the first code step stays', async () => {
   const schema = await daemonSchema();
-  let steps = newPipelineDraft('Mine').steps;
+  let steps = codeLine();
   steps = insertStep(steps, 'code', 'review').steps;
   steps = insertStep(steps, 'review', 'merge').steps;
   assert.equal(canRemoveStep(steps, 'code'), false);
@@ -103,7 +180,7 @@ test('removing a step closes the line over it; the first code step stays', async
 
 test('normalizing keeps every arrow back, of any event, and drops a forward fail, a fail off a step that cannot fail, a branch forward', async () => {
   const schema = await daemonSchema();
-  const base = newPipelineDraft('Mine').steps;
+  const base = codeLine();
   const merge = { ...defaultStep('merge', base), on: { fail: 'code', pass: 'review' } };
   const review = { ...defaultStep('review', base), on: { fail: 'merge', timeout: 'code' } };
   const steps = normalizeLine([{ ...base[0]!, on: { timeout: 'merge' } }, review, merge]);
@@ -276,7 +353,7 @@ test('an approval reads no field: offered once per part step, the daemon accepts
   const { APPROVAL_PROOF, canAddApproval, setProof } = await import('./pipeline-edit-model');
   const { approvalOtherwise, hasApproval, transitionRuns } = await import('./pipeline-editor-model');
   const schema = await daemonSchema();
-  const steps = newPipelineDraft('Mine').steps;
+  const steps = codeLine();
   const code = steps[0]!;
   assert.equal(canAddApproval(code), true);
   const approved = setProof(code, code.proof.length, { id: APPROVAL_PROOF });
@@ -303,7 +380,7 @@ test('a step a person approves may send changes back to any earlier step', async
   const { APPROVAL_PROOF, setProof } = await import('./pipeline-edit-model');
   const { approvalOtherwise, transitionRuns } = await import('./pipeline-editor-model');
   const schema = await daemonSchema();
-  let steps = newPipelineDraft('Mine').steps;
+  let steps = codeLine();
   for (const kind of ['review', 'merge', 'doc'] as const) steps = insertStep(steps, steps.at(-1)!.id, kind).steps;
   const merge = steps.find((s) => s.kind === 'merge');
   const doc = steps.find((s) => s.kind === 'doc');
@@ -324,7 +401,7 @@ test('a step a person approves may send changes back to any earlier step', async
 test('the GitHub steps: offered in order, placed at their rank, removed with open_pr, and the remote-write question', async () => {
   const model = await import('./pipeline-edit-model');
   const schema = await daemonSchema();
-  const line = model.newPipelineDraft('Mine').steps;
+  const line = codeLine();
   assert.deepEqual(model.insertableGithubKinds(line), ['open_pr']);
   const withPr = model.insertGithubStep(line, 'open_pr').steps;
   assert.deepEqual(model.insertableGithubKinds(withPr), ['wait_checks', 'wait_remote_review', 'wait_remote_merge']);
@@ -368,7 +445,7 @@ test('a plugin step is built as the daemon accepts it, and one job-ending family
     proofs: [{ id: 'acme-notes:is_true', field: 'posted' }], writes_remote: true,
   };
   const extensions = { kinds: [view], proofs: [] };
-  const base = newPipelineDraft('Mine').steps;
+  const base = codeLine();
   const step = pluginStep(view, base);
   assert.deepEqual(
     { id: step.id, scope: step.scope, createdBy: step.createdBy, role: step.role, output: step.output, proof: step.proof },
@@ -398,7 +475,7 @@ test('a plugin step is built as the daemon accepts it, and one job-ending family
 
 /** code → review → doc, built as the "+" would. */
 function codeReviewDoc(): PipelineStepView[] {
-  let steps = newPipelineDraft('Mine').steps;
+  let steps = codeLine();
   steps = insertStep(steps, 'code', 'review').steps;
   return insertStep(steps, 'review', 'doc').steps;
 }
@@ -482,7 +559,7 @@ test('a doc step runs on the librarian by default or on another post: a chosen p
   const schema = await daemonSchema();
   assert.deepEqual(rolesFor('doc'), ['doc', 'code', 'review', 'merge', 'research', 'chore']);
   assert.equal(rolesFor('merge').includes('doc'), false, 'only a doc step holds the doc post');
-  let steps = newPipelineDraft('Mine').steps;
+  let steps = codeLine();
   steps = insertStep(steps, 'code', 'merge').steps;
   steps = updateStepFor(steps, 'merge', (s) => setRunnerPost(s, 'chore'));
   const { steps: next, removed } = changeStepKind(steps, 'merge', 'doc');
@@ -519,7 +596,7 @@ test('a kind change keeps every valid way back on the other steps, and lists eac
   const schema = await daemonSchema();
   // code → review → doc, both later steps approved by a person; the doc's
   // approval sends changes back to the review.
-  let three = newPipelineDraft('Mine').steps;
+  let three = codeLine();
   three = insertStep(three, 'code', 'review').steps;
   three = insertStep(three, 'review', 'doc').steps;
   three = updateStepFor(three, 'doc', (s) => ({ ...s, proof: [{ id: 'approved_by_human' }], on: { ...s.on, fail: 'review' } }));
@@ -621,7 +698,7 @@ test('the capabilities a step read from its user template are never sent back, a
 
 test('a person\'s step and a library step inserted on the line: the daemon accepts them, a deadline brings its timeout', async () => {
   const schema = await daemonSchema();
-  const base = newPipelineDraft('Mine').steps;
+  const base = codeLine();
   const person = insertBuiltStep(base, 'code', humanStep(base));
   assert.equal(person.id, 'sign-off');
   assert.equal(person.steps.find((s) => s.id === 'sign-off')!.terminal, true, 'the step at the end of the path takes the terminal flag');
@@ -663,7 +740,7 @@ test('a person\'s step and a library step inserted on the line: the daemon accep
 
 test('a person\'s step or a human template inserted on the terminal step before a trailing doc takes the terminal flag: drawn order and daemon agree', async () => {
   const schema = await daemonSchema();
-  let base = newPipelineDraft('Mine').steps;
+  let base = codeLine();
   base = insertStep(base, 'code', 'merge').steps;
   base = insertStep(base, 'merge', 'doc').steps;
   assert.deepEqual(line(base), [

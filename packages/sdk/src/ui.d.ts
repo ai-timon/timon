@@ -2837,7 +2837,7 @@ declare module '@timon/ui' {
     discard(): void;
     /** Settles a conflict: reads the list again, then drops the draft that conflicted (that one only); `saving` is true while it reads, so disable Reload too; false (draft and conflict kept, `writeError` says why) when the read failed. */
     resolveConflict(): Promise<boolean>;
-    /** Starts a new pipeline, one code step, version 0 until saved. */
+    /** Starts a new pipeline with no step, version 0 until saved; `save()` refuses it (false, `writeError` says why) while it has no step. */
     create(name: string): void;
     /** Copies a pipeline into a new one of the account, then selects it. */
     duplicate(id: string, name?: string): Promise<boolean>;

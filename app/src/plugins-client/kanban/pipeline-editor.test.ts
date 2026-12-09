@@ -229,6 +229,15 @@ const stackCards = () => Array.from(document.querySelectorAll('[data-part-stack]
 const allCards = () => Array.from(document.querySelectorAll('[data-step-card]')).map((el) => el.getAttribute('data-step-card'));
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-step-card="${id}"]`);
 
+/** "+ Add the first step" of an empty pipeline, then a step of `kind` from its list. */
+async function addFirstStep(m: Awaited<ReturnType<typeof mount>>, kind = 'code'): Promise<void> {
+  await m.until(() => !!document.querySelector('[data-add-first-step]'), 'the first-step control');
+  await m.click(document.querySelector('[data-add-first-step]'));
+  await m.until(() => !!document.querySelector(`[data-insert-kind="${kind}"]`), 'the step list');
+  await m.click(document.querySelector(`[data-insert-kind="${kind}"]`));
+  await m.until(() => !!document.querySelector('[data-step-card]'), 'the first step');
+}
+
 test('the model draws the three built-ins exactly as the daemon defines them', async () => {
   const { builtins, behaviours } = await daemon();
   const model = await import('./pipeline-editor-model');
@@ -546,6 +555,9 @@ test('the kanban module registers the page and the product editor as the fallbac
   const source = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'kanban.tsx'), 'utf8');
   assert.match(source, /ctx\.register\(\{ slot: PIPELINE_EDITOR_SLOT, fallback: true \}, ProductPipelineEditor\)/);
   assert.match(source, /registerPage\(ctx, \{ route: '\/kanban\/pipelines', Component: KanbanPipelinesPage \}\)/);
+  // The board's header keeps its way there, in the project it filters on.
+  const board = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'kanban', 'kanban-page.tsx'), 'utf8');
+  assert.match(board, /'\/kanban\/pipelines' : `\/kanban\/pipelines\?project=\$\{encodeURIComponent\(filters\.project\)\}`/);
 });
 
 function acmeEditor(m: Awaited<ReturnType<typeof mount>>, seen: Array<PipelineEditorValue | null>): ComponentType {
@@ -917,12 +929,32 @@ test('a new pipeline is created through POST; deleting one asks first', async ()
     await m.until(() => !!document.querySelector('[data-pipeline-create]'), 'the New button');
     await m.click(document.querySelector('[data-pipeline-create]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas=":new"]'), 'the draft');
+    // It starts empty: no step, one control to add the first, no inspector.
+    assert.ok(document.querySelector('[data-pipeline-empty]'), 'an empty canvas');
+    assert.deepEqual(allCards(), []);
+    assert.ok(document.querySelector('[data-add-first-step]'));
+    assert.ok(!document.querySelector('[data-pipeline-inspector]'));
     await type(m, document.querySelector('[data-pipeline-name]'), 'Quick');
+    // Saved with no step: refused under the canvas, nothing sent.
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-no-steps]'), 'the refusal under the canvas');
+    assert.ok(document.querySelector('[data-pipeline-empty] [data-pipeline-no-steps]'), 'said under the canvas');
+    assert.equal(m.sent.some((s) => s.method === 'POST'), false, 'nothing sent');
+    // The first step, from the same list as every "+".
+    await m.click(document.querySelector('[data-add-first-step]'));
+    await m.until(() => !!document.querySelector('[data-insert-kind="human"]'), 'the step list');
+    assert.ok(document.querySelector('[data-insert-new-type]'), '"Create a new step type…" is offered');
+    assert.ok(!document.querySelector('[data-insert-kind="doc"]'), 'never a doc first');
+    await m.click(document.querySelector('[data-insert-kind="code"]'));
+    await m.until(() => stackCards().length === 1, 'the first step');
+    assert.ok(!document.querySelector('[data-pipeline-no-steps]'), 'the refusal goes with the empty canvas');
+    assert.ok(document.querySelector('[data-pipeline-inspector="code"]'), 'the first step selected');
+    assert.ok(document.querySelector('[data-insert-after="code"]'), 'and its "+" for the next');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => m.sent.some((s) => s.method === 'POST' && s.url === '/api/ui/kanban/pipelines'), 'the POST');
-    const post = m.sent.find((s) => s.method === 'POST')!.body as { name: string; steps: unknown[]; version?: number };
+    const post = m.sent.find((s) => s.method === 'POST')!.body as { name: string; steps: Array<{ id: string; terminal: boolean }>; version?: number };
     assert.equal(post.name, 'Quick');
-    assert.equal(post.steps.length, 1);
+    assert.deepEqual(post.steps.map((s) => [s.id, s.terminal]), [['code', true]]);
     assert.equal('version' in post, false);
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="quick"]'), 'the stored pipeline selected');
 
@@ -1108,6 +1140,7 @@ test('a pipeline stored as "new-pipeline" is a pipeline like any other: saved th
     await m.until(() => !!document.querySelector('[data-pipeline-create]'), 'the New button');
     await m.click(document.querySelector('[data-pipeline-create]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas=":new"]'), 'the draft');
+    await addFirstStep(m);
     await type(m, document.querySelector('[data-pipeline-name]'), 'New pipeline');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="new-pipeline"]'), 'the stored pipeline');
@@ -1208,6 +1241,7 @@ test('a save still running when the page is left ends once: the page mounted aga
     await m.until(() => !!document.querySelector('[data-pipeline-create]'), 'the New button');
     await m.click(document.querySelector('[data-pipeline-create]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas=":new"]'), 'the draft');
+    await addFirstStep(m);
     await type(m, document.querySelector('[data-pipeline-name]'), 'Quick');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => posts().length === 1, 'the POST');
@@ -1554,6 +1588,7 @@ test('a create refused with 409 (no free id for its name) is no conflict: the dr
     await m.until(() => !!document.querySelector('[data-pipeline-create]'), 'the New button');
     await m.click(document.querySelector('[data-pipeline-create]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas=":new"]'), 'the draft');
+    await addFirstStep(m);
     await type(m, document.querySelector('[data-pipeline-name]'), 'Taken');
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => !!document.querySelector('[data-pipeline-write-error]'), 'the refusal');
@@ -2202,6 +2237,91 @@ test('a proposal opened in the editor saves naming the pipeline it was proposed 
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => patches(m).length === 2, 'the second PATCH');
     assert.equal('expectedCreatedAt' in (patches(m)[1]!.body as object), false, 'a normal save sends no expectedCreatedAt');
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('"Replace with…", from the step\'s menu or the inspector: the step keeps its id, place and valid arrows, says what it lost, and a refusal lands on it', async () => {
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method }) => (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH'
+      ? json(400, { error: 'invalid pipeline', issues: [{ path: ['steps', 2, 'repository'], message: 'a merge step needs a code step before it', step: 'merge' }] })
+      : undefined),
+  });
+  try {
+    await openUserPipeline(m);
+    // From the canvas: the review's menu, "Replace with…", then a code step.
+    await m.click(document.querySelector('[data-step-menu="review"]'));
+    await m.until(() => !!document.querySelector('[data-step-menu-replace="review"]'), 'the step menu');
+    await m.click(document.querySelector('[data-step-menu-replace="review"]'));
+    await m.until(() => !!document.querySelector('[data-insert-kind="human"]'), 'the same list as "+"');
+    assert.ok(document.querySelector('[data-insert-new-type]'));
+    await m.click(document.querySelector('[data-insert-kind="code"]'));
+    await m.until(() => card('review')?.getAttribute('data-step-kind') === 'code', 'the review replaced');
+    assert.deepEqual(stackCards(), ['code', 'review', 'merge'], 'same id, same place');
+    assert.ok(document.querySelector('[data-pipeline-inspector="review"]'), 'the replaced step selected');
+    assert.ok(document.querySelector('svg[data-arrow="pass"][data-arrow-from="review"][data-arrow-to="merge"]'), 'its pass kept');
+    assert.ok(!document.querySelector('[data-arrow-from="review"][data-arrow-to="code"]'), 'its way back gone: a code step cannot fail');
+    // What it lost, under the step, until the next edit.
+    const notice = document.querySelector('[data-replace-notice="review"]');
+    assert.ok(notice, 'the notice under the step');
+    assert.ok(notice!.querySelector('[data-replace-removed="review:fail"]'));
+    assert.match(notice!.textContent ?? '', /when it fails, to code/);
+    await type(m, document.querySelector('[data-edit-instructions]'), 'Next edit.');
+    await m.until(() => !document.querySelector('[data-replace-notice]'), 'the notice gone with the next edit');
+
+    // From the inspector: the merge replaced by a person's step.
+    await m.click(card('merge'));
+    await m.until(() => !!document.querySelector('[data-step-replace="merge"]'), 'the inspector\'s Replace with…');
+    await m.click(document.querySelector('[data-step-replace="merge"]'));
+    await m.until(() => !!document.querySelector('[data-insert-kind="human"]'), 'the list');
+    await m.click(document.querySelector('[data-insert-kind="human"]'));
+    await m.until(() => card('merge')?.getAttribute('data-step-kind') === 'human', 'the merge replaced');
+    assert.deepEqual(stackCards(), ['code', 'review', 'merge']);
+    assert.ok(!document.querySelector('[data-replace-notice]'), 'nothing lost, nothing said');
+
+    // Saved: the step goes with its id and the template's fields; a refusal lands on it.
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 1, 'the PATCH');
+    const sent = (patches(m)[0]!.body as { steps: KanbanPipelineView['steps'] }).steps;
+    assert.deepEqual(sent.map((s) => [s.id, s.kind]), [['code', 'code'], ['review', 'code'], ['merge', 'human']]);
+    assert.equal(sent[2]!.terminal, true, 'still where the chain ends');
+    assert.equal(sent[2]!.role, undefined, 'a person\'s step names no post');
+    assert.deepEqual(sent[1]!.on, { pass: 'merge' });
+    await m.until(() => card('merge')?.getAttribute('data-step-issues') === '1', 'the refusal on the step');
+    assert.ok((document.querySelector('[data-pipeline-save]') as HTMLButtonElement).disabled === false, 'fixed, it can be saved again');
+
+    // A built-in is read-only: neither the menu nor the button.
+    await m.click(document.querySelector('[data-pipeline-item="full"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-canvas="full"]'), 'the built-in');
+    assert.ok(!document.querySelector('[data-step-menu]'));
+    assert.ok(!document.querySelector('[data-step-replace]'));
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('an empty pipeline\'s first step may come from "Create a new step type…": the saved template starts the chain', async () => {
+  const handoff = await import('./new-step-type');
+  const m = await mount([], { can: true });
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-pipeline-create]'), 'the New button');
+    await m.click(document.querySelector('[data-pipeline-create]'));
+    await m.until(() => !!document.querySelector('[data-add-first-step]'), 'the empty canvas');
+    await m.click(document.querySelector('[data-add-first-step]'));
+    await m.until(() => !!document.querySelector('[data-insert-new-type]'), 'the list');
+    await m.click(document.querySelector('[data-insert-new-type]'));
+    assert.deepEqual(handoff.newStepTypePending(), { pipelineId: ':new', afterId: '' });
+    await m.React.act(async () => {
+      handoff.finishNewStepType({
+        id: 'triage', version: 1, executor: 'agent', agentType: 'research', output: {}, proof: [],
+      });
+    });
+    await m.until(() => stackCards().length === 1, 'the step made from the template');
+    assert.equal(stackCards()[0], 'triage');
+    assert.ok(document.querySelector('[data-pipeline-inspector="triage"]'));
   } finally {
     await m.unmount();
   }

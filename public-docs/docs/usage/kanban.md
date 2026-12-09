@@ -378,9 +378,15 @@ runs after a task, step by step. New work belongs in Kanban pipelines.
 
 ### The pipeline editor
 
-**Pipelines**, next to **New task** on the board (`/kanban/pipelines`), has two
-tabs: **Pipelines**, described here, and **Steps**, the step library ([The
-step library](#the-step-library)). The **Pipelines** tab lists the
+**Pipelines** has its own entry in the side menu, right after **Kanban**: the
+pipelines serve the board, the workflows and the projects' adjustments alike.
+The page keeps its address (`/kanban/pipelines`), and you also reach it from
+**Pipelines** next to **New task** on the board, from **Edit** on a pipeline
+in the planner card, and from **Open the Pipelines page** under **Pipelines for
+this project** in a project's settings. It has two tabs at the same level, each
+with one line on what it holds: **Pipelines**, described here, and **Steps**,
+the step types the pipelines assemble ([The step library](#the-step-library)).
+The menu entry stays lit on both. The **Pipelines** tab lists the
 **Built-in** pipelines, then **Mine**, and draws the selected one. Opened
 while the board shows one project, it names that project's agents:
 
@@ -435,6 +441,24 @@ under **Then** (**On pass**, **On changes requested**, **When the deadline
 passes**: any other step, an earlier one included), its **Max rounds** and its
 **Visit budget** ([Loops and visit budgets](#loops-and-visit-budgets)). **New**
 starts a pipeline from scratch, **Delete** removes one after a confirmation.
+
+A new pipeline starts empty: its canvas holds only **Add the first step**,
+which opens the same list as every **+** (the built-in steps, **Person's
+step**, your step library, **Create a new step type…**). Nothing is filled in
+for you. **Save** on a pipeline with no step is refused, with a line under the
+canvas saying a step is needed. A duplicate keeps the copied steps.
+
+**Replace with…**, in a step's menu on the canvas (**⋯** on its card) and in
+the inspector, opens the same list and puts the step you pick in place of this
+one. The step keeps its id, its place and its arrows; it takes the new type's
+settings: who runs it (an agent type or a person), repository, **Passes when**,
+contract, instructions, models and icon. An arrow the new step cannot carry
+goes, for example the arrow taken on changes requested when the new step
+cannot fail, or the deadline's arrow when it is no longer a person's step;
+what went is listed under the step until your next change. A replacement the
+daemon refuses, a merge with no code step before it for example, shows on the
+step at **Save**, like any other problem, and the pipeline is not saved until
+you fix it. Built-in pipelines stay read-only.
 
 On a step linked to a template that sets a model, the model pickers say
 **From the step template** and their reset gives the template's model back:
@@ -1338,7 +1362,8 @@ reason, until you fix or reset the adjustment and retry the task.
 
 In the app, open the project's settings: under **Integrations**, the row
 **Pipelines for this project** says how many of your pipelines the project
-adjusts, and **Adjust** opens them. Pick a pipeline: its canvas is drawn as
+adjusts, and **Adjust** opens them; **Open the Pipelines page** under it goes
+to the pipelines themselves, in this project. Pick a pipeline: its canvas is drawn as
 the project runs it, read-only for its structure (no **+**, no arrow, no agent
 type to change), and a click on a step opens its settings beside it. A setting
 you change is marked **adjusted for this project**, on the step's card and in
