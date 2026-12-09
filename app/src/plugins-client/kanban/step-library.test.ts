@@ -171,7 +171,7 @@ test('the library lists the built-ins then the account\'s own; a built-in is rea
     await m.click(document.querySelector('[data-template-item="review"]'));
     await m.until(() => editorOf()?.getAttribute('data-template-editor') === 'review', 'the review template');
     assert.ok(document.querySelector('[data-template-readonly]'), 'a built-in reads only');
-    assert.equal(document.querySelector('[data-template-name]'), null);
+    assert.ok(!document.querySelector('[data-template-name]'));
     assert.match(editorOf()!.textContent ?? '', /An agent reads the branch and passes it or requests changes\./);
     assert.match(editorOf()!.textContent ?? '', /verdict is pass/);
     await m.click(document.querySelector('[data-template-duplicate]'));
@@ -201,14 +201,14 @@ test('a new step run by a person: its form previewed from the contract, created 
     await m.until(() => editorOf()?.getAttribute('data-template-editor') === ':new', 'the new template');
     await m.type(document.querySelector('[data-template-name]'), 'Legal sign-off');
     // No kind to choose: the runner picker lists the agent types, then a person.
-    assert.equal(document.querySelector('[data-template-kind], [data-edit-kind-select]'), null);
+    assert.ok(!document.querySelector('[data-template-kind], [data-edit-kind-select]'));
     assert.equal((document.querySelector('[data-edit-agent-type]') as HTMLSelectElement).value, 'coder');
     assert.ok(document.querySelector('[data-agent-types-link][href="/agents"]'), 'agent types are managed in the roles page');
     assert.equal((document.querySelector('[data-edit-repository]') as HTMLSelectElement).value, 'writes_worktree');
     assert.equal((document.querySelector('[data-edit-pass-when]') as HTMLSelectElement).value, 'contract');
     await m.type(document.querySelector('[data-edit-agent-type]'), ':person');
     await m.until(() => !!document.querySelector('[data-edit-assignee-choice]'), 'who answers');
-    assert.equal(document.querySelector('[data-edit-agent]'), null, 'no agent, no model');
+    assert.ok(!document.querySelector('[data-edit-agent]'), 'no agent, no model');
     await m.type(document.querySelector('[data-edit-instructions]'), 'Check the licence of every new dependency.');
     // A decision field, and its verdict proof: the preview says which value passes.
     await m.click(document.querySelector('[data-edit-field-add]'));
@@ -216,7 +216,7 @@ test('a new step run by a person: its form previewed from the contract, created 
     await m.click(document.querySelector('[data-proof-add="review_verdict"]'));
     await m.until(() => !!document.querySelector('[data-human-preview] [data-human-choice="yes"]'), 'the preview');
     assert.equal(document.querySelector('[data-human-preview] [data-human-choice="yes"]')?.getAttribute('data-human-passes'), 'true');
-    assert.equal(document.querySelector('[data-proof-add]'), null, 'one verdict at most');
+    assert.ok(!document.querySelector('[data-proof-add]'), 'one verdict at most');
     await m.click(document.querySelector('[data-template-save]'));
     await m.until(() => created !== null, 'the create');
     assert.deepEqual(created, {
@@ -472,7 +472,7 @@ test('the canvas "+" lists the templates by icon and creates a new step type: Ca
     await m.click(document.querySelector('[data-template-cancel-new-type]'));
     await m.until(() => !document.querySelector('[data-step-library]') && stack().length === 2, 'the pipeline again');
     assert.deepEqual(stack(), ['code', 'review']);
-    assert.equal(document.querySelector('[data-unsaved-dot]'), null);
+    assert.ok(!document.querySelector('[data-unsaved-dot]'));
 
     // Save: back to the pipeline with the new step at that "+".
     await m.click(plus());
@@ -532,7 +532,7 @@ test('a step template not yet saved asks before the pipelines tab drops it; canc
     assert.equal(window.location.search, '');
     await m.click(document.querySelector('[data-pipelines-tab="steps"]'));
     await m.until(() => !!document.querySelector('[data-template-create]'), 'the library once more');
-    assert.equal(document.querySelector('[data-template-item=":new"]'), null);
+    assert.ok(!document.querySelector('[data-template-item=":new"]'));
     assert.notEqual(editorOf()?.getAttribute('data-template-editor'), ':new', 'the draft was dropped');
   } finally {
     answerConfirmsForTests(null);

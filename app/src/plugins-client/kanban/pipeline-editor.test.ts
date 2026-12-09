@@ -447,7 +447,7 @@ test('a forward fail and a timeout to the same step are two outcomes: the fail r
     assert.equal(inspector.querySelector('[data-then="timeout"]')?.textContent, 'timeout');
     const text = inspector.textContent ?? '';
     assert.equal(text.includes('rounds'), false, 'a forward fail has no round limit');
-    assert.equal(inspector.querySelector('[data-then="fail"]')?.getAttribute('data-declared'), null);
+    assert.ok(!inspector.querySelector('[data-then="fail"]')?.getAttribute('data-declared'));
     assert.equal(inspector.querySelector('[data-then="timeout"]')?.getAttribute('data-declared'), 'true');
     assert.ok(text.includes('declared, not run yet'));
     assert.equal(inspector.querySelector('[data-proof]')?.getAttribute('data-otherwise'), 'forward');
@@ -883,7 +883,7 @@ test('the contract, the agent type, the fail transition and its rounds are edite
     assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-agent-type]')!.value, 'reviewer');
     assert.ok(inspector().querySelector('[data-legacy-runner="post"]'));
     await type(m, inspector().querySelector('[data-edit-agent-type]'), 'research');
-    assert.equal(inspector().querySelector('[data-legacy-runner]'), null);
+    assert.ok(!inspector().querySelector('[data-legacy-runner]'));
     assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-repository]')!.value, 'reads_worktree');
     assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-pass-when]')!.value, 'decision');
     assert.deepEqual(Array.from(inspector().querySelectorAll<HTMLInputElement>('[data-edit-passing-value]')).map((el) => [el.getAttribute('data-edit-passing-value'), el.checked]),
@@ -1926,7 +1926,7 @@ test('no kind picker: a step is run by an agent type or a person, with its repos
   });
   try {
     await openUserPipeline(m);
-    assert.equal(document.querySelector('[data-edit-kind-select], [data-kind-readonly]'), null, 'no kind control anywhere');
+    assert.ok(!document.querySelector('[data-edit-kind-select], [data-kind-readonly]'), 'no kind control anywhere');
     await m.click(card('merge'));
     const merge = () => document.querySelector('[data-pipeline-inspector="merge"]')!;
     const picker = () => merge().querySelector<HTMLSelectElement>('[data-edit-agent-type]')!;
@@ -2033,7 +2033,7 @@ test('a step stored with a named agent keeps running as written; the editor offe
     await m.until(() => inspector().querySelector<HTMLSelectElement>('[data-edit-agent-type]')?.value === 'reviewer', 'the agent\'s role, read from the agents');
     assert.match(inspector().querySelector('[data-legacy-runner="agent"]')?.textContent ?? '', /Stored with the agent acme\.reviewer/);
     await m.click(inspector().querySelector('[data-legacy-convert]'));
-    assert.equal(inspector().querySelector('[data-legacy-runner]'), null);
+    assert.ok(!inspector().querySelector('[data-legacy-runner]'));
     assert.match(card('review')!.textContent ?? '', /run by a Reviewer agent/);
     await m.click(document.querySelector('[data-pipeline-save]'));
     await m.until(() => saved !== null, 'the save');
@@ -2068,7 +2068,7 @@ test('a person\'s step from the "+": its assignee, its deadline with a timeout w
     assert.match(card('sign-off')!.textContent ?? '', /answered by The chain's owner/);
     const inspector = () => document.querySelector('[data-pipeline-inspector="sign-off"]')!;
     // No agent, no model: who answers, what they read, until when.
-    assert.equal(inspector().querySelector('[data-edit-agent]'), null);
+    assert.ok(!inspector().querySelector('[data-edit-agent]'));
     assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-assignee-choice]')?.value, 'owner');
     // The form the person fills in, from the contract: the choice says which value passes.
     const preview = inspector().querySelector('[data-human-preview]')!;
@@ -2076,7 +2076,7 @@ test('a person\'s step from the "+": its assignee, its deadline with a timeout w
       [['approvethe step passes', true], ['changes_requestedsends the work back', true]]);
     assert.ok(preview.querySelector('[data-human-field="comment"] textarea'));
     // A person's step proves one verdict, never an approval.
-    assert.equal(inspector().querySelector('[data-proof-add]'), null);
+    assert.ok(!inspector().querySelector('[data-proof-add]'));
     assert.deepEqual(Array.from(inspector().querySelector<HTMLSelectElement>('[data-edit-fail]')!.options).map((o) => o.textContent),
       ['End the verification', 'Back to Code', 'On to Review', 'On to Merge']);
     await type(m, inspector().querySelector('[data-edit-fail]'), 'code');
@@ -2086,14 +2086,14 @@ test('a person\'s step from the "+": its assignee, its deadline with a timeout w
     assert.equal(inspector().querySelector<HTMLSelectElement>('[data-edit-timeout]')?.value, 'review');
     // Clearing the deadline takes its timeout away; set again, it comes back.
     await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '');
-    assert.equal(inspector().querySelector('[data-edit-timeout]'), null);
+    assert.ok(!inspector().querySelector('[data-edit-timeout]'));
     await type(m, inspector().querySelector('[data-edit-deadline-hours]'), '24');
     await type(m, inspector().querySelector('[data-edit-assignee-choice]'), 'user');
     await m.until(() => !!inspector().querySelector('select[data-edit-assignee-user]'), 'the people of the directory');
     await type(m, inspector().querySelector('select[data-edit-assignee-user]'), 'u-2');
     assert.match(card('sign-off')!.textContent ?? '', /answered by Oscar/);
     // The canvas draws the timeout as a way out that runs, and the loop back.
-    assert.equal(document.querySelector('g[data-arrow="timeout"][data-arrow-from="sign-off"]')?.getAttribute('data-declared'), null);
+    assert.ok(!document.querySelector('g[data-arrow="timeout"][data-arrow-from="sign-off"]')?.getAttribute('data-declared'));
     assert.ok(document.querySelector('g[data-arrow="loop"][data-arrow-from="sign-off"][data-arrow-to="code"]'));
 
     await m.click(document.querySelector('[data-pipeline-save]'));

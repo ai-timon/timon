@@ -219,7 +219,7 @@ test('the fallback models a step or template sets, or turns off, are on the card
   })));
   assert.match(document.querySelector('[data-proposal-diff="changed"]')?.textContent ?? '', /code/);
   assert.match(document.querySelector('[data-proposal-step="code"] [data-proposal-fallback]')?.textContent ?? '', /fallback: never switches/);
-  assert.equal(document.querySelector('[data-proposal-step="review"] [data-proposal-fallback]'), null, 'an inherited fallback says nothing');
+  assert.ok(!document.querySelector('[data-proposal-step="review"] [data-proposal-fallback]'), 'an inherited fallback says nothing');
   await w.click('secondary', () => w.navigations.length > 0, 'the page to be asked for');
   assert.equal(takeHandoff('pipeline')?.baseCreatedAt, 5, 'the editor knows which record it was proposed against');
 

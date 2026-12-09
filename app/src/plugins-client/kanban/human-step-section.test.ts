@@ -177,7 +177,7 @@ test('whoever may not answer reads that it waits for a person, and nothing is fe
     const text = document.querySelector('[data-human-step="h-1"]')?.textContent ?? '';
     assert.match(text, /The step sign-off waits for a person/);
     assert.match(text, /Without an answer by /);
-    assert.equal(document.querySelector('[data-human-form]'), null);
+    assert.ok(!document.querySelector('[data-human-form]'));
     assert.deepEqual(m.sent, []);
   } finally {
     await m.unmount();
@@ -231,7 +231,7 @@ test('a named assignee who cannot read the chain finds the step above the board,
     await m.click(document.querySelector('[data-human-submit]'));
     await m.until(() => m.closed() === 1, 'the board is told the chain moved on');
     await m.until(() => !document.querySelector('[data-human-inbox]'), 'the answered step leaves the inbox');
-    assert.equal(document.querySelector('[data-human-form]'), null, 'the dialog closed');
+    assert.ok(!document.querySelector('[data-human-form]'), 'the dialog closed');
     assert.deepEqual(m.sent.filter((s) => s.method === 'POST').map((s) => [s.url, s.body]),
       [['/api/ui/kanban/human-steps/h-7/close', { output: { decision: 'ok' } }]]);
     assert.equal(m.sent.some((s) => s.url.startsWith('/api/ui/tasks')), false, 'no task route is needed');
@@ -250,8 +250,8 @@ test('the notification\'s link opens the step at once; an account it does not wa
     // An unrelated account following the link: nothing listed, the daemon's 404, no form.
     await m.renderInbox('u-sam', 'h-7');
     await m.until(() => /no such step/.test(document.querySelector('[data-human-step="h-7"]')?.textContent ?? ''), 'the refusal');
-    assert.equal(document.querySelector('[data-human-inbox]'), null);
-    assert.equal(document.querySelector('[data-human-form]'), null);
+    assert.ok(!document.querySelector('[data-human-inbox]'));
+    assert.ok(!document.querySelector('[data-human-form]'));
     assert.ok(m.sent.some((s) => s.url === '/api/ui/kanban/human-steps/h-7'));
     // Closing the dialog takes the step out of the address.
     await m.click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Close'));

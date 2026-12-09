@@ -181,7 +181,7 @@ test('the project settings row opens the adjustments screen: structure read-only
     await click(document.querySelector('[data-pipeline-adjustments-open]'));
     await until(() => !!document.querySelector('[data-pipeline-canvas="careful"]'), 'the screen');
     // The structure is the pipeline's: no "+", no arrow or runner control, no replacement.
-    assert.equal(document.querySelector('[data-insert-after], [data-edit-agent-type], [data-edit-pass], [data-edit-fail], [data-step-menu], [data-step-replace]'), null);
+    assert.ok(!document.querySelector('[data-insert-after], [data-edit-agent-type], [data-edit-pass], [data-edit-fail], [data-step-menu], [data-step-replace]'));
     assert.match(document.querySelector('[data-adjust-runner]')!.textContent ?? '', /run by a Coder agent/);
 
     // A field changed for this project: marked on its card and in the inspector, with the pipeline's value.
@@ -191,7 +191,7 @@ test('the project settings row opens the adjustments screen: structure read-only
     assert.ok(document.querySelector('[data-step-card="code"] [data-step-adjusted]'), 'its card says adjusted for this project');
     // Reset in one click, then changed again and saved: only what differs is sent.
     await click(document.querySelector('[data-adjusted-reset="instructions"]'));
-    assert.equal(document.querySelector('[data-adjusted-field]'), null);
+    assert.ok(!document.querySelector('[data-adjusted-field]'));
     assert.equal((document.querySelector('[data-adjust-save]') as HTMLButtonElement).disabled, true, 'nothing to save');
     await click(document.querySelector('[data-step-card="review"]'));
     await until(() => !!document.querySelector('[data-adjustment-inspector="review"]'), 'the review step');
