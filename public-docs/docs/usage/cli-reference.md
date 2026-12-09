@@ -190,7 +190,8 @@ Tasks (Kanban backlog):
 
 Kanban pipelines (what follows a task on its own: review, merge, doc):
   timon task pipeline list                     built-ins first (read-only), then your account's
-  timon task pipeline get <id>
+  timon task pipeline get <id> [--project SLUG]
+                                               --project: that project's adjustment and effective steps
   timon task pipeline create --name TEXT [--id ID] [--file PATH]
                                                steps JSON from --file or stdin; needs kanban-pipelines:manage
   timon task pipeline update <id> [--name TEXT] [--file PATH] [--version N]
@@ -868,16 +869,17 @@ usage: timon task pipeline update <id> [--name TEXT] [--file PATH] [--version N]
 usage: timon task pipeline duplicate <id> [--id NEW_ID] [--name TEXT]
 ```
 
+### timon task pipeline get id [--project SLUG]
+
+```text
+usage: timon task pipeline get <id> [--project SLUG]
+       (--project: also that project's adjustment of the steps, and the definition its chains start from)
+```
+
 ### timon task pipeline delete id
 
 ```text
 usage: timon task pipeline delete <id>
-```
-
-### timon task pipeline get id
-
-```text
-usage: timon task pipeline get <id>
 ```
 
 ### timon task pipeline propose --rationale TEXT [--pipeline ID --version N] …

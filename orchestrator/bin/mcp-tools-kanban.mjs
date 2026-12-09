@@ -296,8 +296,17 @@ export const tools = [
   {
     name: 'kanban_pipeline_get',
     title: 'Read a Kanban pipeline',
-    description: 'Reads one Kanban pipeline with its steps (CLI `timon task pipeline get`). Needs kanban:read.',
-    inputSchema: { type: 'object', properties: { id: id('Kanban pipeline') }, required: ['id'] },
+    description: 'Reads one Kanban pipeline with its steps (CLI `timon task pipeline get`). With `project`: also that project\'s adjustment ' +
+      'of the steps (`adjustment`, with `issues` when the pipeline no longer fits it) and the definition its chains start from there ' +
+      '(`effective`, null while the adjustment does not fit). Read-only: a person adjusts a pipeline in the project\'s settings. Needs kanban:read.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: id('Kanban pipeline'),
+        project: { type: 'string', description: 'A project slug: read the pipeline as that project adjusted it.' },
+      },
+      required: ['id'],
+    },
   },
   {
     name: 'kanban_pipeline_create',
@@ -620,6 +629,10 @@ export const handlers = {
     return (await call('GET', '/api/kanban/pipelines')).pipelines ?? [];
   },
   async kanban_pipeline_get(args, { call }) {
+    if (args.project) {
+      const j = await call('GET', `/api/kanban/pipelines/${enc(args.id)}?project=${enc(args.project)}`);
+      return { ...j.pipeline, adjustment: j.adjustment ?? null, effective: j.effective ?? null };
+    }
     return (await call('GET', `/api/kanban/pipelines/${enc(args.id)}`)).pipeline;
   },
   async kanban_pipeline_create(args, { call }) {
