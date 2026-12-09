@@ -22,10 +22,13 @@ export type PluginPipelineOutputField = {
     required?: boolean;
 };
 /** A proof that gates a step's exit. A namespaced id (`<plugin-id>:<proof>`) is a plugin's. */
-export type PluginPipelineProof = {
+export type PluginPipelineProof = 
+/** `passing`: every value that passes, when more than one does; `equals` is then its first. */
+{
     id: 'review_verdict';
     field: string;
     equals: string;
+    passing?: string[];
 } | {
     id: 'merged_sha';
     field: string;
@@ -45,7 +48,22 @@ export type PluginPipelineConfigValue = string | number | boolean | string[];
 /** One step of a Kanban pipeline. A kind `<plugin-id>:<kind>` is a plugin's job step; `human` is a part step a person runs. */
 export type PluginPipelineStepDefinition = {
     id: string;
-    kind: 'code' | 'review' | 'merge' | 'doc' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | 'human' | `${string}:${string}`;
+    /** `chore`: a step run by an agent type that touches no repository; a step that names its agent type takes the kind its `repository` gives, and may leave it out on write. */
+    kind: 'code' | 'review' | 'merge' | 'doc' | 'chore' | 'open_pr' | 'wait_checks' | 'wait_remote_review' | 'wait_remote_merge' | 'human' | `${string}:${string}`;
+    /** The agent type (an agent role id) whose least busy agent in the task's project runs a part step, instead of a role or a named agent. */
+    agentType?: string;
+    /** A step run by an agent type: what it does to the chain's Git work. */
+    repository?: 'none' | 'reads_worktree' | 'writes_worktree' | 'merges_branch';
+    /** A step run by an agent type: how it passes; stored beside the proof it compiles to. */
+    passWhen?: {
+        rule: 'contract';
+    } | {
+        rule: 'decision';
+        field: string;
+        passing: string[];
+    } | {
+        rule: 'approved_by_human';
+    };
     /** The step template a part step comes from (`<id>@<version>`, or a template id on write): its kind, runner, contract and proofs fill the step when it is saved. */
     template?: string;
     /** What a step made from a template does to the chain's Git work, set by the store from the template; absent on a step written inline. */
