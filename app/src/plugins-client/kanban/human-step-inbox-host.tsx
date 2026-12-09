@@ -21,10 +21,11 @@ export function HumanStepInboxHost({ onAnswered }: { onAnswered?: () => void }):
   const router = useRouter();
   const pathname = usePathname();
   const me = useMe();
-  const raw = params.get(HUMAN_STEP_PARAM);
+  // Null outside a page's router (a board mounted on its own, its tests).
+  const raw = params?.get(HUMAN_STEP_PARAM) ?? null;
   const linkedId = raw && STEP_ID.test(raw) ? raw : null;
   const clear = () => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(params?.toString() ?? '');
     next.delete(HUMAN_STEP_PARAM);
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
