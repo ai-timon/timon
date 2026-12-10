@@ -2,7 +2,7 @@
  * TODO #515: the series planner (`kanban_plan`) lost everything on a reload
  * or when its card expired and came back. Its draft now lives in the session,
  * keyed by mission + job + workstreams, and is reduced to what the new card
- * still offers.
+ * still offers: its blocs.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,6 +21,7 @@ function memoryStorage() {
   };
 }
 
+/** Three blocs: `simple`, `complex`, and `C`, a part without a group. */
 const form: SeriesPlanFormPayload = {
   kind: 'series_plan',
   chantier: 'Big job',
@@ -28,10 +29,9 @@ const form: SeriesPlanFormPayload = {
 };
 
 const draft: SeriesPlanDraft = {
-  mode: 'kanban-code-group',
-  picks: { 'code:main': { backend: 'claude', model: 'opus' }, 'orchestrator:fallback': { backend: 'codex', model: 'gpt-5.5' } },
-  groupPicks: { complex: { 'code:main': { backend: 'claude', model: 'opus' } } },
-  groupCustom: { simple: true },
+  blocs: { simple: 'code-self', C: 'wait' },
+  picks: { complex: { 'code:main': { backend: 'claude', model: 'opus' }, 'review:fallback': { backend: 'codex', model: 'gpt-5.5' } } },
+  notes: { C: 'split it in two' },
   note: 'merge volet B first',
 };
 
@@ -64,7 +64,7 @@ test('no mission, no storage: nothing kept, nothing read, nothing thrown', () =>
 test('an untouched form stores nothing and takes back an earlier draft', () => {
   const storage = memoryStorage();
   saveSeriesPlanDraft(storage, 'm1', form, draft);
-  saveSeriesPlanDraft(storage, 'm1', form, { mode: 'kanban-full', picks: {}, groupPicks: {}, groupCustom: {}, note: '  ' });
+  saveSeriesPlanDraft(storage, 'm1', form, { blocs: {}, picks: { simple: {} }, notes: { C: '  ' }, note: '  ' });
   assert.equal(storage.map.size, 0);
 });
 
@@ -75,32 +75,30 @@ test('clear drops the draft', () => {
   assert.equal(loadSeriesPlanDraft(storage, 'm1', form), null);
 });
 
-test('a stored draft is reduced to what the card offers: unknown mode, role, column, group or malformed pair are dropped', () => {
+test('a stored draft is reduced to what the card offers: unknown bloc, destination, role, column or malformed pair are dropped', () => {
   const storage = memoryStorage();
   storage.setItem(seriesPlanDraftKey('m1', form), JSON.stringify({
-    mode: 'yolo',
+    blocs: { simple: 'code-group', complex: 'NOT AN ID', C: 'here', gone: 'full' },
     picks: {
-      'code:main': { backend: 'claude', model: 'opus' },
-      'boss:main': { backend: 'claude', model: 'opus' },
-      'constructor:main': { backend: 'claude', model: 'opus' },
-      'code:third': { backend: 'claude', model: 'opus' },
-      'code:main:x': { backend: 'claude', model: 'opus' },
-      'doc:main': { backend: 'claude' },
-      'doc:fallback': { backend: '', model: 'opus' },
-      'review:main': 'claude / opus',
-    },
-    groupPicks: {
-      complex: { 'orchestrator:main': { backend: 'claude', model: 'opus' }, 'merge:fallback': { backend: 'codex', model: 'gpt-5.5', extra: 1 } },
+      complex: {
+        'code:main': { backend: 'claude', model: 'opus' },
+        'boss:main': { backend: 'claude', model: 'opus' },
+        'code:third': { backend: 'claude', model: 'opus' },
+        'code:main:x': { backend: 'claude', model: 'opus' },
+        'doc:main': { backend: 'claude' },
+        'doc:fallback': { backend: '', model: 'opus' },
+        'review:main': 'claude / opus',
+      },
+      C: { 'mission:main': { backend: 'codex', model: 'gpt-5.5', extra: 1 } },
       gone: { 'code:main': { backend: 'claude', model: 'opus' } },
     },
-    groupCustom: { simple: 'yes', complex: true, gone: true, toString: true },
+    notes: { simple: 42, C: 'later', gone: 'x' },
     note: 42,
   }));
   assert.deepEqual(loadSeriesPlanDraft(storage, 'm1', form), {
-    mode: 'kanban-full',
-    picks: { 'code:main': { backend: 'claude', model: 'opus' } },
-    groupPicks: { complex: { 'merge:fallback': { backend: 'codex', model: 'gpt-5.5' } } },
-    groupCustom: { complex: true },
+    blocs: { C: 'here' },
+    picks: { complex: { 'code:main': { backend: 'claude', model: 'opus' } }, C: { 'mission:main': { backend: 'codex', model: 'gpt-5.5' } } },
+    notes: { C: 'later' },
     note: '',
   });
 });
@@ -122,21 +120,4 @@ test('a full or blocked storage costs the draft, never the form', () => {
   assert.doesNotThrow(() => saveSeriesPlanDraft(throwing, 'm1', form, draft));
   assert.doesNotThrow(() => clearSeriesPlanDraft(throwing, 'm1', form));
   assert.equal(loadSeriesPlanDraft(throwing, 'm1', form), null);
-});
-
-test('the draft keeps the series pipeline and each group\'s, and drops a group the card no longer has or a garbled id', async () => {
-  const { loadSeriesPlanDraft: load, saveSeriesPlanDraft: save } = await import('./series-plan-draft');
-  const map = new Map<string, string>();
-  const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, removeItem: (k: string) => { map.delete(k); } };
-  const form = { kind: 'series_plan' as const, chantier: 'Job', volets: [{ title: 'A', group: 'simple' }, { title: 'B', group: 'complex' }] };
-  save(storage, 'm1', form, {
-    mode: 'kanban-full', picks: {}, groupPicks: {}, groupCustom: {}, note: '',
-    pipeline: 'ui-flow', groupPipelines: { simple: 'code-self', complex: 'NOT AN ID', gone: 'full' },
-  });
-  const draft = load(storage, 'm1', form);
-  assert.equal(draft?.pipeline, 'ui-flow');
-  assert.deepEqual(draft?.groupPipelines, { simple: 'code-self' });
-  // A pipeline alone is a choice worth restoring.
-  save(storage, 'm2', form, { mode: 'kanban-full', picks: {}, groupPicks: {}, groupCustom: {}, note: '', groupPipelines: { complex: 'ui-flow' } });
-  assert.deepEqual(load(storage, 'm2', form)?.groupPipelines, { complex: 'ui-flow' });
 });
