@@ -58,6 +58,7 @@ const DERIVED_TWINS: Record<string, string> = {
   PluginTaskEventKind: 'plugins/task-events.ts',
   PluginTodoEventKind: 'plugins/todo-events.ts',
   PluginUiDocumentEventKind: 'plugins/ui-document-events.ts',
+  SeriesPlanBlocDestination: 'series-plan.ts',
   SeriesPlanBranch: 'series-plan.ts',
   SeriesPlanFinish: 'series-plan.ts',
 };
