@@ -604,12 +604,11 @@ scratch. The file holds the steps, either as an array or as the `steps` of the
 object `get` prints, so a pipeline you read can be edited and sent back.
 `--version` on `update` is the version your change starts from: when someone
 saved a newer one meanwhile, your change is refused instead of overwriting
-theirs. Agents and MCP clients have the same operations as tools:
-`kanban_pipeline_list`, `kanban_pipeline_get`, `kanban_pipeline_create`,
-`kanban_pipeline_update`, `kanban_pipeline_duplicate` and
-`kanban_pipeline_delete` ([Tools Timon gives agents](agent-tools.md#pipelines-and-routines));
-an agent reads them and proposes new ones ([An agent proposes a pipeline or a
-step](#an-agent-proposes-a-pipeline-or-a-step)), but never writes one (see
+theirs. Agents read the pipelines with the tools `kanban_pipeline_list` and
+`kanban_pipeline_get` ([Tools Timon gives agents](agent-tools.md#pipelines-and-routines))
+and propose new ones ([An agent proposes a pipeline or a
+step](#an-agent-proposes-a-pipeline-or-a-step)); writing is the CLI's and the
+editor's only: an agent never writes one (see
 [Who can see and change a pipeline](#who-can-see-and-change-a-pipeline)). The
 commands are listed in the [CLI reference](cli-reference.md).
 
@@ -733,10 +732,9 @@ reset model lets the agent running the step use its own again:
 
 ```bash
 timon task step update security-review --reset backend,model --version 2
-``` Agents and MCP clients have the same
-operations: `kanban_step_list`, `kanban_step_get`, `kanban_step_create`,
-`kanban_step_update`, `kanban_step_duplicate` and `kanban_step_delete`; as for
-pipelines, an agent only reads them.
+``` Agents read the templates with the tools
+`kanban_step_list` and `kanban_step_get`, and propose new ones; as for
+pipelines, writing is the CLI's and the editor's only.
 
 In a pipeline, a step names its template with `template`, its id and the
 version it was made from, `"security-review@2"` (an id alone takes the latest
