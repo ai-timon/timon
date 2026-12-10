@@ -36,6 +36,36 @@ export type SeriesPlanAnswer = {
      *  the daemon chains each part through its steps. Absent: the mode's
      *  built-in pipeline, as before the field existed. */
     pipeline?: string;
+    /** Where each bloc of the plan goes, keyed by bloc name (a part's `group`,
+     *  else its title). A bloc the answer leaves out keeps what the agent
+     *  proposed, else the account's default destination. Present: it decides
+     *  over `mode` and `pipeline`, which then only carry the saved default
+     *  plan; models per bloc stay in `groups[<bloc>]`. Absent: the plan runs
+     *  by `mode`, as before the field existed. */
+    blocs?: Record<string, SeriesPlanBlocDestination>;
+};
+/** Where one bloc of a plan goes: the Kanban through a pipeline, coded in
+ *  sequence in this mission (`here`) or in a new one, or held back to talk
+ *  about again (`wait`, with the person's answer to what was missing). */
+export type SeriesPlanBlocDestination = {
+    kind: 'pipeline';
+    pipeline: string;
+} | {
+    kind: 'here';
+} | {
+    kind: 'new-mission';
+} | {
+    kind: 'wait';
+    note?: string;
+};
+/** What the agent proposes for one bloc: why it is cut so, its destination
+ *  (a pipeline id, `here` or `new-mission`), whether it is ready to leave,
+ *  and what is missing when it is not. */
+export type SeriesPlanBlocProposal = {
+    reason?: string;
+    destination?: string;
+    ready?: boolean;
+    missing?: string;
 };
 /** The branch a planned job works on (`SeriesPlanAnswer.branch`). */
 export type SeriesPlanBranch = {
@@ -48,9 +78,12 @@ export type SeriesPlanFinish = 'merge' | 'keep';
  *  Absent = the role's global setting (then the project role) applies.
  *  `pipeline`: the Kanban pipeline the group's parts run through instead of
  *  the series one (`kanban-full` or `kanban-code-self` only, never
- *  `code-group`); its roles are the ones the group may set. */
+ *  `code-group`); its roles are the ones the group may set. `mission`: the
+ *  model of the new mission a bloc goes to (`new-mission`), backend and model
+ *  only. */
 export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>> & {
     pipeline?: string;
+    mission?: SeriesPlanRoleConfig;
 };
 /** Setting of one row. Every field is optional: absent = inherit
  *  (project role for the model, Timon's global fallback for the fallback).
@@ -87,6 +120,10 @@ export type PluginQuestionPlan = Readonly<{
         description: string | null;
         group: string | null;
     }>>;
+    /** What the agent proposed per bloc (a part's `group`, else its title), its
+     *  destination filled with the account's default where it proposed none.
+     *  Absent on a card opened before the field existed. */
+    blocs?: Readonly<Record<string, Readonly<SeriesPlanBlocProposal>>>;
 }>;
 export type PluginQuestion = Readonly<{
     id: string;
