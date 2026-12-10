@@ -43,8 +43,18 @@ import { closePushFor, createNotification } from './notifications.js';
 import { settingBool, settingNum } from './settings.js';
 import {
   validateSeriesPlanForm,
-  validateSeriesPlanAnswer,
+  validateSeriesPlanAnswerFor,
   seriesPlanCommands,
+  blocPlanCommands,
+  blocPlanView,
+  blocDefaultPlan,
+  completeAnswerBlocs,
+  defaultBlocDestination,
+  planBlocNames,
+  resolveFormBlocs,
+  type BlocPlanCommands,
+  type ResolvedBlocProposal,
+  type SeriesPlanForm,
   planGroupNames,
   planPipelineIds,
   planPartPipelineIds,
@@ -761,11 +771,48 @@ function withSeriesPlanDefaults(input: RequestInput): unknown {
     const defaults = seriesPlanDefaults(input.mission_id, input.agent);
     return {
       ...(input.input as Record<string, unknown>),
-      form: { ...formWithUsablePipelines(input.mission_id, form), defaults, ...formLanding(input, form), ...formPipelineAvailability(input) },
+      form: {
+        ...formWithUsablePipelines(input.mission_id, form), defaults, ...formLanding(input, form), ...formPipelineAvailability(input),
+        ...formBlocs(input.mission_id, form),
+      },
     };
   } catch (err) {
     console.error(`[permissions] series plan defaults unavailable: ${(err as Error).message}`);
     return input.input;
+  }
+}
+
+/** Whether the account a planner card is for may use a pipeline. */
+function planPipelineUsable(missionId: string): (id: string) => boolean {
+  return (id) => {
+    if (isBuiltinPipelineId(id)) return true;
+    try {
+      return planPipelineRefusal(missionId, id) === null;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * Every bloc of a planner form as the card opens it (`resolveFormBlocs`): the
+ * agent's proposal, a pipeline the account cannot use dropped without a word,
+ * and the account's default destination where nothing else is proposed.
+ * Applying it to a form it already filled changes nothing, which is what
+ * lets the answer read the card's blocs again.
+ */
+function planFormBlocs(missionId: string, form: Record<string, unknown>): Record<string, ResolvedBlocProposal> {
+  const owner = dbApi.getMission(missionId)?.owner_user_id ?? null;
+  const fallback = defaultBlocDestination(owner ? dbApi.userSeriesPlanDefaultGet(owner)?.mode : null);
+  return resolveFormBlocs(form as unknown as SeriesPlanForm, fallback, planPipelineUsable(missionId));
+}
+
+function formBlocs(missionId: string, form: Record<string, unknown>): { blocs?: Record<string, ResolvedBlocProposal> } {
+  try {
+    return { blocs: planFormBlocs(missionId, form) };
+  } catch (err) {
+    console.error(`[permissions] series plan blocs unavailable: ${(err as Error).message}`);
+    return {};
   }
 }
 
@@ -778,17 +825,9 @@ function withSeriesPlanDefaults(input: RequestInput): unknown {
 function formWithUsablePipelines(missionId: string, form: Record<string, unknown>): Record<string, unknown> {
   const { pipeline, group_pipelines: groupPipelines, ...rest } = form;
   if (pipeline === undefined && groupPipelines === undefined) return form;
-  const usable = (id: string) => {
-    if (isBuiltinPipelineId(id)) return true;
-    try {
-      return planPipelineRefusal(missionId, id) === null;
-    } catch {
-      return false;
-    }
-  };
   const kept = usableFormPipelines(
     { pipeline: pipeline as string | undefined, group_pipelines: groupPipelines as Record<string, string> | undefined },
-    usable,
+    planPipelineUsable(missionId),
   );
   return { ...rest, ...kept };
 }
@@ -866,7 +905,12 @@ function defaultPlanDecision(input: RequestInput): PermissionDecision | null {
   if (!isRecord(form) || form.kind !== 'series_plan') return null;
   try {
     const owner = dbApi.getMission(input.mission_id)?.owner_user_id;
-    const plan = defaultSeriesPlanFor(owner, form.ask === true);
+    const saved = defaultSeriesPlanFor(owner, form.ask === true);
+    if (!saved) return null;
+    // A form with blocs gets the default bloc by bloc, and the dialog as soon
+    // as the pilot held one back: what waits is a conversation, not a default.
+    const volets = (Array.isArray(form.volets) ? form.volets : []) as SeriesPlanVolet[];
+    const plan = form.blocs === undefined ? saved : blocDefaultPlan(saved, volets, planFormBlocs(input.mission_id, form));
     if (!plan) return null;
     const decision = withSeriesPlan(
       { input: { form }, mission_id: input.mission_id, agent: input.agent },
@@ -1560,7 +1604,10 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
   // A group the form never showed is a setting the user never saw: refused
   // like an unknown mode, not dropped.
   const lookup = planPipelineLookup(p.mission_id);
-  const defect = validateSeriesPlanAnswer(updated.plan, planGroupNames(volets), lookup);
+  // An answer with blocs: the card's proposals fill the blocs it leaves out.
+  const answered = isRecord(updated.plan) && updated.plan.blocs !== undefined;
+  const proposals = answered ? planFormBlocs(p.mission_id, form) : {};
+  const defect = validateSeriesPlanAnswerFor(updated.plan, volets, lookup, proposals);
   if (defect) {
     console.log(`[permissions] invalid series plan (mission ${p.mission_id.slice(0, 8)}) — ${defect}`);
     return {
@@ -1571,12 +1618,21 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
         + `call \`kanban_plan\` again or ask them to decide explicitly.`,
     };
   }
-  const plan = updated.plan as SeriesPlanAnswer;
+  const answer = updated.plan as SeriesPlanAnswer;
+  // With blocs, the plan handed back names every bloc, and what runs is the
+  // grouped plan its Kanban blocs make (`blocPlanView`): every check below
+  // reads that one, so a bloc is judged as a group with its pipeline is.
+  const plan: SeriesPlanAnswer = answered
+    ? { ...answer, blocs: completeAnswerBlocs(answer.blocs ?? {}, planBlocNames(volets), proposals) }
+    : answer;
+  const view = answered ? blocPlanView(plan, volets) : null;
+  const runPlan = view?.answer ?? plan;
+  const runVolets = view?.volets ?? volets;
   // A pipeline of the person's own: its shape passed above, whether they may
   // use it is judged here, with the account the card was answered for. The
   // task creation judges it again against the pilot's token.
   // Every pipeline it names, the series one and each group's.
-  const pipelineRefusal = planPipelineIds(plan, volets)
+  const pipelineRefusal = planPipelineIds(runPlan, runVolets)
     .filter((id) => !isBuiltinPipelineId(id))
     .map((id) => planPipelineRefusal(p.mission_id, id))
     .find((refusal) => refusal !== null) ?? null;
@@ -1592,7 +1648,7 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
   // A pipeline whose steps an agent of the job's project cannot run (a named
   // agent of another project, a post with no agent): the card showed it
   // disabled, so an answer naming it is refused rather than half applied.
-  const availability = planAvailabilityRefusal(p, plan, volets);
+  const availability = planAvailabilityRefusal(p, runPlan, runVolets);
   if (availability) {
     console.log(`[permissions] series plan pipeline unavailable (mission ${p.mission_id.slice(0, 8)}) — ${availability}`);
     return {
@@ -1619,7 +1675,7 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
   // The job's GitHub steps are decided once, for the whole job, from every
   // pipeline its parts follow: they must agree, whatever order the groups run.
   const owner = dbApi.getMission(p.mission_id)?.owner_user_id ?? null;
-  const partDefinitions = planPartPipelineIds(plan, volets)
+  const partDefinitions = planPartPipelineIds(runPlan, runVolets)
     .map((id): PipelineDefinition | null => {
       try { return getKanbanPipelineForAccount(id, owner)?.definition ?? null; } catch { return null; }
     })
@@ -1636,7 +1692,7 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
     };
   }
   const landingFor = (pullRequest: boolean) => planLanding(p.agent, chantier, {
-    branch: proposed, finish: plan.finish, seriesId: p.mission_id, sequential: !PIPELINE_BY_MODE[plan.mode],
+    branch: proposed, finish: plan.finish, seriesId: p.mission_id, sequential: !PIPELINE_BY_MODE[runPlan.mode],
     ...(pullRequest ? { pullRequest } : {}),
   });
   let jobSteps = github.steps;
@@ -1702,9 +1758,17 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
         + `call \`kanban_plan\` again, with another \`branch\` or none.`,
     };
   }
-  const commands = seriesPlanCommands(plan, volets, landing, lookup);
-  const pipelines = planPipelinesSummary(plan, volets, lookup);
-  const withPipelines = pipelines ? { pipelines } : {};
+  const blocOut: BlocPlanCommands | null = view
+    ? blocPlanCommands(view, volets, landing, lookup, p.agent, proposals, plan)
+    : null;
+  const commands = blocOut?.commands ?? seriesPlanCommands(plan, volets, landing, lookup);
+  const pipelines = planPipelinesSummary(runPlan, runVolets, lookup);
+  // What only a plan with blocs has: the blocs coded here, those held back
+  // with the person's answer, and the finishing task kept for later.
+  const blocFields = blocOut
+    ? { here: blocOut.here, waiting: blocOut.waiting, ...(blocOut.finishLater ? { finish_later: blocOut.finishLater } : {}) }
+    : {};
+  const withPipelines = { ...(pipelines ? { pipelines } : {}), ...blocFields };
   // Read again by the pull request's `Fixes`/`Refs` (`issue-closing.ts`).
   if (landing && (landing.projectMode === 'pr' || landing.forced) && typeof plan.resolves_issues === 'boolean') {
     try { dbApi.setSeriesResolvesIssues(p.mission_id, plan.resolves_issues); } catch (err) {
@@ -2050,6 +2114,7 @@ export function buildContinuation(p: Omit<Pending, 'resolve'>, final: Permission
       | {
         answers?: Record<string, unknown>; note?: string; plan?: SeriesPlanAnswer; commands?: string[];
         integration?: { note?: string; mode?: string };
+        here?: { bloc: string }[]; waiting?: { bloc: string; missing?: string; note?: string }[]; finish_later?: string;
       }
       | undefined;
     // Typed form: the plan has no "questions" to replay, it has a mode and
@@ -2077,12 +2142,20 @@ export function buildContinuation(p: Omit<Pending, 'resolve'>, final: Permission
         ...Object.entries(updated.plan.groups ?? {}).flatMap(([group, cfgs]) =>
           (cfgs.pipeline ? [`Kanban pipeline of group \`${group}\`: \`${cfgs.pipeline}\``] : [])),
       ].map((line) => `${line}\n`).join('');
+      // A plan with blocs: what the pilot codes here, and what still waits.
+      const blocLines = [
+        ...(updated.here ?? []).map((b) => `Bloc \`${b.bloc}\`: code it in this mission.`),
+        ...(updated.waiting ?? []).map((b) => `Bloc \`${b.bloc}\` waits`
+          + (b.missing ? ` (missing: ${b.missing})` : '') + (b.note ? `; the user answered: ${b.note}` : '')),
+        ...(updated.finish_later ? [`Finishing task, once no bloc waits: ${updated.finish_later}`] : []),
+      ].map((line) => `${line}\n`).join('');
       const cmds = (updated.commands ?? []).map((c) => `  ${c}`).join('\n');
       const note = updated.note?.trim();
       return (
         `[series plan] The user chose mode \`${updated.plan.mode}\`.\n`
         + `${roles || '- (no explicit setting: everything inherits)'}\n`
         + pipelineLines
+        + blocLines
         + (note ? `Note: ${note}\n` : '')
         + (updated.integration?.note
           ? `${updated.integration.mode === 'branch' ? 'Branch' : 'Pull request'}: ${updated.integration.note}\n`

@@ -29,13 +29,15 @@ import { isTaskType, type FallbackScope, type TaskType } from './db.js';
 import { isBuiltinPipelineId, PIPELINES } from './pipeline-modes.js';
 import { rootTaskTypeOf } from './pipeline-definition.js';
 import type {
-  SeriesPlanAnswer, SeriesPlanBranch, SeriesPlanFinish, SeriesPlanGroupRole as ContractGroupRole,
+  SeriesPlanAnswer, SeriesPlanBlocDestination, SeriesPlanBlocProposal, SeriesPlanBranch, SeriesPlanFinish,
+  SeriesPlanGroupConfig, SeriesPlanGroupRole as ContractGroupRole,
   SeriesPlanMode as ContractMode, SeriesPlanRole as ContractRole, SeriesPlanRoleConfig,
 } from './plugins/sdk-contract/questions.js';
 import type { TaskType as ContractTaskType } from './plugins/sdk-contract/tasks.js';
 import type { Assert, Equals } from './type-equality.js';
 export type {
-  SeriesPlanAnswer, SeriesPlanBranch, SeriesPlanFinish, SeriesPlanGroupConfig, SeriesPlanRoleConfig,
+  SeriesPlanAnswer, SeriesPlanBlocDestination, SeriesPlanBlocProposal, SeriesPlanBranch, SeriesPlanFinish,
+  SeriesPlanGroupConfig, SeriesPlanRoleConfig,
 } from './plugins/sdk-contract/questions.js';
 
 /** An execution mode = a tile of the grid, on the UI side. */
@@ -314,6 +316,10 @@ export type SeriesPlanForm = {
   /** The pipeline proposed per group, under the same rule; never
    *  `code-group`, whose grouped merge gathers the whole job. */
   group_pipelines?: Record<string, string>;
+  /** What the agent proposes per bloc (a part's `group`, else its title):
+   *  why, where it goes, whether it is ready, what is missing. Absent: every
+   *  bloc is ready, with no proposal. */
+  blocs?: Record<string, SeriesPlanBlocProposal>;
   /** Open the dialog even when the account's default plan would be applied
    *  without asking (one launch). */
   ask?: boolean;
@@ -369,9 +375,9 @@ export function planBranchChoice(
 const MAX_VOLETS = 12;
 /** A group name is a tab label and a command flag: short. */
 export const MAX_GROUP_NAME_CHARS = 60;
-/** Beyond this, the form becomes a list of dropdowns: as many groups
- *  as slices is no longer a grouping. */
-export const MAX_GROUPS = 6;
+/** A group is a bloc of the planner (slice 12): a plan of twelve single-part
+ *  blocs is a plan, so the cap is the parts' own. */
+export const MAX_GROUPS = MAX_VOLETS;
 /** A group name ends up between single quotes in a shell command
  *  (`seriesPlanCommands`): `shellQuote` neutralises the single quote, not a
  *  line break nor a NUL. No control character, anywhere. */
@@ -424,7 +430,9 @@ export function validateSeriesPlanForm(form: unknown): string | null {
   const groups = planGroupNames(volets as SeriesPlanVolet[]);
   if (groups.length > MAX_GROUPS) return `${groups.length} part groups (maximum ${MAX_GROUPS})`;
   if (form.ask !== undefined && typeof form.ask !== 'boolean') return 'field `ask` is not a boolean';
-  return branchFieldDefect(form.branch) ?? formPipelineDefect(form.pipeline, form.group_pipelines, groups);
+  return branchFieldDefect(form.branch)
+    ?? formPipelineDefect(form.pipeline, form.group_pipelines, groups)
+    ?? formBlocsDefect(form.blocs, planBlocNames(volets as SeriesPlanVolet[]));
 }
 
 /**
@@ -474,6 +482,341 @@ export function planGroupNames(volets: ReadonlyArray<{ group?: string | null }>)
     if (typeof v.group === 'string' && v.group.trim() !== '' && !names.includes(v.group)) names.push(v.group);
   }
   return names;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Blocs (slice 12). A bloc is a set of parts that leave together: one
+   destination, one set of models. It is the plan group widened rather than a
+   parallel notion: a part's `group` names its bloc, a part without one is a
+   bloc of its own named by its title. A Kanban bloc becomes a group with its
+   own pipeline (`blocPlanView`), so the commands, the pipeline checks and the
+   landing are the ones a grouped plan already gets.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/** A bloc's reason or what it is missing: one line of the card. */
+export const MAX_BLOC_LINE_CHARS = 300;
+/** The person's answer to a held bloc, relayed to the pilot. */
+export const MAX_BLOC_NOTE_CHARS = 2000;
+/** What a bloc destination says in a form: a pipeline id, or one of these. */
+export const BLOC_SEQUENTIAL_DESTINATIONS = ['here', 'new-mission'] as const;
+export const BLOC_DESTINATION_KINDS = ['pipeline', 'here', 'new-mission', 'wait'] as const;
+type _BlocKindsMatchContract = Assert<Equals<(typeof BLOC_DESTINATION_KINDS)[number], SeriesPlanBlocDestination['kind']>>;
+
+/** The bloc a part belongs to: its group, else its title. */
+export function blocOf(volet: { title: string; group?: string | null }): string {
+  return typeof volet.group === 'string' && volet.group.trim() !== '' ? volet.group : volet.title;
+}
+
+/** Distinct bloc names, in the order of first appearance of the parts. */
+export function planBlocNames(volets: ReadonlyArray<{ title: string; group?: string | null }>): string[] {
+  const names: string[] = [];
+  for (const v of volets) {
+    const name = blocOf(v);
+    if (!names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
+function blocLineDefect(label: string, value: unknown, max: number): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== 'string') return `${label} is not a string`;
+  if (value.length > max) return `${label} of ${value.length} characters (maximum ${max})`;
+  if (GROUP_NAME_CONTROL_CHARS.test(value)) return `${label} holds a control character`;
+  return null;
+}
+
+/** Defect of a destination a form proposes: `here`, `new-mission` or a
+ *  pipeline id, never `code-group`. The value is never repeated. */
+function blocProposalDestinationDefect(label: string, value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== 'string') return `${label} is not a string`;
+  if ((BLOC_SEQUENTIAL_DESTINATIONS as readonly string[]).includes(value)) return null;
+  if (!PIPELINE_ID.test(value)) return `${label} is neither \`here\`, \`new-mission\` nor a pipeline id`;
+  return value === 'code-group' ? `${label}: a bloc cannot follow \`code-group\`, whose grouped merge gathers the whole job` : null;
+}
+
+/** Defect of the form's `blocs`: bloc names the parts have, known fields. */
+function formBlocsDefect(blocs: unknown, names: readonly string[]): string | null {
+  if (blocs === undefined) return null;
+  if (!isRecord(blocs)) return 'field `blocs` is not an object';
+  for (const [name, proposal] of Object.entries(blocs)) {
+    if (!names.includes(name)) return 'field `blocs` names a bloc no part has (a bloc is a part\'s `group`, else its title)';
+    const label = `bloc \`${name}\``;
+    if (!isRecord(proposal)) return `${label}: not an object`;
+    for (const key of Object.keys(proposal)) {
+      if (!['reason', 'destination', 'ready', 'missing'].includes(key)) return `${label}: field \`${key}\` is unknown`;
+    }
+    if (proposal.ready !== undefined && typeof proposal.ready !== 'boolean') return `${label}: field \`ready\` is not a boolean`;
+    const defect = blocLineDefect(`${label}: field \`reason\``, proposal.reason, MAX_BLOC_LINE_CHARS)
+      ?? blocLineDefect(`${label}: field \`missing\``, proposal.missing, MAX_BLOC_LINE_CHARS)
+      ?? blocProposalDestinationDefect(`${label}: field \`destination\``, proposal.destination);
+    if (defect) return defect;
+  }
+  return null;
+}
+
+/** What the card shows of one bloc: the proposal, its destination filled. */
+export type ResolvedBlocProposal = { destination: string; ready: boolean; reason?: string; missing?: string };
+
+/**
+ * The destination of a bloc the pilot proposed none for: the account's saved
+ * default plan (its mode, whose pipeline is the mode's built-in), else `full`.
+ * The grouped merge of `code-group` gathers the whole job, which a bloc cannot
+ * ask for (TODO #24): its default bloc follows `full`.
+ */
+export function defaultBlocDestination(mode: SeriesPlanMode | null | undefined): string {
+  if (mode === 'sequential-here') return 'here';
+  if (mode === 'sequential-new-mission') return 'new-mission';
+  if (mode === 'kanban-code-self') return 'code-self';
+  return 'full';
+}
+
+/**
+ * Every bloc of a form, in the parts' order, as the card opens it. A bloc's
+ * destination is the one its proposal names, else its group's pipeline
+ * (`group_pipelines`), else the form's pipeline, else `fallback`: the first of
+ * these the account may use (`usable`, for a pipeline id), as an unusable
+ * pipeline proposal is dropped without a word. A form without `blocs` reads as
+ * one where every bloc is ready with no proposal. Applying it again to its own
+ * output changes nothing.
+ */
+export function resolveFormBlocs(
+  form: Pick<SeriesPlanForm, 'volets' | 'blocs' | 'pipeline' | 'group_pipelines'>,
+  fallback: string,
+  usable: (id: string) => boolean = () => true,
+): Record<string, ResolvedBlocProposal> {
+  const fits = (dest: string | undefined): dest is string => dest !== undefined
+    && blocProposalDestinationDefect('', dest) === null
+    && ((BLOC_SEQUENTIAL_DESTINATIONS as readonly string[]).includes(dest) || usable(dest));
+  const out: Record<string, ResolvedBlocProposal> = {};
+  for (const name of planBlocNames(form.volets)) {
+    const proposal = form.blocs?.[name] ?? {};
+    const destination = [proposal.destination, form.group_pipelines?.[name], form.pipeline].find(fits) ?? fallback;
+    const bloc: ResolvedBlocProposal = { destination, ready: proposal.ready !== false };
+    if (proposal.reason) bloc.reason = proposal.reason;
+    if (proposal.missing) bloc.missing = proposal.missing;
+    out[name] = bloc;
+  }
+  return out;
+}
+
+/** A form destination as the answer spells it. */
+export function blocDestinationOf(destination: string): SeriesPlanBlocDestination {
+  if (destination === 'here') return { kind: 'here' };
+  if (destination === 'new-mission') return { kind: 'new-mission' };
+  return { kind: 'pipeline', pipeline: destination };
+}
+
+/**
+ * The answer's blocs, every bloc of the form present: one the answer leaves
+ * out keeps the card's proposal (held back when the pilot held it), else the
+ * `full` pipeline. Unknown names are kept, for the validation to refuse.
+ */
+export function completeAnswerBlocs(
+  blocs: Record<string, SeriesPlanBlocDestination>,
+  names: readonly string[],
+  proposals: Readonly<Record<string, ResolvedBlocProposal>> = {},
+): Record<string, SeriesPlanBlocDestination> {
+  const out: Record<string, SeriesPlanBlocDestination> = {};
+  for (const name of names) {
+    const proposal = proposals[name];
+    out[name] = blocs[name]
+      ?? (proposal ? (proposal.ready ? blocDestinationOf(proposal.destination) : { kind: 'wait' }) : { kind: 'pipeline', pipeline: 'full' });
+  }
+  for (const [name, dest] of Object.entries(blocs)) if (!(name in out)) out[name] = dest;
+  return out;
+}
+
+/** Defect of one destination of the answer, or null. */
+function answerBlocDestinationDefect(label: string, dest: unknown): string | null {
+  if (!isRecord(dest)) return `${label}: the destination is not an object`;
+  if (!(BLOC_DESTINATION_KINDS as readonly unknown[]).includes(dest.kind)) {
+    return `${label}: field \`kind\` must be one of ${BLOC_DESTINATION_KINDS.join(', ')}`;
+  }
+  const allowed = dest.kind === 'pipeline' ? ['kind', 'pipeline'] : dest.kind === 'wait' ? ['kind', 'note'] : ['kind'];
+  for (const key of Object.keys(dest)) if (!allowed.includes(key)) return `${label}: field \`${key}\` is unknown`;
+  if (dest.kind === 'pipeline') {
+    if (typeof dest.pipeline !== 'string' || !PIPELINE_ID.test(dest.pipeline)) return `${label}: field \`pipeline\` is not a pipeline id`;
+    if (dest.pipeline === 'code-group') return `${label}: a bloc cannot follow \`code-group\`, whose grouped merge gathers the whole job`;
+  }
+  if (dest.kind === 'wait') {
+    if (dest.note !== undefined && typeof dest.note !== 'string') return `${label}: field \`note\` is not a string`;
+    if (typeof dest.note === 'string' && dest.note.length > MAX_BLOC_NOTE_CHARS) {
+      return `${label}: field \`note\` of ${dest.note.length} characters (maximum ${MAX_BLOC_NOTE_CHARS})`;
+    }
+  }
+  return null;
+}
+
+/** What an answer with blocs becomes: the plan the grouped machinery runs,
+ *  and where each bloc goes. */
+export type BlocPlanView = {
+  /** The plan as a grouped answer: `kanban-full` with a group per Kanban bloc
+   *  (its pipeline when not `full`, its models), else the sequential mode of
+   *  its blocs. */
+  answer: SeriesPlanAnswer;
+  /** The parts of the Kanban blocs, bloc by bloc, each grouped by its bloc
+   *  when that bloc needs its group (a pipeline of its own, models). */
+  volets: SeriesPlanVolet[];
+  /** Groups whose name cannot be printed as a plan group (a part title too
+   *  long, or with a control character): their parts follow their pipeline,
+   *  and carry no `--plan-group`. */
+  quiet: Set<string>;
+  blocs: Record<string, SeriesPlanBlocDestination>;
+  kanban: string[];
+  here: string[];
+  newMission: string[];
+  waiting: string[];
+};
+
+/** Whether a bloc name can be printed as `--plan-group` (`PlanGroupSchema`). */
+function printableGroup(name: string): boolean {
+  return name.trim() !== '' && name.trim().length <= MAX_GROUP_NAME_CHARS && !GROUP_NAME_CONTROL_CHARS.test(name);
+}
+
+/** Whether a group setting sets anything. */
+function setsModels(cfg: SeriesPlanRoleConfig | undefined): boolean {
+  return !!cfg && Object.values(cfg).some((v) => typeof v === 'string' && v !== '');
+}
+
+/** The plan an answer with (complete) blocs runs as. */
+export function blocPlanView(answer: SeriesPlanAnswer, volets: readonly SeriesPlanVolet[]): BlocPlanView {
+  const blocs = answer.blocs ?? {};
+  const names = planBlocNames(volets);
+  const kanban = names.filter((n) => blocs[n]?.kind === 'pipeline');
+  const here = names.filter((n) => blocs[n]?.kind === 'here');
+  const newMission = names.filter((n) => blocs[n]?.kind === 'new-mission');
+  const waiting = names.filter((n) => blocs[n]?.kind === 'wait');
+  const mode: SeriesPlanMode = kanban.length ? 'kanban-full' : newMission.length ? 'sequential-new-mission' : 'sequential-here';
+  const groups: Record<string, SeriesPlanGroupConfig> = {};
+  for (const name of kanban) {
+    const dest = blocs[name] as { kind: 'pipeline'; pipeline: string };
+    const { mission: _mission, pipeline: _pipeline, ...cfg } = answer.groups?.[name] ?? {};
+    const group: SeriesPlanGroupConfig = { ...cfg };
+    if (dest.pipeline !== 'full') group.pipeline = dest.pipeline;
+    if (Object.keys(group).length > 0) groups[name] = group;
+  }
+  const quiet = new Set<string>();
+  const kanbanVolets: SeriesPlanVolet[] = [];
+  for (const name of kanban) {
+    for (const v of volets) {
+      if (blocOf(v) !== name) continue;
+      const grouped = (typeof v.group === 'string' && v.group.trim() !== '') || name in groups;
+      const { group: _group, ...rest } = v;
+      kanbanVolets.push(grouped ? { ...rest, group: name } : rest);
+      if (grouped && !printableGroup(name)) quiet.add(name);
+    }
+  }
+  // `mission` is the model of the new missions; it stays a series role only
+  // where the plan runs as the sequential mode that knows it.
+  const roles = { ...answer.roles };
+  if (mode !== 'sequential-new-mission') delete roles.mission;
+  const effective: SeriesPlanAnswer = { mode, roles };
+  if (Object.keys(groups).length > 0) effective.groups = groups;
+  for (const key of ['note', 'branch', 'finish', 'resolves_issues'] as const) {
+    if (answer[key] !== undefined) (effective as Record<string, unknown>)[key] = answer[key];
+  }
+  return { answer: effective, volets: kanbanVolets, quiet, blocs, kanban, here, newMission, waiting };
+}
+
+/**
+ * The account's default plan as the answer to a form with blocs, or null when
+ * a bloc is held back (the dialog must open then). Each bloc goes where the
+ * card would have opened it; a role the blocs never run is left out, as the
+ * default plan leaves out a role outside its mode.
+ */
+export function blocDefaultPlan(
+  plan: SeriesPlanAnswer,
+  volets: readonly SeriesPlanVolet[],
+  proposals: Readonly<Record<string, ResolvedBlocProposal>>,
+): SeriesPlanAnswer | null {
+  const names = planBlocNames(volets);
+  if (names.some((name) => proposals[name]?.ready === false)) return null;
+  const blocs = completeAnswerBlocs({}, names, proposals);
+  const view = blocPlanView({ ...plan, blocs }, volets);
+  const allowed: readonly SeriesPlanRole[] = [...ROLES_BY_MODE[view.answer.mode], ...(view.newMission.length ? ['mission' as const] : [])];
+  const roles: SeriesPlanAnswer['roles'] = {};
+  for (const role of allowed) {
+    const cfg = plan.roles[role];
+    if (!cfg) continue;
+    if (role === 'mission' && view.kanban.length) {
+      if (cfg.backend || cfg.model) roles.mission = { ...(cfg.backend ? { backend: cfg.backend } : {}), ...(cfg.model ? { model: cfg.model } : {}) };
+    } else {
+      roles[role] = cfg;
+    }
+  }
+  return { ...plan, roles, blocs };
+}
+
+/**
+ * Validates an answer against the form it answers: by `mode` as before when
+ * it has no `blocs`; by bloc otherwise. A bloc answer is checked as itself
+ * (known blocs, destinations, models only where a bloc can have them), then
+ * as the grouped plan it runs as, with the same refusals. `proposals` are the
+ * card's, to fill the blocs the answer leaves out.
+ */
+export function validateSeriesPlanAnswerFor(
+  answer: unknown,
+  volets: readonly SeriesPlanVolet[],
+  lookup?: PlanPipelineLookup,
+  proposals?: Readonly<Record<string, ResolvedBlocProposal>>,
+): string | null {
+  if (!isRecord(answer) || answer.blocs === undefined) return validateSeriesPlanAnswer(answer, planGroupNames(volets), lookup);
+  if (!isSeriesPlanMode(answer.mode)) return `unknown mode: ${String(answer.mode)}`;
+  if (answer.pipeline !== undefined && (typeof answer.pipeline !== 'string' || !PIPELINE_ID.test(answer.pipeline))) {
+    return 'field `pipeline` is not a pipeline id';
+  }
+  if (!isRecord(answer.blocs)) return 'field `blocs` is not an object';
+  const names = planBlocNames(volets);
+  for (const [name, dest] of Object.entries(answer.blocs)) {
+    if (!names.includes(name)) return `unknown bloc: ${name}`;
+    const defect = answerBlocDestinationDefect(`bloc \`${name}\``, dest);
+    if (defect) return defect;
+  }
+  const blocs = completeAnswerBlocs(answer.blocs as Record<string, SeriesPlanBlocDestination>, names, proposals);
+  if (answer.groups !== undefined && !isRecord(answer.groups)) return 'field `groups` is not an object';
+  const groups = (answer.groups ?? {}) as Record<string, unknown>;
+  for (const [name, cfgs] of Object.entries(groups)) {
+    if (!names.includes(name)) return `unknown group: ${name}`;
+    if (!isRecord(cfgs)) return `group \`${name}\`: the configuration is not an object`;
+    const dest = blocs[name]!;
+    const label = `bloc \`${name}\``;
+    const models = Object.entries(cfgs).filter(([key, cfg]) => key !== 'pipeline' && setsModels(cfg as SeriesPlanRoleConfig));
+    if (dest.kind === 'wait' && models.length) return `${label} waits: it carries no models until it leaves`;
+    if (dest.kind === 'here' && models.length) return `${label} is coded in this mission, whose model is already running: it sets no models`;
+    if (dest.kind === 'new-mission') {
+      const other = Object.keys(cfgs).find((key) => key !== 'mission');
+      if (other) return `${label} goes to a new mission: it sets the \`mission\` model only, not \`${other}\``;
+    }
+    if (cfgs.mission !== undefined) {
+      if (dest.kind !== 'new-mission') return `${label}: \`mission\` is the model of a new mission, and this bloc does not go to one`;
+      const defect = roleConfigDefect(`${label}, \`mission\``, cfgs.mission);
+      if (defect) return defect;
+      const mission = cfgs.mission as SeriesPlanRoleConfig;
+      if (mission.fallbackBackend || mission.fallbackModel) {
+        return `${label}: a new mission takes a backend and a model, its fallback is the series pilot's (\`roles.orchestrator\`)`;
+      }
+    }
+    if (dest.kind === 'pipeline') {
+      if (cfgs.pipeline !== undefined && cfgs.pipeline !== dest.pipeline) {
+        return `${label}: its pipeline is its destination, \`groups\` cannot name another`;
+      }
+      if (models.length && !printableGroup(name)) {
+        return `${label}: a part title of more than ${MAX_GROUP_NAME_CHARS} characters, or with a control character, `
+          + 'cannot carry models of its own: give the part a short `group`';
+      }
+    }
+  }
+  const view = blocPlanView({ ...(answer as SeriesPlanAnswer), blocs }, volets);
+  const roles = isRecord(answer.roles) ? answer.roles : {};
+  if (roles.mission !== undefined) {
+    if (!view.newMission.length) return 'role `mission` is the model of a new mission, and no bloc goes to one';
+    const mission = roles.mission as SeriesPlanRoleConfig;
+    if (view.kanban.length && isRecord(mission) && (mission.fallbackBackend || mission.fallbackModel)) {
+      return 'role `mission`: a new mission beside Kanban blocs takes a backend and a model, its fallback is the series pilot\'s (`roles.orchestrator`)';
+    }
+  }
+  return validateSeriesPlanAnswer(view.answer, Object.keys(view.answer.groups ?? {}), lookup);
 }
 
 /** Defect of a line setting (`SeriesPlanRoleConfig`), or `null`. `label`
@@ -787,6 +1130,7 @@ export function seriesPlanCommands(
   volets: SeriesPlanVolet[] = [],
   landing: SeriesPlanLanding | null = null,
   lookup?: PlanPipelineLookup,
+  opts: SeriesPlanCommandOptions = {},
 ): string[] {
   const cmds: string[] = [];
   const seriesRoles = planRoles(answer.mode, answer.pipeline, lookup);
@@ -811,7 +1155,9 @@ export function seriesPlanCommands(
   // of its roles are read.
   for (const name of planGroupNames(volets)) {
     const cfgs = answer.groups?.[name];
-    if (!cfgs) continue;
+    // A quiet group's parts carry no `--plan-group`: a rule for it would
+    // match no task.
+    if (!cfgs || opts.quiet?.has(name)) continue;
     const groupRoles = planGroupRoles(answer.mode, answer.pipeline, cfgs.pipeline, lookup);
     const groupSteps = cfgs.pipeline !== undefined ? userPipelineSteps(cfgs.pipeline, lookup) : seriesSteps;
     for (const role of groupRoles) {
@@ -839,10 +1185,9 @@ export function seriesPlanCommands(
   // it on that group's parts; a sequential mode creates no task and keeps none.
   const pipeline = partPipeline(answer, undefined);
   if (!pipeline && landing) {
-    const project = landing.taskProject ? ` --project ${shellQuote(landing.taskProject)}` : '';
     cmds.push(`${jobBranchCommand(landing)} ${shellQuote(landing.branch)}`);
-    const last = lastTaskCommand(landing, ` --base ${shellQuote(landing.branch)}${project}`, null);
-    if (last) cmds.push(last);
+    const last = seriesPlanFinishCommand(answer, landing);
+    if (last && !opts.holdFinish) cmds.push(last);
   }
   if (pipeline) {
     const group = answer.mode === 'kanban-code-group' ? ' --group-id <GROUP>' : '';
@@ -851,7 +1196,8 @@ export function seriesPlanCommands(
     const count = volets.length || 1;
     for (let i = 0; i < count; i++) {
       const title = volets[i]?.title ?? '<part title>';
-      const planGroup = volets[i]?.group ? ` --plan-group ${shellQuote(volets[i]!.group!)}` : '';
+      const partGroup = volets[i]?.group;
+      const planGroup = partGroup && !opts.quiet?.has(partGroup) ? ` --plan-group ${shellQuote(partGroup)}` : '';
       const own = partPipeline(answer, volets[i]?.group) ?? pipeline;
       const coder = codeStepAgent(own, lookup);
       const agent = coder ? ` --agent ${shellQuote(coder)}` : '';
@@ -866,13 +1212,94 @@ export function seriesPlanCommands(
         + `--title ${shellQuote(`Grouped merge — <chantier>`)} --description '<consolidation>'`,
       );
     }
-    if (landing) {
-      const deps = answer.mode === 'kanban-code-group' ? '<ID of the grouped merge>' : '<IDS of the code tasks>';
-      const last = lastTaskCommand(landing, `${group}${base}`, deps);
-      if (last) cmds.push(last);
-    }
+    const last = landing ? seriesPlanFinishCommand(answer, landing) : null;
+    if (last && !opts.holdFinish) cmds.push(last);
   }
   return cmds;
+}
+
+export type SeriesPlanCommandOptions = {
+  /** Groups whose parts carry no `--plan-group` (`BlocPlanView.quiet`). */
+  quiet?: ReadonlySet<string>;
+  /** Leave the job's finishing task out: a bloc still waits. */
+  holdFinish?: boolean;
+};
+
+/** The task that ends a job that lands on a branch, as `seriesPlanCommands`
+ *  writes it, or null when the work stays on its branch. */
+export function seriesPlanFinishCommand(answer: Pick<SeriesPlanAnswer, 'mode' | 'pipeline' | 'groups'>, landing: SeriesPlanLanding): string | null {
+  const project = landing.taskProject ? ` --project ${shellQuote(landing.taskProject)}` : '';
+  const base = ` --base ${shellQuote(landing.branch)}${project}`;
+  if (!partPipeline(answer, undefined)) return lastTaskCommand(landing, base, null);
+  const grouped = answer.mode === 'kanban-code-group';
+  return lastTaskCommand(
+    landing, `${grouped ? ' --group-id <GROUP>' : ''}${base}`,
+    grouped ? '<ID of the grouped merge>' : '<IDS of the code tasks>',
+  );
+}
+
+/** What the pilot reads of a bloc that does not go to the Kanban. */
+export type PlanBlocEntry = { bloc: string; volets: string[] };
+export type PlanWaitingBloc = PlanBlocEntry & { missing?: string; note?: string };
+
+export type BlocPlanCommands = {
+  commands: string[];
+  /** Blocs the pilot codes in this mission, in order. */
+  here: PlanBlocEntry[];
+  /** Blocs held back: what the pilot said was missing, the person's answer. */
+  waiting: PlanWaitingBloc[];
+  /** The finishing task, held back while a bloc waits. */
+  finishLater?: string;
+};
+
+/**
+ * The commands of an answer with blocs, in order: the series settings, then
+ * per Kanban bloc its group settings and its task creations (the grouped
+ * plan's commands), then one spawn per bloc that goes to a new mission. A
+ * bloc coded here is listed, a held bloc too, with the person's note. While a
+ * bloc waits, the finishing task is not created: it is handed back for later.
+ * `agent` is the pilot's, which the new missions run as.
+ */
+export function blocPlanCommands(
+  view: BlocPlanView,
+  allVolets: readonly SeriesPlanVolet[],
+  landing: SeriesPlanLanding | null,
+  lookup: PlanPipelineLookup | undefined,
+  agent: string,
+  proposals: Readonly<Record<string, ResolvedBlocProposal>> = {},
+  source: Pick<SeriesPlanAnswer, 'roles' | 'groups'> = view.answer,
+): BlocPlanCommands {
+  const holdFinish = view.waiting.length > 0;
+  const commands = seriesPlanCommands(view.answer, view.volets, landing, lookup, { quiet: view.quiet, holdFinish });
+  // The work coded in this mission beside Kanban blocs needs the job's branch
+  // too; a plan with no Kanban bloc already asked for it.
+  if (landing && view.kanban.length && view.here.length) {
+    commands.push(`${jobBranchCommand(landing)} ${shellQuote(landing.branch)}`);
+  }
+  const partsOf = (name: string) => allVolets.filter((v) => blocOf(v) === name).map((v) => v.title);
+  for (const name of view.newMission) {
+    const cfg = source.groups?.[name]?.mission ?? source.roles.mission;
+    commands.push(
+      `timon spawn ${shellQuote(agent)} '<brief of the bloc>' --title ${shellQuote(name)}`
+      + (cfg?.backend ? ` --backend ${shellQuote(cfg.backend)}` : '')
+      + (cfg?.model ? ` --model ${shellQuote(cfg.model)}` : ''),
+    );
+  }
+  const out: BlocPlanCommands = {
+    commands,
+    here: view.here.map((bloc) => ({ bloc, volets: partsOf(bloc) })),
+    waiting: view.waiting.map((bloc) => {
+      const entry: PlanWaitingBloc = { bloc, volets: partsOf(bloc) };
+      const missing = proposals[bloc]?.missing;
+      if (missing) entry.missing = missing;
+      const dest = view.blocs[bloc];
+      if (dest?.kind === 'wait' && dest.note) entry.note = dest.note;
+      return entry;
+    }),
+  };
+  const finish = holdFinish && landing ? seriesPlanFinishCommand(view.answer, landing) : null;
+  if (finish) out.finishLater = finish;
+  return out;
 }
 
 /** Checks that `PIPELINE_BY_MODE` does not drift from the authoritative list of
