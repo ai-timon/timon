@@ -28,65 +28,24 @@ const ROUTINE_EXTRAS = {
 };
 const ROUTINE_EXTRA_KEYS = Object.keys(ROUTINE_EXTRAS);
 
-/** Who may write a Kanban pipeline: a person's right, never a mission's. */
-const KANBAN_PIPELINE_WRITE = 'Needs kanban-pipelines:manage; always refused from inside a mission (an agent never writes a pipeline).';
 const KANBAN_PIPELINE_STEPS =
   'A pipeline is a graph of steps from one entry step: each step leads to another on `pass`, `fail` or `timeout`, ' +
   'backwards too, a loop being bounded by each step\'s visit budget (maxVisits, 1-10); every step is reachable from the entry ' +
   'and reaches a `terminal` step.';
 const KANBAN_PIPELINE_STEPS_SCHEMA = {
   type: 'array',
-  description: 'The steps, in order. Each: { id, kind: code|review|merge|doc, role (the project role whose agent runs it: ' +
-    'code, review, merge, research, doc, chore), agent? (a named agent that runs this part step instead of the agent of its role; ' +
-    'the pipeline then only runs in the project of that agent), instructions?, output?, proof?, on?: { pass?, fail?, timeout? }, ' +
+  description: 'The steps, in order. Each: { id, agentType (the agent role that runs it, e.g. coder, reviewer, merger, or a custom ' +
+    'role; the least busy agent of that role in the project runs it) or kind: human for a person\'s step, repository? ' +
+    '(none|reads_worktree|writes_worktree|merges_branch), passWhen?, instructions?, output?, proof?, on?: { pass?, fail?, timeout? }, ' +
     'maxIterations? (1-10, bound of a fail loop), terminal?, backend?, model?, fallbackBackend?, fallbackModel? }. ' +
     'After every other step, once each and in this order, the job steps open_pr (role merge, scope job, createdBy pilot), ' +
     'then wait_checks, wait_remote_review, wait_remote_merge (scope job, no role, onFail?: ask|repair on the first two); ' +
     'a pipeline with open_pr lands its job through a pull request; proof [{ id: "approved_by_human" }] on open_pr makes a person approve before anything is pushed. ' +
-    'A part step may name a step template instead of writing its kind, role, contract and proofs: template: "<id>@<version>" or a ' +
-    'template id (its latest version, then pinned; kanban_step_list); it may still set its own instructions, models, role or agent, ' +
+    'A part step may name a step template instead of writing its fields: template: "<id>@<version>" or a ' +
+    'template id (its latest version, then pinned; kanban_step_list); it may still set its own instructions and models, ' +
     'and add output fields and proofs. ' +
     'Start from kanban_pipeline_get on a built-in to see a complete example.',
   items: { type: 'object' },
-};
-
-/** The template fields a tool passes through as they were given. */
-const KANBAN_STEP_FIELD_NAMES = [
-  'icon', 'description', 'executor', 'kind', 'runner', 'assignee', 'instructions',
-  'backend', 'model', 'fallbackBackend', 'fallbackModel', 'output', 'proof', 'capabilities',
-];
-
-/** The fields an update may put back to their default (`RESETTABLE_TEMPLATE_FIELDS`). */
-const KANBAN_STEP_RESETTABLE = [
-  'icon', 'description', 'runner', 'assignee', 'instructions',
-  'backend', 'model', 'fallbackBackend', 'fallbackModel', 'capabilities',
-];
-
-/** Who may write a step template: a person's right, never a mission's. */
-const KANBAN_STEP_WRITE = 'Needs kanban-pipelines:manage; always refused from inside a mission (an agent never writes a step template).';
-/** The fields of a step template, shared by create and update. */
-const KANBAN_STEP_FIELDS = {
-  icon: { type: 'string', description: 'Icon name shown on the step (lowercase, "-" allowed).' },
-  description: { type: 'string', description: 'What the step is for, in one or two sentences (500 characters at most).' },
-  executor: { type: 'string', enum: ['agent', 'human'], description: 'Who runs a step made from it: an agent, or a person (a person\'s step cannot be used in a pipeline yet).' },
-  kind: { type: 'string', enum: ['code', 'review', 'merge', 'doc'], description: 'What Timon does with an agent\'s step. Required for an agent, absent for a person.' },
-  runner: {
-    type: 'object',
-    description: 'Default runner of an agent\'s step: { role: the project post (code, review, merge, research, doc, chore), agent?: a named agent }. ' +
-      'Absent: the post named after the kind.',
-  },
-  assignee: { type: ['string', 'object'], description: 'Default assignee of a person\'s step: "owner" (the chain root\'s owner, the default) or { user: <account id> }.' },
-  instructions: { type: 'string', description: 'Instructions given to the agent (8000 characters at most).' },
-  backend: { type: 'string', description: 'LLM backend of the step\'s task, used when the agent running it sets none (timon backends).' },
-  model: { type: 'string' },
-  fallbackBackend: { type: 'string', description: 'Backend to fall back on when the primary runs out of quota; "none" forbids the switch.' },
-  fallbackModel: { type: 'string' },
-  output: { type: 'object', description: 'Output contract: { <field>: { type: text|markdown|enum|list|boolean|number|git_sha|url|file_list|link_list, values? (enum), required? } }.' },
-  proof: { type: 'array', items: { type: 'object' }, description: 'Proofs to leave the step, e.g. [{ id: "review_verdict", field: "verdict", equals: "pass" }]; a review needs review_verdict, a merge merged_sha.' },
-  capabilities: {
-    type: 'array', items: { type: 'string', enum: ['none', 'writes_worktree', 'merges_branch', 'opens_pr'] },
-    description: 'What the step does to the chain\'s Git work, read by the pipeline graph rules. Absent: derived from the kind and proofs.',
-  },
 };
 
 export const tools = [
@@ -309,60 +268,6 @@ export const tools = [
     },
   },
   {
-    name: 'kanban_pipeline_create',
-    title: 'Create a Kanban pipeline',
-    description: 'Creates a Kanban pipeline owned by your account, at version 1 (CLI `timon task pipeline create`). ' +
-      `${KANBAN_PIPELINE_STEPS} A refusal names the faulty step and field. ${KANBAN_PIPELINE_WRITE}`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', description: 'Pipeline id (lowercase letters, digits, "-" or "_"); derived from the name when omitted. Never a built-in id.' },
-        name: { type: 'string', description: 'Name shown to people.' },
-        steps: KANBAN_PIPELINE_STEPS_SCHEMA,
-      },
-      required: ['name', 'steps'],
-    },
-  },
-  {
-    name: 'kanban_pipeline_update',
-    title: 'Edit a Kanban pipeline',
-    description: 'Changes the name and/or the steps of a Kanban pipeline and increments its version (CLI `timon task pipeline update`). ' +
-      'A chain already started keeps the version it started with. Built-ins are read-only: duplicate one instead. ' +
-      KANBAN_PIPELINE_WRITE,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: id('Kanban pipeline'),
-        name: { type: 'string' },
-        steps: KANBAN_PIPELINE_STEPS_SCHEMA,
-        version: { type: 'integer', minimum: 1, description: 'The version your change starts from: a newer stored one is refused instead of overwritten.' },
-      },
-      required: ['id'],
-    },
-  },
-  {
-    name: 'kanban_pipeline_duplicate',
-    title: 'Duplicate a Kanban pipeline',
-    description: 'Copies a built-in or one of your Kanban pipelines into a new one owned by your account, at version 1 ' +
-      `(CLI \`timon task pipeline duplicate\`): the way to start from a built-in. ${KANBAN_PIPELINE_WRITE}`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: id('Source Kanban pipeline'),
-        new_id: { type: 'string', description: 'Id of the copy; `<id>-copy` (then -2, -3…) when omitted.' },
-        name: { type: 'string', description: 'Name of the copy; "<name> (copy)" when omitted.' },
-      },
-      required: ['id'],
-    },
-  },
-  {
-    name: 'kanban_pipeline_delete',
-    title: 'Delete a Kanban pipeline',
-    description: 'Deletes one of your Kanban pipelines (CLI `timon task pipeline delete`). A chain already started keeps ' +
-      `running on the copy it started with. Built-ins cannot be deleted. ${KANBAN_PIPELINE_WRITE}`,
-    inputSchema: { type: 'object', properties: { id: id('Kanban pipeline') }, required: ['id'] },
-  },
-  {
     name: 'kanban_step_list',
     title: 'List step templates',
     description: 'Lists the step library: reusable step templates a Kanban pipeline step can name (template: "<id>@<version>"). ' +
@@ -379,65 +284,6 @@ export const tools = [
       properties: { id: id('Step template'), version: { type: 'integer', minimum: 1, description: 'A version to read instead of the latest.' } },
       required: ['id'],
     },
-  },
-  {
-    name: 'kanban_step_create',
-    title: 'Create a step template',
-    description: 'Creates a step template owned by your account, at version 1 (CLI `timon task step create`). ' +
-      `A refusal names the faulty field. ${KANBAN_STEP_WRITE}`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', description: 'Template id (lowercase letters, digits, "-" or "_"); derived from the name when omitted. Never a built-in id.' },
-        name: { type: 'string', description: 'Name shown to people.' },
-        ...KANBAN_STEP_FIELDS,
-      },
-      required: ['name', 'executor'],
-    },
-  },
-  {
-    name: 'kanban_step_update',
-    title: 'Edit a step template',
-    description: 'Writes a new version of a step template: the fields sent replace the current ones, the fields named in `reset` ' +
-      'go back to their default, the others are kept (CLI `timon task step update`). Pipelines keep the version they name until they are saved with another. ' +
-      `Built-ins are read-only: duplicate one instead. ${KANBAN_STEP_WRITE}`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: id('Step template'),
-        name: { type: 'string' },
-        ...KANBAN_STEP_FIELDS,
-        reset: {
-          type: 'array', items: { type: 'string', enum: KANBAN_STEP_RESETTABLE },
-          description: 'Fields to put back to their default (no icon, empty text, the post named after the kind, the agent\'s own models, ' +
-            'derived capabilities…). A field left out is kept, never reset; one both sent and reset is refused.',
-        },
-        version: { type: 'integer', minimum: 1, description: 'The version your change starts from: a newer stored one is refused instead of overwritten.' },
-      },
-      required: ['id'],
-    },
-  },
-  {
-    name: 'kanban_step_duplicate',
-    title: 'Duplicate a step template',
-    description: 'Copies a built-in or one of your step templates into a new one owned by your account, at version 1 ' +
-      `(CLI \`timon task step duplicate\`): the way to start from a built-in. ${KANBAN_STEP_WRITE}`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: id('Source step template'),
-        new_id: { type: 'string', description: 'Id of the copy; `<id>-copy` (then -2, -3…) when omitted.' },
-        name: { type: 'string', description: 'Name of the copy; "<name> (copy)" when omitted.' },
-      },
-      required: ['id'],
-    },
-  },
-  {
-    name: 'kanban_step_delete',
-    title: 'Delete a step template',
-    description: 'Deletes every version of one of your step templates (CLI `timon task step delete`). Refused while a pipeline ' +
-      `uses it; a chain already started keeps its own copy. Built-ins cannot be deleted. ${KANBAN_STEP_WRITE}`,
-    inputSchema: { type: 'object', properties: { id: id('Step template') }, required: ['id'] },
   },
   {
     name: 'kanban_pipeline_propose',
@@ -474,13 +320,13 @@ export const tools = [
       properties: {
         template_id: { type: 'string', description: 'The template to change (kanban_step_list); omitted = a new template.' },
         version: { type: 'integer', minimum: 1, description: 'With template_id: the version your change starts from (kanban_step_get).' },
-        id: { type: 'string', description: 'A new template\'s id; derived from the name when omitted.' },
-        name: { type: 'string', description: 'Name shown to people. Required for a new template.' },
-        ...KANBAN_STEP_FIELDS,
-        reset: {
-          type: 'array', items: { type: 'string', enum: KANBAN_STEP_RESETTABLE },
-          description: 'With template_id: fields put back to their default. A field left out is kept.',
+        template: {
+          type: 'object',
+          description: 'The template\'s fields, as kanban_step_get returns them: name (required for a new one), optional id, icon, ' +
+            'description, executor (agent or human), agentType, repository, passWhen, instructions, models, output, proof. ' +
+            'For a change, only the fields that change. The daemon checks them as a save would.',
         },
+        reset: { type: 'array', items: { type: 'string' }, description: 'With template_id: fields put back to their default.' },
         rationale: { type: 'string', description: 'Why, in a sentence or two, shown on the card (500 characters at most).' },
       },
       required: ['rationale'],
@@ -635,55 +481,12 @@ export const handlers = {
     }
     return (await call('GET', `/api/kanban/pipelines/${enc(args.id)}`)).pipeline;
   },
-  async kanban_pipeline_create(args, { call }) {
-    const body = { name: args.name, steps: args.steps };
-    if (args.id !== undefined) body.id = args.id;
-    return (await call('POST', '/api/kanban/pipelines', body)).pipeline;
-  },
-  async kanban_pipeline_update(args, { call }) {
-    const body = {};
-    for (const key of ['name', 'steps', 'version']) {
-      if (args[key] !== undefined) body[key] = args[key];
-    }
-    return (await call('PATCH', `/api/kanban/pipelines/${enc(args.id)}`, body)).pipeline;
-  },
-  async kanban_pipeline_duplicate(args, { call }) {
-    const body = {};
-    if (args.new_id !== undefined) body.id = args.new_id;
-    if (args.name !== undefined) body.name = args.name;
-    return (await call('POST', `/api/kanban/pipelines/${enc(args.id)}/duplicate`, body)).pipeline;
-  },
-  async kanban_pipeline_delete(args, { call }) {
-    await call('DELETE', `/api/kanban/pipelines/${enc(args.id)}`);
-    return { id: args.id, deleted: true };
-  },
   async kanban_step_list(_args, { call }) {
     return (await call('GET', '/api/kanban/steps')).templates ?? [];
   },
   async kanban_step_get(args, { call }) {
     const query = args.version !== undefined ? `?version=${enc(args.version)}` : '';
     return (await call('GET', `/api/kanban/steps/${enc(args.id)}${query}`)).template;
-  },
-  async kanban_step_create(args, { call }) {
-    const body = { name: args.name };
-    if (args.id !== undefined) body.id = args.id;
-    for (const key of KANBAN_STEP_FIELD_NAMES) if (args[key] !== undefined) body[key] = args[key];
-    return (await call('POST', '/api/kanban/steps', body)).template;
-  },
-  async kanban_step_update(args, { call }) {
-    const body = {};
-    for (const key of ['name', ...KANBAN_STEP_FIELD_NAMES, 'reset', 'version']) if (args[key] !== undefined) body[key] = args[key];
-    return (await call('PATCH', `/api/kanban/steps/${enc(args.id)}`, body)).template;
-  },
-  async kanban_step_duplicate(args, { call }) {
-    const body = {};
-    if (args.new_id !== undefined) body.id = args.new_id;
-    if (args.name !== undefined) body.name = args.name;
-    return (await call('POST', `/api/kanban/steps/${enc(args.id)}/duplicate`, body)).template;
-  },
-  async kanban_step_delete(args, { call }) {
-    await call('DELETE', `/api/kanban/steps/${enc(args.id)}`);
-    return { id: args.id, deleted: true };
   },
   async kanban_pipeline_propose(args, { call, env }) {
     if (!env.missionId) throw new Error('kanban_pipeline_propose only works inside a mission (TIMON_MISSION_ID is not set)');
@@ -694,8 +497,10 @@ export const handlers = {
   },
   async kanban_step_propose(args, { call, env }) {
     if (!env.missionId) throw new Error('kanban_step_propose only works inside a mission (TIMON_MISSION_ID is not set)');
-    const body = {};
-    for (const key of ['template_id', 'version', 'id', 'name', ...KANBAN_STEP_FIELD_NAMES, 'reset', 'rationale']) {
+    // The template's fields go through as given: the daemon checks them as a save would.
+    const fields = args.template && typeof args.template === 'object' && !Array.isArray(args.template) ? args.template : {};
+    const body = { ...fields };
+    for (const key of ['template_id', 'version', 'reset', 'rationale']) {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/kanban/step-proposals', body);

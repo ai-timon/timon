@@ -78,18 +78,9 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['kanban_pipeline_list', {}, 'GET /api/kanban/pipelines'],
   ['kanban_pipeline_get', { id: 'p' }, 'GET /api/kanban/pipelines/p'],
   ['kanban_pipeline_get', { id: 'p', project: 'shop' }, 'GET /api/kanban/pipelines/p?project=shop'],
-  ['kanban_pipeline_create', { name: 'n', id: 'p', steps: [{ id: 'code' }] }, 'POST /api/kanban/pipelines', { name: 'n', id: 'p', steps: [{ id: 'code' }] }],
-  ['kanban_pipeline_update', { id: 'p', name: 'n', version: 2 }, 'PATCH /api/kanban/pipelines/p', { name: 'n', version: 2 }],
-  ['kanban_pipeline_duplicate', { id: 'full', new_id: 'mine', name: 'Mine' }, 'POST /api/kanban/pipelines/full/duplicate', { id: 'mine', name: 'Mine' }],
-  ['kanban_pipeline_delete', { id: 'p' }, 'DELETE /api/kanban/pipelines/p'],
   ['kanban_step_list', {}, 'GET /api/kanban/steps'],
   ['kanban_step_get', { id: 's' }, 'GET /api/kanban/steps/s'],
   ['kanban_step_get', { id: 's', version: 2 }, 'GET /api/kanban/steps/s?version=2'],
-  ['kanban_step_create', { name: 'n', id: 's', executor: 'agent', kind: 'code' }, 'POST /api/kanban/steps', { name: 'n', id: 's', executor: 'agent', kind: 'code' }],
-  ['kanban_step_update', { id: 's', instructions: 'i', version: 2 }, 'PATCH /api/kanban/steps/s', { instructions: 'i', version: 2 }],
-  ['kanban_step_update', { id: 's', reset: ['model'] }, 'PATCH /api/kanban/steps/s', { reset: ['model'] }],
-  ['kanban_step_duplicate', { id: 'review', new_id: 'mine', name: 'Mine' }, 'POST /api/kanban/steps/review/duplicate', { id: 'mine', name: 'Mine' }],
-  ['kanban_step_delete', { id: 's' }, 'DELETE /api/kanban/steps/s'],
   ['routine_list', {}, 'GET /api/routines'],
   ['routine_create', { name: 'n', agent_name: 'a', cron: '0 * * * *', prompt: 'p' }, 'POST /api/routines', { cron_expr: '0 * * * *', enabled: true }],
   ['routine_update', { id: '7', cron: '1 * * * *', enabled: false }, 'PUT /api/routines/7', { cron_expr: '1 * * * *', enabled: false }],
@@ -547,8 +538,10 @@ test('Kanban proposals: the propose tools and `timon task … propose` take the 
     assert.equal((await cli(base, ['task', 'pipeline', 'propose', '--name', 'x', '--file', file])).code, 64, 'a rationale is required');
     // A step template.
     const step = { template_id: 's', version: 1, instructions: 'i', reset: ['model'], rationale: 'why' };
+    // The MCP tool takes the template's fields in one object; the daemon gets the same flat body as from the CLI.
+    const stepArgs = { template_id: 's', version: 1, template: { instructions: 'i' }, reset: ['model'], rationale: 'why' };
     seen.length = 0;
-    await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_propose', arguments: step } }], true);
+    await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_propose', arguments: stepArgs } }], true);
     assert.deepEqual(seen.find((s) => s.url === '/api/kanban/step-proposals')?.body, step);
     seen.length = 0;
     const fields = join(dir, 'step.json');
@@ -556,7 +549,7 @@ test('Kanban proposals: the propose tools and `timon task … propose` take the 
     run = await cli(base, ['task', 'step', 'propose', '--template', 's', '--version', '1', '--file', fields, '--reset', 'model', '--rationale', 'why']);
     assert.equal(run.code, 0, run.out);
     assert.deepEqual(seen.find((s) => s.url === '/api/kanban/step-proposals')?.body, step);
-    const [stepOutside] = await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_propose', arguments: step } }]);
+    const [stepOutside] = await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_propose', arguments: stepArgs } }]);
     assert.equal(stepOutside!.result?.isError, true);
     // Reading the outcome.
     seen.length = 0;
@@ -739,12 +732,6 @@ test('Kanban pipelines: the MCP tools and `timon task pipeline` take the same ro
       ['kanban_pipeline_list', {}, ['task', 'pipeline', 'list']],
       ['kanban_pipeline_get', { id: 'full' }, ['task', 'pipeline', 'get', 'full']],
       ['kanban_pipeline_get', { id: 'mine', project: 'shop' }, ['task', 'pipeline', 'get', 'mine', '--project', 'shop']],
-      ['kanban_pipeline_create', { name: 'Mine', id: 'mine', steps }, ['task', 'pipeline', 'create', '--name', 'Mine', '--id', 'mine', '--file', stepsFile]],
-      ['kanban_pipeline_update', { id: 'mine', name: 'Renamed', steps, version: 3 }, ['task', 'pipeline', 'update', 'mine', '--name', 'Renamed', '--file', stepsFile, '--version', '3']],
-      ['kanban_pipeline_update', { id: 'mine', name: 'Renamed' }, ['task', 'pipeline', 'update', 'mine', '--name', 'Renamed']],
-      ['kanban_pipeline_duplicate', { id: 'full', new_id: 'mine', name: 'Mine' }, ['task', 'pipeline', 'duplicate', 'full', '--id', 'mine', '--name', 'Mine']],
-      ['kanban_pipeline_duplicate', { id: 'full' }, ['task', 'pipeline', 'duplicate', 'full']],
-      ['kanban_pipeline_delete', { id: 'mine' }, ['task', 'pipeline', 'delete', 'mine']],
     ];
     for (const [tool, args, argv] of pairs) {
       seen.length = 0;
@@ -758,6 +745,24 @@ test('Kanban pipelines: the MCP tools and `timon task pipeline` take the same ro
       assert.deepEqual(viaCli.map((x) => `${x.method} ${x.url}`), viaMcp.map((x) => `${x.method} ${x.url}`), argv.join(' '));
       assert.deepEqual(viaCli[0]?.body ?? {}, viaMcp[0]?.body ?? {}, argv.join(' '));
     }
+    // Writing is the CLI's only (an agent proposes, kanban_pipeline_propose): no MCP tool, the operator's routes.
+    const writes: Array<[string[], string, Record<string, unknown>?]> = [
+      [['task', 'pipeline', 'create', '--name', 'Mine', '--id', 'mine', '--file', stepsFile], 'POST /api/kanban/pipelines', { name: 'Mine', id: 'mine', steps }],
+      [['task', 'pipeline', 'update', 'mine', '--name', 'Renamed', '--file', stepsFile, '--version', '3'], 'PATCH /api/kanban/pipelines/mine', { name: 'Renamed', steps, version: 3 }],
+      [['task', 'pipeline', 'update', 'mine', '--name', 'Renamed'], 'PATCH /api/kanban/pipelines/mine', { name: 'Renamed' }],
+      [['task', 'pipeline', 'duplicate', 'full', '--id', 'mine', '--name', 'Mine'], 'POST /api/kanban/pipelines/full/duplicate', { id: 'mine', name: 'Mine' }],
+      [['task', 'pipeline', 'delete', 'mine'], 'DELETE /api/kanban/pipelines/mine'],
+    ];
+    for (const [argv, route, body] of writes) {
+      seen.length = 0;
+      const run = await cli(base, argv);
+      assert.equal(run.code, 0, `${argv.join(' ')}: ${run.out}`);
+      const sent = seen.filter((x) => x.url.startsWith('/api/kanban/pipelines'));
+      assert.deepEqual(sent.map((x) => `${x.method} ${x.url}`), [route], argv.join(' '));
+      if (body) assert.deepEqual(sent[0]?.body, body, argv.join(' '));
+    }
+    const [writeTool] = await session(base, [{ method: 'tools/call', params: { name: 'kanban_pipeline_create', arguments: { name: 'x', steps } } }]);
+    assert.equal(writeTool!.result?.isError ?? !!writeTool!.error, true, 'no MCP tool writes a pipeline');
     // A file holding the whole object gives its id and name; a flag wins over it.
     seen.length = 0;
     assert.equal((await cli(base, ['task', 'pipeline', 'create', '--file', objectFile])).code, 0);
@@ -794,13 +799,6 @@ test('Kanban step library: the MCP tools and `timon task step` take the same rou
       ['kanban_step_list', {}, ['task', 'step', 'list']],
       ['kanban_step_get', { id: 'review' }, ['task', 'step', 'get', 'review']],
       ['kanban_step_get', { id: 'audit', version: 2 }, ['task', 'step', 'get', 'audit', '--version', '2']],
-      ['kanban_step_create', { name: 'Audit', id: 'audit', ...fields }, ['task', 'step', 'create', '--name', 'Audit', '--id', 'audit', '--file', fieldsFile]],
-      ['kanban_step_update', { id: 'audit', name: 'Renamed', ...fields, version: 3 }, ['task', 'step', 'update', 'audit', '--name', 'Renamed', '--file', fieldsFile, '--version', '3']],
-      ['kanban_step_update', { id: 'audit', name: 'Renamed' }, ['task', 'step', 'update', 'audit', '--name', 'Renamed']],
-      ['kanban_step_update', { id: 'audit', reset: ['model', 'backend', 'icon'], version: 2 }, ['task', 'step', 'update', 'audit', '--reset', 'model, backend,icon', '--version', '2']],
-      ['kanban_step_duplicate', { id: 'review', new_id: 'mine', name: 'Mine' }, ['task', 'step', 'duplicate', 'review', '--id', 'mine', '--name', 'Mine']],
-      ['kanban_step_duplicate', { id: 'review' }, ['task', 'step', 'duplicate', 'review']],
-      ['kanban_step_delete', { id: 'audit' }, ['task', 'step', 'delete', 'audit']],
     ];
     for (const [tool, args, argv] of pairs) {
       seen.length = 0;
@@ -814,6 +812,24 @@ test('Kanban step library: the MCP tools and `timon task step` take the same rou
       assert.deepEqual(viaCli.map((x) => `${x.method} ${x.url}`), viaMcp.map((x) => `${x.method} ${x.url}`), argv.join(' '));
       assert.deepEqual(viaCli[0]?.body ?? {}, viaMcp[0]?.body ?? {}, argv.join(' '));
     }
+    // Writing is the CLI's only (an agent proposes, kanban_step_propose): no MCP tool, the operator's routes.
+    const writes: Array<[string[], string, Record<string, unknown>?]> = [
+      [['task', 'step', 'create', '--name', 'Audit', '--id', 'audit', '--file', fieldsFile], 'POST /api/kanban/steps', { name: 'Audit', id: 'audit', ...fields }],
+      [['task', 'step', 'update', 'audit', '--name', 'Renamed', '--file', fieldsFile, '--version', '3'], 'PATCH /api/kanban/steps/audit', { name: 'Renamed', ...fields, version: 3 }],
+      [['task', 'step', 'update', 'audit', '--reset', 'model, backend,icon', '--version', '2'], 'PATCH /api/kanban/steps/audit', { reset: ['model', 'backend', 'icon'], version: 2 }],
+      [['task', 'step', 'duplicate', 'review', '--id', 'mine', '--name', 'Mine'], 'POST /api/kanban/steps/review/duplicate', { id: 'mine', name: 'Mine' }],
+      [['task', 'step', 'delete', 'audit'], 'DELETE /api/kanban/steps/audit'],
+    ];
+    for (const [argv, route, body] of writes) {
+      seen.length = 0;
+      const run = await cli(base, argv);
+      assert.equal(run.code, 0, `${argv.join(' ')}: ${run.out}`);
+      const sent = seen.filter((x) => x.url.startsWith('/api/kanban/steps'));
+      assert.deepEqual(sent.map((x) => `${x.method} ${x.url}`), [route], argv.join(' '));
+      if (body) assert.deepEqual(sent[0]?.body, body, argv.join(' '));
+    }
+    const [writeTool] = await session(base, [{ method: 'tools/call', params: { name: 'kanban_step_create', arguments: { name: 'x' } } }]);
+    assert.equal(writeTool!.result?.isError ?? !!writeTool!.error, true, 'no MCP tool writes a step template');
     // A file holding the whole object gives its id and name, never an unknown key; a flag wins over it.
     seen.length = 0;
     assert.equal((await cli(base, ['task', 'step', 'create', '--file', objectFile])).code, 0);
