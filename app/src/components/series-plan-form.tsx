@@ -1,32 +1,28 @@
 'use client';
 
 /**
- * Series planner: the form that replaces the four stacked multiple-choice
- * questions an orchestrator used to ask before launching a big piece of work.
- * The agent opens it with the MCP tool `kanban_plan` (formerly
- * `ask_series_plan`).
+ * Series planner: the card an orchestrator opens with the MCP tool
+ * `kanban_plan` (formerly `ask_series_plan`) before launching a big piece of
+ * work.
  *
- * WHY A DEDICATED COMPONENT. The generic rendering of a question (tool
- * `question`, formerly `ask_user`) can show option questions, not a matrix
- * "one role per row, two menus per role". The result spread over three
- * screens of radio buttons, and above all the agent had to LIST the fallback
- * models itself: it made them up from memory, so it offered some that no
- * longer exist.
+ * BLOCS FIRST (slice 12). The pilot cuts the work into blocs, sets of parts
+ * that leave together; the useful decision is per bloc: send what is ready
+ * into a pipeline now, keep talking about the rest, launch again later. So the
+ * card is one two-sided card per bloc: its parts on one side, its destination
+ * on the other (a pipeline, this mission, a new mission, or held back with a
+ * note for the pilot). Models are secondary: one folded line per bloc.
  *
- * Here the agent only sends the work and its parts (`form.kind ===
- * 'series_plan'`, see `orchestrator/src/series-plan.ts`). The menus come from
- * the runtime catalogue: a model added to a profile shows up without a
- * rebuild, and nothing stale can be offered.
+ * The menus come from the runtime catalogue and the account's pipelines: a
+ * model added to a profile shows up without a rebuild, and nothing stale can
+ * be offered.
  *
  * The UI COLLECTS, it does not execute: the answer goes back to the agent,
- * which applies the plan through `timon series fallback set` /
- * `timon task create`. The orchestrator attaches the exact commands so it has
- * nothing to rebuild.
+ * which applies the plan with the exact commands the orchestrator attaches.
+ * Once sent, the card is the receipt of what left and where.
  */
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronDown, ChevronRight, CircleCheck, GitBranch, KanbanSquare, Sparkles, Zap } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleCheck, GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ModelPickerPopover, type ModelPick } from '@/components/model-picker';
 import { BrandMark } from '@/components/brand-mark';
@@ -39,17 +35,18 @@ import {
 import { hasKey, t } from '@/lib/i18n';
 import { apiErrorMessage } from '@/lib/api-error';
 import { sessionDraftStorage } from '@/lib/ask-user-draft';
+import { clearSeriesPlanDraft, loadSeriesPlanDraft, saveSeriesPlanDraft } from '@/lib/series-plan-draft';
 import {
-  clearSeriesPlanDraft, DEFAULT_SERIES_PLAN_MODE, loadSeriesPlanDraft, saveSeriesPlanDraft,
-} from '@/lib/series-plan-draft';
+  BLOC_HERE, BLOC_NEW_MISSION, BLOC_WAIT, blocAnswer, blocCarriesModels, changedCount, initialBlocChoices,
+  isBlocChoice, isPipelineChoice, planBlocs,
+  type BlocChoice, type BlocPicks, type PlanBloc, type PlanReceipt,
+} from '@/lib/series-plan-blocs';
 import {
-  answerPipelines, DEFAULT_PLAN_PIPELINE, groupPipelineChoices, isBuiltinPlanPipeline, groupPipelinesAllowed, planChain, planGroupRoles,
-  PLAN_GROUP_ROLES, planMode, planPipelineOptions, planRoles, resolvePlanPipeline, stepDefault, unavailableText, unsureGroupFallbacks, whereOfMode,
-  type PipelineAvailability, type PlanPipelineListState, type PlanPipelineOption, type PlanWhere, type StepDefault, type UnsureGroupFallback,
+  DEFAULT_PLAN_PIPELINE, PLAN_GROUP_ROLES, groupPipelineChoices, planGroupRoles, planPipelineOptions, resolvePlanPipeline, stepDefault, unavailableText,
+  type PipelineAvailability, type PlanPipelineListState, type PlanPipelineOption, type StepDefault,
 } from '@/lib/series-plan-pipelines';
 import { listKanbanPipelines } from '@/plugins-client/kanban/pipeline-api';
-import type { PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView, PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 
 /* ── Contract shared with the orchestrator ───────────────────────────────────
  * Mirror of `orchestrator/src/series-plan.ts`. The two packages are separate
@@ -68,18 +65,12 @@ export type SeriesPlanMode =
  *  that runs on that project role. */
 export type SeriesPlanRole = 'orchestrator' | 'mission' | 'code' | 'review' | 'merge' | 'doc' | 'research' | 'chore';
 
-/** `group`: a short name the agent offers when the parts differ in
- *  difficulty. The form then offers model settings PER GROUP, the general
- *  settings remaining the default. Without a group, nothing changes. */
+/** `group`: the bloc the part belongs to; a part without one is a bloc of its
+ *  own, named by its title. */
 export type SeriesPlanVolet = { title: string; description?: string; group?: string };
 
-/** The roles a GROUP can set: those that are task types. `orchestrator` and
- *  `mission` pilot the whole series, they stay global. */
+/** The roles a bloc can set: those that are task types. */
 export type SeriesPlanGroupRole = 'code' | 'review' | 'merge' | 'doc' | 'research' | 'chore';
-const GROUP_ROLES: readonly SeriesPlanGroupRole[] = ['code', 'review', 'merge', 'doc', 'research', 'chore'];
-function isGroupRole(role: SeriesPlanRole): role is SeriesPlanGroupRole {
-  return (GROUP_ROLES as readonly string[]).includes(role);
-}
 
 /** What applies TODAY, resolved by the orchestrator when the form opens (see
  *  `series-plan-defaults.ts`). Purely informative: do not send it back in the
@@ -122,6 +113,22 @@ export type SeriesPlanLanding = {
   viaPipeline?: { refusal?: string };
 };
 
+/** Where one bloc goes (`SeriesPlanAnswer.blocs`). */
+export type SeriesPlanBlocDestination =
+  | { kind: 'pipeline'; pipeline: string }
+  | { kind: 'here' }
+  | { kind: 'new-mission' }
+  | { kind: 'wait'; note?: string };
+
+/** What the pilot proposes for one bloc, its destination filled by the daemon
+ *  with the account's default where it proposed none. */
+export type SeriesPlanBlocProposal = {
+  reason?: string;
+  destination?: string;
+  ready?: boolean;
+  missing?: string;
+};
+
 export type SeriesPlanFormPayload = {
   kind: 'series_plan';
   chantier: string;
@@ -130,14 +137,19 @@ export type SeriesPlanFormPayload = {
   branch?: string;
   defaults?: SeriesPlanDefaults;
   landing?: SeriesPlanLanding;
-  /** The pipeline the agent proposed, kept by the daemon only when the
-   *  account may use it: the card opens on it (a draft wins). */
+  /** A card in the earlier shape: the pipeline the agent proposed for the
+   *  whole job, and per group. Read only when `blocs` does not say. */
   pipeline?: string;
-  /** The pipeline proposed per group, same rule. */
   group_pipelines?: Record<string, string>;
   /** Set by the daemon: the account's pipelines that cannot run in the job's
    *  project, each with why. Offered disabled; an answer naming one is refused. */
   pipeline_availability?: PipelineAvailability;
+  /** Per bloc, what the pilot proposed (set by the daemon on every card since
+   *  slice 12). */
+  blocs?: Record<string, SeriesPlanBlocProposal>;
+  /** A later round of the series: its number and how many tasks earlier
+   *  rounds launched. Absent on the first round. */
+  round?: { number: number; earlier_tasks: number };
 };
 
 export type SeriesPlanRoleConfig = {
@@ -147,28 +159,33 @@ export type SeriesPlanRoleConfig = {
   fallbackModel?: string;
 };
 
-/** `pipeline`: the Kanban pipeline the group's parts follow instead of the
- *  series one; its roles are the ones the group sets. */
-export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>> & { pipeline?: string };
+/** A bloc's models: the rows of its pipeline, or `mission`, the model of the
+ *  new mission it goes to (backend and model only). */
+export type SeriesPlanGroupConfig = Partial<Record<SeriesPlanGroupRole, SeriesPlanRoleConfig>> & {
+  pipeline?: string;
+  mission?: SeriesPlanRoleConfig;
+};
 
 export type SeriesPlanAnswer = {
+  /** With `blocs`, only the saved default plan reads it: the blocs decide. */
   mode: SeriesPlanMode;
   roles: Partial<Record<SeriesPlanRole, SeriesPlanRoleConfig>>;
-  /** Settings per group of parts, keys = group names of the received form.
-   *  Absent when no group has a setting: touching nothing stays a no-op. */
+  /** Models per bloc, keys = bloc names. Absent when no bloc changed any. */
   groups?: Record<string, SeriesPlanGroupConfig>;
   note?: string;
-  /** The job's branch, only with a `landing`: a new one (full name, prefix
-   *  included) or one the repository has. The daemon checks it again. */
+  /** The job's branch, only with a `landing` and a bloc on the Kanban: a new
+   *  one (full name, prefix included) or one the repository has. The daemon
+   *  checks it again. */
   branch?: SeriesPlanBranch;
   /** Where the branch ends up; sent with `branch`. */
   finish?: SeriesPlanFinish;
   /** The job resolves its ideas' issues entirely: its pull request closes
    *  them (`Fixes`) even when other jobs carry the same idea. Sent when ticked. */
   resolves_issues?: boolean;
-  /** A Kanban pipeline of the person's own for the parts (with
-   *  `kanban-full`); absent for a built-in, which the mode says. */
+  /** A card in the earlier shape: a pipeline of the person's own. */
   pipeline?: string;
+  /** Where each bloc goes. */
+  blocs?: Record<string, SeriesPlanBlocDestination>;
 };
 
 /** The branch a planned job works on (`SeriesPlanAnswer.branch`). */
@@ -177,85 +194,10 @@ export type SeriesPlanBranch = { kind: 'new' | 'existing'; name: string };
  *  `keep`: the work stays on the branch until it lands from the Jobs widget. */
 export type SeriesPlanFinish = 'merge' | 'keep';
 
-/** Distinct group names, in the order the parts first show them. */
-export function planGroupNames(volets: ReadonlyArray<{ group?: string | null }>): string[] {
-  const names: string[] = [];
-  for (const v of volets) {
-    if (typeof v.group === 'string' && v.group.trim() !== '' && !names.includes(v.group)) names.push(v.group);
-  }
-  return names;
-}
-
-/** A tile of "Where does it run?".
- *
- * TWO lines, not one. A single word says nothing to someone without the
- * pipeline in mind: `head` gives the place, `sub` what sets it apart from its
- * neighbour, so the comparison happens by reading, without a click. `title`
- * and `detail` say it in full. */
-type WhereTile = {
-  where: PlanWhere;
-  Icon: LucideIcon;
-  headKey: string;
-  subKey: string;
-  titleKey: string;
-  detailKey: string;
-};
-
-const WHERE_TILES: WhereTile[] = [
-  {
-    where: 'here',
-    Icon: Zap,
-    headKey: 'taskForm.seriesPlan.where.here.head',
-    subKey: 'taskForm.seriesPlan.where.here.sub',
-    titleKey: 'taskForm.seriesPlan.modes.sequentialHere.title',
-    detailKey: 'taskForm.seriesPlan.modes.sequentialHere.detail',
-  },
-  {
-    where: 'new',
-    Icon: Sparkles,
-    headKey: 'taskForm.seriesPlan.where.new.head',
-    subKey: 'taskForm.seriesPlan.where.new.sub',
-    titleKey: 'taskForm.seriesPlan.modes.sequentialNewMission.title',
-    detailKey: 'taskForm.seriesPlan.modes.sequentialNewMission.detail',
-  },
-  {
-    where: 'kanban',
-    Icon: KanbanSquare,
-    headKey: 'taskForm.seriesPlan.where.kanban.head',
-    subKey: 'taskForm.seriesPlan.where.kanban.sub',
-    titleKey: 'taskForm.seriesPlan.where.kanban.title',
-    detailKey: 'taskForm.seriesPlan.where.kanban.detail',
-  },
-];
-
-/** The keys of a built-in's line in the list: the earlier mode tiles' words. */
-const BUILTIN_KEYS: Record<string, string> = { full: 'full', 'code-self': 'codeSelf', 'code-group': 'codeGroup' };
-
 /** A pipeline's name: a built-in's translated, a person's as they wrote it. */
 function pipelineName(option: Pick<PlanPipelineOption, 'id' | 'name' | 'builtin'>): string {
   const key = `kanbanPipelines.builtinName.${option.id}`;
   return option.builtin && hasKey(key) ? t(key) : option.name;
-}
-
-/** The chain of one part in words: `Code → Review ≤3 → Merge → Doc`, the
- *  steps run once per job after it. */
-function chainText(option: PlanPipelineOption): string {
-  const { part, job } = planChain(option);
-  const word = (step: { kind: string; loopMax: number | null }) => {
-    const kind = t(`kanbanPipelines.kind.${step.kind}`);
-    return step.loopMax !== null ? t('taskForm.seriesPlan.pipeline.loop', { kind, max: step.loopMax }) : kind;
-  };
-  const parts = part.map(word).join(' → ');
-  return job.length > 0
-    ? t('taskForm.seriesPlan.pipeline.withJob', { part: parts, job: job.map(word).join(' → ') })
-    : parts;
-}
-
-/** The editor page on a pipeline, in the project of the job when there is one. */
-function editorHref(id: string, project: string | undefined): string {
-  const params = new URLSearchParams({ pipeline: id });
-  if (project) params.set('project', project);
-  return `/kanban/pipelines?${params.toString()}`;
 }
 
 const ROLE_LABEL: Record<SeriesPlanRole, string> = {
@@ -269,20 +211,6 @@ const ROLE_LABEL: Record<SeriesPlanRole, string> = {
   chore: 'taskForm.seriesPlan.roles.chore',
 };
 
-/** The roles whose MAIN MODEL can be changed here. The orchestrator is left
- *  out: it is the mission already running, changing its model midway makes no
- *  sense; only its fallback can be set. */
-const MAIN_EDITABLE: Record<SeriesPlanRole, boolean> = {
-  orchestrator: false,
-  mission: true,
-  code: true,
-  review: true,
-  merge: true,
-  doc: true,
-  research: true,
-  chore: true,
-};
-
 /** Flat, borderless (the maintainer's request): the hierarchy goes through the surface
  *  veil and the focus ring, like `chat/ask-user-form.tsx`. */
 const VEIL = 'bg-foreground/[0.04] dark:bg-foreground/[0.07]';
@@ -291,21 +219,20 @@ const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-primary
 /** Active selection: solid in light mode (a 12% veil on light grey does not
  *  show), tinted in dark mode where it already showed. */
 const ACTIVE = 'bg-primary text-primary-foreground dark:bg-primary/20 dark:text-foreground';
-/** The surface of a menu placed INSIDE an already greyed panel: the page
+/** The surface of a control placed INSIDE an already greyed panel: the page
  *  background, so the value stays readable instead of melting into the
  *  panel's grey. */
 const INSET = 'bg-background dark:bg-foreground/[0.10]';
+/** The two sides of a bloc card: surface contrast, no line between them. */
+const BLOC_LEFT = 'bg-foreground/[0.025] dark:bg-foreground/[0.05]';
+const BLOC_RIGHT = 'bg-foreground/[0.06] dark:bg-foreground/[0.10]';
+/** A held bloc's menu: the amber of "not now", not the red of an error. */
+const WAIT_TINT = 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
 
-/** A chosen pair. Absent from the selections table = inherit: one choice per
- *  column (rather than separate backend + model), the pair being inseparable
- *  in the dispatcher anyway. */
+/** A chosen pair. Absent from the selections table = inherit. */
 type Pair = ModelPick;
-/** A matrix's selections, keyed `${role}:main` / `${role}:fallback`. */
-type Picks = Record<string, Pair>;
 
-/** `backend / model`, the format of the resolved defaults
- *  (`series-plan-defaults.ts`): a group's inherit entry names the chosen
- *  general setting this way. */
+/** `backend / model`, the format of the resolved defaults (`series-plan-defaults.ts`). */
 function pairLabel(pair: Pair | undefined): string | undefined {
   return pair ? `${pair.backend} / ${pair.model}` : undefined;
 }
@@ -372,17 +299,15 @@ function PairView({ catalog, pair, muted }: { catalog: BackendCatalog; pair: Pai
   );
 }
 
-/** A cell's picker: the shared `ModelPickerPopover`, behind a trigger sized
- *  for the matrix. The picker's "inherit" entry returns `null`, i.e. no
- *  setting; that is also what expresses "no fallback" when nothing is
- *  inherited. */
+/** A cell's picker: the shared `ModelPickerPopover`. Its "inherit" entry
+ *  returns `null`, i.e. no setting for this bloc. A changed cell is tinted:
+ *  what the bloc changed reads at a glance. */
 function ModelSelect({
   catalog,
   value,
   onChange,
   inheritLabel,
   inheritPair,
-  surface,
   disabled,
   title,
 }: {
@@ -392,7 +317,6 @@ function ModelSelect({
   inheritLabel: string;
   /** The pair that will apply if nothing is chosen, when known. */
   inheritPair?: Pair;
-  surface?: 'card' | 'inset';
   disabled?: boolean;
   title: string;
 }) {
@@ -408,9 +332,10 @@ function ModelSelect({
           type="button"
           {...trigger}
           title={title}
+          data-changed={value ? 'true' : undefined}
           className={cn(
             'flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-[11.5px] transition-colors disabled:cursor-default disabled:opacity-60',
-            surface === 'inset' ? INSET : VEIL,
+            value ? 'bg-primary/10 font-medium text-primary dark:bg-primary/20' : INSET,
             FOCUS_RING,
           )}
         >
@@ -471,100 +396,23 @@ function inheritedPair(step: StepDefault | undefined, resolved: string | undefin
   return parsePair(resolved);
 }
 
-/** A "role: model ▾ | fallback ▾" row. Shared by the general settings and a
- *  group's: only the inherit labels differ. */
-function RoleRow({
-  role,
-  catalog,
-  main,
-  fallback,
-  onMain,
-  onFallback,
-  inheritMain,
-  inheritFallback,
-  inheritMainPair,
-  inheritFallbackPair,
-  runningModel,
-  surface,
-  readOnly,
-  disabled,
-}: {
-  role: SeriesPlanRole;
-  catalog: BackendCatalog;
-  main: Pair | undefined;
-  fallback: Pair | undefined;
-  onMain: (v: Pair | undefined) => void;
-  onFallback: (v: Pair | undefined) => void;
-  inheritMain: string;
-  inheritFallback: string;
-  inheritMainPair?: Pair;
-  inheritFallbackPair?: Pair;
-  /** The model shown instead of the menu when the role cannot be changed. */
-  runningModel?: string;
-  surface?: 'card' | 'inset';
-  /** Read values, not menus: a group that follows the general settings. */
-  readOnly?: boolean;
-  disabled: boolean;
-}) {
-  const running = parsePair(runningModel);
-  const staticCell = (pair: Pair | undefined, fallbackText: string, title: string) => (
-    <span className={cn('flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[11.5px]', surface === 'inset' ? INSET : VEIL)} title={title}>
-      {pair ? <PairView catalog={catalog} pair={pair} muted /> : <span className="truncate text-muted-foreground">{fallbackText}</span>}
-    </span>
-  );
-  return (
-    <div className="flex items-center gap-2">
-      <span className="w-[76px] shrink-0 text-[12px] font-medium sm:w-[92px]">{t(ROLE_LABEL[role])}</span>
-      {readOnly ? (
-        staticCell(main ?? inheritMainPair, inheritMain, t('taskForm.seriesPlan.mainModel'))
-      ) : MAIN_EDITABLE[role] ? (
-        <ModelSelect
-          catalog={catalog}
-          value={main}
-          onChange={onMain}
-          inheritLabel={inheritMain}
-          inheritPair={inheritMainPair}
-          surface={surface}
-          disabled={disabled}
-          title={t('taskForm.seriesPlan.mainModel')}
-        />
-      ) : (
-        <span
-          className={cn('flex h-8 min-w-0 flex-1 items-center truncate rounded px-2 text-[11.5px] text-muted-foreground', VEIL)}
-          title={t('taskForm.seriesPlan.runningModel')}
-        >
-          {/* The daemon hands `backend / model`: drawn like any pair, never the raw account id. */}
-          {running
-            ? <PairView catalog={catalog} pair={running} muted />
-            : runningModel ?? t('taskForm.seriesPlan.runningMission')}
-        </span>
-      )}
-      {readOnly ? (
-        staticCell(fallback ?? inheritFallbackPair, inheritFallback, t('taskForm.seriesPlan.fallbackTitle'))
-      ) : (
-        <ModelSelect
-          catalog={catalog}
-          value={fallback}
-          onChange={onFallback}
-          inheritLabel={inheritFallback}
-          inheritPair={inheritFallbackPair}
-          surface={surface}
-          disabled={disabled}
-          title={t('taskForm.seriesPlan.fallbackTitle')}
-        />
-      )}
-    </div>
-  );
+/** What a cell inherits: the step's setting, else what applies today. */
+function inheritOf(
+  catalog: BackendCatalog, step: StepDefault | undefined, resolved: string | undefined, column: PresetColumn,
+): { label: string; pair?: Pair } {
+  if (step) return { ...stepInherit(catalog, step), pair: inheritedPair(step, resolved) };
+  if (resolved) return { label: t('taskForm.seriesPlan.current', { value: resolved }), pair: parsePair(resolved) };
+  return { label: t(column === 'main' ? 'taskForm.seriesPlan.inheritRole' : 'taskForm.seriesPlan.noFallback') };
 }
 
 /** What each cell SHOWS: the pick, else the pair it inherits. A preset saves
  *  that, not the picks alone — a column showing the defaults is not empty. */
 function shownPicks(
   roles: readonly SeriesPlanRole[],
-  picks: Picks,
+  picks: BlocPicks,
   inherited: (role: SeriesPlanRole, column: PresetColumn) => Pair | undefined,
-): Picks {
-  const shown: Picks = {};
+): BlocPicks {
+  const shown: BlocPicks = {};
   for (const role of roles) {
     for (const column of ['main', 'fallback'] as const) {
       const key = `${role}:${column}`;
@@ -575,306 +423,8 @@ function shownPicks(
   return shown;
 }
 
-/** The matrix's column titles; `save` paints the floppy that stores a column as a preset, beside its title. */
-function RowsHeader({ save }: { save?: (column: PresetColumn) => ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 px-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-      <span className="w-[76px] shrink-0 sm:w-[92px]">{t('taskForm.seriesPlan.role')}</span>
-      <span className="flex min-w-0 flex-1 items-center justify-between gap-1">{t('taskForm.seriesPlan.model')}{save?.('main')}</span>
-      <span className="flex min-w-0 flex-1 items-center justify-between gap-1">{t('taskForm.seriesPlan.fallback')}{save?.('fallback')}</span>
-    </div>
-  );
-}
-
-function VoletList({ volets, numbers, tags }: {
-  volets: ReadonlyArray<{ volet: SeriesPlanVolet; index: number }>;
-  numbers?: boolean;
-  /** Shows each part's group beside it. */
-  tags?: boolean;
-}) {
-  return (
-    <ol className="flex flex-col gap-2">
-      {volets.map(({ volet: v, index: i }) => (
-        <li key={`${i}-${v.title}`} className="text-[12px] leading-relaxed">
-          {numbers !== false && (
-            <>
-              <span className="text-[10.5px] tabular-nums text-muted-foreground">{i + 1}.</span>{' '}
-            </>
-          )}
-          <span className="font-medium">{v.title}</span>
-          {v.description && <span className="text-muted-foreground"> — {v.description}</span>}
-          {tags && v.group && (
-            <span className="ml-1.5 rounded bg-foreground/[0.06] px-1.5 py-px text-[10px] text-muted-foreground dark:bg-foreground/10" data-testid="part-group">
-              {v.group}
-            </span>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** Two buttons, not a switch: "follow the general settings" and "set this
- *  group" are two states we want to READ, named. */
-function GroupModeToggle({
-  custom,
-  disabled,
-  onOverride,
-  onSync,
-}: {
-  custom: boolean;
-  disabled: boolean;
-  onOverride: () => void;
-  onSync: () => void;
-}) {
-  const cell = (active: boolean) =>
-    cn(
-      'flex-1 rounded px-2.5 py-1.5 text-[11.5px] font-medium transition-colors',
-      FOCUS_RING,
-      active ? ACTIVE : cn('text-foreground/70', VEIL, VEIL_HOVER),
-      disabled && 'cursor-default opacity-60',
-    );
-  return (
-    <div className="flex gap-1.5" role="group" aria-label={t('taskForm.seriesPlan.groups.modeLabel')}>
-      <button type="button" aria-pressed={!custom} disabled={disabled} onClick={onSync} className={cell(!custom)} data-group-mode="sync">
-        {t('taskForm.seriesPlan.groups.sync')}
-      </button>
-      <button type="button" aria-pressed={custom} disabled={disabled} onClick={onOverride} className={cell(custom)} data-group-mode="override">
-        {t('taskForm.seriesPlan.groups.override')}
-      </button>
-    </div>
-  );
-}
-
-/** A group of parts: a collapsible whose header says whether it FOLLOWS the
- *  general settings or has its own, and which holds its parts then one row per
- *  role that can be set in this mode.
- *
- *  Two states, readable without opening: "General settings" (the group
- *  follows what is chosen below, and will follow it if it changes) or "Own
- *  models" (at least one setting made, or the group was opened for settings).
- *  Going back to "General settings" clears the group's settings.
- *
- *  Collapsed by default; one group is open at a time. */
-function GroupSection({
-  name,
-  volets,
-  roles,
-  catalog,
-  picks,
-  generalPicks,
-  defaults,
-  open,
-  custom,
-  onToggle,
-  onPick,
-  onOverride,
-  onSync,
-  onApplyPreset,
-  pipelineControl,
-  pipelineName: followed,
-  stepCell,
-  presetPipelines,
-  savePipeline,
-  unsure = [],
-  disabled,
-}: {
-  name: string;
-  volets: ReadonlyArray<{ volet: SeriesPlanVolet; index: number }>;
-  roles: readonly SeriesPlanGroupRole[];
-  catalog: BackendCatalog;
-  picks: Picks;
-  generalPicks: Picks;
-  defaults: SeriesPlanDefaults | undefined;
-  open: boolean;
-  /** The group has its own models (a setting made, or opened for settings). */
-  custom: boolean;
-  onToggle: () => void;
-  onPick: (key: string, value: Pair | undefined) => void;
-  onOverride: () => void;
-  onSync: () => void;
-  /** A preset applied to one of the group's columns: the group switches to its own models. */
-  onApplyPreset: (column: PresetColumn, pairs: Partial<Record<SeriesPlanRole, Pair>>, pipeline?: string) => void;
-  /** The group's own pipeline picker, when the series allows one. */
-  pipelineControl?: ReactNode;
-  /** The pipeline the group follows when it is not the series one. */
-  pipelineName?: string;
-  /** What the steps of the group's pipeline set for a role's cell, if anything. */
-  stepCell: (role: SeriesPlanGroupRole, column: PresetColumn) => StepDefault | undefined;
-  /** How a preset in the group selects a pipeline; absent when it cannot. */
-  presetPipelines?: PresetPipelines;
-  /** The pipeline the group's roles are chosen for, stored with a preset. */
-  savePipeline?: { id: string; name: string };
-  /** Rows whose fallback cannot run as shown: said under the rows. */
-  unsure?: readonly UnsureGroupFallback[];
-  disabled: boolean;
-}) {
-  const panelId = useId();
-  // The header summary only names what will apply: a setting on a role absent
-  // from the chosen mode is ignored on send, it does not count.
-  const summary = roles.flatMap((role) => {
-    const main = picks[`${role}:main`];
-    const fb = picks[`${role}:fallback`];
-    if (!main && !fb) return [];
-    const parts = [main ? pairText(catalog, main) : undefined, fb ? t('taskForm.seriesPlan.groups.fallbackSummary', { value: pairText(catalog, fb) }) : undefined].filter(Boolean);
-    return [`${t(ROLE_LABEL[role])} · ${parts.join(', ')}`];
-  });
-  const status = custom ? t('taskForm.seriesPlan.groups.statusCustom') : t('taskForm.seriesPlan.groups.statusSync');
-  return (
-    // Open: the background fades and a thin primary outline takes over (the maintainer's
-    // request, a deliberate exception to "borderless", limited to the open
-    // group). `ring-inset`: the outline stays inside the box, nothing clips it.
-    <section
-      className={cn('rounded-md transition-shadow', open ? 'ring-1 ring-inset ring-primary' : VEIL)}
-      data-group-state={custom ? 'custom' : 'sync'}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        data-group-header
-        onClick={onToggle}
-        className={cn(
-          'flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left transition-colors',
-          VEIL_HOVER,
-          FOCUS_RING,
-        )}
-      >
-        <ChevronRight
-          aria-hidden
-          className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
-        />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="flex items-baseline gap-1.5">
-            <span className="truncate text-[12.5px] font-medium">{name}</span>
-            <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
-              {t('taskForm.seriesPlan.groups.count', { count: volets.length })}
-            </span>
-            {followed && (
-              <span className="truncate text-[10.5px] text-primary" data-testid="group-pipeline">
-                {t('taskForm.seriesPlan.groups.follows', { name: followed })}
-              </span>
-            )}
-          </span>
-          <span
-            data-testid="group-summary"
-            className={cn('mt-0.5 block truncate text-[10.5px]', summary.length > 0 ? 'text-foreground/75' : 'text-muted-foreground')}
-          >
-            {summary.length > 0 ? summary.join(' — ') : custom ? t('taskForm.seriesPlan.groups.customEmpty') : t('taskForm.seriesPlan.groups.inherits')}
-          </span>
-        </span>
-        <span
-          data-testid="group-status"
-          className={cn(
-            'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium',
-            custom ? 'bg-primary/15 text-primary dark:bg-primary/25' : 'bg-foreground/[0.06] text-muted-foreground dark:bg-foreground/10',
-          )}
-        >
-          {status}
-        </span>
-      </button>
-      {open && (
-        <div id={panelId} className="flex flex-col gap-4 px-3 pb-3.5 pt-1">
-          <div className={cn('rounded-md px-3 py-2.5', VEIL)} data-testid="group-volets">
-            <VoletList volets={volets} />
-          </div>
-          {pipelineControl}
-          {roles.length > 0 ? (
-            <>
-              <GroupModeToggle custom={custom} disabled={disabled} onOverride={onOverride} onSync={onSync} />
-              <div className="flex flex-col gap-2.5">
-                <PlanPresetBar
-                  catalog={catalog}
-                  roles={{ main: roles, fallback: roles }}
-                  onApply={onApplyPreset}
-                  pipelines={presetPipelines}
-                  disabled={disabled}
-                />
-                <RowsHeader
-                  save={(column) => (
-                    <PresetSaveButton
-                      catalog={catalog}
-                      column={column}
-                      roles={roles}
-                      picks={shownPicks(roles, picks, (role, col) =>
-                        generalPicks[`${role}:${col}`]
-                        ?? inheritedPair(
-                          isGroupRole(role) ? stepCell(role, col) : undefined,
-                          col === 'main' ? defaults?.[role]?.model : defaults?.[role]?.fallback,
-                        ))}
-                      pipeline={savePipeline}
-                      disabled={disabled}
-                    />
-                  )}
-                />
-                {roles.map((role) => {
-                  // The inherit option says what will REALLY apply to this
-                  // group: the general setting chosen below if there is one,
-                  // then the model the step of its pipeline sets, otherwise
-                  // the default resolved by the orchestrator (the dispatcher's
-                  // order: series setting, step, project role).
-                  const def = defaults?.[role];
-                  const generalMain = pairLabel(generalPicks[`${role}:main`]);
-                  const generalFb = pairLabel(generalPicks[`${role}:fallback`]);
-                  const stepMain = stepCell(role, 'main');
-                  const stepFb = stepCell(role, 'fallback');
-                  return (
-                    <RoleRow
-                      key={role}
-                      role={role}
-                      catalog={catalog}
-                      main={picks[`${role}:main`]}
-                      fallback={picks[`${role}:fallback`]}
-                      onMain={(v) => onPick(`${role}:main`, v)}
-                      onFallback={(v) => onPick(`${role}:fallback`, v)}
-                      inheritMain={
-                        generalMain
-                          ? t('taskForm.seriesPlan.groups.inheritGeneral', { value: generalMain })
-                          : stepMain
-                            ? stepInherit(catalog, stepMain).label
-                            : def?.model
-                              ? t('taskForm.seriesPlan.current', { value: def.model })
-                              : t('taskForm.seriesPlan.inheritRole')
-                      }
-                      inheritFallback={
-                        generalFb
-                          ? t('taskForm.seriesPlan.groups.inheritGeneral', { value: generalFb })
-                          : stepFb
-                            ? stepInherit(catalog, stepFb).label
-                            : def?.fallback
-                              ? t('taskForm.seriesPlan.current', { value: def.fallback })
-                              : t('taskForm.seriesPlan.noFallback')
-                      }
-                      inheritMainPair={generalPicks[`${role}:main`] ?? inheritedPair(stepMain, def?.model)}
-                      inheritFallbackPair={generalPicks[`${role}:fallback`] ?? inheritedPair(stepFb, def?.fallback)}
-                      readOnly={!custom}
-                      disabled={disabled}
-                    />
-                  );
-                })}
-              </div>
-              {unsure.map(({ role, seriesRole }) => (
-                <div
-                  key={`${role}:${seriesRole}`}
-                  role="status"
-                  className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80"
-                  data-testid="group-fallback-unsure"
-                >
-                  {t('taskForm.seriesPlan.groups.fallbackUnsure', { role: t(ROLE_LABEL[role]), other: t(ROLE_LABEL[seriesRole]) })}
-                </div>
-              ))}
-            </>
-          ) : (
-            <div className="text-[11px] text-muted-foreground">{t('taskForm.seriesPlan.groups.noRolesInMode')}</div>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
 /** Sets or removes (inherit) a selection, without mutating the table. */
-function withPick(picks: Picks, key: string, value: Pair | undefined): Picks {
+function withPick(picks: BlocPicks, key: string, value: Pair | undefined): BlocPicks {
   const next = { ...picks };
   if (value) next[key] = value;
   else delete next[key];
@@ -883,52 +433,12 @@ function withPick(picks: Picks, key: string, value: Pair | undefined): Picks {
 
 /** Lays a preset's pairs on a column; a role the preset does not set keeps
  *  its selection. */
-function withPairs(picks: Picks, column: PresetColumn, pairs: Partial<Record<SeriesPlanRole, Pair>>): Picks {
+function withPairs(picks: BlocPicks, column: PresetColumn, pairs: Partial<Record<SeriesPlanRole, Pair>>): BlocPicks {
   const next = { ...picks };
   for (const [role, pair] of Object.entries(pairs)) {
     if (pair) next[`${role}:${column}`] = pair;
   }
   return next;
-}
-
-/** Reads the settings of a selections table for the given roles; a row with
- *  nothing set does not appear. */
-function collectRoles<R extends SeriesPlanRole>(
-  picks: Picks,
-  roles: readonly R[],
-): Partial<Record<R, SeriesPlanRoleConfig>> {
-  const out: Partial<Record<R, SeriesPlanRoleConfig>> = {};
-  for (const role of roles) {
-    const cfg: SeriesPlanRoleConfig = {};
-    if (MAIN_EDITABLE[role]) {
-      const main = picks[`${role}:main`];
-      if (main) {
-        cfg.backend = main.backend;
-        cfg.model = main.model;
-      }
-    }
-    const fb = picks[`${role}:fallback`];
-    if (fb) {
-      cfg.fallbackBackend = fb.backend;
-      cfg.fallbackModel = fb.model;
-    }
-    if (Object.keys(cfg).length > 0) out[role] = cfg;
-  }
-  return out;
-}
-
-/** The picks `collectRoles` would send for these roles, still as picks: what
- *  a group inherits and a preset saves is what the answer carries, never a
- *  pick left on a role the current pipeline hides. */
-export function activeRolePicks(picks: Picks, roles: readonly SeriesPlanRole[]): Picks {
-  const out: Picks = {};
-  for (const role of roles) {
-    const main = picks[`${role}:main`];
-    if (main && MAIN_EDITABLE[role]) out[`${role}:main`] = main;
-    const fb = picks[`${role}:fallback`];
-    if (fb) out[`${role}:fallback`] = fb;
-  }
-  return out;
 }
 
 /** The placeholder the daemon writes when the title gives no usable name. */
@@ -1334,218 +844,392 @@ function BranchField({
   );
 }
 
-/** A numbered section title of the card, with a muted hint after it. */
-function SectionTitle({ n, title, hint }: { n: number; title: string; hint?: string }) {
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <span className="grid size-4 shrink-0 place-items-center self-center rounded-full bg-primary/15 text-[10px] font-semibold tabular-nums text-primary">
-        {n}
-      </span>
-      <span className="text-[12.5px] font-semibold">{title}</span>
-      {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
-    </div>
-  );
-}
-
 /** Why a pipeline cannot run in the job's project, in plain words. */
 function reasonText(u: PipelineUnavailable): string {
   const { key, vars } = unavailableText(u);
   return t(key, vars);
 }
 
-/** One pipeline of the list: a radio-like row with its name, whether it is a
- *  built-in or the person's own, what it does, its chain, and a link to the
- *  editor beside it (never inside the button). */
-function PipelineRow({
-  option, active, disabled, onPick, href,
+/** The pipeline a bloc's menu names, as the card resolves it. */
+type BlocPipeline = {
+  /** The pipeline it follows: the one named, else `full` when that one is
+   *  gone or cannot run here. */
+  option: PlanPipelineOption | null;
+  /** The id named that the list no longer has, or that cannot run here. */
+  missing: string | null;
+  /** Its reason when it cannot run here. */
+  reason: string | null;
+  /** Named before the list is read: the launch waits for it. */
+  unresolved: boolean;
+};
+
+/** "Launch N tasks" at the right, with what waits beside it: above and below
+ *  the blocs, so a long plan never hides it. */
+function LaunchBar({
+  readyParts, waiting, canLaunch, onLaunch, onCancel, busy, cancel,
 }: {
-  option: PlanPipelineOption;
-  active: boolean;
-  disabled: boolean;
-  onPick: () => void;
-  href: string;
+  readyParts: number;
+  waiting: number;
+  canLaunch: boolean;
+  onLaunch: () => void;
+  onCancel: () => void;
+  busy: boolean;
+  /** Only the lower bar carries Cancel: one is enough. */
+  cancel: boolean;
 }) {
-  const key = BUILTIN_KEYS[option.id];
-  const builtin = option.builtin && key !== undefined;
   return (
-    <div className={cn('flex items-stretch gap-1 rounded-md', active ? 'ring-1 ring-inset ring-primary' : VEIL)} data-pipeline={option.id}>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={active}
-        aria-pressed={active}
-        title={builtin ? t(`taskForm.seriesPlan.modes.${key}.title`) : pipelineName(option)}
-        disabled={disabled}
-        onClick={onPick}
-        className={cn(
-          'flex min-w-0 flex-1 items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors',
-          FOCUS_RING,
-          !active && VEIL_HOVER,
-          disabled && 'cursor-default opacity-70',
-        )}
-      >
-        <span
-          aria-hidden
-          className={cn(
-            'mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-full',
-            active ? 'bg-primary' : 'bg-foreground/[0.12]',
-          )}
-        >
-          {active && <span className="size-1.5 rounded-full bg-primary-foreground" />}
-        </span>
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="flex flex-wrap items-baseline gap-1.5">
-            <span className="text-[12px] font-medium">{pipelineName(option)}</span>
-            <span
-              className={cn(
-                'rounded px-1.5 py-px text-[9.5px] font-medium',
-                option.builtin ? 'bg-foreground/[0.06] text-muted-foreground dark:bg-foreground/10' : 'bg-primary/15 text-primary dark:bg-primary/25',
-              )}
-            >
-              {t(option.builtin ? 'kanbanPipelines.badge.builtin' : 'kanbanPipelines.badge.mine')}
-            </span>
-          </span>
-          {builtin && (
-            <span className="mt-0.5 block text-[10.5px] text-muted-foreground">{t(`taskForm.seriesPlan.modes.${key}.detail`)}</span>
-          )}
-          <span className="mt-0.5 block text-[10.5px] text-foreground/70" data-testid="pipeline-chain">{chainText(option)}</span>
-          {option.unavailable && (
-            <span className="mt-0.5 block text-[10.5px] text-muted-foreground" data-testid="pipeline-unavailable">{reasonText(option.unavailable)}</span>
-          )}
-        </span>
-      </button>
-      {/* A new tab: the card stays where the person left it. */}
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className={cn('flex shrink-0 items-center gap-0.5 self-center rounded px-2 py-1 text-[10.5px] text-muted-foreground transition-colors hover:text-primary', FOCUS_RING)}
-        data-testid="pipeline-view"
-      >
-        {t('taskForm.seriesPlan.pipeline.view')}
-        <ArrowUpRight aria-hidden className="size-3" />
-      </a>
+    <div className="flex flex-wrap items-center justify-end gap-2" data-testid="plan-launch-bar">
+      <span className="min-w-0 flex-1 text-right text-[11.5px] text-muted-foreground" data-testid="plan-waiting">
+        {waiting > 0 ? t('taskForm.seriesPlan.blocs.waiting', { count: waiting }) : t('taskForm.seriesPlan.blocs.allLeave')}
+      </span>
+      {cancel && (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel} className={cn('h-7 gap-1.5', VEIL, VEIL_HOVER)}>
+          {t('taskForm.cancel')}
+        </Button>
+      )}
+      <Button size="sm" disabled={!canLaunch} onClick={onLaunch} className="h-7 gap-1.5" data-testid="plan-launch">
+        {readyParts > 0 ? t('taskForm.seriesPlan.blocs.launch', { count: readyParts }) : t('taskForm.seriesPlan.blocs.nothing')}
+      </Button>
     </div>
   );
 }
 
-/** The pipeline a group follows: the series one by default, any other but
- *  `code-group`, whose grouped merge gathers the whole job. */
-function GroupPipelineSelect({
-  group, series, value, options, onChange, roles, disabled,
+/** The model rows of a bloc, its presets, and its reset. */
+function BlocModels({
+  bloc, choice, rows, pipeline, picks, onPick, onPairs, onPipeline, presetPipelines, defaults, catalog, disabled,
 }: {
-  group: string;
-  series: PlanPipelineOption;
-  value: string;
-  options: readonly PlanPipelineOption[];
-  onChange: (id: string) => void;
-  roles: readonly SeriesPlanGroupRole[];
+  bloc: string;
+  choice: BlocChoice;
+  rows: readonly SeriesPlanRole[];
+  pipeline: PlanPipelineOption | null;
+  picks: BlocPicks;
+  onPick: (key: string, value: Pair | undefined) => void;
+  onPairs: (column: PresetColumn, pairs: Partial<Record<SeriesPlanRole, Pair>>) => void;
+  /** A preset that names a pipeline moves the bloc to it. */
+  onPipeline: (id: string) => void;
+  presetPipelines?: PresetPipelines;
+  defaults: SeriesPlanDefaults | undefined;
+  catalog: BackendCatalog;
+  disabled: boolean;
+}) {
+  const mission = choice === BLOC_NEW_MISSION;
+  // A new mission takes a model only: its fallback is the series pilot's.
+  const columns: Record<PresetColumn, readonly SeriesPlanRole[]> = { main: rows, fallback: mission ? [] : rows };
+  /** The backend a step model without one rides on: the role's own today. */
+  const roleBackend = (role: SeriesPlanRole) => parsePair(defaults?.[role]?.model)?.backend;
+  const cell = (role: SeriesPlanRole, column: PresetColumn) => {
+    const step = pipeline ? stepDefault(pipeline, role, column, roleBackend(role)) : undefined;
+    return inheritOf(catalog, step, column === 'main' ? defaults?.[role]?.model : defaults?.[role]?.fallback, column);
+  };
+  // A person's step has no model: it is said in its place.
+  const people = (pipeline?.steps ?? []).filter((s) => s.kind === 'human');
+  const header = (column: PresetColumn) => columns[column].length > 0 && (
+    <PresetSaveButton
+      catalog={catalog}
+      column={column}
+      roles={columns[column]}
+      picks={shownPicks(columns[column], picks, (role, col) => cell(role, col).pair)}
+      pipeline={pipeline ? { id: pipeline.id, name: pipelineName(pipeline) } : undefined}
+      disabled={disabled}
+    />
+  );
+  return (
+    <div className={cn('mt-1.5 flex flex-col gap-2 rounded-md p-2', INSET)} data-testid="bloc-models-panel">
+      <PlanPresetBar
+        catalog={catalog}
+        roles={columns}
+        onApply={(column, pairs, id) => {
+          if (id !== undefined && id !== choice) onPipeline(id);
+          onPairs(column, pairs);
+        }}
+        pipelines={presetPipelines}
+        disabled={disabled}
+      />
+      <div className="flex items-center gap-2 px-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+        <span className="w-[68px] shrink-0" />
+        <span className="flex min-w-0 flex-1 items-center justify-between gap-1">{t('taskForm.seriesPlan.model')}{header('main')}</span>
+        {!mission && <span className="flex min-w-0 flex-1 items-center justify-between gap-1">{t('taskForm.seriesPlan.fallback')}{header('fallback')}</span>}
+      </div>
+      {rows.map((role) => {
+        const main = cell(role, 'main');
+        const fb = cell(role, 'fallback');
+        return (
+          <div key={role} className="flex items-center gap-2" data-bloc-row={role}>
+            <span className="w-[68px] shrink-0 truncate text-[11.5px] text-muted-foreground">{t(ROLE_LABEL[role])}</span>
+            <ModelSelect
+              catalog={catalog}
+              value={picks[`${role}:main`]}
+              onChange={(v) => onPick(`${role}:main`, v)}
+              inheritLabel={main.label}
+              inheritPair={main.pair}
+              disabled={disabled}
+              title={t('taskForm.seriesPlan.blocs.models.cellMain', { bloc, role: t(ROLE_LABEL[role]) })}
+            />
+            {!mission && (
+              <ModelSelect
+                catalog={catalog}
+                value={picks[`${role}:fallback`]}
+                onChange={(v) => onPick(`${role}:fallback`, v)}
+                inheritLabel={fb.label}
+                inheritPair={fb.pair}
+                disabled={disabled}
+                title={t('taskForm.seriesPlan.blocs.models.cellFallback', { bloc, role: t(ROLE_LABEL[role]) })}
+              />
+            )}
+          </div>
+        );
+      })}
+      {people.map((step) => (
+        <div key={step.id} className="flex items-center gap-2" data-bloc-person>
+          <span className="w-[68px] shrink-0 truncate text-[11.5px] text-muted-foreground">{t('kanbanPipelines.kind.human')}</span>
+          <span className="min-w-0 flex-1 truncate px-2 text-[11.5px] text-muted-foreground">{t('taskForm.seriesPlan.blocs.models.person')}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The destination menu of a bloc: a native select, grouped in the three
+ *  kinds of destination the spec names. */
+function DestinationMenu({
+  bloc, value, pipelines, onChange, disabled,
+}: {
+  bloc: string;
+  value: BlocChoice;
+  pipelines: readonly PlanPipelineOption[];
+  onChange: (choice: BlocChoice) => void;
   disabled: boolean;
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1" data-testid="group-pipeline-select">
-      <div className="flex items-center gap-2">
-        <label htmlFor={id} className="w-[76px] shrink-0 text-[12px] font-medium sm:w-[92px]">{t('taskForm.seriesPlan.pipeline.label')}</label>
-        <select
-          id={id}
-          value={value}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
-          aria-label={t('taskForm.seriesPlan.pipeline.groupLabel', { group })}
-          className={cn('h-8 min-w-0 flex-1 rounded px-2 text-[11.5px] [@media_(pointer:coarse)]:text-[16px]', INSET, FOCUS_RING)}
-        >
-          <option value="">{t('taskForm.seriesPlan.pipeline.sameAsSeries', { name: pipelineName(series) })}</option>
-          {options.filter((o) => o.id !== series.id).map((o) => (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="px-0.5 text-[11px] font-semibold text-muted-foreground">
+        {t('taskForm.seriesPlan.blocs.destination')}
+      </label>
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={t('taskForm.seriesPlan.blocs.destinationOf', { bloc })}
+        className={cn(
+          'h-8 w-full min-w-0 rounded px-2 text-[12.5px] font-medium disabled:opacity-70 [@media_(pointer:coarse)]:text-[16px]',
+          value === BLOC_WAIT ? WAIT_TINT : INSET,
+          FOCUS_RING,
+        )}
+        data-testid="bloc-destination"
+      >
+        <optgroup label={t('taskForm.seriesPlan.blocs.groupKanban')} data-group="kanban">
+          {pipelines.map((o) => (
             <option key={o.id} value={o.id} disabled={!!o.unavailable}>
               {o.unavailable ? t('taskForm.seriesPlan.pipeline.optionUnavailable', { name: pipelineName(o), reason: reasonText(o.unavailable) }) : pipelineName(o)}
             </option>
           ))}
-        </select>
-      </div>
-      {value !== '' && (
-        <div className="text-[10.5px] text-muted-foreground sm:pl-[100px]">
-          {t('taskForm.seriesPlan.pipeline.groupRoles', {
-            roles: roles.map((role) => t(ROLE_LABEL[role])).join(', '),
-          })}
-        </div>
-      )}
+        </optgroup>
+        <optgroup label={t('taskForm.seriesPlan.blocs.groupSequence')} data-group="sequence">
+          <option value={BLOC_HERE}>{t('taskForm.seriesPlan.blocs.here')}</option>
+          <option value={BLOC_NEW_MISSION}>{t('taskForm.seriesPlan.blocs.newMission')}</option>
+        </optgroup>
+        <optgroup label={t('taskForm.seriesPlan.blocs.groupWait')} data-group="wait">
+          <option value={BLOC_WAIT}>{t('taskForm.seriesPlan.blocs.wait')}</option>
+        </optgroup>
+      </select>
     </div>
   );
 }
 
-/** "What will happen", in plain words: where the parts run, the chain each
- *  follows (per group when a group has its own pipeline), and how the job
- *  lands. */
-function PlanSummary({
-  where, count, series, groups, landing, finish, branch,
+/** One bloc: its parts on one side, where it goes on the other. */
+function BlocCard({
+  bloc, choice, onChoice, pipelines, resolved, rows, changed, open, onToggle, onReset, note, onNote, models, disabled,
 }: {
-  where: PlanWhere;
-  count: number;
-  series: PlanPipelineOption;
-  groups: ReadonlyArray<{ name: string; count: number; pipeline: PlanPipelineOption | null }>;
-  landing: SeriesPlanLanding | undefined;
-  finish: SeriesPlanFinish;
-  branch: string | undefined;
+  bloc: PlanBloc;
+  choice: BlocChoice;
+  onChoice: (choice: BlocChoice) => void;
+  pipelines: readonly PlanPipelineOption[];
+  resolved: BlocPipeline;
+  rows: readonly SeriesPlanRole[];
+  changed: number;
+  open: boolean;
+  onToggle: () => void;
+  onReset: () => void;
+  note: string;
+  onNote: (note: string) => void;
+  models: ReactNode;
+  disabled: boolean;
 }) {
-  const lines: string[] = [];
-  if (where === 'kanban') {
-    lines.push(t('taskForm.seriesPlan.summary.tasks', { count }));
-    const own = groups.filter((g) => g.pipeline !== null);
-    if (own.length === 0) {
-      lines.push(t('taskForm.seriesPlan.summary.follows', { name: pipelineName(series), chain: chainText(series) }));
-    } else {
-      for (const g of own) {
-        lines.push(t('taskForm.seriesPlan.summary.groupFollows', {
-          group: g.name, count: g.count, name: pipelineName(g.pipeline!), chain: chainText(g.pipeline!),
-        }));
-      }
-      const rest = count - own.reduce((sum, g) => sum + g.count, 0);
-      if (rest > 0) {
-        lines.push(t('taskForm.seriesPlan.summary.othersFollow', { count: rest, name: pipelineName(series), chain: chainText(series) }));
-      }
-    }
-    if (!landing) lines.push(t('taskForm.seriesPlan.summary.wrapUp'));
-    else if (finish === 'keep') lines.push(t('taskForm.seriesPlan.summary.wrapUpKeep', { branch: branch ?? landing.branch }));
-    else if (landsThroughPr(landing)) lines.push(t('taskForm.seriesPlan.summary.wrapUpPr', { target: landingTarget(landing) }));
-    else lines.push(t('taskForm.seriesPlan.summary.wrapUpMerge', { target: landingTarget(landing) }));
-  } else {
-    lines.push(t(where === 'here' ? 'taskForm.seriesPlan.summary.here' : 'taskForm.seriesPlan.summary.newMission', { count }));
-    lines.push(t('taskForm.seriesPlan.summary.noKanban'));
-  }
+  const panelId = useId();
+  const waits = choice === BLOC_WAIT;
+  const mission = choice === BLOC_NEW_MISSION;
+  // A pipeline gone or unavailable: the menu shows the `full` it falls back to.
+  const shown = resolved.missing ? DEFAULT_PLAN_PIPELINE : choice;
+  const offersModels = blocCarriesModels(bloc.name, choice) && (mission || rows.length > 0);
+  const line = waits
+    ? (bloc.missing ? { text: t('taskForm.seriesPlan.blocs.missing', { missing: bloc.missing }), warn: true } : bloc.reason ? { text: bloc.reason, warn: false } : null)
+    : bloc.held && !bloc.reason ? { text: t('taskForm.seriesPlan.blocs.sentAnyway'), warn: false }
+      : bloc.reason ? { text: bloc.reason, warn: false } : null;
   return (
-    <section className={cn('rounded-md px-3 py-2.5', VEIL)} data-testid="plan-summary">
-      <div className="text-[12px] font-semibold">{t('taskForm.seriesPlan.summary.title')}</div>
-      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-[11.5px] leading-snug text-foreground/80">
-        {lines.map((line) => <li key={line}>{line}</li>)}
-      </ul>
+    <section
+      className="grid grid-cols-1 overflow-hidden rounded-lg sm:grid-cols-[minmax(0,1fr)_minmax(0,280px)]"
+      data-testid="plan-bloc"
+      data-bloc={bloc.name}
+      data-state={waits ? 'wait' : 'ready'}
+    >
+      <div className={cn('flex min-w-0 flex-col gap-1 px-3 py-2.5', BLOC_LEFT)}>
+        <div className="text-[12.5px] font-semibold leading-snug" data-testid="bloc-name">{bloc.name}</div>
+        {line && (
+          <div className={cn('text-[11.5px] leading-snug', line.warn ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')} data-testid="bloc-why">
+            {line.text}
+          </div>
+        )}
+        <ul className={cn('mt-1 flex flex-col gap-0.5', waits && 'opacity-55')} data-testid="bloc-parts">
+          {bloc.parts.map(({ volet, index }) => (
+            <li key={`${index}-${volet.title}`} className="flex items-baseline gap-2 text-[12px] leading-relaxed">
+              <span aria-hidden className="size-1 shrink-0 -translate-y-0.5 rounded-full bg-muted-foreground" />
+              <span className="min-w-0">
+                <span>{volet.title}</span>
+                {volet.description && <span className="text-muted-foreground"> — {volet.description}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={cn('flex min-w-0 flex-col gap-1.5 px-3 py-2.5', BLOC_RIGHT)}>
+        <DestinationMenu
+          bloc={bloc.name}
+          value={shown}
+          pipelines={resolved.unresolved && resolved.option ? [...pipelines, resolved.option] : pipelines}
+          onChange={onChoice}
+          disabled={disabled}
+        />
+        {resolved.missing && (
+          <div role="status" className="rounded px-1 text-[10.5px] leading-snug text-amber-700 dark:text-amber-300" data-testid="bloc-pipeline-missing">
+            {resolved.reason
+              ? t('taskForm.seriesPlan.pipeline.unavailable', { id: resolved.missing, reason: resolved.reason })
+              : t('taskForm.seriesPlan.pipeline.missing', { id: resolved.missing })}
+          </div>
+        )}
+        {waits ? (
+          <input
+            value={note}
+            disabled={disabled}
+            onChange={(e) => onNote(e.target.value)}
+            maxLength={2000}
+            aria-label={t('taskForm.seriesPlan.blocs.noteLabel', { bloc: bloc.name })}
+            placeholder={t(bloc.missing ? 'taskForm.seriesPlan.blocs.notePlaceholderMissing' : 'taskForm.seriesPlan.blocs.notePlaceholder')}
+            className={cn(
+              'h-8 w-full min-w-0 rounded px-2 text-[12px] placeholder:text-muted-foreground/70 disabled:opacity-70 [@media_(pointer:coarse)]:text-[16px]',
+              INSET,
+              FOCUS_RING,
+            )}
+            data-testid="bloc-note"
+          />
+        ) : offersModels ? (
+          <div className="flex flex-col">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={onToggle}
+                className={cn('flex min-w-0 items-center gap-1 rounded text-left text-[11.5px] text-muted-foreground transition-colors hover:text-foreground', FOCUS_RING)}
+                data-testid="bloc-models"
+              >
+                <span className="truncate">
+                  {changed > 0 ? (
+                    <>
+                      {t(mission ? 'taskForm.seriesPlan.blocs.models.labelMission' : 'taskForm.seriesPlan.blocs.models.label')}{' '}
+                      <span className="font-semibold text-primary">{t('taskForm.seriesPlan.blocs.models.changed', { count: changed })}</span>
+                    </>
+                  ) : t(mission ? 'taskForm.seriesPlan.blocs.models.mission' : 'taskForm.seriesPlan.blocs.models.pipeline')}
+                </span>
+                <ChevronDown aria-hidden className={cn('size-3 shrink-0 transition-transform', open && 'rotate-180')} />
+              </button>
+              {changed > 0 && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={onReset}
+                  className={cn('shrink-0 rounded px-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground', FOCUS_RING)}
+                  data-testid="bloc-models-reset"
+                >
+                  {t('taskForm.seriesPlan.blocs.models.reset')}
+                </button>
+              )}
+            </div>
+            {open && <div id={panelId}>{models}</div>}
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
 
-/**
- * The place and pipelines the card opens on. A draft (the person's own
- * choices, kept for the session) wins; else the pipelines the plan proposed,
- * which put the card on the Kanban; else `full`. Never more than the plan
- * says: no place or model is guessed from a pipeline.
- */
-export function initialPipelines(
-  form: Pick<SeriesPlanFormPayload, 'pipeline' | 'group_pipelines'>,
-  draft: { mode: SeriesPlanMode; pipeline?: string; groupPipelines?: Record<string, string> } | null,
-): { where: PlanWhere; pipeline: string; groups: Record<string, string> } {
-  if (draft) {
-    const { where, pipeline } = whereOfMode(draft.mode);
-    return { where, pipeline: draft.pipeline ?? pipeline, groups: draft.groupPipelines ?? {} };
-  }
-  const fallback = whereOfMode(DEFAULT_SERIES_PLAN_MODE);
-  const proposed = typeof form.pipeline === 'string' && form.pipeline !== '' ? form.pipeline : undefined;
-  const groups = form.group_pipelines && typeof form.group_pipelines === 'object'
-    ? Object.fromEntries(Object.entries(form.group_pipelines).filter(([, id]) => typeof id === 'string' && id !== 'code-group' && id !== (proposed ?? fallback.pipeline)))
-    : {};
-  // A group pipeline needs parts that are chains of their own: not under `code-group`.
-  const groupsKept = proposed === 'code-group' ? {} : groups;
-  if (proposed === undefined && Object.keys(groupsKept).length === 0) return { ...fallback, groups: {} };
-  return { where: 'kanban', pipeline: proposed ?? fallback.pipeline, groups: groupsKept };
+/** The name a receipt gives a destination. */
+function destinationText(destination: Exclude<PlanReceipt['blocs'][number]['destination'], { kind: 'wait' }>, options: readonly PlanPipelineOption[]): string {
+  if (destination.kind === 'here') return t('taskForm.seriesPlan.blocs.here');
+  if (destination.kind === 'new-mission') return t('taskForm.seriesPlan.blocs.newMission');
+  const option = options.find((o) => o.id === destination.pipeline);
+  return option ? pipelineName(option) : destination.pipeline;
+}
+
+/** The round of the series this card belongs to, from the second on. */
+function RoundLine({ round, earlier }: { round: number | undefined; earlier: number | undefined }) {
+  if (!round || round < 2) return null;
+  return (
+    <div className="text-[11.5px] text-muted-foreground" data-testid="plan-round">
+      <span className="font-medium text-foreground/80">{t('taskForm.seriesPlan.blocs.round', { round })}</span>
+      {earlier !== undefined && earlier > 0 && <> · {t('taskForm.seriesPlan.blocs.earlier', { count: earlier })}</>}
+    </div>
+  );
+}
+
+/** What an answered card shows: what left and where, what stays in
+ *  discussion. Not editable. */
+function ReceiptView({ receipt, options }: { receipt: PlanReceipt; options: readonly PlanPipelineOption[] }) {
+  const left = receipt.blocs.filter((b) => b.destination.kind !== 'wait');
+  const held = receipt.blocs.filter((b) => b.destination.kind === 'wait');
+  const tag = (kind: string) => t(kind === 'pipeline' ? 'taskForm.seriesPlan.blocs.receipt.tagKanban'
+    : kind === 'here' ? 'taskForm.seriesPlan.blocs.receipt.tagHere' : 'taskForm.seriesPlan.blocs.receipt.tagNewMission');
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="plan-receipt">
+      {left.length > 0 && (
+        <>
+          <div className="px-0.5 pt-1 text-[11.5px] font-semibold text-muted-foreground">{t('taskForm.seriesPlan.blocs.receipt.launched')}</div>
+          {left.map((b) => (
+            <div key={b.bloc} className={cn('flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md px-3 py-1.5', VEIL)} data-receipt-bloc={b.bloc}>
+              <span className="text-[12px] font-semibold">{b.bloc}</span>
+              <span className="min-w-0 flex-1 text-[11.5px] text-muted-foreground">
+                {t('taskForm.seriesPlan.blocs.receipt.line', {
+                  count: b.parts,
+                  destination: destinationText(b.destination as Exclude<typeof b.destination, { kind: 'wait' }>, options),
+                })}
+                {b.changed > 0 && <> · {t('taskForm.seriesPlan.blocs.receipt.changed', { count: b.changed })}</>}
+              </span>
+              <span className="rounded-full bg-emerald-500/15 px-2 py-px text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {tag(b.destination.kind)}
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+      {held.length > 0 && (
+        <>
+          <div className="px-0.5 pt-1 text-[11.5px] font-semibold text-muted-foreground">{t('taskForm.seriesPlan.blocs.receipt.talking')}</div>
+          {held.map((b) => {
+            const note = b.destination.kind === 'wait' ? b.destination.note : undefined;
+            return (
+              <div key={b.bloc} className={cn('flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md px-3 py-1.5', VEIL)} data-receipt-bloc={b.bloc}>
+                <span className="text-[12px] font-semibold">{b.bloc}</span>
+                <span className="min-w-0 flex-1 text-[11.5px] text-muted-foreground">
+                  {note || b.missing || t('taskForm.seriesPlan.blocs.receipt.heldByYou')}
+                </span>
+              </div>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
 }
 
 export function SeriesPlanForm({
@@ -1555,6 +1239,7 @@ export function SeriesPlanForm({
   onSubmit,
   onCancel,
   missionId = null,
+  receipt = null,
 }: {
   form: SeriesPlanFormPayload;
   pending: boolean;
@@ -1564,22 +1249,23 @@ export function SeriesPlanForm({
   onCancel: () => void;
   /** Scope of the session draft (`lib/series-plan-draft.ts`); none without it. */
   missionId?: string | null;
+  /** The receipt the daemon kept with the answer (`planReceiptOf`): an
+   *  answered card shows it, after a reload too. */
+  receipt?: PlanReceipt | null;
 }) {
   const catalog = useBackendCatalog();
   // A reload, or a card that expired and came back, starts from what the user
   // had already chosen. An answered card never reads it: it would show choices
   // that were not the ones sent.
   const [draft] = useState(() => (pending ? loadSeriesPlanDraft(sessionDraftStorage(), missionId, form) : null));
-  /** Where the card opens: the draft, else the pipelines the plan proposed
-   *  (the daemon kept only those the account may use; one the list does not
-   *  have falls back to `full`, said), else `full`. */
-  const [initial] = useState(() => initialPipelines(form, draft));
-  const [where, setWhere] = useState<PlanWhere>(initial.where);
-  /** The series pipeline, kept when the place changes: going back to the
-   *  Kanban finds it again. */
-  const [pipelineId, setPipelineId] = useState<string>(initial.pipeline);
-  /** The pipeline a group follows instead of the series one. */
-  const [groupPipelineIds, setGroupPipelineIds] = useState<Record<string, string>>(initial.groups);
+  const blocs = useMemo(() => planBlocs(form), [form]);
+  /** What the card proposes before the person touches it: the draft keeps
+   *  only what differs from it. */
+  const [proposed] = useState(() => initialBlocChoices(form));
+  const [choices, setChoices] = useState<Record<string, BlocChoice>>(() => initialBlocChoices(form, draft?.blocs));
+  const [picks, setPicks] = useState<Record<string, BlocPicks>>(() => draft?.picks ?? {});
+  const [notes, setNotes] = useState<Record<string, string>>(() => draft?.notes ?? {});
+  const [openModels, setOpenModels] = useState<Record<string, boolean>>({});
   /** The account's pipelines: the built-ins show before (and without) them.
    *  A list that could not be read is not an empty one: a pipeline of the
    *  person's own stays selected, unresolved, until a retry reads it. */
@@ -1597,19 +1283,6 @@ export function SeriesPlanForm({
     setListed((prev) => ({ ...prev, state: 'loading' }));
     setListAttempt((n) => n + 1);
   }
-  /** Raw selections, keyed `${role}:main` / `${role}:fallback`. Kept flat and
-   *  NEVER purged on a mode change: going back to a mode already visited must
-   *  find its settings again. Filtering by mode happens on send, where only
-   *  the roles of the chosen mode are read. */
-  const [picks, setPicks] = useState<Picks>(() => draft?.picks ?? {});
-  /** The same table, per group of parts. Same rules. */
-  const [groupPicks, setGroupPicks] = useState<Record<string, Picks>>(() => draft?.groupPicks ?? {});
-  /** One group open at a time: the UI stays compact (the maintainer's request). The
-   *  header's summary and badge already say what each group carries. */
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
-  /** Groups opened for settings with nothing set yet: "Own models" shows from
-   *  the click, not only at the first changed menu. */
-  const [groupCustom, setGroupCustom] = useState<Record<string, boolean>>(() => draft?.groupCustom ?? {});
   const [note, setNote] = useState(() => draft?.note ?? '');
   const landing = form.landing;
   // The job under way opens picked among the existing branches; the person
@@ -1659,430 +1332,200 @@ export function SeriesPlanForm({
     const existing = landing && picked !== '' && picked !== (landing.continues ? landing.branch : '') ? { existing: picked } : {};
     const changedFinish = landing && finish !== (landing.finish ?? 'merge') ? { finish } : {};
     const resolves = resolvesIssues ? { resolvesIssues: true as const } : {};
-    const ownPipeline = !isBuiltinPlanPipeline(pipelineId) ? { pipeline: pipelineId } : {};
-    const groupPipelines = Object.keys(groupPipelineIds).length > 0 ? { groupPipelines: groupPipelineIds } : {};
+    const moved = Object.fromEntries(Object.entries(choices).filter(([name, choice]) => proposed[name] !== choice));
     saveSeriesPlanDraft(sessionDraftStorage(), missionId, form, {
-      mode: planMode(where, pipelineId), picks, groupPicks, groupCustom, note,
-      ...branch, ...kind, ...existing, ...changedFinish, ...resolves, ...ownPipeline, ...groupPipelines,
+      blocs: moved, picks, notes, note, ...branch, ...kind, ...existing, ...changedFinish, ...resolves,
     });
     // `form` is a new object on every render of the card; the draft follows what the user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [where, pipelineId, groupPipelineIds, picks, groupPicks, groupCustom, note, topic, branchKind, picked, finish, resolvesIssues]);
+  }, [choices, picks, notes, note, topic, branchKind, picked, finish, resolvesIssues]);
 
   const availability = form.pipeline_availability;
   const options = useMemo(() => planPipelineOptions(listed.pipelines, availability ?? {}), [listed.pipelines, availability]);
+  /** A bloc never follows `code-group`, whose grouped merge gathers the whole job. */
+  const menuPipelines = useMemo(() => groupPipelineChoices(options), [options]);
   const fullOption = options.find((o) => o.id === DEFAULT_PLAN_PIPELINE)!;
-  // A pipeline deleted since the draft (or the plan) named it: `full`, said.
-  const seriesResolved = resolvePlanPipeline(pipelineId, options, listed.state);
-  const series = seriesResolved.option ?? fullOption;
-  const mode = planMode(where, series.id);
-  const kanban = where === 'kanban';
-  const roles = planRoles(where, series);
-  const presetRoles: Record<PresetColumn, readonly SeriesPlanRole[]> = { main: roles.filter((role) => MAIN_EDITABLE[role]), fallback: roles };
-  const groupsAllowed = groupPipelinesAllowed(where, series);
-  /** The pipeline a group follows when it is not the series one, the id a
-   *  group named that the list no longer has, and whether its pipeline still
-   *  waits for the list. A deleted one falls back to `full`, whatever the
-   *  series follows: the same rule as for the series, a preset or a draft. */
-  function groupPipelineOf(name: string): { option: PlanPipelineOption | null; missing: string | null; unresolved: boolean; reason: string | null } {
-    if (!groupsAllowed) return { option: null, missing: null, unresolved: false, reason: null };
-    const resolved = resolvePlanPipeline(groupPipelineIds[name], options, listed.state);
-    const option = resolved.missing ? fullOption : resolved.option;
-    const reason = resolved.unavailable ? reasonText(resolved.unavailable) : null;
-    if (option?.id === series.id || option?.id === 'code-group') return { option: null, missing: resolved.missing, unresolved: false, reason };
-    return { option, missing: resolved.missing, unresolved: resolved.unresolved, reason };
-  }
-  const rolesOfGroup = (name: string) => planGroupRoles(where, series, groupPipelineOf(name).option);
-  const tile = WHERE_TILES.find((w) => w.where === where)!;
   const disabled = !pending || busy;
-  /** The backend a step model without one rides on: the role's own today. */
-  const roleBackend = (role: SeriesPlanRole) => parsePair(form.defaults?.[role]?.model)?.backend;
-  const stepCellOf = (option: PlanPipelineOption | null) => (role: SeriesPlanRole, column: PresetColumn) =>
-    (kanban ? stepDefault(option, role, column, roleBackend(role)) : undefined);
-  const seriesStep = stepCellOf(series);
-  /** A preset saved with a pipeline selects it again; one deleted since falls
-   *  back to `full`, for the series and for a group alike, said under the
-   *  bar. Only on the Kanban: elsewhere a preset sets models only. */
-  const presetPipelines = (
-    fallback: PlanPipelineOption,
-    rolesOf: (option: PlanPipelineOption) => readonly SeriesPlanRole[],
-    /** The rows a pipeline whose steps are not read yet may have: every one,
-     *  so a preset applied before the list keeps all its pairs; the rows the
-     *  pipeline really has decide, once read, what is shown and sent. */
-    unknownRoles: readonly SeriesPlanRole[],
-  ): PresetPipelines | undefined => (
-    kanban
-      ? {
-        known: listed.state === 'loaded' ? options.map((o) => o.id) : null,
-        fallback: fallback.id,
-        rolesFor: (id) => {
-          const option = options.find((o) => o.id === id);
-          const rows = option ? rolesOf(option) : listed.state === 'loaded' ? rolesOf(fallback) : unknownRoles;
-          return { main: rows.filter((role) => MAIN_EDITABLE[role]), fallback: rows };
-        },
-        nameOf: (id) => {
-          const option = options.find((o) => o.id === id);
-          return option ? pipelineName(option) : id;
-        },
-      }
-      : undefined
-  );
-  const seriesPresetPipelines = presetPipelines(fullOption, (option) => planRoles(where, option), ['orchestrator', ...PLAN_GROUP_ROLES]);
-  /** The series picks the answer carries: those of the roles on screen. */
-  const activePicks = activeRolePicks(picks, roles);
-  const savedPipeline = (option: PlanPipelineOption) => (kanban ? { id: option.id, name: pipelineName(option) } : undefined);
-  const missing = [
-    ...(seriesResolved.missing ? [seriesResolved.unavailable
-      ? t('taskForm.seriesPlan.pipeline.unavailable', { id: seriesResolved.missing, reason: reasonText(seriesResolved.unavailable) })
-      : t('taskForm.seriesPlan.pipeline.missing', { id: seriesResolved.missing })] : []),
-    ...planGroupNames(form.volets).flatMap((name) => {
-      const { missing: id, reason } = groupPipelineOf(name);
-      if (!id) return [];
-      return [reason
-        ? t('taskForm.seriesPlan.pipeline.unavailableGroup', { id, group: name, reason })
-        : t('taskForm.seriesPlan.pipeline.missingGroup', { id, group: name })];
-    }),
-  ];
-  /** Pipelines of the person's own still selected while the list is not read
-   *  (or could not be): the launch waits for them, never sends a guess. */
-  const unresolved = kanban
-    ? [
-      ...(seriesResolved.unresolved ? [pipelineId] : []),
-      ...planGroupNames(form.volets).flatMap((name) => (groupPipelineOf(name).unresolved ? [groupPipelineIds[name]!] : [])),
-    ]
-    : [];
+
+  /** The pipeline a bloc's choice names, resolved against the list: one gone
+   *  or unavailable falls back to `full`, said in the bloc. */
+  function pipelineOf(name: string): BlocPipeline {
+    const choice = choices[name] ?? DEFAULT_PLAN_PIPELINE;
+    if (!isPipelineChoice(choice)) return { option: null, missing: null, reason: null, unresolved: false };
+    const r = resolvePlanPipeline(choice, options, listed.state);
+    if (r.missing) return { option: fullOption, missing: r.missing, reason: r.unavailable ? reasonText(r.unavailable) : null, unresolved: false };
+    return { option: r.option, missing: null, reason: null, unresolved: r.unresolved };
+  }
+  /** The choice the answer sends: `full` for a pipeline that fell back. */
+  const sentChoice = (name: string): BlocChoice => (pipelineOf(name).missing ? DEFAULT_PLAN_PIPELINE : choices[name] ?? DEFAULT_PLAN_PIPELINE);
+  /** A bloc's model rows: the roles its pipeline's steps run on, or the new
+   *  mission's model. */
+  function rowsOf(name: string): readonly SeriesPlanRole[] {
+    const choice = sentChoice(name);
+    if (choice === BLOC_NEW_MISSION) return ['mission'];
+    const { option } = pipelineOf(name);
+    return option ? planGroupRoles('kanban', fullOption, option) : [];
+  }
+  const presetPipelines: PresetPipelines = {
+    known: listed.state === 'loaded' ? menuPipelines.map((o) => o.id) : null,
+    fallback: fullOption.id,
+    // A pipeline whose steps are not read yet may run on any role: a preset
+    // applied before the list keeps all its pairs, and the rows the pipeline
+    // really has decide, once read, what is shown and sent.
+    rolesFor: (id) => {
+      const option = options.find((o) => o.id === id);
+      const rows = option ? planGroupRoles('kanban', fullOption, option)
+        : listed.state === 'loaded' ? planGroupRoles('kanban', fullOption, fullOption) : PLAN_GROUP_ROLES;
+      return { main: rows, fallback: rows };
+    },
+    nameOf: (id) => {
+      const option = options.find((o) => o.id === id);
+      return option ? pipelineName(option) : id;
+    },
+  };
+
+  const ready = blocs.filter((b) => choices[b.name] !== BLOC_WAIT);
+  const readyParts = ready.reduce((n, b) => n + b.parts.length, 0);
+  const waiting = blocs.length - ready.length;
+  const kanbanBlocs = blocs.filter((b) => isPipelineChoice(sentChoice(b.name)));
+  /** Pipelines of the person's own named while the list is not read (or could
+   *  not be): the launch waits for them, never sends a guess. */
+  const unresolved = blocs.flatMap((b) => (pipelineOf(b.name).unresolved ? [choices[b.name]!] : []));
   const waitsForList = unresolved.length > 0;
-  // A part on a pipeline that opens a pull request lands the whole job through
-  // one (`planOpensPullRequest` of the daemon), read from the pipelines the
-  // parts really follow.
-  const opensPr = kanban && (form.volets.length ? form.volets : [{ title: '' }]).some((volet) => {
-    const own = typeof volet.group === 'string' && volet.group.trim() !== '' ? groupPipelineOf(volet.group).option : null;
-    return (own ?? series).steps.some((s) => s.kind === 'open_pr');
-  });
-  const shownLanding = landing ? landingForPipeline(landing, opensPr) : undefined;
-  // Every mode and every project: a sequential job lands the same way.
-  const showsBranch = shownLanding !== undefined;
+  // A bloc on a pipeline that opens a pull request lands the whole job through
+  // one (`planOpensPullRequest` of the daemon).
+  const opensPr = kanbanBlocs.some((b) => (pipelineOf(b.name).option?.steps ?? []).some((s) => s.kind === 'open_pr'));
+  // The branch and the finish are the Kanban job's: shown only when a bloc
+  // goes there.
+  const shownLanding = landing && kanbanBlocs.length > 0 ? landingForPipeline(landing, opensPr) : undefined;
   // A project that cannot open the pull request its pipeline asks for: the
   // daemon would refuse the plan, the card says why before.
-  const branchRefused = showsBranch && (branchCheck.state === 'refused' || !!shownLanding?.viaPipeline?.refusal);
+  const branchRefused = shownLanding !== undefined && (branchCheck.state === 'refused' || !!shownLanding.viaPipeline?.refusal);
+  const canLaunch = pending && !busy && readyParts > 0 && !branchRefused && !waitsForList;
 
-  const groupNames = useMemo(() => planGroupNames(form.volets), [form.volets]);
-  const indexed = form.volets.map((volet, index) => ({ volet, index }));
-  const ungrouped = indexed.filter(({ volet }) => typeof volet.group !== 'string' || volet.group.trim() === '');
-
-  function set(key: string, value: Pair | undefined) {
-    setPicks((prev) => withPick(prev, key, value));
-  }
-  function setGroup(name: string, key: string, value: Pair | undefined) {
-    setGroupPicks((prev) => ({ ...prev, [name]: withPick(prev[name] ?? {}, key, value) }));
-  }
-  function groupHasSettings(name: string): boolean {
-    return Object.keys(collectRoles(groupPicks[name] ?? {}, rolesOfGroup(name))).length > 0
-      || groupPipelineOf(name).option !== null;
-  }
-  const groupIsCustom = (name: string) => groupCustom[name] === true || groupHasSettings(name);
-  /** Going back to the general settings clears the group's: "follow" only
-   *  makes sense if nothing contradicts it. */
-  function syncGroup(name: string) {
-    setGroupPicks((prev) => ({ ...prev, [name]: {} }));
-    setGroupCustom((prev) => ({ ...prev, [name]: false }));
-    setGroupPipelineIds((prev) => {
-      const next = { ...prev };
-      delete next[name];
-      return next;
-    });
-  }
-  function setGroupPipeline(name: string, id: string) {
-    setGroupPipelineIds((prev) => {
-      const next = { ...prev };
-      if (id === '' || id === series.id) delete next[name];
-      else next[name] = id;
-      return next;
-    });
-    if (id !== '' && id !== series.id) setGroupCustom((prev) => ({ ...prev, [name]: true }));
+  function choose(name: string, choice: BlocChoice) {
+    if (!isBlocChoice(choice)) return;
+    setChoices((prev) => ({ ...prev, [name]: choice }));
+    // Models belong to a destination: a new one starts from its own.
+    setPicks((prev) => ({ ...prev, [name]: {} }));
+    setOpenModels((prev) => ({ ...prev, [name]: false }));
   }
 
   async function submit() {
-    if (waitsForList) return;
-    const out = collectRoles(picks, roles);
-    const pipelines = answerPipelines(where, series, Object.fromEntries(groupNames.map((name) => [name, groupPipelineOf(name).option])));
-    const groups: Record<string, SeriesPlanGroupConfig> = {};
-    for (const name of groupNames) {
-      const cfg: SeriesPlanGroupConfig = collectRoles(groupPicks[name] ?? {}, rolesOfGroup(name));
-      if (pipelines.groups[name]) cfg.pipeline = pipelines.groups[name];
-      if (Object.keys(cfg).length > 0) groups[name] = cfg;
-    }
-    const trimmed = note.trim();
-    const sent = await onSubmit({
-      mode,
-      roles: out,
-      ...(Object.keys(groups).length > 0 ? { groups } : {}),
-      ...(pipelines.pipeline ? { pipeline: pipelines.pipeline } : {}),
-      note: trimmed || undefined,
-      ...(showsBranch ? { branch: answerBranch(shownLanding, branchKind, topic, picked), finish } : {}),
-      ...(showsBranch && landsThroughPr(shownLanding) && finish === 'merge' && resolvesIssues ? { resolves_issues: true } : {}),
-    });
-    if (sent !== false) clearSeriesPlanDraft(sessionDraftStorage(), missionId, form);
+    if (!canLaunch) return;
+    const sentChoices = Object.fromEntries(blocs.map((b) => [b.name, sentChoice(b.name)]));
+    const answer: SeriesPlanAnswer = {
+      ...blocAnswer(blocs, sentChoices, notes, picks, rowsOf),
+      note: note.trim() || undefined,
+      ...(shownLanding ? { branch: answerBranch(shownLanding, branchKind, topic, picked), finish } : {}),
+      ...(shownLanding && landsThroughPr(shownLanding) && finish === 'merge' && resolvesIssues ? { resolves_issues: true } : {}),
+    };
+    const delivered = await onSubmit(answer);
+    if (delivered !== false) clearSeriesPlanDraft(sessionDraftStorage(), missionId, form);
   }
 
-  const voletCount = form.volets.length;
-  const general = (
-    <div className="flex flex-col gap-2.5">
-      {groupNames.length > 0 && (
-        <div className="text-[12px] font-medium">{t('taskForm.seriesPlan.groups.general')}</div>
-      )}
-      <PlanPresetBar
-        catalog={catalog}
-        roles={presetRoles}
-        onApply={(column, pairs, pipeline) => {
-          if (pipeline !== undefined) setPipelineId(pipeline);
-          setPicks((prev) => withPairs(prev, column, pairs));
-        }}
-        pipelines={seriesPresetPipelines}
-        disabled={disabled}
-      />
-      <RowsHeader
-        save={(column) => presetRoles[column].length > 0 && (
-          <PresetSaveButton
-            catalog={catalog}
-            column={column}
-            roles={presetRoles[column]}
-            picks={shownPicks(roles, picks, (role, col) =>
-              inheritedPair(seriesStep(role, col), col === 'main' ? form.defaults?.[role]?.model : form.defaults?.[role]?.fallback))}
-            pipeline={savedPipeline(series)}
-            disabled={disabled}
-          />
-        )}
-      />
-      {roles.map((role) => {
-        // What applies today, named rather than implied: the model the step
-        // of the chosen pipeline sets, else the one resolved by the
-        // orchestrator; the generic label when nothing can be resolved.
-        const def = form.defaults?.[role];
-        const stepMain = seriesStep(role, 'main');
-        const stepFb = seriesStep(role, 'fallback');
-        return (
-          <RoleRow
-            key={role}
-            role={role}
-            catalog={catalog}
-            main={picks[`${role}:main`]}
-            fallback={picks[`${role}:fallback`]}
-            onMain={(v) => set(`${role}:main`, v)}
-            onFallback={(v) => set(`${role}:fallback`, v)}
-            inheritMain={stepMain
-              ? stepInherit(catalog, stepMain).label
-              : def?.model ? t('taskForm.seriesPlan.current', { value: def.model }) : t('taskForm.seriesPlan.inheritRole')}
-            inheritFallback={stepFb
-              ? stepInherit(catalog, stepFb).label
-              : def?.fallback ? t('taskForm.seriesPlan.current', { value: def.fallback }) : t('taskForm.seriesPlan.noFallback')}
-            inheritMainPair={inheritedPair(stepMain, def?.model)}
-            inheritFallbackPair={inheritedPair(stepFb, def?.fallback)}
-            runningModel={def?.model}
-            disabled={disabled}
-          />
-        );
-      })}
+  // Only the daemon's receipt: it may still refuse a plan it received, and a
+  // receipt built here would then show tasks that never left.
+  const shownReceipt = !pending ? receipt : null;
+  const header = (
+    <div>
+      <div className="text-[12.5px] text-muted-foreground">{t('taskForm.seriesPlan.heading')}</div>
+      <div className="mt-0.5 text-[13.5px] font-medium leading-snug">{form.chantier}</div>
+      <RoundLine round={shownReceipt?.round ?? form.round?.number} earlier={shownReceipt?.earlierTasks ?? form.round?.earlier_tasks} />
     </div>
+  );
+  if (shownReceipt) {
+    return (
+      <div className="flex flex-col gap-2">
+        {header}
+        <ReceiptView receipt={shownReceipt} options={options} />
+      </div>
+    );
+  }
+
+  const bar = (lower: boolean) => (
+    <LaunchBar
+      readyParts={readyParts}
+      waiting={waiting}
+      canLaunch={canLaunch}
+      onLaunch={() => void submit()}
+      onCancel={onCancel}
+      busy={busy}
+      cancel={lower}
+    />
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <div className="text-[12.5px] text-muted-foreground">
-          {t('taskForm.seriesPlan.heading')}
-        </div>
-        <div className="mt-0.5 text-[13.5px] font-medium leading-snug">{form.chantier}</div>
-      </div>
+    <div className="flex flex-col gap-2.5">
+      {header}
+      {pending && bar(false)}
 
-      <section className="flex flex-col gap-2" data-testid="plan-where">
-        <SectionTitle n={1} title={t('taskForm.seriesPlan.sections.where')} />
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-          {WHERE_TILES.map(({ where: w, Icon, headKey, subKey, titleKey }) => {
-            const active = w === where;
-            return (
-              <button
-                key={w}
-                type="button"
-                title={t(titleKey)}
-                aria-pressed={active}
-                disabled={disabled}
-                onClick={() => setWhere(w)}
-                data-where={w}
-                className={cn(
-                  'flex items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors',
-                  FOCUS_RING,
-                  active ? ACTIVE : cn(VEIL, VEIL_HOVER),
-                  disabled && 'cursor-default opacity-60',
-                )}
-              >
-                <Icon
-                  className={cn(
-                    'mt-0.5 h-4 w-4 shrink-0',
-                    active ? 'text-primary-foreground dark:text-[hsl(var(--primary))]' : 'text-muted-foreground',
-                  )}
-                />
-                <span className="min-w-0 leading-tight">
-                  <span
-                    className={cn(
-                      'block truncate text-[12px] font-medium',
-                      active ? 'text-primary-foreground dark:text-foreground' : 'text-foreground/80',
-                    )}
-                  >
-                    {t(headKey)}
-                  </span>
-                  <span className={cn('block text-[10.5px]', active ? 'text-primary-foreground/80 dark:text-muted-foreground' : 'text-muted-foreground')}>{t(subKey)}</span>
-                </span>
-              </button>
-            );
-          })}
+      {listed.state === 'failed' && (
+        <div role="alert" className="flex items-start gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipelines-failed">
+          <span className="min-w-0 flex-1">
+            {t('taskForm.seriesPlan.pipeline.listFailed')}
+            {waitsForList && ` ${t('taskForm.seriesPlan.pipeline.listFailedKept', { ids: unresolved.map((id) => `“${id}”`).join(', ') })}`}
+          </span>
+          <button
+            type="button"
+            onClick={retryList}
+            className={cn('shrink-0 rounded px-2 py-0.5 text-[11px] font-medium transition-colors', VEIL, VEIL_HOVER, FOCUS_RING)}
+            data-testid="plan-pipelines-retry"
+          >
+            {t('taskForm.seriesPlan.pipeline.retry')}
+          </button>
         </div>
-        {/* The explanation line of the selected place. Tinted with the primary
-            colour: without a visual mark, it read as a caption of the grid
-            rather than as the consequence of the click just made. */}
-        <div className="rounded-md bg-primary/[0.08] px-2.5 py-2 text-[11.5px] leading-snug text-foreground/75 dark:bg-primary/[0.14]">
-          <span className="font-medium text-foreground">{t(tile.titleKey)}</span> — {t(tile.detailKey)}
+      )}
+      {listed.state === 'loading' && waitsForList && (
+        <div role="status" className="text-[11px] text-muted-foreground" data-testid="plan-pipelines-loading">
+          {t('taskForm.seriesPlan.pipeline.listLoading')}
         </div>
-      </section>
-
-      {kanban && (
-        <section className="flex flex-col gap-2" data-testid="plan-pipelines">
-          <SectionTitle n={2} title={t('taskForm.seriesPlan.sections.pipeline')} hint={t('taskForm.seriesPlan.sections.pipelineHint')} />
-          {missing.map((line) => (
-            <div key={line} role="status" className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipeline-missing">
-              {line}
-            </div>
-          ))}
-          {listed.state === 'failed' && (
-            <div role="alert" className="flex items-start gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipelines-failed">
-              <span className="min-w-0 flex-1">
-                {t('taskForm.seriesPlan.pipeline.listFailed')}
-                {waitsForList && ` ${t('taskForm.seriesPlan.pipeline.listFailedKept', { ids: unresolved.map((id) => `“${id}”`).join(', ') })}`}
-              </span>
-              <button
-                type="button"
-                onClick={retryList}
-                className={cn('shrink-0 rounded px-2 py-0.5 text-[11px] font-medium transition-colors', VEIL, VEIL_HOVER, FOCUS_RING)}
-                data-testid="plan-pipelines-retry"
-              >
-                {t('taskForm.seriesPlan.pipeline.retry')}
-              </button>
-            </div>
-          )}
-          {listed.state === 'loading' && waitsForList && (
-            <div role="status" className="text-[11px] text-muted-foreground" data-testid="plan-pipelines-loading">
-              {t('taskForm.seriesPlan.pipeline.listLoading')}
-            </div>
-          )}
-          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label={t('taskForm.seriesPlan.sections.pipeline')}>
-            {/* A selection the list has not given yet stays on screen, picked. */}
-            {[...options, ...(seriesResolved.unresolved ? [series] : [])].map((option) => (
-              <PipelineRow
-                key={option.id}
-                option={option}
-                active={option.id === series.id}
-                disabled={disabled || !!option.unavailable}
-                onPick={() => setPipelineId(option.id)}
-                href={editorHref(option.id, landing?.project)}
-              />
-            ))}
-          </div>
-          {groupNames.length > 0 && groupsAllowed && (
-            <div className="text-[11px] text-muted-foreground">{t('taskForm.seriesPlan.pipeline.groupHint')}</div>
-          )}
-        </section>
       )}
 
-      {/* The parts as the agent split them: their size is what justifies (or
-          not) going to the Kanban. Hiding them would force scrolling back up
-          the conversation to decide. */}
-      {voletCount > 0 && (
-        <section className="flex flex-col gap-2" data-testid="plan-parts">
-          <SectionTitle n={kanban ? 3 : 2} title={t('taskForm.seriesPlan.sections.parts')} hint={t('taskForm.seriesPlan.sections.partsHint')} />
-          <div className={cn('rounded-md px-2.5 py-2', VEIL)}>
-            <VoletList volets={indexed} tags />
-          </div>
-        </section>
-      )}
-
-      <section className="flex flex-col gap-2.5" data-testid="plan-models">
-        <SectionTitle
-          n={(kanban ? 3 : 2) + (voletCount > 0 ? 1 : 0)}
-          title={t('taskForm.seriesPlan.sections.models')}
-          hint={kanban
-            ? t('taskForm.seriesPlan.sections.modelsFromPipeline', { name: pipelineName(series) })
-            : t('taskForm.seriesPlan.sections.modelsWho')}
-        />
-        {general}
-        {/* Groups of parts: collapsibles with their own settings, after the
-            general ones they inherit from. */}
-        {groupNames.length > 0 && (
-          <div className="flex flex-col gap-2" data-testid="plan-groups">
-            {groupNames.map((name) => {
-              const ownResolved = groupPipelineOf(name);
-              const own = ownResolved.option;
-              const groupStep = stepCellOf(own ?? series);
-              return (
-                <GroupSection
-                  key={name}
-                  name={name}
-                  volets={indexed.filter(({ volet }) => volet.group === name)}
-                  roles={rolesOfGroup(name)}
-                  catalog={catalog}
-                  picks={groupPicks[name] ?? {}}
-                  generalPicks={activePicks}
+      <div className="flex flex-col gap-2" data-testid="plan-blocs">
+        {blocs.map((bloc) => {
+          const choice = choices[bloc.name] ?? DEFAULT_PLAN_PIPELINE;
+          const resolved = pipelineOf(bloc.name);
+          const rows = rowsOf(bloc.name);
+          const own = picks[bloc.name] ?? {};
+          return (
+            <BlocCard
+              key={bloc.name}
+              bloc={bloc}
+              choice={choice}
+              onChoice={(c) => choose(bloc.name, c)}
+              pipelines={menuPipelines}
+              resolved={resolved}
+              rows={rows}
+              changed={changedCount(own, rows, sentChoice(bloc.name))}
+              open={openModels[bloc.name] === true}
+              onToggle={() => setOpenModels((prev) => ({ ...prev, [bloc.name]: !prev[bloc.name] }))}
+              onReset={() => setPicks((prev) => ({ ...prev, [bloc.name]: {} }))}
+              note={notes[bloc.name] ?? ''}
+              onNote={(value) => setNotes((prev) => ({ ...prev, [bloc.name]: value }))}
+              disabled={disabled}
+              models={(
+                <BlocModels
+                  bloc={bloc.name}
+                  choice={choice}
+                  rows={rows}
+                  pipeline={resolved.option}
+                  picks={own}
+                  onPick={(key, value) => setPicks((prev) => ({ ...prev, [bloc.name]: withPick(prev[bloc.name] ?? {}, key, value) }))}
+                  onPairs={(column, pairs) => setPicks((prev) => ({ ...prev, [bloc.name]: withPairs(prev[bloc.name] ?? {}, column, pairs) }))}
+                  onPipeline={(id) => { if (isBlocChoice(id)) setChoices((prev) => ({ ...prev, [bloc.name]: id })); }}
+                  presetPipelines={isPipelineChoice(choice) ? presetPipelines : undefined}
                   defaults={form.defaults}
-                  open={openGroup === name}
-                  custom={groupIsCustom(name)}
-                  onToggle={() => setOpenGroup((prev) => (prev === name ? null : name))}
-                  onPick={(key, value) => setGroup(name, key, value)}
-                  onOverride={() => setGroupCustom((prev) => ({ ...prev, [name]: true }))}
-                  onSync={() => syncGroup(name)}
-                  onApplyPreset={(column, pairs, pipeline) => {
-                    // A group never follows `code-group`; the series one is "same as the series".
-                    if (pipeline !== undefined && groupsAllowed && pipeline !== 'code-group') setGroupPipeline(name, pipeline);
-                    setGroupPicks((prev) => ({ ...prev, [name]: withPairs(prev[name] ?? {}, column, pairs) }));
-                    setGroupCustom((prev) => ({ ...prev, [name]: true }));
-                  }}
-                  presetPipelines={groupsAllowed ? presetPipelines(fullOption, (option) => planGroupRoles(where, series, option), PLAN_GROUP_ROLES) : undefined}
-                  savePipeline={groupsAllowed ? savedPipeline(own ?? series) : undefined}
-                  unsure={own
-                    ? unsureGroupFallbacks(
-                      series, roles, (role) => !!activePicks[`${role}:fallback`],
-                      own, rolesOfGroup(name), (role) => !!groupPicks[name]?.[`${role}:fallback`],
-                    )
-                    : undefined}
-                  pipelineName={own ? pipelineName(own) : undefined}
-                  pipelineControl={groupsAllowed && (
-                    <GroupPipelineSelect
-                      group={name}
-                      series={series}
-                      value={own?.id ?? ''}
-                      options={[...groupPipelineChoices(options), ...(ownResolved.unresolved && own ? [own] : [])]}
-                      onChange={(id) => setGroupPipeline(name, id)}
-                      roles={rolesOfGroup(name)}
-                      disabled={disabled}
-                    />
-                  )}
-                  stepCell={(role, column) => groupStep(role, column)}
+                  catalog={catalog}
                   disabled={disabled}
                 />
-              );
-            })}
-            {ungrouped.length > 0 && (
-              <div className={cn('rounded-md px-2.5 py-2', VEIL)} data-testid="plan-ungrouped">
-                <div className="mb-1 flex items-baseline gap-1.5">
-                  <span className="text-[12px] font-medium">{t('taskForm.seriesPlan.groups.other')}</span>
-                  <span className="text-[10.5px] text-muted-foreground">{t('taskForm.seriesPlan.groups.inherits')}</span>
-                </div>
-                <VoletList volets={ungrouped} />
-              </div>
-            )}
-          </div>
-        )}
-      </section>
+              )}
+            />
+          );
+        })}
+      </div>
 
-      {showsBranch && (
+      {shownLanding && (
         <BranchField
           landing={shownLanding}
           kind={branchKind}
@@ -2100,20 +1543,6 @@ export function SeriesPlanForm({
         />
       )}
 
-      <PlanSummary
-        where={where}
-        count={voletCount}
-        series={series}
-        groups={groupNames.map((name) => ({
-          name,
-          count: indexed.filter(({ volet }) => volet.group === name).length,
-          pipeline: groupPipelineOf(name).option,
-        }))}
-        landing={shownLanding}
-        finish={finish}
-        branch={branchCheck.state === 'ok' ? branchCheck.branch : landing?.branch}
-      />
-
       <textarea
         value={note}
         disabled={disabled}
@@ -2127,27 +1556,7 @@ export function SeriesPlanForm({
         )}
       />
 
-      {pending ? (
-        <div className="flex items-center gap-2">
-          <Button size="sm" disabled={busy || branchRefused || waitsForList} onClick={() => void submit()} className="h-7 gap-1.5">
-            {t('taskForm.seriesPlan.launch')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={onCancel}
-            className={cn('h-7 gap-1.5', VEIL, VEIL_HOVER)}
-          >
-            {t('taskForm.cancel')}
-          </Button>
-          {kanban && (
-            <span className="ml-auto text-[10.5px] text-muted-foreground" data-testid="plan-models-only">
-              {t('taskForm.seriesPlan.modelsOnly')}
-            </span>
-          )}
-        </div>
-      ) : (
+      {pending ? bar(true) : (
         <span className={cn('w-fit rounded px-2 py-0.5 text-[10.5px] text-muted-foreground', VEIL)}>
           {t('taskForm.seriesPlan.answered')}
         </span>

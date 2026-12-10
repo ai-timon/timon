@@ -303,6 +303,7 @@ import { fetchLatestMission } from '@/lib/latest-mission';
 import { applyMissionTitleChange, parseMissionTitleChange } from '@/lib/mission-title';
 import { nextHeaderScrollState } from '@/lib/header-scroll';
 import { projectSlugOf } from '@/lib/project-slug';
+import { planReceiptOf, type PlanReceipt } from '@/lib/series-plan-blocs';
 import {
   askAnswersOf,
   askFormStateFromAnswers,
@@ -590,6 +591,8 @@ type Msg = {
     cross_project?: CrossProjectTarget[];
     /** A question form's answers, as its resolution stored them (cf. `askAnswersOf`). */
     answers?: Record<string, unknown>;
+    /** A series plan card's receipt, as its resolution stored it (cf. `planReceiptOf`). */
+    plan_receipt?: PlanReceipt;
   };
   /** A command the agent asks the user to decide (role === 'command'). */
   cmd?: CommandRequestView;
@@ -4098,11 +4101,13 @@ export function ChatClient({
       const changed = scriptChangedOf(p.script_changed);
       // What the person answered to a question form: the card keeps showing it.
       const answers = askAnswersOf(p.decision);
+      // What a series plan sent and where: the card shows it as its receipt.
+      const receipt = planReceiptOf(p.decision);
       setMessages((m) =>
         m.map((x) => {
           if (!x.perm || x.perm.request_id !== p.id) return x;
           const state: PermissionState = p.choice === 'paste' ? 'pasted' : p.behavior === 'allow' ? 'allowed' : 'denied';
-          return { ...x, perm: { ...x.perm, state, ...(changed.length ? { script_changed: changed } : {}), ...(answers ? { answers } : {}) } };
+          return { ...x, perm: { ...x.perm, state, ...(changed.length ? { script_changed: changed } : {}), ...(answers ? { answers } : {}), ...(receipt ? { plan_receipt: receipt } : {}) } };
         }),
       );
       // Clear the "action requise" badge in the sidebar as soon as the
@@ -8126,6 +8131,7 @@ function PermissionCard({
             <SeriesPlanForm
               form={seriesForm}
               missionId={missionId}
+              receipt={perm.plan_receipt ?? null}
               pending={answerable}
               busy={busy}
               onSubmit={(plan) =>
