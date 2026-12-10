@@ -1186,7 +1186,7 @@ export function seriesPlanCommands(
   const pipeline = partPipeline(answer, undefined);
   if (!pipeline && landing) {
     cmds.push(`${jobBranchCommand(landing)} ${shellQuote(landing.branch)}`);
-    const last = seriesPlanFinishCommand(answer, landing);
+    const last = seriesPlanFinishCommand(answer, landing, opts.earlierTasks);
     if (last && !opts.holdFinish) cmds.push(last);
   }
   if (pipeline) {
@@ -1212,7 +1212,7 @@ export function seriesPlanCommands(
         + `--title ${shellQuote(`Grouped merge — <chantier>`)} --description '<consolidation>'`,
       );
     }
-    const last = landing ? seriesPlanFinishCommand(answer, landing) : null;
+    const last = landing ? seriesPlanFinishCommand(answer, landing, opts.earlierTasks) : null;
     if (last && !opts.holdFinish) cmds.push(last);
   }
   return cmds;
@@ -1223,18 +1223,27 @@ export type SeriesPlanCommandOptions = {
   quiet?: ReadonlySet<string>;
   /** Leave the job's finishing task out: a bloc still waits. */
   holdFinish?: boolean;
+  /** Kanban tasks earlier rounds of the series created: the finishing task
+   *  waits for them too, not only for this round's. */
+  earlierTasks?: readonly string[];
 };
 
 /** The task that ends a job that lands on a branch, as `seriesPlanCommands`
- *  writes it, or null when the work stays on its branch. */
-export function seriesPlanFinishCommand(answer: Pick<SeriesPlanAnswer, 'mode' | 'pipeline' | 'groups'>, landing: SeriesPlanLanding): string | null {
+ *  writes it, or null when the work stays on its branch. `earlierTasks` (ids
+ *  of earlier rounds' tasks) come first in its deps. */
+export function seriesPlanFinishCommand(
+  answer: Pick<SeriesPlanAnswer, 'mode' | 'pipeline' | 'groups'>,
+  landing: SeriesPlanLanding,
+  earlierTasks: readonly string[] = [],
+): string | null {
   const project = landing.taskProject ? ` --project ${shellQuote(landing.taskProject)}` : '';
   const base = ` --base ${shellQuote(landing.branch)}${project}`;
-  if (!partPipeline(answer, undefined)) return lastTaskCommand(landing, base, null);
+  const deps = (own: string | null): string | null => [...earlierTasks, ...(own ? [own] : [])].join(',') || null;
+  if (!partPipeline(answer, undefined)) return lastTaskCommand(landing, base, deps(null));
   const grouped = answer.mode === 'kanban-code-group';
   return lastTaskCommand(
     landing, `${grouped ? ' --group-id <GROUP>' : ''}${base}`,
-    grouped ? '<ID of the grouped merge>' : '<IDS of the code tasks>',
+    deps(grouped ? '<ID of the grouped merge>' : '<IDS of the code tasks>'),
   );
 }
 
@@ -1268,9 +1277,10 @@ export function blocPlanCommands(
   agent: string,
   proposals: Readonly<Record<string, ResolvedBlocProposal>> = {},
   source: Pick<SeriesPlanAnswer, 'roles' | 'groups'> = view.answer,
+  earlierTasks: readonly string[] = [],
 ): BlocPlanCommands {
   const holdFinish = view.waiting.length > 0;
-  const commands = seriesPlanCommands(view.answer, view.volets, landing, lookup, { quiet: view.quiet, holdFinish });
+  const commands = seriesPlanCommands(view.answer, view.volets, landing, lookup, { quiet: view.quiet, holdFinish, earlierTasks });
   // The work coded in this mission beside Kanban blocs needs the job's branch
   // too; a plan with no Kanban bloc already asked for it.
   if (landing && view.kanban.length && view.here.length) {
@@ -1297,9 +1307,37 @@ export function blocPlanCommands(
       return entry;
     }),
   };
-  const finish = holdFinish && landing ? seriesPlanFinishCommand(view.answer, landing) : null;
+  const finish = holdFinish && landing ? seriesPlanFinishCommand(view.answer, landing, earlierTasks) : null;
   if (finish) out.finishLater = finish;
   return out;
+}
+
+/** What an answered planner card keeps (slice 12): its round, how many tasks
+ *  earlier rounds launched, and, for a card with blocs, where each bloc went.
+ *  The card shows it once submitted, after a reload too. */
+export type SeriesPlanReceipt = {
+  round: number;
+  earlier_tasks: number;
+  blocs?: Array<PlanBlocEntry & { destination: SeriesPlanBlocDestination; missing?: string }>;
+};
+
+/** Each bloc of an answer with blocs, in the parts' order, with where it
+ *  went; a held one keeps what was missing and the person's note. */
+export function receiptBlocs(
+  view: BlocPlanView,
+  allVolets: readonly SeriesPlanVolet[],
+  proposals: Readonly<Record<string, ResolvedBlocProposal>> = {},
+): NonNullable<SeriesPlanReceipt['blocs']> {
+  return planBlocNames(allVolets).map((bloc) => {
+    const entry: NonNullable<SeriesPlanReceipt['blocs']>[number] = {
+      bloc,
+      volets: allVolets.filter((v) => blocOf(v) === bloc).map((v) => v.title),
+      destination: view.blocs[bloc] ?? { kind: 'wait' },
+    };
+    const missing = proposals[bloc]?.missing;
+    if (missing && entry.destination.kind === 'wait') entry.missing = missing;
+    return entry;
+  });
 }
 
 /** Checks that `PIPELINE_BY_MODE` does not drift from the authoritative list of

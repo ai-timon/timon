@@ -51,7 +51,9 @@ import {
   completeAnswerBlocs,
   defaultBlocDestination,
   planBlocNames,
+  receiptBlocs,
   resolveFormBlocs,
+  type SeriesPlanReceipt,
   type BlocPlanCommands,
   type ResolvedBlocProposal,
   type SeriesPlanForm,
@@ -773,12 +775,42 @@ function withSeriesPlanDefaults(input: RequestInput): unknown {
       ...(input.input as Record<string, unknown>),
       form: {
         ...formWithUsablePipelines(input.mission_id, form), defaults, ...formLanding(input, form), ...formPipelineAvailability(input),
-        ...formBlocs(input.mission_id, form),
+        ...formBlocs(input.mission_id, form), ...formRound(input.mission_id),
       },
     };
   } catch (err) {
     console.error(`[permissions] series plan defaults unavailable: ${(err as Error).message}`);
     return input.input;
+  }
+}
+
+/**
+ * Where a planner card of this mission stands in its series (slice 12): the
+ * series, the number its round gets, and the Kanban tasks earlier rounds
+ * created, oldest first. Those are the chain roots created since round 1 was
+ * answered: no follow-up (review, merge, doc, iteration), no finishing task.
+ */
+function planRound(missionId: string): { seriesId: string; round: number; earlier: string[] } {
+  const seriesId = dbApi.seriesIdForMission(missionId) ?? missionId;
+  const rounds = dbApi.listSeriesPlanRounds(seriesId);
+  if (rounds.length === 0) return { seriesId, round: 1, earlier: [] };
+  const since = rounds[0]!.created_at;
+  const earlier = dbApi.listTasksBySeries(seriesId)
+    .filter((t) => t.created_at >= since && !t.parent_task_id && !t.verification_root_id && !t.landing
+      && t.type !== 'review' && t.type !== 'doc')
+    .map((t) => t.id);
+  return { seriesId, round: rounds.length + 1, earlier };
+}
+
+/** A later round's card says which round it is and how many tasks earlier
+ *  rounds launched; the first round's form is left as it was. */
+function formRound(missionId: string): { round?: { number: number; earlier_tasks: number } } {
+  try {
+    const { round, earlier } = planRound(missionId);
+    return round > 1 ? { round: { number: round, earlier_tasks: earlier.length } } : {};
+  } catch (err) {
+    console.error(`[permissions] series plan round unavailable: ${(err as Error).message}`);
+    return {};
   }
 }
 
@@ -1758,10 +1790,13 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
         + `call \`kanban_plan\` again, with another \`branch\` or none.`,
     };
   }
+  // A later round of the series: its finishing task waits for the tasks
+  // earlier rounds created too.
+  const rounds = planRound(p.mission_id);
   const blocOut: BlocPlanCommands | null = view
-    ? blocPlanCommands(view, volets, landing, lookup, p.agent, proposals, plan)
+    ? blocPlanCommands(view, volets, landing, lookup, p.agent, proposals, plan, rounds.earlier)
     : null;
-  const commands = blocOut?.commands ?? seriesPlanCommands(plan, volets, landing, lookup);
+  const commands = blocOut?.commands ?? seriesPlanCommands(plan, volets, landing, lookup, { earlierTasks: rounds.earlier });
   const pipelines = planPipelinesSummary(runPlan, runVolets, lookup);
   // What only a plan with blocs has: the blocs coded here, those held back
   // with the person's answer, and the finishing task kept for later.
@@ -1805,11 +1840,25 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
       console.error(`[permissions] job pull request plan not recorded: ${(err as Error).message}`);
     }
   }
+  // The answered card is the series' next round, kept with its receipt: what
+  // left and where, what stays in discussion. A card with blocs gets it in its
+  // decision too, so it shows it again from its `permission_resolved` event
+  // after a reload; an answer in the earlier shape stays what it was.
+  const receipt: SeriesPlanReceipt = {
+    round: rounds.round, earlier_tasks: rounds.earlier.length,
+    ...(view ? { blocs: receiptBlocs(view, volets, proposals) } : {}),
+  };
+  try {
+    receipt.round = dbApi.addSeriesPlanRound(rounds.seriesId, p.mission_id, receipt);
+  } catch (err) {
+    console.error(`[permissions] series plan round not recorded: ${(err as Error).message}`);
+  }
+  const withReceipt = view ? { ...withPipelines, receipt } : withPipelines;
   return {
     behavior: 'allow',
     updatedInput: landing
       ? {
-        ...updated, plan, commands, ...withPipelines,
+        ...updated, plan, commands, ...withReceipt,
         integration: {
           mode: landing.projectMode === 'local' && !landing.forced ? 'branch' : 'pr',
           branch: landing.branch, base_ref: landing.baseRef, note: landing.note,
@@ -1818,7 +1867,7 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
             : {}),
         },
       }
-      : { ...updated, plan, commands, ...withPipelines },
+      : { ...updated, plan, commands, ...withReceipt },
   };
 }
 
