@@ -249,9 +249,14 @@ test('only an agent that can hand work to others reads the parallel-split sectio
   assert.doesNotMatch(of('inj-coder'), /## Parallel split/, 'a coder does not read it');
   assert.match(of('inj-boss'), /## Parallel split/);
   assert.match(of('inj-lead'), /## Parallel split/, 'a delegation list is enough');
-  // Groups of volets (TODO #433): when to propose one, and still no model names from the agent.
+  // Blocs (slice 12): the pilot proposes them with a reason and a destination,
+  // holds back what is not ready, and still names no model.
   assert.match(of('inj-boss'), /"volets": \[ \{ "title",\s+"description", "group"\? \}/);
-  assert.match(of('inj-boss'), /volets differ in difficulty, give each a short `group` name/);
+  assert.match(of('inj-boss'), /"blocs"\?: \{ "<bloc>": \{ "reason", "destination"\?, "ready"\?, "missing"\? \} \}/);
+  assert.match(of('inj-boss'), /Propose \*\*blocs\*\*/);
+  assert.match(of('inj-boss'), /`"ready": false` and `missing`/);
+  assert.match(of('inj-boss'), /call `kanban_plan` again with those\s+blocs when they are ready/);
+  assert.match(of('inj-boss'), /\| Destination of a bloc \|/);
   assert.match(of('inj-boss'), /still no model names from you/);
   // What every agent needs to reach the planner stays in the table they all read.
   assert.match(of('inj-coder'), /`kanban_plan` \(MCP `timon_ask`\) \*\*first\*\*/);
