@@ -238,10 +238,14 @@ test('a volet declares its optional `group`, and the planner says when to propos
   assert.equal(volet.properties.group?.maxLength, 60, 'same bound as MAX_GROUP_NAME_CHARS in series-plan.ts');
   assert.equal(volet.properties.group?.minLength, 1);
   assert.deepEqual(volet.required, ['title'], 'a volet without `group` stays valid');
-  // Groups are for volets of unequal difficulty — and the agent still never
-  // names a model, that is the whole point of the form.
-  assert.match(plan.description, /differ in difficulty/);
-  assert.match(plan.description, /`group`/);
+  // A group names a bloc (slice 12), proposed with a reason and a destination,
+  // held back with what is missing — and the agent still never names a model,
+  // that is the whole point of the form.
+  assert.match(plan.description, /a volet `group` names its bloc/);
+  assert.match(plan.description, /`reason`/);
+  assert.match(plan.description, /`ready: false` with what is `missing`/);
+  assert.match(plan.description, /call kanban_plan again/);
+  assert.match(plan.description, /Still no model names from you/);
   assert.match(plan.description, /groups\?:/);
 });
 

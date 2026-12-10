@@ -397,7 +397,7 @@ Both tools open a form in the chat and **block the agent until you answer**. The
 | | `question` | `kanban_plan` |
 | --- | --- | --- |
 | Use | A one-off decision: a choice between options, a go / no-go, a confirmation. | Planning work: Kanban tasks, a large multi-part job, work in parallel, which models run it. |
-| What you see | One to four questions, one tab each, each with two to four choices and a free-text field — or a single text field for an open question. | The planner: how the work runs, a model and a fallback per role, and, when the agent sorted the parts into groups, a fold-out per group with its own choices. |
+| What you see | One to four questions, one tab each, each with two to four choices and a free-text field — or a single text field for an open question. | The planner: one card per bloc of parts, each with its destination and, folded, its models; Launch sends the ready blocs. |
 | What the agent gets back | Your answer to each question, with what you typed under it. | The plan, and the exact `timon` commands that put it in place. |
 
 ### The explanation before the form
@@ -422,33 +422,30 @@ For an open question — the name of a new agent, a phrase — the agent sends n
 
 ### `kanban_plan`
 
-The agent sends only a title and the parts it proposes. You choose where the work runs (in this mission, in a new mission, or on the Kanban) and, on the Kanban, which pipeline each part follows. Your answer reaches the agent as one of these modes:
+The agent sends a title and the parts it proposes, sorted into blocs: each bloc with one line on why, a proposed destination, and, when it is not ready, what is missing. It never names a model. On the card you choose where each bloc goes (see [Let an agent plan the work](kanban.md#let-an-agent-plan-the-work)), and your answer reaches the agent bloc by bloc:
 
-| Mode | What happens |
+| Destination | What happens |
 | --- | --- |
-| Sequential, here | The agent does the work in the current mission. No task is created. |
-| Sequential, new mission | The agent hands the whole job to one fresh mission and waits for it. |
-| Kanban, full pipeline | One coding task per part, each followed by review and merge. |
-| Kanban, `code-self` | One coding task per part; each coder integrates its own branch. |
-| Kanban, `code-group` | One coding task per part, then a single merge task for the group. |
-| Kanban, your own pipeline | One coding task per part, each followed by the steps of a [pipeline you wrote](kanban.md#custom-pipelines). |
+| A pipeline, on the Kanban | One coding task per part of the bloc, each followed by the steps of its pipeline: `full` (review and merge), `code-self` (each coder integrates its own branch), or a [pipeline you wrote](kanban.md#custom-pipelines). |
+| In this mission | The agent does the bloc's work in the current mission. No task is created. |
+| In a new mission | The agent hands the bloc to one fresh mission and waits for it. |
+| Not ready, we talk again | Nothing leaves. The agent gets back what it said was missing and your note, keeps talking with you, and plans the bloc again in a next round of the same series. |
+
+A plan the agent sent without blocs, answered by your default plan, still runs as one mode for the whole job: one of the above, or `code-group` (one coding task per part, then a single merge task for the group).
 
 The model and fallback menus are built from the backends available on your installation, so the agent never proposes a model you do not have. The planner covers the sequential modes too: ask for it whenever you want to decide how a job runs, not only when you want tasks.
 
 The planner opens only in a mission you drive. A mission another agent delegated, or a mission running a Kanban task, already has its scope: the agent is told to do the work there.
 
-#### Groups of workstreams
+#### Blocs
 
-When the parts differ in difficulty, the agent can sort them into named groups ("simple", "complex"…, six at most) — it still names no model. The planner then shows one fold-out per group, closed by default, with the group's parts and a model and a fallback for each role that creates tasks (coder, reviewer, merger, docs). The orchestrator has no per-group setting: it drives the whole job.
+A bloc is a group of parts the agent names (`group`, twelve at most); a part without one is a bloc of its own. For each bloc the agent can send a one-line reason, a destination (a pipeline, `here` or `new-mission`), and, for a bloc it holds back, what is missing (`blocs`) — it still names no model.
 
-- **Nothing chosen in a group** means the **General settings** below apply to it. The fold-out's header says so ("inherits the general settings"), and each menu's first option names what will actually run: the general setting you picked, or the current default when you picked none.
-- **A choice in a group** applies to that group's tasks only, and to everything chained after them: the review, the merge, the doc task and any further coding round of the same part run on the group's model. A group that sets only a fallback keeps the general model, and the other way round.
-- **Parts without a group** are listed under **Other workstreams** and take the general settings.
-- **Quota fallback** works the same way: a group's fallback is tried before the series' one; a group that sets none follows the general fallback.
+- **Nothing changed in a bloc** means its pipeline's models apply, then the project's roles. Each menu's first option names what will actually run.
+- **A model changed in a bloc** applies to that bloc's tasks only, and to everything chained after them: the review, the merge, the doc task and any further coding round of the same part run on the bloc's model. A bloc that sets only a fallback keeps the default model, and the other way round.
+- **Quota fallback** works the same way: a bloc's fallback is tried before the series' one.
 
-On the Kanban, a group may also follow another pipeline than the rest of the job (any but `code-group`, and not when the whole job runs `code-group`): its rows then show the roles of that pipeline.
-
-The commands the agent gets back carry it all: `timon series role set --group <name>` and `timon series fallback set --group <name>` for the group's choices, `timon task create --plan-group <name>` on the group's tasks, and `--pipeline <id>` on every coding task, the group's pipeline when it has one. When you picked a pipeline, the agent also gets, per pipeline, the project roles its steps run on and the models each step sets. The agent may propose a pipeline you asked for (`pipeline`, and `group_pipelines` per group): the card opens on it, a pipeline your account cannot use is ignored, and the choice stays yours, on the card. See [Which agent and model run a task](kanban.md#which-agent-and-model-run-a-task) for the order in which these choices are read.
+The commands the agent gets back carry it all: `timon series role set --group <name>` and `timon series fallback set --group <name>` for the bloc's choices, `timon task create --plan-group <name>` on the bloc's tasks, `--pipeline <id>` on every coding task, and one `timon spawn` per bloc that goes to a new mission. The result also lists the blocs to code in the current mission (`here`) and the blocs held back (`waiting`, with what was missing and your note). While a bloc waits, the task that finishes the job is not created: the result hands it back for the round that leaves nothing waiting. When a bloc follows a pipeline, the agent also gets the project roles its steps run on and the models each step sets. A pipeline the agent proposes that your account cannot use is ignored, and the choice stays yours, on the card. See [Which agent and model run a task](kanban.md#which-agent-and-model-run-a-task) for the order in which these choices are read.
 
 #### Default plan and skipping the dialog
 
@@ -461,9 +458,10 @@ The dialog still opens when:
 - no default mode is saved, even if the switch was on;
 - the mission belongs to no account (a mission started with the daemon token only);
 - you ask to choose this time ("let me pick the models for this one"): the agent then calls `kanban_plan` with `ask: true`;
+- the agent holds back a bloc as not ready: what waits is a conversation, not a default. When every bloc is ready, each bloc the agent proposed no destination for takes the default plan's;
 - the default cannot be applied, for example because the project refuses its branch.
 
-A preset deleted since is simply left out: that column then follows the project's roles. Groups of workstreams and the branch field are not part of the default; the project's own landing rules apply exactly as after a submitted plan.
+A preset deleted since is simply left out: that column then follows the project's roles. Per-bloc models and the branch field are not part of the default; the project's own landing rules apply exactly as after a submitted plan.
 
 ### Getting the right form
 

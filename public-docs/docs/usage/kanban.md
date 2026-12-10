@@ -150,21 +150,37 @@ An agent Timon creates this way runs on the backend and model of the orchestrato
 
 On Windows, Timon accepts both `D:\Vault` and `d:/Vault` as spellings of the same project folder when you assign an agent to a project role.
 
-The model a task runs on is read, in this order: the task's own backend and model (`timon task create --backend --model`), then the choice made for its **group of workstreams** in the planner (`timon series role set --group`), then the choice made for the whole series (`timon series role set`), then, for a step of a [custom pipeline](#custom-pipelines), the step's own models, then the project's role (`timon project set-role`), then the agent's own configuration. Each level fills only what the level above left empty: a group that sets a model but no backend keeps the series' backend. The series and group choices live with the series and never change the project's roles. The agent's own model only goes with the agent's own backend: a task sent to another backend without a model (`--backend codex` on an agent set to Claude Opus) runs on that backend's default model.
+The model a task runs on is read, in this order: the task's own backend and model (`timon task create --backend --model`), then the choice made for its **bloc** in the planner (`timon series role set --group`), then the choice made for the whole series (`timon series role set`), then, for a step of a [custom pipeline](#custom-pipelines), the step's own models, then the project's role (`timon project set-role`), then the agent's own configuration. Each level fills only what the level above left empty: a group that sets a model but no backend keeps the series' backend. The series and group choices live with the series and never change the project's roles. The agent's own model only goes with the agent's own backend: a task sent to another backend without a model (`--backend codex` on an agent set to Claude Opus) runs on that backend's default model.
 
 From the board, the task's own model is one picker: in the task form, under **Execution**, and on the model chip of a card. On a card, clicking the chip of a Pending or Blocked task opens the picker and saves your choice at once; the chip of a running or finished task only shows its model and settings. Pick a model to set both the backend and the model, or choose **Project role** to clear the task's own choice and let the levels above decide.
 
-You do not have to create tasks one by one. Ask the agent you are talking to to plan a job on the Kanban: it opens the planner form in the chat, where you choose where the work runs (in the current mission, in a fresh one, or on the Kanban), which [pipeline](#custom-pipelines) the parts follow, and which model and fallback each role uses. When the agent sorts the parts into groups (simple, complex…), each group gets its own fold-out, labelled **General models** while it follows the general settings and **Own models** once it has its own. Press **Override models** to pick a different model and fallback for that group, or **Use general models** to go back; the menus show the model's logo and name. The form reads from top to bottom: where it runs, the pipeline, the parts, the models (general, then per group), the branch, and a **What will happen** summary in plain words. Opening a group folds the others. Until you launch the plan, the form keeps what you chose and typed in this browser tab: a page reload, or the same plan asked again after its card expired, starts from there. The agent then creates the tasks from your answer. See [Tools Timon gives agents](agent-tools.md#kanban_plan).
+You do not have to create tasks one by one. Ask the agent you are talking to to plan a job on the Kanban: it opens the planner card in the chat, cut into **blocs**. A bloc is a set of tasks that leave together, to the same place and with the same models. The agent proposes the blocs, says in one line why it cut each one that way, and proposes where each goes; you decide.
+
+Each bloc is one card: its tasks on one side, and on the other its **Destination** menu, in three groups:
+
+- **A pipeline, on the Kanban**: every [pipeline](#custom-pipelines) your account can use. One that cannot run in this project is listed disabled, with the reason.
+- **Without a pipeline, in sequence**: **In this mission** (the agent you are talking to does the work itself) or **In a new mission** (a fresh mission takes the bloc).
+- **Not launched this round**: **Not ready, we talk again**.
+
+When the agent proposes no destination, the bloc starts on your [default plan](agent-tools.md#default-plan-and-skipping-the-dialog), else on the `full` pipeline.
+
+Under the menu, a folded line says which models the bloc runs on: **Models: the pipeline's**, or how many you changed for this bloc. Unfold it for one row per role the pipeline's steps run on, each with its model and its fallback; a step run by a person has a row that says so instead. A bloc that goes to a new mission has a single row, the mission's model (its fallback is the one of the mission you are talking to). A change applies to that bloc only, and **Reset** puts the pipeline's models back.
+
+A bloc the agent thinks is not ready (a decision or an answer is missing) opens dimmed, set to **Not ready, we talk again**, with what is missing. Type your answer in the field under it: the agent reads it with the result. You can still send that bloc, or hold back one the agent proposed. The card does not move a task from one bloc to another: if a bloc is cut wrong, hold it back, say why in its field, and the agent comes back with other blocs.
+
+**Launch**, at the right above and below the blocs, sends the ready blocs only, and says how many tasks leave; the line next to it says how many blocs wait. It stays disabled while no bloc is ready. When at least one bloc goes to the Kanban, the job's branch and how it finishes are set below the blocs. Until you launch, the card keeps what you chose and typed in this browser tab: a page reload, or the same plan asked again after its card expired, starts from there.
+
+Once launched, the card becomes a receipt: what left and where, and what is still under discussion. It can no longer be changed. Once the blocs that waited are ready, the agent opens a new card in the same conversation: it joins the same series, says **Round 2** (3, and so on) and how many tasks earlier rounds launched. The task that finishes the job (its merge, or its pull request) is created by the round that leaves no bloc waiting, and waits for the tasks of every round. See [Tools Timon gives agents](agent-tools.md#kanban_plan).
 
 ### Reuse a set of models: presets
 
 A preset is a named set of models, one per role (Orchestrator, New mission, Coder, Reviewer, Merger, Docs), that you save once and put back on the planner in one click. Presets belong to your account: you find them in every planner you open, on any device signed in with it.
 
-The **Presets** bar sits at the top of the general settings, and in the panel of each group.
+The **Presets** bar sits in the unfolded models of each bloc.
 
 - **Save**: choose the models of a column, press the floppy disk icon next to its **Model** or **Fallback** heading, check the list of models it will keep and give it a name. A name already taken (upper or lower case alike) asks **Replace it?** before replacing that preset.
-- **Apply**: click a preset, then choose **Primary** or **Fallback** to put its models on that column. The roles the preset does not set keep their current model, and so do the roles the form does not show for the chosen way of running the work and the orchestrator's primary model, which is the mission already running. Applied in a group, the preset gives that group its **Own models**.
-- **Pipeline**: on the Kanban, a preset also keeps the [pipeline](#custom-pipelines) it was saved for (the group's own, for a preset saved in a group), and applying it picks that pipeline again before setting its models. If that pipeline has been deleted since, the job or the group falls back to `full` and the planner says so under the bar. A preset saved before presets kept a pipeline leaves the pipeline as it is.
+- **Apply**: click a preset, then choose **Primary** or **Fallback** to put its models on that column. The roles the preset does not set keep their current model, and so do the roles the form does not show for the chosen way of running the work and the orchestrator's primary model, which is the mission already running. A preset applies to the bloc it is applied in, and to no other.
+- **Pipeline**: on the Kanban, a preset also keeps the [pipeline](#custom-pipelines) of the bloc it was saved in, and applying it sends the bloc to that pipeline again before setting its models. If that pipeline has been deleted since, the bloc falls back to `full` and the planner says so under the bar. A preset saved before presets kept a pipeline leaves the pipeline as it is.
 - **Rename or delete**: the **…** button next to a preset.
 
 A preset whose model is no longer offered, or whose account is no longer connected, still applies its other roles: the planner names the roles it skipped under the bar, with the reason when you hover them. You can keep up to 50 presets.
@@ -1228,18 +1244,16 @@ and is refused with it. A task whose pipeline names an agent records its
 project when you name none: the project of the task's agent, or of the code
 step's agent.
 
-In the Kanban planner, **On the Kanban** lists the built-ins, then your own
-pipelines, each with its chain (`Code → Review ≤2`) and a **View cycle** link
-that opens it in the editor. The pipeline you pick applies to every part; a
-group of parts can follow another one from its fold-out (any but `code-group`,
-whose single merge gathers the whole job, and none when the whole job runs
-`code-group`). Each part's `timon task create` then carries its pipeline, and
-**What will happen** says which parts follow which chain.
+In the Kanban planner, the **Destination** menu of each bloc lists, under
+**A pipeline, on the Kanban**, the built-ins, then your own pipelines. Each
+bloc follows its own pipeline (any but `code-group`, whose single merge
+gathers a whole job). Each part's `timon task create` then carries its bloc's
+pipeline.
 
-The model rows follow the pipeline: one row per project role its steps run
-on, the role each step names (a pipeline with a code and a review step shows
-the orchestrator, the coder and the reviewer; a review step run by the merger
-role shows under **Merger**), per group when a group follows its own. Several
+The model rows follow the bloc's pipeline: one row per project role its steps
+run on, the role each step names (a pipeline with a code and a review step
+shows the coder and the reviewer; a review step run by the merger role shows
+under **Merger**). Several
 steps may share a role: they share its row, a model you pick there applies to
 each of them, and so does a fallback. A step that sets its own model shows it
 in its row, marked "from the pipeline": leave it as it is and the step's model
@@ -1249,17 +1263,8 @@ fallback off reads "no fallback (set by the pipeline)", and one that names
 only a fallback backend reads that backend with its default model. Only models
 are set on the card: instructions, contract and proofs live in the pipeline.
 
-A group that follows another pipeline than the job's may run a step on another
-role (its review on the merger, say). Its rows show the fallback each of its
-roles inherits, and the plan sets that fallback for the group so the step runs
-on what the row shows. One case cannot be set that way: the row shows no
-fallback chosen while the job's pipeline gives that kind of step another
-role's fallback. The fold-out then says so under the rows; pick a fallback for
-that role in the group to settle it.
-
-When you asked the agent for a given pipeline, it can propose it: the card then
-opens on it (and on a group's, when it proposed one per group), and you can
-still pick another. A proposed pipeline your account cannot use is ignored. A
+When you asked the agent for a given pipeline, it can propose it as a bloc's
+destination: the bloc then opens on it, and you can still pick another. A proposed pipeline your account cannot use is ignored. A
 [preset](#reuse-a-set-of-models-presets) keeps its pipeline too. A pipeline
 that cannot run in the job's project is listed disabled with the reason; one
 the agent proposed, a draft or a preset named falls back to `full`, and the

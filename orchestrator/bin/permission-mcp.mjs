@@ -300,10 +300,10 @@ const KANBAN_PLAN_TOOL = {
   description:
     'Opens the KANBAN PLANNER in the TIMON UI and blocks until the human submits it. '
     + 'Call it FIRST, before creating anything, whenever the user wants to create or dispatch Kanban tasks, launch a chantier, a series of tasks or a large multi-part feature, run work in parallel, or choose which models and fallbacks do the work. '
-    + 'The human picks how the work runs — sequentially in this mission, sequentially in one fresh mission, or as Kanban tasks (full pipeline, code-self, code-group) — so it covers the sequential modes too, not only the Kanban ones. '
-    + "DO NOT ENUMERATE backends or models yourself, and do not ask about them with `question`: the UI builds its menus from the live catalog, your values would be stale. Send only the chantier's title and its volets. "
-    + 'When the volets differ in difficulty, give each a short `group` name (e.g. "simple" / "complex", 12 groups max): the human can then pick models per group, the general settings staying the default. Still no model names from you. '
-    + 'Returns {plan:{mode, roles:{<role>:{backend,model,fallbackBackend,fallbackModel}}, groups?:{<group>:{pipeline?, <role>:{…}}}, pipeline?}, commands:[...], note?, integration?:{mode,branch,base_ref,note}, pipelines?:{series:{id,roles}|null, groups:{<group>:{id,roles}}}} — when the account saved a default plan with \"Skip the series plan dialog\" on, it returns that plan at once (its `plan.note` says so) instead of blocking; pass `ask: true` only if the person wants to choose this time. `commands` being the exact `timon` commands to run, in order, to materialize the plan; `integration` is there when the project lands through a pull request; `pipelines` is there when the human picked a Kanban pipeline, each with the project roles its steps run on (`roles:[{role, steps:[{kind, backend?, model?, fallbackBackend?, fallbackModel?}]}]`, the models a step sets). If the human cancels, the tool errors. '
+    + 'Propose BLOCS: parts that leave together (a volet `group` names its bloc, 12 max; a volet without one is a bloc of its own), each with a one-line `reason` and a `destination` — a Kanban pipeline, `here` (sequentially in this mission) or `new-mission` (sequentially in one fresh mission) — so it covers the sequential ways too, not only the Kanban ones. '
+    + 'Mark a bloc that is not ready `ready: false` with what is `missing`: the human changes destinations and models per bloc, Launch sends the ready blocs only, and the held ones come back in `waiting`. '
+    + "DO NOT ENUMERATE backends or models yourself, and do not ask about them with `question`: the UI builds its menus from the live catalog, your values would be stale. Still no model names from you. "
+    + 'Returns {plan:{mode, roles:{<role>:{backend,model,fallbackBackend,fallbackModel}}, groups?:{<group>:{pipeline?, <role>:{…}}}, pipeline?, blocs?}, commands:[...], here?:[{bloc,volets}], waiting?:[{bloc,volets,missing?,note?}], finish_later?, note?, integration?:{mode,branch,base_ref,note}, pipelines?:{series:{id,roles}|null, groups:{<group>:{id,roles}}}}: run `commands`, code the `here` blocs in this mission, keep talking about the `waiting` ones (`note` is the human\'s answer) and call kanban_plan again when they are ready — the call joins the same series as its next round; `finish_later` is the finishing task, created by the round that leaves nothing waiting. When the account saved a default plan with \"Skip the series plan dialog\" on, it returns that plan at once (its `plan.note` says so) instead of blocking; pass `ask: true` only if the person wants to choose this time. `commands` being the exact `timon` commands to run, in order, to materialize the plan; `integration` is there when the project lands through a pull request; `pipelines` is there when the human picked a Kanban pipeline, each with the project roles its steps run on (`roles:[{role, steps:[{kind, backend?, model?, fallbackBackend?, fallbackModel?}]}]`, the models a step sets). If the human cancels, the tool errors. '
     + MESSAGE_HINT
     + '(Formerly `ask_series_plan`.)',
   inputSchema: {
@@ -381,8 +381,9 @@ const COMPACT = {
     p: { message: 'Markdown posted above the form: your report or comparison.' },
   },
   kanban_plan: {
-    d: 'Open the Kanban planner and wait for the human. Call it FIRST before creating tasks or starting a series. '
-      + 'Send the title and the volets only, never backends or models. Returns the commands to run.',
+    d: 'Open the Kanban planner and wait for the human. Call it FIRST before creating tasks or a series. Group volets '
+      + 'in blocs with a reason and a destination; mark unready ones with what is missing. Never backends or models. '
+      + 'Returns commands; call again for waiting blocs.',
     p: { message: 'Markdown posted above the form.' },
   },
 };
