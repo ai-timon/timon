@@ -2592,6 +2592,21 @@ const seriesLandingCols = (db.prepare(`PRAGMA table_info(series_landing)`).all()
 for (const col of ['project', 'repo', 'branch', 'branch_kind', 'mode', 'base_ref', 'finish']) {
   if (!seriesLandingCols.includes(col)) db.exec(`ALTER TABLE series_landing ADD COLUMN ${col} TEXT`);
 }
+// Each answered Kanban planner card of a series is a round (slice 12): a later
+// `kanban_plan` of the same pilot is round 2, 3…, and its card says so. The
+// row keeps what the card sent (`receipt`, JSON), and its `created_at` marks
+// where the series' planned tasks start: the finishing task of a later round
+// depends on every task created since round 1.
+db.exec(`
+CREATE TABLE IF NOT EXISTS series_plan_rounds (
+  series_id TEXT NOT NULL,
+  round INTEGER NOT NULL,
+  mission_id TEXT NOT NULL,
+  receipt TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (series_id, round)
+);
+`);
 // A repair a person asked for on the open pull request of one of our jobs
 // (`landing-repair.ts`): failing checks, review comments or a conflict with
 // the target, each one a `code` task on the job's branch. 'running' until the
@@ -7530,6 +7545,22 @@ export const dbApi = {
          repo = excluded.repo, branch = excluded.branch, branch_kind = excluded.branch_kind, mode = excluded.mode,
          base_ref = excluded.base_ref, finish = excluded.finish`,
     ).run(seriesId, Date.now(), plan.project, plan.repo, plan.branch, plan.branch_kind, plan.mode, plan.base_ref, plan.finish);
+  },
+  /** Records an answered planner card as the series' next round; returns its
+   *  number (1 for the first). One statement, so two answers never share one. */
+  addSeriesPlanRound(seriesId: string, missionId: string, receipt: unknown): number {
+    const row = db.prepare(
+      `INSERT INTO series_plan_rounds (series_id, round, mission_id, receipt, created_at)
+       SELECT ?, COALESCE(MAX(round), 0) + 1, ?, ?, ? FROM series_plan_rounds WHERE series_id = ?
+       RETURNING round`,
+    ).get(seriesId, missionId, JSON.stringify(receipt), Date.now(), seriesId) as { round: number };
+    return row.round;
+  },
+  /** The series' answered planner rounds, oldest first. */
+  listSeriesPlanRounds(seriesId: string): { round: number; mission_id: string; receipt: string; created_at: number }[] {
+    return db.prepare(
+      `SELECT round, mission_id, receipt, created_at FROM series_plan_rounds WHERE series_id = ? ORDER BY round ASC`,
+    ).all(seriesId) as { round: number; mission_id: string; receipt: string; created_at: number }[];
   },
   /** The branch and destination the planner chose for the series, if it chose one. */
   getSeriesPlanLanding(seriesId: string): SeriesPlanLandingRecord | undefined {
