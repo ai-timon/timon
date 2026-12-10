@@ -116,8 +116,8 @@ test('the composer recalls the quoted passage and leaves Escape to an active IME
   const root = createRoot(document.querySelector('#root')!);
   const quote = { id: 'q1', eventId: 1, author: 'Nova', excerpt: 'Selected passage', markdown: '**Selected passage**' };
   const question = 'Can you explain this?';
-  function Fixture() {
-    const [input, setInput] = React.useState(question);
+  function Fixture({ initialInput }: { initialInput: string }) {
+    const [input, setInput] = React.useState(initialInput);
     const [quotes, setQuotes] = React.useState([quote]);
     const value = {
       agent: { name: 'nova', model: 'sonnet', kind: 'live', status: 'idle' },
@@ -140,8 +140,8 @@ test('the composer recalls the quoted passage and leaves Escape to an active IME
     } as unknown as ChatComposerValue;
     return React.createElement(ChatComposerSlot, { value });
   }
-  const mount = (key: string) => React.act(async () => {
-    root.render(React.createElement(WidgetHost, null, React.createElement(Fixture, { key })));
+  const mount = (key: string, initialInput = question) => React.act(async () => {
+    root.render(React.createElement(WidgetHost, null, React.createElement(Fixture, { key, initialInput })));
   });
   const input = () => document.querySelector<HTMLTextAreaElement>('textarea')!;
   const quoteShown = () => document.querySelector('button[aria-label="Remove quote"]') !== null;
@@ -167,6 +167,12 @@ test('the composer recalls the quoted passage and leaves Escape to an active IME
     assert.equal(await press('Escape'), true);
     assert.equal(quoteShown(), false);
     assert.equal(input().value, question);
+
+    await mount('quote-only', '');
+    const sendButton = document.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
+    assert.ok(sendButton && !sendButton.disabled, 'a quote alone selects the send action');
+    await React.act(async () => { sendButton.click(); });
+    assert.equal(quoteShown(), false);
   } finally {
     await React.act(async () => root.unmount());
     window.close();

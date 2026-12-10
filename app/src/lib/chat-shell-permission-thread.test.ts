@@ -33,8 +33,8 @@ const TAIL = {
     }),
     ev(5, 'permission_resolved', { id: 'p-done', behavior: 'allow' }),
     ev(6, 'permission_request', {
-      id: 'p-late', tool_name: 'Bash', input: SHELL, tool_use_id: 'tu-4', shell_command: SHELL.command,
-      scopes: ['session', 'always'], choices: ['allow', 'paste', 'deny'],
+      id: 'p-late', tool_name: 'Bash', input: { command: 'make deploy', description: 'Deploy the release' }, tool_use_id: 'tu-4',
+      scopes: ['session', 'always'], approval_motif: 'make deploy', shell_command: 'make deploy', choices: ['allow', 'paste', 'deny'],
     }),
     ev(7, 'permission_expired', { id: 'p-late', late_answerable: true }),
   ],
@@ -154,23 +154,6 @@ test('a multi-line command keeps the generic card', async () => {
   }
 });
 
-test('an expired shell request can be answered without paste or a wider approval', async () => {
-  const chat = await chatDom();
-  try {
-    const card = chat.card('p-late');
-    assert.ok(card);
-    assert.deepEqual(decisions(card), ['allow', 'deny']);
-    await chat.React.act(async () => { card.querySelector<HTMLButtonElement>('button[data-decision="allow"]')!.click(); });
-    await chat.settle();
-    assert.deepEqual(chat.posts, [{
-      url: '/api/ui/permissions/p-late/resolve',
-      body: { behavior: 'allow', origin: 'ui_card_allow', mission_id: 'm1' },
-    }]);
-  } finally {
-    await chat.close();
-  }
-});
-
 test('a decided shell request keeps its command readable and says its outcome', async () => {
   const chat = await chatDom();
   try {
@@ -179,6 +162,24 @@ test('a decided shell request keeps its command readable and says its outcome', 
     assert.equal(card.querySelector('[data-command-line] pre')?.textContent, 'git status');
     assert.deepEqual(decisions(card), [], 'no button once decided');
     assert.match(card.querySelector('[data-shell-permission-state]')?.textContent ?? '', /Allowed: the agent runs it/);
+  } finally {
+    await chat.close();
+  }
+});
+
+test('an expired shell request that can still be answered keeps Allow and Deny without wider scopes or paste', async () => {
+  const chat = await chatDom();
+  try {
+    const card = chat.card('p-late');
+    assert.ok(card, 'the card is in');
+    assert.equal(card.querySelector('[data-command-line] pre')?.textContent, 'make deploy');
+    assert.ok(!card.querySelector('[data-shell-permission-state]'), 'not rendered as a dead expired badge');
+    assert.deepEqual(decisions(card), ['allow', 'deny']);
+
+    await chat.React.act(async () => { card.querySelector<HTMLButtonElement>('button[data-decision="allow"]')!.click(); });
+    await chat.settle();
+    assert.deepEqual(chat.posts.map((p) => p.url), ['/api/ui/permissions/p-late/resolve']);
+    assert.deepEqual(chat.posts[0]!.body, { behavior: 'allow', origin: 'ui_card_allow', mission_id: 'm1' });
   } finally {
     await chat.close();
   }
