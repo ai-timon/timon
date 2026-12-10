@@ -26,6 +26,7 @@ import { bus, type BusEvent } from './bus.js';
 import { dbApi } from './db.js';
 import { settingNum } from './settings.js';
 import { emitQuestionEvent, type ElicitationSnapshot, type QuestionActor } from './question-bus.js';
+import { NO_RELAY } from './decision-relay.js';
 import type { DecisionOrigin } from './permissions.js';
 import type { ElicitationHostRequest, HostRequestAnswer, HostRequestValue } from './backends/types.js';
 
@@ -370,6 +371,7 @@ function close(id: string, answer: HostRequestAnswer, origin: ElicitationOrigin,
     status: answer.action === 'accept' ? 'answered' : origin === 'user' ? 'cancelled' : 'expired',
     decisionOrigin: decisionOriginOf(answer.action, origin),
     resolvedBy: Object.freeze(actor),
+    relay: NO_RELAY,
   });
   return true;
 }
