@@ -43,6 +43,7 @@ import { isSessionAuth, requestHasPermission, viewerFromRequest } from '../../us
 import { scopedDb } from '../../users/scoped-db.js';
 import { writeOriginFromRequest } from '../../write-origin.js';
 import { createLayoutProposal, layoutProposalView, registerProposalKind, type ProposalKind } from '../settings/layout-proposals.js';
+import { splitCardMessage, type CardTool } from '../../chat-post.js';
 import {
   describeIssues, KANBAN_PIPELINES_MANAGE, locatedIssues, writeOptions as pipelineWriteOptions,
 } from './kanban-pipeline-routes.js';
@@ -306,10 +307,12 @@ function pick(body: Record<string, unknown>, keys: readonly string[]): Record<st
 
 function record(input: {
   req: Request; mission: MissionRow; owner: UserRow; kind: string; proposal: KanbanProposal;
+  /** The agent's `message`, posted right above the card. */
+  message: string | null;
 }): ProposeReply {
   const row = createLayoutProposal({
     id: randomUUID(), kind: input.kind, mission: input.mission, owner: input.owner, payload: input.proposal,
-    note: input.proposal.rationale,
+    note: input.proposal.rationale, message: input.message,
   });
   auditRequest(input.req, 'kanban_proposal.created', row.id);
   const what = input.proposal.target === 'pipeline' ? 'pipeline' : 'step template';
@@ -331,7 +334,9 @@ function record(input: {
 export function proposePipeline(req: Request, raw: unknown): ProposeReply {
   const who = proposer(req);
   if ('status' in who) return who;
-  const parsed = PipelineProposalBody.safeParse(raw ?? {});
+  const card = splitCardMessage(raw);
+  if (!card.ok) return refusal(400, apiError('kanban_proposal_invalid', `invalid proposal: ${card.defect}`, { detail: card.defect }));
+  const parsed = PipelineProposalBody.safeParse(card.rest);
   if (!parsed.success) {
     const issues = bodyIssues(parsed.error);
     const message = `invalid proposal: ${describeIssues(issues)}`;
@@ -350,7 +355,7 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
       body.id = proposed.definition.id;
       const templates = pinTemplates(body, proposed.definition);
       return record({
-        req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
+        req, ...who, message: card.message, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
         proposal: {
           target: 'pipeline', op: 'create', id: null, baseVersion: null, baseCreatedAt: null, baseFingerprint: null, body,
           proposed: proposed.definition, before: null, templates,
@@ -365,7 +370,7 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
     const base = dbApi.getKanbanPipeline(b.pipeline_id)!;
     const templates = pinTemplates(body, proposed.definition);
     return record({
-      req, ...who, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
+      req, ...who, message: card.message, kind: KANBAN_PIPELINE_PROPOSAL_KIND,
       proposal: {
         target: 'pipeline', op: 'update', id: proposed.definition.id, baseVersion: b.version!,
         baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.definition, templates,
@@ -382,7 +387,9 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
 export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
   const who = proposer(req);
   if ('status' in who) return who;
-  const parsed = StepProposalBody.safeParse(raw ?? {});
+  const card = splitCardMessage(raw);
+  if (!card.ok) return refusal(400, apiError('kanban_proposal_invalid', `invalid proposal: ${card.defect}`, { detail: card.defect }));
+  const parsed = StepProposalBody.safeParse(card.rest);
   if (!parsed.success) {
     const issues = bodyIssues(parsed.error);
     const message = `invalid proposal: ${describeIssues(issues)}`;
@@ -398,7 +405,7 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
       // As for a pipeline: the id shown on the card is the one stored.
       body.id = proposed.template.id;
       return record({
-        req, ...who, kind: KANBAN_STEP_PROPOSAL_KIND,
+        req, ...who, message: card.message, kind: KANBAN_STEP_PROPOSAL_KIND,
         proposal: {
           target: 'step', op: 'create', id: null, baseVersion: null, baseCreatedAt: null, baseFingerprint: null, body,
           proposed: proposed.template, before: null,
@@ -412,7 +419,7 @@ export function proposeStepTemplate(req: Request, raw: unknown): ProposeReply {
     // The dry run found its latest version, readable and the one sent.
     const base = dbApi.getKanbanStepTemplate(b.template_id)!;
     return record({
-      req, ...who, kind: KANBAN_STEP_PROPOSAL_KIND,
+      req, ...who, message: card.message, kind: KANBAN_STEP_PROPOSAL_KIND,
       proposal: {
         target: 'step', op: 'update', id: proposed.template.id, baseVersion: b.version!,
         baseCreatedAt: base.created_at, baseFingerprint: fingerprint(base), body, proposed: proposed.template,
@@ -548,9 +555,10 @@ function replyFor(label: string) {
   };
 }
 
-function kind(label: string, prefix: string): ProposalKind {
+function kind(label: string, prefix: string, tool: CardTool): ProposalKind {
   return {
     label,
+    tool,
     authorize: whoAccepts,
     revalidate: (payload) => {
       const valid = stillValid(payload, Date.now());
@@ -563,8 +571,8 @@ function kind(label: string, prefix: string): ProposalKind {
 }
 
 export function registerKanbanProposalKinds(): void {
-  registerProposalKind(KANBAN_PIPELINE_PROPOSAL_KIND, kind('Kanban pipeline proposal', '[Kanban pipeline proposal]'));
-  registerProposalKind(KANBAN_STEP_PROPOSAL_KIND, kind('Kanban step proposal', '[Kanban step proposal]'));
+  registerProposalKind(KANBAN_PIPELINE_PROPOSAL_KIND, kind('Kanban pipeline proposal', '[Kanban pipeline proposal]', 'kanban_pipeline_propose'));
+  registerProposalKind(KANBAN_STEP_PROPOSAL_KIND, kind('Kanban step proposal', '[Kanban step proposal]', 'kanban_step_propose'));
 }
 
 // ── Reading the outcome ──────────────────────────────────────────────────────

@@ -201,8 +201,32 @@ import { parseIntegrationId } from './integration-primitives.js';
  * `kanban_pipeline_*` and `approval_*`: a manifest declaring one of these
  * permissions must declare 25. They were numbered 21 on their branch, written
  * before `main` shipped 21 to 24, so they moved to 25.
+ *
+ * 27 — a model's context window in what a provider discovers. An entry of
+ * `ModelsStrategy.discover` / `Dialect.discoverModels` may carry
+ * `contextWindow` (tokens): a positive integer reaches the catalogue for a
+ * model the profile gives no window, below the profile's own figure and the
+ * one the user typed. Additive and not gated: an older Timon drops the field,
+ * so a provider that needs the gauge filled declares 27. 26 is taken by a
+ * wave not on `main` yet (docs/SDK-COMPAT.md §156, §157, §158).
+ *
+ * 28 — a plugin's profile on the official Responses provider. A profile
+ * registered with `ctx.backends.registerProfile` on a provider the release
+ * ships that serves the OpenAI Responses API (`codex`), with no command of its
+ * own, a `providerConfig` whose `wireApi` is `'responses'` and an `env`
+ * function that returns only the variable `providerConfig.envKey` names,
+ * launches as that provider's own profile: the provider keeps the launch line,
+ * the program and its identity check; the plugin only supplies the token, at
+ * every launch. Everything else stays third party (no mission token, no vault,
+ * no sign-in folder, `host:exec` unchanged). A profile that would run a program
+ * no plugin may run (`claude`, `codex`) and does not qualify is refused at
+ * registration from 28 on, and kept inactive with its reason before
+ * (docs/SDK-COMPAT.md §160).
  */
-export const PLUGIN_API_VERSION = 25;
+export const PLUGIN_API_VERSION = 28;
+
+/** First contract whose `registerProfile` refuses, rather than keeps inactive, a profile that could never launch. */
+export const PROFILE_LAUNCH_DIAGNOSTIC_API_VERSION = 28;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
