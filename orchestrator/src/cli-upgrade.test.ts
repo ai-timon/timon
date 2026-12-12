@@ -74,13 +74,16 @@ test('--json, nothing newer: up to date, in English, exit 0', async () => {
   assert.notEqual(process.exitCode, 1);
 });
 
-test('a daemon that does not answer: the commands to start it, in plain text', async () => {
-  const { value } = ctx();
+test('a daemon that does not answer: its service is started, and what to check when that fails, in plain text', async () => {
+  const { value, calls } = ctx();
   value.httpRaw = async () => { throw new TypeError('fetch failed'); };
   value.updateRequest = async () => { throw new TypeError('fetch failed'); };
+  // This checkout has no package launcher next to it: `timon service start` cannot run.
   const out = await capture([], value);
-  assert.match(out, /The Timon daemon does not answer/);
-  assert.match(out, /^ {2}timon service start$/m);
+  assert.match(out, /The Timon daemon does not answer: starting its service/);
+  assert.match(out, /The Timon service could not be started/);
+  assert.match(out, /^ {2}timon service status$/m);
+  assert.deepEqual(calls, []);
   assert.equal(process.exitCode, 1);
   process.exitCode = 0;
 });
