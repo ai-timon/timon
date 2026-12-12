@@ -30,15 +30,21 @@
  * a record of what each app got.
  */
 import { randomBytes } from 'node:crypto';
-import {
-  chmodSync, constants, copyFileSync, cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, rmdirSync, writeFileSync,
-} from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { ICNS_ENTRIES, buildIconSet, encodeIcns, type IconSource, type Rasterize } from './app-icons.js';
 import { STANDALONE_LAUNCHER_FOLDER, isStandaloneAppId, standaloneAppNameProblem } from './app-install-format.js';
 import {
   AppInstallError, targetIn, type AppLauncherInput, type InstallResult, type UninstallResult,
 } from './app-install.js';
+
+// Inside Electron, `node:fs` opens an `.asar` file as a folder: cloned through it,
+// Timon's `app.asar` became a folder of extracted files in the bundle, which
+// Electron cannot start from. `original-fs` is the file system as it is, for
+// everything this module copies, reads or deletes (a bundle holds an `app.asar`).
+const {
+  chmodSync, constants, copyFileSync, cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, rmdirSync, writeFileSync,
+}: typeof import('node:fs') = createRequire(import.meta.url)(process.versions.electron ? 'original-fs' : 'node:fs');
 
 /** The `Info.plist` key that names the app a bundle belongs to: how a bundle is known to be ours. */
 export const MAC_APP_ID_KEY = 'TimonAppId';
