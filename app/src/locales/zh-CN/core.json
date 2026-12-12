@@ -4594,7 +4594,7 @@
       "install": "重启并安装",
       "verified": "已下载并验证",
       "verifiedWindows": "已下载并验证。安装需要几分钟：Timon 会先关闭，然后自动重新打开。",
-      "installer": "下载安装程序",
+      "installer": "下载到这台电脑",
       "allInstallers": "所有安装程序",
       "progress": "下载进度"
     }

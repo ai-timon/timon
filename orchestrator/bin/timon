@@ -30,13 +30,14 @@ import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { addAbortSignal } from 'node:stream';
-import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
+import { isLocalDaemonUrl, resolveApiUrl, updateApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
 import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
 import { readAvatarFile } from './avatar-file.mjs';
 import { installConsoleAscii } from './console-ascii.mjs';
 import { PRESERVED_ON_REWRITE } from './mcp-tools-agents.mjs';
 import { cmdDevice } from './cli-device.mjs';
+import { cmdUpgrade } from './cli-upgrade.mjs';
 import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
 import { backendProfilesReport, cmdBackend, formatBackendProfiles } from './cli-backend.mjs';
 import { PROMPT_CANCELLED, readHiddenLine } from './cli-prompt.mjs';
@@ -809,6 +810,9 @@ Getting started:
                                           web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
+  timon upgrade [--force] [--json]       download, install, apply and approve the newest Timon
+                                          on this machine (asks for the administrator password;
+                                          --force goes on while missions work)
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
   timon update status                    inspect a pending packaged update
   timon update apply                     move the service onto the installed package
@@ -4749,10 +4753,22 @@ async function cmdService(argv) {
   const mod = await loadDist('host/service-install');
   const { FORCE_FLAG, foreignService, guardServiceGesture, ownerLines, servicesSharingHome } = await loadDist('host/service-ownership');
   const { config } = await loadDist('config/load');
-  const { createHost } = await loadDist('host/index');
   const { markPackagedCli, serviceOptsFromEnvironment } = await loadDist('host/service-environment');
   const { timonVersion } = await loadDist('data-version');
   const { TIMON_HOME } = await loadDist('paths');
+  // `host/index` reaches db.ts, which refuses to load while an installed
+  // package waits for update approval. Starting the service is how that
+  // approval becomes possible without the app (the daemon serves it), so the
+  // service gestures fall back on the generic host, as `timon update apply` does.
+  let createHost;
+  let updatePending = null;
+  try {
+    ({ createHost } = await loadDist('host/index'));
+  } catch (e) {
+    if (e?.name !== 'PackagedCliUpdatePendingError') throw e;
+    updatePending = e;
+    ({ createGenericHost: createHost } = await loadDist('host/generic'));
+  }
 
   // The options of the onboarding button: run from the packaged app, the
   // service needs its Electron environment, its first-launch ports and its
@@ -4833,6 +4849,12 @@ async function cmdService(argv) {
     }
     case 'start':
       res = mod.startService(opts);
+      // A daemon of that version starts and waits: it opens the data only once approved.
+      if (res.ok && updatePending) {
+        res = { ...res, lines: [...res.lines,
+          `Timon ${updatePending.version} is installed and waits for approval to update your data. `
+          + 'Run `timon upgrade` to finish: it keeps a copy of your data first.'] };
+      }
       break;
     case 'repair':
       res = mod.repairSessionWitness(opts);
@@ -5853,16 +5875,21 @@ async function confirm(question) {
  * TIMON_API URL.
  */
 async function updateRequest(action, body, timeoutMs = 180_000) {
-  const target = new URL(resolveApiUrl(timonHome()));
-  const port = Number(process.env.PORT);
-  if (Number.isInteger(port) && port > 0 && port < 65536) target.port = String(port);
+  const target = updateApiUrl(timonHome(), { packaged: packagedCli(), port: process.env.PORT });
   const token = fs.readFileSync(join(timonHome(), 'update-token'), 'utf8').trim();
-  return fetch(new URL(`/api/update/${action}`, target), {
-    method: body ? 'POST' : 'GET', redirect: 'error',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  try {
+    return await fetch(new URL(`/api/update/${action}`, target), {
+      method: body ? 'POST' : 'GET', redirect: 'error',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    // The "no daemon answers at …" message must name the address tried, which
+    // can differ from the API address of the other commands.
+    if (error && typeof error === 'object') error.daemonUrl = target;
+    throw error;
+  }
 }
 
 /** The version the daemon of this home reports, `null` when none answers. */
@@ -5914,7 +5941,11 @@ function updateCheckText(status) {
 async function cmdUpdateCheck(flags) {
   if (flags.some((flag) => flag !== '--json')) throw new Error('Usage: timon update check [--json]');
   const status = await http('POST', '/api/updates/check', {});
-  process.stdout.write(`${flags.includes('--json') ? JSON.stringify(status, null, 2) : updateCheckText(status)}\n`);
+  const json = flags.includes('--json');
+  // Set by TIMON_RELEASES_URL (`checker.ts`): a machine left on a test list must show it.
+  // With --json the field is in the output; the line goes to stderr so stdout stays JSON.
+  if (status.releasesOverride) (json ? process.stderr : process.stdout).write(`release list overridden: ${status.releasesOverride}\n`);
+  process.stdout.write(`${json ? JSON.stringify(status, null, 2) : updateCheckText(status)}\n`);
   if (status.state === 'failed') process.exitCode = 1;
 }
 
@@ -6332,6 +6363,9 @@ async function main() {
       case 'update':
         await cmdUpdate(rest, daemonSpec);
         break;
+      case 'upgrade':
+        await cmdUpgrade(rest, daemonSpec, { loadDist, httpRaw, updateRequest, timonHome, packaged: PACKAGED_RUNTIME });
+        break;
       case 'list':
         await cmdList();
         break;
@@ -6550,8 +6584,12 @@ async function main() {
     // 128 + SIGINT, what a shell reports for Ctrl-C. The person asked for it: nothing to explain.
     if (e?.code === PROMPT_CANCELLED) process.exit(130);
     if (isDaemonUnreachable(e)) {
-      const local = daemonSpec === undefined && isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() });
-      const lines = unreachableLines({ api: API, local, serviceInstalled: local && serviceInstalledMarker() });
+      // `updateRequest` sets `daemonUrl`: always this home's own daemon.
+      const ownDaemon = typeof e.daemonUrl === 'string';
+      const api = ownDaemon ? e.daemonUrl : API;
+      const local = daemonSpec === undefined
+        && (ownDaemon || isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() }));
+      const lines = unreachableLines({ api, local, serviceInstalled: local && serviceInstalledMarker() });
       process.stderr.write(lines.join('\n') + '\n');
       process.exit(1);
     }

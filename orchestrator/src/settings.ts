@@ -125,6 +125,14 @@ export const SETTINGS: SettingDef[] = [
     description: "Which published versions the update check offers. stable: a version once it has spent its time "
       + "on beta; beta: every version as soon as it is published; auto: the channel this build was made for. "
       + "Moving back to stable never offers an older version. A build run from the sources never checks." },
+  // Hidden, and never read from the table: the settings API is writable from a
+  // browser, and this decides where the installers come from.
+  { key: 'TIMON_RELEASES_URL', type: 'string', default: '', group: 'Misc', owner: '@timon/updates', hidden: true,
+    label: 'Release list override',
+    description: "For testing an update on a test machine, env or config only. The signed release list to read "
+      + "instead of timon-ai.com's: https, or http on a loopback host (an SSH tunnel to a local file server), which "
+      + "its installers may then use too. The signature, the version rules and the installer checks stay. "
+      + "Empty: timon-ai.com." },
 
   // ── Missions & concurrency ────────────────────────────────────────────
   { key: 'TIMON_MAX_LIVE_MISSIONS', type: 'int', default: 12, group: 'Missions',
