@@ -80,8 +80,8 @@ export const STANDALONE_LAUNCHER_FOLDER = 'Timon Apps';
 /** An app's name: shown by the system, and a file name on each of the three systems. */
 export const STANDALONE_APP_NAME_MAX = 64;
 
-/** Names Windows reserves for devices, with or without an extension (`CON`, `nul.txt`). */
-const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+/** Names Windows reserves for devices, with or without an extension (`CON`, `nul.txt`, the console's `CONIN$`). */
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 
 /** Characters no file name may hold on one of the three systems. */
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*]/;

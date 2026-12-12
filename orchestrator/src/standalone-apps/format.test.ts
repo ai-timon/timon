@@ -59,6 +59,9 @@ test('the page of a window is the plugin route, then the standalone route', () =
 test('a name says why it cannot be a file name', () => {
   assert.equal(standaloneAppNameProblem('Mail'), null);
   assert.match(standaloneAppNameProblem('PRN') ?? '', /Windows reserves/);
+  assert.match(standaloneAppNameProblem('CONIN$') ?? '', /Windows reserves/);
+  assert.match(standaloneAppNameProblem('conout$.txt') ?? '', /Windows reserves/);
+  assert.equal(standaloneAppNameProblem('Price $'), null);
   assert.match(standaloneAppNameProblem('a:b') ?? '', /cannot hold/);
   assert.match(standaloneAppNameProblem('Mail\t') ?? '', /control character/);
   // A two-byte letter, built from its code point so the source stays ASCII: the bound counts characters.
