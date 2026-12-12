@@ -134,6 +134,11 @@ import { LOCALE_COOKIE, ShellLocale } from './shell-locale.js';
 import { devShellName } from './linux-desktop.js';
 import { WINDOWS_APP_USER_MODEL_ID, windowsUserTasks } from './jump-list.js';
 import { ErrorBoxGate, quitAfterBox, type ShutdownWindow } from './shutdown-sequence.js';
+import { parseStandaloneAppLink } from './app-install-format.js';
+import { appIconStoreIn } from './app-install.js';
+import { rasterizeInHiddenWindow, shellLaunchCommand } from './app-install-electron.js';
+import { STANDALONE_SCHEME, standaloneLinkFromArgv, type StandaloneLink } from './standalone-link.js';
+import { StandaloneWindows } from './standalone-windows.js';
 
 const DISPLAY_NAME = 'Timon';
 // Before any word is shown: a package reads its languages from `resources/locales`.
@@ -258,6 +263,15 @@ let releaseCheckWindowRetired = false;
 const errorBoxes = new ErrorBoxGate((line) => console.log(line), () => app.quit());
 /** A box-then-quit sequence owns the shutdown: closing its windows must not quit on its own. */
 let quittingAfterProblem = false;
+/** The windows of standalone apps (`standalone-windows.ts`), made once the home is known. */
+let standalone: StandaloneWindows | null = null;
+/** An app link that arrived before a window could open (launch, update or release check): opened by the next opening. */
+let pendingLink: StandaloneLink | null = null;
+/**
+ * This shell was started to open an app's window: Timon's own windows stay
+ * closed until the person asks for them (the tray, the Dock, a second launch).
+ */
+let appOnlyLaunch = false;
 
 /** The interface windows still alive, oldest first. */
 function liveWindows(): AppWindow[] {
@@ -467,6 +481,7 @@ function applyUiZoom(factor: UiZoomFactor, persist: boolean): UiZoomFactor {
   }
   for (const contents of pages) contents.send(UI_ZOOM_CHANNELS.changed, { factor });
   for (const contents of pages) contents.setZoomFactor(factor);
+  standalone?.applyZoom(factor);
   return factor;
 }
 
@@ -928,11 +943,73 @@ function createWindow(url: string, begin: 'service' | 'interface', opening: Wind
     // A view's webContents outlives its window: one still there (a window destroyed outright) is closed, unasked.
     for (const page of record.pages.everyPage()) if (!contentsOf(page).isDestroyed()) contentsOf(page).close();
     layoutKeeper?.save();
-    // Hidden browser hosts must not keep an inaccessible shell alive without a tray.
-    if (windows.size === 0 && !tray && !uninstalling && !quittingAfterProblem) app.quit();
+    quitIfNothingLeft();
   });
   enterMachine(record, opening.machineId, url, begin);
   return record;
+}
+
+/**
+ * Hidden browser hosts must not keep an inaccessible shell alive without a
+ * tray; an app's window open keeps it, as Timon's own windows do.
+ */
+function quitIfNothingLeft(): void {
+  if (windows.size === 0 && (standalone?.size ?? 0) === 0 && !tray && !uninstalling && !quittingAfterProblem) app.quit();
+}
+
+/**
+ * Opens what an app link asks for: the app's own window (`?window=1`), or its
+ * page in a Timon window. Before a window may open (the launch, an update or a
+ * release check), it waits for the next opening; a cold launch for an app's
+ * window then opens that window alone.
+ */
+function openStandaloneLink(link: StandaloneLink): void {
+  if (!interfaceUrl || releasePending || updateWindow || !standalone) {
+    if (link.window && liveWindows().length === 0) appOnlyLaunch = true;
+    pendingLink = link;
+    return;
+  }
+  const windowsOf = standalone;
+  if (link.window) {
+    void windowsOf.open(link.id).catch((error: unknown) => {
+      console.error(`[desktop] the window of ${link.id} did not open`, error);
+      showTimon(interfaceUrl);
+    });
+    return;
+  }
+  void windowsOf.pagePath(link.id).then((path) => openTimonAt(path ?? '/'));
+}
+
+/** The link that waited for an opening, if any. */
+function openPendingLink(): void {
+  const link = pendingLink;
+  pendingLink = null;
+  if (link) openStandaloneLink(link);
+}
+
+/**
+ * A page of the interface, asked for by an app's window or link: one more
+ * Timon window on this computer, at that route. A path checked against the
+ * interface's own origin, never an address.
+ */
+function openTimonAt(route: string): boolean {
+  appOnlyLaunch = false;
+  if (releasePending || updateWindow || !interfaceUrl) return false;
+  const request = parseOpenWindowRequest({ route }, interfaceUrl);
+  if (!request) return false;
+  const from = frontWindow()?.window.getNormalBounds() ?? null;
+  const record = createWindow(request.url, daemonUp ? 'interface' : 'service', {
+    placement: cascadeFrom(from, displayAreas()),
+    machineId: LOCAL_MACHINE_ID,
+  });
+  record.window.focus();
+  return true;
+}
+
+/** The person asks for Timon itself (the tray, the Dock, a second launch): its windows open even after an app's launch. */
+function showTimon(url: string): void {
+  appOnlyLaunch = false;
+  showWindow(url);
 }
 
 /**
@@ -952,6 +1029,10 @@ function openLayout(url: string, begin: 'service' | 'interface'): void {
 function showWindow(url: string): void {
   if (releasePending) { releaseCheckWindow?.show(); releaseCheckWindow?.focus(); return; }
   if (updateWindow) { updateWindow.window.show(); updateWindow.window.focus(); return; }
+  openPendingLink();
+  standalone?.resume();
+  // Started for an app's window: Timon answering does not open its own on top of it.
+  if (appOnlyLaunch && liveWindows().length === 0) return;
   const open = liveWindows();
   if (open.length > 0) {
     for (const { pages } of open) {
@@ -973,6 +1054,7 @@ function showWindow(url: string): void {
  * first window exists there is nothing to add to: the usual opening runs.
  */
 function openNewWindow(machineId: string | null = null): void {
+  appOnlyLaunch = false;
   if (releasePending || updateWindow || !interfaceUrl || liveWindows().length === 0) {
     if (interfaceUrl) showWindow(interfaceUrl);
     return;
@@ -1030,11 +1112,15 @@ function rearmAppIfDown(cfg: DesktopConfig, uiUrl: string): void {
 /** The daemon will not come up: the waiting pages must stop claiming it is starting. */
 function failStartup(): void {
   for (const { pages } of windows.list()) for (const { view: { startup } } of pages.list()) startup.fail();
+  standalone?.fail();
 }
 
 /** Waiting page while the service starts; `showWindow` moves it on once the daemon answers. */
 function showStartingWindow(url: string): void {
   if (releasePending || updateWindow || liveWindows().length > 0) return;
+  // An app's window waits on its own page.
+  openPendingLink();
+  if (appOnlyLaunch) return;
   openLayout(url, 'service');
 }
 
@@ -1114,7 +1200,7 @@ function refreshTray(cfg: DesktopConfig, uiUrl: string): void {
   const t = shellText(uiLocale());
   const diagnostic = diagnosticCopy(uiLocale(), process.platform);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: t('menu.open', { appName: DISPLAY_NAME }), click: () => showWindow(uiUrl) },
+    { label: t('menu.open', { appName: DISPLAY_NAME }), click: () => showTimon(uiUrl) },
     { label: newWindowCopy(uiLocale()).item, click: () => openNewWindow() },
     { label: t('menu.daemon', { state: daemonUp ? 'running' : 'unreachable', origin: originOf(cfg.daemon.listen) }), enabled: false },
     { label: diagnostic.trayItem, click: () => { void reportProblem({ type: 'info', message: diagnostic.trayMessage, detail: diagnostic.trayDetail }); } },
@@ -1626,7 +1712,7 @@ function pageFetch(caller: Caller): (url: string, init?: RequestInit) => Promise
  */
 function installMachineHeader(): void {
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
-    callback({ requestHeaders: withMachineHeader(details, (id) => windows.pinnedFor(id)) });
+    callback({ requestHeaders: withMachineHeader(details, (id) => windows.pinnedFor(id) ?? standalone?.pinnedFor(id) ?? null) });
   });
 }
 
@@ -1678,6 +1764,7 @@ async function main(): Promise<void> {
     },
     microphone,
     log: (line) => console.log(line),
+    appWindow: (contents, permission, isMainFrame, origin) => standalone?.webPermission(contents, permission, isMainFrame, origin) ?? null,
   });
   installMachineHeader();
   await initShellLocale();
@@ -2055,9 +2142,73 @@ function refuseIncompleteInstall(problem: RuntimeProblem): void {
     .finally(() => app.exit(1));
 }
 
+/** The windows of standalone apps, with what they share of Timon's: the waiting page, the keys, the interface size. */
+function createStandaloneWindows(): StandaloneWindows {
+  const windowsOf = new StandaloneWindows({
+    home: desktopHome,
+    preload: fileURLToPath(new URL('./standalone-preload.cjs', import.meta.url)),
+    frameless: framelessWindows,
+    origin: () => (interfaceUrl ? new URL(interfaceUrl).origin : ''),
+    daemonUp: () => daemonUp,
+    zoom: () => currentUiZoom,
+    setZoom: (factor) => applyUiZoom(factor, true),
+    stepZoom: (direction) => applyUiZoom(stepUiZoom(currentUiZoom, direction), true),
+    background: (scheme) => windowBackground(scheme ?? windowScheme(desktopHome, LOCAL_MACHINE_ID)),
+    startup: (contents, url) => new StartupView(contents, url, {
+      locale: uiLocale, scheme: () => windowScheme(desktopHome, LOCAL_MACHINE_ID), firstRun, frameless: framelessWindows,
+      probe: probeUi,
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      now: Date.now,
+      onGiveUp: () => console.log('[standalone] the interface did not answer: the app window says so'),
+      onLoaded: (loaded) => console.log(`[standalone] app window loaded: ${new URL(loaded).pathname}`),
+    }),
+    launchCommand: shellLaunchCommand(),
+    windowsIcon: (id) => {
+      const icon = join(appIconStoreIn(app.getPath('userData')), `${id}.ico`);
+      return existsSync(icon) ? icon : null;
+    },
+    rasterize: rasterizeInHiddenWindow,
+    openInTimon: openTimonAt,
+    openExternal: (url) => { void shell.openExternal(url); },
+    locale: uiLocale,
+    contextMenu: (params, contents) => contextMenuTemplate(params, contents, uiLocale()),
+    onKey: (input, contents) => {
+      const zoom = zoomShortcut(input, process.platform);
+      if (zoom) { applyUiZoom(stepUiZoom(currentUiZoom, zoom), true); return true; }
+      const reload = reloadShortcut(input, process.platform);
+      if (!reload) return false;
+      if (reload === 'force') contents.reloadIgnoringCache();
+      else contents.reload();
+      return true;
+    },
+    onWheelZoom: (direction) => { applyUiZoom(stepUiZoom(currentUiZoom, direction), true); },
+    confirmLeave: (w) => uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME)) === UNLOAD_LEAVE,
+    log: (line) => console.log(line),
+    allClosed: quitIfNothingLeft,
+  });
+  windowsOf.installIpc();
+  return windowsOf;
+}
+
 function startShell(): void {
   // First, before Electron is ready: only the shell that holds the home asks.
   if (app.isPackaged && process.platform === 'win32') earlyWindowsTask = readWindowsTask();
+  standalone = createStandaloneWindows();
+  // `timon://app/<id>` opens a standalone app: claimed from the system by a package only. From the
+  // sources the executable is Electron itself, and a launcher hands the link over on the command line.
+  if (app.isPackaged && !app.isDefaultProtocolClient(STANDALONE_SCHEME)) {
+    console.log(`[desktop] ${STANDALONE_SCHEME}:// links: ${app.setAsDefaultProtocolClient(STANDALONE_SCHEME) ? 'claimed' : 'refused by the system'}`);
+  }
+  // A launch for an app (its launcher on Windows and Linux) opens its window alone.
+  const launchLink = standaloneLinkFromArgv(process.argv);
+  if (launchLink) openStandaloneLink(launchLink);
+  // macOS hands links over by event, before the app is ready on a cold launch.
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    const link = parseStandaloneAppLink(url);
+    if (!link) { console.log('[desktop] open-url: not a standalone app link, ignored'); return; }
+    openStandaloneLink(link);
+  });
   const restartAfterSetup = setupRestarter({
     validate: () => {
       if (!existsSync(join(desktopHome, 'timon.config.json'))) {
@@ -2478,15 +2629,22 @@ function startShell(): void {
   // A second launch opens one more window (multi-window V3): three screens,
   // three windows, each on its machine. While the interface is failing or a
   // check or update window is up, it is the gesture that brings them back.
-  app.on('second-instance', (_event, _argv, _cwd, launch: unknown) => {
+  app.on('second-instance', (_event, argv, _cwd, launch: unknown) => {
     // A browser host waiting for this home asks for the lock every few seconds: not a launch.
     if (launchedByBrowserHost(launch)) return;
+    // An app's launcher (Windows, Linux) starts Timon again with the app's link: its window, here.
+    const link = standaloneLinkFromArgv(argv);
+    if (link) {
+      console.log(`[desktop] second launch for the app ${link.id}${link.window ? ' (its window)' : ''}`);
+      openStandaloneLink(link);
+      return;
+    }
     const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });
     const url = originOf(cfg.app.listen);
     // Another build launched: its pages would ask for bridges this main process does not have.
     if (launchedOtherBuild(ownBuild, launch)) {
       console.log(`[desktop] another build was launched (${String((launch as LaunchData).build)}, running ${ownBuild}): asking for a restart`);
-      showWindow(url);
+      showTimon(url);
       const copy = staleShellCopy(uiLocale(), DISPLAY_NAME);
       const parent = frontWindow()?.window;
       void (parent ? dialog.showMessageBox(parent, { type: 'info', title: DISPLAY_NAME, ...copy }) : dialog.showMessageBox({ type: 'info', title: DISPLAY_NAME, ...copy }))
@@ -2496,7 +2654,7 @@ function startShell(): void {
     // Reopening Timon after the interface gave up is the gesture that retries it.
     const failed = windows.list().some(({ pages }) => pages.list().some(({ view }) => view.startup.state === 'failed'));
     if (daemonUp && failed) rearmAppIfDown(cfg, url);
-    if (failed || !daemonUp) { showWindow(url); return; }
+    if (failed || !daemonUp) { showTimon(url); return; }
     openNewWindow();
   });
   // The page asks for its window to drive another machine (the machine
@@ -2664,7 +2822,7 @@ function startShell(): void {
   });
   // macOS: a click on the Dock icon with no window left (browser sessions keep the app) opens them again.
   app.on('activate', () => {
-    if (interfaceUrl && liveWindows().length === 0) showWindow(interfaceUrl);
+    if (interfaceUrl && liveWindows().length === 0) showTimon(interfaceUrl);
   });
   // The last lines before a crash at exit say how far the shutdown went (TODO #478).
   app.on('will-quit', () => console.log('[desktop] shutdown: will-quit'));
