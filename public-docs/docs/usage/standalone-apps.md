@@ -1,0 +1,84 @@
+---
+title: Install a plugin as an app
+sidebar_position: 7
+---
+
+Some page plugins can become an app of your computer. The app opens the plugin's page alone, in a window of its own, without Timon's menu or side panels. It has its own name and icon in the Windows Start menu and taskbar, the Linux applications menu and dock, or the macOS Dock and app switcher. It still runs on the Timon installed on this computer: Timon starts by itself when you open the app.
+
+You install an app from Timon's **desktop app**. In a web browser Timon cannot add anything to your computer: the dialog asks you to open the desktop app, and an app you already installed can still be opened in a browser tab.
+
+## Install an app
+
+1. Open **Plugins** and click the plugin to open its sheet. A plugin that offers an app shows an **App** row, for example *Opens in its own window, as Acme Mail*. A plugin that is turned off says so: turn it on first.
+2. Click **Install**. The dialog asks for a name and a logo, and shows a preview.
+3. Click **Install** at the bottom of the dialog. A message confirms that the app is installed, and the **On this computer** row says *Installed*.
+
+Each person installs apps for their own account, up to 32 apps per account. An app installed on one computer is listed in your account on your other computers too, where its sheet says *Installed in your account, not on this computer*: click **Install here** to add its launcher there as well.
+
+### Choose the name
+
+The dialog suggests the name the plugin gives, and you can type another one. The name appears under the icon and in the window's title, and it becomes a file name on your computer, so it must be valid on Windows, macOS and Linux. The dialog says why a name is refused:
+
+- `< > : " / \ | ? *` are not allowed;
+- the name cannot start or end with a space or a dot;
+- names Windows keeps for devices are refused: `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, with or without an extension, `CONIN$` and `CONOUT$`;
+- 64 characters at most, and fewer when the name is made of emoji or rare characters, which take more room in a macOS file name;
+- invisible marks such as text-direction characters are refused;
+- two of your apps cannot have the same name, whatever the case of the letters.
+
+### Choose the logo
+
+Pick one of these:
+
+- **Plugin logo**: the icon the plugin provides for its app. *This plugin has none* means the plugin's icon could not be used; pick another option.
+- **Generate a logo**: describe the app if you like, pick a style (**Flat**, **Outline**, **Gradient** or **Monogram**), then click **Generate**. An agent draws three logos; pick one, or click **Generate again**. The drawing runs on your main agent's provider (or, without one, on another provider set up on this Timon), as a short request without tools; it can take up to two minutes, and one request runs at a time. A drawing that holds anything other than shapes, colours and text is dropped. If no provider is set up on this Timon, the dialog says so. Nothing is kept until you install.
+- **Import an image**: a PNG of 16 to 2048 pixels a side, or an SVG, 256 KB at most. Timon checks the file by its content, not by its name. An SVG that holds a script or a link to something outside the file is refused.
+- **Initial badge**: a coloured disc with the first letter of the name.
+
+The **Preview** shows the icon at 16, 32 and 128 pixels on a light and on a dark background, as it will look in a menu, a taskbar or a dock. Check that it stays readable at 16 pixels.
+
+## Where to find the app
+
+| System | Where the app appears |
+| --- | --- |
+| Windows | Start menu, in the **Timon Apps** folder, under the name you chose. The app's window has its own taskbar button with its logo, separate from Timon's. Right-click the button to pin it to the taskbar. |
+| macOS | **Applications › Timon Apps** in your home folder (`~/Applications/Timon Apps/<name>.app`). Open it from the Finder, Launchpad or the Dock. It is an application of its own: its name and icon appear in the Dock, the app switcher (Cmd-Tab) and the menu bar, with **Quit <name>** in its menu. To keep it in the Dock, right-click its icon and choose **Options › Keep in Dock**. |
+| Linux | The applications menu or grid, among the utilities, with its icon. The window groups under the app's own icon in the dock or taskbar, separate from Timon's. Its launcher is `~/.local/share/applications/timon-app-<id>.desktop`. |
+
+## Use the app
+
+- **Open it** from its launcher, or from the plugin's sheet in Timon with **Open**. If Timon is not running, it starts first; only the app's window opens, not Timon's main window. Opening the app again brings its window back rather than opening a second one.
+- **Close its window** when you are done: Timon keeps running, in the notification area or the menu bar. The window remembers its size and place.
+- **Badge and notifications**: if the plugin uses them, a count appears on the app's icon (on Linux, in docks that show counts, such as the Ubuntu dock and KDE's task manager), and the app can show system notifications under its name. The first time, Timon asks *Allow <name> to show notifications?*; your answer is kept for this app until you uninstall it. Clicking a notification opens the app.
+- **Tray icon**: an app whose plugin asks for one shows an icon in the system tray while its window is open, with **Open** and **Close** in its menu.
+- **Email links**: an email app can offer, in its own settings, to open the email links of your computer. Timon then asks *Open email links with <name>?*, and nothing changes unless you click **Use <name>**. From then on, clicking an email address anywhere opens a new message in the app; it is never sent without you. Turn it off in the app, or pick another email app in your system's settings.
+- **Links to other pages**: a link to another page of Timon opens in a Timon window, and the app's window stays on its page. A web address opens in your browser.
+- **When Timon does not answer**, the window says so and reconnects by itself; **Try again now** tries at once. If your session ended, the window asks you to sign in again and then comes back to the app.
+
+## Update an app
+
+Open the plugin's sheet and click **Manage** on the **App** row. Change the name or the logo, then click **Update**: Timon rewrites the launcher with the new name and icon. On macOS the old `.app` disappears and the new one takes its place in **Timon Apps**.
+
+When you update Timon itself, nothing is needed. On macOS each app is rebuilt for the new version of Timon the next time you open it, or when Timon starts.
+
+## Repair a launcher
+
+If a launcher was removed from this computer, the **On this computer** row says *Launcher missing*: click **Repair** to write it again. Timon also writes back, at each start, the launchers of the apps installed on this computer. Deleting a launcher by hand is therefore not the way to remove an app: uninstall it.
+
+## Uninstall an app
+
+Open the plugin's sheet, click **Manage**, then **Uninstall**, and confirm with **Confirm uninstall**. Timon closes the app's window, removes its launcher, its icons and, on macOS, its `.app`, gives the email links back if the app had them, and removes the app from your account. The **Timon Apps** folder goes too once it is empty. Timon never removes a file it did not write: a copy of a shortcut you made yourself stays.
+
+An app uninstalled from another of your computers loses its launcher on this one the next time Timon starts here.
+
+Turning off or uninstalling the plugin does not uninstall the app: its launcher stays, and its window says the app is unavailable, with a button that opens Timon. Turn the plugin back on to use the app again.
+
+## Known limits
+
+- Apps are installed from the desktop app only. A browser can open an installed app in a tab, without its own window or icon.
+- Uninstalling Timon leaves the launchers of your apps behind. Uninstall the apps first.
+- On macOS, the app is built by the installed Timon application. After an update of Timon, the app may ask again whether it can show notifications.
+- On macOS, the app keeps its own browser storage: something the plugin's page saved only in the browser, such as a display preference, may differ between the app and Timon's window.
+- On Windows, a notification may show Timon as its sender rather than the app.
+- On Linux, whether the window groups under the app's icon rather than Timon's depends on your desktop environment.
+- The page in the app's window is the plugin's page alone: Timon's menus, widgets and side panels are not there.

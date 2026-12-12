@@ -35,15 +35,7 @@ With several accounts, a restricted role sees a card of the chat's columns only 
 
 ## Install a page as an app
 
-A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the applications menu, the taskbar or the Dock. Its sheet then shows an **App** row; **Install** opens the dialog.
-
-- **Name**: the plugin's suggestion, which you can change. A name becomes a file name on Windows, macOS and Linux, so the dialog refuses `< > : " / \ | ? *`, a space or a dot at either end, the device names Windows keeps (`CON`, `NUL`, `COM1`…), more than 64 characters (fewer for a name made of emoji, which macOS would not accept as a file name), invisible marks, and a name another of your apps already has.
-- **Logo**: the plugin's own logo; **Generate a logo**, where an agent draws three variants from your description and the style you pick (it runs on your main agent's provider, without tools; a drawing that holds anything but shapes and colours is dropped); **Import an image**, a PNG of 16 to 2048 pixels a side or an SVG, 256 KB at most, checked by its content (an SVG with a script or a link out of the file is refused); or the **Initial badge**, a coloured disc with the first letter of the name.
-- **Preview**: the icon at 16, 32 and 128 pixels, on a light and a dark background.
-
-Once installed, **On this computer** says where the launcher stands. If you removed it by hand, **Repair** writes it again. Change the name or the logo and **Update** rewrites the launcher; **Open** shows the app's window; **Uninstall**, confirmed by a second click, removes the launcher and the app. On macOS the launchers come in a later version: the app is installed in your account and opens in its own window from Timon.
-
-In a web browser no launcher can be written: the dialog says to open Timon's desktop app, and an app already installed can still be opened in a tab.
+A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the Start menu, the applications menu or the Dock. Its sheet then shows an **App** row; **Install** opens a dialog where you choose the app's name and logo, drawn by an agent or imported, with a preview at every size. Once it is installed, **Manage** on the same row opens it, updates its name or logo, repairs its launcher or uninstalls it. The desktop app is needed to install one; a browser can only open an installed app in a tab. See [Install a plugin as an app](standalone-apps.md).
 
 ## Team packs
 
