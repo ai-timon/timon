@@ -1,0 +1,54 @@
+/**
+ * The desktop's copy of the standalone-app formats frozen by the daemon
+ * (`orchestrator/src/standalone-apps/format.ts`): the two packages are built
+ * apart, so the values are repeated here and `app-install-format.test.ts`
+ * compares both, value by value and name by name.
+ *
+ * Only what the launchers need: the id they are keyed by, the link they
+ * open, the identity each system groups an app's windows by, the folder of
+ * the Start menu, and the rule a name meets before it becomes a file name.
+ */
+
+/** An app's id, minted by the daemon. */
+export const STANDALONE_APP_ID_RE = /^app_[a-z0-9]{16}$/;
+
+export function isStandaloneAppId(value: unknown): value is string {
+  return typeof value === 'string' && STANDALONE_APP_ID_RE.test(value);
+}
+
+/** `timon://app/<id>`, and `?window=1` for a window of its own: what a launcher opens. */
+export function standaloneAppLink(id: string, opts: { window?: boolean } = {}): string {
+  if (!isStandaloneAppId(id)) throw new Error('invalid standalone app id');
+  return `timon://app/${id}${opts.window ? '?window=1' : ''}`;
+}
+
+/** Windows groups an app's windows and its taskbar icon by this id. */
+export function windowsAppUserModelId(id: string): string {
+  return `com.timon.app.${id}`;
+}
+
+/** Linux: the `WM_CLASS` of the app's windows, matched by its `.desktop` file (`StartupWMClass`). */
+export function linuxWmClass(id: string): string {
+  return `timon-app-${id}`;
+}
+
+/** The folder of the launchers in the system's menu. */
+export const STANDALONE_LAUNCHER_FOLDER = 'Timon Apps';
+
+export const STANDALONE_APP_NAME_MAX = 64;
+
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*]/;
+/** Control characters, and the marks that reverse or isolate the direction of text. */
+const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
+
+/** Why `name` cannot be an app's name, or `null`: the daemon's rule, repeated because the name becomes a file here. */
+export function standaloneAppNameProblem(name: string): string | null {
+  if (name.length === 0) return 'the name is empty';
+  if ([...name].length > STANDALONE_APP_NAME_MAX) return `the name is longer than ${STANDALONE_APP_NAME_MAX} characters`;
+  if (UNSAFE_NAME_CHARS_RE.test(name)) return 'the name holds a control character';
+  if (FORBIDDEN_NAME_CHARS_RE.test(name)) return 'the name holds a character a file name cannot hold (< > : " / \\ | ? *)';
+  if (/^[\s.]|[\s.]$/u.test(name)) return 'the name starts or ends with a space or a dot';
+  if (WINDOWS_RESERVED_RE.test(name)) return 'the name is one Windows reserves for a device';
+  return null;
+}
