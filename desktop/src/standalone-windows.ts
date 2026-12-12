@@ -260,6 +260,12 @@ export class StandaloneWindows {
     });
     contents.on('will-navigate', (event, target) => { if (!follow(target)) event.preventDefault(); });
     contents.on('will-redirect', (event, target) => { if (!follow(target)) event.preventDefault(); });
+    // A page of Timon reached without a load (`history.pushState`): Timon shows it, the app stays on its page.
+    contents.on('did-navigate-in-page', (_event, target, isMainFrame) => {
+      if (!isMainFrame || follow(target)) return;
+      if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
+      else void contents.loadURL(new URL(standaloneWindowRoute(id), origin).href);
+    });
     contents.on('did-fail-load', (_event, _code, _desc, _url, isMainFrame) => { if (isMainFrame) void entry.startup.retry(); });
     // Back on the app after signing in: what the person may use is read again.
     contents.on('did-navigate', (_event, target) => {

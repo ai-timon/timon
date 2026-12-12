@@ -103,6 +103,11 @@ test('the window stays on its app, signs in where it stands, and sends the rest 
   assert.deepEqual(standaloneNavigation(`${ORIGIN}/standalone/${OTHER}`, ORIGIN, ID), { kind: 'timon', route: `/standalone/${OTHER}` });
   assert.deepEqual(standaloneNavigation(`${ORIGIN}/acme-mail/inbox?m=1#x`, ORIGIN, ID), { kind: 'timon', route: '/acme-mail/inbox?m=1' });
   assert.deepEqual(standaloneNavigation(`${ORIGIN}/standalone/${ID}/x`, ORIGIN, ID), { kind: 'timon', route: `/standalone/${ID}/x` });
+  // A plugin's `ctx.navigate` (a load of the page): "Open Plugins", "Open Agents" go to Timon's window.
+  assert.deepEqual(standaloneNavigation(`${ORIGIN}/plugins`, ORIGIN, ID), { kind: 'timon', route: '/plugins' });
+  assert.deepEqual(standaloneNavigation(`${ORIGIN}/agents?agent=mail`, ORIGIN, ID), { kind: 'timon', route: '/agents?agent=mail' });
+  // The app's own page with a query (a `mailto` handed over) stays in its window.
+  assert.deepEqual(standaloneNavigation(`${ORIGIN}/standalone/${ID}?mailto=mailto%3Aa%40b.c`, ORIGIN, ID), { kind: 'allow' });
   // Another origin: the system's browser for the web, nothing for the rest.
   assert.deepEqual(standaloneNavigation('https://example.com/a', ORIGIN, ID), { kind: 'external', url: 'https://example.com/a' });
   assert.deepEqual(standaloneNavigation(`http://127.0.0.1:3001/standalone/${ID}`, ORIGIN, ID), { kind: 'external', url: `http://127.0.0.1:3001/standalone/${ID}` });
