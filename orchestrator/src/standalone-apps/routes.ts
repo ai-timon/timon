@@ -15,6 +15,10 @@
  *    mission or a plugin's token are refused (403): an app is a launcher on a
  *    person's system, which only that person decides. Another account's app
  *    answers 404, the same as an unknown one.
+ *  - `POST /api/standalone-apps/logo-drafts` (three logos drawn by a text
+ *    agent, for a plugin the person may install): a person only, like the
+ *    writes; one request at a time per account. Nothing is stored: the
+ *    person picks a draft, which then goes through `POST` or `PATCH`.
  *
  * Every body goes through a strict zod schema; a name must be a file name on
  * Windows, macOS and Linux (`format.ts`), a logo a checked PNG or SVG
@@ -35,6 +39,10 @@ import {
   standaloneWindowRoute,
 } from './format.js';
 import { STANDALONE_LOGO_MAX_CHARS, logoDataUrlProblem, pluginIconLogo } from './logo.js';
+import {
+  LOGO_DRAFT_DESCRIPTION_MAX, LOGO_DRAFT_STYLES, LOGO_DRAFT_SYSTEM_PROMPT, LOGO_DRAFT_TIMEOUT_MS, LogoDraftUnavailableError,
+  logoDraftPrompt, parseLogoDrafts, runLogoDraftsWithMainAgent, type LogoDraftRunner,
+} from './logo-drafts.js';
 import { STANDALONE_APPS_PER_OWNER_MAX, StandaloneAppStore, sameAppName, type StandaloneApp } from './store.js';
 
 /** What the routes read of an installed plugin: the loader's status, narrowed. */
@@ -49,6 +57,8 @@ export type StandaloneAppRoutesOptions = {
   store?: StandaloneAppStore;
   /** The installed plugins; the loader of the app by default. */
   plugins?: (req: Request) => readonly StandalonePluginSource[];
+  /** The text agent that draws logo drafts; the main agent's backend by default. */
+  logoDrafts?: LogoDraftRunner;
 };
 
 const nameSchema = z.string().max(STANDALONE_APP_NAME_MAX * 4).superRefine((name, ctx) => {
@@ -73,6 +83,14 @@ const updateBodySchema = z.strictObject({
   /** `null` puts the plugin's own icon back. */
   logo: logoSchema.nullable().optional(),
 }).refine((body) => body.name !== undefined || body.logo !== undefined, 'nothing to change: give `name` or `logo`');
+
+const logoDraftsBodySchema = z.strictObject({
+  pluginId: z.string().regex(/^[a-z0-9@/._-]{1,214}$/),
+  /** The name the dialog shows; absent or not a valid name: the plugin's `defaultName`. */
+  name: z.string().max(STANDALONE_APP_NAME_MAX * 4).optional(),
+  description: z.string().max(LOGO_DRAFT_DESCRIPTION_MAX).optional(),
+  style: z.enum(LOGO_DRAFT_STYLES).optional(),
+});
 
 type EligiblePlugin = {
   pluginId: string;
@@ -220,6 +238,50 @@ export function registerStandaloneAppRoutes(router: Router, opts: StandaloneAppR
     const app = store.create({ pluginId: plugin.id, ownerUserId: owner, name, logo });
     publish(req, 'installed', app, []);
     res.status(201).json(appView(app, true, false));
+  });
+
+  const drafting = new Set<string>();
+  const runDrafts = opts.logoDrafts ?? runLogoDraftsWithMainAgent;
+
+  router.post('/api/standalone-apps/logo-drafts', async (req, res) => {
+    const owner = requirePerson(req, res);
+    if (!owner) return;
+    const parsed = logoDraftsBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) { invalid(res, parsed.error); return; }
+    const body = parsed.data;
+    const plugin = eligibleFor(req).find((source) => source.id === body.pluginId);
+    if (!plugin) {
+      res.status(404).json(apiError('standalone_plugin_unknown', 'this plugin does not offer a standalone app'));
+      return;
+    }
+    // Each request is a model run on the person's subscription: one at a time per account.
+    if (drafting.has(owner)) {
+      res.status(409).json(apiError('standalone_logo_busy', 'logos are already being drawn for this account'));
+      return;
+    }
+    drafting.add(owner);
+    try {
+      const name = body.name !== undefined && !standaloneAppNameProblem(body.name) ? body.name : plugin.manifest.standalone.defaultName;
+      const prompt = logoDraftPrompt({
+        name, pluginLabel: plugin.manifest.label ?? plugin.id, description: body.description, style: body.style,
+      });
+      const drafts = parseLogoDrafts(await runDrafts(prompt, LOGO_DRAFT_SYSTEM_PROMPT, LOGO_DRAFT_TIMEOUT_MS));
+      if (drafts.length === 0) {
+        res.status(422).json(apiError('standalone_logo_unusable', 'the agent drew no logo that passes the checks'));
+        return;
+      }
+      res.json({ drafts });
+    } catch (error) {
+      // The message can name a backend, a path or a model: the log keeps it, the person gets a code.
+      console.warn(`[standalone-apps] logo drafts failed: ${error instanceof Error ? error.message : String(error)}`);
+      if (error instanceof LogoDraftUnavailableError) {
+        res.status(503).json(apiError('standalone_logo_unavailable', 'no agent can draw a logo on this Timon'));
+      } else {
+        res.status(502).json(apiError('standalone_logo_failed', 'the agent could not draw a logo'));
+      }
+    } finally {
+      drafting.delete(owner);
+    }
   });
 
   router.patch('/api/standalone-apps/:id', (req, res) => {
