@@ -29,6 +29,7 @@ import {
 } from '@/lib/standalone-app';
 import { StandaloneAppProvider, standaloneAppValue } from './standalone-app-context';
 import { StandaloneTitleBar } from './standalone-title-bar';
+import { StandaloneHomeScreen } from './standalone-home-screen';
 
 /** The last name and logo seen for an app, so a window that cannot reach Timon still says whose window it is. */
 const SEEN_KEY = 'timon:standalone-app:';
@@ -118,6 +119,7 @@ export function StandaloneWindow({ id, load = loadStandaloneApp }: {
   return (
     <div data-timon-layout="app-frame" className="flex h-dvh flex-col bg-background text-foreground">
       <StandaloneTitleBar name={name} logo={logo} title={state.kind === 'ready' ? title : null} reconnecting={offline} />
+      {state.kind === 'ready' ? <StandaloneHomeScreen app={state.app} /> : null}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-auto">
         <StandaloneBody
           state={state}

@@ -3,6 +3,15 @@
     "loading": "Opening the app…",
     "reconnecting": "Reconnecting…",
     "openTimon": "Open Timon",
+    "home": {
+      "label": "Add to home screen",
+      "android": "Put {name} on your home screen, with its name and logo.",
+      "add": "Add to home screen",
+      "iosBefore": "To put {name} on your home screen, tap",
+      "iosAfter": "then Add to Home Screen.",
+      "share": "Share",
+      "dismiss": "Close"
+    },
     "unreachable": {
       "title": "Timon is not answering",
       "body": "This app needs Timon to run. It reconnects by itself as soon as Timon answers.",

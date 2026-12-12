@@ -10,7 +10,8 @@
         "unsupported": "Installée : s'ouvre dans sa fenêtre depuis Timon",
         "none": "Installée dans votre compte, pas sur cet ordinateur",
         "installed": "Installée sur cet ordinateur",
-        "missing": "Son lanceur a disparu de cet ordinateur"
+        "missing": "Son lanceur a disparu de cet ordinateur",
+        "mobile": "Installée : ajoutez-la à l'écran d'accueil de ce téléphone depuis sa fenêtre"
       },
       "unavailable": "Indisponible tant que son plugin est désactivé",
       "installOpen": "Installer en tant qu'app",
@@ -60,13 +61,15 @@
       "previewDark": "Sur fond sombre",
       "status": {
         "browserOffer": "Son lanceur s'ajoute depuis l'app de bureau Timon",
-        "unsupportedOffer": "Pas de lanceur sur ce système : elle s'ouvre depuis Timon"
+        "unsupportedOffer": "Pas de lanceur sur ce système : elle s'ouvre depuis Timon",
+        "mobileOffer": "Sur ce téléphone, elle se pose sur l'écran d'accueil avec son nom et son logo"
       },
       "repair": "Réparer",
       "repairing": "Réparation…",
       "installHere": "Installer l'app sur cet ordinateur",
       "open": "Ouvrir",
       "openTab": "Ouvrir dans un onglet",
+      "addToHome": "Ajouter à l'écran d'accueil",
       "install": "Installer en tant qu'app",
       "installing": "Installation…",
       "update": "Mettre à jour",
@@ -83,7 +86,9 @@
         "where": {
           "installed": "Son lanceur est avec vos applications",
           "unsupported": "Elle s'ouvre dans sa propre fenêtre depuis Timon",
-          "browser": "Ajoutez son lanceur depuis l'app de bureau Timon"
+          "browser": "Ajoutez son lanceur depuis l'app de bureau Timon",
+          "mobile": "Sa fenêtre s'ouvre et propose de l'ajouter à l'écran d'accueil",
+          "mobileIos": "Dans sa fenêtre, touchez Partager, puis Sur l'écran d'accueil"
         }
       },
       "toast": {

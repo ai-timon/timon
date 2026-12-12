@@ -10,7 +10,8 @@
         "unsupported": "Installed: opens in its own window from Timon",
         "none": "Installed in your account, not on this computer",
         "installed": "Installed on this computer",
-        "missing": "Its launcher is missing on this computer"
+        "missing": "Its launcher is missing on this computer",
+        "mobile": "Installed: add it to this phone's home screen from its window"
       },
       "unavailable": "Unavailable while its plugin is off",
       "installOpen": "Install as an app",
@@ -60,13 +61,15 @@
       "previewDark": "On a dark background",
       "status": {
         "browserOffer": "Its launcher is added from Timon's desktop app",
-        "unsupportedOffer": "No launcher on this system: it opens from Timon"
+        "unsupportedOffer": "No launcher on this system: it opens from Timon",
+        "mobileOffer": "On this phone, it goes on the home screen with its name and logo"
       },
       "repair": "Repair",
       "repairing": "Repairing…",
       "installHere": "Install the app on this computer",
       "open": "Open",
       "openTab": "Open in a tab",
+      "addToHome": "Add to home screen",
       "install": "Install as an app",
       "installing": "Installing…",
       "update": "Update",
@@ -83,7 +86,9 @@
         "where": {
           "installed": "Its launcher is with your applications",
           "unsupported": "It opens in its own window from Timon",
-          "browser": "Add its launcher from Timon's desktop app"
+          "browser": "Add its launcher from Timon's desktop app",
+          "mobile": "Its window opens and offers to add it to the home screen",
+          "mobileIos": "In its window, tap Share, then Add to Home Screen"
         }
       },
       "toast": {

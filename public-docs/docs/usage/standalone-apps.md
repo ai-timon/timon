@@ -5,7 +5,7 @@ sidebar_position: 7
 
 Some page plugins can become an app of your computer. The app opens the plugin's page alone, in a window of its own, without Timon's menu or side panels. It has its own name and icon in the Windows Start menu and taskbar, the Linux applications menu and dock, or the macOS Dock and app switcher. It still runs on the Timon installed on this computer: Timon starts by itself when you open the app.
 
-An app's launcher is written by Timon's **desktop app**. In a web browser Timon cannot add anything to your computer: you can still install the app in your account, and open it in a browser tab, then add its launcher from the desktop app.
+An app's launcher is written by Timon's **desktop app**. In a web browser Timon cannot add anything to your computer: you can still install the app in your account, and open it in a browser tab, then add its launcher from the desktop app. On a phone, the app goes on the home screen instead: see [Mobile](#mobile).
 
 ## Install an app
 
@@ -77,9 +77,31 @@ An app uninstalled from another of your computers loses its launcher on this one
 
 Turning off or uninstalling the plugin does not uninstall the app: its launcher stays, and its window says the app is unavailable, with a button that opens Timon. Turn the plugin back on to use the app again.
 
+## Mobile
+
+On a phone or a tablet that reaches your Timon in its browser (for example through Tailscale, see [Remote access](../installation/remote-access.md)), an app goes on the home screen with its own name and logo, apart from Timon's icon. Opened from there, it fills the screen without the browser's bars.
+
+1. Open **Plugins**, then the plugin's sheet, and tap **Install** (or **Manage** if the app is already in your account). The line above the button says *On this phone, it goes on the home screen with its name and logo*.
+2. Tap **Install**, then **Add to home screen**. The tab becomes the app's window.
+3. In the app's window:
+   - **Android** (Chrome, Edge, Brave…): tap **Add to home screen** in the line under the app's title, then confirm in the browser's dialog.
+   - **iPhone and iPad**: tap **Share**, then **Add to Home Screen**, as the line under the app's title says. Every browser of iOS works; Safari is the usual one.
+
+The line under the title can be closed with its cross: it stays closed for this app, until you come back from the plugin's sheet with **Add to home screen**. On Android, it only shows once the browser says the page can be installed; if it never appears, use the browser's menu, **Add to home screen** or **Install app**, from the app's window. The icon is the app's logo: a PNG logo is cut at the sizes the phone asks for, an SVG logo is used as it is (and drawn by the browser for the iPhone's icon), and an app without a logo gets its initial badge. On the icons Android shapes itself, and on the iPhone, the logo stands on a white plate.
+
+To change the name or the logo, update the app from the plugin's sheet, then remove the icon from the home screen and add it again: iOS never refreshes an icon already added, and Android does it in its own time. Removing the icon from the home screen does not uninstall the app from your account.
+
+**Badge and notifications on a phone**:
+
+- **iPhone and iPad** (iOS 16.4 or later): the count appears on the app's icon once the app has been allowed to show notifications. The app asks the first time it sends one.
+- **Android**: Chrome shows no count on the icon of a web app. The app's notifications appear under the browser's notifications, tagged with the app.
+- A notification appears while the app's window is open, or still in the background. Tapping it opens the app's window. Timon's own push notifications (decisions waiting for you) are not sent on an app's behalf: an app that is not open sends nothing.
+
 ## Known limits
 
-- A launcher is written from the desktop app only. A browser adds the app to your account and opens it in a tab, without its own window or icon.
+- A launcher is written from the desktop app only. A computer's browser adds the app to your account and opens it in a tab, without its own window or icon. A phone adds it to its home screen instead (see [Mobile](#mobile)).
+- On a phone, an app's notifications only come while its window is open or in the background; Timon does not push them to a closed app.
+- On Android, a web app shows no count on its icon.
 - Uninstalling Timon leaves the launchers of your apps behind. Uninstall the apps first.
 - On macOS, the app is built by the installed Timon application. After an update of Timon, the app may ask again whether it can show notifications.
 - On macOS, the app keeps its own browser storage: something the plugin's page saved only in the browser, such as a display preference, may differ between the app and Timon's window.

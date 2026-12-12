@@ -9,7 +9,9 @@
  * (`components/window-frame.tsx`): `timon-topbar-bar` makes it the drag area,
  * it is 3rem high like the band of the drawn buttons, and it keeps room at its
  * ends for them (Windows, Linux) or for the traffic lights (macOS). In a
- * browser those rooms are 0 and the bar is a plain header.
+ * browser those rooms are 0 and the bar is a plain header. Opened from a
+ * phone's home screen, the page paints under the status bar
+ * (`black-translucent`): the bar grows by the safe area above it.
  */
 import type { ReactElement } from 'react';
 import { AppWindow, Loader2 } from 'lucide-react';
@@ -25,7 +27,7 @@ export function StandaloneTitleBar({ name, logo, title, reconnecting = false }: 
   return (
     <header
       data-standalone-bar=""
-      className="timon-topbar-bar relative flex h-12 shrink-0 items-center gap-2.5 bg-chrome pl-[calc(0.875rem+var(--timon-window-lights-w,0px))] pr-[calc(0.875rem+var(--timon-window-controls-w,0px))]"
+      className="timon-topbar-bar relative flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center pt-[env(safe-area-inset-top,0px)] gap-2.5 bg-chrome pl-[calc(0.875rem+var(--timon-window-lights-w,0px))] pr-[calc(0.875rem+var(--timon-window-controls-w,0px))]"
     >
       {logo
         // eslint-disable-next-line @next/next/no-img-element -- a checked `data:` image, nothing to optimise

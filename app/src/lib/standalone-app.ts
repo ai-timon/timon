@@ -38,6 +38,13 @@ export function standaloneAppIdOf(pathname: string | null | undefined): string |
   return match?.[1] ?? null;
 }
 
+/**
+ * What a home-screen icon lays the logo on where the shape is the launcher's
+ * (a maskable icon, the iPhone's icon). White, like the plate a launcher puts
+ * behind an icon that does not fill its shape.
+ */
+export const STANDALONE_ICON_PLATE = '#ffffff';
+
 /** The capabilities a window may ask the desktop for (`STANDALONE_PERMISSIONS`). */
 export const STANDALONE_PERMISSIONS = ['notifications', 'badge', 'tray', 'alwaysOnTop'] as const;
 export type StandalonePermission = (typeof STANDALONE_PERMISSIONS)[number];
@@ -86,6 +93,13 @@ function summaryOf(raw: Record<string, unknown>): StandaloneAppSummary | null {
     // The daemon checked it; the window still paints nothing but an image address.
     logo: typeof logo === 'string' && LOGO_RE.test(logo) ? logo : null,
   };
+}
+
+/** App `id` of a `GET /api/standalone-apps` answer, offered or not, or `null` when the person has none by that id. */
+export function standaloneAppIn(body: unknown, id: string): StandaloneAppSummary | null {
+  const apps = Array.isArray(record(body)?.apps) ? record(body)!.apps as unknown[] : [];
+  const raw = apps.map(record).find((app) => app?.id === id) ?? null;
+  return raw ? summaryOf(raw) : null;
 }
 
 /**
