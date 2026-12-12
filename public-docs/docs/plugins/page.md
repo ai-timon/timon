@@ -78,7 +78,7 @@ On macOS the installed app is an application of its own, in `~/Applications/Timo
 
 | Permission | How it is granted | What it does |
 | --- | --- | --- |
-| `notifications` | Declared, then asked once per app, at its first notification (*Allow <name> to show notifications?*). The answer is kept until the app is uninstalled; a refusal makes `notify` resolve to `false` | `notify()` shows a notification of the system with the app's logo; a click opens the app's window. In a browser, the browser's own notifications after its own prompt |
+| `notifications` | Declared, then asked once per app, at its first notification (*Allow the app to show notifications?*). The answer is kept until the app is uninstalled; a refusal makes `notify` resolve to `false` | `notify()` shows a notification of the system with the app's logo; a click opens the app's window. In a browser, the browser's own notifications after its own prompt |
 | `badge` | Declared | `setBadge()` shows a count on the app's icon: an overlay on its taskbar button on Windows, its Dock tile on macOS, the docks that show launcher counts on Linux |
 | `tray` | Declared | While the window is open, an icon in the system tray with **Open** and **Close**; a click opens the window. Your page does not drive it |
 | `alwaysOnTop` | Declared | Accepted in the manifest; no gesture uses it yet |
