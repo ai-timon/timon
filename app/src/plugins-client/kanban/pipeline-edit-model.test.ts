@@ -19,6 +19,7 @@ import {
   type PipelineIssue,
 } from './pipeline-edit-model';
 import { setAgentType } from './agent-type-model';
+import { landingOf, landingView, touchesRepository } from './pipeline-landing';
 import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
 
 type SafeParse = { safeParse: (input: unknown) => { success: boolean; error?: { issues: unknown[] } } };
@@ -896,3 +897,36 @@ test('a person\'s step linked to a template that names its assignee: choosing th
 function updateStepFor(steps: PipelineStepView[], id: string, patch: (s: PipelineStepView) => PipelineStepView): PipelineStepView[] {
   return steps.map((s) => (s.id === id ? patch(s) : s));
 }
+
+test('the landing a save sends is one the daemon accepts, and goes when the steps no longer let it be chosen', async () => {
+  const schema = await daemonSchema();
+  const src = resolve(process.cwd(), '..', 'orchestrator', 'src');
+  const daemon = await import(pathToFileURL(resolve(src, 'pipeline-definition.ts')).href) as {
+    touchesRepository: (step: PipelineStepView) => boolean;
+  };
+  const code: PipelineStepView = { ...defaultStep('code', []), id: 'code', terminal: true };
+  const doc: PipelineStepView = { ...defaultStep('doc', []), id: 'doc', terminal: true };
+  const pr: PipelineStepView = { ...defaultStep('open_pr', []), id: 'pr', scope: 'job', createdBy: 'pilot' };
+  for (const s of [code, doc, pr, { ...defaultStep('review', []), id: 'review' }, { ...defaultStep('merge', []), id: 'merge' }]) {
+    assert.equal(touchesRepository(s), daemon.touchesRepository(s), `the daemon reads ${s.kind} the same`);
+  }
+
+  const kept = definitionBody({ name: 'Mine', steps: [code], landing: { branch: 'job', finish: 'keep' } });
+  assert.deepEqual(kept.landing, { branch: 'job', finish: 'keep' });
+  const parsed = schema.safeParse({ id: 'mine', version: 1, builtin: false, ...kept });
+  assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
+  assert.deepEqual(landingView({ steps: [code], landing: kept.landing }), { kind: 'set', where: 'job', finish: 'keep' });
+  assert.deepEqual(landingView({ steps: [code] }), { kind: 'set', where: 'project', finish: 'merge' });
+
+  // Nothing touches the repository, or the open_pr step decides: no landing sent.
+  assert.equal('landing' in definitionBody({ name: 'Doc', steps: [doc], landing: { branch: 'target' } }), false);
+  assert.deepEqual(landingView({ steps: [doc] }), { kind: 'none' });
+  assert.equal('landing' in definitionBody({ name: 'Forge', steps: [code, pr], landing: { branch: 'target' } }), false);
+  assert.deepEqual(landingView({ steps: [code, pr] }), { kind: 'pull_request' });
+
+  assert.deepEqual([landingOf('project', 'keep'), landingOf('target', 'keep'), landingOf('job', 'merge')],
+    [undefined, { branch: 'target' }, { branch: 'job', finish: 'merge' }]);
+  // A landing changed alone is a change to save.
+  assert.equal(hasChanges({ name: 'Mine', steps: [code] }, { name: 'Mine', steps: [code], landing: { branch: 'target' } }), true);
+  assert.equal(hasChanges({ name: 'Mine', steps: [code], landing: { branch: 'target' } }, { name: 'Mine', steps: [code], landing: { branch: 'target' } }), false);
+});

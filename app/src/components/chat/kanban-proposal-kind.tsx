@@ -42,7 +42,7 @@ export function handoffOf(p: KanbanProposal): ProposalHandoff {
   if (p.target === 'pipeline') {
     return {
       target: 'pipeline', id: p.op === 'update' ? p.id : null, version: p.baseVersion ?? p.proposed.version, baseCreatedAt,
-      name: p.proposed.name, steps: p.proposed.steps,
+      name: p.proposed.name, steps: p.proposed.steps, ...(p.proposed.landing ? { landing: p.proposed.landing } : {}),
     };
   }
   return { target: 'step', id: p.op === 'update' ? p.id : null, version: p.op === 'update' ? p.baseVersion : null, baseCreatedAt, body: templateBody(p.proposed) };

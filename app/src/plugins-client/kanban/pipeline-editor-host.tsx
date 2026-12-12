@@ -24,7 +24,7 @@ import { orderPipelines } from './pipeline-editor-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
 import { baseReplaced } from './kanban-proposal-model';
 import { subscribeHandoff, takeHandoff } from './proposal-handoff';
-import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
 import { ProductPipelineEditor } from './product-pipeline-editor';
 
 /** `?pipeline=<id>&project=<slug>`: what a link to the editor opens on. */
@@ -67,6 +67,13 @@ function withoutDraft(all: Drafts, id: string): Drafts {
 /** `all` with `draft` as the draft of `id`. */
 function withDraft(all: Drafts, id: string, draft: KanbanPipelineView): Drafts {
   return new Map(all).set(id, draft);
+}
+
+/** `pipeline` with `landing` as its landing; none removes it, so an
+ *  unchanged draft compares equal to what was read. */
+function withLanding(pipeline: KanbanPipelineView, landing: PipelineLanding | null | undefined): KanbanPipelineView {
+  const { landing: _landing, ...rest } = pipeline;
+  return landing ? { ...rest, landing } : rest;
 }
 
 /**
@@ -212,7 +219,7 @@ export function PipelineEditorHost(): ReactElement {
       // The record it was proposed against goes with the save: replaced after
       // this point, the daemon refuses it as a conflict.
       const expected = stored && next.baseCreatedAt != null ? { expectedCreatedAt: next.baseCreatedAt } : {};
-      setDrafts((all) => withDraft(all, id, { ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0, ...expected }));
+      setDrafts((all) => withDraft(all, id, withLanding({ ...base, name: next.name, steps: next.steps, version: stored ? next.version : 0, ...expected }, next.landing)));
       setSelectedId(id);
       setSelectedStepId(null);
     })();
@@ -287,11 +294,14 @@ export function PipelineEditorHost(): ReactElement {
     setDrafts((all) => withoutDraft(all, id));
   }, [setDrafts]);
 
-  const edit = useCallback((next: { name: string; steps: PipelineStepView[] }) => {
+  const edit = useCallback((next: { name: string; steps: PipelineStepView[]; landing?: PipelineLanding | null }) => {
     // The store is read, not `saving`: a change in the same frame as a save sees it.
     if (readOnly || !selected || owner === null || isWriting(owner)) return;
     const id = selected.id;
-    setDrafts((all) => withDraft(all, id, { ...(all.get(id) ?? selected), name: next.name, steps: next.steps }));
+    setDrafts((all) => {
+      const draft: KanbanPipelineView = { ...(all.get(id) ?? selected), name: next.name, steps: next.steps };
+      return withDraft(all, id, next.landing === undefined ? draft : withLanding(draft, next.landing));
+    });
   }, [readOnly, selected, owner, setDrafts]);
 
   /** Starts a write of the account, whose it is; null while one is in
@@ -314,8 +324,9 @@ export function PipelineEditorHost(): ReactElement {
       const written = id === NEW_PIPELINE_ID
         ? await createKanbanPipeline(body)
         // The version the draft was read at, never the list's latest.
+        // A landing the draft no longer has is removed (null), not kept.
         : await updateKanbanPipeline(id, {
-          ...body, version: sent.version, ...(sent.expectedCreatedAt !== undefined ? { expectedCreatedAt: sent.expectedCreatedAt } : {}),
+          ...body, landing: body.landing ?? null, version: sent.version, ...(sent.expectedCreatedAt !== undefined ? { expectedCreatedAt: sent.expectedCreatedAt } : {}),
         });
       if (!written.ok) {
         setNote(id, { error: written.error, conflict: written.conflict, issues: written.issues });

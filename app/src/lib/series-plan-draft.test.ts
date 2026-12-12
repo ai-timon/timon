@@ -121,3 +121,18 @@ test('a full or blocked storage costs the draft, never the form', () => {
   assert.doesNotThrow(() => clearSeriesPlanDraft(throwing, 'm1', form));
   assert.equal(loadSeriesPlanDraft(throwing, 'm1', form), null);
 });
+
+test('a pipeline\'s changed branch and end come back; a malformed one, or the earlier series-wide branch, does not', () => {
+  const storage = memoryStorage();
+  const kept = { kind: 'existing' as const, topic: '', picked: 'feat/x', finish: 'keep' as const, resolves: false };
+  storage.setItem(seriesPlanDraftKey('m1', form), JSON.stringify({
+    blocs: {}, picks: {}, notes: {}, note: '',
+    landings: { full: kept, 'Not An Id': kept, broken: { kind: 'sideways', finish: 'merge' } },
+    branch: 'old-topic', finish: 'keep',
+  }));
+  const loaded = loadSeriesPlanDraft(storage, 'm1', form)!;
+  assert.deepEqual({ ...loaded.landings }, { full: kept });
+  assert.equal('branch' in loaded, false);
+  storage.setItem(seriesPlanDraftKey('m1', form), JSON.stringify({ blocs: {}, picks: {}, notes: {}, note: '', branch: 'old-topic' }));
+  assert.equal(loadSeriesPlanDraft(storage, 'm1', form), null, 'nothing left to restore');
+});

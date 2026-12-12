@@ -7,7 +7,7 @@
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model';
 import type { AdjustmentSteps } from './pipeline-adjustment-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -116,14 +116,15 @@ async function write(url: string, method: 'POST' | 'PATCH', body: unknown): Prom
 }
 
 /** Creates a pipeline owned by the account: the daemon derives its id from the name. */
-export function createKanbanPipeline(body: { name: string; steps: PipelineStepView[] }): Promise<Write> {
+export function createKanbanPipeline(body: { name: string; steps: PipelineStepView[]; landing?: PipelineLanding }): Promise<Write> {
   return write(BASE, 'POST', body);
 }
 
-/** Saves a pipeline from the version it was read at: a newer stored one answers 409. */
+/** Saves a pipeline from the version it was read at: a newer stored one
+ *  answers 409. `landing` null removes it; absent keeps the stored one. */
 export function updateKanbanPipeline(
   id: string,
-  body: { name: string; steps: PipelineStepView[]; version: number; expectedCreatedAt?: number },
+  body: { name: string; steps: PipelineStepView[]; landing?: PipelineLanding | null; version: number; expectedCreatedAt?: number },
 ): Promise<Write> {
   return write(`${BASE}/${encodeURIComponent(id)}`, 'PATCH', body);
 }

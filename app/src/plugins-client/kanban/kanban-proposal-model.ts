@@ -9,13 +9,13 @@
  * person's click; the card only shows it, compares a change with the current
  * version, and hands it to the editor unsaved.
  */
-import type { KanbanPipelineView, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineLanding, PipelineStepView } from './pipeline-types';
 import type { StepTemplateBody, StepTemplateView } from './step-library-api';
 
 export const KANBAN_PIPELINE_PROPOSAL_KIND = 'kanban-pipeline';
 export const KANBAN_STEP_PROPOSAL_KIND = 'kanban-step';
 
-type Definition = { id: string; name: string; version: number; steps: PipelineStepView[] };
+type Definition = { id: string; name: string; version: number; steps: PipelineStepView[]; landing?: PipelineLanding };
 
 export type PipelineProposal = {
   target: 'pipeline';
@@ -99,19 +99,21 @@ export function proposedPipelineView(proposal: PipelineProposal): KanbanPipeline
   return {
     id: proposal.proposed.id, name: proposal.proposed.name, version: proposal.proposed.version, builtin: false,
     steps: proposal.proposed.steps, owner_user_id: null, created_at: null, updated_at: null,
+    ...(proposal.proposed.landing ? { landing: proposal.proposed.landing } : {}),
   };
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-export type PipelineDiff = { renamed: boolean; added: string[]; removed: string[]; changed: string[] };
+export type PipelineDiff = { renamed: boolean; landing: boolean; added: string[]; removed: string[]; changed: string[] };
 
-/** What a change does to a pipeline, step by step (by id). */
-export function pipelineDiff(before: Pick<Definition, 'name' | 'steps'>, after: Pick<Definition, 'name' | 'steps'>): PipelineDiff {
+/** What a change does to a pipeline, step by step (by id), and to its landing. */
+export function pipelineDiff(before: Pick<Definition, 'name' | 'steps' | 'landing'>, after: Pick<Definition, 'name' | 'steps' | 'landing'>): PipelineDiff {
   const old = new Map(before.steps.map((s) => [s.id, s]));
   const next = new Map(after.steps.map((s) => [s.id, s]));
   return {
     renamed: before.name !== after.name,
+    landing: !same(before.landing ?? null, after.landing ?? null),
     added: after.steps.filter((s) => !old.has(s.id)).map((s) => s.id),
     removed: before.steps.filter((s) => !next.has(s.id)).map((s) => s.id),
     changed: after.steps.filter((s) => old.has(s.id) && !same(old.get(s.id), s)).map((s) => s.id),
@@ -155,6 +157,8 @@ export type PipelineHandoff = {
   baseCreatedAt?: number | null;
   name: string;
   steps: PipelineStepView[];
+  /** The proposed landing; absent: the pipeline follows its project. */
+  landing?: PipelineLanding;
 };
 
 export type TemplateHandoff = {

@@ -2411,3 +2411,133 @@ test('an empty pipeline\'s first step may come from "Create a new step type…":
     await m.unmount();
   }
 });
+
+/* ── The landing: two markers on the canvas, one panel in the right column ── */
+
+const marker = (which: 'start' | 'end') => document.querySelector<HTMLElement>(`[data-landing-marker="${which}"]`);
+const landingPanel = () => document.querySelector<HTMLElement>('[data-landing-panel]');
+const landingChoice = (group: 'where' | 'finish', value: string) =>
+  document.querySelector<HTMLButtonElement>(`[data-landing-choice="${group}"] button[data-value="${value}"]`);
+
+test('the landing of an own pipeline: two markers open its panel, set, changed and cleared, saved with the pipeline', async () => {
+  let stored: KanbanPipelineView = userPipeline();
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method, body }) => {
+      if (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH') {
+        const { landing, ...rest } = body as { landing: KanbanPipelineView['landing'] | null; name: string; steps: KanbanPipelineView['steps'] };
+        stored = { ...userPipeline(), ...rest, ...(landing ? { landing } : {}), version: stored.version + 1 };
+        return Response.json({ pipeline: stored });
+      }
+      // The list read again after a save answers what was stored.
+      if (url === '/api/ui/kanban/pipelines') return Response.json({ pipelines: [...m.builtins, stored] });
+      return undefined;
+    },
+  });
+  try {
+    await openUserPipeline(m);
+    // Pills above the first step and below the last, not step cards.
+    assert.match(marker('start')!.textContent!, /^Start· follows the project$/);
+    assert.match(marker('end')!.textContent!, /^At the end of the series· as the project lands$/);
+    assert.equal(marker('start')!.hasAttribute('data-step-card'), false);
+    const canvas = document.querySelector('[data-pipeline-canvas="review-twice"]')!;
+    const order = Array.from(canvas.querySelectorAll('[data-landing-marker], [data-step-card]'))
+      .map((el) => el.getAttribute('data-landing-marker') ?? el.getAttribute('data-step-card'));
+    assert.deepEqual(order, ['start', 'code', 'review', 'merge', 'end']);
+
+    await m.click(marker('end'));
+    assert.ok(landingPanel(), 'the Landing panel in place of the step inspector');
+    assert.ok(!document.querySelector('[data-pipeline-inspector="code"]'));
+    assert.equal(marker('end')!.getAttribute('aria-pressed'), 'true');
+    assert.equal(document.querySelectorAll('[data-step-card][aria-pressed="true"]').length, 0, 'no step stays selected');
+    assert.match(landingPanel()!.textContent!, /Landing.*A setting of the pipeline, not of a step/);
+    assert.equal(landingChoice('where', 'project')!.getAttribute('aria-pressed'), 'true');
+    assert.ok(!landingChoice('finish', 'merge'), 'no end to choose while it follows the project');
+
+    await m.click(landingChoice('where', 'job'));
+    assert.equal(landingPanel()!.getAttribute('data-landing-panel'), 'job');
+    assert.equal(landingChoice('finish', 'merge')!.getAttribute('aria-pressed'), 'true');
+    await m.click(landingChoice('finish', 'keep'));
+    assert.match(marker('start')!.textContent!, /one branch per series/);
+    assert.match(marker('end')!.textContent!, /the work stays on the branch/);
+    assert.ok(document.querySelector('[data-pipeline-item="review-twice"] [data-unsaved-dot]'), 'a change to save');
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 1, 'the PATCH');
+    assert.deepEqual((patches(m)[0]!.body as { landing: unknown }).landing, { branch: 'job', finish: 'keep' });
+    await m.until(() => !document.querySelector('[data-unsaved-dot]'), 'saved');
+
+    // On the target: no end to choose; then back to the project, which clears it.
+    await m.click(landingChoice('where', 'target'));
+    assert.ok(!landingChoice('finish', 'keep'));
+    assert.match(marker('end')!.textContent!, /each part lands on the target/);
+    await m.click(landingChoice('where', 'project'));
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => patches(m).length === 2, 'the second PATCH');
+    assert.equal((patches(m)[1]!.body as { landing: unknown }).landing, null, 'removed, not kept');
+
+    // A step gives the column back to its inspector.
+    await m.click(card('review'));
+    assert.ok(!landingPanel());
+    assert.ok(document.querySelector('[data-pipeline-inspector="review"]'));
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('the landing reads only on a built-in and when open_pr decides; a pipeline with no repository step has none', async () => {
+  const writing: KanbanPipelineView = {
+    id: 'write', name: 'Writing', version: 1, builtin: false, owner_user_id: 'u1', created_at: 1, updated_at: 2,
+    steps: [step('draft', 'doc', { on: { pass: 'read' } }), { ...step('read', 'human', { terminal: true }), role: undefined }],
+  };
+  const m = await mount([], {
+    can: true,
+    respond: ({ url }) => (url === '/api/ui/kanban/pipelines' ? Response.json({ pipelines: [...m.builtins, forgePipeline(), writing] }) : undefined),
+  });
+  try {
+    await m.render();
+    await m.until(() => !!document.querySelector('[data-pipeline-canvas="full"]'), 'full');
+    await m.click(marker('start'));
+    assert.ok(!document.querySelector('[data-landing-choice]'), 'a built-in is read-only');
+    assert.match(landingPanel()!.textContent!, /read-only.*follows the project.*as the project lands.*Duplicate it to choose another landing/);
+
+    await m.click(document.querySelector('[data-pipeline-item="to-forge"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-canvas="to-forge"]'), 'the forge pipeline');
+    assert.ok(!landingPanel(), 'another pipeline opens on its step inspector');
+    assert.match(marker('end')!.textContent!, /the step above opens the pull request/);
+    await m.click(marker('end'));
+    assert.equal(landingPanel()!.getAttribute('data-landing-panel'), 'pull_request');
+    assert.ok(!document.querySelector('[data-landing-choice]'), 'the open_pr step decides');
+    assert.match(landingPanel()!.textContent!, /One branch per series, then a pull request\..*Remove it to choose something else/);
+
+    await m.click(document.querySelector('[data-pipeline-item="write"]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-canvas="write"]'), 'the writing pipeline');
+    assert.ok(!marker('start'), 'nothing to land');
+    assert.ok(!marker('end'));
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a refused landing is said in its panel and marked on its markers', async () => {
+  const m = await mount([], {
+    can: true,
+    respond: ({ url, method }) => (url === '/api/ui/kanban/pipelines/review-twice' && method === 'PATCH'
+      ? json(400, {
+        error: 'invalid pipeline', code: 'kanban_pipeline_invalid', params: { detail: 'x' },
+        issues: [{ path: ['landing', 'branch'], message: 'a pipeline with an open_pr step works on a job branch' }],
+      })
+      : undefined),
+  });
+  try {
+    await openUserPipeline(m);
+    await m.click(marker('start'));
+    await m.click(landingChoice('where', 'target'));
+    await m.click(document.querySelector('[data-pipeline-save]'));
+    await m.until(() => !!document.querySelector('[data-pipeline-refused]'), 'the refusal');
+    assert.match(landingPanel()!.querySelector('[data-step-issues]')!.textContent!, /works on a job branch/);
+    await m.click(card('code'));
+    assert.match(marker('end')!.className, /ring-destructive/);
+  } finally {
+    await m.unmount();
+  }
+});

@@ -160,12 +160,21 @@ export type PipelineStepView = {
 /** `steps`: the remote-writing steps the decision covers (absent: the `open_pr` steps). */
 export type PipelineRemoteWrites = { userId: string | null; name: string; at: number; steps?: string[] };
 
+/** How a pipeline's work lands (`pipelineLandingSchema` of the daemon's
+ *  `pipeline-definition.ts`): `branch` says where its tasks work (`job`: one
+ *  branch for the job; `target`: each task starts from the project's target
+ *  and lands there), `finish` what becomes of a job branch at the end. Absent:
+ *  the pipeline follows its project. */
+export type PipelineLanding = { branch: 'job' | 'target'; finish?: 'merge' | 'keep' };
+
 export type KanbanPipelineView = {
   id: string;
   name: string;
   version: number;
   builtin: boolean;
   steps: PipelineStepView[];
+  /** How its work lands; absent = the project decides. */
+  landing?: PipelineLanding;
   /** Present when a step writes on the forge (`open_pr`). */
   remoteWrites?: PipelineRemoteWrites;
   /** Which plugin, at which version, provides each plugin kind and proof (set by the daemon). */
