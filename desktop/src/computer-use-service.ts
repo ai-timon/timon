@@ -26,7 +26,7 @@ import {
   MAC_TRUST_SCRIPT, macCommand, runInput, type Exec, type InputAction, type InputPlatform, type PointerMotion, type SystemCommand,
 } from './computer-use-input.js';
 import {
-  CUA_SCREEN_LOCKED, cuaCapture, cuaMarkPixels, cuaMarkSelection, cuaCommandError, cuaElementAt, cuaElementCall, cuaEntry, cuaFindApp, cuaKey, cuaRow, cuaScroll, cuaToken, cuaTree, frontCuaWindow, parseCuaApps, parseCuaWindows,
+  CUA_SCREEN_LOCKED, cuaCapture, cuaMarkPixels, cuaMarkSelection, cuaCommandError, cuaElementAt, cuaElementCall, cuaEntry, cuaFindApp, cuaKey, cuaLaunchArgs, cuaRow, cuaScroll, cuaToken, cuaTree, frontCuaWindow, parseCuaApps, parseCuaWindows,
   type CuaAppInfo, type CuaMark, type CuaPort, type CuaSessionPort, type CuaWindow,
 } from './computer-use-cua-engine.js';
 import {
@@ -1423,7 +1423,7 @@ export class ComputerUseService {
       }
       mode = this.requireDrivable(identity, access, 'That application');
     }
-    const launched = (await state.session.call('launch_app', found.bundle ? { bundle_id: found.bundle } : { name: found.path ?? found.name })).data;
+    const launched = (await state.session.call('launch_app', cuaLaunchArgs(found, this.deps.platform))).data;
     const windows = parseCuaWindows({ windows: launched?.windows });
     const windowId = windows[0]?.id;
     if (windowId) state.current = windowId;

@@ -231,6 +231,22 @@ test('open_app launches in the background after judging what the name resolves t
   await assert.rejects(notes.run('open_app', { app: 'Notes' }), (e: unknown) => e instanceof ComputerCommandError && e.code === 'computer_app_not_allowed');
 });
 
+test('open_app on Linux sends Cua the launch path, never the desktop id it ignores there', async () => {
+  const linuxApps = { apps: [
+    { name: 'Calculator', bundle_id: 'org.gnome.Calculator', running: false, pid: 0, launch_path: 'gnome-calculator' },
+    { name: 'Notes', bundle_id: null, running: false, launch_path: null },
+  ] };
+  const cua = fakeCua({ list_apps: () => ok(linuxApps), launch_app: () => ok({ pid: 777, name: 'gnome-calculator', windows: [{ ...CALC, window_id: 55, pid: 777 }] }) });
+  const { run } = setup(cua.port, { platform: 'linux', env: { DISPLAY: ':0', XDG_SESSION_TYPE: 'x11' } }, [{ app: 'Calculator', mode: 'foreground' }, { app: 'Notes', mode: 'foreground' }]);
+  for (const app of ['org.gnome.Calculator', 'gnome-calculator', 'Calculator']) {
+    const opened = await run('open_app', { app }) as { windowId?: string };
+    assert.equal(opened.windowId, '55', app);
+  }
+  assert.deepEqual(cua.of('launch_app').map((c) => c.args), Array(3).fill({ launch_path: 'gnome-calculator' }));
+  await run('open_app', { app: 'Notes' });
+  assert.deepEqual(cua.of('launch_app')[3]!.args, { name: 'Notes' }, 'no launch path: the name');
+});
+
 test('wait_for window and element poll through Cua', async () => {
   let n = 0;
   const cua = fakeCua({ get_window_state: () => { n += 1; return ok(n < 2 ? { snapshot_id: 's00000001', elements: [] } : ELEMENTS); } });

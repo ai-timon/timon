@@ -363,3 +363,13 @@ export function cuaFindApp(data: Record<string, unknown> | null, spec: string): 
   }
   return null;
 }
+
+/**
+ * What `launch_app` is given to start an application `cuaFindApp` found. Cua resolves a bundle identifier on macOS
+ * and Windows only: on Linux it ignores one (a desktop entry's id such as `org.gnome.Calculator`) and refuses a call
+ * that carries nothing else. There, the launch path `list_apps` gave is what Cua asks to be sent back, else the name.
+ */
+export function cuaLaunchArgs(found: CuaAppEntry, platform: NodeJS.Platform): Record<string, string> {
+  if (platform === 'linux') return found.path ? { launch_path: found.path } : { name: found.name };
+  return found.bundle ? { bundle_id: found.bundle } : { name: found.path ?? found.name };
+}
