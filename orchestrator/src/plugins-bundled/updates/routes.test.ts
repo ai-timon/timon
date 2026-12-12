@@ -24,6 +24,7 @@ const { hashPassword } = await import('../../users/password.js');
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerRoutes } = await import('./routes.js');
+const { RemoteUpdateError } = await import('./remote.js');
 const { issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
 type UpdateStatus = import('./checker.js').UpdateStatus;
@@ -56,7 +57,10 @@ registerRoutes(app, {
     state: () => REMOTE,
     download: () => { remoteCalls.push('download'); return { ...REMOTE, phase: 'downloading', version: '0.1.7' }; },
     cancel: async () => { remoteCalls.push('cancel'); return REMOTE; },
-    install: async (input) => { remoteCalls.push(`install ${input.version} ${input.force}`); return { ...REMOTE, phase: 'applying', version: input.version }; },
+    install: async (input) => {
+      if (input.version === '0.1.9' && !input.force) throw new RemoteUpdateError('missions_running', 409, '2 mission(s) are working.', { working: 2, live: 3 });
+      remoteCalls.push(`install ${input.version} ${input.force}`);
+      return { ...REMOTE, phase: 'applying', version: input.version }; },
     apply: async (input) => { remoteCalls.push(`apply ${input.version} ${input.force}`); return { ...REMOTE, phase: 'applying', version: input.version }; },
   },
 });
@@ -238,4 +242,11 @@ test('a signed-in administrator downloads, installs and applies; bodies are stri
   assert.equal((await call('POST', '/api/updates/remote/apply', { cookie }, { version: '0.1.7', force: true })).status, 200);
   assert.equal((await call('POST', '/api/updates/remote/cancel', { cookie }, {})).status, 200);
   assert.deepEqual(remoteCalls, ['download', 'install 0.1.7 false', 'apply 0.1.7 true', 'cancel']);
+});
+
+test('running missions refuse an install with a code and the counts the web app reads', async () => {
+  const cookie = await login();
+  const res = await call('POST', '/api/updates/remote/install', { cookie }, { version: '0.1.9' });
+  assert.equal(res.status, 409);
+  assert.deepEqual(res.body, { error: '2 mission(s) are working.', code: 'missions_running', params: { working: 2, live: 3 } });
 });

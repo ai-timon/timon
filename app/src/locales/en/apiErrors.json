@@ -809,6 +809,13 @@
     "elicitation_gone": "This request is no longer waiting: it was already answered or it expired.",
     "elicitation_withdrawn": "The agent stopped waiting for this answer: it was not sent.",
     "series_plan_default_invalid": "This default series plan is not valid: use a known execution mode.",
-    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}"
+    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}",
+    "remote_update_unsupported": "This server cannot be updated from here. Run timon upgrade on it.",
+    "missions_running": "{working, plural, one {# mission is} other {# missions are}} working ({live} open). Updating restarts Timon and stops them.",
+    "no_offer": "No newer Timon is offered for this server. Check for updates first.",
+    "update_in_progress": "An update of this server is already in progress.",
+    "not_downloaded": "The new version is not downloaded on the server yet.",
+    "nothing_to_apply": "The new version is not installed on the server yet, or it already runs it.",
+    "remote_update_failed": "The update of the server failed. See the daemon log on the server."
   }
 }

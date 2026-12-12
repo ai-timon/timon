@@ -4527,7 +4527,7 @@
       "install": "Herstarten en installeren",
       "verified": "Gedownload en gecontroleerd",
       "verifiedWindows": "Gedownload en gecontroleerd. De installatie duurt een paar minuten: Timon sluit en opent daarna vanzelf weer.",
-      "installer": "Installatieprogramma downloaden",
+      "installer": "Downloaden voor deze computer",
       "allInstallers": "Alle installatieprogramma’s",
       "progress": "Voortgang van de download"
     }
