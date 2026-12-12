@@ -60,7 +60,7 @@ function text(doc: Document): string {
 }
 
 function button(doc: Document, label: string): HTMLButtonElement {
-  const found = [...doc.querySelectorAll('button')].find((b) => b.textContent === label);
+  const found = Array.from(doc.querySelectorAll('button')).find((b) => b.textContent === label);
   assert.ok(found, `a "${label}" button`);
   return found as HTMLButtonElement;
 }
