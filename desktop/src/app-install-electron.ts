@@ -18,7 +18,7 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { app, BrowserWindow, session, shell } from 'electron';
 import { pngSize, type Rasterize } from './app-icons.js';
-import { AppLauncherInstaller, launchCommand, launcherDirs, type AppInstallerDeps, type ShortcutOps } from './app-install.js';
+import { AppLauncherInstaller, launchCommand, launcherDirs, type AppInstallerDeps, type LaunchCommand, type ShortcutOps } from './app-install.js';
 
 /** The session of the drawing window: no `persist:` prefix, so nothing reaches the disk. */
 const DRAW_PARTITION = 'timon-app-icons';
@@ -141,6 +141,15 @@ export async function refreshLinuxCaches(input: { applications: string; iconThem
   }
 }
 
+/** How this shell starts itself, followed by an app's link: what a launcher and a pinned taskbar button run. */
+export function shellLaunchCommand(): LaunchCommand {
+  // From the sources, Electron is started with the script it ran (`npm start`: `dist/main.js`).
+  return launchCommand({
+    packaged: app.isPackaged, execPath: process.execPath, appImage: process.env.APPIMAGE,
+    appPath: resolve(process.argv[1] ?? app.getAppPath()),
+  });
+}
+
 /** The installer of this shell, or `null` on a system whose launchers another module writes (macOS). */
 export function createAppInstaller(overrides: Partial<AppInstallerDeps> = {}): AppLauncherInstaller | null {
   const platform = process.platform;
@@ -149,11 +158,7 @@ export function createAppInstaller(overrides: Partial<AppInstallerDeps> = {}): A
     platform, env: process.env, home: homedir(), appData: app.getPath('appData'),
     desktop: platform === 'win32' ? app.getPath('desktop') : '', userData: app.getPath('userData'),
   });
-  // From the sources, Electron is started with the script it ran (`npm start`: `dist/main.js`).
-  const command = launchCommand({
-    packaged: app.isPackaged, execPath: process.execPath, appImage: process.env.APPIMAGE,
-    appPath: resolve(process.argv[1] ?? app.getAppPath()),
-  });
+  const command = shellLaunchCommand();
   return new AppLauncherInstaller({
     dirs, command, rasterize: rasterizeInHiddenWindow,
     ...(platform === 'win32' ? { shortcuts: electronShortcuts } : { refreshCaches: refreshLinuxCaches }),

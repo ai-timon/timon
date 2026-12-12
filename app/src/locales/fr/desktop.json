@@ -253,6 +253,15 @@
         "download": "Télécharger Timon",
         "quit": "Quitter"
       }
+    },
+    "standalone": {
+      "notifyAsk": "Autoriser {name} à afficher des notifications ?",
+      "notifyAskDetail": "Timon garde votre réponse pour cette app jusqu’à ce que son lanceur soit retiré.",
+      "allow": "Autoriser",
+      "deny": "Ne pas autoriser",
+      "trayOpen": "Ouvrir {name}",
+      "trayClose": "Fermer {name}",
+      "badge": "{count, plural, one {# élément non lu} other {# éléments non lus}}"
     }
   }
 }

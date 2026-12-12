@@ -258,6 +258,15 @@
         "download": "Download Timon",
         "quit": "Quit"
       }
+    },
+    "standalone": {
+      "notifyAsk": "Allow {name} to show notifications?",
+      "notifyAskDetail": "Timon keeps your answer for this app until its launcher is removed.",
+      "allow": "Allow",
+      "deny": "Don’t allow",
+      "trayOpen": "Open {name}",
+      "trayClose": "Close {name}",
+      "badge": "{count, plural, one {# unread item} other {# unread items}}"
     }
   }
 }

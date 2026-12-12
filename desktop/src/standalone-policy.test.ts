@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  ASKED_PERMISSIONS, STANDALONE_BADGE_MAX, STANDALONE_NOTIFY_BODY_MAX, STANDALONE_PERMISSIONS, STANDALONE_TITLE_MAX,
+  ASKED_PERMISSIONS, STANDALONE_APP_CHANNELS, STANDALONE_BADGE_MAX, STANDALONE_NOTIFY_BODY_MAX, STANDALONE_PERMISSIONS, STANDALONE_TITLE_MAX,
   badgeLabel, countBadgeSvg, effectivePermissions, needsAnswer, parseBadgeRequest, parseNotifyRequest, parseStandaloneBounds,
   parseStandaloneGrants, readStandaloneAppInfo, readStandaloneAppList, rememberStandaloneBounds, serializeStandaloneBounds,
   serializeStandaloneGrants, standaloneNavigation, standalonePlacement, standaloneWebPermission, standaloneWindowTitle,
@@ -12,6 +13,16 @@ const daemon = await import(new URL('../../orchestrator/src/standalone-apps/form
 const web = await import(new URL('../../app/src/lib/standalone-app.ts', import.meta.url).href) as typeof import('../../app/src/lib/standalone-app.js');
 
 const ID = 'app_0123456789abcdef';
+
+test('an app window\'s preload invokes exactly its own channels, none of Timon\'s windows\'', () => {
+  const preload = readFileSync(new URL('./standalone-preload.cts', import.meta.url), 'utf8');
+  const invoked = [...preload.matchAll(/ipcRenderer\.invoke\('([^']+)'/g)].map((match) => match[1]).sort();
+  assert.deepEqual(invoked, Object.values(STANDALONE_APP_CHANNELS).sort());
+  // What it hears: the two pushes the main process sends to every window.
+  const heard = [...new Set([...preload.matchAll(/ipcRenderer\.on\('([^']+)'/g)].map((match) => match[1]))].sort();
+  assert.deepEqual(heard, ['timon:ui-zoom-changed', 'timon:window-frame-changed']);
+  assert.doesNotMatch(preload, /ipcRenderer\.(send|sendSync|postMessage)\b/);
+});
 const OTHER = 'app_fedcba9876543210';
 const ORIGIN = 'http://127.0.0.1:3000';
 const LOGO = 'data:image/png;base64,iVBORw0KGgo=';

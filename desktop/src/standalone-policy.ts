@@ -216,9 +216,21 @@ export function standaloneWebPermission(
 
 // --- The bridge of `useStandaloneApp` ----------------------------------------
 
+/**
+ * The channels of an app window's preload (`standalone-preload.cts`, which
+ * repeats them: a sandboxed preload imports nothing). Its own, not Timon's
+ * windows': a gate written for those never has to tell the two apart.
+ */
 export const STANDALONE_APP_CHANNELS = {
   badge: 'timon:standalone-app-badge',
   notify: 'timon:standalone-app-notify',
+  frameGet: 'timon:standalone-window-frame-get',
+  frameAction: 'timon:standalone-window-frame-action',
+  scheme: 'timon:standalone-window-scheme',
+  zoomGet: 'timon:standalone-ui-zoom-get',
+  zoomSet: 'timon:standalone-ui-zoom-set',
+  zoomStep: 'timon:standalone-ui-zoom-step',
+  openWindow: 'timon:standalone-open-window',
 } as const;
 
 /** Same bounds as the page's (`STANDALONE_*_MAX`, `app/src/lib/standalone-app.ts`). */
