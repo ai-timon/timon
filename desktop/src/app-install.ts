@@ -418,6 +418,13 @@ export class AppLauncherInstaller {
     return [...this.readRecord().keys()];
   }
 
+  /** Whether `id` has launchers here, and whether one of them disappeared since (a "Repair" to offer). */
+  status(id: string): { installed: boolean; missing: boolean; desktopShortcut: boolean } {
+    const entry = isStandaloneAppId(id) ? this.readRecord().get(id) : undefined;
+    if (!entry) return { installed: false, missing: false, desktopShortcut: false };
+    return { installed: true, missing: entry.files.some((file) => entryKind(file) === 'absent'), desktopShortcut: entry.desktopShortcut };
+  }
+
   private serial<T>(run: () => Promise<T>): Promise<T> {
     const next = this.queue.then(run, run);
     this.queue = next.catch(() => undefined);

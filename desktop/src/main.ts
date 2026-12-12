@@ -135,9 +135,11 @@ import { devShellName } from './linux-desktop.js';
 import { WINDOWS_APP_USER_MODEL_ID, windowsUserTasks } from './jump-list.js';
 import { ErrorBoxGate, quitAfterBox, type ShutdownWindow } from './shutdown-sequence.js';
 import { parseStandaloneAppLink } from './app-install-format.js';
-import { appIconStoreIn } from './app-install.js';
-import { rasterizeInHiddenWindow, shellLaunchCommand } from './app-install-electron.js';
+import { appIconStoreIn, type AppLauncherInstaller } from './app-install.js';
+import { createAppInstaller, rasterizeInHiddenWindow, shellLaunchCommand } from './app-install-electron.js';
+import { STANDALONE_INSTALL_CHANNELS, standaloneAppIds, standaloneInstallHandlers, startupLauncherPlan } from './standalone-install-ipc.js';
 import { STANDALONE_SCHEME, standaloneLinkFromArgv, type StandaloneLink } from './standalone-link.js';
+import { readStandaloneAppList } from './standalone-policy.js';
 import { StandaloneWindows } from './standalone-windows.js';
 
 const DISPLAY_NAME = 'Timon';
@@ -272,6 +274,10 @@ let pendingLink: StandaloneLink | null = null;
  * closed until the person asks for them (the tray, the Dock, a second launch).
  */
 let appOnlyLaunch = false;
+/** The launchers of standalone apps on this system; `null` where another module writes them (macOS). */
+let launchers: AppLauncherInstaller | null | undefined;
+/** The launchers were checked against the daemon's list once in this run. */
+let launchersChecked = false;
 
 /** The interface windows still alive, oldest first. */
 function liveWindows(): AppWindow[] {
@@ -987,6 +993,40 @@ function openPendingLink(): void {
   if (link) openStandaloneLink(link);
 }
 
+function appLaunchers(): AppLauncherInstaller | null {
+  if (launchers === undefined) launchers = createAppInstaller();
+  return launchers;
+}
+
+/**
+ * Once per run, when Timon answers: the launchers a person deleted by hand,
+ * or whose app was renamed, are written again; those of an app deleted while
+ * the shell was not running are removed. Read with the daemon token, every
+ * person's apps: a launcher on this system is not tied to one session.
+ */
+function checkLaunchersOnce(): void {
+  if (launchersChecked || !daemonUp) return;
+  launchersChecked = true;
+  const installer = appLaunchers();
+  if (!installer || installer.installed().length === 0) return;
+  const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });
+  void (async () => {
+    const body = await localDaemonGet(originOf(cfg.daemon.listen), cfg.home)('/api/standalone-apps');
+    const known = standaloneAppIds(body);
+    const apps = readStandaloneAppList(body);
+    if (!known || !apps) { console.log('[standalone] launchers: the daemon\'s list did not read, nothing checked'); return; }
+    const plan = startupLauncherPlan(installer.installed(), known, apps);
+    const { repaired, failed } = await installer.repair(plan.repair);
+    for (const id of plan.remove) {
+      await installer.uninstall({ id });
+      standalone?.forget(id);
+    }
+    console.log(`[standalone] launchers: ${repaired.length} repaired, ${failed.length} failed, ${plan.remove.length} removed`);
+  })().catch((error: unknown) => {
+    console.log(`[standalone] launchers: not checked (${error instanceof Error ? error.message : String(error)})`);
+  });
+}
+
 /**
  * A page of the interface, asked for by an app's window or link: one more
  * Timon window on this computer, at that route. A path checked against the
@@ -1031,6 +1071,7 @@ function showWindow(url: string): void {
   if (updateWindow) { updateWindow.window.show(); updateWindow.window.focus(); return; }
   openPendingLink();
   standalone?.resume();
+  checkLaunchersOnce();
   // Started for an app's window: Timon answering does not open its own on top of it.
   if (appOnlyLaunch && liveWindows().length === 0) return;
   const open = liveWindows();
@@ -2720,6 +2761,33 @@ function startShell(): void {
     if (!writeDockIcon(desktopHome, icon)) throw new Error('The Dock icon choice could not be saved.');
     return { icon };
   });
+
+  // "Install as app": launchers belong to this computer, so only a page of its own Timon asks,
+  // and the app's name and logo are read with that page's session, never taken from it.
+  const launcherIpc = standaloneInstallHandlers<Electron.WebContents>({
+    installer: appLaunchers(),
+    appOf: async (sender, id) => {
+      const info = await standalone?.appInfo(id, sender.session);
+      return info ? { id: info.id, name: info.name, logo: info.logo } : null;
+    },
+    isOpen: (id) => standalone?.isOpen(id) ?? false,
+    open: async (id) => {
+      if (!standalone) return false;
+      try { await standalone.open(id); return true; } catch { return false; }
+    },
+    reread: (id) => { standalone?.reread(id); },
+    forget: (id) => { standalone?.forget(id); },
+    log: (line) => console.log(line),
+  });
+  const launcherCaller = (event: Electron.IpcMainInvokeEvent): Electron.WebContents => {
+    const caller = senderPage(event);
+    if (!caller || !localPage(caller) || !canReadAppInfo(senderOf(event), caller.record.origin)) throw new Error('Only a Timon window of this computer installs its apps.');
+    return event.sender;
+  };
+  ipcMain.handle(STANDALONE_INSTALL_CHANNELS.state, (event, input: unknown) => { launcherCaller(event); return launcherIpc.state(input); });
+  ipcMain.handle(STANDALONE_INSTALL_CHANNELS.install, (event, input: unknown) => launcherIpc.install(launcherCaller(event), input));
+  ipcMain.handle(STANDALONE_INSTALL_CHANNELS.uninstall, (event, input: unknown) => launcherIpc.uninstall(launcherCaller(event), input));
+  ipcMain.handle(STANDALONE_INSTALL_CHANNELS.open, (event, input: unknown) => { launcherCaller(event); return launcherIpc.open(input); });
 
   // The interface size: a preference of this screen, not of a machine, so a
   // page of another machine reads and changes it like a local one.

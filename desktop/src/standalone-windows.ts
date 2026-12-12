@@ -322,6 +322,22 @@ export class StandaloneWindows {
     return readStandaloneAppInfo(await res.json().catch(() => null), id);
   }
 
+  /** App `id` as `session` reads it (that person's own apps only), or `null`. */
+  appInfo(id: string, session: Session): Promise<StandaloneAppInfo | null> {
+    return this.readInfo(id, session).catch(() => null);
+  }
+
+  /** Whether app `id` has its window open, or about to. */
+  isOpen(id: string): boolean {
+    return this.entries.has(id) || this.opening.has(id);
+  }
+
+  /** Reads an open window's app again: its name or logo just changed. */
+  reread(id: string): void {
+    const entry = this.entries.get(id);
+    if (entry && !entry.window.isDestroyed()) void this.refresh(entry);
+  }
+
   /** The app as the person's session says it is now, read again past `maxAgeMs`. */
   private info(entry: Entry, maxAgeMs: number): Promise<StandaloneAppInfo | null> {
     if (entry.info && Date.now() - entry.infoAt < maxAgeMs) return Promise.resolve(entry.info);
