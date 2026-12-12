@@ -76,6 +76,7 @@ function PipelineChanges({ proposal }: { proposal: PipelineProposal }): ReactEle
   if (diff.added.length) lines.push({ key: 'added', text: t('kanbanPipelines.proposal.added', { steps: diff.added.join(', ') }) });
   if (diff.removed.length) lines.push({ key: 'removed', text: t('kanbanPipelines.proposal.removed', { steps: diff.removed.join(', ') }) });
   if (diff.changed.length) lines.push({ key: 'changed', text: t('kanbanPipelines.proposal.changed', { steps: diff.changed.join(', ') }) });
+  if (diff.landing) lines.push({ key: 'landing', text: t('kanbanPipelines.proposal.landingChanged') });
   if (!diff.added.length && !diff.removed.length && !diff.changed.length) lines.push({ key: 'same', text: t('kanbanPipelines.proposal.stepsUnchanged') });
   return (
     <Block title={t('kanbanPipelines.proposal.changes', { version: proposal.baseVersion ?? proposal.before.version })}>

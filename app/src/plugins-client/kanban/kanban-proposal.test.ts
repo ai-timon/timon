@@ -69,7 +69,11 @@ test('the payload is read as the daemon stores it; anything else is not a propos
 test('a change says what differs, step by step or field by field', () => {
   const after = { name: 'Careful too', steps: [STEPS[0]!, { ...REVIEW, maxVisits: 3 }, { ...REVIEW, id: 'second' }] } as unknown as PipelineProposal['proposed'];
   const diff = pipelineDiff({ name: 'Careful', steps: STEPS } as unknown as PipelineProposal['proposed'], after);
-  assert.deepEqual(diff, { renamed: true, added: ['second'], removed: ['merge', 'pr'], changed: ['review'] });
+  assert.deepEqual(diff, { renamed: true, landing: false, added: ['second'], removed: ['merge', 'pr'], changed: ['review'] });
+  // A change of the landing alone is a change.
+  const landed = { name: 'Careful', steps: STEPS, landing: { branch: 'job', finish: 'keep' } } as unknown as PipelineProposal['proposed'];
+  assert.deepEqual(pipelineDiff({ name: 'Careful', steps: STEPS } as unknown as PipelineProposal['proposed'], landed),
+    { renamed: false, landing: true, added: [], removed: [], changed: [] });
   const s = parseKanbanProposal(templatePayload()) as TemplateProposal;
   assert.deepEqual(templateDiff(s.before!, s.proposed), ['instructions']);
 });

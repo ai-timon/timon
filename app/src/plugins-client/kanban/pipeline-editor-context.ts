@@ -15,7 +15,7 @@
 
 import { createContext, useContext } from 'react';
 import type { PipelineIssue } from './pipeline-edit-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
 
 export type PipelineEditorValue = {
   /** Built-ins first, in the daemon's order, then the account's own. */
@@ -51,8 +51,9 @@ export type PipelineEditorValue = {
   dirty: boolean;
   /** Every pipeline with unsaved changes (the selection can move between them). */
   dirtyIds: readonly string[];
-  /** Replaces the selected pipeline's name and steps in its draft. */
-  edit: (next: { name: string; steps: PipelineStepView[] }) => void;
+  /** Replaces the selected pipeline's name and steps in its draft, and its
+   *  landing when `landing` is given (null: it follows the project again). */
+  edit: (next: { name: string; steps: PipelineStepView[]; landing?: PipelineLanding | null }) => void;
   /** Saves the selected draft: a new one is created, an existing one changed
    *  from the version it was read at. False when the API refused it. */
   save: () => Promise<boolean>;

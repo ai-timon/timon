@@ -18,10 +18,11 @@
  * on their step and field.
  */
 import { decidesOutcome, defaultRepositoryOf, passWhenOf } from './agent-type-model';
+import { savedLanding } from './pipeline-landing';
 import {
   GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind, REPOSITORY_KIND,
   type PassWhen, type StepRepository,
-  type BuiltinStepKind, type ChainStepKind, type GithubStepKind, type KanbanPipelineView, type PipelineConfigValue,
+  type BuiltinStepKind, type ChainStepKind, type GithubStepKind, type KanbanPipelineView, type PipelineConfigValue, type PipelineLanding,
   type PipelineExtensions, type PipelineFieldType, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof,
   type PipelineStepView, type PluginFieldView, type PluginStepKindView,
 } from './pipeline-types';
@@ -688,20 +689,27 @@ export function removeProof(step: PipelineStepView, index: number, inherited?: I
 
 // ── Saving ─────────────────────────────────────────────────────────────────
 
-/** What a save sends: the name and the steps, nothing the store sets (a
- *  step's capabilities, which it derives again from the template and the
- *  proofs, so a proof added here is not refused for the ones it read). */
-export function definitionBody(pipeline: Pick<KanbanPipelineView, 'name' | 'steps'>): { name: string; steps: PipelineStepView[] } {
+/** What a save sends: the name, the steps and the landing the daemon reads
+ *  (`savedLanding`), nothing the store sets (a step's capabilities, which it
+ *  derives again from the template and the proofs, so a proof added here is
+ *  not refused for the ones it read). */
+export function definitionBody(pipeline: Pick<KanbanPipelineView, 'name' | 'steps' | 'landing'>): {
+  name: string; steps: PipelineStepView[]; landing?: PipelineLanding;
+} {
   const steps = pipeline.steps.map((step) => {
     if (step.capabilities === undefined) return step;
     const { capabilities: _capabilities, ...rest } = step;
     return rest;
   });
-  return { name: pipeline.name.trim(), steps };
+  const landing = savedLanding(pipeline);
+  return { name: pipeline.name.trim(), steps, ...(landing ? { landing } : {}) };
 }
 
-/** Does the draft differ from what was read? (name and steps only) */
-export function hasChanges(saved: Pick<KanbanPipelineView, 'name' | 'steps'> | null | undefined, draft: Pick<KanbanPipelineView, 'name' | 'steps'>): boolean {
+/** Does the draft differ from what was read? (name, steps and landing only) */
+export function hasChanges(
+  saved: Pick<KanbanPipelineView, 'name' | 'steps' | 'landing'> | null | undefined,
+  draft: Pick<KanbanPipelineView, 'name' | 'steps' | 'landing'>,
+): boolean {
   if (!saved) return true;
   return JSON.stringify(definitionBody(saved)) !== JSON.stringify(definitionBody(draft));
 }

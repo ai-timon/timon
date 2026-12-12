@@ -46,6 +46,43 @@
       "perPart": "Per part",
       "parallel": "× N parts, in parallel"
     },
+    "landing": {
+      "title": "Landing",
+      "subtitle": "A setting of the pipeline, not of a step",
+      "marker": {
+        "start": "Start",
+        "end": "At the end of the series"
+      },
+      "whereLabel": "Where the tasks work",
+      "endLabel": "At the end of the series",
+      "where": {
+        "project": "follows the project",
+        "job": "one branch per series",
+        "target": "on the project's target"
+      },
+      "end": {
+        "project": "as the project lands",
+        "merge": "the branch is merged into the target",
+        "keep": "the work stays on the branch",
+        "target": "each part lands on the target",
+        "pullRequest": "the step above opens the pull request"
+      },
+      "choice": {
+        "project": "Follow the project",
+        "job": "One branch per series",
+        "target": "On the target",
+        "merge": "Merge",
+        "keep": "Keep on the branch"
+      },
+      "pullRequest": "One branch per series, then a pull request.",
+      "hint": {
+        "project": "The project's integration setting decides: a pull request, or a local merge.",
+        "job": "The parts of a series gather on one branch. The planner can still change the branch or the end for one series.",
+        "target": "No shared branch: each part starts from the project's target and lands there.",
+        "pullRequest": "The “Open a pull request” step decides it. Remove it to choose something else.",
+        "builtin": "A built-in pipeline follows the project. Duplicate it to choose another landing."
+      }
+    },
     "legend": {
       "pass": "→ pass",
       "fail": "→ fail",
@@ -596,6 +633,7 @@
       "removed": "Steps removed: {steps}",
       "changed": "Steps changed: {steps}",
       "stepsUnchanged": "The steps stay as they are.",
+      "landingChanged": "The landing changes.",
       "fieldsChanged": "Fields changed: {fields}",
       "fieldsUnchanged": "No field changes.",
       "fallback": "fallback: {models}",

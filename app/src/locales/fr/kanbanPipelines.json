@@ -46,6 +46,43 @@
       "perPart": "Par partie",
       "parallel": "× N parties, en parallèle"
     },
+    "landing": {
+      "title": "Atterrissage",
+      "subtitle": "Réglage du pipeline, pas d'une étape",
+      "marker": {
+        "start": "Départ",
+        "end": "À la fin de la série"
+      },
+      "whereLabel": "Où travaillent les tâches",
+      "endLabel": "À la fin de la série",
+      "where": {
+        "project": "suit le projet",
+        "job": "une branche par série",
+        "target": "sur la cible du projet"
+      },
+      "end": {
+        "project": "comme le projet",
+        "merge": "la branche est fusionnée dans la cible",
+        "keep": "le travail reste sur la branche",
+        "target": "chaque partie arrive sur la cible",
+        "pullRequest": "l'étape au-dessus ouvre la pull request"
+      },
+      "choice": {
+        "project": "Suivre le projet",
+        "job": "Une branche par série",
+        "target": "Sur la cible",
+        "merge": "Fusionner",
+        "keep": "Garder sur la branche"
+      },
+      "pullRequest": "Une branche par série, puis une pull request.",
+      "hint": {
+        "project": "Le réglage d'intégration du projet décide : pull request ou fusion locale.",
+        "job": "Les parties d'une série se regroupent sur une branche commune. Le planificateur peut encore changer la branche ou la fin pour une série.",
+        "target": "Pas de branche commune : chaque partie part de la cible du projet et y revient.",
+        "pullRequest": "C'est l'étape « Ouvrir une pull request » qui le décide. Retire-la pour choisir autre chose.",
+        "builtin": "Un pipeline intégré suit le projet. Duplique-le pour choisir un autre atterrissage."
+      }
+    },
     "legend": {
       "pass": "→ réussite",
       "fail": "→ échec",
@@ -596,6 +633,7 @@
       "removed": "Étapes retirées : {steps}",
       "changed": "Étapes modifiées : {steps}",
       "stepsUnchanged": "Les étapes restent telles quelles.",
+      "landingChanged": "L'atterrissage change.",
       "fieldsChanged": "Champs modifiés : {fields}",
       "fieldsUnchanged": "Aucun champ ne change.",
       "fallback": "repli : {models}",
