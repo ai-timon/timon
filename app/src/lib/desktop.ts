@@ -87,6 +87,11 @@ declare global {
       standaloneApp?: {
         setBadge: (count: number) => Promise<unknown>;
         notify: (notification: { title: string; body?: string }) => Promise<unknown>;
+        /** The app as this computer's email app: `set(true)` asks the person in the desktop's dialog. Resolves to `{ active }`. */
+        mailHandler?: {
+          get: () => Promise<unknown>;
+          set: (enabled: boolean) => Promise<unknown>;
+        };
       };
       /**
        * "Install as app", in the main window of this computer's Timon (a page
