@@ -11,6 +11,33 @@ Opening the declared route reaches the app's catch-all and renders the keyed ent
 
 The product's routes are reserved, together with every path below them: `/chat`, `/settings`, `/kanban`, `/workflows/…` and the other pages of the app, even when the module that serves one is switched off. A manifest whose `route` falls under one is refused at install, and registering such a key in `page` throws. The `page` key must be a path starting with `/`. Pick a route named after your plugin, such as `/acme`; a route that only starts like a product word, such as `/kanban-pro`, is yours.
 
+## Standalone apps
+
+From API 30, a page can also be installed as an app of the person's system: a window of its own, without Timon's layout, with its own name and icon in the macOS Dock, the Windows taskbar or the Linux launcher. The window stays attached to the Timon running on that machine. Declare it with a `standalone` block next to `route`:
+
+```json
+"route": "/acme-mail",
+"standalone": {
+  "enabled": true,
+  "route": "inbox",
+  "defaultName": "Acme Mail",
+  "icon": "app-icon.svg",
+  "minSize": { "width": 480, "height": 360 },
+  "permissions": ["notifications", "badge"]
+}
+```
+
+| Key | Contract |
+| --- | --- |
+| `enabled` | Offered as an app; default `true`. `false` keeps the block without offering it |
+| `route` | The page the window opens, relative to the plugin's `route`: `""` (the default) for the page itself, else one to six lowercase segments such as `inbox` or `inbox/unread`. A leading `/`, a host, a scheme, a backslash, `.` or `..`, a query, a fragment, `%`, a space or a control character is refused |
+| `defaultName` | The name offered at install, which the person may change. It must be a file name on Windows, macOS and Linux: 1 to 64 characters, none of `< > : " / \ \| ? *`, no control character, no space or dot at either end, not a name Windows reserves (`CON`, `NUL`, `COM1`…) |
+| `icon` | Required. An SVG or PNG of the package, 256 KiB at most. A PNG measures 16 to 2048 pixels a side (512 × 512 reads well everywhere). An SVG is a drawing only: no script, event attribute, embedded content, entity or reference outside the file |
+| `minSize` | Optional smallest size of the window, `{ width, height }` in pixels: 200 to 7680 wide, 150 to 4320 high |
+| `permissions` | What the window may ask the desktop for, default `[]`: `notifications`, `badge` (a count on the icon), `tray` (an icon in the system tray), `alwaysOnTop`. Shown when the app is installed |
+
+The block is strict: unlike the rest of the manifest, an unknown key in it fails the install, since everything it holds ends up on the person's system. It is read for `kind: page` only, and a manifest carrying it declares `apiVersion: 30` or later. Each person installs the app for their own account; the name and the logo they choose replace the defaults, and turning the plugin off leaves the app installed but unavailable until it comes back. The supplied `plugin-standalone-app` is a minimal template.
+
 ## Layout authors
 
 A layout uses `kind: "layout"` and the single `root` slot. It is responsible for the chrome and the child slots it opens. Removing it also removes its child slots.

@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-51 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+52 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -241,6 +241,29 @@ export function apply(ctx) {
     ExamplePage,
   )
 }
+```
+
+## A page installed as an app {#standalone-app}
+
+Source: `examples/plugin-standalone-app`. Manifest ID: `example-standalone-app`. Minimum API: **30**.
+
+API 30. The `standalone` block of a page plugin offers its page as an app of the person's system: a window of its own, without Timon's layout, with its own name and icon in the Dock, the taskbar or the launcher. The person picks the name and may import another logo when installing it; the block only gives the defaults. `route` is relative to the plugin's page (empty: the page itself). The block refuses keys it does not know.
+
+Permissions: none. Read the [related guide](page.md).
+
+`timon plugin add ./examples/plugin-standalone-app` installs this package on the target instance.
+
+From `examples/plugin-standalone-app/package.json`, line 25 (excerpt):
+
+```json
+"standalone": {
+      "enabled": true,
+      "route": "",
+      "defaultName": "Example App",
+      "icon": "app-icon.svg",
+      "minSize": { "width": 480, "height": 360 },
+      "permissions": ["notifications", "badge"]
+    },
 ```
 
 ## A card and an in-app overlay {#overlay}

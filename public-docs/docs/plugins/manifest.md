@@ -20,6 +20,7 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 | `client.mode` | `esm` by default; schema also accepts `iframe` |
 | `declares` | Slots opened for other components, mapped to `single`, `list` or `keyed` |
 | `route` | Page route; required for a page, forbidden otherwise. A route of the product, or a path below one, is refused (see [Page](page.md)). Agents find it with their `ui_routes` tool, titled with your `label`, for the users who can open your plugin |
+| `standalone` | The page offered as an app of the person's system, in a window of its own: `enabled`, `route` (relative to `route`), `defaultName`, `icon`, `minSize`, `permissions`. For `kind: page` only; needs `apiVersion: 30`. Unlike the rest of the manifest, an unknown key in it is refused ([Standalone apps](page.md#standalone-apps)) |
 | `modifies` | Informational list of affected surfaces; default `[]` |
 | `contains` | Child manifest IDs for bundles only |
 | `team.manifest` | Package-relative path of the `timon-agent-import` document of a [team pack](team.md); required for `kind: team`, refused otherwise. Needs `apiVersion: 21` |
