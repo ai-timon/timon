@@ -19,3 +19,8 @@ system. Guide: [Page](../../public-docs/docs/plugins/page.md#standalone-apps).
 
 The block refuses keys it does not know: a misspelt one fails the install
 instead of being ignored.
+
+In its window, the page is shown alone. `useStandaloneApp()` from `@timon/ui`
+is `null` in Timon's layout and gives the window otherwise: `setTitle`,
+`setBadge` (needs `badge`) and `notify` (needs `notifications`). Guide:
+[In its window](../../public-docs/docs/plugins/page.md#in-its-window).
