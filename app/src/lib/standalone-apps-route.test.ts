@@ -112,6 +112,17 @@ test('install, rename, uninstall and logo drafts relay the session and the body 
   });
 });
 
+test('an uninstall the daemon answers with its bodiless 204 is a 204, never daemon_unreachable', async () => {
+  const one = await import('../app/api/ui/standalone-apps/[id]/route');
+  await withRoute(async (_get, calls, setUpstream, run) => {
+    setUpstream(() => new Response(null, { status: 204 }));
+    const response = await run('session-one', () => one.DELETE(new Request('http://timon.localhost/x', { method: 'DELETE' }), params(APP_ID)));
+    assert.equal(response.status, 204);
+    assert.equal(response.body, null);
+    assert.equal(calls.length, 1);
+  });
+});
+
 test('a path that is not an app id never reaches the daemon; a refusal and a silent daemon pass through as JSON', async () => {
   const one = await import('../app/api/ui/standalone-apps/[id]/route');
   const list = await import('../app/api/ui/standalone-apps/route');
