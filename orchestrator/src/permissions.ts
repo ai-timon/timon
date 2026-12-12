@@ -55,6 +55,8 @@ import {
   resolveFormBlocs,
   type SeriesPlanReceipt,
   type BlocPlanCommands,
+  type PlanJobBranch,
+  planBranchChoice,
   type ResolvedBlocProposal,
   type SeriesPlanForm,
   planGroupNames,
@@ -1707,34 +1709,82 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
   // The job's GitHub steps are decided once, for the whole job, from every
   // pipeline its parts follow: they must agree, whatever order the groups run.
   const owner = dbApi.getMission(p.mission_id)?.owner_user_id ?? null;
-  const partDefinitions = planPartPipelineIds(runPlan, runVolets)
-    .map((id): PipelineDefinition | null => {
-      try { return getKanbanPipelineForAccount(id, owner)?.definition ?? null; } catch { return null; }
-    })
-    .filter((def): def is PipelineDefinition => def !== null);
-  const github = combineGithubSteps(partDefinitions);
-  if (!github.ok) {
-    console.log(`[permissions] series plan GitHub steps refused (mission ${p.mission_id.slice(0, 8)}) — ${github.conflict}`);
-    return {
-      behavior: 'deny',
-      message:
-        `The Kanban pipelines chosen in the planner land the same job differently: ${github.conflict}. A job has one `
-        + 'pull request, so one set of GitHub steps. Nothing was applied: call `kanban_plan` again with pipelines whose '
-        + 'GitHub steps are the same (or that have none, except one), or plan the groups as separate jobs.',
-    };
+  const definitionOf = (id: string): PipelineDefinition | null => {
+    try { return getKanbanPipelineForAccount(id, owner)?.definition ?? null; } catch { return null; }
+  };
+  const proposal = typeof form.branch === 'string' ? form.branch : null;
+  // Each pipeline lands as it says (its own landing, then the answer's
+  // `landings` entry for it), and the blocs sent to different pipelines get
+  // branches of their own (slice 13). A plan with one pipeline is one job, as
+  // before.
+  const kanbanPipelines = view ? [...new Set(view.voletPipelines)] : [];
+  // Once a plan of the series gave its pipelines branches of their own, every
+  // later round keeps to them: a pipeline the series has no branch for yet
+  // gets a name of its own, never the job's first.
+  const tagged = dbApi.listSeriesPlanLandings(p.mission_id).filter((r) => r.pipeline);
+  const suffixFor = (id: string, first: boolean): string | undefined =>
+    !first || (tagged.length > 0 && !tagged.some((r) => r.pipeline === id)) ? id : undefined;
+  let landing: PlanLanding | null = null;
+  let jobSteps: JobGithubSteps | null = null;
+  let resolves = plan.resolves_issues;
+  /** Set when each pipeline lands on its own branch. */
+  let branches: PlanBranchUnit[] | null = null;
+  if (kanbanPipelines.length > 1) {
+    const out = resolvePipelineBranches(p, chantier, plan, proposal, kanbanPipelines, definitionOf, suffixFor);
+    if ('deny' in out) return out.deny;
+    const first = out.units[0];
+    if (first) ({ landing, jobSteps, resolves } = first);
+    if (out.units.length > 1 || (first && (out.onTarget.length > 0 || tagged.length > 0))) branches = out.units;
+  } else {
+    const github = combineGithubSteps(planPartPipelineIds(runPlan, runVolets)
+      .map(definitionOf)
+      .filter((def): def is PipelineDefinition => def !== null));
+    if (!github.ok) return githubConflictDeny(p, github.conflict);
+    const single = view ? kanbanPipelines[0] : runPlan.pipeline;
+    const intent = single ? pipelineLandingIntent(definitionOf(single), plan, proposal, single) : null;
+    if (intent) resolves = intent.resolves;
+    // A bloc plan of a series whose pipelines have branches of their own.
+    const perPipeline = view !== null && single !== undefined && intent !== null && tagged.length > 0;
+    const existing = planBranchChoice(intent?.branch ?? undefined)?.kind === 'existing';
+    const suffix = perPipeline && !intent.named && !existing ? suffixFor(single, true) : undefined;
+    if (!intent?.onTarget) {
+      const resolved = resolvePlanLanding(p, chantier, github.steps, {
+        branch: intent ? intent.branch : proposed, finish: intent ? intent.finish : plan.finish,
+        sequential: !PIPELINE_BY_MODE[runPlan.mode],
+        ...(intent?.jobBranch ? { jobBranch: true } : {}), ...(single ? { pipeline: single } : {}),
+        ...(suffix ? { suffix } : {}),
+      });
+      if ('deny' in resolved) return resolved.deny;
+      ({ landing, jobSteps } = resolved);
+    }
+    if (perPipeline && landing) branches = [{ landing, pipelines: [single], jobSteps, resolves }];
   }
-  const resolved = resolvePlanLanding(p, chantier, github.steps, {
-    branch: proposed, finish: plan.finish, sequential: !PIPELINE_BY_MODE[runPlan.mode],
-  });
-  if ('deny' in resolved) return resolved.deny;
-  const { landing, jobSteps } = resolved;
   // A later round of the series: its finishing task waits for the tasks
-  // earlier rounds created too.
+  // earlier rounds created too, and a branch whose finishing task an earlier
+  // round created gets no other.
   const rounds = planRound(p.mission_id);
+  const seriesTasks = dbApi.listTasksBySeries(rounds.seriesId);
+  const finishedOn = (branch: string): boolean => seriesTasks.some((t) => !!t.landing && t.base_branch === branch);
+  const byId = new Map(seriesTasks.map((t) => [t.id, t]));
+  const jobBranches: PlanJobBranch[] | undefined = branches?.map((u) => ({
+    landing: u.landing,
+    pipelines: u.pipelines,
+    finished: finishedOn(u.landing.branch),
+    // An earlier task on this branch, or one with no base yet of its pipelines.
+    earlierTasks: rounds.earlier.filter((id) => {
+      const t = byId.get(id);
+      return !!t && (t.base_branch === u.landing.branch || (!t.base_branch && u.pipelines.includes(t.pipeline ?? 'full')));
+    }),
+  }));
+  const finished = !jobBranches && landing !== null && finishedOn(landing.branch);
   const blocOut: BlocPlanCommands | null = view
-    ? blocPlanCommands(view, volets, landing, lookup, p.agent, proposals, plan, rounds.earlier)
+    ? blocPlanCommands(view, volets, landing, lookup, p.agent, proposals, plan, rounds.earlier, {
+      finished, ...(jobBranches ? { branches: jobBranches } : {}),
+    })
     : null;
-  const commands = blocOut?.commands ?? seriesPlanCommands(plan, volets, landing, lookup, { earlierTasks: rounds.earlier });
+  const commands = blocOut?.commands ?? seriesPlanCommands(plan, volets, landing, lookup, {
+    earlierTasks: rounds.earlier, ...(finished ? { holdFinish: true } : {}),
+  });
   const pipelines = planPipelinesSummary(runPlan, runVolets, lookup);
   // What only a plan with blocs has: the blocs coded here, those held back
   // with the person's answer, and the finishing task kept for later.
@@ -1742,40 +1792,50 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
     ? { here: blocOut.here, waiting: blocOut.waiting, ...(blocOut.finishLater ? { finish_later: blocOut.finishLater } : {}) }
     : {};
   const withPipelines = { ...(pipelines ? { pipelines } : {}), ...blocFields };
-  // Read again by the pull request's `Fixes`/`Refs` (`issue-closing.ts`).
-  if (landing && (landing.projectMode === 'pr' || landing.forced) && typeof plan.resolves_issues === 'boolean') {
-    try { dbApi.setSeriesResolvesIssues(p.mission_id, plan.resolves_issues); } catch (err) {
-      console.error(`[permissions] series plan issue closing not recorded: ${(err as Error).message}`);
+  const units: PlanBranchUnit[] = branches ?? (landing ? [{ landing, pipelines: [], jobSteps, resolves }] : []);
+  for (const unit of units) {
+    const on = unit.landing;
+    // Read again by the pull request's `Fixes`/`Refs` (`issue-closing.ts`):
+    // for the whole series with one branch, per branch with several.
+    if ((on.projectMode === 'pr' || on.forced) && typeof unit.resolves === 'boolean') {
+      try {
+        if (branches) dbApi.setSeriesResolvesIssues(p.mission_id, unit.resolves, on.branch);
+        else dbApi.setSeriesResolvesIssues(p.mission_id, unit.resolves);
+      } catch (err) {
+        console.error(`[permissions] series plan issue closing not recorded: ${(err as Error).message}`);
+      }
     }
-  }
-  // What the dispatcher and `timon pr branch` read to cut or find the branch.
-  // A branch named with its kind, a project that merges locally, or a job kept
-  // on its branch; the earlier bare name keeps the earlier path. A job a
-  // pipeline lands through a pull request in a project that merges locally
-  // is recorded too (as a project that merges locally always is): it is what
-  // tells the dispatcher and the pull request opening it lands as `pr`.
-  if (landing && (landing.explicit || landing.projectMode === 'local' || landing.finish === 'keep')) {
-    try {
-      dbApi.setSeriesPlanLanding(p.mission_id, {
-        project: landing.project, repo: landing.repo, branch: landing.branch,
-        branch_kind: landing.explicit ? landing.kind : null, mode: landing.mode, base_ref: landing.baseRef,
-        finish: landing.finish,
-      });
-    } catch (err) {
-      console.error(`[permissions] series plan branch not recorded: ${(err as Error).message}`);
+    // What the dispatcher and `timon pr branch` read to cut or find the
+    // branch. A branch named with its kind, a project that merges locally, or
+    // a job kept on its branch; the earlier bare name keeps the earlier path.
+    // A job a pipeline lands through a pull request in a project that merges
+    // locally is recorded too (as a project that merges locally always is):
+    // it is what tells the dispatcher and the pull request opening it lands as
+    // `pr`. With several branches, each is recorded with its pipeline, which
+    // is how a later round finds the branch its pipeline goes on with.
+    if (branches || on.explicit || on.projectMode === 'local' || on.finish === 'keep') {
+      try {
+        dbApi.setSeriesPlanLanding(p.mission_id, {
+          project: on.project, repo: on.repo, branch: on.branch,
+          branch_kind: on.explicit ? on.kind : null, mode: on.mode, base_ref: on.baseRef,
+          finish: on.finish, ...(branches ? { pipeline: unit.pipelines[0] ?? null } : {}),
+        });
+      } catch (err) {
+        console.error(`[permissions] series plan branch not recorded: ${(err as Error).message}`);
+      }
     }
-  }
-  // The job's own record, keyed by its branch: a later plan of the series on
-  // another branch never takes its pull request or its GitHub steps away. A
-  // branch not named yet (`feat/<topic>`) has nothing to key it by.
-  if (landing && jobSteps && !landing.branch.includes('<')) {
-    try {
-      dbApi.setJobPullRequestPlan({
-        project: landing.project, branch: landing.branch, repo: landing.repo, series_id: p.mission_id,
-        base_ref: landing.baseRef, forced: landing.forced ? 1 : 0, github_steps: freezeSteps(jobSteps),
-      });
-    } catch (err) {
-      console.error(`[permissions] job pull request plan not recorded: ${(err as Error).message}`);
+    // The job's own record, keyed by its branch: a later plan of the series
+    // on another branch never takes its pull request or its GitHub steps
+    // away. A branch not named yet (`feat/<topic>`) has nothing to key it by.
+    if (unit.jobSteps && !on.branch.includes('<')) {
+      try {
+        dbApi.setJobPullRequestPlan({
+          project: on.project, branch: on.branch, repo: on.repo, series_id: p.mission_id,
+          base_ref: on.baseRef, forced: on.forced ? 1 : 0, github_steps: freezeSteps(unit.jobSteps),
+        });
+      } catch (err) {
+        console.error(`[permissions] job pull request plan not recorded: ${(err as Error).message}`);
+      }
     }
   }
   // The answered card is the series' next round, kept with its receipt: what
@@ -1792,21 +1852,131 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
     console.error(`[permissions] series plan round not recorded: ${(err as Error).message}`);
   }
   const withReceipt = view ? { ...withPipelines, receipt } : withPipelines;
+  // One job branch: `integration`, as before. Several: `integrations`, one
+  // entry per pipeline that works on one.
+  const landingFields = branches && branches.length > 1
+    ? { integrations: branches.flatMap((u) => u.pipelines.map((pipeline) => ({ pipeline, ...integrationOf(u.landing) }))) }
+    : landing ? { integration: integrationOf(landing) } : {};
   return {
     behavior: 'allow',
-    updatedInput: landing
-      ? {
-        ...updated, plan, commands, ...withReceipt,
-        integration: {
-          mode: landing.projectMode === 'local' && !landing.forced ? 'branch' : 'pr',
-          branch: landing.branch, base_ref: landing.baseRef, note: landing.note,
-          ...(landing.explicit || landing.finish === 'keep' || landing.projectMode === 'local'
-            ? { kind: landing.kind, finish: landing.finish, target: landing.target }
-            : {}),
-        },
-      }
-      : { ...updated, plan, commands, ...withReceipt },
+    updatedInput: { ...updated, plan, commands, ...withReceipt, ...landingFields },
   };
+}
+
+/** The tool result's account of one job branch. */
+function integrationOf(landing: PlanLanding): Record<string, unknown> {
+  return {
+    mode: landing.projectMode === 'local' && !landing.forced ? 'branch' : 'pr',
+    branch: landing.branch, base_ref: landing.baseRef, note: landing.note,
+    ...(landing.explicit || landing.finish === 'keep' || landing.projectMode === 'local'
+      ? { kind: landing.kind, finish: landing.finish, target: landing.target }
+      : {}),
+  };
+}
+
+function githubConflictDeny(p: Pick<Pending, 'mission_id'>, conflict: string): PermissionDecision {
+  console.log(`[permissions] series plan GitHub steps refused (mission ${p.mission_id.slice(0, 8)}) — ${conflict}`);
+  return {
+    behavior: 'deny',
+    message:
+      `The Kanban pipelines chosen in the planner land the same job differently: ${conflict}. A job has one `
+      + 'pull request, so one set of GitHub steps. Nothing was applied: call `kanban_plan` again with pipelines whose '
+      + 'GitHub steps are the same (or that have none, except one), or plan the groups as separate jobs.',
+  };
+}
+
+/** One job branch of a plan, with the pipelines whose parts start from it. */
+type PlanBranchUnit = {
+  landing: PlanLanding;
+  pipelines: string[];
+  jobSteps: JobGithubSteps | null;
+  resolves: boolean | undefined;
+};
+
+/** What a pipeline of the plan says of how it lands, the answer's override applied. */
+type PipelineLandingIntent = {
+  /** No job branch: its parts start from the project's target. */
+  onTarget: boolean;
+  /** Its landing asks for a job branch whatever the project's setting. */
+  jobBranch: boolean;
+  branch: SeriesPlanAnswer['branch'] | null;
+  finish: SeriesPlanAnswer['finish'];
+  resolves: boolean | undefined;
+  /** The answer's `landings` named this pipeline's branch. */
+  named: boolean;
+};
+
+/**
+ * A pipeline's landing, most specific first: the answer's `landings` entry
+ * for it, then the answer's top-level `branch` and `finish` (the earlier
+ * shape, for every pipeline that works on a job branch), then the pipeline's
+ * own landing, then the project's setting (`planLanding`). Only an entry that
+ * names a branch takes a pipeline that works on the target onto one.
+ */
+function pipelineLandingIntent(
+  def: PipelineDefinition | null, plan: SeriesPlanAnswer, proposal: string | null, id: string,
+): PipelineLandingIntent {
+  const entry = plan.landings?.[id];
+  const own = def?.landing;
+  const resolves = entry?.resolves_issues ?? plan.resolves_issues;
+  const finish = entry?.finish ?? plan.finish ?? own?.finish;
+  if (entry?.branch) return { onTarget: false, jobBranch: true, branch: entry.branch, finish, resolves, named: true };
+  if (own?.branch === 'target') return { onTarget: true, jobBranch: false, branch: null, finish: undefined, resolves, named: false };
+  return { onTarget: false, jobBranch: own?.branch === 'job', branch: plan.branch ?? proposal, finish, resolves, named: false };
+}
+
+/**
+ * The job branches of a plan whose blocs go to several pipelines: one per
+ * pipeline, in the blocs' order. The first keeps the job's name; a further
+ * one adds its pipeline's id (`suffixFor`), unless the answer named its
+ * branch; a pipeline goes on with the branch it already has in the series. Pipelines
+ * the answer puts on one branch (an existing one, or the same name) share it,
+ * provided their pull requests agree. A pipeline with no job branch (its
+ * landing works on the target, or it follows a project that merges locally)
+ * is listed in `onTarget`.
+ */
+function resolvePipelineBranches(
+  p: Pick<Pending, 'mission_id' | 'agent'>,
+  chantier: string,
+  plan: SeriesPlanAnswer,
+  proposal: string | null,
+  ids: readonly string[],
+  definitionOf: (id: string) => PipelineDefinition | null,
+  /** The suffix of a pipeline's new branch, given whether it is the plan's first. */
+  suffixFor: (id: string, first: boolean) => string | undefined,
+): { units: PlanBranchUnit[]; onTarget: string[] } | { deny: PermissionDecision } {
+  const units: PlanBranchUnit[] = [];
+  const onTarget: string[] = [];
+  for (const id of ids) {
+    const def = definitionOf(id);
+    const intent = pipelineLandingIntent(def, plan, proposal, id);
+    if (intent.onTarget) { onTarget.push(id); continue; }
+    const github = combineGithubSteps(def ? [def] : []);
+    const existing = planBranchChoice(intent.branch ?? undefined)?.kind === 'existing';
+    const suffix = !intent.named && !existing ? suffixFor(id, units.length === 0) : undefined;
+    const resolved = resolvePlanLanding(p, chantier, github.ok ? github.steps : null, {
+      branch: intent.branch, finish: intent.finish, sequential: false, pipeline: id, several: true,
+      ...(intent.jobBranch ? { jobBranch: true } : {}), ...(suffix ? { suffix } : {}),
+    });
+    if ('deny' in resolved) return resolved;
+    const { landing, jobSteps } = resolved;
+    if (!landing) { onTarget.push(id); continue; }
+    const shared = units.find((u) => u.landing.branch === landing.branch);
+    if (!shared) {
+      units.push({ landing, pipelines: [id], jobSteps, resolves: intent.resolves });
+      continue;
+    }
+    if (shared.jobSteps && jobSteps && githubPolicyText(shared.jobSteps) !== githubPolicyText(jobSteps)) {
+      return {
+        deny: githubConflictDeny(p,
+          `${shared.pipelines.join(', ')} ends ${landing.branch} with ${githubPolicyText(shared.jobSteps)}, ${id} with ${githubPolicyText(jobSteps)}`),
+      };
+    }
+    shared.pipelines.push(id);
+    // The pipeline that opens the pull request decides how the shared branch lands.
+    if (!shared.jobSteps && jobSteps) Object.assign(shared, { landing, jobSteps });
+  }
+  return { units, onTarget };
 }
 
 /**
@@ -1819,10 +1989,23 @@ function resolvePlanLanding(
   p: Pick<Pending, 'mission_id' | 'agent'>,
   chantier: string,
   steps: JobGithubSteps | null,
-  opts: { branch: SeriesPlanAnswer['branch'] | null; finish: SeriesPlanAnswer['finish']; sequential: boolean },
+  opts: {
+    branch: SeriesPlanAnswer['branch'] | null; finish: SeriesPlanAnswer['finish']; sequential: boolean;
+    /** The pipeline's own landing asks for a job branch (`plan-landing.ts`). */
+    jobBranch?: boolean;
+    /** The pipeline the landing is for, whether the plan gives its pipelines
+     *  branches of their own, and the suffix of a further one's branch. */
+    pipeline?: string;
+    several?: boolean;
+    suffix?: string;
+  },
 ): { landing: PlanLanding | null; jobSteps: JobGithubSteps | null } | { deny: PermissionDecision } {
   const landingFor = (pullRequest: boolean) => planLanding(p.agent, chantier, {
     branch: opts.branch, finish: opts.finish, seriesId: p.mission_id, sequential: opts.sequential,
+    ...(opts.jobBranch ? { jobBranch: true } : {}),
+    ...(opts.pipeline ? { pipeline: opts.pipeline } : {}),
+    ...(opts.several ? { several: true } : {}),
+    ...(opts.suffix ? { suffix: opts.suffix } : {}),
     ...(pullRequest ? { pullRequest } : {}),
   });
   let jobSteps = steps;
@@ -2191,6 +2374,7 @@ export function buildContinuation(p: Omit<Pending, 'resolve'>, final: Permission
       | {
         answers?: Record<string, unknown>; note?: string; plan?: SeriesPlanAnswer; commands?: string[];
         integration?: { note?: string; mode?: string };
+        integrations?: { pipeline?: string; note?: string; mode?: string }[];
         here?: { bloc: string }[]; waiting?: { bloc: string; missing?: string; note?: string }[]; finish_later?: string;
       }
       | undefined;
@@ -2237,6 +2421,10 @@ export function buildContinuation(p: Omit<Pending, 'resolve'>, final: Permission
         + (updated.integration?.note
           ? `${updated.integration.mode === 'branch' ? 'Branch' : 'Pull request'}: ${updated.integration.note}\n`
           : '')
+        // Several job branches: one line per pipeline.
+        + (updated.integrations ?? []).map((i) => (i.note
+          ? `${i.mode === 'branch' ? 'Branch' : 'Pull request'} of pipeline \`${i.pipeline ?? '?'}\`: ${i.note}\n`
+          : '')).join('')
         + (cmds ? `Commands to run, in this order:\n${cmds}\n` : '')
         + `Apply this plan as-is, then resume the project.`
       );

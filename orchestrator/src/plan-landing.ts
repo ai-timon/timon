@@ -19,9 +19,12 @@
  * the `branch` integration mode: the branch is cut from the project's local
  * target, the job's ideas wait in `partial`, and the last task merges the
  * branch into that target on this machine (`--landing local`), or nothing does.
- * What was chosen is recorded for the series (`series_landing`): the
- * dispatcher and `timon pr branch` read it. Without a choice, a project that
- * merges locally gets null: the plan stays what it was.
+ * What was chosen is recorded for the job's branch (`series_landing`, one row
+ * per branch of the series): the dispatcher and `timon pr branch` read it.
+ * Without a choice, a project that merges locally gets null: the plan stays
+ * what it was. A plan whose pipelines land differently resolves one landing
+ * per pipeline (`permissions.ts`): a pipeline's own landing may ask for a job
+ * branch (`jobBranch`), and a further pipeline's branch adds its id (`suffix`).
  */
 import { loadConfig } from './agent-config.js';
 import { registeredProjects } from './browser-project.js';
@@ -224,13 +227,23 @@ export function landingSetting(slug: string, cwd?: string | null): {
  * job after job in one series: a branch whose tasks are all done belongs to an
  * earlier job, and the next plan names its own. The latest job comes first.
  */
-function seriesBranch(seriesId: string | null | undefined, slug: string, repo: string | null): string | null {
+function seriesBranch(
+  seriesId: string | null | undefined, slug: string, repo: string | null, pipeline?: string, several = false,
+): string | null {
   if (!seriesId) return null;
   const tasks = dbApi.listTasksBySeries(seriesId);
+  const records = dbApi.listSeriesPlanLandings(seriesId);
+  // Once a plan of the series gives its pipelines branches of their own, a
+  // pipeline goes on with the branch its own parts started on, never with
+  // another pipeline's. Before that, the series had one job at a time.
+  const perPipeline = pipeline !== undefined && (several || records.some((r) => r.pipeline));
+  const ours = (branch: string): boolean => !perPipeline || tasks.some((t) =>
+    t.base_branch === branch && !t.parent_task_id && !t.landing && (t.pipeline ?? 'full') === pipeline);
   const underWay = (branch: string): boolean =>
-    tasks.some((t) => t.base_branch === branch && t.status !== 'DONE');
-  const planned = dbApi.getSeriesPlanLanding(seriesId);
-  if (planned && (planned.project === slug || (repo !== null && planned.repo === repo)) && underWay(planned.branch)) {
+    tasks.some((t) => t.base_branch === branch && t.status !== 'DONE') && ours(branch);
+  const candidates = perPipeline ? records : records.slice(0, 1);
+  for (const planned of candidates) {
+    if (!(planned.project === slug || (repo !== null && planned.repo === repo)) || !underWay(planned.branch)) continue;
     const started = tasks.some((t) => t.base_branch === planned.branch && t.integration_mode !== null && t.integration_mode !== undefined);
     if (started) return planned.branch;
   }
@@ -273,6 +286,19 @@ export type PlanLandingOptions = {
   /** The form is being built: a project that merges locally gets its landing
    *  too, and the agent's proposal names a new branch whatever the project. */
   form?: boolean;
+  /** The pipeline's own landing puts its tasks on a job branch (`branch:
+   *  'job'`): a project that merges locally gets one too, named after the job
+   *  when the answer chose none. */
+  jobBranch?: boolean;
+  /** The pipeline this landing is for: once the series' pipelines have
+   *  branches of their own (`several`, or an earlier plan of the series gave
+   *  them), it goes on with the branch its parts started on. */
+  pipeline?: string;
+  /** This plan gives its pipelines branches of their own. */
+  several?: boolean;
+  /** Added to a new branch's name (`feat/<topic>-<suffix>`): a further
+   *  pipeline of the plan, whose branch is not the job's first. */
+  suffix?: string;
 };
 
 export type PlanProject = {
@@ -341,18 +367,24 @@ export function planLanding(agentName: string, chantier: string, opts: PlanLandi
   // The earlier bare name only ever applied to a project that lands through
   // pull requests: a project that merges locally stays what it was without a
   // branch named with its kind.
-  const chosen = local && choice?.legacy && !opts.form ? null : choice;
-  if (local && !chosen && !opts.form) return null;
+  // A pipeline whose own landing asks for a job branch gets one in a project
+  // that merges locally too, as a form does.
+  const anyProject = opts.form === true || opts.jobBranch === true;
+  const chosen = local && choice?.legacy && !anyProject ? null : choice;
+  if (local && !chosen && !anyProject) return null;
   const finish: PlanFinish = opts.finish ?? 'merge';
   const baseRef = local ? localBaseRef(setting.target) : integrationBaseRef(setting);
   const prefix = setting.branch_prefix;
-  const held = seriesBranch(opts.seriesId, slug, repo);
-  const planned = opts.seriesId ? dbApi.getSeriesPlanLanding(opts.seriesId) : undefined;
+  const held = seriesBranch(opts.seriesId, slug, repo, opts.pipeline, opts.several === true);
+  const planned = opts.seriesId && held ? dbApi.getSeriesPlanLanding(opts.seriesId, held) : undefined;
+  // A further pipeline's new branch: the job's name, then the pipeline's id.
+  const suffix = opts.suffix ? `-${opts.suffix}` : '';
+  const chosenAs = chosen && chosen.kind === 'new' && chosen.name.trim() ? `${chosen.name.trim()}${suffix}` : chosen?.name ?? '';
   let kind: PlanBranchKind = chosen?.kind ?? 'new';
   let branch: string;
   let refusal: string | undefined;
   const chosenName = chosen && chosen.name.trim()
-    ? (chosen.kind === 'existing' ? chosen.name.trim() : planBranchName(chosen.name, prefix))
+    ? (chosen.kind === 'existing' ? chosen.name.trim() : planBranchName(chosenAs, prefix))
     : null;
   // The job under way goes on unless another branch was named: a new name is
   // a new job of the same series, judged like any other.
@@ -360,14 +392,15 @@ export function planLanding(agentName: string, chantier: string, opts: PlanLandi
     branch = held;
     kind = heldKind(held, planned, repo);
   } else if (chosen && chosenName) {
-    const strict = !chosen.legacy || (opts.form === true && local);
-    const checked = checkPlanBranch(chosen.name, setting, repo, { kind, strict, local });
+    const strict = !chosen.legacy || (anyProject && local);
+    const checked = checkPlanBranch(chosenAs, setting, repo, { kind, strict, local });
     branch = checked.branch;
     if (!checked.ok) refusal = checked.refusal;
   } else {
-    const derived = integrationBranchName(chantier, { prefix });
-    const taken = opts.form && repo ? (name: string) => repoBranchExists(repo, name) === true : undefined;
-    branch = (derived && freeBranch(derived, repo, taken)) ?? `${prefix}<topic>`;
+    const named = integrationBranchName(chantier, { prefix });
+    const derived = named && suffix ? `${named}${suffix}` : named;
+    const taken = anyProject && repo ? (name: string) => repoBranchExists(repo, name) === true : undefined;
+    branch = (derived && freeBranch(derived, repo, taken)) ?? `${prefix}<topic>${suffix}`;
   }
   const mode: PlanLanding['mode'] = local || branch.startsWith('sec/') ? 'branch' : 'pr';
   const last: SeriesPlanLanding['last'] = finish === 'keep' ? 'none' : local ? 'local' : 'pr';
@@ -412,7 +445,9 @@ function landingNote(p: {
   const { slug, branch, target } = p;
   const named = branch.endsWith('<topic>')
     ? `Replace \`${branch}\` with a short English topic (letters, digits, dashes, no id) in every command. `
-    : '';
+    : branch.includes('<topic>')
+      ? `Replace \`<topic>\` in \`${branch}\` with a short English topic (letters, digits, dashes, no id) in every command. `
+      : '';
   const head = p.local
     ? `Project ${slug} merges locally into ${target}, and this job works on a branch of its own. `
     : p.forced
@@ -490,8 +525,8 @@ export function planLandingForm(
 ): PlanLandingForm | null {
   const landing = planLanding(agentName, chantier, { branch: proposed, seriesId, form: true });
   if (!landing) return null;
-  const planned = seriesId ? dbApi.getSeriesPlanLanding(seriesId) : undefined;
-  const finish: PlanFinish = landing.continues && planned?.branch === landing.branch && planned.finish === 'keep' ? 'keep' : 'merge';
+  const planned = seriesId ? dbApi.getSeriesPlanLanding(seriesId, landing.branch) : undefined;
+  const finish: PlanFinish = landing.continues && planned?.finish === 'keep' ? 'keep' : 'merge';
   return {
     project: landing.project,
     mode: landing.projectMode,
