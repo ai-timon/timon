@@ -31,7 +31,8 @@
  *      - `pass` → stop, the merger (or the human) takes over.
  *      - `changes_requested` → respawn a `code` task at iteration N+1, deps on
  *        the review, worktree pre-filled (reuses the root's branch).
- *   3. MAX_ITERATIONS cap. A review that would ask for iteration MAX+1
+ *   3. Iteration cap: the `maxIterations` of the chain's review step (3 in
+ *      `full`, see `pipeline-evaluator.ts`). A review that would ask for iteration MAX+1
  *      → we mark the root task BLOCKED with an explicit blocked_reason
  *      (escalation visible on the Kanban). No `ask_user` here: it requires a
  *      live mission_id and a tool_use_id (see permissions.ts), which is
@@ -48,11 +49,21 @@
  *   - `chore`/`doc`/`research` tasks are ignored (code/review only).
  */
 import { randomUUID } from 'node:crypto';
-import { dbApi, isCodeOnlyPipeline, type TaskRow } from './db.js';
+import { dbApi, type TaskRow, type TaskType } from './db.js';
+import { builtinDefinitionFor, definitionFor, DEFAULT_PIPELINE } from './pipeline-modes.js';
+import type { ChainDefinition } from './pipeline-chain.js';
+import { isHumanStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
+import { chainStepOutcome, humanStepFeedback, openHumanStep } from './human-step.js';
+import {
+  maxIterationsOf, nextStep, partStepById, partStepOf, personPastBranchSteps, spawnsNext, stepOutcome, type ChainNext,
+} from './pipeline-evaluator.js';
 import { loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { readRoles } from './projects.js';
-import { inheritedLlm, resolveRoleAgent } from './agent-seed.js';
+import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js';
+import { stepRoleOf } from './user-pipeline-step.js';
+import { stepRunnerOf } from './pipeline-step-runner.js';
+import { approvalStateOf } from './chain-approval.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage, decodeDaemonMessage, type DaemonMessage } from './daemon-message.js';
 import { warnSandboxCascadeAhead } from './sandbox-cascade.js';
@@ -62,7 +73,98 @@ import { integrateMergeMessage } from './worktree.js';
 import { branchWork } from './code-gate.js';
 
 const exec = execFileHost;
-const MAX_ITERATIONS = 3;
+
+/** The definition a task's chain follows: the root's frozen copy, else its
+ *  `pipeline` (`pipeline-chain.ts`). The caller may hand in the one it
+ *  already resolved (`task-chain.ts`), so a chain run reads one definition. */
+function chainOf(task: TaskRow, chain?: ChainDefinition): ChainDefinition {
+  return chain ?? dbApi.chainDefinitionOf(task);
+}
+
+/**
+ * The definition an entry point follows. With a frozen copy, the copy: the
+ * chain keeps the definition it started with. Without one (a chain started
+ * before copies existed), the definition this entry point always read, named
+ * by `legacy`: each entry point read a different row, so a historical chain
+ * whose root's `pipeline` changed since behaves exactly as before.
+ */
+function definitionOf(chain: ChainDefinition, legacy: string | null): PipelineDefinition {
+  return chain.source === 'frozen' ? chain.definition : builtinDefinitionFor(legacy);
+}
+
+/**
+ * The `pipeline` a repair iteration records: the root's, unless the chain
+ * follows a frozen copy of another mode (the root was edited after it
+ * started). The row then names the mode the chain really follows, so the
+ * guards that read a code task's own `pipeline` (the code-self sha guard in
+ * `db.ts`) agree with the chain.
+ */
+function iterationPipeline(root: TaskRow, chain: ChainDefinition): string | null {
+  if (chain.source !== 'frozen') return root.pipeline;
+  return builtinDefinitionFor(root.pipeline).id === chain.definition.id ? root.pipeline : chain.definition.id;
+}
+
+/** The chain of a task the catch-up rules may repair: only a built-in
+ *  definition. These rules are hard-coded recoveries of the built-in chain
+ *  (`full`); a chain following a definition of its own is left to its
+ *  nominal path, never re-driven by them. */
+function builtinChainOf(task: TaskRow): ChainDefinition | null {
+  const chain = dbApi.chainDefinitionOf(task);
+  return chain.definition.builtin ? chain : null;
+}
+
+/** Bound of the repair loop of a chain: the `maxIterations` of its (first)
+ *  review step, what the cap hold names when it cannot tell which review. */
+function maxIterations(def: PipelineDefinition): number {
+  return partStepOf(def, 'review')?.maxIterations ?? VERIFICATION_MAX_ITERATIONS;
+}
+
+/** The step of `definition` a task of `chain` stands for (`chainStepOf`). */
+function stepOfTask(task: TaskRow, definition: PipelineDefinition, chain: ChainDefinition): PipelineStep | undefined {
+  return dbApi.chainStepOf(task, definition, chain.rootId);
+}
+
+/**
+ * How many tasks the chain already holds for a step, not counting the one
+ * that already follows `finished` (`chainVisitsOf`), read once and only when
+ * the evaluator asks. Undefined for a built-in: its loops are bounded by
+ * `maxIterations` alone, as they always were.
+ */
+function visitsOf(
+  finished: Pick<TaskRow, 'id'>, rootId: string | null, definition: PipelineDefinition,
+): ((stepId: string) => number) | undefined {
+  if (!rootId || definition.builtin) return undefined;
+  let counts: ((stepId: string) => number) | undefined;
+  return (stepId) => (counts ??= dbApi.chainVisitsOf(rootId, definition, finished.id))(stepId);
+}
+
+/**
+ * The round of a user pipeline's chain a step closed in. A code step and a
+ * review carry it (`setTaskVerificationMeta`), and so does a merge or doc step
+ * the daemon created for the chain (`chain_step_id`): the round the evaluator
+ * chose, one more after a loop, whatever kinds the loop passes through
+ * (merge A → merge B → merge A counts its rounds too). A merge or doc with no
+ * step (created by hand) stands on the latest round of the chain: its latest
+ * code iteration, or a later review a person's decision sent the work back to.
+ */
+export function chainRoundOf(task: TaskRow, rootId: string): number {
+  if (task.type === 'code' || task.type === 'review' || task.chain_step_id) return task.iteration;
+  const rounds = dbApi.listTasksByVerificationRoot(rootId)
+    .filter((t) => t.type === 'code' || t.type === 'review')
+    .map((t) => t.iteration);
+  return Math.max(1, task.iteration, ...rounds);
+}
+
+/** Does a task the daemon created for step `stepId` already follow `taskId`? */
+function hasStepChild(taskId: string, stepId: string): boolean {
+  for (const t of dbApi.listTasks()) {
+    if (t.chain_step_id !== stepId) continue;
+    let deps: string[];
+    try { deps = JSON.parse(t.deps) as string[]; } catch { continue; }
+    if (deps.includes(taskId)) return true;
+  }
+  return false;
+}
 
 // Parsing a review verdict lives in `review-verdict.ts`: it is shared with the
 // dispatcher (dispatch gate for pre-created merge tasks). Re-exported here so
@@ -149,11 +251,11 @@ function cwdOfTask(task: TaskRow): string | null {
 export function roleAgentForProject(
   slug: string | null,
   cwd: string | null,
-  taskType: 'review' | 'merge',
+  taskType: TaskType,
   root: TaskRow | null = null,
 ): string | null {
   if (!slug) return null;
-  const role = taskType === 'review' ? 'reviewer' : 'merger';
+  const role = roleForTaskType(taskType);
   let spec;
   try {
     spec = readRoles(slug.toLowerCase())[taskType];
@@ -164,6 +266,37 @@ export function roleAgentForProject(
   // on its backend, not on Claude by default (TIM-0082).
   const inherit = root ? inheritedLlm(root.creator_mission_id) : null;
   return resolveRoleAgent(slug, role, { cwd, spec, inherit });
+}
+
+/**
+ * Who a daemon-created step runs on: the agent the pipeline's step names,
+ * else the agent of the project role it declares (`roleAgentForProject`).
+ * A named agent is assigned as it is: whether it may still run in this
+ * project is the dispatcher's to judge, never a silent fallback on the post.
+ */
+function stepRunnerFor(
+  definition: PipelineDefinition, step: PipelineStep | undefined, kind: 'review' | 'merge',
+  slug: string | null, cwd: string | null, root: TaskRow,
+): string | null {
+  const runner = stepRunnerOf(definition, step, slug);
+  if (runner) return runner;
+  // A step run by an agent type with no agent of it in the project: created
+  // on the root's agent, never on (nor seeding) a post's; the dispatcher
+  // blocks it with the reason until a person adds one.
+  if (step?.agentType !== undefined && !definition.builtin) return root.agent_name;
+  return roleAgentForProject(slug, cwd, stepRoleOf(definition, step, kind), root);
+}
+
+/**
+ * The task that holds a chain's branch and worktree: its root when the root
+ * wrote the worktree, as every root did; else, for a chain whose entry step
+ * touches no repository or is a person's, its first code task that has one.
+ */
+function chainBranchOf(root: TaskRow): TaskRow {
+  if (root.branch_name) return root;
+  return dbApi.listTasksByVerificationRoot(root.id)
+    .filter((t) => t.type === 'code' && t.branch_name)
+    .sort((a, b) => a.iteration - b.iteration)[0] ?? root;
 }
 
 /** True if a task of the given type already depends on `taskId`.
@@ -188,19 +321,56 @@ function hasChildTask(taskId: string, type: 'review' | 'merge'): boolean {
  * chain to converge (merge-gate `codeChainGate`), so counting it left the chain
  * with no iteration and nothing to wake it (TODO #322, 2026-10-12).
  */
-function findIterationChild(review: TaskRow, rootId: string): TaskRow | undefined {
+export function findIterationChild(review: TaskRow, rootId: string): TaskRow | undefined {
   const next = review.iteration + 1;
   return dbApi
     .listTasksByVerificationRoot(rootId)
     .find((t) => t.type === 'code' && t.iteration === next);
 }
 
-async function handleCodeDone(task: TaskRow): Promise<void> {
-  // "Code only" pipelines (daytime mode): The user explicitly asked for neither a
-  // review nor a verification loop. This is the ONLY automatic path to BLOCKED
-  // (iteration cap): cutting it here also cuts automatic blocking, which is
-  // exactly what the mode intends.
-  if (isCodeOnlyPipeline(task.pipeline)) {
+async function handleCodeDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
+  const chain = chainOf(task, resolved);
+  // Without a frozen copy a code task reads its own `pipeline`, as it always
+  // did (a repair iteration carries the root's).
+  const definition = definitionOf(chain, task.pipeline);
+  // A step carrying `approved_by_human` goes on only once a person approved
+  // it (`task-chain.ts` holds the chain until then).
+  const next = nextStep(definition, {
+    step: stepOfTask(task, definition, chain), outcome: 'pass', iteration: task.iteration,
+    approval: approvalStateOf(task), visits: visitsOf(task, chain.rootId, definition),
+  });
+  // A user pipeline may merge right after its code step. No built-in does, so
+  // their path below is unchanged.
+  if (spawnsNext(next, 'merge')) {
+    if (!(await handleCodeToMerge(task, next.step, next.iteration))) await askPersonPastSkippedBranch(task, chain, definition);
+    return;
+  }
+  // A user pipeline may also lead from a code step to another code step, or
+  // loop back to an earlier one: the same branch, a new round of work.
+  if (spawnsNext(next, 'code') || (next.kind === 'waiting' && next.reason === 'max_iterations')) {
+    await followStep(task, chain, definition, next);
+    return;
+  }
+  // A person's step after the code step is asked whatever the branch holds:
+  // its sign-off is what the pipeline requires, not a reading of a diff. A
+  // code step with no changes, outside Git or marked merged still leads to
+  // it, and its chain's dependents wait for its pass (`merge-gate.ts`).
+  if (next.kind === 'spawned' && isHumanStepKind(next.step.kind)) {
+    await followStep(task, chain, definition, next);
+    return;
+  }
+  // A step that touches no repository follows whatever the branch holds: it
+  // reads the chain's handover, not a diff.
+  if (next.kind === 'spawned' && next.step.kind === 'chore') {
+    await followStep(task, chain, definition, next);
+    return;
+  }
+  // "Code only" pipelines (daytime mode): their definition has no review after
+  // the code step. The user explicitly asked for neither a review nor a
+  // verification loop. This is the ONLY automatic path to BLOCKED (iteration
+  // cap): cutting it here also cuts automatic blocking, which is exactly what
+  // the mode intends.
+  if (!spawnsNext(next, 'review')) {
     console.log(`[verification] code ${task.id} pipeline=${task.pipeline} — skip review`);
     return;
   }
@@ -209,6 +379,7 @@ async function handleCodeDone(task: TaskRow): Promise<void> {
   // would only start a chain nobody needs.
   if (task.merged_commit_sha) {
     console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip review`);
+    await askPersonPastSkippedBranch(task, chain, definition);
     return;
   }
 
@@ -237,23 +408,28 @@ async function handleCodeDone(task: TaskRow): Promise<void> {
   const integrated = diff && !diff.hasChanges ? await integratedWork(task) : null;
   if (!diff || (!diff.hasChanges && !integrated)) {
     console.log(`[verification] code ${task.id} DONE with no diff — skip review`);
+    await askPersonPastSkippedBranch(task, chain, definition);
     return;
   }
 
   const project = projectOfTask(task);
-  const reviewer = roleAgentForProject(project, cwdOfTask(task), 'review', task);
+  // The project role the pipeline's review step declares (`review` for a built-in).
+  const reviewer = stepRunnerFor(definition, next.step, 'review', project, cwdOfTask(task), task);
   if (!reviewer) {
     console.warn(`[verification] code ${task.id}: project slug not found (agent=${task.agent_name}) — skip review`);
     return;
   }
 
-  const iteration = task.iteration;
+  // The round the evaluator chose: the code step's own on a forward arrow (a
+  // built-in's, unchanged), one more when a code step leads back to an earlier
+  // review, so a loop through it counts its rounds and meets its bound.
+  const iteration = next.iteration;
   const rootId = chainRootId;
   const root = dbApi.getTask(rootId) ?? task;
 
   const reviewId = randomUUID();
   const description = [
-    `Automatic review of code task [${task.id}] (iteration ${iteration}/${MAX_ITERATIONS}).`,
+    `Automatic review of code task [${task.id}] (iteration ${iteration}/${next.step.maxIterations}).`,
     ``,
     `Branch: \`${task.branch_name ?? '?'}\` (base \`${task.base_branch ?? '?'}\`)`,
     `Worktree: \`${task.worktree_path ?? '?'}\``,
@@ -281,21 +457,27 @@ async function handleCodeDone(task: TaskRow): Promise<void> {
     ``,
     `## Original mission (root ${rootId})`,
     root.description ?? root.title,
-    ``,
-    `## Expected format for your \`timon task done --comment\``,
-    `**FIRST LINE MANDATORY, in plain text** (it alone carries the verdict — it survives any truncation):`,
-    '```',
-    `verdict: pass`,
-    '```',
-    `or \`verdict: changes_requested\`. The JSON details below are optional (the verdict does NOT depend on them):`,
-    '```json',
-    `{`,
-    `  "findings": ["finding 1", "finding 2"],`,
-    `  "suggested_fixes": "actionable instructions for the coder if changes_requested, otherwise empty"`,
-    `}`,
-    '```',
-    `If the comment is long, pass it via \`--comment-file PATH\` or \`--comment-stdin\` rather than as an inline shell argument (avoids quoting truncation).`,
-    `If \`changes_requested\`, the coder will be respawned automatically with your \`suggested_fixes\` injected into its prompt — be precise and actionable.`,
+    // How a built-in review closes. A review of a user pipeline closes on its
+    // own step's contract instead, which the dispatcher writes among the
+    // closing rules (`stepClosingRules`): its verdict field and values are the
+    // pipeline's, not these.
+    ...(definition.builtin ? [
+      ``,
+      `## Expected format for your \`timon task done --comment\``,
+      `**FIRST LINE MANDATORY, in plain text** (it alone carries the verdict — it survives any truncation):`,
+      '```',
+      `verdict: pass`,
+      '```',
+      `or \`verdict: changes_requested\`. The JSON details below are optional (the verdict does NOT depend on them):`,
+      '```json',
+      `{`,
+      `  "findings": ["finding 1", "finding 2"],`,
+      `  "suggested_fixes": "actionable instructions for the coder if changes_requested, otherwise empty"`,
+      `}`,
+      '```',
+      `If the comment is long, pass it via \`--comment-file PATH\` or \`--comment-stdin\` rather than as an inline shell argument (avoids quoting truncation).`,
+      `If \`changes_requested\`, the coder will be respawned automatically with your \`suggested_fixes\` injected into its prompt — be precise and actionable.`,
+    ] : []),
   ].join('\n');
 
   dbApi.createTask(reviewId, `review iter:${iteration} — ${root.title}`, reviewer, {
@@ -324,6 +506,7 @@ async function handleCodeDone(task: TaskRow): Promise<void> {
     groupId: root.group_id,
     creatorMissionId: root.creator_mission_id,
     parentTaskId: task.id,
+    chainStepId: next.step.id,
   });
   dbApi.setTaskVerificationMeta(reviewId, iteration, rootId);
   console.log(
@@ -344,28 +527,43 @@ async function handleCodeDone(task: TaskRow): Promise<void> {
 /** Review approved → creates the `merge` task that integrates the branch into
  *  main. Closes the code → review → merge → doc chain (the doc task is then
  *  created by doc-task.ts when the merge is DONE). Idempotent: skipped if a
- *  merge already depends on this review. */
-async function spawnMergeTask(review: TaskRow): Promise<void> {
+ *  merge already depends on this review. Synchronous, so a person's decision
+ *  can create it in the same run (`chain-approval-flow.ts`). `iteration` is
+ *  the round the evaluator chose for it, recorded on a user pipeline's merge
+ *  (`chainRoundOf`); a built-in's merge row stays as it always was. */
+export function spawnMergeStep(review: TaskRow, step: PipelineStep, iteration?: number): void {
   if (hasChildTask(review.id, 'merge')) {
     console.log(`[verification] review ${review.id} pass → merge already exists, skip`);
     return;
   }
-  const rootId = review.verification_root_id ?? review.id;
+  const chain = chainOf(review);
+  // `review` is the step the merge follows: a passing review, or, in a user
+  // pipeline, the code task itself (no review before its merge) or any other
+  // step whose transition leads to a merge. Only the first line of the brief
+  // and the log tell them apart.
+  const rootId = review.verification_root_id ?? chain.rootId ?? review.id;
+  const after = review.type === 'code'
+    ? `Automatic merge: code task [${review.id}] finished, and its pipeline merges with no review before. The branch was produced by code task [${review.verification_root_id ?? review.id}].`
+    : review.type !== 'review'
+      ? `Automatic merge: ${review.type} task [${review.id}] finished, and its pipeline merges after it. The branch was produced by code task [${rootId}].`
+      : null;
   const root = dbApi.getTask(rootId) ?? review;
   const project = projectOfTask(review);
   // Sane default: the project's merge role (roles.json) or the {slug}.merger
   // convention seeded on the fly; falls back on the root's agent only if the
   // slug cannot be found (the root's cwd is the project root for the seed).
-  const merger = roleAgentForProject(project, cwdOfTask(root), 'merge', root) ?? root.agent_name;
+  // The project role the pipeline's merge step declares (`merge` for a built-in).
+  const mergeDefinition = definitionOf(chain, root.pipeline);
+  const merger = stepRunnerFor(mergeDefinition, step, 'merge', project, cwdOfTask(root), root) ?? root.agent_name;
 
-  const branch = root.branch_name ?? review.branch_name ?? '?';
+  const branch = chainBranchOf(root).branch_name ?? review.branch_name ?? '?';
   // Known base only: a null stays null so the dispatcher's fallback is the one
   // that decides, rather than a 'main' this task never had.
   const knownBase = root.base_branch ?? review.base_branch ?? null;
   const base = knownBase ?? 'main';
   const mergeId = randomUUID();
   const description = [
-    `Automatic merge: review [${review.id}] approved (verdict pass) the branch produced by code task [${rootId}].`,
+    after ?? `Automatic merge: review [${review.id}] approved (verdict pass) the branch produced by code task [${rootId}].`,
     ``,
     `**Branch to integrate**: \`${branch}\` → \`${base}\``,
     ``,
@@ -407,24 +605,93 @@ async function spawnMergeTask(review: TaskRow): Promise<void> {
     groupId: root.group_id,
     creatorMissionId: root.creator_mission_id,
     parentTaskId: review.id,
+    chainStepId: step.id,
   });
-  console.log(`[verification] review ${review.id} pass → merge ${mergeId} (merger=${merger})`);
+  if (iteration !== undefined && !mergeDefinition.builtin) dbApi.setTaskIteration(mergeId, iteration);
+  console.log(after
+    ? `[verification] code ${review.id} DONE → merge ${mergeId} (merger=${merger}, no review in its pipeline)`
+    : `[verification] review ${review.id} pass → merge ${mergeId} (merger=${merger})`);
   const created = dbApi.getTask(mergeId);
   if (created) warnSandboxCascadeAhead(created);
 }
 
-async function handleReviewDone(task: TaskRow): Promise<void> {
+/**
+ * A code step a user pipeline merges right after (no review in between). The
+ * code kind's own behaviours still apply, as before a review: nothing after a
+ * branch already marked merged, nothing for a branch with no changes (the
+ * chain ends there, and the doc follows if the pipeline has one), no second
+ * merge on the same code task.
+ */
+/** False when the merge is skipped for want of anything to merge (marked
+ *  merged, no Git, no changes); true when it exists or was created. */
+async function handleCodeToMerge(task: TaskRow, step: PipelineStep, iteration: number): Promise<boolean> {
+  if (hasChildTask(task.id, 'merge')) return true;
+  if (task.merged_commit_sha) {
+    console.log(`[verification] code ${task.id} marked merged (${task.merged_commit_sha}) — skip merge`);
+    return false;
+  }
+  const diff = await diffSummary(task);
+  const integrated = diff && !diff.hasChanges ? await integratedWork(task) : null;
+  if (!diff || (!diff.hasChanges && !integrated)) {
+    console.log(`[verification] code ${task.id} DONE with no diff — skip merge`);
+    return false;
+  }
+  spawnMergeStep(task, step, iteration);
+  return true;
+}
+
+/**
+ * A code step whose branch steps (its review, its merge) were skipped for
+ * want of anything to work on still asks the person's step they lead to on
+ * `pass` (`personPastBranchSteps`): the chain's dependents wait for that
+ * sign-off (`merge-gate.ts`), and nothing else would ever open it. The
+ * skipped steps never ran, so none is asked for an approval; the person's
+ * step is bounded by its visit budget as on any transition. True when the
+ * step is open (now or already).
+ */
+async function askPersonPastSkippedBranch(task: TaskRow, chain: ChainDefinition, definition: PipelineDefinition): Promise<boolean> {
+  const past = personPastBranchSteps(definition, stepOfTask(task, definition, chain));
+  if (!past) return false;
+  const next = nextStep(definition, {
+    step: past.from, outcome: 'pass', iteration: task.iteration,
+    approval: 'approved', visits: visitsOf(task, chain.rootId, definition),
+  });
+  console.log(`[verification] code ${task.id}: nothing to review or merge — on to the person's step ${past.person.id}`);
+  return followStep(task, chain, definition, next);
+}
+
+async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
   if (!task.verification_root_id) {
     // A review created by hand carries no chain: nothing to iterate or merge.
     console.log(`[verification] review ${task.id} DONE outside a verification chain (no verification_root_id) — skipped`);
     return;
   }
+  const chain = chainOf(task, resolved);
+  // Without a frozen copy, a chain review reads no pipeline at all, as it
+  // always did: it merges on `pass` and loops on `changes_requested`, which
+  // is the default pipeline's definition.
+  const definition = definitionOf(chain, DEFAULT_PIPELINE);
+  const step = stepOfTask(task, definition, chain);
+  const visits = visitsOf(task, chain.rootId, definition);
   const parsed = parseReviewVerdict(task.done_comment);
-  if (parsed.verdict === 'pass') {
-    await spawnMergeTask(task);
+  // A review a step run by an agent type stands for decides on its pass rule:
+  // one that passes on its contract passes once DONE.
+  const outcome = stepOutcome('review', task, step);
+  if (outcome === 'pass') {
+    const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: approvalStateOf(task), visits });
+    if (spawnsNext(next, 'merge')) {
+      spawnMergeStep(task, next.step, next.iteration);
+      return;
+    }
+    // A user pipeline may lead a passing review to another review, or back
+    // to a code step: the generic path, as after any other step.
+    if (await followStep(task, chain, definition, next)) return;
+    console.log(`[verification] review ${task.id} pass → no merge step in pipeline ${definition.id} — skipped`);
     return;
   }
-  if (parsed.verdict === 'unknown') {
+  // An unreadable verdict is the review kind's own behaviour (the evaluator
+  // only says the chain waits): the review goes BLOCKED, whatever the pipeline.
+  if (outcome === 'unreadable') {
     // Before: a silent `return` → the review stayed DONE and the chain died
     // quietly (no merge, no respawn, no escalation): the most common stall
     // (a reviewer writing prose instead of JSON). We now move the review to
@@ -463,10 +730,14 @@ async function handleReviewDone(task: TaskRow): Promise<void> {
     throw new Error(`review ${task.id} requested changes but its chain root ${rootId} no longer exists — no iteration can be created`);
   }
   const nextIter = task.iteration + 1;
+  const next = nextStep(definition, { step, outcome, iteration: task.iteration, visits });
 
-  if (nextIter > MAX_ITERATIONS) {
+  // Past the loop's bound the chain waits for a person: the ROOT goes BLOCKED,
+  // a behaviour of the built-in loop, not of the review that hit the cap.
+  if (next.kind === 'waiting') {
+    const max = next.max ?? next.step.maxIterations;
     const reason = [
-      `Verification loop: cap of ${MAX_ITERATIONS} iterations reached without a 'pass' verdict.`,
+      `Verification loop: cap of ${max} iterations reached without a 'pass' verdict.`,
       ``,
       `Last review: ${task.id}`,
       `Last feedback:`,
@@ -477,12 +748,23 @@ async function handleReviewDone(task: TaskRow): Promise<void> {
     dbApi.updateTaskStatus(rootId, 'BLOCKED', {
       blockedReason: reason,
       blockedReasonCode: daemonMessage('verification_cap_reached', {
-        max: MAX_ITERATIONS, reviewId: task.id, feedback: parsed.feedback || 'none',
+        max, reviewId: task.id, feedback: parsed.feedback || 'none',
       }),
     });
     console.warn(
-      `[verification] root ${rootId} → BLOCKED (cap ${MAX_ITERATIONS} reached, review ${task.id})`,
+      `[verification] root ${rootId} → BLOCKED (cap ${max} reached, review ${task.id})`,
     );
+    return;
+  }
+  const feedback = {
+    heading: `## Reviewer feedback (iter ${task.iteration} → ${nextIter})`,
+    body: parsed.feedback ?? '(the reviewer provided no suggested_fixes — read their done_comment)',
+  };
+  if (!spawnsNext(next, 'code')) {
+    // A user pipeline may send a refused review to another review, or on to
+    // a merge: the generic path, with the reviewer's feedback.
+    if (await followStep(task, chain, definition, next, feedback)) return;
+    console.log(`[verification] review ${task.id} changes_requested → no repair step in pipeline ${definition.id} — skipped`);
     return;
   }
 
@@ -495,6 +777,154 @@ async function handleReviewDone(task: TaskRow): Promise<void> {
     return;
   }
 
+  spawnRepairIteration(task, root, chain, feedback, next);
+}
+
+/**
+ * The next step of a chain that is not one of the paths above: a step of a
+ * user pipeline's free graph (a review after a review, a code step reached
+ * forward or by a `pass` loop, a merge after any step), or a loop past its
+ * bound. Creates that step after `task`, once (a replay finds it), or hands a
+ * loop past its bound to the pilot by blocking the chain's root, as the
+ * review cap does. False when it has nothing to do with `next` (the chain
+ * ended, waits for a person, or leads to a doc, which `doc-task.ts` creates).
+ */
+async function followStep(
+  task: TaskRow,
+  chain: ChainDefinition,
+  definition: PipelineDefinition,
+  next: ChainNext,
+  feedback?: { heading: string; body: string },
+): Promise<boolean> {
+  const rootId = chain.rootId;
+  if (!rootId) return false;
+  const root = dbApi.getTask(rootId);
+  if (!root) {
+    console.warn(`[verification] ${task.type} ${task.id}: chain root ${rootId} no longer exists — no next step`);
+    return false;
+  }
+  if (next.kind === 'waiting') {
+    if (next.reason !== 'max_iterations') return false;
+    blockAtLoopBound(task, root, next);
+    return true;
+  }
+  if (next.kind !== 'spawned') return false;
+  if (hasStepChild(task.id, next.step.id)) {
+    console.log(`[verification] ${task.type} ${task.id} → step ${next.step.id} already created, skip`);
+    return true;
+  }
+  if (next.step.kind === 'merge') {
+    spawnMergeStep(task, next.step, next.iteration);
+    return true;
+  }
+  if (next.step.kind === 'code') {
+    spawnRepairIteration(task, root, chain, feedback ?? {
+      heading: `## Previous step (${task.type} ${task.id})`,
+      body: `The ${task.type} step before this one finished; carry on the work of this step.`,
+    }, next);
+    return true;
+  }
+  if (next.step.kind === 'review') {
+    spawnReviewRound(task, root, chain, next.iteration, feedback ?? null, next.step);
+    return true;
+  }
+  if (isHumanStepKind(next.step.kind)) {
+    // A person's step: its task waits for its assignee, never an agent.
+    openHumanStep(task, root, next.step, next.iteration);
+    return true;
+  }
+  if (next.step.kind === 'chore') {
+    spawnAgentStep(task, root, definition, next.step, next.iteration, feedback);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * A step run by an agent type that touches no repository (`repository:
+ * none`), created after `task` in round `iteration` of the chain rooted at
+ * `root`: a chore of the chain, on the least busy agent of its type in the
+ * project (the dispatcher reads it again at dispatch, and blocks the task
+ * when the project has none). Its brief is the chain's context: the original
+ * mission and what the step before handed over (`feedback`, a person's form
+ * included); the dispatcher adds the step's instructions, its contract and
+ * the previous step's output (`stepInstructionsDirective`, `stepClosingRules`,
+ * `stepHandoverData`), never the code or review boilerplate. The caller has
+ * checked the visit budget and that the step does not follow `task` yet.
+ */
+export function spawnAgentStep(
+  task: TaskRow,
+  root: TaskRow,
+  definition: PipelineDefinition,
+  step: PipelineStep,
+  iteration: number,
+  feedback?: { heading: string; body: string },
+): string {
+  const project = projectOfTask(root);
+  const runner = stepRunnerOf(definition, step, project) ?? root.agent_name;
+  const id = randomUUID();
+  const description = [
+    `Step \`${step.id}\` of the chain of [${root.id}] "${root.title}" (round ${iteration}). It follows ${task.type} task [${task.id}].`,
+    ``,
+    `## Original mission (root ${root.id})`,
+    root.description ?? root.title,
+    ...(feedback ? [``, `---`, feedback.heading, feedback.body] : []),
+  ].join('\n');
+  dbApi.createTask(id, `${step.id} — ${root.title}`, runner, {
+    description,
+    priority: root.priority,
+    deps: [task.id],
+    type: 'chore',
+    project: root.project,
+    baseBranch: root.base_branch,
+    integrationMode: root.integration_mode ?? null,
+    baseRef: root.base_ref ?? null,
+    seriesId: root.series_id,
+    planGroup: root.plan_group,
+    groupId: root.group_id,
+    creatorMissionId: root.creator_mission_id,
+    parentTaskId: task.id,
+    chainStepId: step.id,
+  });
+  dbApi.setTaskVerificationMeta(id, iteration, root.id);
+  console.log(`[verification] ${task.type} ${task.id} → step ${step.id}: chore ${id} (agent type ${step.agentType ?? '?'}, runner=${runner})`);
+  return id;
+}
+
+/**
+ * A loop past its bound: the chain's ROOT goes BLOCKED with the step and the
+ * bound, and its pilot hears it through the block, exactly as when a review
+ * reaches its cap. A person lifts it by moving the root off BLOCKED.
+ */
+function blockAtLoopBound(task: TaskRow, root: TaskRow, next: Extract<ChainNext, { kind: 'waiting' }>): void {
+  if (root.status === 'BLOCKED') return;
+  const bound = next.bound ?? next.step;
+  const max = next.max ?? bound.maxIterations;
+  dbApi.updateTaskStatus(root.id, 'BLOCKED', {
+    blockedReason: `Step ${bound.id}: loop bound of ${max} reached after ${task.type} ${task.id}. `
+      + 'Human intervention required — unblock manually after review.',
+    blockedReasonCode: daemonMessage('chain_loop_bound_reached', { step: bound.id, max, taskId: task.id }),
+  });
+  console.warn(`[verification] root ${root.id} → BLOCKED (loop bound ${max} reached on step ${bound.id})`);
+}
+
+/**
+ * A new round of a chain's code step `at.step`, at iteration `at.iteration`,
+ * created after `task` (the review that requested changes, or any step whose
+ * transition leads to a code step): the root's brief with `feedback` under
+ * it, on the same branch and worktree, with the LLM and lineage of the job.
+ * The caller has checked the loop's bound and that the round does not exist
+ * yet.
+ */
+export function spawnRepairIteration(
+  task: TaskRow,
+  root: TaskRow,
+  chain: ChainDefinition,
+  feedback: { heading: string; body: string },
+  at: { step: PipelineStep; iteration: number },
+): string {
+  const rootId = root.id;
+  const nextIter = at.iteration;
   // The code iteration this review judged, not the root: a pilot that re-routed
   // iter:N by hand (kanban_update) means iter:N+1 to keep that choice.
   let reviewDeps: string[] = [];
@@ -505,17 +935,27 @@ async function handleReviewDone(task: TaskRow): Promise<void> {
   const llmSource = reviewed ?? root;
 
   const codeId = randomUUID();
+  // The chain's branch: the root's, or, when the root wrote none (its entry
+  // step touches no repository), the first code task's. None yet: this step
+  // is the first to write, and the dispatcher creates its worktree.
+  const holder = chainBranchOf(root);
   const description = [
     root.description ?? '',
     ``,
     `---`,
-    `## Reviewer feedback (iter ${task.iteration} → ${nextIter})`,
-    parsed.feedback ?? '(the reviewer provided no suggested_fixes — read their done_comment)',
+    feedback.heading,
+    feedback.body,
     ``,
-    `You are working on the same branch \`${root.branch_name ?? '?'}\` and the same worktree as the previous version. Amend or extend the existing commits to answer the points raised.`,
+    holder.branch_name || root.type === 'code'
+      ? `You are working on the same branch \`${holder.branch_name ?? '?'}\` and the same worktree as the previous version. Amend or extend the existing commits to answer the points raised.`
+      : 'You are the first step of this chain to write in the repository: the dispatcher gives you the chain\'s own branch and worktree.',
   ].join('\n');
 
-  dbApi.createTask(codeId, `${root.title} [iter:${nextIter}]`, root.agent_name, {
+  // The code step's named agent, or the least busy agent of its type, when it
+  // has one: the iteration is that step again, and the dispatcher routes it
+  // there in any case.
+  const coder = stepRunnerOf(definitionOf(chain, root.pipeline), at.step, projectOfTask(root), undefined) ?? root.agent_name;
+  dbApi.createTask(codeId, `${root.title} [iter:${nextIter}]`, coder, {
     description,
     priority: root.priority,
     deps: [task.id],
@@ -539,21 +979,96 @@ async function handleReviewDone(task: TaskRow): Promise<void> {
     // still runs, and a null pipeline would silently mean 'full'.
     groupId: root.group_id,
     planGroup: root.plan_group,
-    pipeline: root.pipeline,
+    pipeline: iterationPipeline(root, chain),
     baseBranch: root.base_branch,
     integrationMode: root.integration_mode ?? null,
     baseRef: root.base_ref ?? null,
+    chainStepId: at.step.id,
   });
   dbApi.setTaskVerificationMeta(codeId, nextIter, rootId);
   // Pre-fills the worktree → the dispatcher sees the columns are already set
   // and reuses them as is (see the idempotent branch of resolveWorktree),
   // instead of creating a new branch for this task.
-  if (root.worktree_path && root.branch_name && root.base_branch) {
-    dbApi.setTaskWorktree(codeId, root.worktree_path, root.branch_name, root.base_branch);
+  if (holder.worktree_path && holder.branch_name && holder.base_branch) {
+    dbApi.setTaskWorktree(codeId, holder.worktree_path, holder.branch_name, holder.base_branch);
   }
   console.log(
     `[verification] review ${task.id} changes_requested → code ${codeId} (iter ${nextIter})`,
   );
+  return codeId;
+}
+
+/**
+ * A new review of a chain's latest code iteration, at `iteration`, for the
+ * review step `step`, created after `sentBack`: a later step sent back to the
+ * review step (a merge whose `fail` transition leads there, with the
+ * person's or reviewer's `feedback`), or, in a user pipeline, any step whose
+ * transition leads to a review (a review after a passing review, no
+ * feedback). It depends on that code iteration and on `sentBack`, carries
+ * `feedback` under the root's brief, and closes on its step's own contract
+ * (`stepClosingRules`). Null when the chain has no code task to review or no
+ * reviewer can be resolved. The caller has checked the loop's bound and that
+ * this round does not exist.
+ */
+export function spawnReviewRound(
+  sentBack: TaskRow,
+  root: TaskRow,
+  chain: ChainDefinition,
+  iteration: number,
+  feedback: { heading: string; body: string } | null,
+  step: PipelineStep,
+): string | null {
+  const code = dbApi.listTasksByVerificationRoot(root.id)
+    .concat(root)
+    .filter((t) => t.type === 'code' && t.status === 'DONE')
+    .sort((a, b) => b.iteration - a.iteration)[0];
+  if (!code) return null;
+  const definition = definitionOf(chain, root.pipeline);
+  const reviewer = stepRunnerFor(definition, step, 'review', projectOfTask(code), cwdOfTask(code), root);
+  if (!reviewer) {
+    console.warn(`[verification] ${sentBack.type} ${sentBack.id} sent back: no reviewer resolved — no review round`);
+    return null;
+  }
+  const reviewId = randomUUID();
+  const description = [
+    feedback
+      ? `Review of code task [${code.id}] again (iteration ${iteration}): a later step of the chain was sent back to this review.`
+      : `Review of code task [${code.id}] (iteration ${iteration}): the ${sentBack.type} step before this one, task [${sentBack.id}], finished.`,
+    ``,
+    `Branch: \`${code.branch_name ?? root.branch_name ?? '?'}\` (base \`${code.base_branch ?? root.base_branch ?? '?'}\`)`,
+    `Worktree: \`${code.worktree_path ?? root.worktree_path ?? '?'}\``,
+    ``,
+    `## Original mission (root ${root.id})`,
+    root.description ?? root.title,
+    ...(feedback ? [
+      ``,
+      `---`,
+      feedback.heading,
+      feedback.body,
+    ] : []),
+  ].join('\n');
+  dbApi.createTask(reviewId, `review iter:${iteration} — ${root.title}`, reviewer, {
+    description,
+    priority: Math.max(root.priority, 4),
+    deps: [code.id, sentBack.id],
+    type: 'review',
+    project: root.project,
+    baseBranch: code.base_branch ?? root.base_branch,
+    integrationMode: code.integration_mode ?? root.integration_mode ?? null,
+    baseRef: code.base_ref ?? root.base_ref ?? null,
+    seriesId: root.series_id,
+    planGroup: root.plan_group,
+    groupId: root.group_id,
+    creatorMissionId: root.creator_mission_id,
+    // The step sent back: the dependency gate lets this round through it.
+    parentTaskId: sentBack.id,
+    chainStepId: step.id,
+  });
+  dbApi.setTaskVerificationMeta(reviewId, iteration, root.id);
+  console.log(`[verification] ${sentBack.type} ${sentBack.id} sent back → review ${reviewId} (iter ${iteration})`);
+  const created = dbApi.getTask(reviewId);
+  if (created) warnSandboxCascadeAhead(created);
+  return reviewId;
 }
 
 /**
@@ -578,7 +1093,7 @@ const RECONCILE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
  *
  * Rather than guessing which cause applies, we periodically rebuild the
  * expected state: every DONE review with a `pass` verdict, attached to a
- * verification chain, must have a child merge task. `spawnMergeTask` is
+ * verification chain, must have a child merge task. `spawnMergeStep` is
  * idempotent (the `hasChildTask` guard), so running over it again creates no
  * duplicate.
  *
@@ -590,8 +1105,13 @@ export async function reconcileMissingMerges(): Promise<void> {
     if (task.type !== 'review' || task.status !== 'DONE') continue;
     if (task.updated_at < cutoff) continue;
     if (!task.verification_root_id) continue;
-    if (isCodeOnlyPipeline(task.pipeline)) continue;
     if (parseReviewVerdict(task.done_comment).verdict !== 'pass') continue;
+    // Only a built-in chain whose definition merges after a passing review.
+    const chain = builtinChainOf(task);
+    if (!chain) continue;
+    const definition = definitionOf(chain, task.pipeline);
+    const next = nextStep(definition, { step: stepOfTask(task, definition, chain), outcome: 'pass', iteration: task.iteration });
+    if (!spawnsNext(next, 'merge')) continue;
     if (hasChildTask(task.id, 'merge')) continue;
     // We do not start a further iteration here: if the root has already moved
     // on (code iter N+1), the chain is living its life and this review is a
@@ -600,7 +1120,7 @@ export async function reconcileMissingMerges(): Promise<void> {
 
     console.warn(`[verification] reconcile: review ${task.id} pass with no merge → catch-up creation`);
     try {
-      await spawnMergeTask(task);
+      spawnMergeStep(task, next.step);
     } catch (err) {
       console.error(`[verification] reconcile: failed on ${task.id}: ${(err as Error).message}`);
     }
@@ -631,7 +1151,12 @@ export async function reconcileMissingReviews(): Promise<void> {
   for (const task of dbApi.listTasks('DONE')) {
     if (task.type !== 'code') continue;
     if (task.updated_at < cutoff) continue;
-    if (isCodeOnlyPipeline(task.pipeline)) continue;
+    // Only a built-in chain whose definition reviews the code step.
+    const chain = builtinChainOf(task);
+    if (!chain) continue;
+    const definition = definitionOf(chain, task.pipeline);
+    const next = nextStep(definition, { step: stepOfTask(task, definition, chain), outcome: 'pass', iteration: task.iteration });
+    if (!spawnsNext(next, 'review')) continue;
     if (hasChildTask(task.id, 'review')) continue;
     // Already integrated by its coder (merge by reference into a series
     // branch): `handleCodeDone` skips it by design, so selecting it only
@@ -643,7 +1168,7 @@ export async function reconcileMissingReviews(): Promise<void> {
     try {
       // Go back through the nominal path: same guards, same logs, no duplicated
       // logic that could drift from the live version.
-      await handleCodeDone(task);
+      await handleCodeDone(task, chain);
     } catch (err) {
       console.error(`[verification] reconcile: failed on ${task.id}: ${(err as Error).message}`);
     }
@@ -681,16 +1206,112 @@ export async function reconcileMissingChangesRequested(): Promise<void> {
     if (task.type !== 'review') continue;
     if (task.updated_at < cutoff) continue;
     if (!task.verification_root_id) continue;
-    if (isCodeOnlyPipeline(task.pipeline)) continue;
     if (parseReviewVerdict(task.done_comment).verdict !== 'changes_requested') continue;
-    if (task.iteration + 1 > MAX_ITERATIONS) continue;
+    // Only a built-in chain. The evaluator answers both former filters: a
+    // chain with no repair loop, and a review whose loop is at its bound
+    // (left to the nominal path).
+    const chain = builtinChainOf(task);
+    if (!chain) continue;
+    const definition = definitionOf(chain, task.pipeline);
+    const next = nextStep(definition, { step: stepOfTask(task, definition, chain), outcome: 'fail', iteration: task.iteration });
+    if (!spawnsNext(next, 'code')) continue;
     const root = dbApi.getTask(task.verification_root_id);
     if (!root || root.status === 'BLOCKED') continue;
     if (findIterationChild(task, task.verification_root_id)) continue;
 
     console.warn(`[verification] reconcile: review ${task.id} changes_requested with no iteration → catch-up`);
     try {
-      await handleReviewDone(task);
+      await handleReviewDone(task, chain);
+    } catch (err) {
+      console.error(`[verification] reconcile: failed on ${task.id}: ${(err as Error).message}`);
+    }
+  }
+}
+
+/**
+ * Safety net of the chains that follow a user pipeline: the next step the
+ * definition names is missing.
+ *
+ * The three rules above are hard-coded recoveries of the built-in chain and
+ * leave user chains alone (`builtinChainOf`). This one is their generic
+ * counterpart, driven by the evaluator: for a finished step of a user chain,
+ * `nextStep` says which step comes next; when the daemon creates that step
+ * (`spawned`) and it does not exist, the nominal path is replayed, with every
+ * guard it carries (no changes, already merged, a live review, an iteration
+ * already there). A doc step is a step like any other here, on both sides: a
+ * finished doc leads on to its next step, and a missing doc step is replayed
+ * through `doc-task.ts`, its only creator.
+ *
+ * Same bounds as the built-in rules:
+ *   - the evaluator's own: an unreadable output, or a loop at its
+ *     `maxIterations`, waits for a person (`waiting`) and is never replayed;
+ *   - a missing or BLOCKED root is skipped (chain abandoned by hand, or
+ *     already escalated);
+ *   - 6 h window.
+ *
+ * Idempotent: each replayed path finds the step it created.
+ */
+export async function reconcileMissingUserSteps(): Promise<void> {
+  const cutoff = Date.now() - RECONCILE_MAX_AGE_MS;
+  for (const task of dbApi.listTasks('DONE')) {
+    // A person's step closes as a chore; a chore that stands for no step is
+    // skipped just below.
+    if (task.type !== 'code' && task.type !== 'review' && task.type !== 'merge' && task.type !== 'doc' && task.type !== 'chore') continue;
+    if (task.updated_at < cutoff) continue;
+    const chain = dbApi.chainDefinitionOf(task);
+    if (chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) continue;
+    // Only a step the daemon chains: a review or merge created by hand, a
+    // job's merge, stand for none.
+    const step = stepOfTask(task, chain.definition, chain);
+    if (!step) continue;
+    const outcome = chainStepOutcome(step.kind, task, step);
+    if (outcome === 'unreadable') continue;
+    // A step waiting for a person, or one a person sent back (its iteration
+    // is created by the decision itself, `chain-approval-flow.ts`), is never
+    // replayed here: the evaluator answers `waiting`, or the next step is
+    // not a pass of this step.
+    const approval = approvalStateOf(task);
+    if (approval === 'changes_requested') continue;
+    const next = nextStep(chain.definition, {
+      step, outcome, iteration: chainRoundOf(task, chain.rootId), approval, visits: visitsOf(task, chain.rootId, chain.definition),
+    });
+    if (next.kind !== 'spawned') continue;
+    const root = dbApi.getTask(chain.rootId);
+    if (!root || root.status === 'BLOCKED') continue;
+    // A review outside its chain's labels (created by hand) is not one of the
+    // steps the daemon chains.
+    if (task.type === 'review' && !task.verification_root_id) continue;
+    const kind = next.step.kind;
+    if (hasStepChild(task.id, next.step.id)) continue;
+    if (kind === 'doc') {
+      // A doc step is `doc-task.ts`'s to create, with its own guards (a doc
+      // past the terminal step waits for the work to land, and for nothing
+      // else to depend on it) and its idempotency: replayed through it, never
+      // created a second way. Imported on use: `doc-task.ts` imports this
+      // module.
+      const { maybeCreateDocTask } = await import('./doc-task.js');
+      try {
+        await maybeCreateDocTask(task, chain);
+      } catch (err) {
+        console.error(`[verification] reconcile: failed on ${task.id}: ${(err as Error).message}`);
+      }
+      if (hasStepChild(task.id, next.step.id)) {
+        console.warn(`[verification] reconcile: ${task.type} ${task.id} of pipeline ${chain.definition.id} had no doc step → caught up`);
+      }
+      continue;
+    }
+    if (kind === 'review' || kind === 'merge') {
+      if (hasChildTask(task.id, kind)) continue;
+      // A code step whose branch steps are skipped still asks the person's
+      // step past them: caught up until it exists, then left alone.
+      const past = task.type === 'code' ? personPastBranchSteps(chain.definition, step) : null;
+      if (past && hasStepChild(task.id, past.person.id)) continue;
+      if (task.type === 'code' && task.merged_commit_sha && !past) continue;
+    }
+    if (task.type === 'review' && task.verification_root_id && findIterationChild(task, task.verification_root_id)) continue;
+    console.warn(`[verification] reconcile: ${task.type} ${task.id} of pipeline ${chain.definition.id} has no ${kind} step → catch-up`);
+    try {
+      await runVerificationChain(task, chain);
     } catch (err) {
       console.error(`[verification] reconcile: failed on ${task.id}: ${(err as Error).message}`);
     }
@@ -708,13 +1329,68 @@ export async function reconcileMissingChangesRequested(): Promise<void> {
  * it would observe a state where the follow-up does not exist yet (see
  * task-chain.ts).
  */
-export async function runVerificationChain(task: TaskRow): Promise<void> {
+export async function runVerificationChain(task: TaskRow, chain?: ChainDefinition): Promise<void> {
   if (task.status !== 'DONE') return;
-  if (task.type === 'code') return handleCodeDone(task);
-  if (task.type === 'review') return handleReviewDone(task);
+  if (task.type === 'code') return handleCodeDone(task, chain);
+  if (task.type === 'review') return handleReviewDone(task, chain);
+  if (task.type === 'merge' || task.type === 'doc') return handleStepDone(task, chain);
+  // A person's step closes as a chore of its chain; any other chore stands
+  // for no step, and `userChainNext` leaves it alone.
+  if (task.type === 'chore') return handleStepDone(task, chain);
 }
 
-export const VERIFICATION_MAX_ITERATIONS = MAX_ITERATIONS;
+/**
+ * What the evaluator says comes after a finished task of a user pipeline's
+ * chain: the step it stands for, and the next one. Null for a built-in chain,
+ * a chain with no frozen copy, and a task that stands for none of the part's
+ * steps (a merge or doc created by hand, a job's merge). `doc-task.ts` reads
+ * it to create the doc step a transition leads to, and nothing else.
+ */
+export function userChainNext(
+  task: TaskRow, resolved?: ChainDefinition,
+): { chain: ChainDefinition; definition: PipelineDefinition; step: PipelineStep; next: ChainNext } | null {
+  const chain = chainOf(task, resolved);
+  if (chain.source !== 'frozen' || chain.definition.builtin || !chain.rootId) return null;
+  const definition = chain.definition;
+  const step = stepOfTask(task, definition, chain);
+  if (!step) return null;
+  const next = nextStep(definition, {
+    step, outcome: chainStepOutcome(step.kind, task, step), iteration: chainRoundOf(task, chain.rootId),
+    approval: approvalStateOf(task), visits: visitsOf(task, chain.rootId, definition),
+  });
+  return { chain, definition, step, next };
+}
+
+/**
+ * A merge, doc or person's step of a user pipeline whose transition leads on
+ * to a step other than a doc (a review, a code round, another merge, a
+ * person's step), or loops past its bound. A doc the transition leads to is
+ * `doc-task.ts`'s to create. A built-in's merge only leads to its doc, and
+ * its doc to nothing, so nothing here runs for one. What a person handed over
+ * reaches the next step's brief as data.
+ */
+async function handleStepDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
+  const evaluated = userChainNext(task, resolved);
+  if (!evaluated) return;
+  const feedback = isHumanStepKind(evaluated.step.kind) ? humanStepFeedback(task, evaluated.step) : undefined;
+  await followStep(task, evaluated.chain, evaluated.definition, evaluated.next, feedback);
+}
+
+/** The repair loop's bound in the default pipeline (`full`), read from its
+ *  review step; a chain reads its own definition's. */
+export const VERIFICATION_MAX_ITERATIONS: number = maxIterationsOf(definitionFor(DEFAULT_PIPELINE), 'review') ?? 3;
+
+/** The cap of the chain whose root is `rootId`: the bound of the review step
+ *  `review` stands for (its chain's first review step when it stands for
+ *  none), the default pipeline's when the root cannot be read. */
+function chainCapOf(
+  rootId: string, getTask: (id: string) => TaskRow | undefined, review?: { chain_step_id?: string | null },
+): number {
+  const root = getTask(rootId);
+  if (!root) return VERIFICATION_MAX_ITERATIONS;
+  const definition = dbApi.chainDefinitionOf(root).definition;
+  return partStepById(definition, review?.chain_step_id)?.maxIterations ?? maxIterations(definition);
+}
 
 /**
  * The cap a closed review stops its chain on, or null when the chain goes on.
@@ -723,11 +1399,13 @@ export const VERIFICATION_MAX_ITERATIONS = MAX_ITERATIONS;
  * cap, so the pilot requeued the last code round for a rework.
  */
 export function reviewReachesCap(
-  task: Pick<TaskRow, 'type' | 'verification_root_id' | 'iteration' | 'done_comment'>,
+  task: Pick<TaskRow, 'type' | 'verification_root_id' | 'iteration' | 'done_comment' | 'chain_step_id'>,
+  getTask: (id: string) => TaskRow | undefined = (id) => dbApi.getTask(id),
 ): number | null {
   if (task.type !== 'review' || !task.verification_root_id) return null;
   if (parseReviewVerdict(task.done_comment).verdict !== 'changes_requested') return null;
-  return task.iteration + 1 > MAX_ITERATIONS ? MAX_ITERATIONS : null;
+  const cap = chainCapOf(task.verification_root_id, getTask, task);
+  return task.iteration + 1 > cap ? cap : null;
 }
 
 /** Where a chain stopped on the iteration cap: its root and the root's block. */
@@ -739,7 +1417,8 @@ export interface ChainCapHold {
 
 /**
  * The cap hold of the chain `task` belongs to: its root sits BLOCKED on
- * `verification_cap_reached`. The cap is a stop only a person lifts, by moving
+ * `verification_cap_reached`, or on a loop of a user pipeline past its bound
+ * (`chain_loop_bound_reached`). The cap is a stop only a person lifts, by moving
  * the root off BLOCKED. Checking it only when the next round is created let a
  * pilot that read `changes_requested` put the last code round back in the
  * queue, and the dispatcher ran a fourth round.
@@ -754,9 +1433,18 @@ export function chainCapHold(
   const root = getTask(rootId);
   if (!root || root.status !== 'BLOCKED') return null;
   const code = decodeDaemonMessage(root.blocked_reason_code);
+  if (code?.code === 'chain_loop_bound_reached') {
+    const reason = [
+      `Chain root ${rootId} is blocked on the loop bound of step ${String(code.params.step)}: no further round runs.`,
+      `A person lifts the bound by moving the root off BLOCKED, then puts this task back in the queue.`,
+      ``,
+      root.blocked_reason ?? '',
+    ].join('\n').trimEnd();
+    return { rootId, reason, code };
+  }
   if (code?.code !== 'verification_cap_reached') return null;
   const reason = [
-    `Chain root ${rootId} is blocked on the cap of ${MAX_ITERATIONS} review rounds: no further round runs.`,
+    `Chain root ${rootId} is blocked on the cap of ${chainCapOf(rootId, getTask)} review rounds: no further round runs.`,
     `A person lifts the cap by moving the root off BLOCKED, then puts this task back in the queue.`,
     ``,
     root.blocked_reason ?? '',

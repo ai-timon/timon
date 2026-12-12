@@ -28,6 +28,7 @@ import { bus, type BusEvent } from './bus.js';
 import { notifyUser } from './notify.js';
 import { daemonMessage } from './daemon-message.js';
 import { loadConfig } from './agent.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 import { execFileHost } from './host/index.js';
 
 const exec = execFileHost;
@@ -202,7 +203,7 @@ async function handleMissionComplete(missionId: string): Promise<void> {
   if (!task.merged_commit_sha) return; // the closing guard already takes care of it
 
   let repoCwd: string | null = null;
-  try { repoCwd = loadConfig(task.agent_name).cwd ?? null; } catch { /* config illisible */ }
+  try { repoCwd = loadConfig(taskRepoAgentOf(task)).cwd ?? null; } catch { /* config illisible */ }
   if (!repoCwd) return;
 
   const report = await inspectMerge(repoCwd, task.merged_commit_sha);
