@@ -18,7 +18,8 @@
  *   link in a shortcut's arguments. A launcher a person made, or one this shell
  *   wrote and the person renamed, is never touched;
  * - a symbolic link is never followed: the shell refuses to write through one
- *   and never deletes one, and the folders it creates must be real ones;
+ *   and never deletes one, and the folders it creates under the icon theme and
+ *   its own data folder must be real ones (the XDG roots are taken as they are);
  * - a record (`standalone-launchers.json`, in the shell's data folder) keeps
  *   which files each app got, so a rename moves the shortcut and an uninstall
  *   finds it again. Installing twice is a repair; uninstalling twice is a no-op.
@@ -80,9 +81,13 @@ export function launcherDirs(input: {
   };
 }
 
-/** The closed list of folders the installer writes in, and removes from. */
+/**
+ * The closed list of folders the installer writes launchers in, and removes
+ * them from. The record is not in it: it is one fixed file of the shell's data
+ * folder, and the rest of that folder is none of the installer's business.
+ */
 export function writableDirs(dirs: LauncherDirs): ReadonlySet<string> {
-  const out = [dirname(dirs.record), dirs.iconStore];
+  const out = [dirs.iconStore];
   if (dirs.platform === 'linux' && dirs.applications && dirs.iconTheme) {
     out.push(dirs.applications, ...LINUX_ICON_SIZES.map((size) => linuxIconDir(dirs.iconTheme as string, size)));
   }
@@ -91,6 +96,16 @@ export function writableDirs(dirs: LauncherDirs): ReadonlySet<string> {
     if (dirs.desktop) out.push(dirs.desktop);
   }
   return new Set(out.map((dir) => resolve(dir)));
+}
+
+/**
+ * Whether two paths name the same file on `platform`: Windows folds case (NTFS
+ * as Windows opens it), Linux does not.
+ */
+export function samePath(platform: LauncherPlatform, a: string, b: string): boolean {
+  const left = resolve(a);
+  const right = resolve(b);
+  return platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 
 function linuxIconDir(iconTheme: string, size: number): string {
@@ -419,11 +434,12 @@ export class AppLauncherInstaller {
       ({ files, iconSource } = await this.installLinux(app.id, name, app.logo));
     } else {
       desktopShortcut = opts.desktopShortcut ?? previous?.desktopShortcut ?? false;
-      ({ files, iconSource } = await this.installWindows(app.id, name, app.logo, desktopShortcut));
+      ({ files, iconSource } = await this.installWindows(app.id, name, app.logo, desktopShortcut, previous?.files ?? []));
     }
-    // A rename moves the shortcut: the old one goes, if it is still this app's.
+    // A rename moves the shortcut: the old one goes, if it is still this app's. On Windows a
+    // name that only changed case is the very file just written: it stays.
     for (const file of previous?.files ?? []) {
-      if (!files.includes(file)) this.removeOwned(app.id, file);
+      if (!files.some((kept) => samePath(dirs.platform, kept, file))) this.removeOwned(app.id, file);
     }
     record.set(app.id, { name, files, desktopShortcut });
     this.writeRecord(record);
@@ -440,6 +456,8 @@ export class AppLauncherInstaller {
     // Every target is checked before anything is written: a conflict leaves the system as it was.
     for (const path of [...icons.map((icon) => icon.path), entry]) this.assertReplaceable(id, path);
     for (const { path } of icons) ensureOwnDir(dirname(path), iconTheme);
+    // The person's own XDG folder, taken as the system has it (dotfile managers often link it);
+    // only the folders the shell makes inside its own trees must be real ones.
     mkdirSync(applications, { recursive: true, mode: 0o755 });
     const { set, source } = await buildIconSet({ id, name, logo }, this.deps.rasterize, LINUX_ICON_SIZES);
     for (const { size, path } of icons) writeAtomic(path, withPngText(set.get(size) as Buffer, PNG_APP_ID_KEY, id), 0o644);
@@ -447,7 +465,9 @@ export class AppLauncherInstaller {
     return { files: [...icons.map((icon) => icon.path), entry], iconSource: source };
   }
 
-  private async installWindows(id: string, name: string, logo: string | null, onDesktop: boolean): Promise<{ files: string[]; iconSource: IconSource }> {
+  private async installWindows(
+    id: string, name: string, logo: string | null, onDesktop: boolean, previous: readonly string[],
+  ): Promise<{ files: string[]; iconSource: IconSource }> {
     const { startMenu, desktop, iconStore } = this.deps.dirs;
     const shortcuts = this.deps.shortcuts;
     if (!startMenu || !shortcuts) throw new AppInstallError('unsafe_path', 'no Start menu folder');
@@ -469,6 +489,10 @@ export class AppLauncherInstaller {
       cwd: dirname(this.deps.command.file),
     };
     for (const link of links) {
+      // NTFS keeps a file's own case when it is overwritten: a name that only changed case is
+      // renamed first, or the menu would keep showing the old one.
+      const old = previous.find((file) => file !== link && samePath('win32', file, link));
+      if (old && entryKind(old) === 'file' && this.owns(id, old)) renameSync(old, link);
       if (entryKind(link) === 'link') throw new AppInstallError('unsafe_path', `${link} is a symbolic link`);
       shortcuts.write(link, shortcut);
     }
@@ -588,9 +612,10 @@ export class AppLauncherInstaller {
   }
 
   private writeRecord(record: Map<string, RecordEntry>): void {
+    // A fixed path of the shell's own data folder, never one built from an app's id or name.
     const path = this.deps.dirs.record;
     mkdirSync(dirname(path), { recursive: true });
     const apps = Object.fromEntries([...record].sort(([a], [b]) => a.localeCompare(b)));
-    writeAtomic(targetIn(this.allowed, dirname(path), basename(path)), `${JSON.stringify({ version: RECORD_VERSION, apps }, null, 2)}\n`, 0o600);
+    writeAtomic(path, `${JSON.stringify({ version: RECORD_VERSION, apps }, null, 2)}\n`, 0o600);
   }
 }

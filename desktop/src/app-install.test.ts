@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { encodePng, pngSize, pngTextValue, type Rasterize } from './app-icons.js';
 import {
   AppInstallError, AppLauncherInstaller, desktopEntryAppId, desktopEntryText, desktopExecArg, launchCommand, launcherDirs,
-  shortcutIsOf, targetIn, windowsArgs, writableDirs, type LauncherDirs, type ShortcutOps, type WindowsShortcut,
+  samePath, shortcutIsOf, targetIn, windowsArgs, writableDirs, type LauncherDirs, type ShortcutOps, type WindowsShortcut,
 } from './app-install.js';
 
 const ID = 'app_0123456789abcdef';
@@ -74,7 +74,8 @@ test('the launcher folders follow XDG on Linux and the Start menu on Windows', (
   const win = launcherDirs({ platform: 'win32', env: {}, home: 'H', appData: '/AppData', desktop: '/Desk', userData: '/AppData/Timon' });
   assert.equal(win.startMenu, join('/AppData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Timon Apps'));
   assert.equal(win.applications, null);
-  const expected = [join('/AppData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Timon Apps'), '/AppData/Timon', join('/AppData/Timon', 'app-icons'), '/Desk'];
+  // The shell's data folder is not in the list: only its record is written there, at a fixed path.
+  const expected = [join('/AppData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Timon Apps'), join('/AppData/Timon', 'app-icons'), '/Desk'];
   assert.deepEqual([...writableDirs(win)].sort(), expected.map((dir) => resolve(dir)).sort());
 });
 
@@ -284,6 +285,47 @@ test('Windows: Start menu shortcut with the app identity and icon, optional Desk
     assert.ok(!existsSync(startMenu), 'the Timon Apps folder goes with its last shortcut');
     assert.deepEqual(readdirSync(desktop), ['My mail.lnk'], 'the copy the person renamed stays');
     assert.deepEqual(await installer.uninstall({ id: ID }), { id: ID, removed: [], kept: [] });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Windows folds the case of a path, Linux does not', () => {
+  assert.ok(samePath('win32', join('/S', 'Timon Apps', 'notes.lnk'), join('/S', 'Timon Apps', 'Notes.lnk')));
+  assert.ok(samePath('win32', join('/S', 'a', '..', 'Notes.lnk'), join('/S', 'NOTES.LNK')));
+  assert.ok(!samePath('win32', join('/S', 'notes.lnk'), join('/S', 'notes2.lnk')));
+  assert.ok(!samePath('linux', join('/S', 'notes.lnk'), join('/S', 'Notes.lnk')));
+  assert.ok(samePath('linux', join('/S', 'a', '..', 'Notes.lnk'), join('/S', 'Notes.lnk')));
+});
+
+test('Windows: a rename that only changes case keeps the shortcut, under its new name', async () => {
+  const root = sandbox();
+  try {
+    const { dirs, installer } = windowsSetup(root);
+    const startMenu = dirs.startMenu as string;
+    const desktop = dirs.desktop as string;
+    await installer.install({ id: ID, name: 'notes', logo: null }, { desktopShortcut: true });
+    const result = await installer.install({ id: ID, name: 'Notes', logo: null });
+    assert.deepEqual(result.files, [join(dirs.iconStore, `${ID}.ico`), join(startMenu, 'Notes.lnk'), join(desktop, 'Notes.lnk')]);
+    // On NTFS `notes.lnk` and `Notes.lnk` are one file: the old name is renamed to the new
+    // one before the shortcut is written, then never removed. Here (case-sensitive) the
+    // rename leaves the new name alone too, which is what Windows shows.
+    assert.deepEqual(readdirSync(startMenu), ['Notes.lnk']);
+    assert.deepEqual(readdirSync(desktop), ['Notes.lnk']);
+    assert.equal(lnk(join(startMenu, 'Notes.lnk')).args, LINK);
+    const record = JSON.parse(readFileSync(dirs.record, 'utf8')) as { apps: Record<string, { name: string; files: string[] }> };
+    assert.equal(record.apps[ID]?.name, 'Notes');
+    assert.deepEqual(record.apps[ID]?.files, result.files);
+    assert.deepEqual((await installer.repair([{ id: ID, name: 'Notes', logo: null }])).repaired, [], 'nothing is missing');
+
+    // NTFS, played with a hard link: `NOTES.lnk` and `Notes.lnk` are two names of one file.
+    // Back to the old case, then forward again: the name that differs only by case is never
+    // deleted, since on Windows that would delete the shortcut just written.
+    await installer.install({ id: ID, name: 'NOTES', logo: null }, { desktopShortcut: false });
+    linkSync(join(startMenu, 'NOTES.lnk'), join(startMenu, 'Notes.lnk'));
+    await installer.install({ id: ID, name: 'Notes', logo: null });
+    assert.deepEqual(readdirSync(startMenu).sort(), ['NOTES.lnk', 'Notes.lnk']);
+    assert.equal(lnk(join(startMenu, 'Notes.lnk')).description, 'Notes');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
