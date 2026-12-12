@@ -22,16 +22,17 @@ import {
 } from '@/lib/home-screen';
 import { STANDALONE_ICON_PLATE, type StandaloneAppSummary } from '@/lib/standalone-app';
 import { badgeLogo } from '@/lib/standalone-install';
+import { machineLocalStorage } from '@/lib/machines/machine-storage';
 
 const DISMISSED_KEY = 'timon:standalone-home-dismissed:';
 const APPLE_ICON_SIZE = 180;
 
 function dismissed(id: string): boolean {
-  try { return localStorage.getItem(`${DISMISSED_KEY}${id}`) === '1'; } catch { return false; }
+  try { return machineLocalStorage()?.getItem(`${DISMISSED_KEY}${id}`) === '1'; } catch { return false; }
 }
 
 function rememberDismissed(id: string): void {
-  try { localStorage.setItem(`${DISMISSED_KEY}${id}`, '1'); } catch { /* storage refused: it comes back next time */ }
+  try { machineLocalStorage()?.setItem(`${DISMISSED_KEY}${id}`, '1'); } catch { /* storage refused: it comes back next time */ }
 }
 
 /** The logo drawn on its plate, `size` px a side, as a PNG `data:` URL; `null` when the browser cannot. */

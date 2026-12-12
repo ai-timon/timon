@@ -161,7 +161,7 @@ test('uninstalling asks first, and says the plugin stays installed', async (t) =
   assert.match(ask, /Uninstall My Mail as an app\?/);
   assert.match(ask, /The Mail plugin stays installed/);
   await act(() => button(doc, 'Cancel')!.click());
-  assert.equal(doc.querySelector('[data-standalone-confirm]'), null);
+  assert.ok(!doc.querySelector('[data-standalone-confirm]'));
   assert.ok(button(doc, 'Uninstall as an app'));
   assert.equal(calls.filter((c) => c.startsWith('uninstall')).length + fetches.length, 0, 'nothing removed');
 });

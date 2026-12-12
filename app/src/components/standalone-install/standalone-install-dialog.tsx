@@ -739,7 +739,7 @@ function PreviewTile({ src, dark, label }: { src: string; dark: boolean; label: 
           <AppIconImage key={size} src={src} size={size} />
         ))}
       </div>
-      <figcaption className="text-[11px] tabular-nums">{PREVIEW_SIZES.map((s) => `${s}`).join(' · ')} px</figcaption>
+      <figcaption className="text-[11px] tabular-nums">{PREVIEW_SIZES.map((s) => `${s}`).join(' · ')} px{/* i18n-exempt: unit symbol */}</figcaption>
     </figure>
   );
 }

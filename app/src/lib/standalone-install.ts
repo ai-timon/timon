@@ -179,8 +179,9 @@ export function badgeColour(seed: string): string {
 
 export function initialOf(name: string): string {
   const trimmed = name.trim();
-  const first = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)[Symbol.iterator]().next();
-  return first.done ? '?' : first.value.segment.toLocaleUpperCase();
+  // The first code point, not the first grapheme: an initial on a badge never needs a combining sequence.
+  const first = Array.from(trimmed)[0];
+  return first === undefined ? '?' : first.toLocaleUpperCase();
 }
 
 const XML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };

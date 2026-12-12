@@ -62,11 +62,11 @@ test('"Install as an app" replaces the sheet in the same dialog; Escape goes bac
   await act(() => button(doc, 'Install as an app')!.click());
   assert.equal(doc.querySelectorAll('[role="dialog"]').length, 1, 'one dialog, never a second one over the sheet');
   assert.ok(doc.querySelector('[data-standalone-install]'), 'the install view is in it');
-  assert.equal(doc.querySelector('[data-standalone-row]'), null, 'the sheet\'s content is gone meanwhile');
+  assert.ok(!doc.querySelector('[data-standalone-row]'),'the sheet\'s content is gone meanwhile');
 
   await act(() => escape(doc));
   assert.equal(closed.length, 0, 'Escape steps back first');
-  assert.equal(doc.querySelector('[data-standalone-install]'), null);
+  assert.ok(!doc.querySelector('[data-standalone-install]'));
   assert.ok(doc.querySelector('[data-standalone-row]'), 'the sheet is back');
 
   await act(() => escape(doc));
@@ -86,7 +86,7 @@ test('the settings a plugin declares stay folded under one line with their count
   const first = fold.querySelectorAll('li')[0]!.querySelectorAll('p');
   assert.equal(first[0]?.textContent, 'Setting 0 (MiB)');
   assert.equal(first[1]?.textContent, 'Leave empty to use the default.');
-  assert.equal(fold.querySelector('.font-mono'), null, 'the product font, not a monospace one');
+  assert.ok(!fold.querySelector('.font-mono'),'the product font, not a monospace one');
   assert.equal(doc.querySelectorAll('[role="dialog"]').length, 1);
 });
 

@@ -23,6 +23,7 @@ import { pluginsSynced, subscribePluginSync } from '@/lib/plugin-host/loader';
 import { sseOn } from '@/lib/sse-stream';
 import { openInNewWindow } from '@/lib/open-window';
 import { t } from '@/lib/i18n';
+import { machineSessionStorage } from '@/lib/machines/machine-storage';
 import {
   loadStandaloneApp, reconnectDelayMs, standaloneDocumentTitle, standaloneLoginHref,
   type StandaloneAppState, type StandaloneAppSummary, type StandalonePermission,
@@ -35,12 +36,12 @@ import { StandaloneHomeScreen } from './standalone-home-screen';
 const SEEN_KEY = 'timon:standalone-app:';
 
 function rememberSeen(app: StandaloneAppSummary): void {
-  try { sessionStorage.setItem(`${SEEN_KEY}${app.id}`, JSON.stringify({ name: app.name, logo: app.logo })); } catch { /* storage refused */ }
+  try { machineSessionStorage()?.setItem(`${SEEN_KEY}${app.id}`, JSON.stringify({ name: app.name, logo: app.logo })); } catch { /* storage refused */ }
 }
 
 function seenApp(id: string): { name: string | null; logo: string | null } {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(`${SEEN_KEY}${id}`) ?? 'null') as { name?: unknown; logo?: unknown } | null;
+    const raw = JSON.parse(machineSessionStorage()?.getItem(`${SEEN_KEY}${id}`) ?? 'null') as { name?: unknown; logo?: unknown } | null;
     return {
       name: typeof raw?.name === 'string' ? raw.name : null,
       logo: typeof raw?.logo === 'string' && raw.logo.startsWith('data:image/') ? raw.logo : null,

@@ -38,12 +38,12 @@ async function renderAt(t: test.TestContext, pathname: string): Promise<Document
 
 test("a standalone app's window mounts none of Timon's own surfaces", async (t) => {
   const doc = await renderAt(t, '/standalone/app_0123456789abcdef');
-  assert.equal(doc.querySelector('[data-probe]'), null);
+  assert.ok(!doc.querySelector('[data-probe]'));
 });
 
 test('a malformed standalone address is no main window either', async (t) => {
   const doc = await renderAt(t, '/standalone/not-an-app');
-  assert.equal(doc.querySelector('[data-probe]'), null);
+  assert.ok(!doc.querySelector('[data-probe]'));
 });
 
 for (const pathname of ['/chat', '/', '/standalone-notes']) {
