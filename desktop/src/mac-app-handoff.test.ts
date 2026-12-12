@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  MAC_APP_HANDOFF_MAX_BYTES, TIMON_ROUTE_FLAG, handoffCookies, isQuitHandoff, parseMacAppHandoff, quitHandoff, routeArg, routeFromArgv,
+  MAC_APP_HANDOFF_MAX_BYTES, TIMON_ROUTE_FLAG, handoffCookies, isQuitHandoff, isRereadHandoff, parseMacAppHandoff, quitHandoff,
+  rereadHandoff, routeArg, routeFromArgv,
 } from './mac-app-handoff.js';
 
 const handoff = {
@@ -20,6 +21,19 @@ test('the handoff Timon writes on stdin reads back, and a second start passes th
   const withMail = { ...handoff, mailto: 'mailto:a@example.com?subject=Hi' };
   assert.deepEqual(parseMacAppHandoff(JSON.stringify(withMail)), withMail);
   assert.deepEqual(parseMacAppHandoff(JSON.stringify(quitHandoff())), { v: 1, quit: true });
+});
+
+test('Linux starts its app process without Timon\'s bundle, and a running app can be told to read its name again', () => {
+  const { timon: _timon, ...linux } = handoff;
+  assert.deepEqual(parseMacAppHandoff(JSON.stringify(linux)), linux);
+  const reread = parseMacAppHandoff(JSON.stringify(rereadHandoff()));
+  assert.deepEqual(reread, { v: 1, reread: true });
+  assert.equal(reread && isRereadHandoff(reread), true);
+  assert.equal(reread && isQuitHandoff(reread), false);
+  const open = parseMacAppHandoff(linux);
+  assert.equal(open && isRereadHandoff(open), false);
+  assert.equal(parseMacAppHandoff({ v: 1, reread: false }), null);
+  assert.equal(parseMacAppHandoff({ v: 1, reread: true, quit: true }), null);
 });
 
 test('anything else is no handoff: an app started by the Dock gets none', () => {

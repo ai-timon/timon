@@ -2,32 +2,24 @@
  * The process of a standalone app's macOS bundle (`mac-app-bundle.ts`): the
  * same code as Timon, started from the app's bundle, recognised by the
  * `TimonAppId` key of that bundle's `Info.plist` before anything else runs.
- *
- * It opens the app's window and nothing of Timon: no daemon, no tray, no
- * links of its own. Its data folder is its own (`app-profiles/<id>` under
- * Timon's), and with it its single-instance lock: Timon and the daemon never
- * see it. The person's session comes from Timon, on stdin (`mac-app-handoff.ts`);
- * the keychain is never touched (`use-mock-keychain`: the cookies it would
- * encrypt live in memory only).
+ * What it does once started is every system's (`standalone-app-process.ts`);
+ * this module holds what is macOS's own. The keychain is never touched
+ * (`use-mock-keychain`: the cookies it would encrypt live in memory only).
  *
  * Started by the Dock or the Finder, the process has no handoff: it asks
  * Timon to start the app (Timon rebuilds the bundle first when it is stale)
  * and quits. An email link it was opened with waits in its data folder.
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { app } from 'electron';
 import { standaloneAppLink } from './app-install-format.js';
 import { resolveTimonHome } from './config.js';
 import { installDesktopLog } from './desktop-log.js';
-import { bundleOfExecutable, macAppIdentity, macAppProfileDir } from './mac-app-bundle.js';
-import { parseMacAppHandoff, isQuitHandoff } from './mac-app-handoff.js';
-import { parseMailtoLink } from './standalone-link.js';
-import {
-  openApp, readStdin, savePendingMail, shellUserData, takePendingMail,
-} from './standalone-app-process.js';
-import type { StandaloneWindows } from './standalone-windows.js';
+import { bundleOfExecutable, lockHolder, macAppIdentity, macAppProfileDir } from './mac-app-bundle.js';
+import { routeArg, type MacAppOpenHandoff } from './mac-app-handoff.js';
+import { runStandaloneAppProcess, shellUserData } from './standalone-app-process.js';
 
 export type MacAppIdentity = NonNullable<ReturnType<typeof macAppIdentity>>;
 
@@ -40,9 +32,6 @@ export function macAppOfThisProcess(): MacAppIdentity | null {
     return null;
   }
 }
-
-/** How long after `ready` an email link LaunchServices opened the app with may still arrive. */
-const LINK_WAIT_MS = 500;
 
 /** Asks Timon to start this app: Timon makes the handoff (and rebuilds a stale bundle first). */
 function askTimon(identity: MacAppIdentity, log: (line: string) => void): void {
@@ -70,38 +59,36 @@ export function runMacAppProcess(identity: MacAppIdentity): void {
   app.commandLine.appendSwitch('use-mock-keychain');
   log(`[app] ${identity.name} starting (Timon ${app.getVersion()}), home ${home}`);
 
-  let standalone: StandaloneWindows | null = null;
-  let waitingMail: string | null = null;
-  app.on('open-url', (event, url) => {
-    event.preventDefault();
-    const mailto = parseMailtoLink(url);
-    if (!mailto) return;
-    if (standalone) void standalone.open(id, { mailto });
-    else waitingMail = mailto;
+  runStandaloneAppProcess({
+    id,
+    name: identity.name,
+    home,
+    profile,
+    log,
+    menu: [{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }],
+    askTimon: () => askTimon(identity, log),
+    openInTimon: (handoff, route) => openInTimon(home, handoff, route),
+    // The bundle lists `mailto:` in its Info.plist: the app itself becomes the email app.
+    mailto: {
+      claim: () => app.setAsDefaultProtocolClient('mailto'),
+      release: () => app.removeAsDefaultProtocolClient('mailto'),
+      held: () => app.isDefaultProtocolClient('mailto'),
+    },
   });
+}
 
-  void readStdin().then(async (text) => {
-    const handoff = parseMacAppHandoff(text);
-    if (!handoff) {
-      await app.whenReady();
-      await new Promise((done) => { setTimeout(done, LINK_WAIT_MS); });
-      if (waitingMail) savePendingMail(profile, waitingMail);
-      log('[app] started without Timon: asking Timon to start it');
-      askTimon(identity, log);
-      app.quit();
-      return;
-    }
-    // A running app receives what this start was given; this one leaves.
-    if (!app.requestSingleInstanceLock(handoff) || isQuitHandoff(handoff)) {
-      app.quit();
-      return;
-    }
-    await app.whenReady();
-    standalone = openApp(identity, home, profile, handoff, log);
-    const mailto = handoff.mailto ?? takePendingMail(profile) ?? waitingMail ?? undefined;
-    await standalone.open(id, mailto ? { mailto } : {});
-  }).catch((error: unknown) => {
-    log(`[app] failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
-    app.exit(1);
-  });
+/** "Open Timon" and a page of Timon reached from the app: Timon's own window, at that route. */
+function openInTimon(home: string, handoff: MacAppOpenHandoff, route: string): boolean {
+  const arg = routeArg(route);
+  if (!arg || !handoff.timon) return false;
+  const { app: timonApp, executable } = handoff.timon;
+  if (!executable.startsWith(`${timonApp}${sep}`)) return false;
+  if (lockHolder(shellUserData(home)) !== null) {
+    // Timon runs: a second start of it hands the route over and leaves.
+    spawn(executable, [arg], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref();
+  } else {
+    // portability: macOS only, this process exists only in a macOS bundle
+    execFile('/usr/bin/open', ['-a', timonApp, '--args', arg], { timeout: 15_000 }, () => undefined);
+  }
+  return true;
 }

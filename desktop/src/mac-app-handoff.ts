@@ -1,8 +1,10 @@
 /**
- * What Timon and the process of a standalone app's macOS bundle say to each
- * other (docs/PLUGINS.md, "Standalone apps", macOS bundle).
+ * What Timon and the process of a standalone app say to each other
+ * (docs/PLUGINS.md, "Standalone apps"): the process of the app's macOS
+ * bundle, or on Linux Timon's executable started for the app
+ * (`linux-app-launch.ts`).
  *
- * Timon starts the bundle's executable and writes one handoff on its stdin:
+ * Timon starts the app's process and writes one handoff on its stdin:
  * the interface's origin, the cookies of that origin (the person's session,
  * shared rather than signed in again), the language, an email link to open.
  * Nothing lands on the disk, and nothing in the arguments or the environment,
@@ -54,14 +56,18 @@ const openSchema = z.strictObject({
   locale: z.string().min(2).max(35).regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/),
   /** The shell's one reader of an email link decides. */
   mailto: z.string().refine((value) => parseMailtoLink(value) === value).optional(),
-  /** Timon itself, for "Open Timon": its bundle and the executable inside it. */
-  timon: z.strictObject({ app: absolutePath, executable: absolutePath }),
+  /**
+   * macOS: Timon itself, for "Open Timon": its bundle and the executable inside it.
+   * Linux has no use for it: the app's process is Timon's own executable.
+   */
+  timon: z.strictObject({ app: absolutePath, executable: absolutePath }).optional(),
 });
 
 const quitSchema = z.strictObject({ v: z.literal(MAC_APP_HANDOFF_VERSION), quit: z.literal(true) });
+const rereadSchema = z.strictObject({ v: z.literal(MAC_APP_HANDOFF_VERSION), reread: z.literal(true) });
 
 export type MacAppOpenHandoff = z.infer<typeof openSchema>;
-export type MacAppHandoff = MacAppOpenHandoff | z.infer<typeof quitSchema>;
+export type MacAppHandoff = MacAppOpenHandoff | z.infer<typeof quitSchema> | z.infer<typeof rereadSchema>;
 
 /** The handoff in `value` (stdin's text, or the object a second start passed), or `null`. */
 export function parseMacAppHandoff(value: unknown): MacAppHandoff | null {
@@ -72,6 +78,8 @@ export function parseMacAppHandoff(value: unknown): MacAppHandoff | null {
   }
   const quit = quitSchema.safeParse(input);
   if (quit.success) return quit.data;
+  const reread = rereadSchema.safeParse(input);
+  if (reread.success) return reread.data;
   const open = openSchema.safeParse(input);
   return open.success ? open.data : null;
 }
@@ -83,6 +91,15 @@ export function isQuitHandoff(handoff: MacAppHandoff): handoff is z.infer<typeof
 /** The handoff that asks a running app to quit (an uninstall, a bundle to rebuild). */
 export function quitHandoff(): MacAppHandoff {
   return { v: MAC_APP_HANDOFF_VERSION, quit: true };
+}
+
+export function isRereadHandoff(handoff: MacAppHandoff): handoff is z.infer<typeof rereadSchema> {
+  return 'reread' in handoff;
+}
+
+/** The handoff that asks a running app to read its name and logo again: they just changed. */
+export function rereadHandoff(): MacAppHandoff {
+  return { v: MAC_APP_HANDOFF_VERSION, reread: true };
 }
 
 /** The slice of an Electron cookie the handoff carries. */
