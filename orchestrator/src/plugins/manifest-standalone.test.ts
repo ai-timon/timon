@@ -84,7 +84,7 @@ test('the default name must be a file name on Windows, macOS and Linux', () => {
   ]) {
     assert.match(refusal({ ...BLOCK, defaultName }), /standalone\.defaultName/, `name ${JSON.stringify(defaultName)}`);
   }
-  for (const defaultName of ['Mail', 'Courrier de Rom', 'CONsole', 'Mail 2', 'x'.repeat(64), '日本語のメール']) {
+  for (const defaultName of ['Mail', 'Courrier de Paul', 'CONsole', 'Mail 2', 'x'.repeat(64), '日本語のメール']) {
     const res = readManifest(pkg({ standalone: { ...BLOCK, defaultName } }));
     assert.ok(res.ok, res.ok ? '' : `${defaultName}: ${res.message}`);
   }

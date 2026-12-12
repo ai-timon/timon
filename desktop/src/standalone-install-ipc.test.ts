@@ -60,8 +60,8 @@ test('install takes the name and logo from the caller\'s own session, never from
 test('a failed install gives the page a code, and the log the message', async () => {
   const { calls, handlers } = setup({
     installer: {
-      install: async () => { throw new AppInstallError('launcher_conflict', '/home/rom/.local/share/applications/x.desktop exists'); },
-      uninstall: async () => { throw new Error('/home/rom/secret'); },
+      install: async () => { throw new AppInstallError('launcher_conflict', '/home/someone/.local/share/applications/x.desktop exists'); },
+      uninstall: async () => { throw new Error('/home/someone/secret'); },
       status: () => ({ installed: false, missing: false, desktopShortcut: false }),
     },
   });
