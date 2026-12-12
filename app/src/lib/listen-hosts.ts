@@ -3,8 +3,8 @@
  *
  * Binding `127.0.0.1` alone is what killed the first real launch of the
  * package: on this machine `localhost` resolves to `::1` first, the app
- * answered on IPv4 only, and every chunk webpack asked for on the `localhost`
- * origin timed out. The page rendered, and not a single link worked.
+ * answered on IPv4 only, and every chunk the browser asked for on the
+ * `localhost` origin timed out. The page rendered, and not a single link worked.
  *
  * So a loopback bind means BOTH loopbacks. Not `::` — that would publish the
  * UI on every interface of the machine, which is a different product with

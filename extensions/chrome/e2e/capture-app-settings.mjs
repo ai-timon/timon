@@ -120,7 +120,7 @@ try {
   const builtHere = !existsSync(join(app, ".next", "BUILD_ID"));
   if (builtHere) {
     console.log("building the app (a few minutes)");
-    const build = spawn(join(app, "node_modules", ".bin", "next"), ["build", "--webpack"], { cwd: app, stdio: "ignore", env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" } });
+    const build = spawn(join(app, "node_modules", ".bin", "next"), ["build", "--turbopack"], { cwd: app, stdio: "ignore", env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" } });
     cleanups.push(() => stop(build));
     if ((await new Promise((r) => build.once("exit", r))) !== 0) throw new Error("the app build failed");
   }

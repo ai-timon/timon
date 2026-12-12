@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server';
  * The first real launch of the package (04/09/2026): the page rendered, links
  * highlighted on hover, and clicking did nothing. Cause: the redirect moved
  * the origin to `localhost`, which resolves to `::1` on this machine, while
- * the app listened on IPv4 only — every webpack chunk timed out and the client
+ * the app listened on IPv4 only — every chunk timed out and the client
  * router died without a word on screen.
  *
  * The relative `Location` posted then did not hold (step 5.9.6): Next's

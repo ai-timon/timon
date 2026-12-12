@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 /**
  * A standalone build (desktop package) ships neither `next.config.mjs` nor the
- * webpack Next would load it with: the config serialized at build time must be
+ * build step that would read it: the config serialized at build time must be
  * handed over, exactly as the `server.js` Next generates for standalone does.
  * Any other build keeps loading `next.config.mjs`. Returns whether it did.
  */

@@ -28,7 +28,8 @@ if (!dev) useStandaloneConfig(process.cwd());
 // destroys every socket it does not route itself — including the terminal
 // upgrades this server proxies, while they wait for their upstream.
 // The only place Next looks for that server is `httpServer`: hand it a decoy
-// that never listens. HMR in dev goes through `getUpgradeHandler()` below.
+// that never listens. HMR in dev goes through the router's `upgradeHandler`
+// below.
 const nextUpgradeDecoy = http.createServer();
 // `turbopack: true` matches `next build --turbopack` (package.json): the
 // production runtime has to match the bundler that made the build.
@@ -73,9 +74,16 @@ function createServer(): http.Server {
       void handleTerminalUpgrade(terminal, req, socket, head).catch(() => socket.destroy());
       return;
     }
-    // Next's HMR in dev: its own WS server lives behind `getUpgradeHandler`.
+    // Next's HMR in dev: its own WS server lives behind the router's
+    // `upgradeHandler`, which serves `/_next/hmr` (Turbopack and webpack
+    // alike). `getUpgradeHandler()` is NOT that handler: it ends in
+    // `NextServer.handleUpgrade()`, an empty stub, so the socket is accepted
+    // and never gets a handshake — the client gives up while still
+    // connecting. The property exists on the custom-server wrapper but not
+    // in its type, hence the narrowing.
     if (dev) {
-      void app.getUpgradeHandler()(req, socket, head);
+      const { upgradeHandler } = app as unknown as { upgradeHandler: ReturnType<typeof app.getUpgradeHandler> };
+      void upgradeHandler(req, socket, head);
       return;
     }
     socket.destroy();
