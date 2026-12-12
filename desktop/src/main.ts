@@ -145,7 +145,8 @@ import { StandaloneWindows } from './standalone-windows.js';
 import type { MacAppBundleInstaller } from './mac-app-bundle.js';
 import { createMacAppInstaller, startMacApp } from './mac-app-electron.js';
 import { MAC_APP_HANDOFF_VERSION, handoffCookies, parseMacAppHandoff, routeFromArgv } from './mac-app-handoff.js';
-import { macAppOfThisProcess, runMacAppProcess, shellUserData } from './mac-app-process.js';
+import { macAppOfThisProcess, runMacAppProcess } from './mac-app-process.js';
+import { shellUserData } from './standalone-app-process.js';
 
 const DISPLAY_NAME = 'Timon';
 // Before any word is shown: a package reads its languages from `resources/locales`.
