@@ -79,7 +79,7 @@ Turning off or uninstalling the plugin does not uninstall the app: its launcher 
 
 ## Known limits
 
-- Apps are installed from the desktop app only. A browser can open an installed app in a tab, without its own window or icon.
+- A launcher is written from the desktop app only. A browser adds the app to your account and opens it in a tab, without its own window or icon.
 - Uninstalling Timon leaves the launchers of your apps behind. Uninstall the apps first.
 - On macOS, the app is built by the installed Timon application. After an update of Timon, the app may ask again whether it can show notifications.
 - On macOS, the app keeps its own browser storage: something the plugin's page saved only in the browser, such as a display preference, may differ between the app and Timon's window.
