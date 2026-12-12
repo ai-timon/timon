@@ -41,7 +41,7 @@ test('a minimal block is accepted, with its defaults written out', () => {
 
 test('a full block is read as written', () => {
   const standalone = {
-    enabled: false, route: 'inbox/unread', defaultName: 'Courrier é', icon: 'assets/app.png',
+    enabled: false, route: 'inbox/unread', defaultName: `Inbox ${String.fromCodePoint(0xe9)}`, icon: 'assets/app.png',
     minSize: { width: 480, height: 360 }, permissions: ['notifications', 'badge', 'tray', 'alwaysOnTop'],
   };
   const res = readManifest(pkg({ standalone }));
