@@ -5,15 +5,19 @@ sidebar_position: 7
 
 Some page plugins can become an app of your computer. The app opens the plugin's page alone, in a window of its own, without Timon's menu or side panels. It has its own name and icon in the Windows Start menu and taskbar, the Linux applications menu and dock, or the macOS Dock and app switcher. It still runs on the Timon installed on this computer: Timon starts by itself when you open the app.
 
-You install an app from Timon's **desktop app**. In a web browser Timon cannot add anything to your computer: the dialog asks you to open the desktop app, and an app you already installed can still be opened in a browser tab.
+An app's launcher is written by Timon's **desktop app**. In a web browser Timon cannot add anything to your computer: you can still install the app in your account, and open it in a browser tab, then add its launcher from the desktop app.
 
 ## Install an app
 
 1. Open **Plugins** and click the plugin to open its sheet. A plugin that offers an app shows an **App** row, for example *Opens in its own window, as Acme Mail*. A plugin that is turned off says so: turn it on first.
 2. Click **Install**. The dialog asks for a name and a logo, and shows a preview.
-3. Click **Install** at the bottom of the dialog. A message confirms that the app is installed, and the **On this computer** row says *Installed*.
+3. Click **Install** at the bottom of the dialog. The button shows *Installing…* while Timon adds the app to your account and writes its launcher on this computer, in one go. The dialog then confirms, for example *Acme Mail is installed*: click **Open** to start the app, or **Close**.
 
-Each person installs apps for their own account, up to 32 apps per account. An app installed on one computer is listed in your account on your other computers too, where its sheet says *Installed in your account, not on this computer*: click **Install here** to add its launcher there as well.
+In a web browser, the same **Install** adds the app to your account only: the line above the button says *Its launcher is added from Timon's desktop app*, and the confirmation offers **Open in a tab**.
+
+If the launcher cannot be written, the dialog says why above the buttons, for example when a file of yours stands where the launcher goes. The app is already in your account: fix the cause, then click **Install on this computer**.
+
+Each person installs apps for their own account, up to 32 apps per account. An app installed on one computer is listed in your account on your other computers too. There, the dialog says *Installed in your account, not on this computer*, and its main button is **Install on this computer**.
 
 ### Choose the name
 
@@ -57,13 +61,13 @@ The **Preview** shows the icon at 16, 32 and 128 pixels on a light and on a dark
 
 ## Update an app
 
-Open the plugin's sheet and click **Manage** on the **App** row. Change the name or the logo, then click **Update**: Timon rewrites the launcher with the new name and icon. On macOS the old `.app` disappears and the new one takes its place in **Timon Apps**.
+Open the plugin's sheet and click **Manage** on the **App** row. The dialog shows **Open**, **Update** and **Uninstall**. Change the name or the logo, then click **Update**: Timon rewrites the launcher with the new name and icon. On macOS the old `.app` disappears and the new one takes its place in **Timon Apps**.
 
 When you update Timon itself, nothing is needed. On macOS each app is rebuilt for the new version of Timon the next time you open it, or when Timon starts.
 
 ## Repair a launcher
 
-If a launcher was removed from this computer, the **On this computer** row says *Launcher missing*: click **Repair** to write it again. Timon also writes back, at each start, the launchers of the apps installed on this computer. Deleting a launcher by hand is therefore not the way to remove an app: uninstall it.
+If a launcher was removed from this computer, the line above the dialog's buttons says *Its launcher is missing on this computer*: click **Repair** at the end of that line to write it again. Timon also writes back, at each start, the launchers of the apps installed on this computer. Deleting a launcher by hand is therefore not the way to remove an app: uninstall it.
 
 ## Uninstall an app
 
@@ -75,7 +79,7 @@ Turning off or uninstalling the plugin does not uninstall the app: its launcher 
 
 ## Known limits
 
-- Apps are installed from the desktop app only. A browser can open an installed app in a tab, without its own window or icon.
+- A launcher is written from the desktop app only. A browser adds the app to your account and opens it in a tab, without its own window or icon.
 - Uninstalling Timon leaves the launchers of your apps behind. Uninstall the apps first.
 - On macOS, the app is built by the installed Timon application. After an update of Timon, the app may ask again whether it can show notifications.
 - On macOS, the app keeps its own browser storage: something the plugin's page saved only in the browser, such as a display preference, may differ between the app and Timon's window.

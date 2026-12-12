@@ -297,6 +297,19 @@ export function launcherLine(desktop: boolean, state: StandaloneLauncherState | 
   return state.launcherMissing ? 'missing' : 'installed';
 }
 
+/**
+ * The dialog's one main action:
+ *  - `install`: no app yet; it records the app, then writes its launcher on this computer when it can;
+ *  - `installHere`: the account has the app (installed from another computer, or a launcher that failed), this computer has no launcher;
+ *  - `open`: nothing left to install here.
+ */
+export type StandalonePrimary = 'install' | 'installHere' | 'open';
+
+export function standalonePrimary(line: LauncherLine, app: InstalledStandaloneApp | null): StandalonePrimary {
+  if (!app) return 'install';
+  return line === 'none' ? 'installHere' : 'open';
+}
+
 /** A desktop outcome that did not install, as the key of its message; `null` when it installed. */
 export function installOutcomeProblem(outcome: StandaloneInstallOutcome | StandaloneUninstallOutcome): string | null {
   if (outcome.status === 'installed' || outcome.status === 'uninstalled') return null;
