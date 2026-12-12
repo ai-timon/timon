@@ -11,7 +11,7 @@
  * (`standalone-preload.cts`) exposes only what an app's page uses.
  */
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, session, Tray,
@@ -24,10 +24,10 @@ import type { LaunchCommand } from './app-install.js';
 import { shellText } from './shell-i18n.js';
 import type { StartupView } from './startup-view.js';
 import {
-  STANDALONE_APP_CHANNELS, STANDALONE_APPS_API, badgeLabel, countBadgeSvg, effectivePermissions, needsAnswer, parseBadgeRequest,
-  parseNotifyRequest, parseStandaloneBounds, parseStandaloneGrants, readStandaloneAppInfo, rememberStandaloneBounds,
-  serializeStandaloneBounds, serializeStandaloneGrants, standaloneNavigation, standalonePlacement, standaloneWebPermission,
-  standaloneWindowTitle, unityLauncherEntryArgs, windowsAppDetails, withLinuxIdentity, type GrantAnswer, type LinuxIdentity,
+  MAIL_HANDLER_FILE, STANDALONE_APP_CHANNELS, STANDALONE_APPS_API, badgeLabel, countBadgeSvg, effectivePermissions, needsAnswer,
+  parseBadgeRequest, parseMailHandler, parseMailHandlerRequest, parseNotifyRequest, parseStandaloneBounds, parseStandaloneGrants,
+  readStandaloneAppInfo, rememberStandaloneBounds, serializeMailHandler, serializeStandaloneBounds, serializeStandaloneGrants,
+  standaloneNavigation, standalonePlacement, standaloneWebPermission, standaloneWindowTitle, standaloneWindowUrl, unityLauncherEntryArgs, windowsAppDetails, withLinuxIdentity, type GrantAnswer, type LinuxIdentity,
   type StandaloneAppInfo, type StandaloneBounds, type StandalonePermission,
 } from './standalone-policy.js';
 import { parseWindowSchemeReport, type Scheme } from './appearance.js';
@@ -86,6 +86,12 @@ export interface StandaloneWindowsDeps {
   log(line: string): void;
   /** The last app window closed. */
   allClosed(): void;
+  /**
+   * `mailto:` links of this system: `claim` makes this shell their handler,
+   * `release` gives them back, `held` says whether the system still sends
+   * them here (the person may have picked another email app since).
+   */
+  mailto: { claim(): boolean; release(): boolean; held(): boolean };
 }
 
 interface Entry {
@@ -142,10 +148,18 @@ export class StandaloneWindows {
   private readonly grants: Map<string, Partial<Record<StandalonePermission, GrantAnswer>>>;
   private bounds: Map<string, StandaloneBounds>;
   private gdbusMissing = false;
+  /** The app the person made their email app, or `null`. */
+  private mailHandler: string | null;
 
   constructor(private readonly deps: StandaloneWindowsDeps) {
     this.grants = parseStandaloneGrants(readJson(join(deps.home, GRANTS_FILE)));
     this.bounds = parseStandaloneBounds(readJson(join(deps.home, BOUNDS_FILE)));
+    this.mailHandler = parseMailHandler(readJson(join(deps.home, MAIL_HANDLER_FILE)));
+  }
+
+  /** The app `mailto:` links open in, or `null` when the person made none their email app. */
+  mailApp(): string | null {
+    return this.mailHandler;
   }
 
   /** How many app windows are open, or about to. */
@@ -155,23 +169,25 @@ export class StandaloneWindows {
    * Brings app `id`'s window to the front, or opens it. One window per app:
    * a second click on its launcher focuses the one already open.
    */
-  open(id: string): Promise<void> {
+  open(id: string, opts: { mailto?: string } = {}): Promise<void> {
     if (!isStandaloneAppId(id)) return Promise.reject(new Error('invalid standalone app id'));
     const existing = this.entries.get(id);
     if (existing && !existing.window.isDestroyed()) {
       if (existing.window.isMinimized()) existing.window.restore();
       existing.window.show();
       existing.window.focus();
+      // The page reads the link once, when it loads: an open window loads it again (a draft in progress asks first).
+      if (opts.mailto !== undefined) void existing.contents.loadURL(standaloneWindowUrl(this.deps.origin(), id, opts.mailto));
       return Promise.resolve();
     }
     const pending = this.opening.get(id);
-    if (pending) return pending;
-    const run = this.openNew(id).finally(() => this.opening.delete(id));
+    if (pending) return opts.mailto === undefined ? pending : pending.then(() => this.open(id, opts));
+    const run = this.openNew(id, opts.mailto).finally(() => this.opening.delete(id));
     this.opening.set(id, run);
     return run;
   }
 
-  private async openNew(id: string): Promise<void> {
+  private async openNew(id: string, mailto: string | undefined): Promise<void> {
     const origin = this.deps.origin();
     if (!origin) throw new Error('the interface is not known yet');
     // The name, the minimum size and the identity are known before the window shows, when Timon answers in time.
@@ -183,13 +199,13 @@ export class StandaloneWindows {
       ]);
     }
     if (this.entries.has(id)) return;
-    const entry = this.create(id, origin, info);
+    const entry = this.create(id, origin, info, mailto);
     this.deps.log(`[standalone] window of ${id} opened (${info ? 'known' : 'not read yet'}); ${this.entries.size} open`);
     if (info) await this.applyInfo(entry, info);
     else void this.refresh(entry);
   }
 
-  private create(id: string, origin: string, info: StandaloneAppInfo | null): Entry {
+  private create(id: string, origin: string, info: StandaloneAppInfo | null, mailto: string | undefined): Entry {
     const place = standalonePlacement(this.bounds.get(id) ?? null, screen.getAllDisplays().map((display) => display.workArea), info?.minSize ?? null);
     const options: BrowserWindowConstructorOptions = {
       width: place.width,
@@ -217,7 +233,7 @@ export class StandaloneWindows {
       ? withLinuxIdentity({ name: linuxWmClass(id), desktop: `${linuxWmClass(id)}.desktop` }, linuxIdentity, make)
       : make();
     const contents = w.webContents;
-    const url = new URL(standaloneWindowRoute(id), origin).href;
+    const url = standaloneWindowUrl(origin, id, mailto);
     const entry: Entry = {
       id, window: w, contents, startup: this.deps.startup(contents, url),
       info: null, infoAt: 0, reading: null, badge: 0, tray: null, icon: null, saveTimer: null,
@@ -516,6 +532,8 @@ export class StandaloneWindows {
       try { writeAtomic(join(this.deps.home, BOUNDS_FILE), serializeStandaloneBounds(this.bounds)); } catch { /* a stale place is harmless */ }
     }
     if (changed) this.saveGrants();
+    // An app removed from this computer no longer receives its email links.
+    if (this.mailHandler === id) this.releaseMailto();
   }
 
   private saveGrants(): void {
@@ -605,6 +623,66 @@ export class StandaloneWindows {
       this.showNotification(entry, info, notification);
       return { shown: true };
     });
+    // The email app of this computer: the page asks, the person answers in the shell's own dialog.
+    ipcMain.handle(STANDALONE_APP_CHANNELS.mailHandlerGet, (event) => {
+      const entry = this.bridgeCaller(event);
+      return { active: this.mailHandler === entry.id && this.deps.mailto.held() };
+    });
+    ipcMain.handle(STANDALONE_APP_CHANNELS.mailHandlerSet, async (event, input: unknown) => {
+      const entry = this.bridgeCaller(event);
+      const enabled = parseMailHandlerRequest(input);
+      if (enabled === null) throw new Error('The email app is turned on or off: { enabled }.');
+      if (!enabled) {
+        if (this.mailHandler === entry.id) this.releaseMailto();
+        return { active: false };
+      }
+      const info = await this.info(entry, INFO_MAX_AGE_MS);
+      if (!info?.available) throw new Error('This app is not available.');
+      if (this.mailHandler === entry.id && this.deps.mailto.held()) return { active: true };
+      if (!(await this.askMailto(entry, info.name))) return { active: false };
+      if (!this.deps.mailto.claim()) {
+        this.deps.log(`[standalone] mailto: links: the system refused ${entry.id}`);
+        return { active: false, refused: true };
+      }
+      this.mailHandler = entry.id;
+      this.saveMailHandler();
+      this.deps.log(`[standalone] mailto: links now open ${entry.id}`);
+      return { active: true };
+    });
+  }
+
+  /** Never without a "yes" in this dialog: a page alone cannot make its app the system's email app. */
+  private async askMailto(entry: Entry, name: string): Promise<boolean> {
+    const t = shellText(this.deps.locale());
+    const { response } = await dialog.showMessageBox(entry.window, {
+      type: 'question',
+      title: name,
+      message: t('standalone.mailAsk', { name }),
+      detail: t('standalone.mailAskDetail', { name }),
+      buttons: [t('standalone.mailUse', { name }), t('standalone.mailCancel')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    return response === 0;
+  }
+
+  private releaseMailto(): void {
+    if (this.deps.mailto.held() && !this.deps.mailto.release()) this.deps.log('[standalone] mailto: links: the system kept them');
+    this.mailHandler = null;
+    this.saveMailHandler();
+  }
+
+  private saveMailHandler(): void {
+    const path = join(this.deps.home, MAIL_HANDLER_FILE);
+    try {
+      if (this.mailHandler) {
+        mkdirSync(this.deps.home, { recursive: true });
+        writeAtomic(path, serializeMailHandler(this.mailHandler));
+      } else rmSync(path, { force: true });
+    } catch (error) {
+      this.deps.log(`[standalone] the email app could not be saved (${(error as Error).message})`);
+    }
   }
 
   /** The app window behind a bridge call, on its app's page: the app is the window's, never named by the page. */

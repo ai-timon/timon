@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseStandaloneAppLink, STANDALONE_APP_LINK_MAX, standaloneWindowRoute } from './app-install-format.js';
-import { standaloneLinkFromArgv } from './standalone-link.js';
+import { MAILTO_LINK_MAX, parseMailtoLink, shellLinkFromArgv, shellLinkFromUrl, standaloneLinkFromArgv } from './standalone-link.js';
 
 const daemon = await import(new URL('../../orchestrator/src/standalone-apps/format.ts', import.meta.url).href) as typeof import('../../orchestrator/src/standalone-apps/format.js');
 
@@ -68,4 +68,30 @@ test('a launch opens the one link among its arguments, never a guess', () => {
   assert.equal(standaloneLinkFromArgv(['timon', `${link}&x=1`]), null);
   assert.equal(standaloneLinkFromArgv(['timon', `Timon://app/${ID}`]), null);
   assert.deepEqual(standaloneLinkFromArgv(['timon', 42, null, link]), { id: ID, window: true });
+});
+
+test('a mailto: link is read with bounds, and never mistaken for an app link', () => {
+  assert.equal(parseMailtoLink('mailto:ada@example.org?subject=Hi%20there'), 'mailto:ada@example.org?subject=Hi%20there');
+  assert.equal(parseMailtoLink('MAILTO:ada@example.org'), 'mailto:ada@example.org', 'the scheme is written back in lower case');
+  assert.equal(parseMailtoLink('mailto:'), 'mailto:', 'an empty message is still a message');
+  for (const bad of [null, 42, '', 'mailto', 'mail:ada@example.org', ' mailto:a@b.c', 'mailto:a@b.c ', 'mailto:a@b.c\n',
+    'mailto:a@b.c\u0000', 'mailto:a@b.c?body=\u007f', 'https://example.org', `mailto:${'a'.repeat(MAILTO_LINK_MAX)}`]) {
+    assert.equal(parseMailtoLink(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(parseMailtoLink(`mailto:${'a'.repeat(MAILTO_LINK_MAX - 'mailto:'.length)}`)?.length, MAILTO_LINK_MAX);
+
+  const app = `timon://app/${ID}?window=1`;
+  const mail = 'mailto:ada@example.org';
+  // Windows passes the link as the last argument; Linux's `%U` as well.
+  assert.deepEqual(shellLinkFromArgv(['C:\\Timon\\Timon.exe', mail]), { kind: 'mailto', link: mail });
+  assert.deepEqual(shellLinkFromArgv(['/opt/Timon/timon-desktop', '--no-sandbox', app]), { kind: 'app', link: { id: ID, window: true } });
+  assert.equal(shellLinkFromArgv(['timon', mail, app]), null, 'two links: nothing is guessed');
+  assert.equal(shellLinkFromArgv(['timon', mail, 'mailto:other@example.org']), null);
+  assert.equal(shellLinkFromArgv(['timon', `${mail}\n`]), null);
+  assert.equal(standaloneLinkFromArgv(['timon', mail]), null, 'a mailto: is not an app link');
+  // macOS hands a URL over by event.
+  assert.deepEqual(shellLinkFromUrl(mail), { kind: 'mailto', link: mail });
+  assert.deepEqual(shellLinkFromUrl(app), { kind: 'app', link: { id: ID, window: true } });
+  assert.equal(shellLinkFromUrl('https://example.org'), null);
+  assert.equal(shellLinkFromUrl(undefined), null);
 });

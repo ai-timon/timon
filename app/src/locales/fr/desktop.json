@@ -261,7 +261,11 @@
       "deny": "Ne pas autoriser",
       "trayOpen": "Ouvrir {name}",
       "trayClose": "Fermer {name}",
-      "badge": "{count, plural, one {# élément non lu} other {# éléments non lus}}"
+      "badge": "{count, plural, one {# élément non lu} other {# éléments non lus}}",
+      "mailAsk": "Ouvrir les liens e-mail avec {name} ?",
+      "mailAskDetail": "Un clic sur une adresse e-mail, partout sur cet ordinateur, ouvrira un nouveau message dans {name}. Vous pourrez le désactiver dans {name}, ou choisir une autre app de messagerie dans les réglages du système.",
+      "mailUse": "Utiliser {name}",
+      "mailCancel": "Annuler"
     }
   }
 }

@@ -14,7 +14,7 @@ import { ViewPool } from './view-pool.js';
 import { machineForDetachedWindow, parseOpenWindowRequest } from './window-open.js';
 import { launchedOtherBuild } from './shell-build.js';
 import { BROWSER_HOST_LAUNCH, launchedByBrowserHost } from './browser-host.js';
-import { standaloneLinkFromArgv } from './standalone-link.js';
+import { shellLinkFromArgv } from './standalone-link.js';
 import { parseWindowSchemeReport } from './appearance.js';
 import { framelessWindowOptions, parseWindowFrameAction, type WindowFrameAction } from './window-frame.js';
 import {
@@ -224,7 +224,7 @@ function secondInstanceHandler(): string {
   return body;
 }
 
-function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unknown; argv?: string[] }): string[] {
+function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unknown; argv?: string[]; mailApp?: string }): string[] {
   const calls: string[] = [];
   const context = {
     daemonUp: input.daemonUp, desktopHome: 'home', app: { isPackaged: true }, uiLocale: () => 'fr',
@@ -237,13 +237,25 @@ function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unkn
     rearmAppIfDown: () => { calls.push('rearm'); },
     showTimon: () => { calls.push('show'); },
     openNewWindow: () => { calls.push('new'); },
-    standaloneLinkFromArgv,
-    openStandaloneLink: (link: { id: string; window: boolean }) => { calls.push(`app ${link.id}${link.window ? ' window' : ''}`); },
+    shellLinkFromArgv,
+    standalone: { mailApp: () => input.mailApp ?? null },
+    openStandaloneLink: (link: { id: string; window: boolean; mailto?: string }) => {
+      calls.push(`app ${link.id}${link.window ? ' window' : ''}${link.mailto ? ` ${link.mailto}` : ''}`);
+    },
     console: { log: () => {}, warn: () => {} },
   };
-  runInNewContext(compile(`(${secondInstanceHandler()})({}, ${JSON.stringify(input.argv ?? [])}, '', ${JSON.stringify(input.launch ?? null)})`), context);
+  runInNewContext(compile(`${functionText('openShellLink')}\n(${secondInstanceHandler()})({}, ${JSON.stringify(input.argv ?? [])}, '', ${JSON.stringify(input.launch ?? null)})`), context);
   return calls.sort();
 }
+
+test('an email link opens a new message in the app the person made their email app, and nothing when there is none', () => {
+  const id = 'app_0123456789abcdef';
+  const mail = 'mailto:ada@example.org?subject=Hi';
+  assert.deepEqual(secondLaunch({ daemonUp: true, failed: false, mailApp: id, argv: ['C:\\Timon\\Timon.exe', mail] }), [`app ${id} window ${mail}`]);
+  assert.deepEqual(secondLaunch({ daemonUp: true, failed: false, argv: ['C:\\Timon\\Timon.exe', mail] }), [], 'no email app: the link is dropped, no window');
+  // An email link and an app link together: neither is guessed, the usual second launch.
+  assert.deepEqual(secondLaunch({ daemonUp: true, failed: false, mailApp: id, argv: ['timon', mail, `timon://app/${id}`] }), ['new']);
+});
 
 test('a second launch from an app\'s launcher opens that app, nothing else, whatever the interface is doing', () => {
   const id = 'app_0123456789abcdef';

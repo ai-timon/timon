@@ -134,11 +134,12 @@ import { LOCALE_COOKIE, ShellLocale } from './shell-locale.js';
 import { devShellName } from './linux-desktop.js';
 import { WINDOWS_APP_USER_MODEL_ID, windowsUserTasks } from './jump-list.js';
 import { ErrorBoxGate, quitAfterBox, type ShutdownWindow } from './shutdown-sequence.js';
-import { parseStandaloneAppLink } from './app-install-format.js';
 import { appIconStoreIn, type AppLauncherInstaller } from './app-install.js';
 import { createAppInstaller, rasterizeInHiddenWindow, shellLaunchCommand } from './app-install-electron.js';
 import { STANDALONE_INSTALL_CHANNELS, standaloneAppIds, standaloneInstallHandlers, startupLauncherPlan } from './standalone-install-ipc.js';
-import { STANDALONE_SCHEME, standaloneLinkFromArgv, type StandaloneLink } from './standalone-link.js';
+import {
+  MAILTO_SCHEME, STANDALONE_SCHEME, shellLinkFromArgv, shellLinkFromUrl, type ShellLink, type StandaloneLink,
+} from './standalone-link.js';
 import { readStandaloneAppList } from './standalone-policy.js';
 import { StandaloneWindows } from './standalone-windows.js';
 
@@ -977,13 +978,24 @@ function openStandaloneLink(link: StandaloneLink): void {
   }
   const windowsOf = standalone;
   if (link.window) {
-    void windowsOf.open(link.id).catch((error: unknown) => {
+    void windowsOf.open(link.id, link.mailto === undefined ? {} : { mailto: link.mailto }).catch((error: unknown) => {
       console.error(`[desktop] the window of ${link.id} did not open`, error);
       showTimon(interfaceUrl);
     });
     return;
   }
   void windowsOf.pagePath(link.id).then((path) => openTimonAt(path ?? '/'));
+}
+
+/**
+ * A link the system or a launch handed over: an app's, or an email link,
+ * which opens a new message in the app the person made their email app.
+ */
+function openShellLink(link: ShellLink): void {
+  if (link.kind === 'app') { openStandaloneLink(link.link); return; }
+  const id = standalone?.mailApp() ?? null;
+  if (!id) { console.log('[desktop] a mailto: link arrived, but no app is the email app here: ignored'); return; }
+  openStandaloneLink({ id, window: true, mailto: link.link });
 }
 
 /** The link that waited for an opening, if any. */
@@ -2226,6 +2238,18 @@ function createStandaloneWindows(): StandaloneWindows {
     confirmLeave: (w) => uninstalling || dialog.showMessageBoxSync(w, unloadPrompt(uiLocale(), DISPLAY_NAME)) === UNLOAD_LEAVE,
     log: (line) => console.log(line),
     allClosed: quitIfNothingLeft,
+    // From the sources the executable is Electron: the system must start it with the script.
+    mailto: app.isPackaged
+      ? {
+        claim: () => app.setAsDefaultProtocolClient(MAILTO_SCHEME),
+        release: () => app.removeAsDefaultProtocolClient(MAILTO_SCHEME),
+        held: () => app.isDefaultProtocolClient(MAILTO_SCHEME),
+      }
+      : {
+        claim: () => app.setAsDefaultProtocolClient(MAILTO_SCHEME, process.execPath, [resolve(process.argv[1] ?? app.getAppPath())]),
+        release: () => app.removeAsDefaultProtocolClient(MAILTO_SCHEME, process.execPath, [resolve(process.argv[1] ?? app.getAppPath())]),
+        held: () => app.isDefaultProtocolClient(MAILTO_SCHEME, process.execPath, [resolve(process.argv[1] ?? app.getAppPath())]),
+      },
   });
   windowsOf.installIpc();
   return windowsOf;
@@ -2240,15 +2264,15 @@ function startShell(): void {
   if (app.isPackaged && !app.isDefaultProtocolClient(STANDALONE_SCHEME)) {
     console.log(`[desktop] ${STANDALONE_SCHEME}:// links: ${app.setAsDefaultProtocolClient(STANDALONE_SCHEME) ? 'claimed' : 'refused by the system'}`);
   }
-  // A launch for an app (its launcher on Windows and Linux) opens its window alone.
-  const launchLink = standaloneLinkFromArgv(process.argv);
-  if (launchLink) openStandaloneLink(launchLink);
+  // A launch for an app (its launcher on Windows and Linux), or an email link, opens the app's window alone.
+  const launchLink = shellLinkFromArgv(process.argv);
+  if (launchLink) openShellLink(launchLink);
   // macOS hands links over by event, before the app is ready on a cold launch.
   app.on('open-url', (event, url) => {
     event.preventDefault();
-    const link = parseStandaloneAppLink(url);
-    if (!link) { console.log('[desktop] open-url: not a standalone app link, ignored'); return; }
-    openStandaloneLink(link);
+    const link = shellLinkFromUrl(url);
+    if (!link) { console.log('[desktop] open-url: neither an app link nor an email link, ignored'); return; }
+    openShellLink(link);
   });
   const restartAfterSetup = setupRestarter({
     validate: () => {
@@ -2674,10 +2698,13 @@ function startShell(): void {
     // A browser host waiting for this home asks for the lock every few seconds: not a launch.
     if (launchedByBrowserHost(launch)) return;
     // An app's launcher (Windows, Linux) starts Timon again with the app's link: its window, here.
-    const link = standaloneLinkFromArgv(argv);
+    // So does the system with an email link, once an app is the email app.
+    const link = shellLinkFromArgv(argv);
     if (link) {
-      console.log(`[desktop] second launch for the app ${link.id}${link.window ? ' (its window)' : ''}`);
-      openStandaloneLink(link);
+      console.log(link.kind === 'app'
+        ? `[desktop] second launch for the app ${link.link.id}${link.link.window ? ' (its window)' : ''}`
+        : '[desktop] second launch for an email link');
+      openShellLink(link);
       return;
     }
     const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });

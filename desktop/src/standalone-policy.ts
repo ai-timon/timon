@@ -231,6 +231,8 @@ export const STANDALONE_APP_CHANNELS = {
   zoomSet: 'timon:standalone-ui-zoom-set',
   zoomStep: 'timon:standalone-ui-zoom-step',
   openWindow: 'timon:standalone-open-window',
+  mailHandlerGet: 'timon:standalone-app-mail-handler-get',
+  mailHandlerSet: 'timon:standalone-app-mail-handler-set',
 } as const;
 
 /** Same bounds as the page's (`STANDALONE_*_MAX`, `app/src/lib/standalone-app.ts`). */
@@ -308,6 +310,45 @@ export function unityLauncherEntryArgs(desktopId: string, count: number): string
     `application://${desktopId}.desktop`,
     `{'count': <int64 ${value}>, 'count-visible': <${value > 0}>}`,
   ];
+}
+
+// --- The email app of this computer ------------------------------------------
+
+/**
+ * Where the app the person made their email app is kept: `{ version, appId }`
+ * in the desktop's home. Only a "yes" in the shell's own dialog writes it;
+ * nothing ever claims `mailto:` by itself.
+ */
+export const MAIL_HANDLER_FILE = 'standalone-mail-handler.json';
+
+const mailHandlerSchema = z.strictObject({ version: z.literal(1), appId: z.string().max(64) });
+
+export function parseMailHandler(body: unknown): string | null {
+  const parsed = mailHandlerSchema.safeParse(body);
+  return parsed.success && isStandaloneAppId(parsed.data.appId) ? parsed.data.appId : null;
+}
+
+export function serializeMailHandler(id: string): string {
+  if (!isStandaloneAppId(id)) throw new Error('invalid standalone app id');
+  return `${JSON.stringify({ version: 1, appId: id }, null, 2)}\n`;
+}
+
+const mailHandlerRequestSchema = z.strictObject({ enabled: z.boolean() });
+
+/** `{ enabled }` of the bridge's `mailHandler.set`, or `null`. */
+export function parseMailHandlerRequest(input: unknown): boolean | null {
+  const parsed = mailHandlerRequestSchema.safeParse(input);
+  return parsed.success ? parsed.data.enabled : null;
+}
+
+/**
+ * The address an app's window loads: its route, and for an email link the
+ * `mailto` parameter its page reads to open a new message (never sent).
+ */
+export function standaloneWindowUrl(origin: string, id: string, mailto?: string): string {
+  const url = new URL(standaloneWindowRoute(id), origin);
+  if (mailto !== undefined) url.searchParams.set('mailto', mailto);
+  return url.href;
 }
 
 // --- Identity of the window on each system -----------------------------------

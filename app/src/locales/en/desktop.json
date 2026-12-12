@@ -266,7 +266,11 @@
       "deny": "Don’t allow",
       "trayOpen": "Open {name}",
       "trayClose": "Close {name}",
-      "badge": "{count, plural, one {# unread item} other {# unread items}}"
+      "badge": "{count, plural, one {# unread item} other {# unread items}}",
+      "mailAsk": "Open email links with {name}?",
+      "mailAskDetail": "Clicking an email address anywhere on this computer will open a new message in {name}. You can turn this off in {name}, or pick another email app in your system’s settings.",
+      "mailUse": "Use {name}",
+      "mailCancel": "Cancel"
     }
   }
 }

@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   ASKED_PERMISSIONS, STANDALONE_APP_CHANNELS, STANDALONE_BADGE_MAX, STANDALONE_NOTIFY_BODY_MAX, STANDALONE_PERMISSIONS, STANDALONE_TITLE_MAX,
-  badgeLabel, countBadgeSvg, effectivePermissions, needsAnswer, parseBadgeRequest, parseNotifyRequest, parseStandaloneBounds,
-  parseStandaloneGrants, readStandaloneAppInfo, readStandaloneAppList, rememberStandaloneBounds, serializeStandaloneBounds,
-  serializeStandaloneGrants, standaloneNavigation, standalonePlacement, standaloneWebPermission, standaloneWindowTitle,
+  badgeLabel, countBadgeSvg, effectivePermissions, needsAnswer, parseBadgeRequest, parseMailHandler, parseMailHandlerRequest,
+  parseNotifyRequest, parseStandaloneBounds, parseStandaloneGrants, readStandaloneAppInfo, readStandaloneAppList, rememberStandaloneBounds,
+  serializeMailHandler, serializeStandaloneBounds, serializeStandaloneGrants, standaloneNavigation, standalonePlacement,
+  standaloneWebPermission, standaloneWindowTitle, standaloneWindowUrl,
   unityLauncherEntryArgs, windowsAppDetails, withLinuxIdentity, type LinuxIdentity,
 } from './standalone-policy.js';
 
@@ -230,4 +231,24 @@ test('a Linux launcher\'s badge is a Unity signal naming the app\'s own entry, o
   assert.equal(unityLauncherEntryArgs(`timon-app-${ID}`, 0).at(-1), "{'count': <int64 0>, 'count-visible': <false>}");
   assert.equal(unityLauncherEntryArgs(`timon-app-${ID}`, Number.NaN).at(-1), "{'count': <int64 0>, 'count-visible': <false>}");
   assert.equal(unityLauncherEntryArgs(`timon-app-${ID}`, 1e9).at(-1), "{'count': <int64 9999>, 'count-visible': <true>}");
+});
+
+test('the email app is one app id, turned on or off by { enabled }, and its link reaches the page as ?mailto=', () => {
+  assert.equal(parseMailHandler(JSON.parse(serializeMailHandler(ID))), ID);
+  for (const bad of [null, {}, { version: 1 }, { version: 2, appId: ID }, { version: 1, appId: 'app_x' }, { version: 1, appId: ID, extra: 1 }, [ID]]) {
+    assert.equal(parseMailHandler(bad), null, JSON.stringify(bad));
+  }
+  assert.throws(() => serializeMailHandler('../x'));
+  assert.equal(parseMailHandlerRequest({ enabled: true }), true);
+  assert.equal(parseMailHandlerRequest({ enabled: false }), false);
+  for (const bad of [true, null, {}, { enabled: 'yes' }, { enabled: true, appId: ID }]) assert.equal(parseMailHandlerRequest(bad), null);
+
+  const ORIGIN = 'http://127.0.0.1:3000';
+  assert.equal(standaloneWindowUrl(ORIGIN, ID), `${ORIGIN}/standalone/${ID}`);
+  const mail = 'mailto:ada@example.org?subject=Hi&body=a%20b#x';
+  const url = new URL(standaloneWindowUrl(ORIGIN, ID, mail));
+  assert.equal(url.pathname, `/standalone/${ID}`);
+  assert.equal(url.hash, '', 'the link stays whole inside its parameter');
+  assert.equal(url.searchParams.get('mailto'), mail, 'what the page reads back is the link as given');
+  assert.deepEqual(standaloneNavigation(url.href, ORIGIN, ID), { kind: 'allow' });
 });
