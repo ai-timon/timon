@@ -34,7 +34,7 @@ From API 30, a page can also be installed as an app of the person's system: a wi
 | `defaultName` | The name offered at install, which the person may change. It must be a file name on Windows, macOS and Linux: 1 to 64 characters and at most 240 bytes in UTF-8 (64 emoji are too long for a macOS file name), none of `< > : " / \ \| ? *`, no control character nor invisible mark (text direction, line separator, byte order mark), no space or dot at either end, not a name Windows reserves (`CON`, `NUL`, `COM1`…) |
 | `icon` | Required. An SVG or PNG of the package, 256 KiB at most. A PNG measures 16 to 2048 pixels a side (512 × 512 reads well everywhere). An SVG is a drawing only: no script, event attribute, embedded content, entity or reference outside the file |
 | `minSize` | Optional smallest size of the window, `{ width, height }` in pixels: 200 to 7680 wide, 150 to 4320 high |
-| `permissions` | What the window may ask the desktop for, default `[]`: `notifications`, `badge` (a count on the icon), `tray` (an icon in the system tray), `alwaysOnTop`. Shown when the app is installed |
+| `permissions` | What the window may ask the desktop for, default `[]`: `notifications`, `badge` (a count on the icon), `tray` (an icon in the system tray), `alwaysOnTop`. See [Permissions of the window](#permissions-of-the-window) |
 
 The block is strict: unlike the rest of the manifest, an unknown key in it fails the install, since everything it holds ends up on the person's system. It is read for `kind: page` only, and a manifest carrying it declares `apiVersion: 30` or later. Each person installs the app for their own account; the name and the logo they choose replace the defaults, and turning the plugin off leaves the app installed but unavailable until it comes back. The supplied `plugin-standalone-app` is a minimal template.
 
@@ -64,13 +64,28 @@ function Inbox({ unread, folder }) {
 | `notify({ title, body })` | A notification of the system under the app's name and logo; a 120-character title, a 500-character body. Needs `notifications`. Resolves to `true` once sent |
 | `mailHandler` | In the desktop app only (`null` elsewhere): `get()` resolves to whether the computer's email links open in this app, `set(true)` asks the person to make it their email app, `set(false)` gives the links back. Both resolve to whether it is the email app afterwards |
 
-A gesture the manifest did not declare resolves to `false` and sends nothing. In a web browser, `setBadge` and `notify` fall back on the browser's own badge and notifications where it offers them, after the person allowed them. The first notification of an app asks the person once, in the desktop app, whether the app may show them.
+A gesture the manifest did not declare resolves to `false` and sends nothing (see [Permissions of the window](#permissions-of-the-window)). In a web browser, `setBadge` and `notify` fall back on the browser's own badge and notifications where it offers them, after the person allowed them. The first notification of an app asks the person once, in the desktop app, whether the app may show them.
 
 In the desktop app the window belongs to the app: a second launch brings it back rather than opening another, it remembers its size and place, and closing it leaves Timon running. A page of Timon your page navigates to, with `ctx.navigate` for instance, opens in a Timon window while the app's window stays on your page; a web address opens in the person's browser.
 
 On macOS the installed app is an application of its own, in `~/Applications/Timon Apps`: its name and icon show in the Dock, the app switcher and the menu bar, and it opens from Launchpad or Finder too (Timon starts first when it was not running). Its window runs in a process apart from Timon's, signed in with the person's Timon session, but with a browser storage of its own: what your page keeps in `localStorage` or IndexedDB in the app is not what it keeps in a Timon window. Keep the state both need on your plugin's server side. A Timon update rebuilds the app at its next start.
 
 `mailHandler.set(true)` never changes anything by itself: the desktop app shows its own dialog, and only the person's "Use" makes your app the email app of their computer. From then on an email link clicked anywhere opens your app's window with the link in its address, as a `mailto` query parameter (`/standalone/<id>?mailto=mailto%3A…`): read it when your page loads, open a new message from it (never send it), then remove it from the address so a reload does not open it again. Offer the setting only where `mailHandler` is not `null`.
+
+### Permissions of the window
+
+`standalone.permissions` is not `timon.permissions`: it does not reach the daemon, it says what the app's window may do on the person's desktop. What the window gets is what the manifest declares and the person allowed, checked by the desktop app at each call, never by your page:
+
+| Permission | How it is granted | What it does |
+| --- | --- | --- |
+| `notifications` | Declared, then asked once per app, at its first notification (*Allow <name> to show notifications?*). The answer is kept until the app is uninstalled; a refusal makes `notify` resolve to `false` | `notify()` shows a notification of the system with the app's logo; a click opens the app's window. In a browser, the browser's own notifications after its own prompt |
+| `badge` | Declared | `setBadge()` shows a count on the app's icon: an overlay on its taskbar button on Windows, its Dock tile on macOS, the docks that show launcher counts on Linux |
+| `tray` | Declared | While the window is open, an icon in the system tray with **Open** and **Close**; a click opens the window. Your page does not drive it |
+| `alwaysOnTop` | Declared | Accepted in the manifest; no gesture uses it yet |
+
+Whatever the manifest says, the window's page may write to the clipboard but never read it, and gets neither the microphone nor the camera, even where Timon's own window has them: a page that needs them keeps working in Timon. A frame of another origin inside your page gets nothing.
+
+Installing, renaming and uninstalling an app is the person's decision alone: they install it from your plugin's sheet, pick its name and logo, and Timon writes the launcher. Neither your plugin nor a mission can install, change or list the apps; inside the window, `useStandaloneApp()` is all your page sees of its own.
 
 ## Layout authors
 
