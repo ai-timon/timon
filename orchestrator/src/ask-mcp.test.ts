@@ -45,6 +45,12 @@ const PIPELINES_SUMMARY = {
   groups: { simple: { id: 'code-self', roles: [{ role: 'code', steps: [{ kind: 'code' }] }] } },
 };
 
+/** What the planner hands back when two pipelines each work on a job branch. */
+const INTEGRATIONS = [
+  { pipeline: 'full', mode: 'pr', branch: 'feat/two-branches', base_ref: 'origin/main', note: 'first' },
+  { pipeline: 'careful', mode: 'pr', branch: 'feat/two-branches-careful', base_ref: 'origin/main', note: 'second' },
+];
+
 /** Witness daemon: records every card request, answers as the route does once
  *  the human submitted the form. */
 function startWitness(): Promise<{ url: string; seen: Posted[]; close: () => Promise<void> }> {
@@ -55,14 +61,16 @@ function startWitness(): Promise<{ url: string; seen: Posted[]; close: () => Pro
     req.on('end', () => {
       const body = JSON.parse(raw || '{}') as Posted;
       seen.push(body);
-      const form = body.input.form as { pipeline?: string } | undefined;
+      const form = body.input.form as { pipeline?: string; chantier?: string } | undefined;
       // A form that proposes a pipeline is answered as the planner answers a
-      // plan that picked one: with the roles and step models of each.
+      // plan that picked one: with the roles and step models of each. The
+      // chantier `Two branches` lands on two pipelines' branches.
       const updatedInput = form
         ? {
           plan: { mode: 'kanban-full', roles: {}, ...(form.pipeline ? { pipeline: form.pipeline } : {}) },
           commands: ['timon task create …'],
           ...(form.pipeline ? { pipelines: PIPELINES_SUMMARY } : {}),
+          ...(form.chantier === 'Two branches' ? { integrations: INTEGRATIONS } : {}),
         }
         : { answers: { 'Which?': 'a' } };
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -278,6 +286,19 @@ test('the planner forwards the proposed pipelines, and hands back the roles and 
   assert.equal(plan.inputSchema.properties.group_pipelines?.type, 'object');
   assert.deepEqual(plan.inputSchema.required, ['chantier', 'volets'], 'both stay optional');
   assert.match(plan.description, /pipelines\?:/);
+});
+
+test('the planner hands back one integration per pipeline branch', async () => {
+  const witness = await startWitness();
+  try {
+    const args = { ...CHANTIER, chantier: 'Two branches' };
+    const reply = await rpc('tools/call', { name: ASK_TOOL_KANBAN_PLAN, arguments: args }, { TIMON_ORCH_URL: witness.url });
+    const payload = JSON.parse(reply.result!.content![0]!.text) as Record<string, unknown>;
+    assert.deepEqual(payload.integrations, INTEGRATIONS, 'the agent reads each pipeline\'s branch, not only the commands');
+    assert.equal('integration' in payload, false);
+  } finally {
+    await witness.close();
+  }
 });
 
 test('a name that was never a tool is refused', async () => {

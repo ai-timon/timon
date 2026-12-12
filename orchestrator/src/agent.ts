@@ -1136,12 +1136,14 @@ blocs when they are ready; that call joins the same series as its next round. \`
 job's finishing task (merge or pull request), held while a bloc waits: the round that leaves none
 waiting creates it, on every round's tasks. Models and fallbacks are set before the first task and
 apply to the series only, including the tasks the dispatcher creates itself.
-In a project that lands through pull requests it also returns \`integration\`: every task starts from
-its \`branch\` (\`--base\`), the last command creates the \`--landing pr\` task that opens the pull
-request, and you never merge the job into the target branch yourself: a person merges the pull request.
-A sequential job there starts with \`timon pr branch <branch>\`: code and commit only in the
+Each pipeline lands its own work (its landing, else the project's setting). A job branch comes back as
+\`integration\`; several pipelines on job branches give \`integrations\`, one branch per pipeline
+(\`pipeline\`, \`mode\`, \`branch\`, \`base_ref\`, \`note\`). Every task starts from its pipeline's \`branch\`
+(\`--base\`), each branch has its own finishing task in \`commands\` (\`--landing pr\` or \`--landing local\`,
+none when the work is kept), and you never merge a job into the target branch yourself.
+A sequential job on a branch starts with \`timon pr branch <branch>\`: code and commit only in the
 \`worktree\` it returns (never in the shared checkout), move the branch by reference after each
-commit, and end with that same \`--landing pr\` task; \`integration.note\` gives the exact gestures.
+commit, and end with the task its \`note\` names.
 
 | Destination of a bloc | what you do |
 |-----------------------|-------------|

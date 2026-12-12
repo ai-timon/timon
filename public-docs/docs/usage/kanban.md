@@ -167,7 +167,7 @@ From the board, the task's own model is one picker: in the task form, under **Ex
 
 You do not have to create tasks one by one. Ask the agent you are talking to to plan a job on the Kanban: it opens the planner card in the chat, cut into **blocs**. A bloc is a set of tasks that leave together, to the same place and with the same models. The agent proposes the blocs, says in one line why it cut each one that way, and proposes where each goes; you decide.
 
-Each bloc is one card: its tasks on one side, and on the other its **Destination** menu, in three groups:
+Each bloc is one card: its tasks on one side, and on the other its **Pipeline** menu, in three groups:
 
 - **A pipeline, on the Kanban**: every [pipeline](#custom-pipelines) your account can use. One that cannot run in this project is listed disabled, with the reason.
 - **Without a pipeline, in sequence**: **In this mission** (the agent you are talking to does the work itself) or **In a new mission** (a fresh mission takes the bloc).
@@ -177,9 +177,13 @@ When the agent proposes no destination, the bloc starts on your [default plan](a
 
 Under the menu, a folded line says which models the bloc runs on: **Models: the pipeline's**, or how many you changed for this bloc. Unfold it for one row per role the pipeline's steps run on, each with its model and its fallback; a step run by a person has a row that says so instead. A bloc that goes to a new mission has a single row, the mission's model (its fallback is the one of the mission you are talking to). A change applies to that bloc only, and **Reset** puts the pipeline's models back.
 
+A bloc sent to the Kanban has a second folded line under its models: what its pipeline does with the branch, as its [landing](#where-a-pipelines-work-lands) and the project's setting decide (**Branch: none** for a pipeline that does not touch the repository). It reads **Branch `feat/add-csv-export`, merged into `main` at the end**, **…, a pull request into `main` at the end** in a project that lands through pull requests, **Branch `feat/add-csv-export`, kept**, **Branch `feat/add-csv-export`, opens a pull request into `main`** for a pipeline with an **Open a pull request** step, or **Directly on `main`** when the pipeline works on the project's target. Each pipeline of the plan gets a branch of its own: the first is named after the job's title, a further one adds the pipeline's id (`feat/add-csv-export-careful`), and two blocs sent to the same pipeline share its branch (the line says which bloc it is shared with). A later round of the series carries on with the branch its pipeline already has.
+
+Unfold the line to change it for this series only: the branch (**On `main`**, offered for a pipeline that works on the target; **New**, a name you type after the project's prefix, or **Existing**, a branch the repository already has, each checked as you go; see [Choose the job's branch and where it ends](pull-requests.md#choose-the-jobs-branch-and-where-it-ends)) and **At the end** (**Merge into `main`**, read **Open a PR to `main`** in a project that lands through pull requests, or **Keep on the branch**). A change applies to the pipeline, so every bloc on that pipeline shows it; the line then says **changed for this series**, and **Reset** puts the pipeline's landing back. A pipeline whose **Open a pull request** step decides the end lets you change only the branch's name. **Resolves its issues entirely** sits in the same panel when a pull request will be opened. The pipeline itself is not changed.
+
 A bloc the agent thinks is not ready (a decision or an answer is missing) opens dimmed, set to **Not ready, we talk again**, with what is missing. Type your answer in the field under it: the agent reads it with the result. You can still send that bloc, or hold back one the agent proposed. The card does not move a task from one bloc to another: if a bloc is cut wrong, hold it back, say why in its field, and the agent comes back with other blocs.
 
-**Launch**, at the right above and below the blocs, sends the ready blocs only, and says how many tasks leave; the line next to it says how many blocs wait. It stays disabled while no bloc is ready. When at least one bloc goes to the Kanban, the job's branch and how it finishes are set below the blocs. Until you launch, the card keeps what you chose and typed in this browser tab: a page reload, or the same plan asked again after its card expired, starts from there.
+**Launch**, at the right above and below the blocs, sends the ready blocs only, and counts what leaves: the tasks sent to the Kanban and the missions opened, apart (**Launch 3 tasks and 1 mission**). A bloc the agent does in this mission is not counted: the line next to the button says how many are done here next, and how many blocs wait; with only such blocs, the button reads **Start here**. It stays disabled while no bloc is ready. Until you launch, the card keeps what you chose and typed in this browser tab: a page reload, or the same plan asked again after its card expired, starts from there.
 
 Once launched, the card becomes a receipt: what left and where, and what is still under discussion. It can no longer be changed. Once the blocs that waited are ready, the agent opens a new card in the same conversation: it joins the same series, says **Round 2** (3, and so on) and how many tasks earlier rounds launched. The task that finishes the job (its merge, or its pull request) is created by the round that leaves no bloc waiting, and waits for the tasks of every round. See [Tools Timon gives agents](agent-tools.md#kanban_plan).
 
@@ -507,6 +511,51 @@ so.
 Each setting of the inspector shows its label above its control, and what the
 control means or resolves to ("from the agent", the least busy agent of the
 type) in a lighter line under it.
+
+### Where a pipeline's work lands
+
+A pipeline also says how its work lands, once for every job that follows it:
+its **Landing**. It is a setting of the pipeline, not of a step. On the canvas
+of a pipeline with a step that touches the repository, two markers frame the
+steps: **Start** above the first step, saying where the tasks work, and **At
+the end of the series** below the last one, saying what becomes of the work.
+They are not steps: they never move, are never replaced and take no arrow.
+Clicking either opens the **Landing** panel in place of the step's settings:
+
+- **Where the tasks work**: **Follow the project** (the default), **One branch
+  per series** (the job's parts gather on one branch, named after the job's
+  title), or **On the target** (no shared branch: each part starts from the
+  project's target branch and lands there).
+- **At the end of the series**, with one branch per series: **Merge** (the
+  branch lands in the target the way the project lands: a merge on your
+  machine, or a pull request in a project set to pull requests) or **Keep on
+  the branch** (the work stays there until you land it from the **Jobs**
+  widget).
+
+**Follow the project** keeps what a pipeline always did: the project's
+integration setting decides ([Land a job through a pull request](pull-requests.md)).
+A project that lands through pull requests then gets one branch per job and
+its pull request; a project that merges locally gets no job branch, each part
+merging into the target. The built-ins follow the project and open read-only:
+duplicate one to choose another landing. A pipeline with an **Open a pull
+request** step always works on one branch per series and ends with its pull
+request: the panel shows it read-only, and the end marker says the step above
+opens the pull request. A pipeline with no step that touches the repository
+has no marker and no landing.
+
+The landing is saved with the steps. In a pipeline file of `timon task
+pipeline`, it is `"landing": { "branch": "job" | "target", "finish": "merge" |
+"keep" }` beside the steps; it is refused on a pipeline with no step that
+touches the repository, as `target` beside **Open a pull request**, and with
+`finish` beside `target`. A chain freezes it with the rest of its pipeline.
+
+A project does not adjust the landing: it already has its own integration
+setting (pull request or local merge, target, prefix), which a pipeline that
+follows the project reads, and an [adjustment](#adjust-a-pipeline-for-one-project)
+that names the landing is refused. What wins, from weakest to strongest: the
+project's setting, then the pipeline's landing, then the change you make on
+the planner card for one series ([Let an agent plan the
+work](#let-an-agent-plan-the-work)).
 
 ### Steps run by an agent type
 
@@ -1177,24 +1226,27 @@ and an approval does not count while a part is reopened. Requesting changes
 instead blocks the task with your comment; retrying it asks you again. The
 wait steps never wait for a person.
 
-Choosing a pipeline with **Pull request** in the Kanban planner, for the
-series or for any group, lands the whole job through a pull request, even in a
-project that merges locally: one integration branch cut from the remote's
-target, `--base` on every task and the final pull request task, exactly as in
-a project set to `pr` ([Land a job through a pull request](pull-requests.md)).
+Sending a bloc to a pipeline with **Pull request** in the Kanban planner
+lands that pipeline's work through a pull request, even in a project that
+merges locally: one integration branch cut from the remote's target, `--base`
+on every task of the pipeline and the final pull request task, exactly as in a
+project set to `pr` ([Land a job through a pull request](pull-requests.md)).
 The project still needs what a pull request needs: its integration setting must
 name the GitHub `account` and the `remote_url` (`timon project
 set-integration <slug>`), and the `remote_url` must be the repository's GitHub
 URL (a local path or another host is refused). Without them, the planner card
 says which one is missing and holds the launch, and the plan is refused. A
-pipeline without **Pull request**, and every built-in, keeps the project's own
-setting.
+pipeline without **Pull request** lands as its
+[landing](#where-a-pipelines-work-lands) says, and every built-in keeps the
+project's own setting.
 
-A job has one pull request, so one set of GitHub steps. When the series and
-its groups run different pipelines, every one of them that has GitHub steps
-must have the same ones (the same steps, **On failure** settings and approval);
-otherwise the planner refuses the plan and names the two that differ. A
-pipeline without GitHub steps has no say. Once planned, the job keeps that set:
+A job branch has one pull request, so one set of GitHub steps. Each pipeline
+of a plan gets its own branch, with its own pull request and steps; only when
+you put two pipelines on the same branch (the same name, or the same existing
+branch, on the planner card) must they have the same GitHub steps (the same
+steps, **On failure** settings and approval); otherwise the planner refuses
+the plan and names the two that differ. A pipeline without GitHub steps has no
+say. Once planned, the job keeps that set:
 planning it again with other GitHub steps is refused, planning it again with a
 pipeline that has none (or a built-in) keeps its pull request and its steps,
 even in a project that merges locally, and planning another job of the same
@@ -1255,7 +1307,7 @@ and is refused with it. A task whose pipeline names an agent records its
 project when you name none: the project of the task's agent, or of the code
 step's agent.
 
-In the Kanban planner, the **Destination** menu of each bloc lists, under
+In the Kanban planner, the **Pipeline** menu of each bloc lists, under
 **A pipeline, on the Kanban**, the built-ins, then your own pipelines. Each
 bloc follows its own pipeline (any but `code-group`, whose single merge
 gathers a whole job). Each part's `timon task create` then carries its bloc's
@@ -1351,9 +1403,11 @@ A pipeline stays one, shared by every project of its account. A project can
 still change, for itself only, the settings of its steps: the instructions,
 the output contract and proofs, how a step passes and what it does to the
 repository, its rounds and visits, its models and fallback, a plugin step's
-settings, and who a person's step waits for and for how long. Two things are
-not adjusted per project: the **arrows** between the steps and the **agent
-type** that runs a step; adding or removing a step is not an adjustment
+settings, and who a person's step waits for and for how long. Three things are
+not adjusted per project: the **arrows** between the steps, the **agent
+type** that runs a step, and the pipeline's
+[landing](#where-a-pipelines-work-lands), which the project's own integration
+setting already covers; adding or removing a step is not an adjustment
 either. For any of those, duplicate the pipeline. Built-in pipelines and a
 step that writes on a remote (opening a pull request, a plugin's remote
 write) are not adjusted.
