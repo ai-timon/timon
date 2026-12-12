@@ -68,6 +68,8 @@ function fakeTimon(root: string, info = timonInfo()): string {
   writeFileSync(join(contents, 'Resources', 'locales', 'en', 'desktop.json'), '{}');
   mkdirSync(join(contents, 'Resources', 'orchestrator'), { recursive: true });
   writeFileSync(join(contents, 'Resources', 'orchestrator', 'boot.js'), 'daemon');
+  mkdirSync(join(contents, 'Resources', 'fr.lproj'), { recursive: true });
+  writeFileSync(join(contents, 'Resources', 'fr.lproj', 'InfoPlist.strings'), 'NSMicrophoneUsageDescription = "Timon";');
   return app;
 }
 
@@ -205,6 +207,8 @@ test("an install assembles the app's bundle from Timon.app, signs it and records
   assert.ok(existsSync(join(contents, 'Resources', 'locales', 'en', 'desktop.json')));
   // The daemon and the web app stay Timon's.
   assert.equal(existsSync(join(contents, 'Resources', 'orchestrator')), false);
+  // The localizations are declared, without Timon's strings.
+  assert.deepEqual(readdirSync(join(contents, 'Resources', 'fr.lproj')), []);
   assert.equal(readFileSync(join(contents, 'Resources', 'app.icns')).toString('latin1', 0, 4), 'icns');
   const xml = readFileSync(join(contents, 'Info.plist'), 'utf8');
   assert.equal(macAppIdentity(xml)?.id, ID);

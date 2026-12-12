@@ -618,6 +618,11 @@ export class MacAppBundleInstaller {
     for (const name of MAC_CLONED_RESOURCES) {
       if (entryKind(join(from, 'Resources', name)) !== 'absent') clone(join(from, 'Resources', name), join(to, 'Resources', name));
     }
+    // The localizations macOS picks the app's language from (its menus, its dialogs), empty:
+    // Timon's InfoPlist.strings would put Timon's name in the app's usage descriptions.
+    for (const name of readdirSync(join(from, 'Resources'))) {
+      if (/^[A-Za-z0-9_-]{1,32}\.lproj$/.test(name)) mkdirSync(join(to, 'Resources', name), { mode: 0o755 });
+    }
     const sizes = [...new Set(ICNS_ENTRIES.map(([, size]) => size))];
     const { set, source: iconSource } = await buildIconSet(app, this.deps.rasterize, sizes);
     writeFileSync(join(to, 'Resources', MAC_ICON_FILE), encodeIcns(set), { mode: 0o644 });
