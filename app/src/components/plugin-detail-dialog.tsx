@@ -15,6 +15,9 @@
  *
  * A team pack adds where it is installed, the way to install it again, and its
  * agents; with no cover, the media well shows their faces.
+ *
+ * A `page` plugin that offers a standalone app, or that the person installed
+ * as one, gets an "App" section whose action opens "Install as app".
  */
 import { useEffect, useState } from 'react';
 import { Blocks, ChevronLeft } from 'lucide-react';
@@ -34,6 +37,7 @@ import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { PluginTeamInstallations, PluginTeamMembers } from '@/components/plugin-team-installations';
 import { TeamAvatars } from '@/components/team-avatars';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
+import { StandaloneInstallSection } from '@/components/standalone-install/standalone-install-section';
 import type { PluginCardData } from '@/components/plugin-card';
 import { containedEntries, mediaSlides } from '@/lib/plugin-gallery';
 import { t } from '@/lib/i18n';
@@ -176,6 +180,10 @@ export function PluginDetailDialog({
             {isTeam && <PluginTeamMembers agents={teamAgents} />}
 
             <VoiceDestinationLines lines={current.voice ?? []} />
+
+            {current.kinds.includes('page') && (
+              <StandaloneInstallSection pluginId={current.id} active={open && current.enabled !== null} />
+            )}
 
             <dl className="m-0 space-y-2 text-[12px]">
               {!isBundle && (
