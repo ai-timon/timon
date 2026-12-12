@@ -142,6 +142,10 @@ import {
 } from './standalone-link.js';
 import { readStandaloneAppList } from './standalone-policy.js';
 import { StandaloneWindows } from './standalone-windows.js';
+import type { MacAppBundleInstaller } from './mac-app-bundle.js';
+import { createMacAppInstaller, startMacApp } from './mac-app-electron.js';
+import { MAC_APP_HANDOFF_VERSION, handoffCookies, parseMacAppHandoff, routeFromArgv } from './mac-app-handoff.js';
+import { macAppOfThisProcess, runMacAppProcess, shellUserData } from './mac-app-process.js';
 
 const DISPLAY_NAME = 'Timon';
 // Before any word is shown: a package reads its languages from `resources/locales`.
@@ -275,8 +279,13 @@ let pendingLink: StandaloneLink | null = null;
  * closed until the person asks for them (the tray, the Dock, a second launch).
  */
 let appOnlyLaunch = false;
-/** The launchers of standalone apps on this system; `null` where another module writes them (macOS). */
-let launchers: AppLauncherInstaller | null | undefined;
+/** The launchers of standalone apps on this system (a bundle per app on macOS); `null` where none is written. */
+type Launchers = Pick<AppLauncherInstaller, 'install' | 'uninstall' | 'repair' | 'installed' | 'status'>;
+let launchers: Launchers | null | undefined;
+/** macOS: the apps' bundles (`mac-app-bundle.ts`); `null` elsewhere, and from the sources. */
+let macBundles: MacAppBundleInstaller | null | undefined;
+/** A page of Timon a launch asked for (`--timon-route=`, an app's "Open Timon"): opened with the first windows. */
+let pendingRoute: string | null = null;
 /** The launchers were checked against the daemon's list once in this run. */
 let launchersChecked = false;
 
@@ -978,13 +987,57 @@ function openStandaloneLink(link: StandaloneLink): void {
   }
   const windowsOf = standalone;
   if (link.window) {
-    void windowsOf.open(link.id, link.mailto === undefined ? {} : { mailto: link.mailto }).catch((error: unknown) => {
+    void openAppWindow(windowsOf, link.id, link.mailto).catch((error: unknown) => {
       console.error(`[desktop] the window of ${link.id} did not open`, error);
       showTimon(interfaceUrl);
     });
     return;
   }
   void windowsOf.pagePath(link.id).then((path) => openTimonAt(path ?? '/'));
+}
+
+/**
+ * An app's own window: on macOS, the process of its bundle once the app is
+ * installed there (its own Dock tile); a window of this shell otherwise, or
+ * when the bundle cannot start.
+ */
+async function openAppWindow(windowsOf: StandaloneWindows, id: string, mailto?: string): Promise<void> {
+  const bundles = macAppBundles();
+  if (bundles && interfaceUrl && await startMacBundle(bundles, windowsOf, interfaceUrl, id, mailto)) return;
+  await windowsOf.open(id, mailto === undefined ? {} : { mailto });
+}
+
+/** Starts app `id` from its bundle with this shell's session for the interface; `false` when it did not. */
+async function startMacBundle(bundles: MacAppBundleInstaller, windowsOf: StandaloneWindows, uiUrl: string, id: string, mailto?: string): Promise<boolean> {
+  if (!bundles.status(id).installed) return false;
+  const origin = new URL(uiUrl).origin;
+  const cookies = await session.defaultSession.cookies.get({ url: origin });
+  const handoff = parseMacAppHandoff({
+    v: MAC_APP_HANDOFF_VERSION, origin, cookies: handoffCookies(cookies), locale: uiLocale(),
+    timon: { app: resolve(process.execPath, '..', '..', '..'), executable: process.execPath },
+    ...(mailto === undefined ? {} : { mailto }),
+  });
+  if (!handoff) { console.log(`[standalone] ${id}: no handoff could be made, its window opens in Timon`); return false; }
+  try {
+    return await startMacApp({
+      installer: bundles,
+      id,
+      app: async () => {
+        const info = await windowsOf.appInfo(id, session.defaultSession);
+        return info ? { id: info.id, name: info.name, logo: info.logo } : null;
+      },
+      handoff,
+      log: (line) => console.log(line),
+    });
+  } catch (error) {
+    console.log(`[standalone] ${id}: its bundle did not start (${error instanceof Error ? error.message : String(error)}), its window opens in Timon`);
+    return false;
+  }
+}
+
+function macAppBundles(): MacAppBundleInstaller | null {
+  if (macBundles === undefined) macBundles = createMacAppInstaller({ home: desktopHome, log: (line) => console.log(line) });
+  return macBundles;
 }
 
 /**
@@ -1005,8 +1058,8 @@ function openPendingLink(): void {
   if (link) openStandaloneLink(link);
 }
 
-function appLaunchers(): AppLauncherInstaller | null {
-  if (launchers === undefined) launchers = createAppInstaller();
+function appLaunchers(): Launchers | null {
+  if (launchers === undefined) launchers = process.platform === 'darwin' ? macAppBundles() : createAppInstaller();
   return launchers;
 }
 
@@ -1096,9 +1149,18 @@ function showWindow(url: string): void {
     const front = frontWindow()!.window;
     front.show();
     front.focus();
+    openPendingRoute();
     return;
   }
   openLayout(url, 'interface');
+  openPendingRoute();
+}
+
+/** The page a launch asked for before Timon could show it (an app's "Open Timon" while Timon was closed). */
+function openPendingRoute(): void {
+  const route = pendingRoute;
+  pendingRoute = null;
+  if (route && !openTimonAt(route)) console.log('[desktop] the page a launch asked for could not open');
 }
 
 /**
@@ -2126,8 +2188,12 @@ async function main(): Promise<void> {
 }
 
 // The Windows logon task's launch (`windows-service-shell.ts`): nothing of the application runs.
+// macOS: started from a standalone app's own bundle, this process is that app and nothing of Timon.
+const macApp = app.isPackaged ? macAppOfThisProcess() : null;
 if (process.platform === 'win32' && process.argv.includes(WINDOWS_SERVICE_FLAG)) {
   void runWindowsServiceShell(app, process.argv).catch(() => app.exit(1));
+} else if (macApp) {
+  runMacAppProcess(macApp);
 } else if (process.argv.includes(UNINSTALL_HELPER_FLAG)) {
   void runUninstallHelper().catch(error => { dialog.showErrorBox(DISPLAY_NAME, String(error)); app.exit(1); });
 } else if (browserHostRequested(process.argv)) {
@@ -2154,7 +2220,7 @@ console.log(`[desktop] Timon ${app.getVersion()} starting on ${process.platform}
 const configuredAtLaunch = existsSync(join(desktopHome, 'timon.config.json'));
 // Also inherited by app.relaunch: never create or select another instance.
 process.env.TIMON_HOME = desktopHome;
-app.setPath('userData', join(desktopHome, 'desktop-profile'));
+app.setPath('userData', shellUserData(desktopHome));
 layoutKeeper = new WindowLayoutKeeper(readWindowLayout(desktopHome), {
   snapshot: () => liveWindows().map(savedWindow),
   write: (layout) => writeWindowLayout(desktopHome, layout),
@@ -2267,6 +2333,8 @@ function startShell(): void {
   // A launch for an app (its launcher on Windows and Linux), or an email link, opens the app's window alone.
   const launchLink = shellLinkFromArgv(process.argv);
   if (launchLink) openShellLink(launchLink);
+  // An app's "Open Timon" while Timon was closed (macOS bundle): that page, once Timon answers.
+  pendingRoute = routeFromArgv(process.argv);
   // macOS hands links over by event, before the app is ready on a cold launch.
   app.on('open-url', (event, url) => {
     event.preventDefault();
@@ -2707,6 +2775,13 @@ function startShell(): void {
       openShellLink(link);
       return;
     }
+    // A page of Timon an app's process asked for ("Open Timon", a link of the interface in the app).
+    const route = routeFromArgv(argv);
+    if (route) {
+      console.log('[desktop] second launch for a page of Timon');
+      if (!openTimonAt(route)) pendingRoute = route;
+      return;
+    }
     const cfg = loadDesktopConfig(desktopHome, { packaged: app.isPackaged });
     const url = originOf(cfg.app.listen);
     // Another build launched: its pages would ask for bridges this main process does not have.
@@ -2797,10 +2872,10 @@ function startShell(): void {
       const info = await standalone?.appInfo(id, sender.session);
       return info ? { id: info.id, name: info.name, logo: info.logo } : null;
     },
-    isOpen: (id) => standalone?.isOpen(id) ?? false,
+    isOpen: (id) => (standalone?.isOpen(id) ?? false) || (macAppBundles()?.running(id) ?? false),
     open: async (id) => {
       if (!standalone) return false;
-      try { await standalone.open(id); return true; } catch { return false; }
+      try { await openAppWindow(standalone, id); return true; } catch { return false; }
     },
     reread: (id) => { standalone?.reread(id); },
     forget: (id) => { standalone?.forget(id); },

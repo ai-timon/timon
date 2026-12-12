@@ -15,6 +15,7 @@ import { machineForDetachedWindow, parseOpenWindowRequest } from './window-open.
 import { launchedOtherBuild } from './shell-build.js';
 import { BROWSER_HOST_LAUNCH, launchedByBrowserHost } from './browser-host.js';
 import { shellLinkFromArgv } from './standalone-link.js';
+import { routeFromArgv } from './mac-app-handoff.js';
 import { parseWindowSchemeReport } from './appearance.js';
 import { framelessWindowOptions, parseWindowFrameAction, type WindowFrameAction } from './window-frame.js';
 import {
@@ -224,9 +225,12 @@ function secondInstanceHandler(): string {
   return body;
 }
 
-function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unknown; argv?: string[]; mailApp?: string }): string[] {
+function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unknown; argv?: string[]; mailApp?: string; pageOpens?: boolean }): string[] {
   const calls: string[] = [];
-  const context = {
+  const context: Record<string, unknown> = {
+    routeFromArgv,
+    pendingRoute: null,
+    openTimonAt: (route: string) => { calls.push(`page ${route}`); return input.pageOpens ?? true; },
     daemonUp: input.daemonUp, desktopHome: 'home', app: { isPackaged: true }, uiLocale: () => 'fr',
     ownBuild: '0.1.5+100', launchedOtherBuild, launchedByBrowserHost, DISPLAY_NAME: 'Timon',
     staleShellCopy: () => ({ message: 'm', detail: 'd' }),
@@ -245,8 +249,26 @@ function secondLaunch(input: { daemonUp: boolean; failed: boolean; launch?: unkn
     console: { log: () => {}, warn: () => {} },
   };
   runInNewContext(compile(`${functionText('openShellLink')}\n(${secondInstanceHandler()})({}, ${JSON.stringify(input.argv ?? [])}, '', ${JSON.stringify(input.launch ?? null)})`), context);
+  if (context.pendingRoute) calls.push(`pending ${String(context.pendingRoute)}`);
   return calls.sort();
 }
+
+test('a second launch for a page of Timon (an app\'s "Open Timon", macOS) opens that page, or keeps it for the first window', () => {
+  const argv = ['/Applications/Timon.app/Contents/MacOS/Timon', '--timon-route=/kanban?project=x'];
+  assert.deepEqual(secondLaunch({ daemonUp: true, failed: false, argv }), ['page /kanban?project=x']);
+  assert.deepEqual(secondLaunch({ daemonUp: false, failed: false, argv, pageOpens: false }), ['page /kanban?project=x', 'pending /kanban?project=x']);
+  // Not a path of the interface: the usual second launch.
+  assert.deepEqual(secondLaunch({ daemonUp: true, failed: false, argv: ['timon', '--timon-route=//evil.example'] }), ['new']);
+});
+
+test('macOS: a process started from an app\'s bundle runs that app, before any of Timon\'s own launches', () => {
+  const dispatch = source.slice(source.indexOf('const macApp = '), source.indexOf('} else if (browserHostRequested'));
+  assert.match(dispatch, /const macApp = app\.isPackaged \? macAppOfThisProcess\(\) : null;/);
+  assert.ok(dispatch.indexOf('runMacAppProcess(macApp)') < dispatch.indexOf('UNINSTALL_HELPER_FLAG'), 'the app is recognised before the uninstall helper');
+  // The app's own window goes through its bundle on macOS, through this shell elsewhere.
+  assert.match(functionText('openStandaloneLink'), /openAppWindow\(windowsOf, link\.id, link\.mailto\)/);
+  assert.match(functionText('appLaunchers'), /process\.platform === 'darwin' \? macAppBundles\(\) : createAppInstaller\(\)/);
+});
 
 test('an email link opens a new message in the app the person made their email app, and nothing when there is none', () => {
   const id = 'app_0123456789abcdef';
