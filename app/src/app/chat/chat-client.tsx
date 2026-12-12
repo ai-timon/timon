@@ -221,7 +221,7 @@ import { QueuedTurnsPanel } from '@/components/chat/queued-turns-panel';
 import { regionalTag } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { formatMsgTime } from '@/lib/message-time';
-import { draftKey, useComposerDraft } from '@/lib/composer-draft';
+import { draftKey, textWithQuotes, useComposerDraft, useComposerQuotes } from '@/lib/composer-draft';
 import {
   attachmentPreviewUrl,
   attachmentsForTurn,
@@ -1445,6 +1445,7 @@ export function ChatClient({
   // pinned one while binding, else the agent's not-yet-started conversation.
   const draftOwner = draftKey(agentId, currentMissionId ?? forcedMission);
   const [input, setInput] = useComposerDraft(draftOwner);
+  const [quotes, setQuotes] = useComposerQuotes(draftOwner);
   const [recording, setRecording] = useState(false);
   /** Which recognizer dictates (lib/dictation/recognition): Web Speech in a
    *  browser, the desktop's local engine in the app. Greyed out only where
@@ -5124,7 +5125,8 @@ export function ChatClient({
     // draft (TODO #468): its text after the user's words, its images with
     // theirs.
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
-    const fromBox = attachmentsForTurn((replay ?? spoken ?? input).trim(), boxed);
+    const draftText = keepDraft ? (replay ?? spoken ?? '') : textWithQuotes(input, quotes);
+    const fromBox = attachmentsForTurn(draftText.trim(), boxed);
     const txt = fromBox.text;
     const imgs: PendingImage[] = edited ? edited.images.map((image) => ({
       id: crypto.randomUUID(),
@@ -5165,6 +5167,7 @@ export function ChatClient({
 
     if (!keepDraft) {
       setInput('');
+      setQuotes([]);
       // Revoke the preview URLs we minted on paste — the base64 lives in
       // the request body, the blob: URLs are no longer needed.
       for (const im of imgs) URL.revokeObjectURL(im.previewUrl);
@@ -5464,7 +5467,7 @@ export function ChatClient({
     // deps, a fallback spawn would restart on a stale value — exactly the
     // downgrade we're trying to prevent.
   }, [
-    input, pendingImages, pendingFiles, draftOwner, agentId, currentSessionId, refreshMissions,
+    input, quotes, setQuotes, pendingImages, pendingFiles, draftOwner, agentId, currentSessionId, refreshMissions,
     pendingModelOverride, pendingBackendOverride, pendingReasoningEffort,
     missionModel, missionBackend, missionReasoningEffort, contextPrefix, acceptsFiles, effBackend, thinking,
   ]);
@@ -6704,6 +6707,8 @@ export function ChatClient({
               narrow: larg,
               input,
               setInput,
+              quotes,
+              setQuotes,
               placeholder,
               send,
               taRef,
@@ -7686,7 +7691,10 @@ function MessageBody({
           {msg.thinking && <ThinkingBlock text={msg.thinking} />}
           {msg.reply && <ReplyQuote reply={msg.reply} />}
           {html && (
-            <div data-chat-quote-source={msg.role === 'agent' || sender ? '' : undefined} dangerouslySetInnerHTML={{ __html: html }} />
+            <div
+              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? (msg.voice === 'voice' ? 'GPT-Live' : agentShown) : undefined)}
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
           )}
           {msg.annotations && <AnnotationCard card={msg.annotations} />}
           {msg.media && missionId && msg.media.map((block) => (
