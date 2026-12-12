@@ -14,7 +14,8 @@
  */
 import { createContext, useContext } from 'react';
 import {
-  cleanBadgeCount, cleanNotification, cleanStandaloneTitle, type StandaloneAppSummary, type StandalonePermission,
+  cleanBadgeCount, cleanNotification, cleanStandaloneTitle, standaloneWindowRoute, type StandaloneAppSummary,
+  type StandalonePermission,
 } from '@/lib/standalone-app';
 
 export type StandaloneAppValue = {
@@ -57,7 +58,12 @@ function bridge(): StandaloneBridge | null {
 
 type BadgeNavigator = { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 
-/** The badge, through the desktop, else the web's Badging API (an installed web app in Chromium). */
+/**
+ * The badge, through the desktop, else the web's Badging API: an installed web
+ * app in Chromium on a computer, or an app added to an iPhone's home screen
+ * (iOS 16.4 and later, once its notifications are allowed). Chrome on Android
+ * has no Badging API: the call resolves to `false` there.
+ */
 export async function showStandaloneBadge(count: unknown, permissions: readonly StandalonePermission[]): Promise<boolean> {
   if (!permissions.includes('badge')) return false;
   const value = cleanBadgeCount(count);
@@ -78,6 +84,13 @@ export async function showStandaloneBadge(count: unknown, permissions: readonly 
   return false;
 }
 
+/** The active registration of `/sw.js`, or `null` (no worker, or none within a second). */
+async function workerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  const timeout = new Promise<null>((resolve) => { setTimeout(() => resolve(null), 1000); });
+  return Promise.race([navigator.serviceWorker.ready, timeout]).catch(() => null);
+}
+
 /** A notification, through the desktop, else the web's Notification API once the person allowed it. */
 export async function sendStandaloneNotification(
   input: unknown,
@@ -96,7 +109,15 @@ export async function sendStandaloneNotification(
     if (typeof Notification === 'undefined') return false;
     const allowed = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
     if (allowed !== 'granted') return false;
-    new Notification(notification.title, { body: notification.body, icon: app.logo ?? undefined, tag: app.id });
+    const options = { body: notification.body, icon: app.logo ?? undefined, tag: app.id };
+    // Through Timon's service worker where there is one: Chrome on Android refuses
+    // `new Notification()` in a page, and a click then opens THIS app's window (`sw.js`).
+    const worker = await workerRegistration();
+    if (worker) {
+      await worker.showNotification(notification.title, { ...options, data: { standaloneApp: app.id, url: standaloneWindowRoute(app.id) } });
+      return true;
+    }
+    new Notification(notification.title, options);
     return true;
   } catch {
     return false;
