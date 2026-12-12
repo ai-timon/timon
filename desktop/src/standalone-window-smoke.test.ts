@@ -90,7 +90,7 @@ app.whenReady().then(async () => {
 
 const PAGE = '<!doctype html><title>Inbox</title><p>app</p>';
 const APPS = {
-  apps: [{ id: ID, pluginId: 'timon-mail', name: 'Smoke Mail', logo: null, updatedAt: '2026-12-12T00:00:00Z', available: true }],
+  apps: [{ id: ID, pluginId: 'timon-mail', name: 'Smoke Mail', logo: null, updatedAt: 1797062400000, available: true }],
   eligible: [{ pluginId: 'timon-mail', pagePath: '/mail', permissions: ['badge'], minSize: null }],
 };
 
