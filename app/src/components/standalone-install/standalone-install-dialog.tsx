@@ -1,8 +1,11 @@
 'use client';
 
 /**
- * "Install as app" (docs/PLUGINS.md, "Standalone apps"): the dialog a
- * plugin's sheet opens for a `page` plugin that offers an app. The person
+ * "Install as an app" (docs/PLUGINS.md, "Standalone apps"): the view a
+ * plugin's sheet swaps in, inside the same dialog, for a `page` plugin that
+ * offers an app. Never a second dialog over the sheet: the form, the
+ * confirmation of an install and the one of an uninstall all replace the
+ * sheet's content, with a way back to it. The person
  * names the app, picks its logo (the plugin's, three drawn by an agent, a file
  * of theirs, or the initial badge), sees it at 16, 32 and 128 px on a light
  * and a dark surface, then installs it with one button.
@@ -18,14 +21,14 @@
  * sit outside the scrolling area: nothing needed is ever below the fold.
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Check, ImagePlus, Loader2, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, ImagePlus, Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ProviderSection } from '@/components/provider-page/provider-section';
 import type { StandaloneLauncherState } from '@/lib/desktop';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, parseApiError } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
 import { standaloneWindowRoute } from '@/lib/standalone-app';
 import {
@@ -42,6 +45,28 @@ type Placed = 'installed' | 'unsupported' | 'browser';
 
 /** The end of an install: the app's name and icon as installed, and where it stands. */
 type Done = { id: string; name: string; icon: string; placed: Placed };
+
+/** A gesture that failed, run again by the error's "Try again". */
+type Retry = 'install' | 'update' | 'repair' | 'uninstall' | 'open' | 'generate';
+
+/** What went wrong, in words, and the gesture to try again (none for a refusal a second try cannot change). */
+type Failure = { message: string; retry: Retry | null };
+
+const BARE_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+
+/**
+ * A refusal of the daemon as a sentence. The proxy answers a daemon it cannot
+ * reach with a bare `daemon_unreachable`, and a failed fetch has no body at
+ * all: neither is ever shown as is.
+ */
+export function standaloneAnswerError(answer: { status: number; body: unknown }): string {
+  const parsed = parseApiError(answer.body);
+  const said = parsed?.code ?? parsed?.message ?? '';
+  if (answer.status === 0 || said === 'daemon_unreachable') return t('pluginsPage.standalone.error.unreachable');
+  if (!parsed) return t('pluginsPage.standalone.error.generic');
+  const message = apiErrorMessage(answer.body);
+  return BARE_CODE.test(message) ? t('pluginsPage.standalone.error.generic') : message;
+}
 
 /** Whether the "Current logo" option is offered: the app wears a logo that is not the plugin's own. */
 function currentLogoShown(view: StandaloneInstallView): boolean {
@@ -72,17 +97,24 @@ export function AppIconImage({ src, size, className }: { src: string; size: numb
   );
 }
 
-export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, onClose, onLockedChange }: {
   view: StandaloneInstallView;
+  /** The plugin's name on its sheet: the way back and the uninstall confirmation say it. */
+  pluginLabel: string;
   /** The record changed: the caller reads the list again. */
   onChanged: () => void;
+  /** Back to the plugin's sheet, in the same dialog. */
+  onBack: () => void;
+  /** Closes the whole dialog: the app was opened, or the person is done. */
+  onClose: () => void;
+  /** A gesture is writing: the dialog neither closes nor goes back meanwhile. */
+  onLockedChange?: (locked: boolean) => void;
 }): ReactElement | null {
-  const desktop = useMemo(() => (open ? standaloneDesktop() : null), [open]);
+  // Mounted each time the sheet swaps it in: a fresh form on what the daemon holds now.
+  const desktop = useMemo(() => standaloneDesktop(), []);
   const { eligible, app, takenNames } = view;
-  const [name, setName] = useState('');
-  const [choice, setChoice] = useState<LogoChoice>({ kind: 'badge' });
+  const [name, setName] = useState(() => view.app?.name ?? view.eligible?.defaultName ?? '');
+  const [choice, setChoice] = useState<LogoChoice>(() => initialChoice(view));
   const [drafts, setDrafts] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [style, setStyle] = useState<LogoDraftStyle | null>(null);
@@ -90,43 +122,37 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [launcher, setLauncher] = useState<StandaloneLauncherState | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
   const [confirmUninstall, setConfirmUninstall] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
-  // A fresh form each time the dialog opens, on what the daemon holds now.
-  useEffect(() => {
-    if (!open) return;
-    setName(view.app?.name ?? view.eligible?.defaultName ?? '');
-    setChoice(initialChoice(view));
-    setDrafts([]);
-    setUpload(null);
-    setUploadError(null);
-    setError(null);
-    setConfirmUninstall(false);
-    setDone(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on open only, not on every list refresh
-  }, [open]);
-
   // After a save, the logo options follow the record read again: the option
-  // checked is one the dialog shows ("Current logo" is hidden while the app
+  // checked is one the form shows ("Current logo" is hidden while the app
   // wears the plugin's icon), and nothing is left to update.
   const resync = useRef(false);
   useEffect(() => {
-    if (!open || !resync.current) return;
+    if (!resync.current) return;
     resync.current = false;
     setChoice(initialChoice(view));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the record's identity and logo are what a save changes
-  }, [open, view.app?.id, view.app?.name, view.app?.logo, view.eligible?.icon]);
+  }, [view.app?.id, view.app?.name, view.app?.logo, view.eligible?.icon]);
 
   const appId = app?.id ?? null;
   useEffect(() => {
-    if (!open || !desktop || !appId) { setLauncher(null); return; }
+    if (!desktop || !appId) { setLauncher(null); return; }
     let live = true;
     void desktop.state(appId).then((state) => { if (live) setLauncher(state); }).catch(() => { if (live) setLauncher(null); });
     return () => { live = false; };
-  }, [open, desktop, appId]);
+  }, [desktop, appId]);
+
+  const locked = busy === 'install' || busy === 'update' || busy === 'uninstall';
+  // An app window being opened holds the dialog too: "Open" closes it once the window is there.
+  const holds = locked || busy === 'open';
+  useEffect(() => {
+    onLockedChange?.(holds);
+    return () => onLockedChange?.(false);
+  }, [holds, onLockedChange]);
 
   if (!eligible && !app) return null;
   const pluginId = eligible?.pluginId ?? app!.pluginId;
@@ -148,8 +174,13 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     try { setLauncher(await desktop.state(id)); } catch { setLauncher(null); }
   };
 
+  const fail = (message: string, retry: Retry | null): void => setError({ message, retry });
+  // A refusal (a name taken, a logo refused) says what to change: trying again as is would only repeat it.
+  const failAnswer = (res: { status: number; body: unknown }, retry: Retry): void =>
+    fail(standaloneAnswerError(res), res.status === 0 || res.status >= 500 ? retry : null);
+
   /** Writes the launchers of app `id` here; where that left it, or `null` with the reason on screen. */
-  const installLaunchers = async (id: string): Promise<Placed | null> => {
+  const installLaunchers = async (id: string, retry: Retry): Promise<Placed | null> => {
     if (!desktop) return 'browser';
     let placed: Placed | null = null;
     let problem: string | null;
@@ -162,24 +193,24 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
       problem = 'pluginsPage.standalone.error.failed';
     }
     await readLauncher(id);
-    if (problem) { setError(t(problem)); return null; }
+    if (problem) { fail(t(problem), retry); return null; }
     return placed;
   };
 
   /** Records the app, or the changes made to it; its id, or `null` with the refusal on screen. */
-  const record = async (): Promise<string | null> => {
+  const record = async (retry: Retry): Promise<string | null> => {
     if (!eligible || nameProblem) return null;
     const logo = logoChanged ? logoChoiceBody(choice, name, seed) : undefined;
     if (!app) {
       const res = await standaloneApi.create({ pluginId, name, ...(logo === undefined ? {} : { logo }) });
-      if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return null; }
+      if (!res.ok) { failAnswer(res, retry); return null; }
       resync.current = true;
       onChanged();
       return res.body.id;
     }
     if (dirty) {
       const res = await standaloneApi.update(app.id, { ...(name !== app.name ? { name } : {}), ...(logo === undefined ? {} : { logo }) });
-      if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return null; }
+      if (!res.ok) { failAnswer(res, retry); return null; }
       resync.current = true;
       onChanged();
     }
@@ -191,9 +222,9 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     setBusy('install');
     setError(null);
     try {
-      const id = app && !eligible ? app.id : await record();
+      const id = app && !eligible ? app.id : await record('install');
       if (!id) return;
-      const placed = await installLaunchers(id);
+      const placed = await installLaunchers(id, 'install');
       if (!placed) return;
       setDone({ id, name: app && !eligible ? app.name : name, icon: image, placed });
     } finally {
@@ -206,9 +237,9 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     setBusy('update');
     setError(null);
     try {
-      if (!(await record())) return;
+      if (!(await record('update'))) return;
       // A launcher already here carries the new name and logo; none is written where there was none.
-      if ((line === 'installed' || line === 'missing') && !(await installLaunchers(app.id))) return;
+      if ((line === 'installed' || line === 'missing') && !(await installLaunchers(app.id, 'update'))) return;
       toast.success(t('pluginsPage.standalone.toast.updated', { name }));
     } finally {
       setBusy(null);
@@ -220,17 +251,18 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     setBusy('repair');
     setError(null);
     try {
-      if (await installLaunchers(app.id)) toast.success(t('pluginsPage.standalone.toast.repaired', { name: app.name }));
+      if (await installLaunchers(app.id, 'repair')) toast.success(t('pluginsPage.standalone.toast.repaired', { name: app.name }));
     } finally {
       setBusy(null);
     }
   };
 
+  /** Asked once, in the form: what goes (the app, its launchers) and what stays (the plugin). */
   const uninstall = async (): Promise<void> => {
     if (!app) return;
-    if (!confirmUninstall) { setConfirmUninstall(true); return; }
     setBusy('uninstall');
     setError(null);
+    let gone = false;
     try {
       // The launchers first: the desktop reads the app's name to find a shortcut whose record was lost.
       if (desktop) {
@@ -241,17 +273,17 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
         } catch {
           problem = 'pluginsPage.standalone.error.failed';
         }
-        if (problem) { setError(t(problem)); return; }
+        if (problem) { fail(t(problem), 'uninstall'); return; }
       }
       const res = await standaloneApi.remove(app.id);
-      if (!res.ok && res.status !== 404) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
+      if (!res.ok && res.status !== 404) { failAnswer(res, 'uninstall'); return; }
       toast.success(t('pluginsPage.standalone.toast.uninstalled', { name: app.name }));
-      onChanged();
-      onOpenChange(false);
+      gone = true;
     } finally {
       setBusy(null);
-      setConfirmUninstall(false);
     }
+    // Back to the sheet, which offers the app again: the plugin itself stays installed.
+    if (gone) { onChanged(); onBack(); }
   };
 
   /** Opens the app: its own window on the desktop, a tab in a browser. `close`: the dialog goes once it opened. */
@@ -259,15 +291,15 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     if (!id) return;
     if (!desktop) {
       window.open(standaloneWindowRoute(id), '_blank', 'noopener');
-      if (close) onOpenChange(false);
+      if (close) onClose();
       return;
     }
     setBusy('open');
     setError(null);
     try {
       const { opened } = await desktop.open(id).catch(() => ({ opened: false }));
-      if (!opened) setError(t('pluginsPage.standalone.error.open'));
-      else if (close) onOpenChange(false);
+      if (!opened) fail(t('pluginsPage.standalone.error.open'), 'open');
+      else if (close) onClose();
     } finally {
       setBusy(null);
     }
@@ -283,7 +315,7 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
         ...(description.trim() ? { description: description.trim() } : {}),
         ...(style ? { style } : {}),
       });
-      if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
+      if (!res.ok) { failAnswer(res, 'generate'); return; }
       const next = readLogoDrafts(res.body);
       setDrafts(next);
       if (next[0]) setChoice({ kind: 'generated', dataUrl: next[0] });
@@ -301,7 +333,6 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     setChoice({ kind: 'upload', dataUrl: read.dataUrl });
   };
 
-  const locked = busy === 'install' || busy === 'update' || busy === 'uninstall';
   const working = (label: string): ReactNode => (
     <>
       <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -309,28 +340,42 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     </>
   );
 
+  const runRetry = (retry: Retry): void => {
+    switch (retry) {
+      case 'install': void install(); break;
+      case 'update': void update(); break;
+      case 'repair': void repair(); break;
+      case 'uninstall': void uninstall(); break;
+      case 'open': void (done ? openApp(done.id, true) : openApp(app?.id, false)); break;
+      case 'generate': void generate(); break;
+    }
+  };
+  const errorLine = error
+    ? <ErrorLine message={error.message} onRetry={error.retry && busy === null ? () => runRetry(error.retry!) : null} />
+    : null;
+  const back = <BackLink label={t('pluginsPage.backTo', { name: pluginLabel })} disabled={locked || busy === 'open'} onBack={onBack} />;
+
   if (done) {
     const openLabel = t(done.placed === 'browser' ? 'pluginsPage.standalone.openTab' : 'pluginsPage.standalone.open');
     return (
-      <Dialog open={open} onOpenChange={(next) => { if (busy !== 'open') onOpenChange(next); }}>
-        <DialogContent className="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-sm" data-standalone-install="done">
-          <DialogHeader className="items-center gap-3 space-y-0 px-5 pb-2 pt-8 text-center sm:text-center">
-            <AppIconImage src={done.icon} size={64} className="rounded-xl" />
-            <DialogTitle className="text-base">
-              {t(done.placed === 'browser' ? 'pluginsPage.standalone.done.recorded' : 'pluginsPage.standalone.done.installed', { name: done.name })}
-            </DialogTitle>
-            <DialogDescription className="m-0 text-xs">{t(`pluginsPage.standalone.done.where.${done.placed}`)}</DialogDescription>
-          </DialogHeader>
-          {error ? <div className="px-5 pt-3"><ErrorLine message={error} /></div> : null}
-          <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 p-5 pt-4 sm:space-x-0">
-            <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common.close')}</Button>
-            {/* The button that installed is gone: the focus goes to the next gesture, not to the dialog's frame. */}
-            <Button type="button" autoFocus disabled={busy !== null} onClick={() => void openApp(done.id, true)}>
-              {busy === 'open' ? working(openLabel) : openLabel}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <div className="flex min-w-0 flex-col" data-standalone-install="done">
+        {back}
+        <DialogHeader className="items-center gap-3 space-y-0 px-5 pb-2 pt-6 text-center sm:text-center">
+          <AppIconImage src={done.icon} size={64} className="rounded-xl" />
+          <DialogTitle className="text-base">
+            {t(done.placed === 'browser' ? 'pluginsPage.standalone.done.recorded' : 'pluginsPage.standalone.done.installed', { name: done.name })}
+          </DialogTitle>
+          <DialogDescription className="m-0 text-xs">{t(`pluginsPage.standalone.done.where.${done.placed}`)}</DialogDescription>
+        </DialogHeader>
+        {errorLine ? <div className="px-5 pt-3">{errorLine}</div> : null}
+        <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 p-5 pt-4 sm:space-x-0">
+          <Button type="button" variant="ghost" disabled={busy !== null} onClick={onClose}>{t('common.close')}</Button>
+          {/* The button that installed is gone: the focus goes to the next gesture, not to the dialog's frame. */}
+          <Button type="button" autoFocus disabled={busy !== null} onClick={() => void openApp(done.id, true)}>
+            {busy === 'open' ? working(openLabel) : openLabel}
+          </Button>
+        </DialogFooter>
+      </div>
     );
   }
 
@@ -341,20 +386,22 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
   // "Uninstall" belongs to a gesture that is still writing the launcher.
   const installing = busy === 'install';
   const status = installing ? null : statusLine(line, app);
+  const asking = confirmUninstall && app !== null && !installing;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!locked) onOpenChange(next); }}>
-      {/* A column whose form alone shrinks and scrolls: the header, the status line, an error and the
-          buttons keep their height on a short screen. A native scroller, because a Radix ScrollArea
-          only scrolls inside a box of a definite height, which a shrunk flex item is not. */}
-      <DialogContent className="flex max-h-[min(92vh,820px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg" data-standalone-install={line}>
-        <DialogHeader className="shrink-0 flex-row items-center gap-3 space-y-0 p-5 pb-3 pr-12 text-left">
-          <AppIconImage src={image} size={40} className="rounded-lg" />
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-base">{title}</DialogTitle>
-            <DialogDescription className="m-0 truncate text-xs">{eligible?.label ?? pluginId}</DialogDescription>
-          </div>
-        </DialogHeader>
+    // A column whose form alone shrinks and scrolls: the way back, the header, the status line, an
+    // error and the buttons keep their height on a short screen. The dialog around it is a column
+    // capped in height. A native scroller, because a Radix ScrollArea only scrolls inside a box of a
+    // definite height, which a shrunk flex item is not.
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-standalone-install={line}>
+      {back}
+      <DialogHeader className="shrink-0 flex-row items-center gap-3 space-y-0 px-5 pb-3 pt-3 text-left">
+        <AppIconImage src={image} size={40} className="rounded-lg" />
+        <div className="min-w-0">
+          <DialogTitle className="truncate text-base">{title}</DialogTitle>
+          <DialogDescription className="m-0 truncate text-xs">{eligible?.label ?? pluginLabel}</DialogDescription>
+        </div>
+      </DialogHeader>
 
         {eligible ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-standalone-form>
@@ -513,9 +560,26 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
               ) : null}
             </p>
           ) : null}
-          {error ? <ErrorLine message={error} /> : null}
+          {asking ? (
+            <div className="rounded-lg bg-muted px-3 py-2.5" data-standalone-confirm>
+              <p className="m-0 text-[13px] font-medium">{t('pluginsPage.standalone.uninstallAsk', { name: app.name })}</p>
+              <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t('pluginsPage.standalone.uninstallKeeps', { plugin: pluginLabel })}</p>
+            </div>
+          ) : null}
+          {errorLine}
         </div>
 
+        {asking ? (
+          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 p-5 pt-3 sm:space-x-0">
+            {/* The button that asked is gone: the focus lands on the way out, never on the gesture that deletes. */}
+            <Button type="button" variant="ghost" autoFocus disabled={busy !== null} onClick={() => { setConfirmUninstall(false); setError(null); }}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="button" variant="destructive" disabled={busy !== null} onClick={() => void uninstall()}>
+              {busy === 'uninstall' ? working(t('pluginsPage.standalone.uninstalling')) : t('pluginsPage.standalone.uninstallConfirm')}
+            </Button>
+          </DialogFooter>
+        ) : (
         <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 p-5 pt-3 sm:space-x-0">
           {app && !installing ? (
             <Button
@@ -524,11 +588,9 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
               size="sm"
               className="mr-auto text-destructive hover:text-destructive"
               disabled={busy !== null}
-              onClick={() => void uninstall()}
+              onClick={() => { setError(null); setConfirmUninstall(true); }}
             >
-              {busy === 'uninstall'
-                ? working(t('pluginsPage.standalone.uninstalling'))
-                : t(confirmUninstall ? 'pluginsPage.standalone.uninstallConfirm' : 'pluginsPage.standalone.uninstall')}
+              {t('pluginsPage.standalone.uninstall')}
             </Button>
           ) : null}
           {primary === 'open' && eligible ? (
@@ -550,8 +612,26 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
             </Button>
           )}
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+    </div>
+  );
+}
+
+/** The way back to the plugin's sheet, where the sheet's own "Back to the pack" sits. */
+function BackLink({ label, disabled, onBack }: { label: string; disabled: boolean; onBack: () => void }): ReactElement {
+  return (
+    <div className="shrink-0 px-5 pr-12 pt-4">
+      <button
+        type="button"
+        onClick={onBack}
+        disabled={disabled}
+        className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-60"
+        data-standalone-back
+      >
+        <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+        {label}
+      </button>
+    </div>
   );
 }
 
@@ -565,8 +645,17 @@ function statusLine(line: LauncherLine, app: StandaloneInstallView['app']): stri
   return `pluginsPage.standalone.row.${line}`;
 }
 
-function ErrorLine({ message }: { message: string }): ReactElement {
-  return <p className="m-0 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">{message}</p>;
+function ErrorLine({ message, onRetry }: { message: string; onRetry: (() => void) | null }): ReactElement {
+  return (
+    <div className="flex items-center gap-3 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
+      <span className="min-w-0 flex-1">{message}</span>
+      {onRetry ? (
+        <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-xs text-destructive" onClick={onRetry}>
+          {t('pluginsPage.standalone.retry')}
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 function LogoOption({ selected, onSelect, preview, icon, title, status, statusTone = 'muted', disabled, action, children }: {

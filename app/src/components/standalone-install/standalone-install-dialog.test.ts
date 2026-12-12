@@ -1,5 +1,6 @@
 /**
- * The "Install as app" dialog, rendered: one main button records the app and
+ * The "Install as an app" view, rendered inside a dialog as the plugin's sheet
+ * swaps it in: one main button records the app and
  * writes its launcher in one gesture, then a confirmation offers to open it;
  * in a browser the same button records only and the dialog says where the
  * launcher comes from. A launcher that fails shows its reason; an app of the
@@ -77,13 +78,19 @@ async function withDom(t: test.TestContext, desktop: Desktop | null, answer: (ur
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   const doc = dom.window.document;
-  const { StandaloneInstallDialog } = await import('./standalone-install-dialog');
+  const { StandaloneInstallPanel } = await import('./standalone-install-dialog');
+  const { Dialog, DialogContent } = await import('@/components/ui/dialog');
   const changed: number[] = [];
   const closed: number[] = [];
-  const render = (view: StandaloneInstallView) => act(() => root.render(React.createElement(StandaloneInstallDialog, {
-    open: true, onOpenChange: (next: boolean) => { if (!next) closed.push(1); }, view, onChanged: () => changed.push(1),
-  })));
-  return { dom, doc, act, render, fetches, opened, changed, closed };
+  const backs: number[] = [];
+  const locks: boolean[] = [];
+  // The view lives inside the plugin's sheet dialog: rendered in one, as there.
+  const render = (view: StandaloneInstallView) => act(() => root.render(React.createElement(Dialog, { open: true },
+    React.createElement(DialogContent, null, React.createElement(StandaloneInstallPanel, {
+      view, pluginLabel: 'Mail', onChanged: () => changed.push(1), onBack: () => backs.push(1), onClose: () => closed.push(1),
+      onLockedChange: (locked: boolean) => locks.push(locked),
+    })))));
+  return { dom, doc, act, render, fetches, opened, changed, closed, backs, locks };
 }
 
 /** The dialog as it stands: what it says, which buttons it shows. */
@@ -111,7 +118,7 @@ test('in a browser, "Install" records the app and says its launcher comes from t
   await render(OFFER);
   assert.match(text(doc), /Its launcher is added from Timon's desktop app/);
   assert.equal((doc.querySelector('input[aria-label="Name"]') as HTMLInputElement).value, 'Acme Mail');
-  await act(() => button(doc, 'Install')!.click());
+  await act(() => button(doc, 'Install as an app')!.click());
   assert.deepEqual(fetches.map((f) => `${f.method} ${f.url}`), ['POST /api/ui/standalone-apps']);
   assert.equal(state(doc), 'done');
   assert.match(text(doc), /Acme Mail is in your account/);
@@ -122,16 +129,66 @@ test('in a browser, "Install" records the app and says its launcher comes from t
 });
 
 test('in a browser, an installed app opens in a tab and can be uninstalled', async (t) => {
-  const { doc, act, render, opened, fetches } = await withDom(t, null, () => new Response(null, { status: 204 }));
+  const { doc, act, render, opened, fetches, backs, closed } = await withDom(t, null, () => new Response(null, { status: 204 }));
   await render(INSTALLED);
   assert.match(text(doc), /Installed: its launcher is added from the desktop app/);
-  assert.equal(button(doc, 'Install'), null);
+  assert.equal(button(doc, 'Install as an app'), null);
   assert.equal(button(doc, 'Update')!.disabled, true, 'nothing changed yet');
   await act(() => button(doc, 'Open in a tab')!.click());
   assert.deepEqual(opened, [`/standalone/${ID}`]);
-  await act(() => button(doc, 'Uninstall')!.click());
-  await act(() => button(doc, 'Confirm uninstall')!.click());
+  await act(() => button(doc, 'Uninstall as an app')!.click());
+  await act(() => button(doc, 'Uninstall the app')!.click());
   assert.deepEqual(fetches.map((f) => `${f.method} ${f.url}`), [`DELETE /api/ui/standalone-apps/${ID}`]);
+  assert.deepEqual([backs.length, closed.length], [1, 0], 'back to the plugin\'s sheet, which stays open');
+});
+
+test('the view sits in the sheet\'s own dialog, with a way back to the sheet', async (t) => {
+  const { doc, act, render, backs } = await withDom(t, null, () => Response.json({}));
+  await render(OFFER);
+  assert.equal(doc.querySelectorAll('[role="dialog"]').length, 1, 'never a second dialog over the sheet');
+  assert.equal(doc.querySelector('[role="dialog"] h2')?.textContent, 'Install as an app');
+  await act(() => button(doc, 'Back to Mail')!.click());
+  assert.equal(backs.length, 1);
+});
+
+test('uninstalling asks first, and says the plugin stays installed', async (t) => {
+  const { desktop, calls } = fakeDesktop({ installed: true });
+  const { doc, act, render, fetches } = await withDom(t, desktop, () => new Response(null, { status: 204 }));
+  await render(INSTALLED);
+  await settle(act);
+  await act(() => button(doc, 'Uninstall as an app')!.click());
+  const ask = doc.querySelector('[data-standalone-confirm]')?.textContent ?? '';
+  assert.match(ask, /Uninstall My Mail as an app\?/);
+  assert.match(ask, /The Mail plugin stays installed/);
+  await act(() => button(doc, 'Cancel')!.click());
+  assert.equal(doc.querySelector('[data-standalone-confirm]'), null);
+  assert.ok(button(doc, 'Uninstall as an app'));
+  assert.equal(calls.filter((c) => c.startsWith('uninstall')).length + fetches.length, 0, 'nothing removed');
+});
+
+test('a daemon out of reach is said in words, and "Try again" runs the gesture again', async (t) => {
+  let up = false;
+  const { doc, act, render, fetches } = await withDom(t, null, () => (
+    up ? Response.json({ id: ID }, { status: 201 }) : Response.json({ error: 'daemon_unreachable' }, { status: 502 })
+  ));
+  await render(OFFER);
+  await act(() => button(doc, 'Install as an app')!.click());
+  const alert = doc.querySelector('[role="alert"]')?.textContent ?? '';
+  assert.match(alert, /Timon's service did not answer/);
+  assert.doesNotMatch(alert, /daemon_unreachable/);
+  up = true;
+  await act(() => button(doc, 'Try again')!.click());
+  assert.equal(fetches.length, 2);
+  assert.equal(state(doc), 'done');
+});
+
+test('a refusal that a second try cannot change offers no "Try again"', async (t) => {
+  const { doc, act, render } = await withDom(t, null, () => Response.json({ error: 'standalone_name_taken' }, { status: 409 }));
+  await render(OFFER);
+  await act(() => button(doc, 'Install as an app')!.click());
+  assert.ok(doc.querySelector('[role="alert"]'));
+  assert.doesNotMatch(doc.querySelector('[role="alert"]')!.textContent ?? '', /standalone_name_taken/);
+  assert.equal(button(doc, 'Try again'), null);
 });
 
 test('on the desktop one "Install" records the app, writes its launcher, then confirms with "Open"', async (t) => {
@@ -142,7 +199,7 @@ test('on the desktop one "Install" records the app, writes its launcher, then co
   await render(OFFER);
   const name = doc.querySelector('input[aria-label="Name"]') as HTMLInputElement;
   assert.equal(name.value, 'Acme Mail', 'the plugin\'s default name');
-  const install = () => button(doc, 'Install')!;
+  const install = () => button(doc, 'Install as an app')!;
   assert.equal(install().disabled, false);
   assert.equal(button(doc, /on this computer$/), null, 'one main button, no second install');
 
@@ -173,7 +230,7 @@ test('a launcher that cannot be written says why, and the next gesture installs 
   const fake = fakeDesktop({ installed: false, install: 'conflict' });
   const { doc, act, render, fetches } = await withDom(t, fake.desktop, () => Response.json({ id: ID }, { status: 201 }));
   await render(OFFER);
-  await act(() => button(doc, 'Install')!.click());
+  await act(() => button(doc, 'Install as an app')!.click());
   assert.match(text(doc), /A file of yours stands where the launcher goes/);
   assert.notEqual(state(doc), 'done');
 
@@ -181,9 +238,9 @@ test('a launcher that cannot be written says why, and the next gesture installs 
   await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail' } });
   await settle(act);
   assert.match(text(doc), /Installed in your account, not on this computer/);
-  assert.equal(button(doc, 'Install'), null);
+  assert.equal(button(doc, 'Install as an app'), null);
   fake.calls.length = 0;
-  await act(() => button(doc, 'Install on this computer')!.click());
+  await act(() => button(doc, 'Install the app on this computer')!.click());
   assert.match(text(doc), /A file of yours stands where the launcher goes/, 'the reason stays in sight');
   assert.equal(fetches.filter((f) => f.method !== 'POST').length, 0);
 });
@@ -193,7 +250,7 @@ test('a desktop bridge that throws is never silent', async (t) => {
   const { doc, act, render } = await withDom(t, desktop, () => Response.json({}));
   await render(INSTALLED);
   await settle(act);
-  await act(() => button(doc, 'Install on this computer')!.click());
+  await act(() => button(doc, 'Install the app on this computer')!.click());
   assert.match(text(doc), /The launcher could not be written on this computer/);
   assert.notEqual(state(doc), 'done');
 });
@@ -204,7 +261,7 @@ test('an app of the account installed on another computer: one button installs i
   await render(INSTALLED);
   await settle(act);
   assert.equal(button(doc, 'Install here'), null);
-  await act(() => button(doc, 'Install on this computer')!.click());
+  await act(() => button(doc, 'Install the app on this computer')!.click());
   assert.equal(fetches.length, 0, 'nothing changed: nothing sent to the daemon');
   assert.ok(calls.includes(`install ${ID}`));
   assert.equal(state(doc), 'done');
@@ -230,7 +287,7 @@ test('the initial badge is sent as a drawn logo; an imported file shows in the p
   assert.match(text(doc), /holds a script or a link/);
 
   await act(() => button(doc, /^Initial badge/)!.click());
-  await act(() => button(doc, 'Install')!.click());
+  await act(() => button(doc, 'Install as an app')!.click());
   const logo = (fetches[0]!.body as { logo: string }).logo;
   assert.match(Buffer.from(logo.split(',')[1]!, 'base64').toString('utf8'), />A<\/text><\/svg>$/, 'the initial of "Acme Mail"');
 });
@@ -278,9 +335,9 @@ test('an installed app: a missing launcher is repaired, a change updates, uninst
   assert.notEqual(state(doc), 'done', 'an update stays on the form');
 
   calls.length = 0;
-  await act(() => button(doc, 'Uninstall')!.click());
+  await act(() => button(doc, 'Uninstall as an app')!.click());
   assert.equal(calls.length, 0, 'the first click only asks');
-  await act(() => button(doc, 'Confirm uninstall')!.click());
+  await act(() => button(doc, 'Uninstall the app')!.click());
   assert.deepEqual(calls, [`uninstall ${ID}`], 'the launchers go first');
   assert.deepEqual(fetches.at(-1), { url: `/api/ui/standalone-apps/${ID}`, method: 'DELETE', body: undefined });
 });
@@ -300,13 +357,13 @@ test('recorded with the plugin\'s logo, the form left open still checks one opti
   const { doc, act, render, fetches } = await withDom(t, desktop, () => Response.json({ id: ID }, { status: 201 }));
   await render(OFFER);
   assert.deepEqual(logoOptions(doc).checked, ['Plugin logo']);
-  await act(() => button(doc, 'Install')!.click());
+  await act(() => button(doc, 'Install as an app')!.click());
   // The list read again: the app wears the plugin's icon, so "Current logo" is not offered.
   await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail' } });
   const options = logoOptions(doc);
   assert.ok(!options.titles.includes('Current logo'));
   assert.deepEqual(options.checked, ['Plugin logo'], 'exactly one radio checked, the plugin\'s');
-  await act(() => button(doc, 'Install on this computer')!.click());
+  await act(() => button(doc, 'Install the app on this computer')!.click());
   assert.equal(fetches.length, 1, 'only the first record: nothing to update');
 });
 
@@ -315,11 +372,11 @@ test('recorded with another logo, the form left open checks "Current logo"', asy
   const { doc, act, render, fetches } = await withDom(t, desktop, () => Response.json({ id: ID }, { status: 201 }));
   await render(OFFER);
   await act(() => button(doc, /^Initial badge/)!.click());
-  await act(() => button(doc, 'Install')!.click());
+  await act(() => button(doc, 'Install as an app')!.click());
   const stored = (fetches[0]!.body as { logo: string }).logo;
   await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail', logo: stored } });
   assert.deepEqual(logoOptions(doc).checked, ['Current logo']);
-  await act(() => button(doc, 'Install on this computer')!.click());
+  await act(() => button(doc, 'Install the app on this computer')!.click());
   assert.equal(fetches.length, 1);
 });
 
@@ -337,7 +394,7 @@ test('the initial badge previewed before installing is the badge stored, and the
   const badgePreview = () => (button(doc, /^Initial badge/)!.querySelector('img') as HTMLImageElement).getAttribute('src');
   const before = badgePreview();
   await act(() => button(doc, /^Initial badge/)!.click());
-  await act(() => button(doc, 'Install')!.click());
+  await act(() => button(doc, 'Install as an app')!.click());
   const stored = (fetches[0]!.body as { logo: string }).logo;
   assert.equal(stored, before, 'the badge sent is the badge shown');
   await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail', logo: stored } });
