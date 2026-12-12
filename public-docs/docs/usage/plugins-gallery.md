@@ -33,6 +33,18 @@ A built-in plugin can also run with part of it missing because this machine lack
 
 With several accounts, a restricted role sees a card of the chat's columns only if it holds the card's permission: `widget:missions` for the missions list, mission details and agent tasks, `widget:workflows` for Trace, and `widget:git`, `widget:files-widget`, `widget:skills-widget`, `widget:mcp-widget`, `widget:docker-supervision`, `widget:orchestrator-self` or `widget:video-factory` for the others. It opens the card, not the plugin's page. Without `widget:git`, the branch shown above the message box is hidden too, and the project's branches, changes and commits cannot be read. Driving containers from a card also takes `projects:manage`, and restarting the daemon `settings:write`.
 
+## Install a page as an app
+
+A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the applications menu, the taskbar or the Dock. Its sheet then shows an **App** row; **Install** opens the dialog.
+
+- **Name**: the plugin's suggestion, which you can change. A name becomes a file name on Windows, macOS and Linux, so the dialog refuses `< > : " / \ | ? *`, a space or a dot at either end, the device names Windows keeps (`CON`, `NUL`, `COM1`…), more than 64 characters, and a name another of your apps already has.
+- **Logo**: the plugin's own logo; **Generate a logo**, where an agent draws three variants from your description and the style you pick (it runs on your main agent's provider, without tools; a drawing that holds anything but shapes and colours is dropped); **Import an image**, a PNG of 16 to 2048 pixels a side or an SVG, 256 KB at most, checked by its content (an SVG with a script or a link out of the file is refused); or the **Initial badge**, a coloured disc with the first letter of the name.
+- **Preview**: the icon at 16, 32 and 128 pixels, on a light and a dark background.
+
+Once installed, **On this computer** says where the launcher stands. If you removed it by hand, **Repair** writes it again. Change the name or the logo and **Update** rewrites the launcher; **Open** shows the app's window; **Uninstall**, confirmed by a second click, removes the launcher and the app. On macOS the launchers come in a later version: the app is installed in your account and opens in its own window from Timon.
+
+In a web browser no launcher can be written: the dialog says to open Timon's desktop app, and an app already installed can still be opened in a tab.
+
 ## Team packs
 
 A team pack brings a whole team of agents. The **Team** filter lists them; a pack's card names its agents and the projects it is installed in. Turning one on for the first time opens its assistant on the **Agents** page: see [Add a team](import-agents.md#add-a-team).
