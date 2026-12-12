@@ -151,9 +151,44 @@ Without missions running, the buttons read **Quit** and **Update**. An AppImage
 the desktop app replaced itself also offers **Go back to x.y.z**, which puts
 the previous version back and opens it.
 
-**Without the desktop app** (a headless server, or a session over SSH), run
-these commands on the daemon host, as the OS user who runs Timon, not with
-`sudo` (set `TIMON_HOME` if you use a separate data directory):
+**Without the desktop app, in one command.** On the daemon host (a headless
+Linux server, a Mac mini used as a server, a session over SSH), as the OS user
+who runs Timon, not with `sudo`:
+
+```bash
+timon upgrade
+```
+
+It does the whole update: it asks the daemon for the newest version offered,
+downloads the installer for this machine and checks it against the signed
+list, installs it (`sudo apt-get install` for the `.deb`, `sudo installer -pkg`
+on macOS: it asks for your administrator password in the terminal), moves the
+service onto it, then approves the data migration, which saves a copy of your
+data first. It ends with `Timon <version> now runs (was <previous>).`, or
+`Timon <version> is up to date.` when nothing is newer.
+
+- While missions are working, it stops before downloading anything and says
+  how many: wait for them, or run `timon upgrade --force`, which stops them.
+- With no terminal to type the password (a script, `--json`), it prints the
+  install command to run with `sudo`, then `timon upgrade` again to finish.
+- `timon upgrade --json` reports the outcome as JSON (`outcome`: `upgraded`,
+  `up_to_date`, `needs_privileges`, `missions_running`, `handed_over`,
+  `manual` or `failed`, with the commands to run next); the exit status is 0
+  only when the update is done.
+- On Windows, it starts the setup program silently and returns: run
+  `timon upgrade` again once it is done (a minute or two) to approve the
+  update. When Timon was installed for all users, Windows asks for
+  administrator permission, which a session without a desktop (SSH) cannot
+  show: run the downloaded setup program from the desktop instead
+  (`%USERPROFILE%\.timon\updates\<version>\`).
+- An AppImage is not replaced by `timon upgrade`: it downloads it and says where.
+
+If `timon upgrade` stops on a step, the steps below do the same thing one by
+one.
+
+**Without the desktop app, step by step**, run these commands on the daemon
+host, as the OS user who runs Timon, not with `sudo` (set `TIMON_HOME` if you
+use a separate data directory):
 
 ```bash
 timon update apply

@@ -14,7 +14,7 @@ Timon runs on Linux on x86-64 processors only. ARM servers (aarch64, arm64) are 
 2. Create your account on the server, before opening any access: `timon init`. Sign in to an AI tool there, then finish the setup in the web interface through an SSH tunnel (choose your AI, meet your main agent).
 3. Publish it on your private Tailscale network with `tailscale serve`, over **HTTPS**.
 4. On your computer, turn on the **Machines** plugin and pair the server with a one-time code (`timon device pair` on the server prints one): the interface you already use switches to it in the same window. See [Machines](../usage/machines.md).
-5. To update, install the new package, then on the server: `timon update apply` (moves the service onto it), `timon update status`, and `timon update approve <daemon-version>`.
+5. To update, run `timon upgrade` on the server: it downloads the new package, installs it (asking for your `sudo` password), moves the service onto it and approves the migration.
 :::
 
 ## 1. Install and run as a service
@@ -114,7 +114,15 @@ Everything about pairing, switching and what a paired device may do is in [Machi
 
 ## 5. Keep it up to date
 
-Plan an update when no mission is running. Updating takes three steps, all on the server:
+Plan an update when no mission is running. In an SSH session, as the account that runs Timon (not with `sudo`):
+
+```bash
+timon upgrade
+```
+
+It downloads the new package for this server and checks it against the signed release list, installs it (`sudo apt-get install`, which asks for your password in the terminal), moves the service onto it, and approves the data migration, which saves a copy of your data first. It stops before downloading anything while missions are working (`timon upgrade --force` goes on and stops them), and with no terminal to type the password it prints the `sudo` command to run, then `timon upgrade` again to finish. On a Mac used as a server, the same command installs the `.pkg` with `sudo installer`. See [Upgrading](upgrading.md#apply-the-update) for `--json` and the details.
+
+Done by hand, the same update takes three steps, all on the server:
 
 1. **Install the new package** (for a deb, `sudo apt install ./<package>.deb`). This replaces the installed program, not the service: the service runs from its own copy of the release inside the data directory, so the previous version keeps running.
 2. **Move the service onto the new package.** On a desktop, quitting and reopening the app does it; on a server, run `timon update apply`. It restarts the service on the new release, checks that it answers, and puts the previous one back if it does not.
@@ -182,6 +190,7 @@ Two limits:
 | *The machine does not see this connection as HTTPS* | A reverse proxy in front of the daemon drops `X-Forwarded-Proto`, or `daemon.behindTlsProxy` is off behind a proxy on another host | Forward `X-Forwarded-Proto: https` and set `daemon.behindTlsProxy` to `true`, then restart the daemon |
 | *The machine refused this code* | Code mistyped, expired (5 minutes) or already used; or the address is the server's **web interface**, not its daemon | Check that the address is the daemon's (`:8443` above), then authorize a new device on the server and use the new code at once |
 | *This machine runs a Timon version too old for this interface* | The server was not updated | Update the server (section 5), then switch again |
+| `timon upgrade` says *Installing the package needs the administrator password* | It ran with no terminal to type the `sudo` password (a script, `--json`) | Run the `sudo …` command it printed, then `timon upgrade` again |
 | `timon update status` still shows the previous version after you installed the new package | The package replaces the installed program, not the service, which still runs the previous release | `timon update apply`, then `timon update status` and `timon update approve <daemon-version>` (section 5) |
 | The built-in browser says *The built-in browser of this server is not running* | The browser host is stopped, failed, turned off or not installed | `timon doctor --browser` names the cause and the command; usually `systemctl --user restart <unit>` (the unit is on the `browser` line of `timon service status`), or `timon service install` |
 | `timon service install` or `start` is refused: *the service timon-browser-… already runs on this data directory* | The browser host's unit was edited, or a drop-in (`systemctl --user edit`) changed what it runs: Timon only accepts the command it writes itself | Remove the drop-in (`systemctl --user revert <unit>`), or run `timon service install --force`, which takes that unit down and writes it again |
