@@ -155,7 +155,7 @@ test('the window title is one bounded line, the app\'s name when the page leaves
   assert.equal(standaloneWindowTitle('Inbox — Acme Mail', 'Acme Mail'), 'Inbox — Acme Mail');
   assert.equal(standaloneWindowTitle('  a\n\tb  ', 'Acme Mail'), 'a b');
   assert.equal(standaloneWindowTitle(' \u0000 ', 'Acme Mail'), 'Acme Mail');
-  assert.equal([...standaloneWindowTitle('é'.repeat(1000), 'A')].length, 187);
+  assert.equal([...standaloneWindowTitle('é'.repeat(1000), 'A')].length, 187); // french-ok: an accented letter proves the bound counts code points
 });
 
 test('the badge reads the count up to 99, and its overlay is drawn from digits only', () => {
