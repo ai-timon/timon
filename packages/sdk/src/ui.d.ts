@@ -1569,6 +1569,16 @@ declare module '@timon/ui' {
      * alone. The page's own title goes with the page.
      */
     setTitle(title: string | null): void;
+    /**
+     * The app as this computer's email app: `mailto:` links clicked anywhere
+     * open the app's window with `?mailto=<link>` in its address, for the page
+     * to open a new message. In the desktop only; `null` in a browser and in
+     * an older desktop. `get` resolves to whether links open in this app now;
+     * `set(true)` asks the person in the desktop's own dialog (nothing changes
+     * without their yes), `set(false)` gives the links back. Both resolve to
+     * whether the app is the email app afterwards.
+     */
+    mailHandler: { get(): Promise<boolean>; set(enabled: boolean): Promise<boolean> } | null;
   };
   /**
    * The window of the standalone app the calling page is shown in (client

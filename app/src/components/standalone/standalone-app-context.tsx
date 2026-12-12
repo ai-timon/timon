@@ -30,6 +30,13 @@ export type StandaloneAppValue = {
   notify(notification: { title: string; body?: string }): Promise<boolean>;
   /** What the window's title says after the app's name (an open folder, a conversation); `null` for the name alone. */
   setTitle(title: string | null): void;
+  /**
+   * The app as this computer's email app (`mailto:` links), in the desktop
+   * only; `null` elsewhere. `get` says whether links open here now; `set(true)`
+   * asks the person in the desktop's own dialog, `set(false)` gives the links
+   * back. Both resolve to whether the app is the email app afterwards.
+   */
+  mailHandler: { get(): Promise<boolean>; set(enabled: boolean): Promise<boolean> } | null;
 };
 
 const StandaloneAppContext = createContext<StandaloneAppValue | null>(null);
@@ -96,6 +103,18 @@ export async function sendStandaloneNotification(
   }
 }
 
+const isActive = (answer: unknown): boolean => !!answer && typeof answer === 'object' && (answer as { active?: unknown }).active === true;
+
+/** The email-app setting, where the desktop offers it. A refusal or an error reads as "not the email app". */
+export function standaloneMailHandler(): StandaloneAppValue['mailHandler'] {
+  const mail = bridge()?.mailHandler;
+  if (!mail || typeof mail.get !== 'function' || typeof mail.set !== 'function') return null;
+  return {
+    get: () => mail.get().then(isActive, () => false),
+    set: (enabled) => mail.set(enabled === true).then(isActive, () => false),
+  };
+}
+
 /** The value a window hands its page. `onTitle` receives the title already cleaned. */
 export function standaloneAppValue(
   app: StandaloneAppSummary,
@@ -109,5 +128,6 @@ export function standaloneAppValue(
     setBadge: (count) => showStandaloneBadge(count, permissions),
     notify: (notification) => sendStandaloneNotification(notification, app, permissions),
     setTitle: (title) => onTitle(cleanStandaloneTitle(title)),
+    mailHandler: standaloneMailHandler(),
   };
 }

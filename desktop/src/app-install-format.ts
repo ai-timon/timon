@@ -4,9 +4,10 @@
  * apart, so the values are repeated here and `app-install-format.test.ts`
  * compares both, value by value and name by name.
  *
- * Only what the launchers need: the id they are keyed by, the link they
- * open, the identity each system groups an app's windows by, the folder of
- * the Start menu, and the rule a name meets before it becomes a file name.
+ * Only what the launchers and the app windows need: the id they are keyed
+ * by, the link they open and its reader, the route a window loads, the
+ * identity each system groups an app's windows by, the folder of the Start
+ * menu, and the rule a name meets before it becomes a file name.
  */
 
 /** An app's id, minted by the daemon. */
@@ -20,6 +21,32 @@ export function isStandaloneAppId(value: unknown): value is string {
 export function standaloneAppLink(id: string, opts: { window?: boolean } = {}): string {
   if (!isStandaloneAppId(id)) throw new Error('invalid standalone app id');
   return `timon://app/${id}${opts.window ? '?window=1' : ''}`;
+}
+
+/** The longest link a launcher writes: `timon://app/` + id + `?window=1`. Anything longer is refused unread. */
+export const STANDALONE_APP_LINK_MAX = 'timon://app/'.length + 'app_'.length + 16 + '?window=1'.length;
+
+const STANDALONE_APP_LINK_RE = /^timon:\/\/app\/(app_[a-z0-9]{16})(\?window=1)?$/;
+
+/**
+ * The one reader of `timon://app/<id>[?window=1]`, wherever the link comes
+ * from (the system's `open-url`, the command line of a first launch, the one a
+ * second launch hands over): the daemon's rule, plus a bound on the length
+ * checked before the expression runs. `null` for anything else: another host,
+ * a user or port, a fragment, a second segment, a parameter other than
+ * `window=1`, a different case.
+ */
+export function parseStandaloneAppLink(link: unknown): { id: string; window: boolean } | null {
+  if (typeof link !== 'string' || link.length > STANDALONE_APP_LINK_MAX) return null;
+  const match = STANDALONE_APP_LINK_RE.exec(link);
+  if (!match?.[1]) return null;
+  return { id: match[1], window: match[2] !== undefined };
+}
+
+/** The route of the web client that paints an app's window, without the main layout. */
+export function standaloneWindowRoute(id: string): string {
+  if (!isStandaloneAppId(id)) throw new Error('invalid standalone app id');
+  return `/standalone/${id}`;
 }
 
 /** Windows groups an app's windows and its taskbar icon by this id. */

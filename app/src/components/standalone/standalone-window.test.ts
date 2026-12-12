@@ -157,6 +157,33 @@ test('the page sets the title, and asks the desktop for what it declared only', 
   assert.deepEqual(badges, [3, 0]);
   assert.equal(await app.notify({ title: 'New mail' }), false, '`notifications` was not declared');
   assert.deepEqual(notes, []);
+  assert.equal(app.mailHandler, null, 'a desktop without the email-app bridge offers no setting');
+});
+
+test('the email-app setting goes through the desktop, which answers whether the app holds the links', async (t) => {
+  const asked: unknown[] = [];
+  let active = false;
+  const { root, act, slots } = await withDom(t, {
+    standaloneApp: {
+      setBadge: async () => {}, notify: async () => {},
+      mailHandler: {
+        get: async () => ({ active }),
+        set: async (enabled: unknown) => { asked.push(enabled); active = enabled === true; return { active }; },
+      },
+    },
+  });
+  let seen: StandaloneAppValue | null = null;
+  const { useStandaloneApp } = await import('./standalone-app-context');
+  slots.register({ slot: 'page', pluginId: 'acme-mail', key: '/acme-mail/inbox' }, () => { seen = useStandaloneApp(); return null; });
+  const { StandaloneWindow } = await import('./standalone-window');
+  await act(() => root.render(React.createElement(StandaloneWindow, { id: ID, load: daemon(READY).load })));
+  const mail = (seen as StandaloneAppValue | null)?.mailHandler;
+  assert.ok(mail);
+  assert.equal(await mail.get(), false);
+  assert.equal(await mail.set(true), true);
+  assert.equal(await mail.get(), true);
+  assert.equal(await mail.set(false), false);
+  assert.deepEqual(asked, [true, false]);
 });
 
 test('outside an app\'s window the hook is null, the main layout included', async (t) => {

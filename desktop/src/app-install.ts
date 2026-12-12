@@ -53,6 +53,11 @@ export interface LauncherDirs {
   record: string;
 }
 
+/** The shell's own folder of the apps' `.ico` files, under its data folder: a window shows the same icon as its shortcut. */
+export function appIconStoreIn(userData: string): string {
+  return join(userData, 'app-icons');
+}
+
 export function launcherDirs(input: {
   platform: LauncherPlatform;
   env: NodeJS.ProcessEnv;
@@ -64,7 +69,7 @@ export function launcherDirs(input: {
   /** Electron's `userData`. */
   userData: string;
 }): LauncherDirs {
-  const own = { iconStore: join(input.userData, 'app-icons'), record: join(input.userData, 'standalone-launchers.json') };
+  const own = { iconStore: appIconStoreIn(input.userData), record: join(input.userData, 'standalone-launchers.json') };
   if (input.platform === 'win32') {
     return {
       platform: 'win32', applications: null, iconTheme: null,
@@ -411,6 +416,13 @@ export class AppLauncherInstaller {
   /** The ids of the apps this system has launchers for. */
   installed(): string[] {
     return [...this.readRecord().keys()];
+  }
+
+  /** Whether `id` has launchers here, and whether one of them disappeared since (a "Repair" to offer). */
+  status(id: string): { installed: boolean; missing: boolean; desktopShortcut: boolean } {
+    const entry = isStandaloneAppId(id) ? this.readRecord().get(id) : undefined;
+    if (!entry) return { installed: false, missing: false, desktopShortcut: false };
+    return { installed: true, missing: entry.files.some((file) => entryKind(file) === 'absent'), desktopShortcut: entry.desktopShortcut };
   }
 
   private serial<T>(run: () => Promise<T>): Promise<T> {

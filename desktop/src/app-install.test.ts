@@ -155,7 +155,11 @@ test('Linux: install writes the entry and tagged icons, a rename rewrites them, 
     assert.match(readFileSync(entry, 'utf8'), /^Name=Acme Inbox$/m);
     assert.deepEqual(refreshed.at(-1), { iconCache: true });
 
+    assert.deepEqual(installer.status(ID), { installed: true, missing: false, desktopShortcut: false });
+    assert.deepEqual(installer.status(OTHER), { installed: false, missing: false, desktopShortcut: false });
+    assert.deepEqual(installer.status('../x'), { installed: false, missing: false, desktopShortcut: false });
     unlinkSync(entry);
+    assert.deepEqual(installer.status(ID), { installed: true, missing: true, desktopShortcut: false }, 'a launcher deleted by hand asks for a repair');
     assert.deepEqual(await installer.repair([{ id: ID, name: 'Acme Inbox', logo: null }, { id: OTHER, name: 'Never here', logo: null }]), { repaired: [ID], failed: [] });
     assert.ok(existsSync(entry));
     assert.ok(!existsSync(join(dirs.applications as string, `timon-app-${OTHER}.desktop`)), 'an app this system never installed gets nothing');
