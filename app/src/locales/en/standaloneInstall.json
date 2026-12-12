@@ -2,7 +2,8 @@
   "pluginsPage": {
     "standalone": {
       "section": "App",
-      "title": "Install as app",
+      "title": "Install as an app",
+      "rowTitle": "Standalone app",
       "rowOffer": "Opens in its own window, as {name}",
       "row": {
         "browser": "Installed: its launcher is added from the desktop app",
@@ -12,8 +13,8 @@
         "missing": "Its launcher is missing on this computer"
       },
       "unavailable": "Unavailable while its plugin is off",
-      "installOpen": "Install",
-      "manage": "Manage",
+      "installOpen": "Install as an app",
+      "manage": "Manage the app",
       "name": "Name",
       "nameProblem": {
         "empty": "Give the app a name.",
@@ -63,16 +64,19 @@
       },
       "repair": "Repair",
       "repairing": "Repairing…",
-      "installHere": "Install on this computer",
+      "installHere": "Install the app on this computer",
       "open": "Open",
       "openTab": "Open in a tab",
-      "install": "Install",
+      "install": "Install as an app",
       "installing": "Installing…",
       "update": "Update",
       "updating": "Updating…",
-      "uninstall": "Uninstall",
-      "uninstallConfirm": "Confirm uninstall",
+      "uninstall": "Uninstall as an app",
+      "uninstallAsk": "Uninstall {name} as an app?",
+      "uninstallKeeps": "The {plugin} plugin stays installed: only the app and its launchers go.",
+      "uninstallConfirm": "Uninstall the app",
       "uninstalling": "Uninstalling…",
+      "retry": "Try again",
       "done": {
         "installed": "{name} is installed",
         "recorded": "{name} is in your account",
@@ -86,9 +90,11 @@
         "installed": "{name} is installed",
         "updated": "{name} is updated",
         "repaired": "The launcher of {name} is back",
-        "uninstalled": "{name} is uninstalled"
+        "uninstalled": "{name} is uninstalled as an app"
       },
       "error": {
+        "unreachable": "Timon's service did not answer. Check that it is running, then try again.",
+        "generic": "Something went wrong. Try again.",
         "unsupported": "This system does not receive launchers yet.",
         "unknownApp": "Timon did not find this app for your account.",
         "conflict": "A file of yours stands where the launcher goes: rename or move it, then try again.",

@@ -17,9 +17,11 @@
  * agents; with no cover, the media well shows their faces.
  *
  * A `page` plugin that offers a standalone app, or that the person installed
- * as one, gets an "App" section whose action opens "Install as app".
+ * as one, gets an "App" section whose action swaps the sheet for "Install as
+ * an app", the same way: one dialog, a way back, and Escape or the close
+ * button step back to the sheet before they close it.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Blocks, ChevronLeft } from 'lucide-react';
 import { PluginMediaCarousel } from '@/components/plugin-media-carousel';
 import { Picto } from '@/components/picto';
@@ -37,11 +39,13 @@ import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { PluginTeamInstallations, PluginTeamMembers } from '@/components/plugin-team-installations';
 import { TeamAvatars } from '@/components/team-avatars';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
-import { StandaloneInstallSection } from '@/components/standalone-install/standalone-install-section';
+import { StandaloneInstallSection, useStandaloneInstallView } from '@/components/standalone-install/standalone-install-section';
+import { StandaloneInstallPanel } from '@/components/standalone-install/standalone-install-dialog';
 import type { PluginCardData } from '@/components/plugin-card';
 import { containedEntries, mediaSlides } from '@/lib/plugin-gallery';
 import { t } from '@/lib/i18n';
 import { isPureTeam, useTeamAgents } from '@/lib/team-packs';
+import { cn } from '@/lib/utils';
 
 export function PluginDetailDialog({
   plugin,
@@ -81,10 +85,41 @@ export function PluginDetailDialog({
   const pureTeam = isPureTeam(current.kinds);
   const teamAgents = useTeamAgents(current.id, open && isTeam && current.enabled === true);
   const slides = mediaSlides(current);
+  const offersApp = current.kinds.includes('page');
+  const standalone = useStandaloneInstallView(current.id, open && offersApp && current.enabled !== null);
+  const [appView, setAppView] = useState(false);
+  const [appLocked, setAppLocked] = useState(false);
+  useEffect(() => {
+    setAppView(false);
+  }, [open, current.id]);
+  const closeApp = useCallback(() => setAppView(false), []);
+  const appShown = appView && standalone.view !== null && (standalone.view.eligible !== null || standalone.view.app !== null)
+    ? standalone.view
+    : null;
+
+  // Escape, the close button and a click outside step back from the install view to the sheet
+  // first; nothing closes while the view writes the app or its launcher.
+  const changeOpen = (next: boolean): void => {
+    if (next) { onOpenChange(true); return; }
+    if (appShown) { if (!appLocked) setAppView(false); return; }
+    onOpenChange(false);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(90vh,780px)] gap-0 overflow-hidden p-0 sm:max-w-xl">
+    <Dialog open={open} onOpenChange={changeOpen}>
+      {/* A column while the install view shows: it shrinks its form so that its buttons stay in sight. */}
+      <DialogContent className={cn('max-h-[min(90vh,780px)] gap-0 overflow-hidden p-0 sm:max-w-xl', appShown && 'flex flex-col')}>
+        {appShown ? (
+          <StandaloneInstallPanel
+            view={appShown}
+            pluginLabel={current.label}
+            onChanged={standalone.reload}
+            onBack={closeApp}
+            onClose={() => onOpenChange(false)}
+            onLockedChange={setAppLocked}
+          />
+        ) : (
+        <>
         {slides.length === 0 && teamAgents.length > 0
           ? (
             <div className="flex h-36 items-center justify-center bg-muted/40">
@@ -181,8 +216,8 @@ export function PluginDetailDialog({
 
             <VoiceDestinationLines lines={current.voice ?? []} />
 
-            {current.kinds.includes('page') && (
-              <StandaloneInstallSection pluginId={current.id} active={open && current.enabled !== null} />
+            {offersApp && (
+              <StandaloneInstallSection pluginId={current.id} view={standalone.view} onOpen={() => setAppView(true)} />
             )}
 
             <dl className="m-0 space-y-2 text-[12px]">
@@ -218,6 +253,8 @@ export function PluginDetailDialog({
             )}
           </div>
         </ScrollArea>
+        </>
+        )}
       </DialogContent>
     </Dialog>
   );

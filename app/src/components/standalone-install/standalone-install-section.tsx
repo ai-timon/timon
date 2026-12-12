@@ -3,13 +3,14 @@
 /**
  * The "App" section of a plugin's sheet: one row for a `page` plugin that
  * offers a standalone app, or that the person already installed as one. Its
- * title and status say where the app stands; its one action opens the
- * "Install as app" dialog, where everything else lives.
+ * title and status say where the app stands; its one action swaps the sheet
+ * for the "Install as an app" view, in the same dialog, where everything else
+ * lives.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { AppIconImage, StandaloneInstallDialog } from '@/components/standalone-install/standalone-install-dialog';
+import { AppIconImage } from '@/components/standalone-install/standalone-install-dialog';
 import type { StandaloneLauncherState } from '@/lib/desktop';
 import { t } from '@/lib/i18n';
 import { sseOn } from '@/lib/sse-stream';
@@ -39,19 +40,26 @@ export function useStandaloneInstallView(pluginId: string, active: boolean): { v
   return { view, reload };
 }
 
-export function StandaloneInstallSection({ pluginId, active }: { pluginId: string; active: boolean }): ReactElement | null {
-  const { view, reload } = useStandaloneInstallView(pluginId, active);
-  const [open, setOpen] = useState(false);
+/**
+ * The row of the sheet. `view` is read by the sheet, which keeps it while it
+ * swaps in the install view: `onOpen` asks for that swap.
+ */
+export function StandaloneInstallSection({ pluginId, view, onOpen }: {
+  pluginId: string;
+  view: StandaloneInstallView | null;
+  onOpen: () => void;
+}): ReactElement | null {
   const [launcher, setLauncher] = useState<StandaloneLauncherState | null>(null);
   const appId = view?.app?.id ?? null;
 
+  // Read each time the sheet comes back: the install view may have written or removed the launcher.
   useEffect(() => {
     const desktop = standaloneDesktop();
-    if (!active || open || !desktop || !appId) { if (!appId) setLauncher(null); return; }
+    if (!desktop || !appId) { setLauncher(null); return; }
     let live = true;
     void desktop.state(appId).then((state) => { if (live) setLauncher(state); }).catch(() => {});
     return () => { live = false; };
-  }, [active, open, appId]);
+  }, [appId]);
 
   if (!view || (!view.eligible && !view.app)) return null;
   const { app, eligible } = view;
@@ -64,21 +72,18 @@ export function StandaloneInstallSection({ pluginId, active }: { pluginId: strin
       : t(`pluginsPage.standalone.row.${line}`);
 
   return (
-    <>
-      <ProviderSection title={t('pluginsPage.standalone.section')}>
-        <ProviderSettingRow
-          data-standalone-row={app ? line : 'offer'}
-          leading={<AppIconImage src={icon} size={32} className="rounded-md" />}
-          title={app ? app.name : t('pluginsPage.standalone.title')}
-          status={status}
-          action={(
-            <Button type="button" size="sm" variant={app ? 'outline' : 'default'} className="h-8" onClick={() => setOpen(true)}>
-              {t(app ? 'pluginsPage.standalone.manage' : 'pluginsPage.standalone.installOpen')}
-            </Button>
-          )}
-        />
-      </ProviderSection>
-      <StandaloneInstallDialog open={open} onOpenChange={setOpen} view={view} onChanged={reload} />
-    </>
+    <ProviderSection title={t('pluginsPage.standalone.section')}>
+      <ProviderSettingRow
+        data-standalone-row={app ? line : 'offer'}
+        leading={<AppIconImage src={icon} size={32} className="rounded-md" />}
+        title={app ? app.name : t('pluginsPage.standalone.rowTitle')}
+        status={status}
+        action={(
+          <Button type="button" size="sm" variant={app ? 'outline' : 'default'} className="h-8" onClick={onOpen}>
+            {t(app ? 'pluginsPage.standalone.manage' : 'pluginsPage.standalone.installOpen')}
+          </Button>
+        )}
+      />
+    </ProviderSection>
   );
 }

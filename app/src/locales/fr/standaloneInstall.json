@@ -2,7 +2,8 @@
   "pluginsPage": {
     "standalone": {
       "section": "App",
-      "title": "Installer comme app",
+      "title": "Installer en tant qu'app",
+      "rowTitle": "App autonome",
       "rowOffer": "S'ouvre dans sa propre fenêtre, sous le nom {name}",
       "row": {
         "browser": "Installée : son lanceur s'ajoute depuis l'app de bureau",
@@ -12,8 +13,8 @@
         "missing": "Son lanceur a disparu de cet ordinateur"
       },
       "unavailable": "Indisponible tant que son plugin est désactivé",
-      "installOpen": "Installer",
-      "manage": "Gérer",
+      "installOpen": "Installer en tant qu'app",
+      "manage": "Gérer l'app",
       "name": "Nom",
       "nameProblem": {
         "empty": "Donnez un nom à l'app.",
@@ -63,16 +64,19 @@
       },
       "repair": "Réparer",
       "repairing": "Réparation…",
-      "installHere": "Installer sur cet ordinateur",
+      "installHere": "Installer l'app sur cet ordinateur",
       "open": "Ouvrir",
       "openTab": "Ouvrir dans un onglet",
-      "install": "Installer",
+      "install": "Installer en tant qu'app",
       "installing": "Installation…",
       "update": "Mettre à jour",
       "updating": "Mise à jour…",
-      "uninstall": "Désinstaller",
-      "uninstallConfirm": "Confirmer la désinstallation",
+      "uninstall": "Désinstaller en tant qu'app",
+      "uninstallAsk": "Désinstaller {name} en tant qu'app ?",
+      "uninstallKeeps": "Le plugin {plugin} reste installé : seuls l'app et ses lanceurs s'en vont.",
+      "uninstallConfirm": "Désinstaller l'app",
       "uninstalling": "Désinstallation…",
+      "retry": "Réessayer",
       "done": {
         "installed": "{name} est installée",
         "recorded": "{name} est dans votre compte",
@@ -86,9 +90,11 @@
         "installed": "{name} est installée",
         "updated": "{name} est mise à jour",
         "repaired": "Le lanceur de {name} est revenu",
-        "uninstalled": "{name} est désinstallée"
+        "uninstalled": "{name} est désinstallée en tant qu'app"
       },
       "error": {
+        "unreachable": "Le service Timon n'a pas répondu. Vérifiez qu'il tourne, puis réessayez.",
+        "generic": "Quelque chose n'a pas marché. Réessayez.",
         "unsupported": "Ce système ne reçoit pas encore de lanceurs.",
         "unknownApp": "Timon n'a pas trouvé cette app pour votre compte.",
         "conflict": "Un de vos fichiers occupe la place du lanceur : renommez-le ou déplacez-le, puis réessayez.",
