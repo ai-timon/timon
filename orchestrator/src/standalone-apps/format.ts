@@ -1,6 +1,6 @@
 /**
  * The formats of a standalone app, frozen by the contract (docs/PLUGINS.md,
- * « Standalone apps »): a plugin `page` installed as an app of the system,
+ * "Standalone apps"): a plugin `page` installed as an app of the system,
  * with its own window, name and icon.
  *
  * Everything another part of the product names an app by lives here, once:
