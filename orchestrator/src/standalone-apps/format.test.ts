@@ -6,7 +6,7 @@ import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  STANDALONE_APP_ID_RE, STANDALONE_LAUNCHER_FOLDER, isStandaloneAppId, linuxWmClass, macBundleId, newStandaloneAppId,
+  STANDALONE_APP_ID_RE, STANDALONE_APP_NAME_MAX_BYTES, STANDALONE_LAUNCHER_FOLDER, isStandaloneAppId, linuxWmClass, macBundleId, newStandaloneAppId,
   parseStandaloneAppLink, standaloneAppLink, standaloneAppNameProblem, standalonePagePath, standaloneWindowRoute,
   windowsAppUserModelId,
 } from './format.js';
@@ -68,4 +68,21 @@ test('a name says why it cannot be a file name', () => {
   const accented = String.fromCodePoint(0xe9);
   assert.match(standaloneAppNameProblem(accented.repeat(65)) ?? '', /longer than 64/);
   assert.equal(standaloneAppNameProblem(accented.repeat(64)), null);
+});
+
+test('a name holds nothing invisible, and fits a macOS file name in bytes', () => {
+  const cp = (...points: number[]) => String.fromCodePoint(...points);
+  // Direction marks (Arabic letter mark included), separators, byte order mark, noncharacters.
+  for (const point of [0x061c, 0x200e, 0x202e, 0x2066, 0x2028, 0x2029, 0xfeff, 0xfffe, 0xffff]) {
+    assert.match(standaloneAppNameProblem(`Mail${cp(point)}x`) ?? '', /control character/, point.toString(16));
+  }
+  // Half of a surrogate pair: no file system writes it; a whole pair is a character like another.
+  assert.match(standaloneAppNameProblem(`Mail${String.fromCharCode(0xd83d)}`) ?? '', /control character/);
+  assert.equal(standaloneAppNameProblem(`Mail ${cp(0x1f4ec)}`), null);
+  // 64 four-byte characters are 256 bytes: `<name>.app` would pass the 255 bytes of a macOS file name.
+  assert.equal(STANDALONE_APP_NAME_MAX_BYTES, 240);
+  assert.match(standaloneAppNameProblem(cp(0x1f4ec).repeat(61)) ?? '', /longer than 240 bytes/);
+  assert.equal(standaloneAppNameProblem(cp(0x1f4ec).repeat(60)), null);
+  // Three-byte characters reach 64 before the byte bound.
+  assert.equal(standaloneAppNameProblem(cp(0x65e5).repeat(64)), null);
 });

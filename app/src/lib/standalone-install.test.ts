@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  BADGE_COLOURS, STANDALONE_LOGO_MAX_BYTES, badgeColour, badgeLogo, installOutcomeProblem, launcherLine, logoChoiceBody,
+  BADGE_COLOURS, STANDALONE_APP_NAME_MAX_BYTES, STANDALONE_LOGO_MAX_BYTES, badgeColour, badgeLogo, installOutcomeProblem, launcherLine, logoChoiceBody,
   logoChoiceImage, readLogoBytes, readLogoDrafts, readLogoFile, readStandaloneInstallView, standaloneApi, standaloneDesktop,
   standaloneNameProblem, LOGO_DRAFT_STYLES,
 } from './standalone-install';
@@ -40,6 +40,7 @@ test('the copies of the daemon\'s rules are the daemon\'s', () => {
     assert.equal(line(mine), line(format), `${constant} moved: copy it here`);
   }
   assert.ok(format.includes('export const STANDALONE_APP_NAME_MAX = 64;'));
+  assert.ok(format.includes(`export const STANDALONE_APP_NAME_MAX_BYTES = ${STANDALONE_APP_NAME_MAX_BYTES};`), 'the byte bound moved');
   assert.ok(logo.includes('STANDALONE_LOGO_MAX_BYTES = 256 * 1024;'));
   assert.equal(STANDALONE_LOGO_MAX_BYTES, 256 * 1024);
   assert.ok(logo.includes('const PNG_SIDE = Object.freeze({ min: 16, max: 2048 });'));
@@ -55,6 +56,8 @@ test('a name is refused for what the three systems refuse, and for another app\'
     ['Acme Mail', null], ['', 'empty'], ['x'.repeat(65), 'too_long'], ['é'.repeat(64), null],
     ['a\u0007b', 'control'], ['a‮b', 'control'], ['a/b', 'forbidden_char'], ['a:b', 'forbidden_char'],
     [' Mail', 'edge'], ['Mail.', 'edge'], ['CON', 'reserved'], ['nul.txt', 'reserved'], ['COM1', 'reserved'],
+    ['a\u061cb', 'control'], ['a\u2028b', 'control'], ['a\ufeffb', 'control'], ['a\ud83db', 'control'],
+    ['\u{1f4ec}'.repeat(60), null], ['\u{1f4ec}'.repeat(61), 'too_long_bytes'], ['\u65e5'.repeat(64), null],
   ];
   for (const [name, problem] of cases) assert.equal(standaloneNameProblem(name), problem, JSON.stringify(name));
   assert.equal(standaloneNameProblem('my mail', ['Notes', 'My Mail']), 'taken');
@@ -89,6 +92,7 @@ test('an imported logo is typed by its content and bounded', async () => {
   for (const refused of [
     '<svg><script>alert(1)</script></svg>', '<svg onload="x()"/>', '<svg><image href="https://x/y.png"/></svg>',
     '<svg><rect fill="url(https://x)"/></svg>', '<!DOCTYPE svg><svg/>', '<svg><foreignObject/></svg>', '<svg><style>@import "x";</style></svg>',
+    '<svg><set attributeName="href" to="https://x/y.svg"/></svg>', '<svg><rect style="fill: -webkit-image-set(\'https://x\' 1x)"/></svg>',
   ]) assert.deepEqual(readLogoBytes(text(refused)), { ok: false, problem: refused.startsWith('<!DOCTYPE') ? 'not_image' : 'svg_refused' }, refused);
   assert.deepEqual(readLogoBytes(text('GIF89a')), { ok: false, problem: 'not_image' });
   assert.deepEqual(readLogoBytes(text('<html><svg/></html>')), { ok: false, problem: 'not_image' });

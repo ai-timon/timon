@@ -39,14 +39,14 @@ test('the vocabulary and bounds are the daemon\'s and the window\'s', () => {
 const answer = (overrides: Record<string, unknown> = {}, plugin: Record<string, unknown> = {}) => ({
   eligible: [{ pluginId: 'acme-mail', label: 'Mail', defaultName: 'Acme Mail', pagePath: '/acme-mail/inbox', permissions: ['badge', 'notifications', 'bogus'], minSize: { width: 480, height: 360 }, icon: null, ...plugin }],
   apps: [
-    { id: OTHER, pluginId: 'other', name: 'Other', logo: null, available: true, updatedAt: 'x' },
-    { id: ID, pluginId: 'acme-mail', name: 'Acme Mail', logo: LOGO, createdAt: 'a', updatedAt: '2026-12-12T00:00:00.000Z', link: 'timon://app/x', windowRoute: '/standalone/x', available: true, ...overrides },
+    { id: OTHER, pluginId: 'other', name: 'Other', logo: null, available: true, updatedAt: 1 },
+    { id: ID, pluginId: 'acme-mail', name: 'Acme Mail', logo: LOGO, createdAt: 1797062400000, updatedAt: 1797062400000, link: 'timon://app/x', windowRoute: '/standalone/x', available: true, ...overrides },
   ],
 });
 
 test('an app is read from the person\'s own answer, its permissions from its plugin\'s manifest only', () => {
   assert.deepEqual(readStandaloneAppInfo(answer(), ID), {
-    id: ID, pluginId: 'acme-mail', name: 'Acme Mail', logo: LOGO, updatedAt: '2026-12-12T00:00:00.000Z', available: true,
+    id: ID, pluginId: 'acme-mail', name: 'Acme Mail', logo: LOGO, updatedAt: 1797062400000, available: true,
     pagePath: '/acme-mail/inbox', declared: ['notifications', 'badge'], minSize: { width: 480, height: 360 },
   });
   // Not one of this person's apps, or no answer to read.

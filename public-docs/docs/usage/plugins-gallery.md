@@ -37,7 +37,7 @@ With several accounts, a restricted role sees a card of the chat's columns only 
 
 A page plugin can offer to become an app of your computer: a window of its own, with its own name and icon in the applications menu, the taskbar or the Dock. Its sheet then shows an **App** row; **Install** opens the dialog.
 
-- **Name**: the plugin's suggestion, which you can change. A name becomes a file name on Windows, macOS and Linux, so the dialog refuses `< > : " / \ | ? *`, a space or a dot at either end, the device names Windows keeps (`CON`, `NUL`, `COM1`…), more than 64 characters, and a name another of your apps already has.
+- **Name**: the plugin's suggestion, which you can change. A name becomes a file name on Windows, macOS and Linux, so the dialog refuses `< > : " / \ | ? *`, a space or a dot at either end, the device names Windows keeps (`CON`, `NUL`, `COM1`…), more than 64 characters (fewer for a name made of emoji, which macOS would not accept as a file name), invisible marks, and a name another of your apps already has.
 - **Logo**: the plugin's own logo; **Generate a logo**, where an agent draws three variants from your description and the style you pick (it runs on your main agent's provider, without tools; a drawing that holds anything but shapes and colours is dropped); **Import an image**, a PNG of 16 to 2048 pixels a side or an SVG, 256 KB at most, checked by its content (an SVG with a script or a link out of the file is refused); or the **Initial badge**, a coloured disc with the first letter of the name.
 - **Preview**: the icon at 16, 32 and 128 pixels, on a light and a dark background.
 

@@ -18,6 +18,7 @@
       "nameProblem": {
         "empty": "Donnez un nom à l'app.",
         "too_long": "{max} caractères au maximum.",
+        "too_long_bytes": "Trop long pour un nom de fichier sur macOS : moins d'emoji ou de caractères rares.",
         "control": "Un nom ne peut pas contenir de caractère de contrôle ni de sens d'écriture.",
         "forbidden_char": "Un nom ne peut pas contenir < > : \" / \\ | ? *",
         "edge": "Un nom ne peut pas commencer ni finir par une espace ou un point.",

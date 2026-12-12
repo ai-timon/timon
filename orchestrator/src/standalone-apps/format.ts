@@ -86,20 +86,34 @@ const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|l
 /** Characters no file name may hold on one of the three systems. */
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*]/;
 
-/** Control characters, and the marks that reverse or isolate the direction of text (a name that reads otherwise than it sorts). */
-const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
+/**
+ * The longest name in UTF-8 bytes: macOS writes `<name>.app` and refuses a
+ * file name over 255 bytes, which 64 emoji already pass. Room is kept for the
+ * extension.
+ */
+export const STANDALONE_APP_NAME_MAX_BYTES = 240;
+
+/**
+ * Control characters, the marks that reverse or isolate the direction of text
+ * (a name that reads otherwise than it sorts), the line and paragraph
+ * separators, the invisible byte order mark, the two noncharacters a property
+ * list cannot carry, and half of a surrogate pair (no file system writes it).
+ */
+const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029\ufeff\ufffe\uffff]|\p{Cs}/u;
 
 /**
  * Why `name` cannot be an app's name, or `null`. The name becomes the file of
  * a launcher (`<name>.lnk`, `<name>.app`, `<name>.desktop`), so it meets what
  * Windows, macOS and Linux all accept: no `< > : " / \ | ? *`, no control
  * character, no space or dot at either end, not `.`, `..` nor a device name
- * Windows reserves (`CON`, `NUL`, `COM1`…), 1 to 64 characters.
+ * Windows reserves (`CON`, `NUL`, `COM1`…), 1 to 64 characters and at most
+ * `STANDALONE_APP_NAME_MAX_BYTES` in UTF-8.
  */
 export function standaloneAppNameProblem(name: string): string | null {
   if (name.length === 0) return 'the name is empty';
   if ([...name].length > STANDALONE_APP_NAME_MAX) return `the name is longer than ${STANDALONE_APP_NAME_MAX} characters`;
   if (UNSAFE_NAME_CHARS_RE.test(name)) return 'the name holds a control character';
+  if (Buffer.byteLength(name, 'utf8') > STANDALONE_APP_NAME_MAX_BYTES) return `the name is longer than ${STANDALONE_APP_NAME_MAX_BYTES} bytes, too long for a file name`;
   if (FORBIDDEN_NAME_CHARS_RE.test(name)) return 'the name holds a character a file name cannot hold (< > : " / \\ | ? *)';
   if (/^[\s.]|[\s.]$/u.test(name)) return 'the name starts or ends with a space or a dot';
   if (WINDOWS_RESERVED_RE.test(name)) return 'the name is one Windows reserves for a device';

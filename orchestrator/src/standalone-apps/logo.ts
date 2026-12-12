@@ -32,6 +32,10 @@ const SVG_REFUSED: readonly { re: RegExp; why: string }[] = [
   { re: /javascript:/i, why: 'a script address' },
   { re: /(?:xlink:)?href\s*=\s*["']\s*(?!#)/i, why: 'a reference outside the document' },
   { re: /url\(\s*['"]?\s*(?!#)/i, why: 'a reference outside the document' },
+  // An animation (`<set>`, `<animate>`) rewrites a reference after the checks: its target and value never show as `href="…"`.
+  { re: /attributeName\s*=\s*["']\s*(?:[\w-]+:)?href\b/i, why: 'a reference outside the document' },
+  // `image-set("https://…")` loads an address without `url(`.
+  { re: /image-set\s*\(/i, why: 'a reference outside the document' },
   { re: /@import/i, why: 'a stylesheet import' },
 ];
 

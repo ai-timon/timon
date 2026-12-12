@@ -37,7 +37,8 @@ export interface StandaloneAppInfo {
   name: string;
   /** A `data:` PNG or SVG the daemon checked, or `null`. */
   logo: string | null;
-  updatedAt: string;
+  /** The daemon's last change, in milliseconds since the epoch; `0` when the answer gives none. */
+  updatedAt: number;
   /** The plugin is on and still offers the app. */
   available: boolean;
   /** The plugin's page in the main window; `null` while the app is unavailable. */
@@ -56,7 +57,8 @@ const appSchema = z.object({
   pluginId: z.string().min(1).max(214),
   name: z.string(),
   logo: z.string().nullable().optional(),
-  updatedAt: z.string().max(64).optional(),
+  // The daemon's store keeps milliseconds (`standalone-apps/store.ts`): a string here refused every real app.
+  updatedAt: z.number().int().nonnegative().optional(),
   available: z.boolean().optional(),
 });
 const eligibleSchema = z.object({
@@ -93,7 +95,7 @@ export function readStandaloneAppInfo(body: unknown, id: string): StandaloneAppI
     pluginId,
     name,
     logo: typeof app.data.logo === 'string' && LOGO_RE.test(app.data.logo) ? app.data.logo : null,
-    updatedAt: app.data.updatedAt ?? '',
+    updatedAt: app.data.updatedAt ?? 0,
     available,
     pagePath: available ? offered!.pagePath! : null,
     declared,
