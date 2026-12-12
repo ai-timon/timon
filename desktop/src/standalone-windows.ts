@@ -733,7 +733,7 @@ export class StandaloneWindows {
     shown.show();
   }
 
-  /** The count on the app's icon: its taskbar button (Windows), its launcher (Linux), Timon's Dock tile (macOS, until the app has a bundle of its own). */
+  /** The count on the app's icon: its taskbar button (Windows), its launcher (Linux), the Dock tile of the process the window lives in (macOS: the app's own bundle, else Timon). */
   private async showBadge(entry: Entry, count: number): Promise<void> {
     entry.badge = count;
     if (process.platform === 'win32') {
