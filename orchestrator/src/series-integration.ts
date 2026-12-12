@@ -79,16 +79,19 @@ export type SeriesBranchDeps = {
 };
 
 /**
- * What the planner chose for the job of `seriesId`. The answer is recorded
- * under the mission that answered it (`permissions.ts`), which is the series
- * only for the pilot that opened it: a pilot that took the series over
+ * What the planner chose for the job of `seriesId` on one of `branches`: a
+ * series holds one record per job branch, found by its name. The answer is
+ * recorded under the mission that answered it (`permissions.ts`), which is the
+ * series only for the pilot that opened it: a pilot that took the series over
  * answers under its own mission, the series' current pilot.
  */
-function plannedLanding(seriesId: string): SeriesPlanLandingRecord | undefined {
-  const own = dbApi.getSeriesPlanLanding(seriesId);
+function plannedLanding(seriesId: string, branches: readonly string[]): SeriesPlanLandingRecord | undefined {
+  const own = dbApi.listSeriesPlanLandings(seriesId).find((r) => branches.includes(r.branch));
   if (own) return own;
   const pilot = dbApi.seriesPilotMission(seriesId);
-  return pilot && pilot !== seriesId ? dbApi.getSeriesPlanLanding(pilot) : undefined;
+  return pilot && pilot !== seriesId
+    ? dbApi.listSeriesPlanLandings(pilot).find((r) => branches.includes(r.branch))
+    : undefined;
 }
 
 function refused(status: number, code: SeriesBranchRefusalCode, reason: string): SeriesBranchOutcome {
@@ -181,9 +184,10 @@ export async function prepareSeriesBranch(
   const target = planProject(pilot.agent_name, seriesId);
   const found = target ? landingSetting(target.slug, target.cwd) : null;
   // What the planner chose for this job, when it chose this very branch.
-  const recorded = plannedLanding(seriesId);
+  const recorded = found
+    ? plannedLanding(seriesId, [proposed.trim(), planBranchName(proposed, found.setting.branch_prefix)])
+    : undefined;
   const planned = recorded && found && (recorded.project === target?.slug || recorded.repo === found.repo)
-    && (recorded.branch === proposed.trim() || recorded.branch === planBranchName(proposed, found.setting.branch_prefix))
     ? recorded : undefined;
   // A job whose pipeline opens a pull request, in a project that merges
   // locally: the planner recorded it as `pr` and froze its pull request for

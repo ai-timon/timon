@@ -2579,25 +2579,61 @@ CREATE INDEX IF NOT EXISTS forge_conflicts_pull ON forge_conflicts(project, repo
 // What the person who launched a job said of its issues in the Kanban
 // planner (`kanban_plan`, `resolves_issues`): the job resolves them entirely,
 // so its pull request says `Fixes` even for an idea carried by several jobs
-// (`issue-closing.ts`). Keyed by the series; absent = not said.
+// (`issue-closing.ts`). Absent = not said.
+//
+// The branch and the destination the planner chose for each job branch of
+// the series (`plan-landing.ts`): the dispatcher and `timon pr branch` read
+// them to cut, or find, the job's branch, so a project that merges locally can
+// still work on a branch of its own. A series sends its blocs into several
+// pipelines, each with its own branch (slice 13), so the table holds one row
+// per series and branch, and every reader finds its row by the branch it
+// already knows. `branch` '' is the series-wide row: the issue answer given
+// for the whole series, no landing. `mode` is the tasks' `integration_mode`
+// ('pr' or 'branch'), `base_ref` what a new branch is cut from
+// (`origin/main`, or `refs/heads/main` for a local target), `branch_kind`
+// 'new' or 'existing' (NULL: the earlier bare name, checked as before),
+// `finish` 'merge' or 'keep', `pipeline` the pipeline whose tasks work on the
+// branch (NULL: the whole series, the earlier shape). `resolves_issues` -1 on
+// a branch row = not said there, the series-wide row answers.
 db.exec(`
 CREATE TABLE IF NOT EXISTS series_landing (
-  series_id TEXT PRIMARY KEY,
+  series_id TEXT NOT NULL,
+  branch TEXT NOT NULL DEFAULT '',
   resolves_issues INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  project TEXT, repo TEXT, branch_kind TEXT, mode TEXT, base_ref TEXT, finish TEXT, pipeline TEXT,
+  PRIMARY KEY (series_id, branch)
 );
 `);
-// The branch and the destination the planner chose for the job
-// (`plan-landing.ts`): the dispatcher and `timon pr branch` read them to cut,
-// or find, the job's branch, so a project that merges locally can still work
-// on a branch of its own. `mode` is the tasks' `integration_mode` ('pr' or
-// 'branch'), `base_ref` what a new branch is cut from (`origin/main`, or
-// `refs/heads/main` for a local target), `branch_kind` 'new' or 'existing'
-// (NULL: the earlier bare name, checked as before), `finish` 'merge' or 'keep'.
-// NULL branch = the planner chose nothing.
-const seriesLandingCols = (db.prepare(`PRAGMA table_info(series_landing)`).all() as { name: string }[]).map((c) => c.name);
-for (const col of ['project', 'repo', 'branch', 'branch_kind', 'mode', 'base_ref', 'finish']) {
-  if (!seriesLandingCols.includes(col)) db.exec(`ALTER TABLE series_landing ADD COLUMN ${col} TEXT`);
+// An install from before slice 13 keyed the table by the series alone: SQLite
+// cannot widen a PRIMARY KEY, so it is rebuilt once. A row's issue answer
+// stays series-wide, its landing becomes the row of its branch.
+{
+  const cols = db.prepare(`PRAGMA table_info(series_landing)`).all() as { name: string; pk: number }[];
+  if (!cols.some((c) => c.name === 'pipeline')) {
+    const has = (name: string) => cols.some((c) => c.name === name);
+    const col = (name: string) => (has(name) ? name : 'NULL');
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE series_landing_new (
+          series_id TEXT NOT NULL,
+          branch TEXT NOT NULL DEFAULT '',
+          resolves_issues INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          project TEXT, repo TEXT, branch_kind TEXT, mode TEXT, base_ref TEXT, finish TEXT, pipeline TEXT,
+          PRIMARY KEY (series_id, branch)
+        );
+        INSERT INTO series_landing_new (series_id, branch, resolves_issues, updated_at)
+          SELECT series_id, '', resolves_issues, updated_at FROM series_landing;
+        INSERT INTO series_landing_new (series_id, branch, resolves_issues, updated_at, project, repo, branch_kind, mode, base_ref, finish)
+          SELECT series_id, ${col('branch')}, -1, updated_at, ${col('project')}, ${col('repo')}, ${col('branch_kind')},
+            ${col('mode')}, ${col('base_ref')}, ${col('finish')}
+          FROM series_landing WHERE ${col('branch')} IS NOT NULL AND ${col('branch')} <> '';
+        DROP TABLE series_landing;
+        ALTER TABLE series_landing_new RENAME TO series_landing;
+      `);
+    })();
+  }
 }
 // Each answered Kanban planner card of a series is a round (slice 12): a later
 // `kanban_plan` of the same pilot is round 2, 3…, and its card says so. The
@@ -3435,6 +3471,9 @@ export type SeriesPlanLandingRecord = {
   base_ref: string;
   /** 'merge' | 'keep'. */
   finish: string | null;
+  /** The pipeline whose tasks work on the branch; absent: the whole series
+   *  (a plan with one job branch, or one recorded before slice 13). */
+  pipeline?: string | null;
 };
 
 export type WorkflowRow = { id: string; slug: string; name: string; description: string | null; project: string | null; owner_user_id: string | null; draft: string; published_version: number | null; enabled: number; created_at: number; updated_at: number; agent_name: string | null };
@@ -7543,22 +7582,27 @@ export const dbApi = {
    * otherwise takes the "spawn a new mission" path, i.e. exactly the dispersion we
    * want to eliminate.
    */
-  /** Records what the planner's answer said of the series' issues. */
-  setSeriesResolvesIssues(seriesId: string, resolves: boolean): void {
+  /** Records what the planner's answer said of the series' issues: for the
+   *  whole series, or for the job on `branch` alone. */
+  setSeriesResolvesIssues(seriesId: string, resolves: boolean, branch = ''): void {
     db.prepare(
-      `INSERT INTO series_landing (series_id, resolves_issues, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT (series_id) DO UPDATE SET resolves_issues = excluded.resolves_issues, updated_at = excluded.updated_at`,
-    ).run(seriesId, resolves ? 1 : 0, Date.now());
+      `INSERT INTO series_landing (series_id, branch, resolves_issues, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (series_id, branch) DO UPDATE SET resolves_issues = excluded.resolves_issues, updated_at = excluded.updated_at`,
+    ).run(seriesId, branch, resolves ? 1 : 0, Date.now());
   },
-  /** Records the branch and destination the planner chose for the series. */
+  /** Records the branch and destination the planner chose for one job branch
+   *  of the series; a series holds one row per branch. */
   setSeriesPlanLanding(seriesId: string, plan: SeriesPlanLandingRecord): void {
     db.prepare(
-      `INSERT INTO series_landing (series_id, resolves_issues, updated_at, project, repo, branch, branch_kind, mode, base_ref, finish)
-       VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (series_id) DO UPDATE SET updated_at = excluded.updated_at, project = excluded.project,
-         repo = excluded.repo, branch = excluded.branch, branch_kind = excluded.branch_kind, mode = excluded.mode,
-         base_ref = excluded.base_ref, finish = excluded.finish`,
-    ).run(seriesId, Date.now(), plan.project, plan.repo, plan.branch, plan.branch_kind, plan.mode, plan.base_ref, plan.finish);
+      `INSERT INTO series_landing (series_id, branch, resolves_issues, updated_at, project, repo, branch_kind, mode, base_ref, finish, pipeline)
+       VALUES (?, ?, -1, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (series_id, branch) DO UPDATE SET updated_at = excluded.updated_at, project = excluded.project,
+         repo = excluded.repo, branch_kind = excluded.branch_kind, mode = excluded.mode,
+         base_ref = excluded.base_ref, finish = excluded.finish, pipeline = excluded.pipeline`,
+    ).run(
+      seriesId, plan.branch, Date.now(), plan.project, plan.repo, plan.branch_kind, plan.mode, plan.base_ref, plan.finish,
+      plan.pipeline ?? null,
+    );
   },
   /** Records an answered planner card as the series' next round; returns its
    *  number (1 for the first). One statement, so two answers never share one. */
@@ -7576,13 +7620,33 @@ export const dbApi = {
       `SELECT round, mission_id, receipt, created_at FROM series_plan_rounds WHERE series_id = ? ORDER BY round ASC`,
     ).all(seriesId) as { round: number; mission_id: string; receipt: string; created_at: number }[];
   },
-  /** The branch and destination the planner chose for the series, if it chose one. */
-  getSeriesPlanLanding(seriesId: string): SeriesPlanLandingRecord | undefined {
-    const row = db.prepare(
-      `SELECT project, repo, branch, branch_kind, mode, base_ref, finish FROM series_landing
-       WHERE series_id = ? AND branch IS NOT NULL AND mode IS NOT NULL AND base_ref IS NOT NULL`,
-    ).get(seriesId) as SeriesPlanLandingRecord | undefined;
-    return row;
+  /** The branch and destination the planner chose for the job on `branch` of
+   *  the series. Without `branch`, the latest one the series recorded: only a
+   *  series with one job branch can be read so. */
+  getSeriesPlanLanding(seriesId: string, branch?: string): SeriesPlanLandingRecord | undefined {
+    const rows = dbApi.listSeriesPlanLandings(seriesId);
+    return branch === undefined ? rows[0] : rows.find((r) => r.branch === branch);
+  },
+  /** The job branch the series' plan puts a task that names no base on: the
+   *  branch of the task's pipeline, else the series' latest plan when it was
+   *  made for the whole series (as before a series held several). Undefined:
+   *  the plan gave that pipeline no job branch. */
+  seriesPlanLandingForPipeline(seriesId: string, pipeline: string | null | undefined): SeriesPlanLandingRecord | undefined {
+    const rows = dbApi.listSeriesPlanLandings(seriesId);
+    const own = rows.find((r) => r.pipeline === (pipeline ?? 'full'));
+    if (own) return own;
+    const latest = rows[0];
+    return latest && !latest.pipeline ? latest : undefined;
+  },
+  /** Every job branch the planner chose for the series, the latest first. */
+  listSeriesPlanLandings(seriesId: string): SeriesPlanLandingRecord[] {
+    const rows = db.prepare(
+      `SELECT project, repo, branch, branch_kind, mode, base_ref, finish, pipeline FROM series_landing
+       WHERE series_id = ? AND branch <> '' AND mode IS NOT NULL AND base_ref IS NOT NULL
+       ORDER BY updated_at DESC, rowid DESC`,
+    ).all(seriesId) as SeriesPlanLandingRecord[];
+    // A row from before the pipeline column reads as it always did.
+    return rows.map((r) => (r.pipeline === null ? (({ pipeline: _p, ...rest }) => rest)(r) : r));
   },
   /** Records what the planner decided for one job's pull request; a plan of the
    *  same job again (same project and branch) replaces it. */
@@ -7603,10 +7667,14 @@ export const dbApi = {
        ORDER BY (project = ?) DESC, updated_at DESC LIMIT 1`,
     ).get(branch, project, repo, project) as JobPullRequestPlanRow | undefined;
   },
-  /** The series resolves its issues entirely: true only when the planner said so. */
-  seriesResolvesIssues(seriesId: string): boolean {
-    const row = db.prepare(`SELECT resolves_issues FROM series_landing WHERE series_id = ?`).get(seriesId) as { resolves_issues: number } | undefined;
-    return row?.resolves_issues === 1;
+  /** The series' job on `branch` resolves its issues entirely: true only when
+   *  the planner said so, for that branch, else for the whole series. */
+  seriesResolvesIssues(seriesId: string, branch?: string): boolean {
+    const rows = db.prepare(
+      `SELECT branch, resolves_issues FROM series_landing WHERE series_id = ? AND branch IN ('', ?)`,
+    ).all(seriesId, branch ?? '') as { branch: string; resolves_issues: number }[];
+    const own = branch ? rows.find((r) => r.branch === branch && r.resolves_issues >= 0) : undefined;
+    return (own ?? rows.find((r) => r.branch === ''))?.resolves_issues === 1;
   },
   /** The mission piloting this series now, or null when none of its tasks names one. */
   seriesPilotMission(seriesId: string): string | null {

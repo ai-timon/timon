@@ -658,6 +658,8 @@ export type BlocPlanView = {
   /** The parts of the Kanban blocs, bloc by bloc, each grouped by its bloc
    *  when that bloc needs its group (a pipeline of its own, models). */
   volets: SeriesPlanVolet[];
+  /** The pipeline of each of `volets`, by index: its bloc's. */
+  voletPipelines: string[];
   /** Groups whose name cannot be printed as a plan group (a part title too
    *  long, or with a control character): their parts follow their pipeline,
    *  and carry no `--plan-group`. */
@@ -698,12 +700,15 @@ export function blocPlanView(answer: SeriesPlanAnswer, volets: readonly SeriesPl
   }
   const quiet = new Set<string>();
   const kanbanVolets: SeriesPlanVolet[] = [];
+  const voletPipelines: string[] = [];
   for (const name of kanban) {
+    const pipeline = (blocs[name] as { kind: 'pipeline'; pipeline: string }).pipeline;
     for (const v of volets) {
       if (blocOf(v) !== name) continue;
       const grouped = (typeof v.group === 'string' && v.group.trim() !== '') || name in groups;
       const { group: _group, ...rest } = v;
       kanbanVolets.push(grouped ? { ...rest, group: name } : rest);
+      voletPipelines.push(pipeline);
       if (grouped && !printableGroup(name)) quiet.add(name);
     }
   }
@@ -713,10 +718,10 @@ export function blocPlanView(answer: SeriesPlanAnswer, volets: readonly SeriesPl
   if (mode !== 'sequential-new-mission') delete roles.mission;
   const effective: SeriesPlanAnswer = { mode, roles };
   if (Object.keys(groups).length > 0) effective.groups = groups;
-  for (const key of ['note', 'branch', 'finish', 'resolves_issues'] as const) {
+  for (const key of ['note', 'branch', 'finish', 'resolves_issues', 'landings'] as const) {
     if (answer[key] !== undefined) (effective as Record<string, unknown>)[key] = answer[key];
   }
-  return { answer: effective, volets: kanbanVolets, quiet, blocs, kanban, here, newMission, waiting };
+  return { answer: effective, volets: kanbanVolets, voletPipelines, quiet, blocs, kanban, here, newMission, waiting };
 }
 
 /**
@@ -906,7 +911,41 @@ export function validateSeriesPlanAnswer(
   if (answer.finish !== undefined && !(SERIES_PLAN_FINISHES as readonly unknown[]).includes(answer.finish)) {
     return `field \`finish\` must be one of ${SERIES_PLAN_FINISHES.join(', ')}`;
   }
-  return answerBranchDefect(answer.branch);
+  return answerBranchDefect(answer.branch) ?? landingsDefect(answer.landings);
+}
+
+/** Beyond this, `landings` names more pipelines than a plan has blocs. */
+const MAX_PLAN_LANDINGS = 12;
+
+/** Defect of the answer's `landings`, judged on its shape: whether a branch
+ *  can serve depends on the project, checked where it is read. */
+function landingsDefect(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return 'field `landings` is not an object';
+  const entries = Object.entries(value);
+  if (entries.length > MAX_PLAN_LANDINGS) return `field \`landings\` names more than ${MAX_PLAN_LANDINGS} pipelines`;
+  for (const [id, entry] of entries) {
+    if (!PIPELINE_ID.test(id)) return 'field `landings` has a key that is not a pipeline id';
+    const at = `landings.${id}`;
+    if (!isRecord(entry)) return `field \`${at}\` is not an object`;
+    for (const key of Object.keys(entry)) {
+      if (key !== 'branch' && key !== 'finish' && key !== 'resolves_issues') return `field \`${at}.${key}\` is unknown`;
+    }
+    if (entry.branch !== undefined) {
+      // Only the explicit `{ kind, name }`: the bare string is the earlier
+      // top-level form, which no client of `landings` ever sent.
+      if (!isRecord(entry.branch)) return `field \`${at}.branch\` is not an object`;
+      const defect = answerBranchDefect(entry.branch);
+      if (defect) return defect.replace('`branch', `\`${at}.branch`);
+    }
+    if (entry.finish !== undefined && !(SERIES_PLAN_FINISHES as readonly unknown[]).includes(entry.finish)) {
+      return `field \`${at}.finish\` must be one of ${SERIES_PLAN_FINISHES.join(', ')}`;
+    }
+    if (entry.resolves_issues !== undefined && typeof entry.resolves_issues !== 'boolean') {
+      return `field \`${at}.resolves_issues\` is not a boolean`;
+    }
+  }
+  return null;
 }
 
 /** A Kanban pipeline id as `kanban-pipelines.ts` writes one. */
@@ -1191,10 +1230,13 @@ export function seriesPlanCommands(
   }
   if (pipeline) {
     const group = answer.mode === 'kanban-code-group' ? ' --group-id <GROUP>' : '';
-    const base = (landing ? ` --base ${shellQuote(landing.branch)}` : '')
-      + (landing?.taskProject ? ` --project ${shellQuote(landing.taskProject)}` : '');
+    const baseOf = (on: SeriesPlanLanding | null): string => (on ? ` --base ${shellQuote(on.branch)}` : '')
+      + (on?.taskProject ? ` --project ${shellQuote(on.taskProject)}` : '');
+    const base = baseOf(landing);
     const count = volets.length || 1;
     for (let i = 0; i < count; i++) {
+      // A part starts from the branch of its own pipeline when the plan has several.
+      const partBase = opts.partLanding ? baseOf(opts.partLanding(i)) : base;
       const title = volets[i]?.title ?? '<part title>';
       const partGroup = volets[i]?.group;
       const planGroup = partGroup && !opts.quiet?.has(partGroup) ? ` --plan-group ${shellQuote(partGroup)}` : '';
@@ -1202,7 +1244,7 @@ export function seriesPlanCommands(
       const coder = codeStepAgent(own, lookup);
       const agent = coder ? ` --agent ${shellQuote(coder)}` : '';
       cmds.push(
-        `timon task create --type ${rootTaskType(own, lookup)} --pipeline ${own}${agent}${group}${planGroup}${base} `
+        `timon task create --type ${rootTaskType(own, lookup)} --pipeline ${own}${agent}${group}${planGroup}${partBase} `
         + `--title ${shellQuote(title)} --description '<part brief>'`,
       );
     }
@@ -1226,15 +1268,22 @@ export type SeriesPlanCommandOptions = {
   /** Kanban tasks earlier rounds of the series created: the finishing task
    *  waits for them too, not only for this round's. */
   earlierTasks?: readonly string[];
+  /** The plan's pipelines land on several job branches (slice 13): the
+   *  landing of each part, by its index in `volets` (null: the part starts
+   *  from the project's target). The caller writes each branch's finishing
+   *  task; `landing` is then null. */
+  partLanding?: (index: number) => SeriesPlanLanding | null;
 };
 
 /** The task that ends a job that lands on a branch, as `seriesPlanCommands`
  *  writes it, or null when the work stays on its branch. `earlierTasks` (ids
- *  of earlier rounds' tasks) come first in its deps. */
+ *  of earlier rounds' tasks) come first in its deps. `codeTasks` names the
+ *  code tasks it waits for, when a plan has several branches. */
 export function seriesPlanFinishCommand(
   answer: Pick<SeriesPlanAnswer, 'mode' | 'pipeline' | 'groups'>,
   landing: SeriesPlanLanding,
   earlierTasks: readonly string[] = [],
+  codeTasks = '<IDS of the code tasks>',
 ): string | null {
   const project = landing.taskProject ? ` --project ${shellQuote(landing.taskProject)}` : '';
   const base = ` --base ${shellQuote(landing.branch)}${project}`;
@@ -1243,7 +1292,7 @@ export function seriesPlanFinishCommand(
   const grouped = answer.mode === 'kanban-code-group';
   return lastTaskCommand(
     landing, `${grouped ? ' --group-id <GROUP>' : ''}${base}`,
-    deps(grouped ? '<ID of the grouped merge>' : '<IDS of the code tasks>'),
+    deps(grouped ? '<ID of the grouped merge>' : codeTasks),
   );
 }
 
@@ -1257,8 +1306,28 @@ export type BlocPlanCommands = {
   here: PlanBlocEntry[];
   /** Blocs held back: what the pilot said was missing, the person's answer. */
   waiting: PlanWaitingBloc[];
-  /** The finishing task, held back while a bloc waits. */
+  /** The finishing task, held back while a bloc waits (one per line when
+   *  several branches wait). */
   finishLater?: string;
+};
+
+/** One job branch of a plan whose pipelines land on several (slice 13). */
+export type PlanJobBranch = {
+  landing: SeriesPlanLanding;
+  /** The pipelines whose parts start from it. */
+  pipelines: readonly string[];
+  /** Earlier rounds' tasks on this branch: its finishing task waits for them. */
+  earlierTasks: readonly string[];
+  /** Its finishing task already exists: no round creates another. */
+  finished: boolean;
+};
+
+export type BlocPlanCommandOptions = {
+  /** The job's finishing task already exists: no round creates another. */
+  finished?: boolean;
+  /** Several job branches, the first being the one the work coded in this
+   *  mission goes on; `landing` is then ignored. */
+  branches?: readonly PlanJobBranch[];
 };
 
 /**
@@ -1278,13 +1347,23 @@ export function blocPlanCommands(
   proposals: Readonly<Record<string, ResolvedBlocProposal>> = {},
   source: Pick<SeriesPlanAnswer, 'roles' | 'groups'> = view.answer,
   earlierTasks: readonly string[] = [],
+  more: BlocPlanCommandOptions = {},
 ): BlocPlanCommands {
-  const holdFinish = view.waiting.length > 0;
-  const commands = seriesPlanCommands(view.answer, view.volets, landing, lookup, { quiet: view.quiet, holdFinish, earlierTasks });
+  const branches = more.branches?.length ? more.branches : null;
+  const branchOf = (pipeline: string | undefined): PlanJobBranch | undefined =>
+    pipeline === undefined ? undefined : branches?.find((b) => b.pipelines.includes(pipeline));
+  const holdFinish = view.waiting.length > 0 || more.finished === true;
+  const commands = branches
+    ? seriesPlanCommands(view.answer, view.volets, null, lookup, {
+      quiet: view.quiet, partLanding: (i) => branchOf(view.voletPipelines[i])?.landing ?? null,
+    })
+    : seriesPlanCommands(view.answer, view.volets, landing, lookup, { quiet: view.quiet, holdFinish, earlierTasks });
   // The work coded in this mission beside Kanban blocs needs the job's branch
-  // too; a plan with no Kanban bloc already asked for it.
-  if (landing && view.kanban.length && view.here.length) {
-    commands.push(`${jobBranchCommand(landing)} ${shellQuote(landing.branch)}`);
+  // too; a plan with no Kanban bloc already asked for it. With several
+  // branches, it goes on the first.
+  const primary = branches ? branches[0]!.landing : landing;
+  if (primary && view.kanban.length && view.here.length) {
+    commands.push(`${jobBranchCommand(primary)} ${shellQuote(primary.branch)}`);
   }
   const partsOf = (name: string) => allVolets.filter((v) => blocOf(v) === name).map((v) => v.title);
   for (const name of view.newMission) {
@@ -1307,7 +1386,31 @@ export function blocPlanCommands(
       return entry;
     }),
   };
-  const finish = holdFinish && landing ? seriesPlanFinishCommand(view.answer, landing, earlierTasks) : null;
+  if (branches) {
+    // Each branch gets its finishing task once, in the round that leaves no
+    // bloc of its pipelines waiting. A held bloc holds the branch of the
+    // pipeline proposed for it; one proposed for a pipeline this round does
+    // not use gets a branch of its own later and holds none; one coded in a
+    // mission, or with no proposal, holds the first, where that work goes.
+    const held = new Set<PlanJobBranch>();
+    for (const bloc of view.waiting) {
+      const dest = proposals[bloc]?.destination;
+      const kanban = dest !== undefined && dest !== 'here' && dest !== 'new-mission';
+      const b = branchOf(dest) ?? (kanban ? undefined : branches[0]);
+      if (b) held.add(b);
+    }
+    const later: string[] = [];
+    for (const b of branches) {
+      if (b.finished) continue;
+      const cmd = seriesPlanFinishCommand(view.answer, b.landing, b.earlierTasks, `<IDS of the code tasks on ${b.landing.branch}>`);
+      if (!cmd) continue;
+      if (held.has(b)) later.push(cmd);
+      else commands.push(cmd);
+    }
+    if (later.length) out.finishLater = later.join('\n');
+    return out;
+  }
+  const finish = holdFinish && !more.finished && landing ? seriesPlanFinishCommand(view.answer, landing, earlierTasks) : null;
   if (finish) out.finishLater = finish;
   return out;
 }

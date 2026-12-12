@@ -50,6 +50,21 @@ export type SeriesPlanAnswer = {
    *  plan; models per bloc stay in `groups[<bloc>]`. Absent: the plan runs
    *  by `mode`, as before the field existed. */
   blocs?: Record<string, SeriesPlanBlocDestination>;
+  /** What the person changed, for this series, of how each pipeline lands its
+   *  work, keyed by pipeline id. An entry decides for that pipeline over
+   *  `branch`, `finish` and `resolves_issues`, which then apply only to the
+   *  pipelines the answer leaves out. Absent: every pipeline lands as its
+   *  definition says, else as its project does. */
+  landings?: Record<string, SeriesPlanPipelineLanding>;
+};
+
+/** One pipeline's landing as the planner's answer changes it
+ *  (`SeriesPlanAnswer.landings`): its job branch, what happens to that branch
+ *  at the end, and whether its pull request resolves the ideas' issues. */
+export type SeriesPlanPipelineLanding = {
+  branch?: SeriesPlanBranch;
+  finish?: SeriesPlanFinish;
+  resolves_issues?: boolean;
 };
 
 /** Where one bloc of a plan goes: the Kanban through a pipeline, coded in
