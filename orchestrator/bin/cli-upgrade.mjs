@@ -5,6 +5,18 @@ import { fileURLToPath } from 'node:url';
 export const UPGRADE_USAGE = 'Usage: timon upgrade [--force] [--json]';
 
 /**
+ * How to start the package's CLI launcher. On Windows it is `timon.cmd`, which
+ * Node refuses to spawn without a shell (CVE-2024-27980: `spawn EINVAL`, thrown
+ * synchronously), so it goes through `cmd.exe` with its arguments quoted by
+ * `windowsShimLaunch` (host/windows-shell). Pure, for the tests.
+ */
+export function cliCommand(launcher, args, shimLaunch, platform = process.platform) {
+  const shim = shimLaunch(launcher, args, platform);
+  if (shim) return { file: shim.file, args: shim.args, windowsVerbatimArguments: true };
+  return { file: launcher, args: [...args], windowsVerbatimArguments: false };
+}
+
+/**
  * `timon upgrade [--force] [--json]`: download, install, apply and approve a
  * newer Timon on this machine, the flow of
  * `plugins-bundled/updates/upgrade.ts`; this file only wires it to the
@@ -16,7 +28,8 @@ export const UPGRADE_USAGE = 'Usage: timon upgrade [--force] [--json]';
  * programs (the new package's CLI) and HTTP run.
  *
  * `ctx`: `{ loadDist, httpRaw, updateRequest, timonHome, packaged }` from
- * bin/timon, and `write` (stdout by default) for the tests.
+ * bin/timon, and `write` (stdout by default) and `spawn` (node's by default)
+ * for the tests.
  */
 export async function cmdUpgrade(rest, daemonSpec, ctx) {
   const known = new Set(['--force', '--json', '--finish']);
@@ -28,6 +41,8 @@ export async function cmdUpgrade(rest, daemonSpec, ctx) {
   const { UpdateDownloader } = await ctx.loadDist('plugins-bundled/updates/download');
   const { DOWNLOAD_MESSAGES } = await ctx.loadDist('plugins-bundled/updates/remote');
   const { runUpgrade } = await ctx.loadDist('plugins-bundled/updates/upgrade');
+  const { windowsShimLaunch } = await ctx.loadDist('host/windows-shell');
+  const spawnChild = ctx.spawn ?? spawn;
 
   const platform = process.platform;
   // This CLI's own package: bin/ sits in its orchestrator directory.
@@ -100,7 +115,20 @@ export async function cmdUpgrade(rest, daemonSpec, ctx) {
       const env = { ...process.env, TIMON_HOME: home };
       delete env.TIMON_CLI_REEXEC;
       let output = '';
-      const child = spawn(launcher, args, { env, stdio: json ? ['ignore', 'pipe', 'pipe'] : 'inherit', windowsHide: true });
+      const command = cliCommand(launcher, args, windowsShimLaunch, platform);
+      let child;
+      try {
+        child = spawnChild(command.file, command.args, {
+          env,
+          stdio: json ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+          windowsHide: true,
+          windowsVerbatimArguments: command.windowsVerbatimArguments,
+        });
+      } catch (error) {
+        // A launch refused before any process exists is a failed step, not a crash.
+        resolve({ code: 127, output: `${error instanceof Error ? error.message : String(error)}\n` });
+        return;
+      }
       child.stdout?.setEncoding('utf8').on('data', (chunk) => { output += chunk; });
       child.stderr?.setEncoding('utf8').on('data', (chunk) => { output += chunk; });
       child.once('error', (error) => resolve({ code: 127, output: `${output}${error.message}\n` }));
