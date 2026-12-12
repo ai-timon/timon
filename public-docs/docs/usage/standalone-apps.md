@@ -47,12 +47,12 @@ The **Preview** shows the icon at 16, 32 and 128 pixels on a light and on a dark
 | --- | --- |
 | Windows | Start menu, in the **Timon Apps** folder, under the name you chose. The app's window has its own taskbar button with its logo, separate from Timon's. Right-click the button to pin it to the taskbar. |
 | macOS | **Applications › Timon Apps** in your home folder (`~/Applications/Timon Apps/<name>.app`). Open it from the Finder, Launchpad or the Dock. It is an application of its own: its name and icon appear in the Dock, the app switcher (Cmd-Tab) and the menu bar, with **Quit <name>** in its menu. To keep it in the Dock, right-click its icon and choose **Options › Keep in Dock**. |
-| Linux | The applications menu or grid, among the utilities, with its icon. The window groups under the app's own icon in the dock or taskbar, separate from Timon's. Its launcher is `~/.local/share/applications/timon-app-<id>.desktop`. |
+| Linux | The applications menu or grid, among the utilities, with its icon. The app runs apart from Timon, so its window groups under the app's own icon in the dock or taskbar, separate from Timon's. Its launcher is `~/.local/share/applications/timon-app-<id>.desktop`. |
 
 ## Use the app
 
 - **Open it** from its launcher, or from the plugin's sheet in Timon with **Open**. If Timon is not running, it starts first; only the app's window opens, not Timon's main window. Opening the app again brings its window back rather than opening a second one.
-- **Close its window** when you are done: Timon keeps running, in the notification area or the menu bar. The window remembers its size and place.
+- **Close its window** when you are done: Timon keeps running, in the notification area or the menu bar. The window remembers its size and place. On macOS and Linux the app runs apart from Timon: quitting Timon leaves the app's window open.
 - **Badge and notifications**: if the plugin uses them, a count appears on the app's icon (on Linux, in docks that show counts, such as the Ubuntu dock and KDE's task manager), and the app can show system notifications under its name. The first time, Timon asks *Allow <name> to show notifications?*; your answer is kept for this app until you uninstall it. Clicking a notification opens the app.
 - **Tray icon**: an app whose plugin asks for one shows an icon in the system tray while its window is open, with **Open** and **Close** in its menu.
 - **Email links**: an email app can offer, in its own settings, to open the email links of your computer. Timon then asks *Open email links with <name>?*, and nothing changes unless you click **Use <name>**. From then on, clicking an email address anywhere opens a new message in the app; it is never sent without you. Turn it off in the app, or pick another email app in your system's settings.

@@ -28,12 +28,13 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Starts the bundle's executable apart from this process and writes `handoff`
+ * Starts an app's process apart from this one (the bundle's executable on
+ * macOS, Timon's own with `--timon-app=<id>` on Linux) and writes `handoff`
  * on its stdin, the one channel only the two hold. Resolves once it started.
  */
-export function startWithHandoff(executable: string, handoff: MacAppHandoff): Promise<{ exited: Promise<void> }> {
+export function startWithHandoff(executable: string, handoff: MacAppHandoff, args: readonly string[] = []): Promise<{ exited: Promise<void> }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, [], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], env: process.env });
+    const child = spawn(executable, [...args], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], env: process.env });
     const exited = new Promise<void>((done) => { child.once('exit', () => done()); });
     child.once('error', reject);
     // The app reads stdin to its end; a pipe broken by an app that quit at once is not the caller's failure.

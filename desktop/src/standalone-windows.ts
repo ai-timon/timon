@@ -43,6 +43,8 @@ import { isWindowOrigin } from './window-permissions.js';
 
 const BOUNDS_FILE = 'standalone-windows.json';
 const GRANTS_FILE = 'standalone-grants.json';
+/** What a window keeps of an app in its data directory: where it was, what the person answered. */
+export const STANDALONE_WINDOW_FILES = [BOUNDS_FILE, GRANTS_FILE] as const;
 /** How long what the shell read of an app serves a bridge call before it is read again. */
 const INFO_MAX_AGE_MS = 30_000;
 /** How long a window waits for the app's name and size before it opens without them. */
@@ -53,6 +55,12 @@ const NOTIFICATIONS_KEPT = 20;
 export interface StandaloneWindowsDeps {
   /** The data directory: where the windows' places and the person's answers are kept. */
   home: string;
+  /**
+   * Where the email app is recorded, when not in `home`: a Linux app's process
+   * shares Timon's record, since Timon receives the system's email links.
+   * Read again at each use: another process may have changed it.
+   */
+  mailHome?: string;
   /** `standalone-preload.cjs`. */
   preload: string;
   frameless: boolean;
@@ -130,7 +138,7 @@ function writeAtomic(path: string, text: string): void {
 }
 
 /** Electron's name and `CHROME_DESKTOP`, read when a window is made (`withLinuxIdentity`). */
-const linuxIdentity = {
+export const linuxIdentity = {
   get: (): LinuxIdentity => ({ name: app.getName(), desktop: process.env.CHROME_DESKTOP }),
   set: (value: LinuxIdentity): void => {
     app.setName(value.name);
@@ -148,18 +156,27 @@ export class StandaloneWindows {
   private readonly grants: Map<string, Partial<Record<StandalonePermission, GrantAnswer>>>;
   private bounds: Map<string, StandaloneBounds>;
   private gdbusMissing = false;
-  /** The app the person made their email app, or `null`. */
-  private mailHandler: string | null;
 
   constructor(private readonly deps: StandaloneWindowsDeps) {
     this.grants = parseStandaloneGrants(readJson(join(deps.home, GRANTS_FILE)));
     this.bounds = parseStandaloneBounds(readJson(join(deps.home, BOUNDS_FILE)));
-    this.mailHandler = parseMailHandler(readJson(join(deps.home, MAIL_HANDLER_FILE)));
+  }
+
+  private get mailDir(): string { return this.deps.mailHome ?? this.deps.home; }
+
+  /** The app the person made their email app, or `null`. */
+  private get mailHandler(): string | null {
+    return parseMailHandler(readJson(join(this.mailDir, MAIL_HANDLER_FILE)));
   }
 
   /** The app `mailto:` links open in, or `null` when the person made none their email app. */
   mailApp(): string | null {
     return this.mailHandler;
+  }
+
+  /** The name of app `id` as last read, or `null` before it was. */
+  appName(id: string): string | null {
+    return this.entries.get(id)?.info?.name ?? null;
   }
 
   /** How many app windows are open, or about to. */
@@ -644,8 +661,7 @@ export class StandaloneWindows {
         this.deps.log(`[standalone] mailto: links: the system refused ${entry.id}`);
         return { active: false, refused: true };
       }
-      this.mailHandler = entry.id;
-      this.saveMailHandler();
+      this.saveMailHandler(entry.id);
       this.deps.log(`[standalone] mailto: links now open ${entry.id}`);
       return { active: true };
     });
@@ -669,16 +685,15 @@ export class StandaloneWindows {
 
   private releaseMailto(): void {
     if (this.deps.mailto.held() && !this.deps.mailto.release()) this.deps.log('[standalone] mailto: links: the system kept them');
-    this.mailHandler = null;
-    this.saveMailHandler();
+    this.saveMailHandler(null);
   }
 
-  private saveMailHandler(): void {
-    const path = join(this.deps.home, MAIL_HANDLER_FILE);
+  private saveMailHandler(id: string | null): void {
+    const path = join(this.mailDir, MAIL_HANDLER_FILE);
     try {
-      if (this.mailHandler) {
-        mkdirSync(this.deps.home, { recursive: true });
-        writeAtomic(path, serializeMailHandler(this.mailHandler));
+      if (id) {
+        mkdirSync(this.mailDir, { recursive: true });
+        writeAtomic(path, serializeMailHandler(id));
       } else rmSync(path, { force: true });
     } catch (error) {
       this.deps.log(`[standalone] the email app could not be saved (${(error as Error).message})`);
