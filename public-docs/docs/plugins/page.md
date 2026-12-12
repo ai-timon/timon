@@ -68,6 +68,8 @@ A gesture the manifest did not declare resolves to `false` and sends nothing. In
 
 In the desktop app the window belongs to the app: a second launch brings it back rather than opening another, it remembers its size and place, and closing it leaves Timon running. A page of Timon your page navigates to, with `ctx.navigate` for instance, opens in a Timon window while the app's window stays on your page; a web address opens in the person's browser.
 
+On macOS the installed app is an application of its own, in `~/Applications/Timon Apps`: its name and icon show in the Dock, the app switcher and the menu bar, and it opens from Launchpad or Finder too (Timon starts first when it was not running). Its window runs in a process apart from Timon's, signed in with the person's Timon session, but with a browser storage of its own: what your page keeps in `localStorage` or IndexedDB in the app is not what it keeps in a Timon window. Keep the state both need on your plugin's server side. A Timon update rebuilds the app at its next start.
+
 `mailHandler.set(true)` never changes anything by itself: the desktop app shows its own dialog, and only the person's "Use" makes your app the email app of their computer. From then on an email link clicked anywhere opens your app's window with the link in its address, as a `mailto` query parameter (`/standalone/<id>?mailto=mailto%3A…`): read it when your page loads, open a new message from it (never send it), then remove it from the address so a reload does not open it again. Offer the setting only where `mailHandler` is not `null`.
 
 ## Layout authors
