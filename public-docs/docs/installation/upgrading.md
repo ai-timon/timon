@@ -150,8 +150,9 @@ database. This includes data from 0.1.0 that has no recorded version. A new
 installation without a database starts normally. Closing the application or
 restarting the service does not give approval. Until you approve, a `timon`
 command of the new package that opens your data (`timon export`, `timon plugin`…)
-stops with a message instead of updating them; `timon update` and `timon doctor`
-keep working.
+stops with a message instead of updating them; `timon update`, `timon upgrade`,
+`timon service` and `timon doctor` keep working. `timon service start` starts a
+daemon that waits for your approval, and says so.
 
 **With the desktop app.** Quit Timon completely (from the tray or menu bar,
 not just its window), then open it again. It moves the service onto the new
@@ -187,12 +188,19 @@ data first. It ends with `Timon <version> now runs (was <previous>).`, or
   `up_to_date`, `needs_privileges`, `missions_running`, `handed_over`,
   `manual` or `failed`, with the commands to run next); the exit status is 0
   only when the update is done.
-- On Windows, it starts the setup program silently and returns: run
-  `timon upgrade` again once it is done (a minute or two) to approve the
-  update. When Timon was installed for all users, Windows asks for
-  administrator permission, which a session without a desktop (SSH) cannot
-  show: run the downloaded setup program from the desktop instead
+- On Windows, it starts the setup program silently, in a scheduled task of its
+  own so that it keeps running once your SSH session ends, and returns. The
+  setup program writes its progress and exit code to
+  `%TEMP%\timon-update-installer.log`. Run `timon upgrade` again once it is
+  done (a minute or two): it starts the service if it is stopped, then
+  approves the update and ends with `Timon <version> is up to date.` When
+  Timon was installed for all users, Windows asks for administrator
+  permission, which a session without a desktop (SSH) cannot show: run the
+  downloaded setup program from the desktop instead
   (`%USERPROFILE%\.timon\updates\<version>\`).
+- When the daemon does not answer, it starts the service first
+  (`timon service start`). When the daemon already waits for approval, it
+  approves it directly.
 - An AppImage is not replaced by `timon upgrade`: it downloads it and says where.
 
 If `timon upgrade` stops on a step, the steps below do the same thing one by

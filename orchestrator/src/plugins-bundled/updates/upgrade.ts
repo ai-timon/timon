@@ -19,6 +19,11 @@
  * installer replaces the files this CLI runs from; running `timon upgrade`
  * again once it is done finishes.
  *
+ * A second run finishes what the first left: a stopped service is started
+ * (`timon service start` of the installed package), and a daemon that waits
+ * for approval, which serves nothing but the update routes, is approved
+ * without asking it for updates first.
+ *
  * Every step is a dependency, so the flow is tested without a network, a
  * package tool or a daemon. No database import: the CLI loads it before any
  * approval.
@@ -103,16 +108,30 @@ export async function runUpgrade(options: UpgradeOptions, deps: UpgradeDeps): Pr
   if (!deps.packaged) {
     return result(false, 'failed', null, null, 'Run this with the `timon` command of an installed Timon package: a copy run from the sources updates with git.');
   }
-  const before = await deps.updateStatus();
+  let before = await deps.updateStatus();
+  if (!before && !options.finish) {
+    // A stopped service is started here: after an installer, nothing else may (Windows over SSH).
+    const started = await startService(deps, say);
+    if ('failure' in started) return result(false, 'failed', null, null, started.failure, ['timon service status', UPGRADE_COMMAND]);
+    before = started.status;
+  }
   const from = before?.daemonVersion ?? null;
   let target = deps.cliVersion;
   // Asked once: the missions the person agreed to wait for or to stop do not change between two steps.
   let guarded = options.finish;
+  // A daemon waiting for approval serves the update routes only: no check, no mission, nothing to stop.
+  const waiting = before !== null && before.status !== 'ready';
+  if (waiting) {
+    say(before!.status === 'pending'
+      ? `Timon ${before!.daemonVersion} runs and waits for approval to update your data.`
+      : `Timon ${before!.daemonVersion} runs and has not opened your data yet (${before!.status}).`);
+    guarded = true;
+  }
 
-  if (!options.finish) {
+  if (!options.finish && !waiting) {
     const status = await deps.check();
     if (!status) {
-      return result(false, 'failed', from, null, 'The Timon daemon does not answer: start it with `timon service start`, then run `timon upgrade` again.', ['timon service start', UPGRADE_COMMAND]);
+      return result(false, 'failed', from, null, `The Timon daemon did not answer the update check: run \`${UPGRADE_COMMAND}\` again in a moment.`, [UPGRADE_COMMAND]);
     }
     // First, whatever follows: a machine left on a test list must show it.
     if (status.releasesOverride) say(`release list overridden: ${status.releasesOverride}`);
@@ -144,7 +163,8 @@ export async function runUpgrade(options: UpgradeOptions, deps: UpgradeDeps): Pr
             installed.command ? [installed.command, UPGRADE_COMMAND] : []);
         case 'handed_over':
           return result(true, 'handed_over', from, offer.version,
-            `The Timon ${offer.version} installer runs in the background. When it is done (a minute or two), run \`${UPGRADE_COMMAND}\` again to start the service and approve the update. `
+            `The Timon ${offer.version} installer runs in a scheduled task of its own, which outlives this session; it writes to %TEMP%\\timon-update-installer.log. `
+            + `When it is done (a minute or two), run \`${UPGRADE_COMMAND}\` again to start the service and approve the update. `
             + 'If Timon was installed for all users, Windows asks for administrator rights, which a session without a desktop cannot show: then run the installer from the desktop.',
             [UPGRADE_COMMAND]);
         default:
@@ -183,6 +203,25 @@ export async function runUpgrade(options: UpgradeOptions, deps: UpgradeDeps): Pr
   }
 
   return approveStep(from, target, deps, say, result);
+}
+
+/**
+ * `timon service start` of the installed package, then waits for its daemon,
+ * which may first wait for approval: it still answers the update routes.
+ */
+async function startService(deps: UpgradeDeps, say: (line: string) => void): Promise<{ status: DataUpdateStatus } | { failure: string }> {
+  say('The Timon daemon does not answer: starting its service…');
+  const started = await deps.runCli(cliLauncherIn(deps.packageRoot, deps.platform), ['service', 'start']);
+  for (const line of started.output.split(/\r?\n/).map((text) => text.trimEnd()).filter(Boolean)) say(line);
+  if (started.code !== 0) {
+    return { failure: `The Timon service could not be started. Check it with \`timon service status\`, then run \`${UPGRADE_COMMAND}\` again.` };
+  }
+  for (let attempt = 0; attempt < STATUS_ATTEMPTS; attempt += 1) {
+    const status = await deps.updateStatus();
+    if (status) return { status };
+    await deps.sleep(STATUS_WAIT_MS);
+  }
+  return { failure: `The Timon service was started, but its daemon does not answer yet. Check it with \`timon service status\`, then run \`${UPGRADE_COMMAND}\` again.` };
 }
 
 async function missionGuard(options: UpgradeOptions, deps: UpgradeDeps): Promise<string | null> {

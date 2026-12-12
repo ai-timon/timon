@@ -10,9 +10,11 @@
  *  - macOS `.pkg`: `installer -pkg <file> -target /`, with the same sudo rule.
  *    A Mac mini driven over SSH has no window for the administrator prompt
  *    the desktop app uses (`desktop/src/update-installer.ts`).
- *  - Windows: the NSIS installer with the desktop's own silent flags, started
- *    detached: it stops the service and replaces the files the running CLI
- *    and daemon are executed from, so neither can wait on it. A per-machine
+ *  - Windows: the NSIS installer with the desktop's own silent flags, run by
+ *    a scheduled task of its own (`windows-run-task.ts`): it stops the
+ *    service and replaces the files the running CLI and daemon are executed
+ *    from, so neither can wait on it, and a child of an SSH session dies with
+ *    the session. Its log is `%TEMP%\timon-update-installer.log`. A per-machine
  *    installation asks for UAC, which a session without a desktop (SSH)
  *    cannot show: the installer then exits without installing, and the next
  *    `timon upgrade` says the version did not change.
@@ -151,15 +153,22 @@ export function runSystemCommand(command: SystemCommand, interactive: boolean): 
   });
 }
 
+/** Where the Windows installer's task writes its start line, output and exit code. */
+export const installerLogFile = (temp: string): string => join(temp, 'timon-update-installer.log');
+
 const defaultDeps = (): InstallDeps => ({
   run: runSystemCommand,
   launchDetached: async (command) => {
-    const { spawnDetachedGeneric } = await import('./detached.js');
     const { tmpdir } = await import('node:os');
-    await spawnDetachedGeneric({
-      cmd: command.file, args: command.args, env: process.env, cwd: tmpdir(),
-      logFile: join(tmpdir(), 'timon-update-installer.log'), name: 'timon-update-installer',
-    });
+    const logFile = installerLogFile(tmpdir());
+    if (process.platform === 'win32') {
+      // A detached child dies with the SSH session's job object (`windows-run-task.ts`).
+      const { runInWindowsTask } = await import('./windows-run-task.js');
+      await runInWindowsTask({ name: 'TimonUpdateInstaller', file: command.file, args: command.args, cwd: tmpdir(), logFile });
+      return;
+    }
+    const { spawnDetachedGeneric } = await import('./detached.js');
+    await spawnDetachedGeneric({ cmd: command.file, args: command.args, env: process.env, cwd: tmpdir(), logFile, name: 'timon-update-installer' });
   },
 });
 
@@ -283,9 +292,18 @@ export type FinisherSpec = {
  * Starts the new package's CLI to move the service onto it and approve the
  * migration. That restarts the daemon that calls this, so the CLI must live
  * outside it: a transient scope on Linux (the service's cgroup is emptied on
- * restart), a new session on macOS (launchd kills the job's group).
+ * restart), a new session on macOS (launchd kills the job's group), a
+ * scheduled task of its own on Windows (stopping the service's task ends its
+ * job, a detached child included). The task carries `TIMON_HOME` only: the
+ * rest of the daemon's environment can hold secrets, and a task's definition
+ * is readable.
  */
 export async function launchUpgradeFinisher(spec: FinisherSpec): Promise<void> {
+  if (spec.platform === 'win32') {
+    const { runInWindowsTask } = await import('./windows-run-task.js');
+    await runInWindowsTask({ name: 'TimonUpgradeFinisher', file: spec.launcher, args: spec.args, cwd: spec.home, env: { TIMON_HOME: spec.home }, logFile: spec.logFile });
+    return;
+  }
   const source = spec.env ?? process.env;
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(source)) if (!SERVICE_ONLY_ENV.test(key)) env[key] = value;

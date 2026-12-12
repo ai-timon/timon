@@ -142,10 +142,51 @@ test('Windows: the installer is handed over, the next run approves', async () =>
   w.disk.version = '0.1.16';
   w.daemon.version = '0.1.16';
   w.daemon.status = 'pending';
-  const second = await runUpgrade({ force: false, finish: false }, { ...w.deps, cliVersion: '0.1.16', check: async () => UP_TO_DATE });
+  // A daemon waiting for approval serves the update routes only: its check answers 503.
+  const refused = async (): Promise<UpdateStatus> => { throw new Error('The daemon refused the update check (HTTP 503).'); };
+  const second = await runUpgrade({ force: false, finish: false }, { ...w.deps, cliVersion: '0.1.16', check: refused });
   assert.equal(second.outcome, 'up_to_date', second.message);
+  assert.equal(second.message, 'Timon 0.1.16 is up to date.');
   assert.ok(w.calls.includes('approve 0.1.16'));
   assert.ok(!w.calls.some((call) => call.includes('update apply')), 'Windows has no staged copy to move');
+  assert.ok(second.lines.includes('Timon 0.1.16 runs and waits for approval to update your data.'));
+});
+
+test('Windows: a service the installer left stopped is started by the next run, then approved', async () => {
+  const w = world({ platform: 'win32', packageRoot: 'C:\\Users\\ann\\AppData\\Local\\Programs\\Timon', format: 'nsis', cliVersion: '0.1.16' });
+  w.disk.version = '0.1.16';
+  w.daemon.version = null;
+  w.deps.runCli = async (launcher, args) => {
+    w.calls.push(`${launcher} ${args.join(' ')}`);
+    w.daemon.version = '0.1.16';
+    w.daemon.status = 'pending';
+    return { code: 0, output: 'service started (scheduled task TimonOrchestrator)\n' };
+  };
+  w.deps.check = async () => { throw new Error('The daemon refused the update check (HTTP 503).'); };
+  const result = await runUpgrade({ force: false, finish: false }, w.deps);
+  assert.equal(result.outcome, 'up_to_date', result.message);
+  assert.deepEqual(w.calls, ['C:\\Users\\ann\\AppData\\Local\\Programs\\Timon\\cli\\timon.cmd service start', 'approve 0.1.16']);
+  assert.ok(result.lines.includes('service started (scheduled task TimonOrchestrator)'));
+});
+
+test('Linux: a stopped service is started, then the installed package is applied and approved', async () => {
+  const w = world({ cliVersion: '0.1.16', check: async () => UP_TO_DATE });
+  w.disk.version = '0.1.16';
+  w.daemon.version = null;
+  const apply = w.deps.runCli;
+  w.deps.runCli = async (launcher, args) => {
+    if (args[0] !== 'service') return apply(launcher, args);
+    w.calls.push(`${launcher} ${args.join(' ')}`);
+    // The service still runs the previous staged copy.
+    w.daemon.version = '0.1.15';
+    w.daemon.status = 'ready';
+    return { code: 0, output: '' };
+  };
+  const result = await runUpgrade({ force: false, finish: false }, w.deps);
+  assert.equal(result.outcome, 'upgraded', result.message);
+  assert.equal(result.from, '0.1.15');
+  // The started daemon may resume missions: moving the service still asks about them first.
+  assert.deepEqual(w.calls, ['/opt/Timon/cli/timon service start', 'missions', '/opt/Timon/cli/timon update apply', 'approve 0.1.16']);
 });
 
 test('--finish (started by the daemon): no check, no guard, apply and approve', async () => {
@@ -172,13 +213,27 @@ test('up to date: nothing applied, nothing approved', async () => {
   assert.deepEqual(w.calls, []);
 });
 
-test('a source checkout, or a daemon that does not answer', async () => {
+test('a source checkout, or a service that cannot be started or never answers', async () => {
   assert.equal((await runUpgrade({ force: false, finish: false }, world({ packaged: false }).deps)).outcome, 'failed');
-  const down = world({ check: async () => null });
+  const down = world({ runCli: async () => ({ code: 1, output: 'no service installed\n' }) });
   down.daemon.version = null;
   const result = await runUpgrade({ force: false, finish: false }, down.deps);
   assert.equal(result.outcome, 'failed');
-  assert.deepEqual(result.commands, ['timon service start', 'timon upgrade']);
+  assert.deepEqual(result.commands, ['timon service status', 'timon upgrade']);
+  assert.ok(!down.calls.includes('check'));
+  const silent = world({ runCli: async () => ({ code: 0, output: '' }) });
+  silent.daemon.version = null;
+  const quiet = await runUpgrade({ force: false, finish: false }, silent.deps);
+  assert.equal(quiet.outcome, 'failed');
+  assert.match(quiet.message, /started, but its daemon does not answer yet/);
+});
+
+test('--finish never starts the service itself', async () => {
+  const w = world({ cliVersion: '0.1.16' });
+  w.daemon.version = null;
+  w.disk.version = '0.1.16';
+  await runUpgrade({ force: true, finish: true }, w.deps);
+  assert.ok(!w.calls.some((call) => call.endsWith('service start')));
 });
 
 test('a failed apply or migration says what to run', async () => {

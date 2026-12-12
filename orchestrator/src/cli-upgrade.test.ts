@@ -12,7 +12,8 @@ import { join } from 'node:path';
 const HOME = mkdtempSync(join(tmpdir(), 'timon-cli-upgrade-'));
 process.env.TIMON_HOME = HOME;
 
-const { cmdUpgrade, UPGRADE_USAGE } = await import('../bin/cli-upgrade.mjs');
+const { cmdUpgrade, cliCommand, UPGRADE_USAGE } = await import('../bin/cli-upgrade.mjs');
+const { windowsShimLaunch } = await import('./host/windows-shell.js');
 const { timonVersion } = await import('./data-version.js');
 
 type Raw = { ok: boolean; status: number; body: unknown };
@@ -39,7 +40,7 @@ function ctx(overrides: Partial<{ packaged: boolean; check: Raw; status: unknown
 }
 
 /** Runs with `write` collecting what the command prints: the test runner owns the real stdout. */
-async function capture(args: string[], value: ReturnType<typeof ctx>['value']): Promise<string> {
+async function capture(args: string[], value: ReturnType<typeof ctx>['value'] & { spawn?: (file: string) => unknown }): Promise<string> {
   let out = '';
   await cmdUpgrade(args, undefined, { ...value, write: (text: string) => { out += text; } });
   return out;
@@ -74,13 +75,47 @@ test('--json, nothing newer: up to date, in English, exit 0', async () => {
   assert.notEqual(process.exitCode, 1);
 });
 
-test('a daemon that does not answer: the commands to start it, in plain text', async () => {
+test('a daemon that does not answer: its service is started, and what to check when that fails, in plain text', async () => {
+  const { value, calls } = ctx();
+  value.httpRaw = async () => { throw new TypeError('fetch failed'); };
+  value.updateRequest = async () => { throw new TypeError('fetch failed'); };
+  // This checkout has no package launcher next to it: `timon service start` cannot run.
+  const out = await capture([], value);
+  assert.match(out, /The Timon daemon does not answer: starting its service/);
+  assert.match(out, /The Timon service could not be started/);
+  assert.match(out, /^ {2}timon service status$/m);
+  assert.deepEqual(calls, []);
+  assert.equal(process.exitCode, 1);
+  process.exitCode = 0;
+});
+
+test('on Windows the package launcher timon.cmd starts through cmd.exe, its arguments quoted verbatim', () => {
+  const launcher = 'C:\\Program Files\\Timon\\resources\\cli\\timon.cmd';
+  const command = cliCommand(launcher, ['service', 'start'], windowsShimLaunch, 'win32');
+  assert.equal(command.file, process.env.comspec || 'cmd.exe');
+  assert.deepEqual(command.args.slice(0, 3), ['/d', '/s', '/c']);
+  // The launcher re-reads its line (`%*`), hence the metas escaped twice, as for any shim.
+  assert.equal(command.args[3], '"C:\\Program^ Files\\Timon\\resources\\cli\\timon.cmd ^^^"service^^^" ^^^"start^^^""');
+  assert.equal(command.windowsVerbatimArguments, true);
+  const posix = cliCommand('/opt/Timon/cli/timon', ['service', 'start'], windowsShimLaunch, 'linux');
+  assert.deepEqual(posix, { file: '/opt/Timon/cli/timon', args: ['service', 'start'], windowsVerbatimArguments: false });
+});
+
+test('a launch refused synchronously (spawn EINVAL) ends on the service message, not a stack', async () => {
   const { value } = ctx();
   value.httpRaw = async () => { throw new TypeError('fetch failed'); };
   value.updateRequest = async () => { throw new TypeError('fetch failed'); };
-  const out = await capture([], value);
-  assert.match(out, /The Timon daemon does not answer/);
-  assert.match(out, /^ {2}timon service start$/m);
+  const spawned: string[] = [];
+  const out = await capture([], {
+    ...value,
+    spawn: (file: string) => {
+      spawned.push(file);
+      throw Object.assign(new Error('spawn EINVAL'), { code: 'EINVAL' });
+    },
+  });
+  assert.equal(spawned.length, 1);
+  assert.match(out, /spawn EINVAL/);
+  assert.match(out, /The Timon service could not be started/);
   assert.equal(process.exitCode, 1);
   process.exitCode = 0;
 });
