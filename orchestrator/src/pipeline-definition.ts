@@ -561,6 +561,46 @@ export const remoteWritesSchema = z.strictObject({
   steps: z.array(slug).max(MAX_STEPS).optional(),
 });
 
+/**
+ * How a pipeline's work lands, a pipeline-level setting: `branch` says where
+ * its tasks work (`job`: one branch for the job; `target`: each task starts
+ * from the project's target and lands there), `finish` what happens to a job
+ * branch at the end (`merge`: it lands the way the project lands; `keep`: the
+ * work stays on it). Absent = the pipeline follows its project, as every
+ * pipeline did before; a project may set its own (`kanban-pipeline-adjustments.ts`).
+ */
+export const LANDING_BRANCHES = ['job', 'target'] as const;
+export const LANDING_FINISHES = ['merge', 'keep'] as const;
+export const pipelineLandingSchema = z.strictObject({
+  branch: z.enum(LANDING_BRANCHES),
+  finish: z.enum(LANDING_FINISHES).optional(),
+});
+export type PipelineLanding = z.output<typeof pipelineLandingSchema>;
+
+/** Does a step touch the chain's Git work: write or read its worktree, merge
+ *  its branch, or open its pull request? A pipeline with none has nothing to land. */
+export function touchesRepository(step: CapabilityStep): boolean {
+  return step.kind === 'review' || !hasCapability(step, 'none');
+}
+
+/** Why `landing` does not fit the steps, each issue located under `path`. */
+export function landingIssues(
+  landing: PipelineLanding,
+  steps: readonly CapabilityStep[],
+  path: (string | number)[] = ['landing'],
+): { path: (string | number)[]; message: string }[] {
+  const issues: { path: (string | number)[]; message: string }[] = [];
+  if (!steps.some(touchesRepository)) {
+    issues.push({ path, message: 'a pipeline with no step that touches the repository has nothing to land' });
+  } else if (landing.branch === 'target' && steps.some((s) => s.kind === 'open_pr')) {
+    issues.push({ path: [...path, 'branch'], message: 'a pipeline with an open_pr step works on a job branch: its pull request needs one' });
+  }
+  if (landing.branch === 'target' && landing.finish !== undefined) {
+    issues.push({ path: [...path, 'finish'], message: 'only a job branch has an end: with branch target the work lands on the target' });
+  }
+  return issues;
+}
+
 const definitionShape = z.strictObject({
   id: slug,
   name: z.string().trim().min(1).max(120),
@@ -571,6 +611,8 @@ const definitionShape = z.strictObject({
   remoteWrites: remoteWritesSchema.optional(),
   /** Present when a step names a plugin kind or proof. */
   plugins: pluginRecordSchema.optional(),
+  /** How the work lands; absent = the project decides (`pipelineLandingSchema`). */
+  landing: pipelineLandingSchema.optional(),
 });
 
 /**
@@ -746,6 +788,7 @@ function definitionIssues(def: z.output<typeof definitionShape>, ctx: z.Refineme
   if (def.remoteWrites && !def.steps.some((s) => s.kind === 'open_pr' || isPluginStepKind(s.kind))) {
     ctx.addIssue({ code: 'custom', path: ['remoteWrites'], message: 'only a pipeline that writes on a remote records who allowed it' });
   }
+  if (def.landing) for (const issue of landingIssues(def.landing, def.steps)) ctx.addIssue({ code: 'custom', ...issue });
   if (def.plugins) {
     const used = new Set(pluginExtensionsOf(def));
     for (const id of Object.keys(def.plugins)) {
