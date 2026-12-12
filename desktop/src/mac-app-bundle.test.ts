@@ -381,3 +381,11 @@ test('a record edited to point outside the folder of bundles is ignored', async 
   await installer.uninstall({ id: ID });
   assert.ok(existsSync(join(root, 'victim.app')));
 });
+
+test("the installer never touches Timon.app through Electron's asar-aware fs", () => {
+  // Inside Electron, `node:fs` clones `app.asar` as a folder: the bundle would not start
+  // (mac-app-bundle-smoke.test.ts proves it in a real Electron, opt-in).
+  const source = readFileSync(new URL('./mac-app-bundle.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /from 'node:fs(\/promises)?'/);
+  assert.match(source, /process\.versions\.electron \? 'original-fs' : 'node:fs'/);
+});
