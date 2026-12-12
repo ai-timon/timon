@@ -134,7 +134,7 @@ import { LOCALE_COOKIE, ShellLocale } from './shell-locale.js';
 import { devShellName } from './linux-desktop.js';
 import { WINDOWS_APP_USER_MODEL_ID, windowsUserTasks } from './jump-list.js';
 import { ErrorBoxGate, quitAfterBox, type ShutdownWindow } from './shutdown-sequence.js';
-import { appIconStoreIn, type AppLauncherInstaller } from './app-install.js';
+import { appIconStoreIn, type AppLauncherInstaller, type LaunchCommand } from './app-install.js';
 import { createAppInstaller, rasterizeInHiddenWindow, shellLaunchCommand } from './app-install-electron.js';
 import { STANDALONE_INSTALL_CHANNELS, standaloneAppIds, standaloneInstallHandlers, startupLauncherPlan } from './standalone-install-ipc.js';
 import {
@@ -147,7 +147,7 @@ import { createMacAppInstaller, startMacApp } from './mac-app-electron.js';
 import { MAC_APP_HANDOFF_VERSION, handoffCookies, parseMacAppHandoff, routeFromArgv, type MacAppHandoff } from './mac-app-handoff.js';
 import { startWithHandoff } from './mac-app-ops.js';
 import { macAppOfThisProcess, runMacAppProcess } from './mac-app-process.js';
-import { LinuxAppProcesses, linuxAppFromArgv } from './linux-app-launch.js';
+import { LinuxAppProcesses, inheritedSwitches, linuxAppFromArgv } from './linux-app-launch.js';
 import { runLinuxAppProcess } from './linux-app-process.js';
 import { shellUserData } from './standalone-app-process.js';
 
@@ -1058,7 +1058,11 @@ async function startLinuxApp(own: LinuxAppProcesses, windowsOf: StandaloneWindow
   if (!handoff) { console.log(`[standalone] ${id}: no handoff could be made, its window opens in Timon`); return false; }
   const running = own.running(id);
   try {
-    await own.start(id, handoff);
+    const { exited } = await own.start(id, handoff);
+    if (!(await own.started(id, exited))) {
+      console.log(`[standalone] ${id}: its process exited before taking its lock, its window opens in Timon`);
+      return false;
+    }
     console.log(`[standalone] ${id}: its process was started (${running ? 'already running' : 'new process'})`);
     return true;
   } catch (error) {
@@ -1070,10 +1074,16 @@ async function startLinuxApp(own: LinuxAppProcesses, windowsOf: StandaloneWindow
 function linuxAppProcesses(): LinuxAppProcesses | null {
   if (linuxApps === undefined) {
     linuxApps = process.platform === 'linux'
-      ? new LinuxAppProcesses({ userData: app.getPath('userData'), command: shellLaunchCommand(), start: startWithHandoff, log: (line) => console.log(line) })
+      ? new LinuxAppProcesses({ userData: app.getPath('userData'), command: linuxCommand(), start: startWithHandoff, log: (line) => console.log(line) })
       : null;
   }
   return linuxApps;
+}
+
+/** Timon's executable as its launchers start it, with the switches this run of Timon needed. */
+function linuxCommand(): LaunchCommand {
+  const command = shellLaunchCommand();
+  return { file: command.file, args: [...command.args, ...inheritedSwitches((name) => app.commandLine.hasSwitch(name))] };
 }
 
 /** The app left this computer: its window closes wherever it lives, what the person answered for it goes. */

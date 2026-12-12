@@ -54,6 +54,18 @@ export interface LinuxAppDeps {
 /** How long an app asked to quit gets before its folder is left as it is. */
 const QUIT_BUDGET_MS = 10_000;
 const QUIT_POLL_MS = 200;
+/** How long a new app process has to take its lock before Timon stops watching it fail. */
+const START_BUDGET_MS = 10_000;
+
+/**
+ * The arguments every start of Timon's executable needs on this system: a
+ * Timon that had to run without Chromium's sandbox (an AppImage where the
+ * kernel refuses its user namespaces) starts the app's process the same way,
+ * or that process would die before its window.
+ */
+export function inheritedSwitches(hasSwitch: (name: string) => boolean): string[] {
+  return hasSwitch('no-sandbox') ? ['--no-sandbox'] : [];
+}
 
 export class LinuxAppProcesses {
   constructor(private readonly deps: LinuxAppDeps) {}
@@ -75,6 +87,25 @@ export class LinuxAppProcesses {
   async start(id: string, handoff: MacAppHandoff): Promise<{ exited: Promise<void> }> {
     const { file, args } = this.deps.command;
     return this.deps.start(file, handoff, [...args, linuxAppArg(id)]);
+  }
+
+  /**
+   * Whether the start made for app `id` reached a process: `false` only when
+   * it exited without any process holding the app's lock (it died before its
+   * window), so the caller can open the window elsewhere. A relay leaves once
+   * it handed over, the running process keeping the lock; a slow start still
+   * counts as started, never as a second window.
+   */
+  async started(id: string, exited: Promise<void>): Promise<boolean> {
+    const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((done) => { setTimeout(done, ms); }));
+    let gone = false;
+    void exited.then(() => { gone = true; });
+    for (let waited = 0; waited < START_BUDGET_MS; waited += QUIT_POLL_MS) {
+      if (this.running(id)) return true;
+      if (gone) return this.running(id);
+      await sleep(QUIT_POLL_MS);
+    }
+    return true;
   }
 
   /** The app's name or logo changed: its running window shows them. */

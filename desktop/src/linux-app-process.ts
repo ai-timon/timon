@@ -23,6 +23,7 @@ import { resolveTimonHome } from './config.js';
 import { installDesktopLog } from './desktop-log.js';
 import { devShellName } from './linux-desktop.js';
 import { macAppProfileDir } from './mac-app-bundle.js';
+import { inheritedSwitches } from './linux-app-launch.js';
 import { routeArg } from './mac-app-handoff.js';
 import { runStandaloneAppProcess, shellUserData } from './standalone-app-process.js';
 import { withLinuxIdentity, type LinuxIdentity } from './standalone-policy.js';
@@ -61,7 +62,8 @@ export function runLinuxAppProcess(id: string): void {
   app.commandLine.appendSwitch('password-store', 'basic');
   log(`[app] starting as ${windowClass} (Timon ${app.getVersion()}, pid ${process.pid}), home ${home}`);
 
-  const command = shellLaunchCommand();
+  const shell = shellLaunchCommand();
+  const command = { file: shell.file, args: [...shell.args, ...inheritedSwitches((name) => app.commandLine.hasSwitch(name))] };
   /** Timon, started as its launchers start it: a running Timon receives the arguments and the start leaves. */
   const startTimon = (args: readonly string[]): void => {
     spawn(command.file, [...command.args, ...args], { detached: true, stdio: 'ignore' })

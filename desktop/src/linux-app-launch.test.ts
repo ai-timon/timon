@@ -3,7 +3,7 @@ import test from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LINUX_APP_FLAG, LinuxAppProcesses, linuxAppArg, linuxAppFromArgv } from './linux-app-launch.js';
+import { LINUX_APP_FLAG, LinuxAppProcesses, inheritedSwitches, linuxAppArg, linuxAppFromArgv } from './linux-app-launch.js';
 import { parseMacAppHandoff, type MacAppHandoff } from './mac-app-handoff.js';
 
 const ID = 'app_0123456789abcdef';
@@ -112,4 +112,31 @@ test('an app that will not quit keeps its folder; a link in its place is removed
   } finally {
     rmSync(userData, { recursive: true, force: true });
   }
+});
+
+test('a start that dies before its lock is caught; a relay or a slow start is not', async () => {
+  let holder: number | null = null;
+  let polls = 0;
+  const apps = new LinuxAppProcesses({
+    userData: '/nowhere', command: { file: '/opt/Timon/timon-desktop', args: [] },
+    start: async () => ({ exited: Promise.resolve() }),
+    holder: () => holder,
+    sleep: async () => { polls += 1; },
+    log: () => undefined,
+  });
+  // Died at once (a sandbox it could not start), and nothing else holds the app.
+  assert.equal(await apps.started(ID, Promise.resolve()), false);
+  // A relay: it leaves at once, the running process keeps the lock.
+  holder = 77;
+  assert.equal(await apps.started(ID, Promise.resolve()), true);
+  // Still starting when the budget ends: it counts as started, never a second window.
+  holder = null;
+  polls = 0;
+  assert.equal(await apps.started(ID, new Promise<void>(() => undefined)), true);
+  assert.ok(polls > 10);
+});
+
+test('a Timon run without Chromium\'s sandbox starts its apps the same way', () => {
+  assert.deepEqual(inheritedSwitches((name) => name === 'no-sandbox'), ['--no-sandbox']);
+  assert.deepEqual(inheritedSwitches(() => false), []);
 });
