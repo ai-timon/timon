@@ -36,6 +36,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { PluginKindBadge } from '@/components/plugin-kind-badge';
+import { PluginSettingsFold } from '@/components/plugin-settings-fold';
 import { PluginTeamInstallations, PluginTeamMembers } from '@/components/plugin-team-installations';
 import { TeamAvatars } from '@/components/team-avatars';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
@@ -238,10 +239,9 @@ export function PluginDetailDialog({
                 <Row label={t('pluginsPage.contains')} values={current.contains} />
               )}
               {current.modifies.length > 0 && <Row label={t('pluginsPage.modifies')} values={current.modifies} />}
-              {current.settings.length > 0 && (
-                <Row label={t('pluginsPage.settings')} values={current.settings.map((s) => s.label)} />
-              )}
             </dl>
+
+            <PluginSettingsFold labels={current.settings.map((s) => s.label)} />
 
             {current.note && (
               <p className="m-0 text-[12px] text-muted-foreground">{current.note}</p>

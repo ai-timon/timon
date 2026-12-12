@@ -18,7 +18,7 @@ const MAIL: PluginCardData = {
   modifies: [], contains: [], settings: [], source: 'third-party', tier: null, enabled: true, blockedReason: null,
 };
 
-async function withDom(t: test.TestContext) {
+async function withDom(t: test.TestContext, plugin: PluginCardData = MAIL) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/plugins', pretendToBeVisual: true });
   // The media well reads the reduced-motion preference, which jsdom does not implement.
@@ -46,7 +46,7 @@ async function withDom(t: test.TestContext) {
   const { PluginDetailDialog } = await import('./plugin-detail-dialog');
   const closed: number[] = [];
   await act(() => root.render(React.createElement(PluginDetailDialog, {
-    plugin: MAIL, open: true, onOpenChange: (next: boolean) => { if (!next) closed.push(1); },
+    plugin, open: true, onOpenChange: (next: boolean) => { if (!next) closed.push(1); },
   })));
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return { doc: dom.window.document, act, closed };
@@ -71,6 +71,23 @@ test('"Install as an app" replaces the sheet in the same dialog; Escape goes bac
 
   await act(() => escape(doc));
   assert.equal(closed.length, 1, 'then closes the dialog');
+});
+
+test('the settings a plugin declares stay folded under one line with their count', async (t) => {
+  const settings = Array.from({ length: 12 }, (_, i) => ({
+    key: `k${i}`, type: 'number', label: `Setting ${i} (MiB). Leave empty to use the default.`,
+  }));
+  const { doc } = await withDom(t, { ...MAIL, settings });
+  const fold = doc.querySelector('[data-plugin-settings]') as HTMLDetailsElement | null;
+  assert.ok(fold, 'one fold for the settings');
+  assert.equal(fold.open, false, 'folded by default');
+  assert.equal(fold.querySelector('summary')?.textContent, 'Settings12');
+  assert.equal(fold.querySelectorAll('li').length, 12);
+  const first = fold.querySelectorAll('li')[0]!.querySelectorAll('p');
+  assert.equal(first[0]?.textContent, 'Setting 0 (MiB)');
+  assert.equal(first[1]?.textContent, 'Leave empty to use the default.');
+  assert.equal(fold.querySelector('.font-mono'), null, 'the product font, not a monospace one');
+  assert.equal(doc.querySelectorAll('[role="dialog"]').length, 1);
 });
 
 test('the close button steps back to the sheet from the install view', async (t) => {
