@@ -37,6 +37,7 @@ import { readAvatarFile } from './avatar-file.mjs';
 import { installConsoleAscii } from './console-ascii.mjs';
 import { PRESERVED_ON_REWRITE } from './mcp-tools-agents.mjs';
 import { cmdDevice } from './cli-device.mjs';
+import { cmdUpgrade } from './cli-upgrade.mjs';
 import { cmdAgentExport, cmdAgentExportSkill, cmdAgentImport, cmdTeam } from './cli-agent-transfer.mjs';
 import { backendProfilesReport, cmdBackend, formatBackendProfiles } from './cli-backend.mjs';
 import { PROMPT_CANCELLED, readHiddenLine } from './cli-prompt.mjs';
@@ -809,6 +810,9 @@ Getting started:
                                           web interface finishes it (your AI, your main agent)
 
 Updates (run on the daemon host):
+  timon upgrade [--force] [--json]       download, install, apply and approve the newest Timon
+                                          on this machine (asks for the administrator password;
+                                          --force goes on while missions work)
   timon update check [--json]            ask timon-ai.com whether a newer Timon is published
   timon update status                    inspect a pending packaged update
   timon update apply                     move the service onto the installed package
@@ -6331,6 +6335,9 @@ async function main() {
     switch (cmd) {
       case 'update':
         await cmdUpdate(rest, daemonSpec);
+        break;
+      case 'upgrade':
+        await cmdUpgrade(rest, daemonSpec, { loadDist, httpRaw, updateRequest, timonHome, packaged: PACKAGED_RUNTIME });
         break;
       case 'list':
         await cmdList();

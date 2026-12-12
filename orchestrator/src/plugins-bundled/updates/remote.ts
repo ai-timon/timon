@@ -290,7 +290,8 @@ function fromDownload(state: DownloadState): Pick<RemoteUpdateState, 'phase' | '
   }
 }
 
-const DOWNLOAD_MESSAGES: Record<Extract<DownloadState, { phase: 'failed' }>['code'], string> = {
+/** The sentence of a failed download, shared with `timon upgrade`. */
+export const DOWNLOAD_MESSAGES: Record<Extract<DownloadState, { phase: 'failed' }>['code'], string> = {
   no_offer: 'No newer Timon is offered for this machine.',
   daemon: 'The daemon could not be asked.',
   network: 'The connection dropped during the download; start it again to resume.',
