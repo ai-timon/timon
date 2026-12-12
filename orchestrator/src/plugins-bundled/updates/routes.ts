@@ -38,7 +38,7 @@
  */
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { apiError } from '../../api-error.js';
+import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { forbidden, isPersonAuth, rejectIfDenied, requireAuth } from '../../users/identity.js';
 import type { UpdateStatus } from './checker.js';
 import type { RemoteNotice } from './notices-checker.js';
@@ -71,9 +71,21 @@ export type UpdatesApi = {
   remote: RemoteUpdateApi;
 };
 
+/** Each code written out, so the webview's check finds a translation for every one. */
+function remoteErrorBody(error: RemoteUpdateError): ApiErrorBody {
+  switch (error.code) {
+    case 'remote_update_unsupported': return apiError('remote_update_unsupported', error.message);
+    case 'missions_running': return apiError('missions_running', error.message, { working: error.params.working, live: error.params.live });
+    case 'no_offer': return apiError('no_offer', error.message);
+    case 'update_in_progress': return apiError('update_in_progress', error.message);
+    case 'not_downloaded': return apiError('not_downloaded', error.message);
+    case 'nothing_to_apply': return apiError('nothing_to_apply', error.message);
+  }
+}
+
 function sendRemoteError(res: Response, error: unknown): void {
   if (error instanceof RemoteUpdateError) {
-    res.status(error.status).json(apiError(error.code, error.message, error.params));
+    res.status(error.status).json(remoteErrorBody(error));
     return;
   }
   console.warn(`[updates] remote update failed: ${(error as Error).message}`);

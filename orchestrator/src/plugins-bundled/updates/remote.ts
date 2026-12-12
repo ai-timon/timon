@@ -57,8 +57,11 @@ export type RemoteUpdateState = {
   };
 };
 
+export type RemoteUpdateErrorCode =
+  | 'remote_update_unsupported' | 'missions_running' | 'no_offer' | 'update_in_progress' | 'not_downloaded' | 'nothing_to_apply';
+
 export class RemoteUpdateError extends Error {
-  constructor(readonly code: string, readonly status: number, message: string, readonly params: Record<string, string | number> = {}) {
+  constructor(readonly code: RemoteUpdateErrorCode, readonly status: number, message: string, readonly params: Record<string, string | number> = {}) {
     super(message);
     this.name = 'RemoteUpdateError';
   }
