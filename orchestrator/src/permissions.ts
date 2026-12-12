@@ -1723,73 +1723,11 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
         + 'GitHub steps are the same (or that have none, except one), or plan the groups as separate jobs.',
     };
   }
-  const landingFor = (pullRequest: boolean) => planLanding(p.agent, chantier, {
-    branch: proposed, finish: plan.finish, seriesId: p.mission_id, sequential: !PIPELINE_BY_MODE[runPlan.mode],
-    ...(pullRequest ? { pullRequest } : {}),
+  const resolved = resolvePlanLanding(p, chantier, github.steps, {
+    branch: proposed, finish: plan.finish, sequential: !PIPELINE_BY_MODE[runPlan.mode],
   });
-  let jobSteps = github.steps;
-  let landing = landingFor(jobSteps !== null);
-  // A job already planned keeps the GitHub steps it was planned with: what
-  // its dependents, its repairs and its pull request already follow. Read
-  // before anything is generated or recorded: a plan that goes on with that
-  // job (its branch named again, or the job under way of a project that
-  // merges locally, which names none) carries them forward when its own
-  // pipelines have none, and is refused when they differ. A project that
-  // merges locally gives a plan without GitHub steps no branch unless the
-  // answer named one: the job under way is the only one it can still be
-  // going on with.
-  const underWay = landing === null && jobSteps === null ? landingFor(true) : null;
-  const frozen = frozenPolicyOf(landing ?? (underWay?.continues ? underWay : null));
-  if (frozen) {
-    if (jobSteps && githubPolicyText(frozen.steps) !== githubPolicyText(jobSteps)) {
-      const was = githubPolicyText(frozen.steps);
-      console.log(`[permissions] series plan GitHub steps refused (mission ${p.mission_id.slice(0, 8)}) — ${frozen.branch} keeps ${was}`);
-      return {
-        behavior: 'deny',
-        message:
-          `The job on ${frozen.branch} was planned to end with ${was}, and the pipeline chosen now ends it with `
-          + `${githubPolicyText(jobSteps)}. Nothing was applied: call \`kanban_plan\` again with a pipeline whose GitHub `
-          + 'steps are the same (or none), or plan the work as a new job on another branch.',
-      };
-    }
-    if (!jobSteps) {
-      jobSteps = frozen.steps;
-      landing = landingFor(true);
-    }
-  }
-  const pullRequest = jobSteps !== null;
-  if (pullRequest && !landing) {
-    console.log(`[permissions] series plan pull request refused (mission ${p.mission_id.slice(0, 8)}) — no project`);
-    return {
-      behavior: 'deny',
-      message:
-        'The Kanban pipeline chosen in the planner opens a pull request, but this job belongs to no project, so no '
-        + 'forge setting applies. Nothing was applied: run the job from a project whose integration setting names its '
-        + 'GitHub account and push URL, or call `kanban_plan` again with another pipeline.',
-    };
-  }
-  // Another branch than the job under way is a new job of the series: judged
-  // like any other name, never refused for its difference.
-  if (landing?.forgeRefusal) {
-    console.log(`[permissions] series plan pull request refused (mission ${p.mission_id.slice(0, 8)}) — ${landing.forgeRefusal}`);
-    return {
-      behavior: 'deny',
-      message:
-        `The Kanban pipeline chosen in the planner opens a pull request, which this project cannot do yet: `
-        + `${landing.forgeRefusal}. Nothing was applied: ask the user to fill that setting, then call \`kanban_plan\` `
-        + 'again, or call it again with another pipeline.',
-    };
-  }
-  const branchDefect = landing?.refusal ?? null;
-  if (branchDefect) {
-    console.log(`[permissions] series plan branch refused (mission ${p.mission_id.slice(0, 8)}) — ${branchDefect}`);
-    return {
-      behavior: 'deny',
-      message:
-        `The branch chosen in the Kanban planner was refused (${branchDefect}). Nothing was applied: `
-        + `call \`kanban_plan\` again, with another \`branch\` or none.`,
-    };
-  }
+  if ('deny' in resolved) return resolved.deny;
+  const { landing, jobSteps } = resolved;
   // A later round of the series: its finishing task waits for the tasks
   // earlier rounds created too.
   const rounds = planRound(p.mission_id);
@@ -1869,6 +1807,96 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
       }
       : { ...updated, plan, commands, ...withReceipt },
   };
+}
+
+/**
+ * How the job a plan launches lands, with the GitHub steps it keeps, or the
+ * refusal the planner's answer gets: the project's setting, the branch the
+ * answer chose (else the agent's proposal), and the pull request a pipeline
+ * opens (`steps`), checked against what an earlier plan of the job froze.
+ */
+function resolvePlanLanding(
+  p: Pick<Pending, 'mission_id' | 'agent'>,
+  chantier: string,
+  steps: JobGithubSteps | null,
+  opts: { branch: SeriesPlanAnswer['branch'] | null; finish: SeriesPlanAnswer['finish']; sequential: boolean },
+): { landing: PlanLanding | null; jobSteps: JobGithubSteps | null } | { deny: PermissionDecision } {
+  const landingFor = (pullRequest: boolean) => planLanding(p.agent, chantier, {
+    branch: opts.branch, finish: opts.finish, seriesId: p.mission_id, sequential: opts.sequential,
+    ...(pullRequest ? { pullRequest } : {}),
+  });
+  let jobSteps = steps;
+  let landing = landingFor(jobSteps !== null);
+  // A job already planned keeps the GitHub steps it was planned with: what
+  // its dependents, its repairs and its pull request already follow. Read
+  // before anything is generated or recorded: a plan that goes on with that
+  // job (its branch named again, or the job under way of a project that
+  // merges locally, which names none) carries them forward when its own
+  // pipelines have none, and is refused when they differ. A project that
+  // merges locally gives a plan without GitHub steps no branch unless the
+  // answer named one: the job under way is the only one it can still be
+  // going on with.
+  const underWay = landing === null && jobSteps === null ? landingFor(true) : null;
+  const frozen = frozenPolicyOf(landing ?? (underWay?.continues ? underWay : null));
+  if (frozen) {
+    if (jobSteps && githubPolicyText(frozen.steps) !== githubPolicyText(jobSteps)) {
+      const was = githubPolicyText(frozen.steps);
+      console.log(`[permissions] series plan GitHub steps refused (mission ${p.mission_id.slice(0, 8)}) — ${frozen.branch} keeps ${was}`);
+      return {
+        deny: {
+          behavior: 'deny',
+          message:
+            `The job on ${frozen.branch} was planned to end with ${was}, and the pipeline chosen now ends it with `
+            + `${githubPolicyText(jobSteps)}. Nothing was applied: call \`kanban_plan\` again with a pipeline whose GitHub `
+            + 'steps are the same (or none), or plan the work as a new job on another branch.',
+        },
+      };
+    }
+    if (!jobSteps) {
+      jobSteps = frozen.steps;
+      landing = landingFor(true);
+    }
+  }
+  const pullRequest = jobSteps !== null;
+  if (pullRequest && !landing) {
+    console.log(`[permissions] series plan pull request refused (mission ${p.mission_id.slice(0, 8)}) — no project`);
+    return {
+      deny: {
+        behavior: 'deny',
+        message:
+          'The Kanban pipeline chosen in the planner opens a pull request, but this job belongs to no project, so no '
+          + 'forge setting applies. Nothing was applied: run the job from a project whose integration setting names its '
+          + 'GitHub account and push URL, or call `kanban_plan` again with another pipeline.',
+      },
+    };
+  }
+  // Another branch than the job under way is a new job of the series: judged
+  // like any other name, never refused for its difference.
+  if (landing?.forgeRefusal) {
+    console.log(`[permissions] series plan pull request refused (mission ${p.mission_id.slice(0, 8)}) — ${landing.forgeRefusal}`);
+    return {
+      deny: {
+        behavior: 'deny',
+        message:
+          `The Kanban pipeline chosen in the planner opens a pull request, which this project cannot do yet: `
+          + `${landing.forgeRefusal}. Nothing was applied: ask the user to fill that setting, then call \`kanban_plan\` `
+          + 'again, or call it again with another pipeline.',
+      },
+    };
+  }
+  const branchDefect = landing?.refusal ?? null;
+  if (branchDefect) {
+    console.log(`[permissions] series plan branch refused (mission ${p.mission_id.slice(0, 8)}) — ${branchDefect}`);
+    return {
+      deny: {
+        behavior: 'deny',
+        message:
+          `The branch chosen in the Kanban planner was refused (${branchDefect}). Nothing was applied: `
+          + `call \`kanban_plan\` again, with another \`branch\` or none.`,
+      },
+    };
+  }
+  return { landing, jobSteps };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
