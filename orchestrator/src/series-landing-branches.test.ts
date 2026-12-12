@@ -37,6 +37,8 @@ removeHomeOnExit(home);
 const { dbApi } = await import('./db.js');
 const { plannedLanding } = await import('./dispatcher.js');
 const { withKeptState } = await import('./integration-land.js');
+const { pullRequestSetting } = await import('./pr-open.js');
+const { updateProjectIntegration } = await import('./project-integration.js');
 
 test('a record from before slice 13 reads as it did', () => {
   assert.deepEqual(dbApi.getSeriesPlanLanding('old-1'), {
@@ -95,4 +97,21 @@ test('two job branches in one series: each reader finds its own', () => {
   assert.equal(light!.finish, 'keep');
   assert.equal(light!.kept, true);
   assert.equal(light!.under_way, 1, 'its own task, not the other job\'s nor the one on the target');
+});
+
+test('the pull request opening reads the record of the job\'s own branch', () => {
+  // A project that merges locally: only a branch planned through a pull request may open one.
+  const repo = mkdtempSync(join(tmpdir(), 'timon-series-landing-repo-'));
+  dbApi.upsertProject('forge-local', { cwd: repo });
+  updateProjectIntegration('forge-local', { account: 'octocat', remote_url: 'https://github.com/acme/app.git' });
+  dbApi.setSeriesPlanLanding('forge-two', { ...record('feat/forge', 'to-forge', 'merge', 'pr'), project: 'forge-local', repo });
+  // Recorded after it: the latest record of the series is another branch's.
+  dbApi.setSeriesPlanLanding('forge-two', { ...record('feat/local', 'full', 'merge'), project: 'forge-local', repo });
+  const row = (branch: string, mode: string) => dbApi.recordIntegration({
+    repo, branch, remote: 'origin', target: 'main', mode, project: 'forge-local', seriesId: 'forge-two',
+  });
+  const forge = pullRequestSetting(row('feat/forge', 'pr'), 'forge-local');
+  assert.ok(!('refusal' in forge), 'refusal' in forge ? forge.refusal : '');
+  const local = pullRequestSetting(row('feat/local', 'branch'), 'forge-local');
+  assert.match('refusal' in local ? local.refusal : '', /does not land through pull requests/);
 });
