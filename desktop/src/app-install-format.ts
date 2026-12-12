@@ -37,7 +37,7 @@ export const STANDALONE_LAUNCHER_FOLDER = 'Timon Apps';
 
 export const STANDALONE_APP_NAME_MAX = 64;
 
-const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*]/;
 /** Control characters, and the marks that reverse or isolate the direction of text. */
 const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;

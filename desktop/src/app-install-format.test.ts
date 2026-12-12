@@ -23,7 +23,7 @@ test('the desktop refuses the same app names as the daemon', () => {
     'Acme Mail', '', ' Mail', 'Mail ', '.Mail', 'Mail.', 'CON', 'nul.txt', 'COM1', `LPT${cp(0xb9)}`, 'a/b', 'a\\b', 'a:b', 'a*b', 'a?b',
     'a"b', 'a<b', 'a>b', 'a|b', `a${cp(0x0a)}b`, `a${cp(0x7f)}b`, `a${cp(0x85)}b`, `a${cp(0x200e)}b`, `a${cp(0x200f)}b`, `a${cp(0x202e)}b`,
     `a${cp(0x2066)}b`, `a${cp(0x2069)}b`, `a${cp(0x2070)}b`, 'x'.repeat(64), 'x'.repeat(65), cp(0x1f600).repeat(64), cp(0x1f600).repeat(65),
-    `Caf${cp(0xe9)}`, 'Mail (work)',
+    `Caf${cp(0xe9)}`, 'Mail (work)', 'CONIN$', 'conout$.txt', 'CONIN', 'Price $',
   ];
   for (const name of names) {
     assert.equal(desktop.standaloneAppNameProblem(name), daemon.standaloneAppNameProblem(name), JSON.stringify(name));
