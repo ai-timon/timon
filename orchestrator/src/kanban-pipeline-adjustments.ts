@@ -263,6 +263,15 @@ export function putProjectAdjustment(
   opts: KanbanPipelineWriteOptions = {},
 ): AdjustmentReport & { effective: PipelineDefinition } {
   const def = adjustablePipeline(pipelineId, viewer);
+  // The landing is the pipeline's alone: a project already has its own
+  // integration setting, which a pipeline with no landing follows. Named
+  // rather than refused as an unknown field, so the caller learns why.
+  if (input && typeof input === 'object' && Object.hasOwn(input, 'landing')) {
+    throw new KanbanPipelineError('invalid', 'invalid adjustment', [{
+      path: ['landing'],
+      message: 'not adjusted per project: the landing is the pipeline\'s; a pipeline with none follows the project\'s integration setting',
+    }]);
+  }
   const parsed = adjustmentBodySchema.safeParse(input);
   if (!parsed.success) {
     throw new KanbanPipelineError('invalid', 'invalid adjustment', parsed.error.issues.map((i) => ({

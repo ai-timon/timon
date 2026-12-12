@@ -2719,13 +2719,15 @@ async function cmdTaskDelete(argv) {
 // Usage lines written as literals: the CLI reference is generated from them.
 function usageTaskPipelineCreate() {
   process.stderr.write('usage: timon task pipeline create --name TEXT [--id ID] [--file PATH]  (or pipe the JSON on stdin)\n' +
-    '       (the JSON: a steps array, or { "id"?, "name"?, "steps": [...] })\n');
+    '       (the JSON: a steps array, or { "id"?, "name"?, "steps": [...], "landing"? })\n' +
+    '       (landing: { "branch": "job"|"target", "finish"?: "merge"|"keep" }; absent, the project decides)\n');
   process.exit(64);
 }
 
 function usageTaskPipelineUpdate() {
   process.stderr.write('usage: timon task pipeline update <id> [--name TEXT] [--file PATH] [--version N]\n' +
-    '       (--file: the new steps, a steps array or { "steps": [...] }; --version: the version you started from)\n');
+    '       (--file: the new steps, a steps array or { "steps": [...], "landing"? }, landing null removing it;\n' +
+    '        --version: the version you started from)\n');
   process.exit(64);
 }
 
@@ -2821,6 +2823,8 @@ async function readKanbanPipelineFile(file, usage) {
   const out = { steps: parsed.steps };
   if (typeof parsed.id === 'string') out.id = parsed.id;
   if (typeof parsed.name === 'string') out.name = parsed.name;
+  // How the work lands; null removes it on an update. The daemon judges it.
+  if (parsed.landing !== undefined) out.landing = parsed.landing;
   return out;
 }
 
@@ -2874,7 +2878,11 @@ async function cmdTaskPipelineUpdate(argv) {
   if (name === undefined && file === undefined) usage();
   const body = {};
   if (name !== undefined) body.name = name;
-  if (file !== undefined) body.steps = (await readKanbanPipelineFile(file, usage)).steps;
+  if (file !== undefined) {
+    const fromFile = await readKanbanPipelineFile(file, usage);
+    body.steps = fromFile.steps;
+    if ('landing' in fromFile) body.landing = fromFile.landing;
+  }
   if (version !== undefined) body.version = Number(version);
   const j = await http('PATCH', `/api/kanban/pipelines/${encodeURIComponent(id)}`, body, undefined, KANBAN_PIPELINE_ROUTE);
   process.stdout.write(JSON.stringify(j.pipeline, null, 2) + '\n');
@@ -2949,7 +2957,11 @@ async function cmdTaskPipelinePropose(argv) {
     body.pipeline_id = pipeline;
     body.version = version;
     if (name !== undefined) body.name = name;
-    if (file !== undefined) body.steps = (await readKanbanPipelineFile(file, usage)).steps;
+    if (file !== undefined) {
+      const fromFile = await readKanbanPipelineFile(file, usage);
+      body.steps = fromFile.steps;
+      if ('landing' in fromFile) body.landing = fromFile.landing;
+    }
   }
   body.rationale = rationale;
   printProposal(await http('POST', '/api/kanban/pipeline-proposals', body));

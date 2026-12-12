@@ -861,14 +861,16 @@ usage: timon task delete <id> [--chain]
 
 ```text
 usage: timon task pipeline create --name TEXT [--id ID] [--file PATH]  (or pipe the JSON on stdin)
-       (the JSON: a steps array, or { "id"?, "name"?, "steps": [...] })
+       (the JSON: a steps array, or { "id"?, "name"?, "steps": [...], "landing"? })
+       (landing: { "branch": "job"|"target", "finish"?: "merge"|"keep" }; absent, the project decides)
 ```
 
 ### timon task pipeline update id [--name TEXT] [--file PATH] [--version N]
 
 ```text
 usage: timon task pipeline update <id> [--name TEXT] [--file PATH] [--version N]
-       (--file: the new steps, a steps array or { "steps": [...] }; --version: the version you started from)
+       (--file: the new steps, a steps array or { "steps": [...], "landing"? }, landing null removing it;
+        --version: the version you started from)
 ```
 
 ### timon task pipeline duplicate id [--id NEW_ID] [--name TEXT]

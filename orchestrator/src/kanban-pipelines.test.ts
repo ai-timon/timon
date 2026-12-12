@@ -202,6 +202,26 @@ test('the built-ins are read-only: update and delete are refused, duplicate is t
   assert.equal(duplicateKanbanPipeline('code-group', { id: 'parts', name: 'Parts' }, bob, { checkModels: anyModel }).definition.steps.length, 2);
 });
 
+test('a pipeline\'s landing is stored, kept by an update that does not send it, removed by null, and copied by a duplicate', () => {
+  reset();
+  const opts = { checkModels: anyModel };
+  const created = createKanbanPipeline({ id: 'flow', name: 'Flow', steps: steps(), landing: { branch: 'job', finish: 'keep' } }, alice, opts);
+  assert.deepEqual(created.definition.landing, { branch: 'job', finish: 'keep' });
+  assert.deepEqual(getKanbanPipeline('flow', alice)!.definition.landing, { branch: 'job', finish: 'keep' });
+  assert.deepEqual(updateKanbanPipeline('flow', { name: 'Flow 2' }, alice, opts).definition.landing, { branch: 'job', finish: 'keep' });
+  assert.deepEqual(duplicateKanbanPipeline('flow', { id: 'flow-b' }, alice, opts).definition.landing, { branch: 'job', finish: 'keep' });
+  assert.deepEqual(updateKanbanPipeline('flow', { landing: { branch: 'target' } }, alice, opts).definition.landing, { branch: 'target' });
+  assert.equal('landing' in updateKanbanPipeline('flow', { landing: null }, alice, opts).definition, false);
+  // A refusal is located, and leaves the stored version untouched.
+  const error = refused(() => updateKanbanPipeline('flow', { landing: { branch: 'target', finish: 'merge' } }, alice, opts), 'invalid');
+  assert.deepEqual(error.issues.map((i) => i.path.join('.')), ['landing.finish']);
+  const notes = [{ id: 'note', agentType: 'coder', repository: 'none', terminal: true }];
+  const none = refused(() => createKanbanPipeline({ name: 'Notes', steps: notes, landing: { branch: 'job' } }, alice, opts), 'invalid');
+  assert.deepEqual(none.issues.map((i) => i.path.join('.')), ['landing']);
+  // A dry run answers it too, as a proposal shows it.
+  assert.deepEqual(createKanbanPipeline({ name: 'Dry', steps: steps(), landing: { branch: 'job' } }, alice, { ...opts, dryRun: true }).definition.landing, { branch: 'job' });
+});
+
 test('duplicate of a user pipeline: a new id, version 1, owned by whoever duplicates it', () => {
   reset();
   createKanbanPipeline({ id: 'flow', name: 'Flow', steps: steps() }, alice, { checkModels: anyModel });

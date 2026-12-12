@@ -796,3 +796,26 @@ test('the graph reads a person\'s fail and timeout transitions as paths the chai
   const parsed = pipelineDefinitionSchema.parse(def);
   assert.ok(stepsLeadingToTerminal(parsed).has('sign-off'));
 });
+
+test('a pipeline may say how its work lands; built-ins say nothing', () => {
+  for (const landing of [{ branch: 'job' }, { branch: 'job', finish: 'merge' }, { branch: 'job', finish: 'keep' }, { branch: 'target' }]) {
+    const parsed = pipelineDefinitionSchema.safeParse({ ...userCopy(), landing });
+    assert.ok(parsed.success, `${JSON.stringify(landing)}: ${parsed.error?.message}`);
+    assert.deepEqual(parsed.data.landing, landing);
+  }
+  // A job branch with a pull request is the open_pr step's own landing.
+  assert.ok(pipelineDefinitionSchema.safeParse({ ...withGithub(OPEN_PR), landing: { branch: 'job' } }).success);
+  for (const def of BUILTIN_PIPELINES) assert.equal(def.landing, undefined, def.id);
+  // A definition stored before the landing existed reads as it was.
+  const stored = storedPipelineDefinitionSchema.parse(userCopy());
+  assert.equal('landing' in stored, false);
+});
+
+test('a landing is refused with no repository step, target beside open_pr, or finish beside target', () => {
+  const chore = { id: 'mine', name: 'Mine', version: 1, builtin: false, steps: [{ id: 'note', agentType: 'coder', repository: 'none', terminal: true }] };
+  assert.match(refusal({ ...chore, landing: { branch: 'job' } }), /^landing: .*nothing to land/m);
+  assert.match(refusal({ ...withGithub(OPEN_PR), landing: { branch: 'target' } }), /^landing\.branch: .*open_pr/m);
+  assert.match(refusal({ ...userCopy(), landing: { branch: 'target', finish: 'keep' } }), /^landing\.finish: /m);
+  assert.match(refusal({ ...userCopy(), landing: { branch: 'elsewhere' } }), /^landing\.branch: /m);
+  assert.match(refusal({ ...userCopy(), landing: { branch: 'job', when: 'now' } }), /landing/);
+});

@@ -301,7 +301,13 @@ export const tools = [
         version: { type: 'integer', minimum: 1, description: 'With pipeline_id: the version your change starts from (kanban_pipeline_get). A newer stored one makes the user\'s click fail.' },
         id: { type: 'string', description: 'A new pipeline\'s id (lowercase letters, digits, "-" or "_"); derived from the name when omitted.' },
         name: { type: 'string', description: 'Name shown to people. Required for a new pipeline.' },
-        steps: KANBAN_PIPELINE_STEPS_SCHEMA,
+        steps: {
+          ...KANBAN_PIPELINE_STEPS_SCHEMA,
+          type: ['array', 'object'],
+          description: `${KANBAN_PIPELINE_STEPS_SCHEMA.description} To also set how the work lands, send { steps?, landing } instead: ` +
+            'landing { branch: job|target, finish?: merge|keep } (job: one branch for the job, merged or kept at the end; ' +
+            'target: each task lands on the project\'s target); null removes it, omitted the project decides.',
+        },
         rationale: { type: 'string', description: 'Why, in a sentence or two, shown on the card (500 characters at most).' },
       },
       required: ['rationale'],
@@ -492,6 +498,14 @@ export const handlers = {
     if (!env.missionId) throw new Error('kanban_pipeline_propose only works inside a mission (TIMON_MISSION_ID is not set)');
     const body = {};
     for (const key of ['pipeline_id', 'version', 'id', 'name', 'steps', 'rationale']) if (args[key] !== undefined) body[key] = args[key];
+    // `steps` may also be { steps, landing }: the landing rides on it rather
+    // than on a parameter of its own, which the catalogue has no room for.
+    const s = body.steps;
+    if (s && typeof s === 'object' && !Array.isArray(s)) {
+      if (s.steps !== undefined) body.steps = s.steps;
+      else delete body.steps;
+      if (s.landing !== undefined) body.landing = s.landing;
+    }
     const r = await call('POST', '/api/kanban/pipeline-proposals', body);
     return { id: r.id, status: r.status, expires_at: r.expires_at, message: r.message };
   },

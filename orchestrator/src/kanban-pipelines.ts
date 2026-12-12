@@ -227,6 +227,8 @@ const SCHEMA_KEYS: ReadonlySet<string> = new Set([
   'type', 'values', 'required', 'field', 'equals', 'passing', 'rule', 'pass', 'fail', 'timeout',
   // Who allowed the remote writes (set by the store, read back by a client).
   'userId', 'at',
+  // The pipeline's landing (`pipelineLandingSchema`).
+  'branch', 'finish',
   // A plugin proof's settings, and the plugin record (set by the store).
   'settings', 'plugin',
   // What a pipeline answers with beside its definition (the route's view).
@@ -561,6 +563,9 @@ export const kanbanPipelineCreateSchema = z.strictObject({
   id: idSchema.optional(),
   name: nameSchema,
   steps: z.array(z.unknown()),
+  /** How the work lands (`pipelineLandingSchema`); absent or null = the
+   *  project decides. Judged with the steps, so a refusal is located. */
+  landing: z.unknown().optional(),
 });
 
 /** What a caller sends to change a pipeline. `version`, when sent, is the
@@ -572,9 +577,16 @@ export const kanbanPipelineCreateSchema = z.strictObject({
 export const kanbanPipelineUpdateSchema = z.strictObject({
   name: nameSchema.optional(),
   steps: z.array(z.unknown()).optional(),
+  /** Absent keeps the stored landing, null removes it. */
+  landing: z.unknown().optional(),
   version: z.number().int().min(1).optional(),
   expectedCreatedAt: z.number().int().min(0).optional(),
 });
+
+/** The raw `landing` field of a definition about to be judged: none when null. */
+function landingField(landing: unknown): { landing?: unknown } {
+  return landing === undefined || landing === null ? {} : { landing };
+}
 
 export const kanbanPipelineDuplicateSchema = z.strictObject({
   id: idSchema.optional(),
@@ -661,7 +673,7 @@ export function createKanbanPipeline(
   if (body.id !== undefined) claimedId(body.id);
   const id = body.id ?? freeIdFrom(body.name);
   const def = authorized(validateUserPipeline(
-    { id, name: body.name, version: 1, builtin: false, steps: body.steps },
+    { id, name: body.name, version: 1, builtin: false, steps: body.steps, ...landingField(body.landing) },
     opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   const now = (opts.now ?? Date.now)();
@@ -711,6 +723,7 @@ export function updateKanbanPipeline(
     version: row.version + 1,
     builtin: false,
     steps: body.steps ?? current!.definition.steps,
+    ...landingField(body.landing === undefined ? current?.definition.landing : body.landing),
   // The templates its owner sees: whoever edits it, the pipeline runs for them.
   }, opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookupForAccount(row.owner_user_id), opts.userKnown);
   authorized(def, opts);
@@ -749,7 +762,7 @@ export function duplicateKanbanPipeline(
   // before the step library existed reads the same as one made today.
   const steps: unknown[] = structuredClone(source.builtin ? builtinDefinitionFor(source.definition.id).steps : source.definition.steps);
   const def = authorized(validateUserPipeline(
-    { id, name, version: 1, builtin: false, steps },
+    { id, name, version: 1, builtin: false, steps, ...landingField(source.definition.landing) },
     opts.checkModels, opts.agentKnown, opts.agentRepository, opts.templates ?? stepTemplateLookup(viewer), opts.userKnown,
   ), opts);
   // The copy keeps the steps, not the decision: whoever duplicates allows it anew.
