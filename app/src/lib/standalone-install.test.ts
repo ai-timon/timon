@@ -51,6 +51,7 @@ test('the copies of the daemon\'s rules are the daemon\'s', () => {
 
 test('a name is refused for what the three systems refuse, and for another app\'s name', () => {
   const cases: [string, string | null][] = [
+    // french-ok: an accented letter counts as one character of the 64
     ['Acme Mail', null], ['', 'empty'], ['x'.repeat(65), 'too_long'], ['é'.repeat(64), null],
     ['a\u0007b', 'control'], ['a‮b', 'control'], ['a/b', 'forbidden_char'], ['a:b', 'forbidden_char'],
     [' Mail', 'edge'], ['Mail.', 'edge'], ['CON', 'reserved'], ['nul.txt', 'reserved'], ['COM1', 'reserved'],
@@ -100,9 +101,9 @@ test('an imported logo is typed by its content and bounded', async () => {
 });
 
 test('the badge is the desktop\'s: a coloured disc, the escaped initial, a colour stable for its seed', () => {
-  const svg = decode(badgeLogo('élan', 'acme-mail'));
+  const svg = decode(badgeLogo('élan', 'acme-mail')); // french-ok: an accented initial is upper-cased whole
   assert.match(svg, /<circle cx="512" cy="512" r="448" fill="#[0-9a-f]{6}"\/>/);
-  assert.match(svg, />É<\/text><\/svg>$/);
+  assert.match(svg, />É<\/text><\/svg>$/); // french-ok: the accented initial, upper-cased
   assert.match(decode(badgeLogo('<b>', 'x')), />&lt;<\/text>/);
   assert.equal(badgeColour('acme-mail'), badgeColour('acme-mail'));
   assert.ok(BADGE_COLOURS.includes(badgeColour(ID)));
