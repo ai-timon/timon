@@ -258,6 +258,11 @@ test('only an agent that can hand work to others reads the parallel-split sectio
   assert.match(of('inj-boss'), /call `kanban_plan` again with those\s+blocs when they are ready/);
   assert.match(of('inj-boss'), /\| Destination of a bloc \|/);
   assert.match(of('inj-boss'), /still no model names from you/);
+  // Slice 13: each pipeline lands its own work, one branch and one finishing
+  // task per pipeline; the card no longer chooses one branch for the series.
+  assert.match(of('inj-boss'), /Each pipeline lands its own work/);
+  assert.match(of('inj-boss'), /`integrations`, one branch per pipeline/);
+  assert.match(of('inj-boss'), /each branch has its own finishing task/);
   // What every agent needs to reach the planner stays in the table they all read.
   assert.match(of('inj-coder'), /`kanban_plan` \(MCP `timon_ask`\) \*\*first\*\*/);
   assert.ok(of('inj-coder').length < 15_000, 'the standard preamble stays short');
