@@ -64,7 +64,14 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json({ limit: '2mb' }));
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerStandaloneAppRoutes(app, { store: new StandaloneAppStore(storeFile), plugins: () => plugins });
+type DraftRunner = import('./logo-drafts.js').LogoDraftRunner;
+let draftRunner: DraftRunner = async () => '';
+const draftPrompts: string[] = [];
+registerStandaloneAppRoutes(app, {
+  store: new StandaloneAppStore(storeFile),
+  plugins: () => plugins,
+  logoDrafts: (message, system, timeoutMs) => { draftPrompts.push(message); return draftRunner(message, system, timeoutMs); },
+});
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -115,6 +122,7 @@ test('an anonymous caller is refused on every route', async () => {
   assert.equal((await call('POST', '/api/standalone-apps', { body: { pluginId: 'acme-mail' } })).status, 401);
   assert.equal((await call('PATCH', '/api/standalone-apps/app_0123456789abcdef', { body: { name: 'X' } })).status, 401);
   assert.equal((await call('DELETE', '/api/standalone-apps/app_0123456789abcdef')).status, 401);
+  assert.equal((await call('POST', '/api/standalone-apps/logo-drafts', { body: { pluginId: 'acme-mail' } })).status, 401);
   assert.equal((await call('GET', '/api/standalone-apps', { bearer: 'not-the-token' })).status, 401);
 });
 
@@ -125,6 +133,7 @@ test('the daemon token reads, but never installs, renames or uninstalls', async 
   assert.equal((await call('POST', '/api/standalone-apps', { bearer: TOKEN, body: { pluginId: 'acme-mail' } })).status, 403);
   assert.equal((await call('PATCH', '/api/standalone-apps/app_0123456789abcdef', { bearer: TOKEN, body: { name: 'X' } })).status, 403);
   assert.equal((await call('DELETE', '/api/standalone-apps/app_0123456789abcdef', { bearer: TOKEN })).status, 403);
+  assert.equal((await call('POST', '/api/standalone-apps/logo-drafts', { bearer: TOKEN, body: { pluginId: 'acme-mail' } })).status, 403);
 });
 
 test('only active pages with an enabled block, visible to the person, are offered', async () => {
@@ -247,4 +256,61 @@ test('an app whose plugin stops offering it stays, marked unavailable', async ()
     notes.state = 'active';
   }
   await call('DELETE', `/api/standalone-apps/${String(res.json.id)}`, { cookie: member });
+});
+
+test('logo drafts: a person gets the agent\'s valid drawings for a plugin they may install, nothing is stored', async () => {
+  const good = (fill: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" fill="${fill}"/></svg>`;
+  draftRunner = async () => `${good('#111')}\n<svg viewBox="0 0 256 256"><script>x</script></svg>\n${good('#222')}`;
+  const before = readFileSync(storeFile, 'utf8');
+  const res = await call('POST', '/api/standalone-apps/logo-drafts', {
+    cookie: member, body: { pluginId: 'acme-mail', name: 'My Mail', description: 'team inbox', style: 'flat' },
+  });
+  assert.equal(res.status, 200);
+  const drafts = res.json.drafts as string[];
+  assert.equal(drafts.length, 2, 'the drawing with a script is dropped');
+  assert.ok(drafts.every((url) => url.startsWith('data:image/svg+xml;base64,')));
+  assert.match(draftPrompts.at(-1)!, /Application name: My Mail/);
+  assert.match(draftPrompts.at(-1)!, /team inbox/);
+  assert.equal(readFileSync(storeFile, 'utf8'), before);
+
+  const badName = await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail', name: 'a/b' } });
+  assert.equal(badName.status, 200);
+  assert.match(draftPrompts.at(-1)!, /Application name: Acme Mail/, 'a name that is not one falls back to the default');
+});
+
+test('logo drafts: refusals carry their code, and one request runs at a time per account', async () => {
+  assert.equal((await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-hidden' } })).json.code, 'standalone_plugin_unknown');
+  assert.equal((await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail', style: 'neon' } })).status, 400);
+  assert.equal((await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail', description: 'x'.repeat(301) } })).status, 400);
+  assert.equal((await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail', extra: 1 } })).status, 400);
+
+  draftRunner = async () => 'I cannot draw.';
+  const unusable = await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail' } });
+  assert.deepEqual([unusable.status, unusable.json.code], [422, 'standalone_logo_unusable']);
+
+  draftRunner = async () => { throw new Error('codex exited with /home/someone/.codex/auth.json'); };
+  const failed = await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail' } });
+  assert.deepEqual([failed.status, failed.json.code], [502, 'standalone_logo_failed']);
+  assert.doesNotMatch(JSON.stringify(failed.json), /auth\.json/, 'the cause stays in the log');
+
+  const { LogoDraftUnavailableError } = await import('./logo-drafts.js');
+  draftRunner = async () => { throw new LogoDraftUnavailableError('no main agent'); };
+  const unavailable = await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail' } });
+  assert.deepEqual([unavailable.status, unavailable.json.code], [503, 'standalone_logo_unavailable']);
+
+  const pending: (() => void)[] = [];
+  draftRunner = () => new Promise((resolve) => { pending.push(() => resolve('<svg viewBox="0 0 8 8"><rect width="8" height="8"/></svg>')); });
+  const first = call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail' } });
+  while (pending.length < 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  const second = await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail' } });
+  assert.deepEqual([second.status, second.json.code], [409, 'standalone_logo_busy']);
+  const other = call('POST', '/api/standalone-apps/logo-drafts', { cookie: admin, body: { pluginId: 'acme-mail' } });
+  while (pending.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+  for (const release of pending) release();
+  assert.equal((await first).status, 200);
+  assert.equal((await other).status, 200, 'another account is not held by the first');
+  draftRunner = async () => '';
+  const again = await call('POST', '/api/standalone-apps/logo-drafts', { cookie: member, body: { pluginId: 'acme-mail' } });
+  assert.equal(again.status, 422, 'the account is free again once its request ended');
+  draftRunner = async () => '';
 });

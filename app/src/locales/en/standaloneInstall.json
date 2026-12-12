@@ -1,0 +1,96 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "title": "Install as app",
+      "rowOffer": "Opens in its own window, as {name}",
+      "row": {
+        "browser": "Installed: its launcher is added from the desktop app",
+        "unsupported": "Installed: opens in its own window from Timon",
+        "none": "Installed in your account, not on this computer",
+        "installed": "Installed on this computer",
+        "missing": "Its launcher is missing on this computer"
+      },
+      "unavailable": "Unavailable while its plugin is off",
+      "installOpen": "Install",
+      "manage": "Manage",
+      "name": "Name",
+      "nameProblem": {
+        "empty": "Give the app a name.",
+        "too_long": "{max} characters at most.",
+        "control": "A name cannot hold control or text-direction characters.",
+        "forbidden_char": "A name cannot hold < > : \" / \\ | ? *",
+        "edge": "A name cannot start or end with a space or a dot.",
+        "reserved": "Windows keeps this name for a device.",
+        "taken": "Another of your apps has this name."
+      },
+      "logo": "Logo",
+      "logoCurrent": "Current logo",
+      "logoPlugin": "Plugin logo",
+      "logoPluginNone": "This plugin has none",
+      "logoGenerate": "Generate a logo",
+      "generating": "Drawing three logos…",
+      "describe": "Describe the app (optional)",
+      "style": "Style",
+      "styles": {
+        "flat": "Flat",
+        "outline": "Outline",
+        "gradient": "Gradient",
+        "monogram": "Monogram"
+      },
+      "generate": "Generate",
+      "generateAgain": "Generate again",
+      "drafts": "Generated logos",
+      "draft": "Logo {n}",
+      "logoUpload": "Import an image",
+      "uploadHint": "PNG or SVG, 256 KB at most",
+      "uploadChange": "Change",
+      "upload": {
+        "empty": "This file is empty.",
+        "too_large": "This file is larger than 256 KB.",
+        "not_image": "This file is neither a PNG nor an SVG.",
+        "png_size": "A PNG logo measures 16 to 2048 pixels a side.",
+        "svg_refused": "This SVG holds a script or a link out of the file."
+      },
+      "logoBadge": "Initial badge",
+      "preview": "Preview",
+      "previewLight": "On a light background",
+      "previewDark": "On a dark background",
+      "thisComputer": "On this computer",
+      "state": {
+        "browser": "Available in the desktop app",
+        "browserStatus": "Open Timon's desktop app to add this app to your computer.",
+        "unsupported": "No launcher on this system yet",
+        "unsupportedStatus": "The app opens in its own window from Timon.",
+        "notHere": "Not installed on this computer",
+        "notHereStatus": "Your account has this app: add its launcher here.",
+        "installed": "Installed",
+        "installedStatus": "Its launcher is in the applications menu.",
+        "missing": "Launcher missing",
+        "missingStatus": "It was removed from this computer."
+      },
+      "repair": "Repair",
+      "installHere": "Install here",
+      "open": "Open",
+      "openTab": "Open in a tab",
+      "install": "Install",
+      "update": "Update",
+      "saving": "Saving…",
+      "uninstall": "Uninstall",
+      "uninstallConfirm": "Confirm uninstall",
+      "toast": {
+        "installed": "{name} is installed",
+        "updated": "{name} is updated",
+        "repaired": "The launcher of {name} is back",
+        "uninstalled": "{name} is uninstalled"
+      },
+      "error": {
+        "unsupported": "This system does not receive launchers yet.",
+        "unknownApp": "Timon did not find this app for your account.",
+        "conflict": "A file of yours stands where the launcher goes: rename or move it, then try again.",
+        "failed": "The launcher could not be written on this computer.",
+        "open": "The app's window could not be opened."
+      }
+    }
+  }
+}

@@ -1,0 +1,516 @@
+'use client';
+
+/**
+ * "Install as app" (docs/PLUGINS.md, "Standalone apps"): the dialog a
+ * plugin's sheet opens for a `page` plugin that offers an app. The person
+ * names the app, picks its logo (the plugin's, three drawn by an agent, a file
+ * of theirs, or the initial badge), sees it at 16, 32 and 128 px on a light
+ * and a dark surface, then installs, updates, repairs, opens or uninstalls it.
+ *
+ * The record lives on the daemon (`/api/standalone-apps`); the launchers on
+ * this computer are the desktop's (`window.timonDesktop.standaloneApps`),
+ * named by the app's id only. In a browser there is no launcher to write:
+ * the dialog says so and offers what works there, opening the app in a tab.
+ */
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Check, ImagePlus, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
+import type { StandaloneLauncherState } from '@/lib/desktop';
+import { apiErrorMessage } from '@/lib/api-error';
+import { t } from '@/lib/i18n';
+import { standaloneWindowRoute } from '@/lib/standalone-app';
+import {
+  LOGO_DRAFT_DESCRIPTION_MAX, LOGO_DRAFT_STYLES, STANDALONE_APP_NAME_MAX, badgeLogo, installOutcomeProblem, launcherLine,
+  logoChoiceBody, logoChoiceImage, readLogoDrafts, readLogoFile, standaloneApi, standaloneDesktop, standaloneNameProblem,
+  type LauncherLine, type LogoChoice, type LogoDraftStyle, type StandaloneInstallView,
+} from '@/lib/standalone-install';
+import { cn } from '@/lib/utils';
+
+type Busy = 'save' | 'repair' | 'uninstall' | 'open' | 'drafts' | null;
+
+function initialChoice(view: StandaloneInstallView): LogoChoice {
+  if (view.app) return view.app.logo !== null && view.app.logo === view.eligible?.icon ? { kind: 'plugin' } : { kind: 'current' };
+  return view.eligible?.icon ? { kind: 'plugin' } : { kind: 'badge' };
+}
+
+/** The app's icon, square, at `size` px: the image, or the badge when there is none. */
+export function AppIconImage({ src, size, className }: { src: string; size: number; className?: string }): ReactElement {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a checked data: URL, drawn as is
+    <img src={src} alt="" width={size} height={size} draggable={false} className={cn('shrink-0 object-contain', className)} style={{ width: size, height: size }} />
+  );
+}
+
+export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  view: StandaloneInstallView;
+  /** The record changed: the caller reads the list again. */
+  onChanged: () => void;
+}): ReactElement | null {
+  const desktop = useMemo(() => (open ? standaloneDesktop() : null), [open]);
+  const { eligible, app, takenNames } = view;
+  const [name, setName] = useState('');
+  const [choice, setChoice] = useState<LogoChoice>({ kind: 'badge' });
+  const [drafts, setDrafts] = useState<string[]>([]);
+  const [description, setDescription] = useState('');
+  const [style, setStyle] = useState<LogoDraftStyle | null>(null);
+  const [upload, setUpload] = useState<{ dataUrl: string; fileName: string } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [launcher, setLauncher] = useState<StandaloneLauncherState | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmUninstall, setConfirmUninstall] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  // A fresh form each time the dialog opens, on what the daemon holds now.
+  useEffect(() => {
+    if (!open) return;
+    setName(view.app?.name ?? view.eligible?.defaultName ?? '');
+    setChoice(initialChoice(view));
+    setDrafts([]);
+    setUpload(null);
+    setUploadError(null);
+    setError(null);
+    setConfirmUninstall(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on open only, not on every list refresh
+  }, [open]);
+
+  const appId = app?.id ?? null;
+  useEffect(() => {
+    if (!open || !desktop || !appId) { setLauncher(null); return; }
+    let live = true;
+    void desktop.state(appId).then((state) => { if (live) setLauncher(state); }).catch(() => { if (live) setLauncher(null); });
+    return () => { live = false; };
+  }, [open, desktop, appId]);
+
+  if (!eligible && !app) return null;
+  const pluginId = eligible?.pluginId ?? app!.pluginId;
+  const seed = app?.id ?? pluginId;
+  const trimmed = name.trim();
+  const nameProblem = standaloneNameProblem(name, takenNames);
+  const line = launcherLine(desktop !== null, launcher, app);
+  const image = logoChoiceImage(choice, { name: trimmed, seed, app, pluginIcon: eligible?.icon ?? null }) ?? badgeLogo(trimmed || '?', seed);
+  // The plugin's icon picked again for an app that already wears it changes nothing.
+  const logoChanged = !app || (choice.kind !== 'current' && !(choice.kind === 'plugin' && app.logo === eligible?.icon));
+  const dirty = !app || name !== app.name || logoChanged;
+  // In a browser no launcher can be written: the form stays out, the launcher section says why.
+  const editable = desktop !== null ? eligible : null;
+
+  const refreshLauncher = async (id: string): Promise<void> => {
+    if (!desktop) return;
+    try { setLauncher(await desktop.state(id)); } catch { setLauncher(null); }
+  };
+
+  const installLaunchers = async (id: string): Promise<boolean> => {
+    if (!desktop) return true;
+    const outcome = await desktop.install(id);
+    await refreshLauncher(id);
+    const problem = installOutcomeProblem(outcome);
+    if (problem && outcome.status !== 'unsupported') { setError(t(problem)); return false; }
+    return true;
+  };
+
+  const save = async (): Promise<void> => {
+    if (nameProblem || !eligible) return;
+    setBusy('save');
+    setError(null);
+    try {
+      const logo = logoChanged ? logoChoiceBody(choice, name, seed) : undefined;
+      let id = app?.id ?? null;
+      if (!id) {
+        const res = await standaloneApi.create({ pluginId, name, ...(logo === undefined ? {} : { logo }) });
+        if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
+        id = res.body.id;
+      } else if (dirty) {
+        const res = await standaloneApi.update(id, { ...(name !== app?.name ? { name } : {}), ...(logo === undefined ? {} : { logo }) });
+        if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
+      }
+      onChanged();
+      if (await installLaunchers(id)) {
+        toast.success(t(app ? 'pluginsPage.standalone.toast.updated' : 'pluginsPage.standalone.toast.installed', { name }));
+        setChoice({ kind: 'current' });
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const repair = async (): Promise<void> => {
+    if (!app) return;
+    setBusy('repair');
+    setError(null);
+    try {
+      if (await installLaunchers(app.id)) toast.success(t('pluginsPage.standalone.toast.repaired', { name: app.name }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const uninstall = async (): Promise<void> => {
+    if (!app) return;
+    if (!confirmUninstall) { setConfirmUninstall(true); return; }
+    setBusy('uninstall');
+    setError(null);
+    try {
+      // The launchers first: the desktop reads the app's name to find a shortcut whose record was lost.
+      if (desktop) {
+        const outcome = await desktop.uninstall(app.id);
+        const problem = installOutcomeProblem(outcome);
+        if (problem && outcome.status !== 'unsupported') { setError(t(problem)); return; }
+      }
+      const res = await standaloneApi.remove(app.id);
+      if (!res.ok && res.status !== 404) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
+      toast.success(t('pluginsPage.standalone.toast.uninstalled', { name: app.name }));
+      onChanged();
+      onOpenChange(false);
+    } finally {
+      setBusy(null);
+      setConfirmUninstall(false);
+    }
+  };
+
+  const openApp = async (): Promise<void> => {
+    if (!app) return;
+    if (!desktop) { window.open(standaloneWindowRoute(app.id), '_blank', 'noopener'); return; }
+    setBusy('open');
+    try {
+      const { opened } = await desktop.open(app.id);
+      if (!opened) setError(t('pluginsPage.standalone.error.open'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const generate = async (): Promise<void> => {
+    setBusy('drafts');
+    setError(null);
+    try {
+      const res = await standaloneApi.logoDrafts({
+        pluginId,
+        ...(trimmed && !nameProblem ? { name } : {}),
+        ...(description.trim() ? { description: description.trim() } : {}),
+        ...(style ? { style } : {}),
+      });
+      if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
+      const next = readLogoDrafts(res.body);
+      setDrafts(next);
+      if (next[0]) setChoice({ kind: 'generated', dataUrl: next[0] });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pick = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    const read = await readLogoFile(file);
+    if (!read.ok) { setUploadError(t(`pluginsPage.standalone.upload.${read.problem}`)); return; }
+    setUploadError(null);
+    setUpload({ dataUrl: read.dataUrl, fileName: file.name });
+    setChoice({ kind: 'upload', dataUrl: read.dataUrl });
+  };
+
+  const title = app ? app.name : t('pluginsPage.standalone.title');
+  const primaryLabel = app ? t('pluginsPage.standalone.update') : t('pluginsPage.standalone.install');
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { if (busy !== 'save' && busy !== 'uninstall') onOpenChange(next); }}>
+      <DialogContent className="max-h-[min(92vh,820px)] gap-0 overflow-hidden p-0 sm:max-w-lg" data-standalone-install={line}>
+        <DialogHeader className="flex-row items-center gap-3 space-y-0 p-5 pb-3 text-left">
+          <AppIconImage src={image} size={40} className="rounded-lg" />
+          <div className="min-w-0">
+            <DialogTitle className="truncate text-base">{title}</DialogTitle>
+            <DialogDescription className="m-0 truncate text-xs">{eligible?.label ?? pluginId}</DialogDescription>
+          </div>
+        </DialogHeader>
+
+        {/* The viewport's inner box is a table that grows to its widest child: a block keeps the rows at the dialog's width. */}
+        <ScrollArea className="max-h-[min(68vh,620px)] [&_[data-radix-scroll-area-viewport]>div]:!block">
+          <div className="flex flex-col gap-5 px-5 pb-4 pt-2">
+            {editable ? (
+              <>
+                <ProviderSection title={t('pluginsPage.standalone.name')}>
+                  <div className="space-y-1.5 p-2">
+                    <Input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={STANDALONE_APP_NAME_MAX * 2}
+                      aria-label={t('pluginsPage.standalone.name')}
+                      aria-invalid={nameProblem !== null}
+                      className="bg-background"
+                      disabled={busy === 'save'}
+                    />
+                    {nameProblem ? (
+                      <p className="m-0 px-1 text-xs text-destructive" role="alert">
+                        {t(`pluginsPage.standalone.nameProblem.${nameProblem}`, { max: STANDALONE_APP_NAME_MAX })}
+                      </p>
+                    ) : null}
+                  </div>
+                </ProviderSection>
+
+                <ProviderSection title={t('pluginsPage.standalone.logo')}>
+                  <div role="radiogroup" aria-label={t('pluginsPage.standalone.logo')} className="flex flex-col gap-0.5">
+                    {app && app.logo !== null && app.logo !== eligible?.icon ? (
+                      <LogoOption
+                        selected={choice.kind === 'current'}
+                        onSelect={() => setChoice({ kind: 'current' })}
+                        preview={app.logo}
+                        title={t('pluginsPage.standalone.logoCurrent')}
+                      />
+                    ) : null}
+                    <LogoOption
+                      selected={choice.kind === 'plugin'}
+                      onSelect={() => setChoice({ kind: 'plugin' })}
+                      preview={editable.icon}
+                      disabled={!editable.icon}
+                      title={t('pluginsPage.standalone.logoPlugin')}
+                      status={editable.icon ? null : t('pluginsPage.standalone.logoPluginNone')}
+                    />
+                    <LogoOption
+                      selected={choice.kind === 'generated'}
+                      onSelect={() => setChoice(drafts[0] ? { kind: 'generated', dataUrl: drafts[0] } : { kind: 'generated', dataUrl: '' })}
+                      preview={choice.kind === 'generated' && choice.dataUrl ? choice.dataUrl : null}
+                      icon={<Sparkles className="size-4" aria-hidden />}
+                      title={t('pluginsPage.standalone.logoGenerate')}
+                      status={busy === 'drafts' ? t('pluginsPage.standalone.generating') : null}
+                    >
+                      {choice.kind === 'generated' ? (
+                        <div className="space-y-3">
+                          <Input
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value.slice(0, LOGO_DRAFT_DESCRIPTION_MAX))}
+                            placeholder={t('pluginsPage.standalone.describe')}
+                            aria-label={t('pluginsPage.standalone.describe')}
+                            className="bg-background"
+                            disabled={busy === 'drafts'}
+                          />
+                          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('pluginsPage.standalone.style')}>
+                            {LOGO_DRAFT_STYLES.map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                aria-pressed={style === s}
+                                onClick={() => setStyle(style === s ? null : s)}
+                                className={cn(
+                                  'rounded-full px-2.5 py-1 text-xs transition-colors',
+                                  style === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
+                                )}
+                              >
+                                {t(`pluginsPage.standalone.styles.${s}`)}
+                              </button>
+                            ))}
+                            <Button type="button" size="sm" className="ml-auto h-7" disabled={busy !== null} onClick={() => void generate()}>
+                              {t(drafts.length ? 'pluginsPage.standalone.generateAgain' : 'pluginsPage.standalone.generate')}
+                            </Button>
+                          </div>
+                          {drafts.length > 0 ? (
+                            <div className="flex gap-2" role="radiogroup" aria-label={t('pluginsPage.standalone.drafts')}>
+                              {drafts.map((draft, i) => {
+                                const chosen = choice.kind === 'generated' && choice.dataUrl === draft;
+                                return (
+                                  <button
+                                    key={draft}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={chosen}
+                                    aria-label={t('pluginsPage.standalone.draft', { n: i + 1 })}
+                                    onClick={() => setChoice({ kind: 'generated', dataUrl: draft })}
+                                    className={cn(
+                                      'flex size-16 items-center justify-center rounded-lg bg-background ring-2 transition-shadow',
+                                      chosen ? 'ring-primary' : 'ring-transparent hover:ring-border',
+                                    )}
+                                  >
+                                    <AppIconImage src={draft} size={48} />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </LogoOption>
+                    <LogoOption
+                      selected={choice.kind === 'upload'}
+                      onSelect={() => (upload ? setChoice({ kind: 'upload', dataUrl: upload.dataUrl }) : picker.current?.click())}
+                      preview={upload?.dataUrl ?? null}
+                      icon={<ImagePlus className="size-4" aria-hidden />}
+                      title={t('pluginsPage.standalone.logoUpload')}
+                      status={uploadError ?? upload?.fileName ?? t('pluginsPage.standalone.uploadHint')}
+                      statusTone={uploadError ? 'error' : 'muted'}
+                      action={upload ? (
+                        <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => picker.current?.click()}>
+                          {t('pluginsPage.standalone.uploadChange')}
+                        </button>
+                      ) : null}
+                    />
+                    <LogoOption
+                      selected={choice.kind === 'badge'}
+                      onSelect={() => setChoice({ kind: 'badge' })}
+                      preview={badgeLogo(trimmed || '?', seed)}
+                      title={t('pluginsPage.standalone.logoBadge')}
+                    />
+                  </div>
+                  <input
+                    ref={picker}
+                    type="file"
+                    accept="image/png,image/svg+xml,.png,.svg"
+                    className="sr-only"
+                    tabIndex={-1}
+                    onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }}
+                  />
+                </ProviderSection>
+
+                <ProviderSection title={t('pluginsPage.standalone.preview')}>
+                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2" data-standalone-preview>
+                    <PreviewTile src={image} dark={false} label={t('pluginsPage.standalone.previewLight')} />
+                    <PreviewTile src={image} dark label={t('pluginsPage.standalone.previewDark')} />
+                  </div>
+                </ProviderSection>
+              </>
+            ) : null}
+
+            <LauncherSection
+              line={line}
+              installed={app !== null}
+              busy={busy}
+              onRepair={() => void repair()}
+              onOpen={() => void openApp()}
+              unavailable={app !== null && !app.available}
+            />
+
+            {error ? <p className="m-0 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">{error}</p> : null}
+          </div>
+        </ScrollArea>
+
+        {editable ? (
+          <DialogFooter className="flex-row items-center justify-between gap-2 p-5 pt-3 sm:justify-between">
+            {app ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                disabled={busy !== null}
+                onClick={() => void uninstall()}
+              >
+                {t(confirmUninstall ? 'pluginsPage.standalone.uninstallConfirm' : 'pluginsPage.standalone.uninstall')}
+              </Button>
+            ) : <span />}
+            <Button
+              type="button"
+              disabled={busy !== null || nameProblem !== null || !dirty || (choice.kind === 'generated' && !choice.dataUrl)}
+              onClick={() => void save()}
+            >
+              {busy === 'save' ? t('pluginsPage.standalone.saving') : primaryLabel}
+            </Button>
+          </DialogFooter>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LogoOption({ selected, onSelect, preview, icon, title, status, statusTone = 'muted', disabled, action, children }: {
+  selected: boolean;
+  onSelect: () => void;
+  preview: string | null;
+  icon?: ReactNode;
+  title: string;
+  status?: string | null;
+  statusTone?: 'muted' | 'error';
+  disabled?: boolean;
+  action?: ReactNode;
+  children?: ReactNode;
+}): ReactElement {
+  return (
+    <div className={cn('rounded-lg transition-colors', selected ? 'bg-background shadow-sm' : 'hover:bg-background/60')}>
+      <div className="flex items-center gap-3 px-3 py-2">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selected}
+          disabled={disabled}
+          onClick={onSelect}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+            {preview ? <AppIconImage src={preview} size={28} /> : icon ?? null}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-medium">{title}</span>
+            {status ? (
+              <span className={cn('block truncate text-xs', statusTone === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{status}</span>
+            ) : null}
+          </span>
+        </button>
+        {action}
+        <Check aria-hidden className={cn('size-4 shrink-0 text-primary', selected ? 'opacity-100' : 'opacity-0')} />
+      </div>
+      {children ? <div className="px-3 pb-3 pl-14">{children}</div> : null}
+    </div>
+  );
+}
+
+const PREVIEW_SIZES = [16, 32, 128] as const;
+
+function PreviewTile({ src, dark, label }: { src: string; dark: boolean; label: string }): ReactElement {
+  return (
+    <figure
+      className={cn('m-0 flex flex-col items-center gap-3 rounded-lg p-3', dark ? 'bg-neutral-900 text-neutral-400' : 'bg-white text-neutral-500')}
+      aria-label={label}
+    >
+      <div className="flex items-end gap-2">
+        {PREVIEW_SIZES.map((size) => (
+          <AppIconImage key={size} src={src} size={size} />
+        ))}
+      </div>
+      <figcaption className="text-[11px] tabular-nums">{PREVIEW_SIZES.map((s) => `${s}`).join(' · ')} px</figcaption>
+    </figure>
+  );
+}
+
+function LauncherSection({ line, installed, busy, onRepair, onOpen, unavailable }: {
+  line: LauncherLine;
+  installed: boolean;
+  busy: Busy;
+  onRepair: () => void;
+  onOpen: () => void;
+  unavailable: boolean;
+}): ReactElement | null {
+  if (line === 'none' && !installed) return null;
+  const titleKey = {
+    browser: 'pluginsPage.standalone.state.browser',
+    unsupported: 'pluginsPage.standalone.state.unsupported',
+    none: 'pluginsPage.standalone.state.notHere',
+    installed: 'pluginsPage.standalone.state.installed',
+    missing: 'pluginsPage.standalone.state.missing',
+  }[line];
+  const action = line === 'missing' || (line === 'none' && installed)
+    ? (
+      <Button type="button" size="sm" variant="outline" className="h-8 bg-background" disabled={busy !== null} onClick={onRepair}>
+        {t(line === 'missing' ? 'pluginsPage.standalone.repair' : 'pluginsPage.standalone.installHere')}
+      </Button>
+    )
+    : installed && !unavailable
+      ? (
+        <Button type="button" size="sm" variant="outline" className="h-8 bg-background" disabled={busy !== null} onClick={onOpen}>
+          {t(line === 'browser' ? 'pluginsPage.standalone.openTab' : 'pluginsPage.standalone.open')}
+        </Button>
+      )
+      : null;
+  return (
+    <ProviderSection title={t('pluginsPage.standalone.thisComputer')}>
+      <ProviderSettingRow
+        data-launcher={line}
+        title={t(titleKey)}
+        status={unavailable ? t('pluginsPage.standalone.unavailable') : t(`${titleKey}Status`)}
+        action={action}
+      />
+    </ProviderSection>
+  );
+}

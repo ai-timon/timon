@@ -1,0 +1,96 @@
+{
+  "pluginsPage": {
+    "standalone": {
+      "section": "App",
+      "title": "Installer comme app",
+      "rowOffer": "S'ouvre dans sa propre fenêtre, sous le nom {name}",
+      "row": {
+        "browser": "Installée : son lanceur s'ajoute depuis l'app de bureau",
+        "unsupported": "Installée : s'ouvre dans sa fenêtre depuis Timon",
+        "none": "Installée dans votre compte, pas sur cet ordinateur",
+        "installed": "Installée sur cet ordinateur",
+        "missing": "Son lanceur a disparu de cet ordinateur"
+      },
+      "unavailable": "Indisponible tant que son plugin est désactivé",
+      "installOpen": "Installer",
+      "manage": "Gérer",
+      "name": "Nom",
+      "nameProblem": {
+        "empty": "Donnez un nom à l'app.",
+        "too_long": "{max} caractères au maximum.",
+        "control": "Un nom ne peut pas contenir de caractère de contrôle ni de sens d'écriture.",
+        "forbidden_char": "Un nom ne peut pas contenir < > : \" / \\ | ? *",
+        "edge": "Un nom ne peut pas commencer ni finir par une espace ou un point.",
+        "reserved": "Windows réserve ce nom à un périphérique.",
+        "taken": "Une autre de vos apps porte ce nom."
+      },
+      "logo": "Logo",
+      "logoCurrent": "Logo actuel",
+      "logoPlugin": "Logo du plugin",
+      "logoPluginNone": "Ce plugin n'en fournit pas",
+      "logoGenerate": "Générer un logo",
+      "generating": "Dessin de trois logos…",
+      "describe": "Décrivez l'app (facultatif)",
+      "style": "Style",
+      "styles": {
+        "flat": "Aplat",
+        "outline": "Contour",
+        "gradient": "Dégradé",
+        "monogram": "Monogramme"
+      },
+      "generate": "Générer",
+      "generateAgain": "Générer d'autres",
+      "drafts": "Logos générés",
+      "draft": "Logo {n}",
+      "logoUpload": "Importer une image",
+      "uploadHint": "PNG ou SVG, 256 Ko au maximum",
+      "uploadChange": "Changer",
+      "upload": {
+        "empty": "Ce fichier est vide.",
+        "too_large": "Ce fichier dépasse 256 Ko.",
+        "not_image": "Ce fichier n'est ni un PNG ni un SVG.",
+        "png_size": "Un logo PNG mesure de 16 à 2048 pixels de côté.",
+        "svg_refused": "Ce SVG contient un script ou un lien vers l'extérieur du fichier."
+      },
+      "logoBadge": "Pastille avec l'initiale",
+      "preview": "Aperçu",
+      "previewLight": "Sur fond clair",
+      "previewDark": "Sur fond sombre",
+      "thisComputer": "Sur cet ordinateur",
+      "state": {
+        "browser": "Disponible dans l'app de bureau",
+        "browserStatus": "Ouvrez l'app de bureau Timon pour ajouter cette app à votre ordinateur.",
+        "unsupported": "Pas encore de lanceur sur ce système",
+        "unsupportedStatus": "L'app s'ouvre dans sa propre fenêtre depuis Timon.",
+        "notHere": "Pas installée sur cet ordinateur",
+        "notHereStatus": "Votre compte a cette app : ajoutez son lanceur ici.",
+        "installed": "Installée",
+        "installedStatus": "Son lanceur est dans le menu des applications.",
+        "missing": "Lanceur disparu",
+        "missingStatus": "Il a été retiré de cet ordinateur."
+      },
+      "repair": "Réparer",
+      "installHere": "Installer ici",
+      "open": "Ouvrir",
+      "openTab": "Ouvrir dans un onglet",
+      "install": "Installer",
+      "update": "Mettre à jour",
+      "saving": "Enregistrement…",
+      "uninstall": "Désinstaller",
+      "uninstallConfirm": "Confirmer la désinstallation",
+      "toast": {
+        "installed": "{name} est installée",
+        "updated": "{name} est mise à jour",
+        "repaired": "Le lanceur de {name} est revenu",
+        "uninstalled": "{name} est désinstallée"
+      },
+      "error": {
+        "unsupported": "Ce système ne reçoit pas encore de lanceurs.",
+        "unknownApp": "Timon n'a pas trouvé cette app pour votre compte.",
+        "conflict": "Un de vos fichiers occupe la place du lanceur : renommez-le ou déplacez-le, puis réessayez.",
+        "failed": "Le lanceur n'a pas pu être écrit sur cet ordinateur.",
+        "open": "La fenêtre de l'app n'a pas pu s'ouvrir."
+      }
+    }
+  }
+}

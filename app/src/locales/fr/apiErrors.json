@@ -755,6 +755,16 @@
     "elicitation_content_invalid": "Cette réponse ne correspond pas à ce que le connecteur a demandé. Vérifiez les champs et réessayez.",
     "elicitation_gone": "Cette demande n'attend plus de réponse : elle a déjà reçu une réponse ou elle a expiré.",
     "elicitation_withdrawn": "L'agent n'attendait plus cette réponse : elle n'a pas été envoyée.",
-    "agent_display_name_refused": "{reason, select, control {Un nom tient sur une seule ligne, sans caractère de contrôle.} bidi {Un nom ne peut pas contenir de caractère qui change le sens du texte.} invisible {Un nom doit contenir au moins un caractère visible.} too_long {Ce nom est trop long : 64 caractères au maximum.} other {Ce nom ne peut pas être utilisé.}}"
+    "agent_display_name_refused": "{reason, select, control {Un nom tient sur une seule ligne, sans caractère de contrôle.} bidi {Un nom ne peut pas contenir de caractère qui change le sens du texte.} invisible {Un nom doit contenir au moins un caractère visible.} too_long {Ce nom est trop long : 64 caractères au maximum.} other {Ce nom ne peut pas être utilisé.}}",
+    "standalone_app_invalid": "Ce nom ou ce logo ne peut pas servir pour une app.",
+    "standalone_app_unknown": "Cette app n'est plus installée.",
+    "standalone_plugin_unknown": "Ce plugin ne propose pas d'app pour le moment : vérifiez qu'il est activé.",
+    "standalone_app_exists": "Ce plugin est déjà installé comme app.",
+    "standalone_app_limit": "Vous avez atteint le nombre d'apps qu'un compte peut installer.",
+    "standalone_app_name_taken": "Une autre de vos apps porte déjà ce nom.",
+    "standalone_logo_busy": "Des logos sont déjà en cours de dessin : attendez-les avant d'en redemander.",
+    "standalone_logo_unusable": "L'agent n'a dessiné aucun logo utilisable. Réessayez, ou décrivez l'app autrement.",
+    "standalone_logo_unavailable": "Aucun agent ne peut dessiner de logo sur ce Timon : configurez d'abord un fournisseur.",
+    "standalone_logo_failed": "L'agent n'a pas pu dessiner de logo. Réessayez dans un instant."
   }
 }
