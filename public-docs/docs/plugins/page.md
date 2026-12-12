@@ -62,8 +62,13 @@ function Inbox({ unread, folder }) {
 | `setTitle(title)` | What the window's title says after the app's name, such as the open folder; one line, 120 characters at most; `null` for the name alone |
 | `setBadge(count)` | The count on the app's icon; `0` or `null` clears it. Needs `badge`. Resolves to `true` once shown |
 | `notify({ title, body })` | A notification of the system under the app's name and logo; a 120-character title, a 500-character body. Needs `notifications`. Resolves to `true` once sent |
+| `mailHandler` | In the desktop app only (`null` elsewhere): `get()` resolves to whether the computer's email links open in this app, `set(true)` asks the person to make it their email app, `set(false)` gives the links back. Both resolve to whether it is the email app afterwards |
 
-A gesture the manifest did not declare resolves to `false` and sends nothing. In a web browser, `setBadge` and `notify` fall back on the browser's own badge and notifications where it offers them, after the person allowed them.
+A gesture the manifest did not declare resolves to `false` and sends nothing. In a web browser, `setBadge` and `notify` fall back on the browser's own badge and notifications where it offers them, after the person allowed them. The first notification of an app asks the person once, in the desktop app, whether the app may show them.
+
+In the desktop app the window belongs to the app: a second launch brings it back rather than opening another, it remembers its size and place, and closing it leaves Timon running. A page of Timon your page navigates to, with `ctx.navigate` for instance, opens in a Timon window while the app's window stays on your page; a web address opens in the person's browser.
+
+`mailHandler.set(true)` never changes anything by itself: the desktop app shows its own dialog, and only the person's "Use" makes your app the email app of their computer. From then on an email link clicked anywhere opens your app's window with the link in its address, as a `mailto` query parameter (`/standalone/<id>?mailto=mailto%3A…`): read it when your page loads, open a new message from it (never send it), then remove it from the address so a reload does not open it again. Offer the setting only where `mailHandler` is not `null`.
 
 ## Layout authors
 
