@@ -114,6 +114,8 @@ export async function runUpgrade(options: UpgradeOptions, deps: UpgradeDeps): Pr
     if (!status) {
       return result(false, 'failed', from, null, 'The Timon daemon does not answer: start it with `timon service start`, then run `timon upgrade` again.', ['timon service start', UPGRADE_COMMAND]);
     }
+    // First, whatever follows: a machine left on a test list must show it.
+    if (status.releasesOverride) say(`release list overridden: ${status.releasesOverride}`);
     if (status.state === 'off') say('Update checks are turned off (TIMON_UPDATES_CHECK): only the installed package is applied.');
     if (status.state === 'failed') say('The release list could not be read or verified: only the installed package is applied.');
     const offer = offerFromStatus(status, deps.cliVersion, { platform: deps.platform, arch: deps.arch, appImage: deps.format === 'appimage' });
