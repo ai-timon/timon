@@ -1,0 +1,113 @@
+'use client';
+
+/**
+ * `useStandaloneApp()` (`@timon/ui`, client API 30): what the page of a
+ * `page` plugin may ask of the window of its standalone app. `null` anywhere
+ * else, the main layout included: a plugin hides what it builds on it there.
+ *
+ * Each gesture is bounded by what the manifest declared in
+ * `standalone.permissions`: `setBadge` needs `badge`, `notify` needs
+ * `notifications`; an undeclared one resolves to `false` and sends nothing.
+ * The desktop gets them through its bridge (`window.timonDesktop.standaloneApp`)
+ * and checks them again; in a browser the window falls back on the web's own
+ * badge and notifications, where the browser offers them.
+ */
+import { createContext, useContext } from 'react';
+import {
+  cleanBadgeCount, cleanNotification, cleanStandaloneTitle, type StandaloneAppSummary, type StandalonePermission,
+} from '@/lib/standalone-app';
+
+export type StandaloneAppValue = {
+  /** The app's id (`app_…`), the same in its link `timon://app/<id>`. */
+  id: string;
+  /** The name the person gave the app. */
+  name: string;
+  /** What the manifest declared the window may ask the desktop for. */
+  permissions: readonly StandalonePermission[];
+  /** The count on the app's icon; `0` or `null` clears it. `true` once shown. */
+  setBadge(count: number | null): Promise<boolean>;
+  /** A notification of the system, under the app's name and logo. `true` once sent. */
+  notify(notification: { title: string; body?: string }): Promise<boolean>;
+  /** What the window's title says after the app's name (an open folder, a conversation); `null` for the name alone. */
+  setTitle(title: string | null): void;
+};
+
+const StandaloneAppContext = createContext<StandaloneAppValue | null>(null);
+
+export const StandaloneAppProvider = StandaloneAppContext.Provider;
+
+export function useStandaloneApp(): StandaloneAppValue | null {
+  return useContext(StandaloneAppContext);
+}
+
+type StandaloneBridge = NonNullable<NonNullable<Window['timonDesktop']>['standaloneApp']>;
+
+function bridge(): StandaloneBridge | null {
+  if (typeof window === 'undefined') return null;
+  const app = window.timonDesktop?.standaloneApp;
+  return app && typeof app.setBadge === 'function' && typeof app.notify === 'function' ? app : null;
+}
+
+type BadgeNavigator = { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+
+/** The badge, through the desktop, else the web's Badging API (an installed web app in Chromium). */
+export async function showStandaloneBadge(count: unknown, permissions: readonly StandalonePermission[]): Promise<boolean> {
+  if (!permissions.includes('badge')) return false;
+  const value = cleanBadgeCount(count);
+  if (value === null) return false;
+  const desktop = bridge();
+  try {
+    if (desktop) {
+      await desktop.setBadge(value);
+      return true;
+    }
+    if (typeof navigator === 'undefined') return false;
+    const web = navigator as unknown as BadgeNavigator;
+    if (value === 0 && typeof web.clearAppBadge === 'function') { await web.clearAppBadge(); return true; }
+    if (value > 0 && typeof web.setAppBadge === 'function') { await web.setAppBadge(value); return true; }
+  } catch {
+    // Refused by the shell or the browser: the page carries on without a badge.
+  }
+  return false;
+}
+
+/** A notification, through the desktop, else the web's Notification API once the person allowed it. */
+export async function sendStandaloneNotification(
+  input: unknown,
+  app: StandaloneAppSummary,
+  permissions: readonly StandalonePermission[],
+): Promise<boolean> {
+  if (!permissions.includes('notifications')) return false;
+  const notification = cleanNotification(input);
+  if (!notification) return false;
+  const desktop = bridge();
+  try {
+    if (desktop) {
+      await desktop.notify(notification);
+      return true;
+    }
+    if (typeof Notification === 'undefined') return false;
+    const allowed = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (allowed !== 'granted') return false;
+    new Notification(notification.title, { body: notification.body, icon: app.logo ?? undefined, tag: app.id });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The value a window hands its page. `onTitle` receives the title already cleaned. */
+export function standaloneAppValue(
+  app: StandaloneAppSummary,
+  permissions: readonly StandalonePermission[],
+  onTitle: (title: string | null) => void,
+): StandaloneAppValue {
+  return {
+    id: app.id,
+    name: app.name,
+    permissions,
+    setBadge: (count) => showStandaloneBadge(count, permissions),
+    notify: (notification) => sendStandaloneNotification(notification, app, permissions),
+    setTitle: (title) => onTitle(cleanStandaloneTitle(title)),
+  };
+}

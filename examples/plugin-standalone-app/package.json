@@ -19,7 +19,7 @@
     "permissions": [],
     "client": {
       "slots": ["page"],
-      "external": ["react"],
+      "external": ["react", "@timon/ui"],
       "mode": "esm"
     },
     "standalone": {

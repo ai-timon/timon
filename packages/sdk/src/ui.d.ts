@@ -1540,6 +1540,45 @@ declare module '@timon/ui' {
   export function useOpenInNewWindow(): ((route?: string) => Promise<boolean>) | null;
 
   /**
+   * The window of a standalone app (client API 30), as its page sees it: the
+   * page of a `kind: page` plugin a person installed as an app of their
+   * system (manifest `standalone`), shown alone under its own title bar.
+   */
+  export type StandaloneAppValue = {
+    /** The app's id (`app_…`), the one of its link `timon://app/<id>`. */
+    id: string;
+    /** The name the person gave the app. */
+    name: string;
+    /** What the manifest declared in `standalone.permissions`. */
+    permissions: readonly ('notifications' | 'badge' | 'tray' | 'alwaysOnTop')[];
+    /**
+     * The count on the app's icon (Dock, taskbar, launcher); `0` or `null`
+     * clears it, a count above 9999 shows 9999. Needs `badge`. Resolves to
+     * `true` once shown, `false` when refused or where nothing can show it.
+     */
+    setBadge(count: number | null): Promise<boolean>;
+    /**
+     * A notification of the system, under the app's name and logo: a title
+     * (one line, 120 characters at most) and a body (500 at most). Needs
+     * `notifications`. Resolves to `true` once sent.
+     */
+    notify(notification: { title: string; body?: string }): Promise<boolean>;
+    /**
+     * What the window's title says after the app's name (an open folder, a
+     * conversation): one line, 120 characters at most; `null` for the name
+     * alone. The page's own title goes with the page.
+     */
+    setTitle(title: string | null): void;
+  };
+  /**
+   * The window of the standalone app the calling page is shown in (client
+   * API 30); `null` everywhere else, Timon's own layout included: hide what
+   * builds on it there. A gesture the manifest did not declare resolves to
+   * `false` and sends nothing.
+   */
+  export function useStandaloneApp(): StandaloneAppValue | null;
+
+  /**
    * A `nav.item` entry drawn like the product's own (client API 15). Props:
    * `href` (the route, the same as the registration's `key`), `label` (shown as
    * given), `icon` (a component taking `className`, painted at the size of the

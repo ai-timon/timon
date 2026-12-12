@@ -38,6 +38,33 @@ From API 30, a page can also be installed as an app of the person's system: a wi
 
 The block is strict: unlike the rest of the manifest, an unknown key in it fails the install, since everything it holds ends up on the person's system. It is read for `kind: page` only, and a manifest carrying it declares `apiVersion: 30` or later. Each person installs the app for their own account; the name and the logo they choose replace the defaults, and turning the plugin off leaves the app installed but unavailable until it comes back. The supplied `plugin-standalone-app` is a minimal template.
 
+### In its window
+
+The window shows your page alone, under a slim title bar with the app's logo and name: no navigation, no side rails, no widgets. Draw the page so it holds at your `minSize`, and keep its own navigation inside the page: the window's address is `/standalone/<id>`, not your route, so a page that reads `usePathname()` or links to its own sub-routes keeps that state in the page (a query string, local state) rather than in the path. The window handles what is not your page's business: while Timon does not answer it shows a reconnection screen and tries again by itself (a page already on screen stays mounted, the bar says it reconnects); a session that ended signs in again in the window and comes back to the app; an app whose plugin was turned off or uninstalled says so, with a button that opens Timon.
+
+The page reaches its window with `useStandaloneApp()` from `@timon/ui` (API 30). It returns `null` everywhere else, Timon's own layout included, so the same page works in both places:
+
+```js
+import { useStandaloneApp } from '@timon/ui'
+
+function Inbox({ unread, folder }) {
+  const app = useStandaloneApp()
+  useEffect(() => { app?.setTitle(folder) }, [app, folder])
+  useEffect(() => { void app?.setBadge(unread) }, [app, unread])
+  // …
+}
+```
+
+| Member | Contract |
+| --- | --- |
+| `id`, `name` | The app's id (the one of its link `timon://app/<id>`) and the name the person gave it |
+| `permissions` | What the manifest declared in `standalone.permissions` |
+| `setTitle(title)` | What the window's title says after the app's name, such as the open folder; one line, 120 characters at most; `null` for the name alone |
+| `setBadge(count)` | The count on the app's icon; `0` or `null` clears it. Needs `badge`. Resolves to `true` once shown |
+| `notify({ title, body })` | A notification of the system under the app's name and logo; a 120-character title, a 500-character body. Needs `notifications`. Resolves to `true` once sent |
+
+A gesture the manifest did not declare resolves to `false` and sends nothing. In a web browser, `setBadge` and `notify` fall back on the browser's own badge and notifications where it offers them, after the person allowed them.
+
 ## Layout authors
 
 A layout uses `kind: "layout"` and the single `root` slot. It is responsible for the chrome and the child slots it opens. Removing it also removes its child slots.
