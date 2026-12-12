@@ -263,6 +263,29 @@ test('rounds: each pipeline goes on with its branch, its finishing task created 
   assert.deepEqual(finishing(third), []);
 });
 
+test('rounds: a branch whose tasks are all done goes on until its finishing task exists', async () => {
+  const p = mkProject('pr');
+  const series = 'pr-rounds-done';
+  const volets = [{ title: 'Front' }, { title: 'Billing' }, { title: 'Ledger' }];
+  const first = await plan(series, p.agent, volets, {
+    blocs: { Front: to('full'), Billing: to('plain'), Ledger: { kind: 'wait' } },
+  }, { blocs: { Ledger: { destination: 'plain', ready: false, missing: 'Which ledger?' } } });
+  assert.equal(first.behavior, 'allow', first.message);
+
+  dbApi.createTask('rd-front', 'Front', p.agent, { type: 'code', project: p.slug, creatorMissionId: series, baseBranch: 'feat/landings', pipeline: 'full' });
+  dbApi.createTask('rd-billing', 'Billing', p.agent, { type: 'code', project: p.slug, creatorMissionId: series, baseBranch: 'feat/landings-plain', pipeline: 'plain' });
+  for (const id of ['rd-front', 'rd-billing']) dbApi.setTaskIntegration(id, 'pr', 'origin/main');
+  // Billing is finished before Ledger is decided: `plain`'s branch has not landed.
+  dbApi.updateTaskStatus('rd-billing', 'DONE');
+
+  const second = await plan(series, p.agent, [{ title: 'Ledger' }], { blocs: { Ledger: to('plain') } });
+  assert.equal(second.behavior, 'allow', second.message);
+  assert.match(String(codeTask(second, 'Ledger')), /--base feat\/landings-plain /);
+  assert.deepEqual(finishing(second).map((c) => c.match(/--base (\S+) --deps (\S+)/)?.slice(1)), [
+    ['feat/landings-plain', 'rd-billing,<IDS'],
+  ]);
+});
+
 test('the answer\'s landings are checked for their shape', () => {
   const base = { mode: 'kanban-full', roles: {} };
   assert.equal(validateSeriesPlanAnswer({ ...base, landings: { plain: { finish: 'keep' } } }), null);

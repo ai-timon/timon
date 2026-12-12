@@ -241,9 +241,19 @@ function seriesBranch(
     t.base_branch === branch && !t.parent_task_id && !t.landing && (t.pipeline ?? 'full') === pipeline);
   const underWay = (branch: string): boolean =>
     tasks.some((t) => t.base_branch === branch && t.status !== 'DONE') && ours(branch);
+  // A pipeline's own branch has not landed while its finishing task is still
+  // to be created (a bloc of it waited) and nothing merged or closed it: its
+  // done tasks are the job's first round, not an earlier job's.
+  const pending = (planned: SeriesPlanLandingRecord): boolean => {
+    if (!perPipeline || planned.pipeline !== pipeline || planned.finish === 'keep') return false;
+    if (tasks.some((t) => !!t.landing && t.base_branch === planned.branch)) return false;
+    const row = planned.repo ? dbApi.getIntegration(planned.repo, planned.branch) : undefined;
+    return row?.state !== 'merged' && row?.state !== 'closed';
+  };
   const candidates = perPipeline ? records : records.slice(0, 1);
   for (const planned of candidates) {
-    if (!(planned.project === slug || (repo !== null && planned.repo === repo)) || !underWay(planned.branch)) continue;
+    if (!(planned.project === slug || (repo !== null && planned.repo === repo))) continue;
+    if (!pending(planned) && !underWay(planned.branch)) continue;
     const started = tasks.some((t) => t.base_branch === planned.branch && t.integration_mode !== null && t.integration_mode !== undefined);
     if (started) return planned.branch;
   }

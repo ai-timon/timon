@@ -1720,10 +1720,15 @@ function withSeriesPlan(p: Pick<Pending, 'input' | 'mission_id' | 'agent'>, fina
   const kanbanPipelines = view ? [...new Set(view.voletPipelines)] : [];
   // Once a plan of the series gave its pipelines branches of their own, every
   // later round keeps to them: a pipeline the series has no branch for yet
-  // gets a name of its own, never the job's first.
+  // gets a name of its own, never the job's first, and one whose branch
+  // carried its id keeps it (even when that branch cannot be continued).
   const tagged = dbApi.listSeriesPlanLandings(p.mission_id).filter((r) => r.pipeline);
-  const suffixFor = (id: string, first: boolean): string | undefined =>
-    !first || (tagged.length > 0 && !tagged.some((r) => r.pipeline === id)) ? id : undefined;
+  const suffixFor = (id: string, first: boolean): string | undefined => {
+    if (!first) return id;
+    if (tagged.length === 0) return undefined;
+    const own = tagged.filter((r) => r.pipeline === id);
+    return own.length === 0 || own.some((r) => r.branch.endsWith(`-${id}`)) ? id : undefined;
+  };
   let landing: PlanLanding | null = null;
   let jobSteps: JobGithubSteps | null = null;
   let resolves = plan.resolves_issues;
