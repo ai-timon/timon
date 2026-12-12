@@ -18,7 +18,7 @@ const ARTIFACTS = [
 const AVAILABLE: UpdateStatus = {
   installed: '0.1.15', channel: 'beta', buildChannel: 'beta', channelSetting: 'auto', enabled: true, state: 'available', checkedAt: null,
   available: { version: '0.1.16', publishedAt: '2026-12-10T00:00:00Z', notes: '', notesUrl: 'https://example.com/n', artifacts: ARTIFACTS.map((a) => ({ ...a })) },
-  host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null,
+  host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null, releasesOverride: null,
 };
 const UP_TO_DATE: UpdateStatus = { ...AVAILABLE, state: 'up_to_date', available: null };
 
@@ -74,6 +74,22 @@ test('Linux: download, sudo apt-get in the terminal, the new CLI applies, the mi
   assert.deepEqual(w.calls, ['check', 'missions', 'download linux-x64-deb', 'install', '/opt/Timon/cli/timon update apply', 'approve 0.1.16']);
   assert.deepEqual((w.plans[0] as { command: { args: string[] } }).command.args, ['/usr/bin/apt-get', 'install', '-y', '/home/ann/.timon/updates/0.1.16/timon_0.1.16_amd64.deb']);
   assert.ok(result.lines.includes('The service now runs Timon 0.1.16.'));
+});
+
+test('a list read through TIMON_RELEASES_URL is said first, and its loopback installer is downloaded', async () => {
+  const local = ARTIFACTS.map((a) => ({ ...a, url: `http://127.0.0.1:8765/${a.name}` }));
+  const status: UpdateStatus = { ...AVAILABLE, available: { ...AVAILABLE.available!, artifacts: local }, releasesOverride: 'http://127.0.0.1:8765/r.json' };
+  const offers: Array<{ url: string; loopbackHttp?: boolean }> = [];
+  const w = world({
+    check: async () => status,
+    download: async (offer) => { offers.push({ url: offer.artifact.url, loopbackHttp: offer.loopbackHttp }); return { path: `/tmp/${offer.artifact.name}` }; },
+  });
+  const result = await runUpgrade({ force: false, finish: false }, w.deps);
+  assert.equal(result.outcome, 'upgraded', result.message);
+  assert.equal(result.lines[0], 'release list overridden: http://127.0.0.1:8765/r.json');
+  assert.deepEqual(offers, [{ url: 'http://127.0.0.1:8765/timon_0.1.16_amd64.deb', loopbackHttp: true }]);
+  const plain = await runUpgrade({ force: false, finish: false }, world().deps);
+  assert.ok(plain.lines.every((line) => !line.includes('overridden')));
 });
 
 test('macOS (a Mac mini as a server): installer -pkg, then the same chain', async () => {

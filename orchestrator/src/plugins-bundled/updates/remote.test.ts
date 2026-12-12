@@ -16,7 +16,7 @@ const DEB = { key: 'linux-x64-deb', os: 'linux', arch: 'x64', format: 'deb', nam
 const STATUS: UpdateStatus = {
   installed: '0.1.15', channel: 'beta', buildChannel: 'beta', channelSetting: 'auto', enabled: true, state: 'available', checkedAt: null,
   available: { version: '0.1.16', publishedAt: '2026-12-10T00:00:00Z', notes: '', notesUrl: 'https://example.com/notes', artifacts: [{ ...DEB }] },
-  host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null,
+  host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null, releasesOverride: null,
 };
 
 class FakeDownloader implements Downloader {
@@ -104,6 +104,13 @@ test('download: the installer of this host from the verified offer, nothing with
   await rejects(() => none.updater.download(), 'no_offer');
   const arm = await harness({ arch: 'arm64' });
   await rejects(() => arm.updater.download(), 'no_offer');
+  // A list read through TIMON_RELEASES_URL: its loopback installer is fetched, flagged as such.
+  const local = { ...DEB, url: 'http://127.0.0.1:8765/timon_0.1.16_amd64.deb' };
+  const tested = await harness({ status: () => ({ ...STATUS, available: { ...STATUS.available!, artifacts: [local] }, releasesOverride: 'http://127.0.0.1:8765/r.json' }) });
+  tested.updater.download();
+  assert.deepEqual(tested.downloader.started[0], { version: '0.1.16', artifact: local, loopbackHttp: true });
+  const real = await harness({ status: () => ({ ...STATUS, available: { ...STATUS.available!, artifacts: [local] } }) });
+  await rejects(() => real.updater.download(), 'no_offer');
 });
 
 test('install: refused before the download, for another version, or while missions work', async () => {

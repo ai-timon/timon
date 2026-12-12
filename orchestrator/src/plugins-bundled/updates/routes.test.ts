@@ -32,7 +32,7 @@ type UpdateStatus = import('./checker.js').UpdateStatus;
 const DAEMON_TOKEN = 'updates-daemon-token';
 const STATUS: UpdateStatus = {
   installed: '0.1.6', channel: 'beta', enabled: true, state: 'unchecked', checkedAt: null, available: null,
-  host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null,
+  host: { os: 'linux', arch: 'x64' }, buildExpiresAt: null, releasesOverride: null,
 };
 let checks = 0;
 const NOTICES = [{ id: 'live-1', tone: 'info' as const, title: { en: 'Live demo', fr: 'Démo en direct' }, body: 'Thursday, 6 pm.', icon: 'youtube' as const, link: 'https://timon-ai.com/live', actionLabel: { en: 'Watch', fr: 'Regarder' }, endsAt: null }]; // french-ok: a notice localized in French, as the feed carries it

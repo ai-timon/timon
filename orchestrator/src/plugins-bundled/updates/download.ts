@@ -4,6 +4,7 @@ import { mkdir, open, readdir, rename, rm, stat, statfs } from 'node:fs/promises
 import { join } from 'node:path';
 import { z } from 'zod';
 import { compareVersions } from '../../data-version.js';
+import { isFetchableReleaseUrl } from './manifest.js';
 
 /**
  * The verified download of a newer Timon (docs/AUTO-UPDATE.md §4, §7 P2).
@@ -16,6 +17,8 @@ import { compareVersions } from '../../data-version.js';
  *  - https only, redirects followed by hand: every `Location` is checked
  *    before a single byte of its body is read (GitHub Releases answers with a
  *    redirect to its object store), and a redirect off https stops everything;
+ *    an offer from a list read through `TIMON_RELEASES_URL` alone may also
+ *    use plain http to a loopback host (a test server behind an SSH tunnel);
  *  - bytes go to `<home>/updates/<version>/<name>.part`; more bytes than the
  *    signed size stop the transfer; the sha256 is checked once the size is
  *    reached, and only then is the file renamed to its final name;
@@ -48,23 +51,28 @@ const SHA256 = /^[a-f0-9]{64}$/;
 export type UpdateFormat = 'appimage' | 'deb' | 'pkg' | 'dmg' | 'nsis';
 export type UpdateOs = 'linux' | 'mac' | 'win';
 
-const httpsUrl = z.string().max(2048).refine((value) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password;
-  } catch { return false; }
-}, 'expected an https URL without credentials');
+function downloadUrl(loopbackHttp: boolean) {
+  return z.string().max(2048).refine((value) => {
+    try {
+      return isFetchableReleaseUrl(new URL(value), loopbackHttp);
+    } catch { return false; }
+  }, 'expected an https URL without credentials');
+}
 
-const artifactSchema = z.object({
-  key: z.string().max(64),
-  os: z.enum(['linux', 'mac', 'win']),
-  arch: z.enum(['x64', 'arm64', 'universal']),
-  format: z.enum(['appimage', 'deb', 'pkg', 'dmg', 'nsis']),
-  name: z.string().max(255).regex(NAME),
-  url: httpsUrl,
-  size: z.number().int().positive().max(MAX_ARTIFACT_SIZE),
-  sha256: z.string().regex(SHA256),
-});
+function artifactSchemaOf(loopbackHttp: boolean) {
+  return z.object({
+    key: z.string().max(64),
+    os: z.enum(['linux', 'mac', 'win']),
+    arch: z.enum(['x64', 'arm64', 'universal']),
+    format: z.enum(['appimage', 'deb', 'pkg', 'dmg', 'nsis']),
+    name: z.string().max(255).regex(NAME),
+    url: downloadUrl(loopbackHttp),
+    size: z.number().int().positive().max(MAX_ARTIFACT_SIZE),
+    sha256: z.string().regex(SHA256),
+  });
+}
+const artifactSchema = artifactSchemaOf(false);
+const loopbackArtifactSchema = artifactSchemaOf(true);
 export type OfferedArtifact = z.infer<typeof artifactSchema>;
 
 /** What the shell needs of the daemon's `GET /api/updates`; anything it does not name is ignored. */
@@ -74,9 +82,20 @@ const statusSchema = z.object({
     version: z.string().regex(VERSION),
     artifacts: z.array(z.unknown()).max(64),
   }).nullable(),
+  // Set when the daemon read its list through `TIMON_RELEASES_URL` (checker.ts).
+  releasesOverride: z.string().nullable().optional(),
 });
 
-export type VerifiedOffer = { version: string; artifact: OfferedArtifact };
+export type VerifiedOffer = {
+  version: string;
+  artifact: OfferedArtifact;
+  /**
+   * The offer comes from a list read through `TIMON_RELEASES_URL`: its
+   * installer, and the redirects on the way, may be on a loopback http server.
+   * Size and sha256 are checked all the same.
+   */
+  loopbackHttp?: boolean;
+};
 
 /** Installer formats in the order this shell takes them, on each system. */
 const FORMAT_ORDER: Record<UpdateOs, readonly UpdateFormat[]> = {
@@ -127,12 +146,15 @@ export function offerFromStatus(
   const { version, artifacts } = parsed.data.available;
   // Never the installed version or an older one: going back is the downgrade flow's job.
   if ((compareVersions(version, installed) ?? 0) <= 0) return null;
+  const loopbackHttp = Boolean(parsed.data.releasesOverride);
+  const schema = loopbackHttp ? loopbackArtifactSchema : artifactSchema;
   const valid = artifacts.flatMap((raw) => {
-    const artifact = artifactSchema.safeParse(raw);
+    const artifact = schema.safeParse(raw);
     return artifact.success ? [artifact.data] : [];
   });
   const artifact = pickArtifact(valid, machine);
-  return artifact ? { version, artifact } : null;
+  if (!artifact) return null;
+  return loopbackHttp ? { version, artifact, loopbackHttp } : { version, artifact };
 }
 
 export type DownloadErrorCode =
@@ -222,11 +244,14 @@ function isRedirect(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
-/** An https URL without credentials, or a refusal; never echoes the URL (a CDN's carries a signed query). */
-export function secureTarget(location: string, base: string): string {
+/**
+ * An https URL without credentials (or loopback http for an offer of the
+ * override), or a refusal; never echoes the URL (a CDN's carries a signed query).
+ */
+export function secureTarget(location: string, base: string, loopbackHttp = false): string {
   let next: URL;
   try { next = new URL(location, base); } catch { throw new DownloadError('insecure_redirect', 'The download was redirected to an invalid address.'); }
-  if (next.protocol !== 'https:' || next.username || next.password) {
+  if (!isFetchableReleaseUrl(next, loopbackHttp)) {
     throw new DownloadError('insecure_redirect', 'The download was redirected off https; nothing was read.');
   }
   return next.href;
@@ -327,7 +352,7 @@ export class UpdateDownloader {
       }
       for (let attempt = 1; offset < artifact.size; attempt += 1) {
         try {
-          offset = await this.transfer(artifact, paths.part, offset, signal, base);
+          offset = await this.transfer(artifact, paths.part, offset, signal, base, offer.loopbackHttp === true);
         } catch (error) {
           const resumable = error instanceof DownloadError && error.code === 'network';
           if (!resumable || attempt >= TRANSFER_ATTEMPTS || signal.aborted) throw error;
@@ -391,8 +416,8 @@ export class UpdateDownloader {
    * Follows redirects by hand: every hop is checked before its body is
    * touched, and a hop's body is cancelled unread.
    */
-  private async request(url: string, offset: number, signal: AbortSignal): Promise<Response> {
-    let target = secureTarget(url, url);
+  private async request(url: string, offset: number, signal: AbortSignal, loopbackHttp: boolean): Promise<Response> {
+    let target = secureTarget(url, url, loopbackHttp);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
       let response: Response;
       try {
@@ -412,7 +437,7 @@ export class UpdateDownloader {
       await response.body?.cancel().catch(() => undefined);
       const location = response.headers.get('location');
       if (!location) throw new DownloadError('http', `The download server answered ${response.status} without an address.`);
-      target = secureTarget(location, target);
+      target = secureTarget(location, target, loopbackHttp);
     }
     throw new DownloadError('too_many_redirects', 'The download was redirected too many times.');
   }
@@ -424,6 +449,7 @@ export class UpdateDownloader {
     offset: number,
     signal: AbortSignal,
     base: { version: string; name: string; format: UpdateFormat },
+    loopbackHttp: boolean,
   ): Promise<number> {
     const local = new AbortController();
     const forward = (): void => local.abort(signal.reason);
@@ -437,7 +463,7 @@ export class UpdateDownloader {
     let sink: Sink | null = null;
     try {
       arm();
-      const response = await this.request(artifact.url, offset, local.signal);
+      const response = await this.request(artifact.url, offset, local.signal, loopbackHttp);
       let position: number;
       if (response.status === 206 && offset > 0 && rangeStart(response.headers.get('content-range')) === offset) {
         position = offset;

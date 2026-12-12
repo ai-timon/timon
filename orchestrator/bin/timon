@@ -5918,7 +5918,11 @@ function updateCheckText(status) {
 async function cmdUpdateCheck(flags) {
   if (flags.some((flag) => flag !== '--json')) throw new Error('Usage: timon update check [--json]');
   const status = await http('POST', '/api/updates/check', {});
-  process.stdout.write(`${flags.includes('--json') ? JSON.stringify(status, null, 2) : updateCheckText(status)}\n`);
+  const json = flags.includes('--json');
+  // Set by TIMON_RELEASES_URL (`checker.ts`): a machine left on a test list must show it.
+  // With --json the field is in the output; the line goes to stderr so stdout stays JSON.
+  if (status.releasesOverride) (json ? process.stderr : process.stdout).write(`release list overridden: ${status.releasesOverride}\n`);
+  process.stdout.write(`${json ? JSON.stringify(status, null, 2) : updateCheckText(status)}\n`);
   if (status.state === 'failed') process.exitCode = 1;
 }
 
