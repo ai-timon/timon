@@ -57,28 +57,31 @@
       "preview": "Aperçu",
       "previewLight": "Sur fond clair",
       "previewDark": "Sur fond sombre",
-      "thisComputer": "Sur cet ordinateur",
-      "state": {
-        "browser": "Disponible dans l'app de bureau",
-        "browserStatus": "Ouvrez l'app de bureau Timon pour ajouter cette app à votre ordinateur.",
-        "unsupported": "Pas encore de lanceur sur ce système",
-        "unsupportedStatus": "L'app s'ouvre dans sa propre fenêtre depuis Timon.",
-        "notHere": "Pas installée sur cet ordinateur",
-        "notHereStatus": "Votre compte a cette app : ajoutez son lanceur ici.",
-        "installed": "Installée",
-        "installedStatus": "Son lanceur est dans le menu des applications.",
-        "missing": "Lanceur disparu",
-        "missingStatus": "Il a été retiré de cet ordinateur."
+      "status": {
+        "browserOffer": "Son lanceur s'ajoute depuis l'app de bureau Timon",
+        "unsupportedOffer": "Pas de lanceur sur ce système : elle s'ouvre depuis Timon"
       },
       "repair": "Réparer",
-      "installHere": "Installer ici",
+      "repairing": "Réparation…",
+      "installHere": "Installer sur cet ordinateur",
       "open": "Ouvrir",
       "openTab": "Ouvrir dans un onglet",
       "install": "Installer",
+      "installing": "Installation…",
       "update": "Mettre à jour",
-      "saving": "Enregistrement…",
+      "updating": "Mise à jour…",
       "uninstall": "Désinstaller",
       "uninstallConfirm": "Confirmer la désinstallation",
+      "uninstalling": "Désinstallation…",
+      "done": {
+        "installed": "{name} est installée",
+        "recorded": "{name} est dans votre compte",
+        "where": {
+          "installed": "Son lanceur est avec vos applications",
+          "unsupported": "Elle s'ouvre dans sa propre fenêtre depuis Timon",
+          "browser": "Ajoutez son lanceur depuis l'app de bureau Timon"
+        }
+      },
       "toast": {
         "installed": "{name} est installée",
         "updated": "{name} est mise à jour",

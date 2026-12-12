@@ -10,7 +10,7 @@ import test from 'node:test';
 import {
   BADGE_COLOURS, STANDALONE_APP_NAME_MAX_BYTES, STANDALONE_LOGO_MAX_BYTES, badgeColour, badgeLogo, installOutcomeProblem, launcherLine, logoChoiceBody,
   logoChoiceImage, readLogoBytes, readLogoDrafts, readLogoFile, readStandaloneInstallView, standaloneApi, standaloneDesktop,
-  standaloneNameProblem, LOGO_DRAFT_STYLES,
+  standaloneNameProblem, standalonePrimary, LOGO_DRAFT_STYLES,
 } from './standalone-install';
 
 const ID = 'app_0123456789abcdef';
@@ -145,6 +145,14 @@ test('the launcher line follows the desktop, the system and the app', () => {
   assert.equal(installOutcomeProblem({ status: 'failed', code: 'launcher_conflict' }), 'pluginsPage.standalone.error.conflict');
   assert.equal(installOutcomeProblem({ status: 'failed', code: null }), 'pluginsPage.standalone.error.failed');
   assert.equal(installOutcomeProblem({ status: 'unknown_app' }), 'pluginsPage.standalone.error.unknownApp');
+});
+
+test('one main action: install, install on this computer, then open', () => {
+  const app = { id: ID, pluginId: 'p', name: 'N', logo: null, available: true };
+  assert.equal(standalonePrimary('none', null), 'install');
+  assert.equal(standalonePrimary('browser', null), 'install', 'a browser records the app');
+  assert.equal(standalonePrimary('none', app), 'installHere', 'the account has it, this computer does not');
+  for (const line of ['installed', 'missing', 'unsupported', 'browser'] as const) assert.equal(standalonePrimary(line, app), 'open', line);
 });
 
 test('no desktop bridge in a browser; the calls name the proxy routes', async () => {

@@ -57,28 +57,31 @@
       "preview": "Preview",
       "previewLight": "On a light background",
       "previewDark": "On a dark background",
-      "thisComputer": "On this computer",
-      "state": {
-        "browser": "Available in the desktop app",
-        "browserStatus": "Open Timon's desktop app to add this app to your computer.",
-        "unsupported": "No launcher on this system yet",
-        "unsupportedStatus": "The app opens in its own window from Timon.",
-        "notHere": "Not installed on this computer",
-        "notHereStatus": "Your account has this app: add its launcher here.",
-        "installed": "Installed",
-        "installedStatus": "Its launcher is in the applications menu.",
-        "missing": "Launcher missing",
-        "missingStatus": "It was removed from this computer."
+      "status": {
+        "browserOffer": "Its launcher is added from Timon's desktop app",
+        "unsupportedOffer": "No launcher on this system: it opens from Timon"
       },
       "repair": "Repair",
-      "installHere": "Install here",
+      "repairing": "Repairing…",
+      "installHere": "Install on this computer",
       "open": "Open",
       "openTab": "Open in a tab",
       "install": "Install",
+      "installing": "Installing…",
       "update": "Update",
-      "saving": "Saving…",
+      "updating": "Updating…",
       "uninstall": "Uninstall",
       "uninstallConfirm": "Confirm uninstall",
+      "uninstalling": "Uninstalling…",
+      "done": {
+        "installed": "{name} is installed",
+        "recorded": "{name} is in your account",
+        "where": {
+          "installed": "Its launcher is with your applications",
+          "unsupported": "It opens in its own window from Timon",
+          "browser": "Add its launcher from Timon's desktop app"
+        }
+      },
       "toast": {
         "installed": "{name} is installed",
         "updated": "{name} is updated",
