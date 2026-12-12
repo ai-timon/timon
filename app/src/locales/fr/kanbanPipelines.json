@@ -49,36 +49,30 @@
     "landing": {
       "title": "Atterrissage",
       "subtitle": "Réglage du pipeline, pas d'une étape",
-      "marker": {
-        "start": "Départ",
-        "end": "À la fin de la série"
+      "markerLabel": "Atterrissage : {landing}",
+      "sentence": {
+        "project": "Comme le projet atterrit",
+        "target": "Directement sur la cible",
+        "job_merge": "Une branche par série, fusionnée dans la cible à la fin",
+        "job_keep": "Une branche par série, gardée",
+        "pullRequest": "Une branche par série, l'étape au-dessus ouvre la pull request"
       },
-      "whereLabel": "Où travaillent les tâches",
-      "endLabel": "À la fin de la série",
-      "where": {
-        "project": "suit le projet",
-        "job": "une branche par série",
-        "target": "sur la cible du projet"
-      },
-      "end": {
-        "project": "comme le projet",
-        "merge": "la branche est fusionnée dans la cible",
-        "keep": "le travail reste sur la branche",
-        "target": "chaque partie arrive sur la cible",
-        "pullRequest": "l'étape au-dessus ouvre la pull request"
-      },
+      "choiceLabel": "Où arrive le travail",
       "choice": {
-        "project": "Suivre le projet",
-        "job": "Une branche par série",
-        "target": "Sur la cible",
-        "merge": "Fusionner",
-        "keep": "Garder sur la branche"
+        "project": "Comme le projet",
+        "target": "Directement sur la cible",
+        "job_merge": "Une branche par série, fusionnée à la fin",
+        "job_keep": "Une branche par série, gardée"
+      },
+      "explain": {
+        "project": "Le réglage d'intégration du projet décide : pull request ou fusion locale.",
+        "target": "Pas de branche commune : chaque partie part de la cible du projet et y revient.",
+        "job_merge": "Les parties se regroupent sur une branche, fusionnée dans la cible une fois la série finie.",
+        "job_keep": "Les parties se regroupent sur une branche, qui reste telle quelle jusqu'à ce que quelqu'un la fasse atterrir."
       },
       "pullRequest": "Une branche par série, puis une pull request.",
       "hint": {
-        "project": "Le réglage d'intégration du projet décide : pull request ou fusion locale.",
-        "job": "Les parties d'une série se regroupent sur une branche commune. Le planificateur peut encore changer la branche ou la fin pour une série.",
-        "target": "Pas de branche commune : chaque partie part de la cible du projet et y revient.",
+        "job": "Le planificateur peut encore changer la branche ou la fin pour une série.",
         "pullRequest": "C'est l'étape « Ouvrir une pull request » qui le décide. Retire-la pour choisir autre chose.",
         "builtin": "Un pipeline intégré suit le projet. Duplique-le pour choisir un autre atterrissage."
       }

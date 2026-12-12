@@ -19,7 +19,7 @@ import {
   type PipelineIssue,
 } from './pipeline-edit-model';
 import { setAgentType } from './agent-type-model';
-import { landingOf, landingView, touchesRepository } from './pipeline-landing';
+import { LANDING_CHOICES, landingChoice, landingOf, landingView, touchesRepository } from './pipeline-landing';
 import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
 
 type SafeParse = { safeParse: (input: unknown) => { success: boolean; error?: { issues: unknown[] } } };
@@ -924,8 +924,16 @@ test('the landing a save sends is one the daemon accepts, and goes when the step
   assert.equal('landing' in definitionBody({ name: 'Forge', steps: [code, pr], landing: { branch: 'target' } }), false);
   assert.deepEqual(landingView({ steps: [code, pr] }), { kind: 'pull_request' });
 
-  assert.deepEqual([landingOf('project', 'keep'), landingOf('target', 'keep'), landingOf('job', 'merge')],
-    [undefined, { branch: 'target' }, { branch: 'job', finish: 'merge' }]);
+  // Each of the four choices stores its shape, and that shape reads back as the same choice.
+  const stored = { project: undefined, target: { branch: 'target' }, job_merge: { branch: 'job', finish: 'merge' }, job_keep: { branch: 'job', finish: 'keep' } };
+  for (const choice of LANDING_CHOICES) {
+    assert.deepEqual(landingOf(choice), stored[choice], choice);
+    const view = landingView({ steps: [code], landing: landingOf(choice) });
+    assert.equal(view.kind === 'set' && landingChoice(view), choice, `${choice} reads back`);
+  }
+  // A job branch stored with no finish reads as merged at the end, as the daemon reads it.
+  const bare = landingView({ steps: [code], landing: { branch: 'job' } });
+  assert.equal(bare.kind === 'set' && landingChoice(bare), 'job_merge');
   // A landing changed alone is a change to save.
   assert.equal(hasChanges({ name: 'Mine', steps: [code] }, { name: 'Mine', steps: [code], landing: { branch: 'target' } }), true);
   assert.equal(hasChanges({ name: 'Mine', steps: [code], landing: { branch: 'target' } }, { name: 'Mine', steps: [code], landing: { branch: 'target' } }), false);

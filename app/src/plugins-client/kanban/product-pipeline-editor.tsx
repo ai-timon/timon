@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import {
-  BookOpen, Code2, Copy, Flag, GitBranch, GitMerge, GitPullRequest, ListChecks, Lock, MoreHorizontal, Plus, Puzzle, Replace, SearchCheck, Shapes, Trash2, User, UserCheck,
+  BookOpen, Code2, Copy, Flag, GitMerge, GitPullRequest, ListChecks, Lock, MoreHorizontal, Plus, Puzzle, Replace, SearchCheck, Shapes, Trash2, User, UserCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { AnchoredPopover } from '@/components/anchored-popover';
@@ -17,7 +17,7 @@ import {
   canRemoveStep, needsRemoteWriteConfirmation, NEW_PIPELINE_ID, pipelineIssues, pluginKindOf, removeStep, stepIssues, writesOnForge,
   type PipelineIssue,
 } from './pipeline-edit-model';
-import { landingOf, landingView, type LandingFinish, type LandingView, type LandingWhere } from './pipeline-landing';
+import { LANDING_CHOICES, landingChoice, landingOf, landingView, type LandingChoice, type LandingView } from './pipeline-landing';
 import {
   AddJobStepButton, AddProof, AgentFields, agentTypeLabel, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, StepRunnerFields,
   PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
@@ -423,11 +423,8 @@ function Arcs({ arrows, boxes }: { arrows: CanvasArrow[]; boxes: ReadonlyMap<str
   );
 }
 
-/** Which landing marker opened the Landing panel. */
-export type LandingMarkerId = 'start' | 'end';
-
-/** The markers' gesture: absent where nothing opens (a proposal card, a project's adjustments). */
-type LandingMarkers = { open: LandingMarkerId | null; onOpen: (which: LandingMarkerId) => void };
+/** The marker's gesture: absent where nothing opens (a proposal card, a project's adjustments). */
+type LandingMarkers = { open: boolean; onOpen: () => void };
 
 /** Also drawn read-only on an agent's proposal card (`kanban-proposal-preview.tsx`). */
 export function Canvas({ pipeline, editor, adjusted, emptyRefused = false, landing }: {
@@ -442,16 +439,9 @@ export function Canvas({ pipeline, editor, adjusted, emptyRefused = false, landi
   return <StepsCanvas pipeline={pipeline} editor={editor} adjusted={adjusted} landing={landing} />;
 }
 
-/** Where the tasks work, as the "Start" marker says it. */
-function landingWhereText(view: Exclude<LandingView, { kind: 'none' }>): string {
-  return t(`kanbanPipelines.landing.where.${view.kind === 'pull_request' ? 'job' : view.where}`);
-}
-
-/** What becomes of the work, as the "At the end of the series" marker says it. */
-function landingEndText(view: Exclude<LandingView, { kind: 'none' }>): string {
-  if (view.kind === 'pull_request') return t('kanbanPipelines.landing.end.pullRequest');
-  if (view.where === 'job') return t(`kanbanPipelines.landing.end.${view.finish}`);
-  return t(`kanbanPipelines.landing.end.${view.where}`);
+/** The whole landing in one sentence, as the marker says it. */
+function landingSentence(view: Exclude<LandingView, { kind: 'none' }>): string {
+  return t(`kanbanPipelines.landing.sentence.${view.kind === 'pull_request' ? 'pullRequest' : landingChoice(view)}`);
 }
 
 /** The issues of a refused save about the landing: no step card shows them. */
@@ -460,30 +450,33 @@ function landingIssues(issues: readonly PipelineIssue[]): PipelineIssue[] {
 }
 
 /**
- * A marker of the pipeline's landing on the canvas: a pill, not a step card —
- * never moved, replaced or wired. "Start" above the first step, "At the end of
- * the series" below the last one; either opens the Landing panel.
+ * The pipeline's landing on the canvas, below the last step: a pill, not a
+ * step card — never moved, replaced or wired. One sentence says the whole
+ * landing (where the tasks work and what becomes of the work); it opens the
+ * Landing panel.
  */
-function LandingMarker({ which, view, markers, refused }: {
-  which: LandingMarkerId; view: Exclude<LandingView, { kind: 'none' }>; markers?: LandingMarkers; refused: boolean;
+function LandingMarker({ view, markers, refused }: {
+  view: Exclude<LandingView, { kind: 'none' }>; markers?: LandingMarkers; refused: boolean;
 }): ReactElement {
-  const Icon = which === 'start' ? GitBranch : Flag;
+  const sentence = landingSentence(view);
   const content = (
     <>
-      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="font-medium">{t(`kanbanPipelines.landing.marker.${which}`)}</span>
-      <span className="truncate text-muted-foreground">{'· '}{which === 'start' ? landingWhereText(view) : landingEndText(view)}</span>
+      <Flag aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="truncate">{sentence}</span>
     </>
   );
-  const look = 'flex max-w-[22rem] items-center gap-2 rounded-full bg-muted/70 px-3.5 py-1.5 text-[12px]';
-  if (!markers) return <span data-landing-marker={which} className={look}>{content}</span>;
-  const selected = markers.open === which;
+  const look = 'flex max-w-[26rem] items-center gap-2 rounded-full bg-muted/70 px-3.5 py-1.5 text-[12px]';
+  const label = t('kanbanPipelines.landing.markerLabel', { landing: sentence });
+  if (!markers) return <span data-landing-marker title={label} className={look}>{content}</span>;
+  const selected = markers.open;
   return (
     <button
       type="button"
-      data-landing-marker={which}
+      data-landing-marker
+      aria-label={label}
+      title={label}
       aria-pressed={selected}
-      onClick={() => markers.onOpen(which)}
+      onClick={markers.onOpen}
       className={cn(look, 'text-left transition-shadow',
         selected ? 'ring-2 ring-primary' : refused ? 'ring-2 ring-destructive' : 'hover:bg-muted')}
     >
@@ -543,12 +536,6 @@ function StepsCanvas({ pipeline, editor, adjusted, landing }: {
 
   return (
     <div ref={area} data-pipeline-canvas={pipeline.id} className="relative mx-auto flex w-fit flex-col items-center px-16 py-6 sm:px-24">
-      {landed.kind !== 'none' && (
-        <div className="flex flex-col items-center">
-          <LandingMarker which="start" view={landed} markers={landing} refused={landingRefused} />
-          <Connector tint={ARROW_TINT.timeout} dashed />
-        </div>
-      )}
       <div data-part-stack className="relative">
         {/* Two offset layers behind the stack say "one chain per part" at a glance. */}
         <div aria-hidden className="absolute inset-0 translate-x-3.5 translate-y-3.5 rounded-2xl bg-muted/25" />
@@ -598,7 +585,7 @@ function StepsCanvas({ pipeline, editor, adjusted, landing }: {
       {landed.kind !== 'none' && (
         <div className="flex flex-col items-center">
           <Connector tint={ARROW_TINT.timeout} dashed />
-          <LandingMarker which="end" view={landed} markers={landing} refused={landingRefused} />
+          <LandingMarker view={landed} markers={landing} refused={landingRefused} />
         </div>
       )}
       <Arcs arrows={arcs} boxes={boxes} />
@@ -1089,25 +1076,34 @@ const LEGEND: ReadonlyArray<{ kind: CanvasArrowKind; key: string; tone: string }
   { kind: 'timeout', key: 'kanbanPipelines.legend.timeout', tone: 'text-muted-foreground' },
 ];
 
-/** Two or three exclusive choices side by side, the chosen one filled. */
-function Choices<V extends string>({ label, value, options, onChange, data }: {
-  label: string; value: V; options: ReadonlyArray<{ value: V; label: string }>; onChange: (value: V) => void; data: string;
-}): ReactElement {
+/**
+ * The four landings, one under the other, each with what it does to the work;
+ * the chosen one filled. One choice, so that where the tasks work and how the
+ * branch ends never read as two settings.
+ */
+function LandingChoices({ value, onChange }: { value: LandingChoice; onChange: (value: LandingChoice) => void }): ReactElement {
   return (
-    <div role="group" aria-label={label} data-landing-choice={data} className="flex gap-0.5 rounded-lg bg-muted/60 p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          data-value={o.value}
-          aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={cn('min-w-0 flex-1 rounded-md px-2 py-1 text-[12px] transition-colors',
-            o.value === value ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground')}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div role="radiogroup" aria-label={t('kanbanPipelines.landing.choiceLabel')} data-landing-choice className="flex flex-col gap-1">
+      {LANDING_CHOICES.map((choice) => {
+        const checked = choice === value;
+        return (
+          <button
+            key={choice}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            data-value={choice}
+            onClick={() => onChange(choice)}
+            className={cn('flex flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors',
+              checked ? 'bg-primary/15' : 'bg-muted/40 hover:bg-muted')}
+          >
+            <span className={cn('text-[12.5px]', checked ? 'font-semibold text-primary' : 'font-medium')}>
+              {t(`kanbanPipelines.landing.choice.${choice}`)}
+            </span>
+            <span className="text-[11.5px] text-muted-foreground">{t(`kanbanPipelines.landing.explain.${choice}`)}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -1121,13 +1117,14 @@ function LandingInspector({ pipeline, editor }: { pipeline: KanbanPipelineView; 
   const view = landingView(pipeline);
   if (view.kind === 'none') return null;
   const editing = !editor.readOnly && view.kind === 'set';
-  const set = (where: LandingWhere, finish: LandingFinish) =>
-    editor.edit({ name: pipeline.name, steps: pipeline.steps, landing: landingOf(where, finish) ?? null });
+  const choice = view.kind === 'set' ? landingChoice(view) : null;
+  const set = (next: LandingChoice) =>
+    editor.edit({ name: pipeline.name, steps: pipeline.steps, landing: landingOf(next) ?? null });
   const hint = view.kind === 'pull_request' ? t('kanbanPipelines.landing.hint.pullRequest')
     : pipeline.builtin ? t('kanbanPipelines.landing.hint.builtin')
-      : t(`kanbanPipelines.landing.hint.${view.where}`);
+      : view.where === 'job' ? t('kanbanPipelines.landing.hint.job') : null;
   return (
-    <aside data-pipeline-inspector="landing" data-landing-panel={view.kind === 'set' ? view.where : view.kind}
+    <aside data-pipeline-inspector="landing" data-landing-panel={choice ?? view.kind}
       aria-label={t('kanbanPipelines.landing.title')}
       className="timon-island flex w-full flex-none flex-col gap-4 p-4 lg:w-80 lg:overflow-y-auto">
       <fieldset disabled={editor.saving} className="contents">
@@ -1139,40 +1136,15 @@ function LandingInspector({ pipeline, editor }: { pipeline: KanbanPipelineView; 
           </span>
         </header>
         <IssueLines issues={landingIssues(editor.issues)} />
-        {view.kind === 'pull_request' ? (
-          <Section title={t('kanbanPipelines.landing.whereLabel')}>
-            <Row>{t('kanbanPipelines.landing.pullRequest')}</Row>
-          </Section>
-        ) : editing ? (<>
-          <Section title={t('kanbanPipelines.landing.whereLabel')}>
-            <Choices
-              label={t('kanbanPipelines.landing.whereLabel')}
-              data="where"
-              value={view.where}
-              options={(['project', 'job', 'target'] as const).map((value) => ({ value, label: t(`kanbanPipelines.landing.choice.${value}`) }))}
-              onChange={(where) => set(where, view.finish)}
-            />
-          </Section>
-          {view.where === 'job' && (
-            <Section title={t('kanbanPipelines.landing.endLabel')}>
-              <Choices
-                label={t('kanbanPipelines.landing.endLabel')}
-                data="finish"
-                value={view.finish}
-                options={(['merge', 'keep'] as const).map((value) => ({ value, label: t(`kanbanPipelines.landing.choice.${value}`) }))}
-                onChange={(finish) => set('job', finish)}
-              />
-            </Section>
+        <Section title={t('kanbanPipelines.landing.choiceLabel')}>
+          {choice && editing ? <LandingChoices value={choice} onChange={set} /> : (
+            <>
+              <Row>{choice ? t(`kanbanPipelines.landing.choice.${choice}`) : t('kanbanPipelines.landing.pullRequest')}</Row>
+              {choice && <p className="m-0 text-[11.5px] text-muted-foreground">{t(`kanbanPipelines.landing.explain.${choice}`)}</p>}
+            </>
           )}
-        </>) : (<>
-          <Section title={t('kanbanPipelines.landing.whereLabel')}>
-            <Row>{landingWhereText(view)}</Row>
-          </Section>
-          <Section title={t('kanbanPipelines.landing.endLabel')}>
-            <Row>{landingEndText(view)}</Row>
-          </Section>
-        </>)}
-        <p data-landing-hint className="m-0 text-[11.5px] text-muted-foreground">{hint}</p>
+        </Section>
+        {hint && <p data-landing-hint className="m-0 text-[11.5px] text-muted-foreground">{hint}</p>}
       </fieldset>
     </aside>
   );
@@ -1363,13 +1335,12 @@ export function ProductPipelineEditor(): ReactElement | null {
   const editor = usePipelineEditor();
   // The pipeline whose save was refused for having no step; said while it still has none.
   const [emptySaved, setEmptySaved] = useState<string | null>(null);
-  // The landing marker that opened the Landing panel, for that pipeline only:
-  // clicking a step, or selecting another pipeline, gives the column back to
-  // the step inspector.
-  const [landingOpen, setLandingOpen] = useState<{ pipeline: string; which: LandingMarkerId } | null>(null);
+  // The pipeline whose landing marker opened the Landing panel, for that
+  // pipeline only: clicking a step, or selecting another pipeline, gives the
+  // column back to the step inspector.
+  const [landingOpen, setLandingOpen] = useState<string | null>(null);
   const pipelineId = editor?.selected?.id ?? null;
-  const shown = landingOpen && editor?.selected && landingOpen.pipeline === pipelineId && landingView(editor.selected).kind !== 'none'
-    ? landingOpen.which : null;
+  const shown = !!editor?.selected && landingOpen === pipelineId && landingView(editor.selected).kind !== 'none';
   const canvasEditor = useMemo<PipelineEditorValue | null>(() => editor && {
     ...editor,
     selectedStepId: shown ? null : editor.selectedStepId,
@@ -1378,7 +1349,7 @@ export function ProductPipelineEditor(): ReactElement | null {
   if (!editor || !canvasEditor) return null;
   const pipeline = editor.selected;
   const markers: LandingMarkers | undefined = pipelineId
-    ? { open: shown, onOpen: (which) => setLandingOpen({ pipeline: pipelineId, which }) }
+    ? { open: shown, onOpen: () => setLandingOpen(pipelineId) }
     : undefined;
   return (
     // Narrower than `lg`, the three areas no longer fit side by side: they

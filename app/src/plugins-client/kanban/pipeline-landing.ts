@@ -53,11 +53,23 @@ export function landingView(pipeline: { steps: readonly LandingStep[]; landing?:
   return { kind: 'set', where: landing.branch, finish: landing.finish ?? 'merge' };
 }
 
+/**
+ * The one choice the editor offers: where the tasks work and how a job branch
+ * ends, said together, the project's setting first (the default).
+ */
+export const LANDING_CHOICES = ['project', 'target', 'job_merge', 'job_keep'] as const;
+export type LandingChoice = (typeof LANDING_CHOICES)[number];
+
+/** The choice a set landing reads as. */
+export function landingChoice(view: { where: LandingWhere; finish: LandingFinish }): LandingChoice {
+  return view.where === 'job' ? `job_${view.finish}` : view.where;
+}
+
 /** The landing a choice stores: none when it follows the project; a finish only on a job branch. */
-export function landingOf(where: LandingWhere, finish: LandingFinish): PipelineLanding | undefined {
-  if (where === 'project') return undefined;
-  if (where === 'target') return { branch: 'target' };
-  return { branch: 'job', finish };
+export function landingOf(choice: LandingChoice): PipelineLanding | undefined {
+  if (choice === 'project') return undefined;
+  if (choice === 'target') return { branch: 'target' };
+  return { branch: 'job', finish: choice === 'job_keep' ? 'keep' : 'merge' };
 }
 
 /**
