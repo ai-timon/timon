@@ -92,6 +92,7 @@ test('an imported logo is typed by its content and bounded', async () => {
   for (const refused of [
     '<svg><script>alert(1)</script></svg>', '<svg onload="x()"/>', '<svg><image href="https://x/y.png"/></svg>',
     '<svg><rect fill="url(https://x)"/></svg>', '<!DOCTYPE svg><svg/>', '<svg><foreignObject/></svg>', '<svg><style>@import "x";</style></svg>',
+    '<svg><set attributeName="href" to="https://x/y.svg"/></svg>', '<svg><rect style="fill: -webkit-image-set(\'https://x\' 1x)"/></svg>',
   ]) assert.deepEqual(readLogoBytes(text(refused)), { ok: false, problem: refused.startsWith('<!DOCTYPE') ? 'not_image' : 'svg_refused' }, refused);
   assert.deepEqual(readLogoBytes(text('GIF89a')), { ok: false, problem: 'not_image' });
   assert.deepEqual(readLogoBytes(text('<html><svg/></html>')), { ok: false, problem: 'not_image' });

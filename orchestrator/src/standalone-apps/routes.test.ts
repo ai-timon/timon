@@ -231,6 +231,9 @@ test('bodies are strict: bad names, logos and unknown keys are refused with thei
     svgUrl('<svg><script>alert(1)</script></svg>'), svgUrl('<svg onload="x()"/>'), svgUrl('<svg><image href="https://evil.example/x.png"/></svg>'),
     svgUrl('<!DOCTYPE svg [<!ENTITY a "b">]><svg/>'), svgUrl('<svg><foreignObject/></svg>'), svgUrl('<html/>'),
     svgUrl(`<svg>${'a'.repeat(300 * 1024)}</svg>`),
+    svgUrl('<svg><use href="#a"><set attributeName="href" to="https://evil.example/x.svg#a"/></use></svg>'),
+    svgUrl('<svg><animate attributeName="xlink:href" values="https://evil.example/x.svg"/></svg>'),
+    svgUrl('<svg><style>rect { fill: image-set("https://evil.example/x.png" 1x) }</style></svg>'),
   ]) {
     assert.match(await bad({ pluginId: 'acme-mail', logo }), /^logo:/, logo.slice(0, 60));
   }

@@ -114,6 +114,8 @@ const SVG_REFUSED: readonly RegExp[] = [
   /javascript:/i,
   /(?:xlink:)?href\s*=\s*["']\s*(?!#)/i,
   /url\(\s*['"]?\s*(?!#)/i,
+  /attributeName\s*=\s*["']\s*(?:[\w-]+:)?href\b/i,
+  /image-set\s*\(/i,
   /@import/i,
 ];
 
