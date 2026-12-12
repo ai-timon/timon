@@ -43,6 +43,8 @@ import { isWindowOrigin } from './window-permissions.js';
 
 const BOUNDS_FILE = 'standalone-windows.json';
 const GRANTS_FILE = 'standalone-grants.json';
+/** What a window keeps of an app in its data directory: where it was, what the person answered. */
+export const STANDALONE_WINDOW_FILES = [BOUNDS_FILE, GRANTS_FILE] as const;
 /** How long what the shell read of an app serves a bridge call before it is read again. */
 const INFO_MAX_AGE_MS = 30_000;
 /** How long a window waits for the app's name and size before it opens without them. */
@@ -136,7 +138,7 @@ function writeAtomic(path: string, text: string): void {
 }
 
 /** Electron's name and `CHROME_DESKTOP`, read when a window is made (`withLinuxIdentity`). */
-const linuxIdentity = {
+export const linuxIdentity = {
   get: (): LinuxIdentity => ({ name: app.getName(), desktop: process.env.CHROME_DESKTOP }),
   set: (value: LinuxIdentity): void => {
     app.setName(value.name);
