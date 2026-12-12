@@ -202,3 +202,57 @@ test('an installed app: a missing launcher is repaired, a change updates, uninst
   assert.deepEqual(calls, [`uninstall ${ID}`], 'the launchers go first');
   assert.deepEqual(fetches.at(-1), { url: `/api/ui/standalone-apps/${ID}`, method: 'DELETE', body: undefined });
 });
+
+/** The options of the logo group, by title, with the one checked. */
+function logoOptions(doc: Document): { titles: string[]; checked: string[] } {
+  const radios = Array.from(doc.querySelectorAll('[role="radiogroup"][aria-label="Logo"] > div > div > [role="radio"]'));
+  const title = (r: Element) => r.querySelector('.font-medium')?.textContent ?? '';
+  return { titles: radios.map(title), checked: radios.filter((r) => r.getAttribute('aria-checked') === 'true').map(title) };
+}
+
+test('saved with the plugin\'s logo, the dialog left open still checks one option it shows, and has nothing to update', async (t) => {
+  const { desktop } = fakeDesktop({ installed: false });
+  const { doc, act, render } = await withDom(t, desktop, () => Response.json({ id: ID }, { status: 201 }));
+  await render(OFFER);
+  assert.deepEqual(logoOptions(doc).checked, ['Plugin logo']);
+  await act(() => button(doc, 'Install')!.click());
+  // The list read again: the app wears the plugin's icon, so "Current logo" is not offered.
+  await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail' } });
+  const options = logoOptions(doc);
+  assert.ok(!options.titles.includes('Current logo'));
+  assert.deepEqual(options.checked, ['Plugin logo'], 'exactly one radio checked, the plugin\'s');
+  assert.equal(button(doc, 'Update')!.disabled, true);
+});
+
+test('saved with another logo, the dialog left open checks "Current logo"', async (t) => {
+  const { desktop } = fakeDesktop({ installed: false });
+  const { doc, act, render, fetches } = await withDom(t, desktop, () => Response.json({ id: ID }, { status: 201 }));
+  await render(OFFER);
+  await act(() => button(doc, /^Initial badge/)!.click());
+  await act(() => button(doc, 'Install')!.click());
+  const stored = (fetches[0]!.body as { logo: string }).logo;
+  await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail', logo: stored } });
+  assert.deepEqual(logoOptions(doc).checked, ['Current logo']);
+  assert.equal(button(doc, 'Update')!.disabled, true);
+});
+
+test('an app keeping the plugin\'s missing icon opens on the plugin option, never on no option at all', async (t) => {
+  const { desktop } = fakeDesktop({ installed: true });
+  const { doc, render } = await withDom(t, desktop, () => Response.json({}));
+  await render({ eligible: { ...OFFER.eligible!, icon: null }, app: { ...INSTALLED.app!, logo: null }, takenNames: [] });
+  assert.deepEqual(logoOptions(doc).checked, ['Plugin logo']);
+});
+
+test('the initial badge previewed before installing is the badge stored, and the one previewed after', async (t) => {
+  const { desktop } = fakeDesktop({ installed: false });
+  const { doc, act, render, fetches } = await withDom(t, desktop, () => Response.json({ id: ID }, { status: 201 }));
+  await render(OFFER);
+  const badgePreview = () => (button(doc, /^Initial badge/)!.querySelector('img') as HTMLImageElement).getAttribute('src');
+  const before = badgePreview();
+  await act(() => button(doc, /^Initial badge/)!.click());
+  await act(() => button(doc, 'Install')!.click());
+  const stored = (fetches[0]!.body as { logo: string }).logo;
+  assert.equal(stored, before, 'the badge sent is the badge shown');
+  await render({ ...INSTALLED, app: { ...INSTALLED.app!, name: 'Acme Mail', logo: stored } });
+  assert.equal(badgePreview(), stored, 'the same colour once the app has its id');
+});

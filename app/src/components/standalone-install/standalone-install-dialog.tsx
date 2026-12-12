@@ -33,9 +33,25 @@ import { cn } from '@/lib/utils';
 
 type Busy = 'save' | 'repair' | 'uninstall' | 'open' | 'drafts' | null;
 
-function initialChoice(view: StandaloneInstallView): LogoChoice {
-  if (view.app) return view.app.logo !== null && view.app.logo === view.eligible?.icon ? { kind: 'plugin' } : { kind: 'current' };
+/** Whether the "Current logo" option is offered: the app wears a logo that is not the plugin's own. */
+function currentLogoShown(view: StandaloneInstallView): boolean {
+  return view.app !== null && view.app.logo !== null && view.app.logo !== view.eligible?.icon;
+}
+
+/** The option checked for what the daemon holds; always one the dialog shows. */
+export function initialChoice(view: StandaloneInstallView): LogoChoice {
+  // `logo: null` on an app is the plugin's icon, read again by the daemon.
+  if (view.app) return currentLogoShown(view) ? { kind: 'current' } : { kind: 'plugin' };
   return view.eligible?.icon ? { kind: 'plugin' } : { kind: 'badge' };
+}
+
+/**
+ * The seed of the initial badge's colour: the plugin's id, known before the
+ * app exists and the same after (one app per plugin and account), so the
+ * badge previewed is the badge stored.
+ */
+export function badgeSeed(view: Pick<StandaloneInstallView, 'eligible' | 'app'>): string {
+  return view.eligible?.pluginId ?? view.app?.pluginId ?? '';
 }
 
 /** The app's icon, square, at `size` px: the image, or the badge when there is none. */
@@ -81,6 +97,17 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on open only, not on every list refresh
   }, [open]);
 
+  // After a save, the logo options follow the record read again: the option
+  // checked is one the dialog shows ("Current logo" is hidden while the app
+  // wears the plugin's icon), and nothing is left to update.
+  const resync = useRef(false);
+  useEffect(() => {
+    if (!open || !resync.current) return;
+    resync.current = false;
+    setChoice(initialChoice(view));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the record's identity and logo are what a save changes
+  }, [open, view.app?.id, view.app?.name, view.app?.logo, view.eligible?.icon]);
+
   const appId = app?.id ?? null;
   useEffect(() => {
     if (!open || !desktop || !appId) { setLauncher(null); return; }
@@ -91,11 +118,13 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
 
   if (!eligible && !app) return null;
   const pluginId = eligible?.pluginId ?? app!.pluginId;
-  const seed = app?.id ?? pluginId;
+  const seed = badgeSeed(view);
   const trimmed = name.trim();
   const nameProblem = standaloneNameProblem(name, takenNames);
   const line = launcherLine(desktop !== null, launcher, app);
-  const image = logoChoiceImage(choice, { name: trimmed, seed, app, pluginIcon: eligible?.icon ?? null }) ?? badgeLogo(trimmed || '?', seed);
+  // Nothing to draw for an app that keeps the plugin's missing icon: the desktop's own fallback, seeded by the app's id.
+  const fallback = app && choice.kind === 'plugin' ? badgeLogo(app.name, app.id) : badgeLogo(trimmed || '?', seed);
+  const image = logoChoiceImage(choice, { name: trimmed, seed, app, pluginIcon: eligible?.icon ?? null }) ?? fallback;
   // The plugin's icon picked again for an app that already wears it changes nothing.
   const logoChanged = !app || (choice.kind !== 'current' && !(choice.kind === 'plugin' && app.logo === eligible?.icon));
   const dirty = !app || name !== app.name || logoChanged;
@@ -131,10 +160,10 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
         const res = await standaloneApi.update(id, { ...(name !== app?.name ? { name } : {}), ...(logo === undefined ? {} : { logo }) });
         if (!res.ok) { setError(apiErrorMessage(res.body, { status: res.status })); return; }
       }
+      resync.current = true;
       onChanged();
       if (await installLaunchers(id)) {
         toast.success(t(app ? 'pluginsPage.standalone.toast.updated' : 'pluginsPage.standalone.toast.installed', { name }));
-        setChoice({ kind: 'current' });
       }
     } finally {
       setBusy(null);
