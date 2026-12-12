@@ -15,7 +15,9 @@
  * named by the app's id only. One gesture does both: "Install" records the
  * app, then writes its launcher here. In a browser there is no launcher to
  * write: the same button records the app, and the status line says the
- * launcher comes from the desktop app.
+ * launcher comes from the desktop app. In a phone's browser the app goes on
+ * the home screen instead: the button records it, then "Add to home screen"
+ * turns this tab into the app's window, which offers it (`lib/home-screen.ts`).
  *
  * The main button and the line saying where the app stands on this computer
  * sit outside the scrolling area: nothing needed is ever below the fold.
@@ -30,6 +32,7 @@ import { ProviderSection } from '@/components/provider-page/provider-section';
 import type { StandaloneLauncherState } from '@/lib/desktop';
 import { apiErrorMessage, parseApiError } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
+import { addToHomeHref, currentHomeScreenPlatform, type HomeScreenPlatform } from '@/lib/home-screen';
 import { standaloneWindowRoute } from '@/lib/standalone-app';
 import {
   LOGO_DRAFT_DESCRIPTION_MAX, LOGO_DRAFT_STYLES, STANDALONE_APP_NAME_MAX, badgeLogo, installOutcomeProblem, launcherLine,
@@ -40,8 +43,24 @@ import { cn } from '@/lib/utils';
 
 type Busy = 'install' | 'update' | 'repair' | 'uninstall' | 'open' | 'drafts' | null;
 
-/** Where an install left the app: a launcher here, none this system takes, or none from a browser. */
-type Placed = 'installed' | 'unsupported' | 'browser';
+/**
+ * Where an install left the app: a launcher here, none this system takes, none
+ * from a computer's browser, or a phone's home screen still to add it to.
+ */
+type Placed = 'installed' | 'unsupported' | 'browser' | 'mobile';
+
+/** The label of the button that opens the app, by where it stands. */
+function openKey(where: LauncherLine | Placed): string {
+  if (where === 'browser') return 'pluginsPage.standalone.openTab';
+  // A phone adds the app from its own window: the prompt installs the manifest of the page it fires on.
+  if (where === 'mobile') return 'pluginsPage.standalone.addToHome';
+  return 'pluginsPage.standalone.open';
+}
+
+/** The line under the title of an install that ended. */
+export function doneWhereKey(placed: Placed, phone: HomeScreenPlatform | null): string {
+  return `pluginsPage.standalone.done.where.${placed === 'mobile' && phone === 'ios' ? 'mobileIos' : placed}`;
+}
 
 /** The end of an install: the app's name and icon as installed, and where it stands. */
 type Done = { id: string; name: string; icon: string; placed: Placed };
@@ -112,6 +131,8 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
 }): ReactElement | null {
   // Mounted each time the sheet swaps it in: a fresh form on what the daemon holds now.
   const desktop = useMemo(() => standaloneDesktop(), []);
+  // A phone's browser: no launcher to write, the app goes on the home screen from its window.
+  const phone = useMemo(() => (desktop ? null : currentHomeScreenPlatform()), [desktop]);
   const { eligible, app, takenNames } = view;
   const [name, setName] = useState(() => view.app?.name ?? view.eligible?.defaultName ?? '');
   const [choice, setChoice] = useState<LogoChoice>(() => initialChoice(view));
@@ -159,7 +180,7 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
   const seed = badgeSeed(view);
   const trimmed = name.trim();
   const nameProblem = standaloneNameProblem(name, takenNames);
-  const line = launcherLine(desktop !== null, launcher, app);
+  const line = launcherLine(desktop !== null, launcher, app, phone !== null);
   const primary = standalonePrimary(line, app);
   // Nothing to draw for an app that keeps the plugin's missing icon: the desktop's own fallback, seeded by the app's id.
   const fallback = app && choice.kind === 'plugin' ? badgeLogo(app.name, app.id) : badgeLogo(trimmed || '?', seed);
@@ -181,7 +202,7 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
 
   /** Writes the launchers of app `id` here; where that left it, or `null` with the reason on screen. */
   const installLaunchers = async (id: string, retry: Retry): Promise<Placed | null> => {
-    if (!desktop) return 'browser';
+    if (!desktop) return phone ? 'mobile' : 'browser';
     let placed: Placed | null = null;
     let problem: string | null;
     try {
@@ -289,6 +310,11 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
   /** Opens the app: its own window on the desktop, a tab in a browser. `close`: the dialog goes once it opened. */
   const openApp = async (id: string | undefined, close: boolean): Promise<void> => {
     if (!id) return;
+    if (!desktop && phone) {
+      // This tab becomes the app's window, which offers the home screen: a second tab on a phone is one to find again.
+      window.location.assign(addToHomeHref(standaloneWindowRoute(id)));
+      return;
+    }
     if (!desktop) {
       window.open(standaloneWindowRoute(id), '_blank', 'noopener');
       if (close) onClose();
@@ -356,16 +382,16 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
   const back = <BackLink label={t('pluginsPage.backTo', { name: pluginLabel })} disabled={locked || busy === 'open'} onBack={onBack} />;
 
   if (done) {
-    const openLabel = t(done.placed === 'browser' ? 'pluginsPage.standalone.openTab' : 'pluginsPage.standalone.open');
+    const openLabel = t(openKey(done.placed));
     return (
       <div className="flex min-w-0 flex-col" data-standalone-install="done">
         {back}
         <DialogHeader className="items-center gap-3 space-y-0 px-5 pb-2 pt-6 text-center sm:text-center">
           <AppIconImage src={done.icon} size={64} className="rounded-xl" />
           <DialogTitle className="text-base">
-            {t(done.placed === 'browser' ? 'pluginsPage.standalone.done.recorded' : 'pluginsPage.standalone.done.installed', { name: done.name })}
+            {t(done.placed === 'browser' || done.placed === 'mobile' ? 'pluginsPage.standalone.done.recorded' : 'pluginsPage.standalone.done.installed', { name: done.name })}
           </DialogTitle>
-          <DialogDescription className="m-0 text-xs">{t(`pluginsPage.standalone.done.where.${done.placed}`)}</DialogDescription>
+          <DialogDescription className="m-0 text-xs">{t(doneWhereKey(done.placed, phone))}</DialogDescription>
         </DialogHeader>
         {errorLine ? <div className="px-5 pt-3">{errorLine}</div> : null}
         <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 p-5 pt-4 sm:space-x-0">
@@ -380,7 +406,7 @@ export function StandaloneInstallPanel({ view, pluginLabel, onChanged, onBack, o
   }
 
   const title = app ? app.name : t('pluginsPage.standalone.title');
-  const openLabel = t(line === 'browser' ? 'pluginsPage.standalone.openTab' : 'pluginsPage.standalone.open');
+  const openLabel = t(openKey(line));
   const installLabel = t(primary === 'installHere' ? 'pluginsPage.standalone.installHere' : 'pluginsPage.standalone.install');
   // The list read again mid-install already holds the app: neither "not on this computer" nor
   // "Uninstall" belongs to a gesture that is still writing the launcher.
@@ -639,6 +665,7 @@ function BackLink({ label, disabled, onBack }: { label: string; disabled: boolea
 function statusLine(line: LauncherLine, app: StandaloneInstallView['app']): string | null {
   if (!app) {
     if (line === 'browser') return 'pluginsPage.standalone.status.browserOffer';
+    if (line === 'mobile') return 'pluginsPage.standalone.status.mobileOffer';
     if (line === 'unsupported') return 'pluginsPage.standalone.status.unsupportedOffer';
     return null;
   }

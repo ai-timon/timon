@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { AppIconImage } from '@/components/standalone-install/standalone-install-dialog';
 import type { StandaloneLauncherState } from '@/lib/desktop';
+import { currentHomeScreenPlatform } from '@/lib/home-screen';
 import { t } from '@/lib/i18n';
 import { sseOn } from '@/lib/sse-stream';
 import {
@@ -63,7 +64,8 @@ export function StandaloneInstallSection({ pluginId, view, onOpen }: {
 
   if (!view || (!view.eligible && !view.app)) return null;
   const { app, eligible } = view;
-  const line = launcherLine(standaloneDesktop() !== null, launcher, app);
+  const desktop = standaloneDesktop() !== null;
+  const line = launcherLine(desktop, launcher, app, !desktop && currentHomeScreenPlatform() !== null);
   const icon = app?.logo ?? eligible?.icon ?? badgeLogo(app?.name ?? eligible?.defaultName ?? '?', app?.id ?? pluginId);
   const status = !app
     ? t('pluginsPage.standalone.rowOffer', { name: eligible?.defaultName ?? '' })

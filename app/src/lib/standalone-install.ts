@@ -285,13 +285,19 @@ export function readLogoDrafts(body: unknown): string[] {
 /**
  * The launcher line the dialog shows:
  *  - `browser`: no desktop here, nothing to install from this page;
+ *  - `mobile`: a phone's browser: the app goes on its home screen, from its own window (`lib/home-screen.ts`);
  *  - `unsupported`: this desktop writes no launcher on this system yet;
  *  - `none`: not installed; `installed`: launchers in place; `missing`: one was removed by hand.
  */
-export type LauncherLine = 'browser' | 'unsupported' | 'none' | 'installed' | 'missing';
+export type LauncherLine = 'browser' | 'mobile' | 'unsupported' | 'none' | 'installed' | 'missing';
 
-export function launcherLine(desktop: boolean, state: StandaloneLauncherState | null, app: InstalledStandaloneApp | null): LauncherLine {
-  if (!desktop) return 'browser';
+export function launcherLine(
+  desktop: boolean,
+  state: StandaloneLauncherState | null,
+  app: InstalledStandaloneApp | null,
+  mobile = false,
+): LauncherLine {
+  if (!desktop) return mobile ? 'mobile' : 'browser';
   if (state && !state.supported) return 'unsupported';
   if (!app || !state?.installed) return 'none';
   return state.launcherMissing ? 'missing' : 'installed';

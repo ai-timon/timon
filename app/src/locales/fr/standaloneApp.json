@@ -3,6 +3,15 @@
     "loading": "Ouverture de l'app…",
     "reconnecting": "Reconnexion…",
     "openTimon": "Ouvrir Timon",
+    "home": {
+      "label": "Ajouter à l'écran d'accueil",
+      "android": "Mettez {name} sur votre écran d'accueil, avec son nom et son logo.",
+      "add": "Ajouter à l'écran d'accueil",
+      "iosBefore": "Pour mettre {name} sur votre écran d'accueil, touchez",
+      "iosAfter": "puis Sur l'écran d'accueil.",
+      "share": "Partager",
+      "dismiss": "Fermer"
+    },
     "unreachable": {
       "title": "Timon ne répond pas",
       "body": "Cette app a besoin de Timon pour fonctionner. Elle se reconnecte toute seule dès que Timon répond.",

@@ -136,6 +136,8 @@ test('the launcher line follows the desktop, the system and the app', () => {
   const app = { id: ID, pluginId: 'p', name: 'N', logo: null, available: true };
   const on = (installed: boolean, launcherMissing = false) => ({ supported: true as const, installed, launcherMissing, desktopShortcut: false, windowOpen: false });
   assert.equal(launcherLine(false, null, app), 'browser');
+  assert.equal(launcherLine(false, null, app, true), 'mobile', 'a phone goes to the home screen, never to a desktop launcher');
+  assert.equal(launcherLine(true, on(true), app, true), 'installed', 'the desktop wins: a phone has no desktop bridge');
   assert.equal(launcherLine(true, { supported: false, windowOpen: false }, app), 'unsupported');
   assert.equal(launcherLine(true, on(false), null), 'none');
   assert.equal(launcherLine(true, on(true), null), 'none', 'a launcher without an app of this account is not shown as installed');
