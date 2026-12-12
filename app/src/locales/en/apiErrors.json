@@ -770,6 +770,8 @@
     "autonomous_off": "Autonomous agents are switched off in Chrome.",
     "paused": "Timon is paused in Chrome.",
     "javascript_off": "Running JavaScript in pages is switched off in Chrome.",
+    "chrome_upload_refused": "Timon refused to attach these files to the page.",
+    "upload_remote": "Files can only be attached when Chrome runs on the same computer as Timon.",
     "unknown_profile": "No Chrome profile has this name.",
     "ambiguous_profile": "Several Chrome profiles have this name.",
     "project_without_orchestrator": "This project has no orchestrator to receive the message.",
@@ -816,6 +818,16 @@
     "update_in_progress": "An update of this server is already in progress.",
     "not_downloaded": "The new version is not downloaded on the server yet.",
     "nothing_to_apply": "The new version is not installed on the server yet, or it already runs it.",
-    "remote_update_failed": "The update of the server failed. See the daemon log on the server."
+    "remote_update_failed": "The update of the server failed. See the daemon log on the server.",
+    "standalone_app_invalid": "This name or logo cannot be used for an app.",
+    "standalone_app_unknown": "This app is no longer installed.",
+    "standalone_plugin_unknown": "This plugin does not offer an app right now: check that it is turned on.",
+    "standalone_app_exists": "This plugin is already installed as an app.",
+    "standalone_app_limit": "You have reached the number of apps an account can install.",
+    "standalone_app_name_taken": "Another of your apps already has this name.",
+    "standalone_logo_busy": "Logos are already being drawn: wait for them before asking again.",
+    "standalone_logo_unusable": "The agent drew no usable logo. Try again, or describe the app differently.",
+    "standalone_logo_unavailable": "No agent can draw a logo on this Timon: set up a provider first.",
+    "standalone_logo_failed": "The agent could not draw a logo. Try again in a moment."
   }
 }

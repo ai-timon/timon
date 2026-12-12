@@ -762,6 +762,16 @@
     "update_in_progress": "Une mise à jour de ce serveur est déjà en cours.",
     "not_downloaded": "La nouvelle version n'est pas encore téléchargée sur le serveur.",
     "nothing_to_apply": "La nouvelle version n'est pas encore installée sur le serveur, ou il la fait déjà tourner.",
-    "remote_update_failed": "La mise à jour du serveur a échoué. Consultez le journal du daemon sur le serveur."
+    "remote_update_failed": "La mise à jour du serveur a échoué. Consultez le journal du daemon sur le serveur.",
+    "standalone_app_invalid": "Ce nom ou ce logo ne peut pas servir pour une app.",
+    "standalone_app_unknown": "Cette app n'est plus installée.",
+    "standalone_plugin_unknown": "Ce plugin ne propose pas d'app pour le moment : vérifiez qu'il est activé.",
+    "standalone_app_exists": "Ce plugin est déjà installé comme app.",
+    "standalone_app_limit": "Vous avez atteint le nombre d'apps qu'un compte peut installer.",
+    "standalone_app_name_taken": "Une autre de vos apps porte déjà ce nom.",
+    "standalone_logo_busy": "Des logos sont déjà en cours de dessin : attendez-les avant d'en redemander.",
+    "standalone_logo_unusable": "L'agent n'a dessiné aucun logo utilisable. Réessayez, ou décrivez l'app autrement.",
+    "standalone_logo_unavailable": "Aucun agent ne peut dessiner de logo sur ce Timon : configurez d'abord un fournisseur.",
+    "standalone_logo_failed": "L'agent n'a pas pu dessiner de logo. Réessayez dans un instant."
   }
 }
