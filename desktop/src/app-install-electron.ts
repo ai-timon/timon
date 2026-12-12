@@ -150,7 +150,7 @@ export function shellLaunchCommand(): LaunchCommand {
   });
 }
 
-/** The installer of this shell, or `null` on a system whose launchers another module writes (macOS). */
+/** The installer of this shell, or `null` on macOS, whose apps are bundles of their own (`mac-app-electron.ts`). */
 export function createAppInstaller(overrides: Partial<AppInstallerDeps> = {}): AppLauncherInstaller | null {
   const platform = process.platform;
   if (platform !== 'linux' && platform !== 'win32') return null;

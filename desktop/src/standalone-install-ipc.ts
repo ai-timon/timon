@@ -40,8 +40,8 @@ export function parseInstallRequest(input: unknown): { id: string; desktopShortc
 }
 
 /**
- * What the dialog shows. `supported: false`: this system's launchers are
- * written elsewhere (macOS, its own volet) or not at all.
+ * What the dialog shows. `supported: false`: this shell writes no launcher
+ * (a macOS Timon run from the sources has no app code to clone into a bundle).
  */
 export type StandaloneLauncherState =
   | { supported: false; windowOpen: boolean }
