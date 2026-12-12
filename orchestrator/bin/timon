@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { addAbortSignal } from 'node:stream';
-import { isLocalDaemonUrl, resolveApiUrl } from './cli-api.mjs';
+import { isLocalDaemonUrl, resolveApiUrl, updateApiUrl } from './cli-api.mjs';
 import { isBundledNode, packagedLauncher } from './cli-runtime.mjs';
 import { aiToolLines, finishSetupLines, isDaemonUnreachable, isLoopbackHost, listenUrl, overviewLines, unreachableLines } from './cli-guide.mjs';
 import { readAvatarFile } from './avatar-file.mjs';
@@ -5875,16 +5875,21 @@ async function confirm(question) {
  * TIMON_API URL.
  */
 async function updateRequest(action, body, timeoutMs = 180_000) {
-  const target = new URL(resolveApiUrl(timonHome()));
-  const port = Number(process.env.PORT);
-  if (Number.isInteger(port) && port > 0 && port < 65536) target.port = String(port);
+  const target = updateApiUrl(timonHome(), { packaged: packagedCli(), port: process.env.PORT });
   const token = fs.readFileSync(join(timonHome(), 'update-token'), 'utf8').trim();
-  return fetch(new URL(`/api/update/${action}`, target), {
-    method: body ? 'POST' : 'GET', redirect: 'error',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  try {
+    return await fetch(new URL(`/api/update/${action}`, target), {
+      method: body ? 'POST' : 'GET', redirect: 'error',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    // The "no daemon answers at …" message must name the address tried, which
+    // can differ from the API address of the other commands.
+    if (error && typeof error === 'object') error.daemonUrl = target;
+    throw error;
+  }
 }
 
 /** The version the daemon of this home reports, `null` when none answers. */
@@ -6579,8 +6584,12 @@ async function main() {
     // 128 + SIGINT, what a shell reports for Ctrl-C. The person asked for it: nothing to explain.
     if (e?.code === PROMPT_CANCELLED) process.exit(130);
     if (isDaemonUnreachable(e)) {
-      const local = daemonSpec === undefined && isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() });
-      const lines = unreachableLines({ api: API, local, serviceInstalled: local && serviceInstalledMarker() });
+      // `updateRequest` sets `daemonUrl`: always this home's own daemon.
+      const ownDaemon = typeof e.daemonUrl === 'string';
+      const api = ownDaemon ? e.daemonUrl : API;
+      const local = daemonSpec === undefined
+        && (ownDaemon || isLocalDaemonUrl(timonHome(), API, { packaged: packagedCli() }));
+      const lines = unreachableLines({ api, local, serviceInstalled: local && serviceInstalledMarker() });
       process.stderr.write(lines.join('\n') + '\n');
       process.exit(1);
     }
