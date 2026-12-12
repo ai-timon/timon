@@ -70,8 +70,11 @@ export function proxy(req: NextRequest): NextResponse {
   return redirectTo(req, '/login');
 }
 
+// A `.webmanifest` stays out of the gate like an image: the manifest of a
+// standalone app answers its own 401, where a redirect would hand the browser
+// the login page as a manifest.
 export const config = {
   matcher: [
-    '/((?!api/|_next/static|_next/image|favicon.ico|logo-|icon-|manifest|sw\\.js|workbox|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json)$).*)',
+    '/((?!api/|_next/static|_next/image|favicon.ico|logo-|icon-|manifest|sw\\.js|workbox|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest)$).*)',
   ],
 };
