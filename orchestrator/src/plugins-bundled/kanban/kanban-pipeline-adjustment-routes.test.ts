@@ -190,6 +190,11 @@ test('a refusal names the field, never what was sent', async () => {
   assert.doesNotMatch(key.text, /sk_live_key/);
   const builtin = await call('PUT', `/api/kanban/projects/${SHOP}/pipeline-adjustments/full`, 'editor', { steps: {} });
   assert.equal(builtin.status, 403);
+  const landing = await call('PUT', one, 'editor', { steps: {}, landing: { branch: 'job', finish: 'sk_live_finish' } });
+  assert.equal(landing.status, 400, landing.text);
+  assert.deepEqual(landing.json.issues?.[0]?.path, ['landing']);
+  assert.match(landing.text, /not adjusted per project/);
+  assert.doesNotMatch(landing.text, /sk_live_finish/);
 });
 
 test('a pipeline read for a project shows its adjustment; a change it no longer fits is reported', async () => {

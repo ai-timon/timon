@@ -121,6 +121,11 @@ test('the arrows, the agent type and who runs a step are refused by field; an un
   refused(() => putProjectAdjustment(SHOP, 'full', { steps: {} }, null, noCatalogue), 'forbidden', /built-in pipeline: duplicate it/);
   refused(() => putProjectAdjustment(SHOP, 'nowhere', { steps: {} }, null, noCatalogue), 'not_found');
   refused(() => put(SHOP, { steps: {}, extra: 1 }), 'invalid');
+  // The landing is the pipeline's: a project never adjusts it, and is told why.
+  for (const landing of [{ branch: 'job', finish: 'keep' }, null]) {
+    refused(() => put(SHOP, { steps: {}, landing }), 'invalid', /landing: not adjusted per project: the landing is the pipeline's/);
+  }
+  assert.equal(getAdjustment(SHOP, FLOW.id), null);
 });
 
 test('the adjusted pipeline is judged like a pipeline, and against the project', () => {
@@ -199,6 +204,22 @@ test('a pipeline change the adjustment no longer fits: kept, reported, and the r
   // Resetting the adjustment lets the project follow the pipeline again.
   deleteProjectAdjustment(SHOP, FLOW.id, null);
   assert.equal(pendingRootDefinitionOf(root('shop.coder', SHOP))?.version, 2);
+});
+
+test('a pipeline\'s own landing stays under a project\'s step patch, and freezes with the root', () => {
+  createKanbanPipeline({ id: 'kept', name: 'Kept', steps, landing: { branch: 'job', finish: 'keep' } }, null, noCatalogue);
+  const adjusted = putProjectAdjustment(SHOP, 'kept', { steps: { write: { instructions: 'Mine.' } } }, null, noCatalogue);
+  assert.deepEqual(adjusted.effective.landing, { branch: 'job', finish: 'keep' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'part', 'shop.coder', { type: 'code', pipeline: 'kept', project: SHOP });
+  start(id);
+  const frozen = JSON.parse(dbApi.getChainPipeline(id)!.definition) as { landing?: unknown; steps: { instructions: string }[] };
+  assert.deepEqual([frozen.landing, frozen.steps[0]!.instructions], [{ branch: 'job', finish: 'keep' }, 'Mine.']);
+  // A built-in root freezes the built-in as it is: no landing.
+  const builtin = randomUUID();
+  dbApi.createTask(builtin, 'part', 'shop.coder', { type: 'code', pipeline: 'full', project: SHOP });
+  start(builtin);
+  assert.equal('landing' in JSON.parse(dbApi.getChainPipeline(builtin)!.definition), false);
 });
 
 test('deleting a pipeline removes every project\'s adjustment of it', () => {
