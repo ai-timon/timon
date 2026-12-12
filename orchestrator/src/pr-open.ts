@@ -468,15 +468,15 @@ const busy = new Set<string>();
  * an `open_pr` step does so in a project that otherwise merges locally
  * (`plan-landing.ts`). Read from the job's own record, keyed by its branch
  * (`job-landing-policy.ts`), so a later plan of the same series on another
- * branch never takes it away; the series' latest plan still answers for a
- * branch it names (a job whose branch was not named when it was planned).
+ * branch never takes it away; the series' record of that very branch still
+ * answers (a job whose branch was not named when it was planned).
  * Only the daemon writes either record, when a person answered the planner.
  */
 function plannedPullRequest(row: IntegrationRow): boolean {
   if (plannedForcedPullRequest(row)) return true;
   if (!row.series_id) return false;
-  const planned = dbApi.getSeriesPlanLanding(row.series_id);
-  return planned?.mode === 'pr' && planned.branch === row.branch && (planned.repo === null || planned.repo === row.repo);
+  const planned = dbApi.getSeriesPlanLanding(row.series_id, row.branch);
+  return planned?.mode === 'pr' && (planned.repo === null || planned.repo === row.repo);
 }
 
 function settingRefusal(setting: ProjectIntegration, row: IntegrationRow): string | null {
