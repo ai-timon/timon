@@ -266,3 +266,35 @@ test('the offer is the daemon status: a newer version and this machine\'s instal
   assert.equal(pickArtifact(all, { platform: 'linux', arch: 'arm64', appImage: false }), null);
   assert.equal(pickArtifact(all, { platform: 'freebsd', arch: 'x64', appImage: false }), null);
 });
+
+test('an offer of the release list override may use a loopback http server, size and hash checked all the same', async () => {
+  const LOCAL = 'http://127.0.0.1:8765/Timon.Setup.0.1.8.exe';
+  const windows = { platform: 'win32' as const, arch: 'x64', appImage: false };
+  const local = artifact({ url: LOCAL });
+  const status = (releasesOverride: string | null, url = LOCAL) => ({ state: 'available', available: { version: '0.1.8', artifacts: [{ ...local, url }] }, releasesOverride });
+  assert.equal(offerFromStatus(status(null), '0.1.7', windows), null, 'a daemon on the real list never offers http');
+  assert.deepEqual(offerFromStatus(status('http://127.0.0.1:8765/r.json'), '0.1.7', windows), { version: '0.1.8', artifact: local, loopbackHttp: true });
+  assert.equal(offerFromStatus(status('http://127.0.0.1:8765/r.json', 'http://192.168.1.20:8765/x.exe'), '0.1.7', windows), null);
+  assert.equal(offerFromStatus(status('http://127.0.0.1:8765/r.json', 'http://user:pw@127.0.0.1/x.exe'), '0.1.7', windows), null);
+  assert.throws(() => secureTarget('http://evil.example/x.exe', LOCAL, true), /off https/);
+  assert.equal(secureTarget('http://[::1]:9000/x.exe', LOCAL, true), 'http://[::1]:9000/x.exe');
+
+  const net = server(() => new Response(stream(BODY), { status: 200 }));
+  const d = downloader(net.fetch);
+  assert.equal((await d.instance.start({ version: '0.1.8', artifact: local, loopbackHttp: true })).phase, 'ready');
+  assert.deepEqual(net.calls.map((c) => c.url), [LOCAL]);
+
+  const wrong = server(() => new Response(stream(Buffer.from(BODY).fill(1)), { status: 200 }));
+  const bad = await downloader(wrong.fetch).instance.start({ version: '0.1.8', artifact: local, loopbackHttp: true });
+  assert.equal(bad.phase === 'failed' && bad.code, 'integrity');
+
+  const away = server(() => redirect('http://evil.example/Timon.Setup.0.1.8.exe'));
+  const refused = await downloader(away.fetch).instance.start({ version: '0.1.8', artifact: local, loopbackHttp: true });
+  assert.equal(refused.phase === 'failed' && refused.code, 'insecure_redirect');
+  assert.equal(away.calls.length, 1);
+
+  const plain = server(() => new Response(stream(BODY), { status: 200 }));
+  const noFlag = await downloader(plain.fetch).instance.start({ version: '0.1.8', artifact: local });
+  assert.equal(noFlag.phase === 'failed' && noFlag.code, 'insecure_redirect', 'without the flag, http is refused before any request');
+  assert.equal(plain.calls.length, 0);
+});

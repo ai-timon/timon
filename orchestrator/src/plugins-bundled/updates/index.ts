@@ -29,10 +29,11 @@ import { settingBool, settingStr } from '../../settings.js';
 import { existsSync } from 'node:fs';
 import { daemonPackageRoot, isRootUser, launchUpgradeFinisher } from '../../host/system-package.js';
 import {
-  UpdateChecker, channelSettingOf, effectiveChannel, firstCheckDelay, stateFileIn,
+  UpdateChecker, channelSettingOf, effectiveChannel, firstCheckDelay, overrideStateFileIn, stateFileIn,
   type UpdateChannelSetting, type UpdateOffer, type UpdateStatus,
 } from './checker.js';
 import { activeReleaseKeyring } from './keyring.js';
+import { releasesUrlOverride } from './releases-override.js';
 import { NoticesFeed, noticesStateFileIn } from './notices-checker.js';
 import { RemoteUpdater } from './remote.js';
 import { registerRoutes, type MissionCount } from './routes.js';
@@ -95,6 +96,8 @@ export function createChecker(): UpdateChecker {
     installed: timonVersion,
     keyring: activeReleaseKeyring,
     stateFile: stateFileIn(TIMON_HOME),
+    releasesOverride: releasesUrlOverride,
+    overrideStateFile: overrideStateFileIn(TIMON_HOME),
     onOffer: (offer, channel) => announce(created, offer, channel),
   });
   return created;
