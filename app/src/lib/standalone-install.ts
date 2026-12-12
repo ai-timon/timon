@@ -72,13 +72,15 @@ export function readStandaloneInstallView(body: unknown, pluginId: string): Stan
 
 /** An app's name: shown by the system, and a file name on each of the three systems. */
 export const STANDALONE_APP_NAME_MAX = 64;
+/** macOS refuses a file name over 255 bytes, and `<name>.app` is one. */
+export const STANDALONE_APP_NAME_MAX_BYTES = 240;
 
 const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 const FORBIDDEN_NAME_CHARS_RE = /[<>:"/\\|?*]/;
 // eslint-disable-next-line no-control-regex
-const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
+const UNSAFE_NAME_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029\ufeff\ufffe\uffff]|\p{Cs}/u;
 
-export type StandaloneNameProblem = 'empty' | 'too_long' | 'control' | 'forbidden_char' | 'edge' | 'reserved' | 'taken';
+export type StandaloneNameProblem = 'empty' | 'too_long' | 'too_long_bytes' | 'control' | 'forbidden_char' | 'edge' | 'reserved' | 'taken';
 
 /** Two names a launcher folder would mix up: Windows and macOS disks ignore letter case. */
 export function sameAppName(a: string, b: string): boolean {
@@ -90,6 +92,7 @@ export function standaloneNameProblem(name: string, takenNames: readonly string[
   if (name.length === 0) return 'empty';
   if ([...name].length > STANDALONE_APP_NAME_MAX) return 'too_long';
   if (UNSAFE_NAME_CHARS_RE.test(name)) return 'control';
+  if (new TextEncoder().encode(name).length > STANDALONE_APP_NAME_MAX_BYTES) return 'too_long_bytes';
   if (FORBIDDEN_NAME_CHARS_RE.test(name)) return 'forbidden_char';
   if (/^[\s.]|[\s.]$/u.test(name)) return 'edge';
   if (WINDOWS_RESERVED_RE.test(name)) return 'reserved';
