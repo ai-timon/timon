@@ -68,6 +68,7 @@ const sidebars: SidebarsConfig = {
         "usage/opencode",
         "usage/hermes",
         "usage/hermes-gateway",
+        "usage/floo",
         "usage/pi",
         "usage/qwen-code",
         "usage/mistral-vibe",
