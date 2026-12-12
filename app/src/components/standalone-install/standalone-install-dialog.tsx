@@ -23,7 +23,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { ProviderSection } from '@/components/provider-page/provider-section';
 import type { StandaloneLauncherState } from '@/lib/desktop';
 import { apiErrorMessage } from '@/lib/api-error';
@@ -314,7 +313,7 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
     const openLabel = t(done.placed === 'browser' ? 'pluginsPage.standalone.openTab' : 'pluginsPage.standalone.open');
     return (
       <Dialog open={open} onOpenChange={(next) => { if (busy !== 'open') onOpenChange(next); }}>
-        <DialogContent className="gap-0 p-0 sm:max-w-sm" data-standalone-install="done">
+        <DialogContent className="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-sm" data-standalone-install="done">
           <DialogHeader className="items-center gap-3 space-y-0 px-5 pb-2 pt-8 text-center sm:text-center">
             <AppIconImage src={done.icon} size={64} className="rounded-xl" />
             <DialogTitle className="text-base">
@@ -325,7 +324,8 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
           {error ? <div className="px-5 pt-3"><ErrorLine message={error} /></div> : null}
           <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 p-5 pt-4 sm:space-x-0">
             <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common.close')}</Button>
-            <Button type="button" disabled={busy !== null} onClick={() => void openApp(done.id, true)}>
+            {/* The button that installed is gone: the focus goes to the next gesture, not to the dialog's frame. */}
+            <Button type="button" autoFocus disabled={busy !== null} onClick={() => void openApp(done.id, true)}>
               {busy === 'open' ? working(openLabel) : openLabel}
             </Button>
           </DialogFooter>
@@ -337,12 +337,18 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
   const title = app ? app.name : t('pluginsPage.standalone.title');
   const openLabel = t(line === 'browser' ? 'pluginsPage.standalone.openTab' : 'pluginsPage.standalone.open');
   const installLabel = t(primary === 'installHere' ? 'pluginsPage.standalone.installHere' : 'pluginsPage.standalone.install');
-  const status = statusLine(line, app);
+  // The list read again mid-install already holds the app: neither "not on this computer" nor
+  // "Uninstall" belongs to a gesture that is still writing the launcher.
+  const installing = busy === 'install';
+  const status = installing ? null : statusLine(line, app);
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!locked) onOpenChange(next); }}>
-      <DialogContent className="max-h-[min(92vh,820px)] gap-0 overflow-hidden p-0 sm:max-w-lg" data-standalone-install={line}>
-        <DialogHeader className="flex-row items-center gap-3 space-y-0 p-5 pb-3 pr-12 text-left">
+      {/* A column whose form alone shrinks and scrolls: the header, the status line, an error and the
+          buttons keep their height on a short screen. A native scroller, because a Radix ScrollArea
+          only scrolls inside a box of a definite height, which a shrunk flex item is not. */}
+      <DialogContent className="flex max-h-[min(92vh,820px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg" data-standalone-install={line}>
+        <DialogHeader className="shrink-0 flex-row items-center gap-3 space-y-0 p-5 pb-3 pr-12 text-left">
           <AppIconImage src={image} size={40} className="rounded-lg" />
           <div className="min-w-0">
             <DialogTitle className="truncate text-base">{title}</DialogTitle>
@@ -351,8 +357,7 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
         </DialogHeader>
 
         {eligible ? (
-          // The viewport's inner box is a table that grows to its widest child: a block keeps the rows at the dialog's width.
-          <ScrollArea className="max-h-[min(60vh,560px)] [&_[data-radix-scroll-area-viewport]>div]:!block">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-standalone-form>
             <div className="flex flex-col gap-5 px-5 pb-4 pt-2">
               <ProviderSection title={t('pluginsPage.standalone.name')}>
                 <div className="space-y-1.5 p-2">
@@ -492,11 +497,11 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
                 </div>
               </ProviderSection>
             </div>
-          </ScrollArea>
+          </div>
         ) : null}
 
         {/* Outside the scrolling area: where the app stands here, and what went wrong, are always in sight. */}
-        <div className="flex flex-col gap-2 px-5 pt-3">
+        <div className="flex shrink-0 flex-col gap-2 px-5 pt-3">
           {status ? (
             <p className="m-0 flex min-w-0 items-center gap-2 text-xs text-muted-foreground" data-launcher={line} role="status">
               {line === 'installed' && app?.available ? <Check aria-hidden className="size-3.5 shrink-0" /> : null}
@@ -511,8 +516,8 @@ export function StandaloneInstallDialog({ open, onOpenChange, view, onChanged }:
           {error ? <ErrorLine message={error} /> : null}
         </div>
 
-        <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 p-5 pt-3 sm:space-x-0">
-          {app ? (
+        <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 p-5 pt-3 sm:space-x-0">
+          {app && !installing ? (
             <Button
               type="button"
               variant="ghost"
