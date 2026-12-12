@@ -40,7 +40,7 @@ The block is strict: unlike the rest of the manifest, an unknown key in it fails
 
 ### In its window
 
-The window shows your page alone, under a slim title bar with the app's logo and name: no navigation, no side rails, no widgets. Draw the page so it holds at your `minSize`, and keep its own navigation inside the page. The window handles what is not your page's business: while Timon does not answer it shows a reconnection screen and tries again by itself (a page already on screen stays mounted, the bar says it reconnects); a session that ended signs in again in the window and comes back to the app; an app whose plugin was turned off or uninstalled says so, with a button that opens Timon.
+The window shows your page alone, under a slim title bar with the app's logo and name: no navigation, no side rails, no widgets. Draw the page so it holds at your `minSize`, and keep its own navigation inside the page: the window's address is `/standalone/<id>`, not your route, so a page that reads `usePathname()` or links to its own sub-routes keeps that state in the page (a query string, local state) rather than in the path. The window handles what is not your page's business: while Timon does not answer it shows a reconnection screen and tries again by itself (a page already on screen stays mounted, the bar says it reconnects); a session that ended signs in again in the window and comes back to the app; an app whose plugin was turned off or uninstalled says so, with a button that opens Timon.
 
 The page reaches its window with `useStandaloneApp()` from `@timon/ui` (API 30). It returns `null` everywhere else, Timon's own layout included, so the same page works in both places:
 
