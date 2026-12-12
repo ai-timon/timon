@@ -516,30 +516,31 @@ type) in a lighter line under it.
 
 A pipeline also says how its work lands, once for every job that follows it:
 its **Landing**. It is a setting of the pipeline, not of a step. On the canvas
-of a pipeline with a step that touches the repository, two markers frame the
-steps: **Start** above the first step, saying where the tasks work, and **At
-the end of the series** below the last one, saying what becomes of the work.
-They are not steps: they never move, are never replaced and take no arrow.
-Clicking either opens the **Landing** panel in place of the step's settings:
+of a pipeline with a step that touches the repository, one marker below the
+last step says the whole landing in one sentence, such as "One branch per
+series, merged into the target at the end". It is not a step: it never moves,
+is never replaced and takes no arrow. Clicking it opens the **Landing** panel
+in place of the step's settings, with one choice among four, each with a line
+saying what happens to the work:
 
-- **Where the tasks work**: **Follow the project** (the default), **One branch
-  per series** (the job's parts gather on one branch, named after the job's
-  title), or **On the target** (no shared branch: each part starts from the
-  project's target branch and lands there).
-- **At the end of the series**, with one branch per series: **Merge** (the
-  branch lands in the target the way the project lands: a merge on your
-  machine, or a pull request in a project set to pull requests) or **Keep on
-  the branch** (the work stays there until you land it from the **Jobs**
-  widget).
+- **As the project** (the default): the project's integration setting decides.
+- **Directly on the target**: no shared branch; each part starts from the
+  project's target branch and lands there.
+- **A branch per series, merged at the end**: the job's parts gather on one
+  branch, named after the job's title, which lands in the target the way the
+  project lands (a merge on your machine, or a pull request in a project set
+  to pull requests).
+- **A branch per series, kept**: the parts gather on one branch, and the work
+  stays there until you land it from the **Jobs** widget.
 
-**Follow the project** keeps what a pipeline always did: the project's
+**As the project** keeps what a pipeline always did: the project's
 integration setting decides ([Land a job through a pull request](pull-requests.md)).
 A project that lands through pull requests then gets one branch per job and
 its pull request; a project that merges locally gets no job branch, each part
 merging into the target. The built-ins follow the project and open read-only:
 duplicate one to choose another landing. A pipeline with an **Open a pull
 request** step always works on one branch per series and ends with its pull
-request: the panel shows it read-only, and the end marker says the step above
+request: the panel shows it read-only, and the marker says the step above
 opens the pull request. A pipeline with no step that touches the repository
 has no marker and no landing.
 
