@@ -1,0 +1,25 @@
+{
+  "standaloneApp": {
+    "loading": "Ouverture de l'app…",
+    "reconnecting": "Reconnexion…",
+    "openTimon": "Ouvrir Timon",
+    "unreachable": {
+      "title": "Timon ne répond pas",
+      "body": "Cette app a besoin de Timon pour fonctionner. Elle se reconnecte toute seule dès que Timon répond.",
+      "bodyNamed": "{name} a besoin de Timon pour fonctionner. L'app se reconnecte toute seule dès que Timon répond.",
+      "retry": "Réessayer maintenant"
+    },
+    "signedOut": {
+      "title": "Votre session a pris fin",
+      "body": "Reconnectez-vous pour revenir à cette app."
+    },
+    "unknown": {
+      "title": "Cette app n'est plus installée",
+      "body": "Elle a été retirée de vos apps. Ouvrez Timon pour l'installer de nouveau."
+    },
+    "unavailable": {
+      "title": "{name} est indisponible",
+      "body": "Son plugin est désactivé ou a été désinstallé. Réactivez-le dans les plugins de Timon pour retrouver cette app."
+    }
+  }
+}

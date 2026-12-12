@@ -5,6 +5,7 @@ import { MCP_CLIENT_HOST_HEADER, mcpRelayRewrite } from './lib/ui/mcp-client-pat
 import { clientOrigin } from './lib/client-origin';
 import { SESSION_COOKIE } from './lib/ui/proxy-auth';
 import { URL_HEADER } from './lib/workspace-route';
+import { standaloneAppIdOf, standaloneLoginHref } from './lib/standalone-app';
 
 /**
  * Central gate for the browser: no session cookie → `/login`. API routes
@@ -63,6 +64,9 @@ export function proxy(req: NextRequest): NextResponse {
   if (req.nextUrl.pathname === OAUTH_AUTHORIZE_PATH) {
     return redirectTo(req, `/login?next=${encodeURIComponent(OAUTH_AUTHORIZE_PATH + req.nextUrl.search)}`);
   }
+  // A standalone app's window signs in where it stands, then shows its app again.
+  const app = standaloneAppIdOf(req.nextUrl.pathname);
+  if (app) return redirectTo(req, standaloneLoginHref(app, false));
   return redirectTo(req, '/login');
 }
 

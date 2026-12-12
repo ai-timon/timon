@@ -81,6 +81,19 @@ declare global {
        * machine name) and the three gestures of the buttons the top bar
        * draws. Read through `lib/window-frame`. Absent from an older desktop.
        */
+      /**
+       * The window of a standalone app (docs/PLUGINS.md, "Standalone apps"):
+       * the badge on its icon (Dock, taskbar, launcher; `0` clears it) and a
+       * notification of the system under the app's name and logo. The shell
+       * knows the app from the window that asks, and refuses what the plugin
+       * did not declare in `standalone.permissions`. Read through
+       * `components/standalone/standalone-app-context`. Absent from the main
+       * window and from an older desktop.
+       */
+      standaloneApp?: {
+        setBadge: (count: number) => Promise<unknown>;
+        notify: (notification: { title: string; body?: string }) => Promise<unknown>;
+      };
       windowFrame?: {
         get: () => Promise<unknown>;
         act: (action: 'minimize' | 'toggle-maximize' | 'close') => Promise<unknown>;
