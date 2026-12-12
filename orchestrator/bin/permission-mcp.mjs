@@ -510,6 +510,8 @@ rl.on('line', async (line) => {
           // The job's integration branch and what it implies: without it the
           // agent only sees the branch inside the commands.
           if (u.integration) payload.integration = u.integration;
+          // Several pipelines on job branches: one entry per pipeline instead.
+          if (u.integrations) payload.integrations = u.integrations;
           // The pipelines picked, with the roles and step models of each:
           // without it the agent only reads their ids in the commands.
           if (u.pipelines) payload.pipelines = u.pipelines;
