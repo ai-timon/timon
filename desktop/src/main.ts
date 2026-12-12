@@ -144,8 +144,11 @@ import { readStandaloneAppList } from './standalone-policy.js';
 import { StandaloneWindows } from './standalone-windows.js';
 import type { MacAppBundleInstaller } from './mac-app-bundle.js';
 import { createMacAppInstaller, startMacApp } from './mac-app-electron.js';
-import { MAC_APP_HANDOFF_VERSION, handoffCookies, parseMacAppHandoff, routeFromArgv } from './mac-app-handoff.js';
+import { MAC_APP_HANDOFF_VERSION, handoffCookies, parseMacAppHandoff, routeFromArgv, type MacAppHandoff } from './mac-app-handoff.js';
+import { startWithHandoff } from './mac-app-ops.js';
 import { macAppOfThisProcess, runMacAppProcess } from './mac-app-process.js';
+import { LinuxAppProcesses, linuxAppFromArgv } from './linux-app-launch.js';
+import { runLinuxAppProcess } from './linux-app-process.js';
 import { shellUserData } from './standalone-app-process.js';
 
 const DISPLAY_NAME = 'Timon';
@@ -285,6 +288,8 @@ type Launchers = Pick<AppLauncherInstaller, 'install' | 'uninstall' | 'repair' |
 let launchers: Launchers | null | undefined;
 /** macOS: the apps' bundles (`mac-app-bundle.ts`); `null` elsewhere, and from the sources. */
 let macBundles: MacAppBundleInstaller | null | undefined;
+/** Linux: the apps' own processes (`linux-app-launch.ts`); `null` elsewhere. */
+let linuxApps: LinuxAppProcesses | null | undefined;
 /** A page of Timon a launch asked for (`--timon-route=`, an app's "Open Timon"): opened with the first windows. */
 let pendingRoute: string | null = null;
 /** The launchers were checked against the daemon's list once in this run. */
@@ -998,26 +1003,34 @@ function openStandaloneLink(link: StandaloneLink): void {
 }
 
 /**
- * An app's own window: on macOS, the process of its bundle once the app is
- * installed there (its own Dock tile); a window of this shell otherwise, or
- * when the bundle cannot start.
+ * An app's own window: once the app is installed on this system, in a
+ * process of its own (macOS: its bundle, its own Dock tile; Linux: Timon's
+ * executable for that app, its own dock icon); a window of this shell
+ * otherwise, or when that process cannot start.
  */
 async function openAppWindow(windowsOf: StandaloneWindows, id: string, mailto?: string): Promise<void> {
   const bundles = macAppBundles();
   if (bundles && interfaceUrl && await startMacBundle(bundles, windowsOf, interfaceUrl, id, mailto)) return;
+  const own = linuxAppProcesses();
+  if (own && interfaceUrl && await startLinuxApp(own, windowsOf, interfaceUrl, id, mailto)) return;
   await windowsOf.open(id, mailto === undefined ? {} : { mailto });
+}
+
+/** What an app's process is started with: this shell's session for the interface, its language, an email link. */
+async function appHandoff(uiUrl: string, mailto: string | undefined, timon?: { app: string; executable: string }): Promise<MacAppHandoff | null> {
+  const origin = new URL(uiUrl).origin;
+  const cookies = await session.defaultSession.cookies.get({ url: origin });
+  return parseMacAppHandoff({
+    v: MAC_APP_HANDOFF_VERSION, origin, cookies: handoffCookies(cookies), locale: uiLocale(),
+    ...(timon === undefined ? {} : { timon }),
+    ...(mailto === undefined ? {} : { mailto }),
+  });
 }
 
 /** Starts app `id` from its bundle with this shell's session for the interface; `false` when it did not. */
 async function startMacBundle(bundles: MacAppBundleInstaller, windowsOf: StandaloneWindows, uiUrl: string, id: string, mailto?: string): Promise<boolean> {
   if (!bundles.status(id).installed) return false;
-  const origin = new URL(uiUrl).origin;
-  const cookies = await session.defaultSession.cookies.get({ url: origin });
-  const handoff = parseMacAppHandoff({
-    v: MAC_APP_HANDOFF_VERSION, origin, cookies: handoffCookies(cookies), locale: uiLocale(),
-    timon: { app: resolve(process.execPath, '..', '..', '..'), executable: process.execPath },
-    ...(mailto === undefined ? {} : { mailto }),
-  });
+  const handoff = await appHandoff(uiUrl, mailto, { app: resolve(process.execPath, '..', '..', '..'), executable: process.execPath });
   if (!handoff) { console.log(`[standalone] ${id}: no handoff could be made, its window opens in Timon`); return false; }
   try {
     return await startMacApp({
@@ -1034,6 +1047,39 @@ async function startMacBundle(bundles: MacAppBundleInstaller, windowsOf: Standal
     console.log(`[standalone] ${id}: its bundle did not start (${error instanceof Error ? error.message : String(error)}), its window opens in Timon`);
     return false;
   }
+}
+
+/** Linux: starts installed app `id` in its own process with this shell's session; `false` when it did not. */
+async function startLinuxApp(own: LinuxAppProcesses, windowsOf: StandaloneWindows, uiUrl: string, id: string, mailto?: string): Promise<boolean> {
+  if (!appLaunchers()?.status(id).installed) return false;
+  // A window this shell already shows for the app stays the app's one window.
+  if (windowsOf.isOpen(id)) return false;
+  const handoff = await appHandoff(uiUrl, mailto);
+  if (!handoff) { console.log(`[standalone] ${id}: no handoff could be made, its window opens in Timon`); return false; }
+  const running = own.running(id);
+  try {
+    await own.start(id, handoff);
+    console.log(`[standalone] ${id}: its process was started (${running ? 'already running' : 'new process'})`);
+    return true;
+  } catch (error) {
+    console.log(`[standalone] ${id}: its process did not start (${error instanceof Error ? error.message : String(error)}), its window opens in Timon`);
+    return false;
+  }
+}
+
+function linuxAppProcesses(): LinuxAppProcesses | null {
+  if (linuxApps === undefined) {
+    linuxApps = process.platform === 'linux'
+      ? new LinuxAppProcesses({ userData: app.getPath('userData'), command: shellLaunchCommand(), start: startWithHandoff, log: (line) => console.log(line) })
+      : null;
+  }
+  return linuxApps;
+}
+
+/** The app left this computer: its window closes wherever it lives, what the person answered for it goes. */
+function forgetApp(id: string): void {
+  standalone?.forget(id);
+  void linuxAppProcesses()?.forget(id);
 }
 
 function macAppBundles(): MacAppBundleInstaller | null {
@@ -1085,7 +1131,7 @@ function checkLaunchersOnce(): void {
     const { repaired, failed } = await installer.repair(plan.repair);
     for (const id of plan.remove) {
       await installer.uninstall({ id });
-      standalone?.forget(id);
+      forgetApp(id);
     }
     console.log(`[standalone] launchers: ${repaired.length} repaired, ${failed.length} failed, ${plan.remove.length} removed`);
   })().catch((error: unknown) => {
@@ -2191,10 +2237,15 @@ async function main(): Promise<void> {
 // The Windows logon task's launch (`windows-service-shell.ts`): nothing of the application runs.
 // macOS: started from a standalone app's own bundle, this process is that app and nothing of Timon.
 const macApp = app.isPackaged ? macAppOfThisProcess() : null;
+// Linux: started for one app (`--timon-app=<id>`), the same.
+const linuxApp = process.platform === 'linux' ? linuxAppFromArgv(process.argv) : undefined;
 if (process.platform === 'win32' && process.argv.includes(WINDOWS_SERVICE_FLAG)) {
   void runWindowsServiceShell(app, process.argv).catch(() => app.exit(1));
 } else if (macApp) {
   runMacAppProcess(macApp);
+} else if (linuxApp !== undefined) {
+  if (linuxApp) runLinuxAppProcess(linuxApp);
+  else app.exit(2);
 } else if (process.argv.includes(UNINSTALL_HELPER_FLAG)) {
   void runUninstallHelper().catch(error => { dialog.showErrorBox(DISPLAY_NAME, String(error)); app.exit(1); });
 } else if (browserHostRequested(process.argv)) {
@@ -2873,13 +2924,13 @@ function startShell(): void {
       const info = await standalone?.appInfo(id, sender.session);
       return info ? { id: info.id, name: info.name, logo: info.logo } : null;
     },
-    isOpen: (id) => (standalone?.isOpen(id) ?? false) || (macAppBundles()?.running(id) ?? false),
+    isOpen: (id) => (standalone?.isOpen(id) ?? false) || (macAppBundles()?.running(id) ?? false) || (linuxAppProcesses()?.running(id) ?? false),
     open: async (id) => {
       if (!standalone) return false;
       try { await openAppWindow(standalone, id); return true; } catch { return false; }
     },
-    reread: (id) => { standalone?.reread(id); },
-    forget: (id) => { standalone?.forget(id); },
+    reread: (id) => { standalone?.reread(id); void linuxAppProcesses()?.reread(id); },
+    forget: forgetApp,
     log: (line) => console.log(line),
   });
   const launcherCaller = (event: Electron.IpcMainInvokeEvent): Electron.WebContents => {
