@@ -1,9 +1,9 @@
 /**
- * The series planner card, mounted for real (slice 12): one two-sided card per
- * bloc, a labelled Destination menu in three groups, the models folded under
- * it, held blocs with the person's note, Launch at the right above and below
- * the blocs, the branch below them when a bloc goes to the Kanban, and the
- * receipt once sent.
+ * The series planner card, mounted for real (slices 12 and 13): one two-sided
+ * card per bloc, a menu labelled Pipeline in three groups, the models folded
+ * under it and, for a Kanban bloc, what its pipeline does with the branch,
+ * held blocs with the person's note, Launch at the right above and below the
+ * blocs counting tasks and missions apart, and the receipt once sent.
  *
  * Every model cell is the shared ModelPicker (`docs/MODEL-PICKER.md`): its
  * inherit entry stands for "no setting", and a subscription account is picked
@@ -196,7 +196,7 @@ const planned: SeriesPlanFormPayload = {
   defaults: { code: { model: 'claude / sonnet', fallback: 'codex / gpt-5.5' } },
 };
 
-test('one two-sided card per bloc: its name, why, parts, and a labelled Destination menu', async () => {
+test('one two-sided card per bloc: its name, why, parts, and a menu labelled Pipeline', async () => {
   const r = await mount(planned);
   try {
     assert.deepEqual(blocCards().map((c) => c.getAttribute('data-bloc')), ['Card', 'Engine', 'Order']);
@@ -207,7 +207,8 @@ test('one two-sided card per bloc: its name, why, parts, and a labelled Destinat
     // Two sides: the parts, then the destination, each its own surface.
     assert.equal(card.children.length, 2);
     const label = card.querySelector('label')!;
-    assert.equal(label.textContent, 'Destination');
+    assert.equal(label.textContent, 'Pipeline');
+    assert.equal(menu('Card').getAttribute('aria-label'), 'Pipeline of Card');
     assert.equal(document.getElementById(label.htmlFor), menu('Card'));
     assert.equal(menu('Card').value, 'full');
     assert.equal(menu('Engine').value, 'code-self');
@@ -295,8 +296,21 @@ test('Launch sits above and below the blocs, counts the ready tasks, says what w
     }
     assert.equal(document.querySelector('[data-testid="plan-waiting"]')!.textContent, '3 blocs are not ready: we talk about them after.');
     await r.select(menu('Order'), 'here');
-    assert.equal(launchButton().textContent, 'Launch 1 task');
+    assert.equal(launchButton().textContent, 'Start here', 'a bloc done in this mission is not counted as leaving');
+    assert.match(document.querySelector('[data-testid="plan-waiting"]')!.textContent!, /^1 bloc done here next\./);
     assert.equal(launchButton().disabled, false);
+  } finally { await r.unmount(); }
+});
+
+test('the launch counts the tasks sent to the Kanban and the missions opened apart; a bloc done here is beside it', async () => {
+  const r = await mount(planned);
+  try {
+    await r.select(menu('Engine'), 'new-mission');
+    await r.select(menu('Order'), 'here');
+    for (const button of launchButtons()) assert.equal(button.textContent, 'Launch 2 tasks and 1 mission');
+    assert.equal(document.querySelector('[data-testid="plan-here"]')!.textContent, '1 bloc done here next. ');
+    await r.select(menu('Card'), 'new-mission');
+    assert.equal(launchButton().textContent, 'Launch 2 missions');
   } finally { await r.unmount(); }
 });
 
@@ -349,13 +363,13 @@ test('a new destination starts from its own models: a new mission has one model 
   } finally { await r.unmount(); }
 });
 
-test('a bloc coded in this mission has no models line; with no bloc on the Kanban the branch is not asked', async () => {
+test('a bloc coded in this mission has no models line and no branch line', async () => {
   const r = await mount(landed(PR_LANDING));
   try {
-    assert.ok(branchSection());
+    assert.ok(branchLine('A'));
     await r.select(menu('A'), 'here');
     assert.ok(!modelsLine('A'));
-    assert.equal(branchSection(), null);
+    assert.ok(!branchLine('A'));
     await r.launch();
     assert.deepEqual(r.answers[0], { mode: 'sequential-here', roles: {}, blocs: { A: { kind: 'here' } }, note: undefined });
   } finally { await r.unmount(); }
@@ -508,9 +522,9 @@ test('TODO #515: a plan the daemon did not receive keeps its draft; another miss
   try { assert.equal(document.querySelector('textarea')!.value, ''); } finally { await r.unmount(); }
 });
 
-/* The branch field: below the blocs when one goes to the Kanban; a new branch or an existing one, and where it ends up. */
-const landed = (landing: NonNullable<SeriesPlanFormPayload['landing']>): SeriesPlanFormPayload => ({
-  kind: 'series_plan', chantier: 'Branch job', volets: [{ title: 'A' }], landing,
+/* The branch line: under each Kanban bloc's Models line, what its pipeline does with the branch, overridden for this series. */
+const landed = (landing: NonNullable<SeriesPlanFormPayload['landing']>, extra: Partial<SeriesPlanFormPayload> = {}): SeriesPlanFormPayload => ({
+  kind: 'series_plan', chantier: 'Branch job', volets: [{ title: 'A' }], landing, ...extra,
 });
 const LANDING = { project: 'acme', prefix: 'feat/', branch: 'feat/branch-job', base_ref: 'origin/main', continues: false };
 const BRANCHES = [
@@ -520,76 +534,161 @@ const BRANCHES = [
 ];
 const PR_LANDING = { ...LANDING, mode: 'pr' as const, target: 'main', kind: 'new' as const, finish: 'merge' as const, branches: BRANCHES };
 const LOCAL_LANDING = { ...PR_LANDING, mode: 'local' as const, base_ref: 'main' };
-const branchSection = () => document.querySelector<HTMLElement>('[data-testid="plan-branch"]');
-const branchHeader = () => branchSection()!.querySelector('button')!;
-const branchInput = () => branchSection()!.querySelector<HTMLInputElement>('[data-testid="plan-branch-input"]')!;
-const segment = (group: 'plan-branch-kind' | 'plan-finish', value: string) =>
-  branchSection()!.querySelector<HTMLButtonElement>(`[data-testid="${group}"] button[data-value="${value}"]`)!;
-const listed = () => Array.from(branchSection()!.querySelectorAll<HTMLButtonElement>('[data-testid="plan-branch-list"] [role="option"]'));
-const summary = () => `${branchSection()!.querySelector('[data-testid="plan-branch-summary"]')!.textContent} ${branchSection()!.querySelector('[data-testid="plan-finish-summary"]')!.textContent}`;
+const branchLine = (name: string) => bloc(name).querySelector<HTMLElement>('[data-testid="bloc-branch"]');
+const branchToggle = (name = 'A') => bloc(name).querySelector<HTMLButtonElement>('[data-testid="bloc-branch-line"]')!;
+const lineText = (name = 'A') => branchToggle(name).textContent;
+const branchPanel = (name = 'A') => bloc(name).querySelector<HTMLElement>('[data-testid="bloc-branch-panel"]');
+const branchInput = (name = 'A') => bloc(name).querySelector<HTMLInputElement>('[data-testid="plan-branch-input"]')!;
+const branchError = (name = 'A') => bloc(name).querySelector<HTMLElement>('[data-testid="plan-branch-error"]');
+const segment = (group: 'plan-branch-kind' | 'plan-finish', value: string, name = 'A') =>
+  bloc(name).querySelector<HTMLButtonElement>(`[data-testid="${group}"] button[data-value="${value}"]`)!;
+const listed = (name = 'A') => Array.from(bloc(name).querySelectorAll<HTMLButtonElement>('[data-testid="plan-branch-list"] [role="option"]'));
+const resetBranch = (name = 'A') => bloc(name).querySelector<HTMLButtonElement>('[data-testid="bloc-branch-reset"]');
 
 async function typeTopic(r: Awaited<ReturnType<typeof mount>>, value: string, input: HTMLInputElement = branchInput()) {
   await r.type(input, value);
 }
 
-test('a job without a project shows no branch field and sends no branch', async () => {
+test('a job without a project shows no branch line and sends no landing', async () => {
   const r = await mount({ kind: 'series_plan', chantier: 'Job', volets: [{ title: 'A' }] });
   try {
-    assert.equal(branchSection(), null);
+    assert.ok(!branchLine('A'));
     await r.launch();
-    assert.equal('branch' in r.answers[0]!, false);
-    assert.equal('finish' in r.answers[0]!, false);
+    for (const key of ['branch', 'finish', 'landings']) assert.equal(key in r.answers[0]!, false, key);
   } finally { await r.unmount(); }
 });
 
-test('the branch and the finish sit below the blocs', async () => {
-  const r = await mount(landed(LOCAL_LANDING));
-  try {
-    const blocs = document.querySelector('[data-testid="plan-blocs"]')!;
-    assert.ok(blocs.compareDocumentPosition(branchSection()!) & r.window.Node.DOCUMENT_POSITION_FOLLOWING);
-  } finally { await r.unmount(); }
-});
-
-test('a project that merges locally gets the field too: a new branch merged into its target by default', async () => {
-  const r = await mount(landed(LOCAL_LANDING));
-  try {
-    assert.equal(branchHeader().getAttribute('aria-expanded'), 'false');
-    assert.equal(summary(), 'feat/branch-job · merged into main');
-    await r.click(branchHeader());
-    assert.equal(segment('plan-branch-kind', 'new').getAttribute('aria-pressed'), 'true');
-    assert.equal(branchSection()!.querySelector('[data-testid="plan-branch-prefix"]')!.textContent, 'feat/');
-    assert.equal(segment('plan-finish', 'merge').textContent, 'Merge into main');
-    assert.equal(segment('plan-finish', 'merge').getAttribute('aria-pressed'), 'true');
-    assert.ok(!branchSection()!.querySelector('[data-testid="plan-resolves-issues"]'), 'no pull request, no issues to close');
-    await r.launch();
-    assert.deepEqual(r.answers[0]!.branch, { kind: 'new', name: 'feat/branch-job' });
-    assert.equal(r.answers[0]!.finish, 'merge');
-    assert.equal('resolves_issues' in r.answers[0]!, false);
-  } finally { await r.unmount(); }
-});
-
-test('a pull request project folds the branch under Advanced, prefix shown, and sends the full name', async () => {
+test('no Advanced section: under the Models line, a folded line says what the pipeline does with the branch', async () => {
   branchChecks.length = 0;
   const r = await mount(landed(PR_LANDING));
   try {
-    assert.match(branchHeader().textContent!, /^Advanced.*feat\/branch-job.*· PR to main$/);
-    await r.click(branchHeader());
-    assert.equal(branchInput().value, 'branch-job');
-    assert.equal(segment('plan-finish', 'merge').textContent, 'Open a PR to main');
+    assert.ok(!/Advanced/.test(document.body.textContent!), 'the Advanced section is gone');
+    assert.ok(modelsLine('A')!.compareDocumentPosition(branchToggle()) & r.window.Node.DOCUMENT_POSITION_FOLLOWING, 'under the Models line');
+    assert.equal(lineText(), 'Branch feat/branch-job, a pull request into main at the end');
+    assert.equal(branchToggle().getAttribute('aria-expanded'), 'false');
+    assert.ok(!branchPanel());
     await r.launch();
-    assert.deepEqual(r.answers[0]!.branch, { kind: 'new', name: 'feat/branch-job' });
-    assert.equal(r.answers[0]!.finish, 'merge');
+    for (const key of ['branch', 'finish', 'landings']) assert.equal(key in r.answers[0]!, false, `untouched, no ${key}`);
     assert.deepEqual(branchChecks, [], 'the proposal judged at opening is not checked again');
   } finally { await r.unmount(); }
+});
+
+test('the line says each case: merged, kept, directly on the target, a pull request step, or no branch at all', async () => {
+  const own = (id: string, landing?: unknown, steps = [step({ id: 'code', kind: 'code', role: 'code', terminal: true })]) => ({
+    id, name: id, version: 1, builtin: false, owner_user_id: 'u1', created_at: 1, updated_at: 2, steps, ...(landing ? { landing } : {}),
+  });
+  const pipelines = [
+    ...LISTED,
+    own('merged-flow', { branch: 'job', finish: 'merge' }),
+    own('kept-flow', { branch: 'job', finish: 'keep' }),
+    own('on-target', { branch: 'target' }),
+  ];
+  await withPipelines(async () => {
+    const r = await mount(landed({ ...LOCAL_LANDING, pull_request: { base_ref: 'origin/main' } }));
+    try {
+      await r.until(() => optionOf('A', 'kept-flow') !== null, 'the account\'s pipelines to be listed');
+      assert.equal(lineText(), 'Directly on main', 'a built-in follows a project that merges locally');
+      await r.select(menu('A'), 'merged-flow');
+      assert.equal(lineText(), 'Branch feat/branch-job, merged into main at the end');
+      await r.select(menu('A'), 'kept-flow');
+      assert.equal(lineText(), 'Branch feat/branch-job, kept');
+      await r.select(menu('A'), 'to-forge');
+      assert.equal(lineText(), 'Branch feat/branch-job, opens a pull request into main');
+      await r.select(menu('A'), 'write');
+      assert.equal(branchLine('A')!.textContent, 'Branch: none, this pipeline does not touch the repository');
+      await r.launch();
+      assert.equal('landings' in r.answers[0]!, false);
+    } finally { await r.unmount(); }
+    const pr = await mount(landed(PR_LANDING, { blocs: { A: { destination: 'on-target' } } }));
+    try {
+      await pr.until(() => optionOf('A', 'on-target') !== null, 'the account\'s pipelines to be listed');
+      assert.equal(lineText(), 'Directly on main', 'its own landing wins over a pull request project');
+    } finally { await pr.unmount(); }
+  }, pipelines);
 });
 
 test('a payload without mode nor target reads as the pull request project it was', async () => {
   const r = await mount(landed(LANDING));
   try {
-    assert.equal(summary(), 'feat/branch-job · PR to main');
-    await r.click(branchHeader());
-    assert.ok(branchSection()!.querySelector('[data-testid="plan-resolves-issues"]'));
+    assert.equal(lineText(), 'Branch feat/branch-job, a pull request into main at the end');
+    await r.click(branchToggle());
+    assert.ok(branchPanel()!.querySelector('[data-testid="plan-resolves-issues"]'));
   } finally { await r.unmount(); }
+});
+
+test('unfolded, the branch and the end are overridden for this series, marked as changed, and reset in one click', async () => {
+  branchChecks.length = 0;
+  branchRoute = (branch) => Response.json({ ok: true, branch });
+  const r = await mount(landed(PR_LANDING));
+  try {
+    await r.click(branchToggle());
+    assert.equal(segment('plan-branch-kind', 'new').getAttribute('aria-pressed'), 'true');
+    assert.equal(branchPanel()!.querySelector('[data-testid="plan-branch-prefix"]')!.textContent, 'feat/');
+    assert.equal(branchInput().value, 'branch-job');
+    assert.equal(segment('plan-finish', 'merge').textContent, 'Open a PR to main');
+    assert.ok(!resetBranch(), 'nothing changed yet');
+    await typeTopic(r, 'other-name');
+    await r.click(segment('plan-finish', 'keep'));
+    assert.equal(lineText(), 'Branch: changed for this series');
+    await r.until(() => branchChecks.length === 1 && !launchButton().disabled, 'the name to be checked');
+    assert.deepEqual(branchChecks.map((c) => [c.branch, c.kind]), [['feat/other-name', 'new']]);
+    await r.launch();
+    assert.deepEqual(r.answers[0]!.landings, { full: { branch: { kind: 'new', name: 'feat/other-name' }, finish: 'keep' } });
+    for (const key of ['branch', 'finish']) assert.equal(key in r.answers[0]!, false, `no top-level ${key}`);
+
+    await r.click(resetBranch()!);
+    assert.equal(lineText(), 'Branch feat/branch-job, a pull request into main at the end');
+    assert.ok(!resetBranch());
+    await r.launch();
+    assert.equal('landings' in r.answers[1]!, false, 'reset: the pipeline lands as it says');
+  } finally { await r.unmount(); }
+});
+
+test('a project that merges locally: a built-in on the target is taken onto a new branch for this series', async () => {
+  branchRoute = (branch) => Response.json({ ok: true, branch });
+  const r = await mount(landed(LOCAL_LANDING));
+  try {
+    await r.click(branchToggle());
+    assert.equal(segment('plan-branch-kind', 'target').textContent, 'On main');
+    assert.equal(segment('plan-branch-kind', 'target').getAttribute('aria-pressed'), 'true');
+    assert.ok(!segment('plan-finish', 'merge'), 'no end on the target');
+    await r.click(segment('plan-branch-kind', 'new'));
+    assert.equal(branchInput().value, 'branch-job', 'the name the job would get');
+    assert.equal(segment('plan-finish', 'merge').textContent, 'Merge into main');
+    assert.ok(!branchPanel()!.querySelector('[data-testid="plan-resolves-issues"]'), 'no pull request, no issues to close');
+    await r.until(() => !launchButton().disabled, 'the name to be checked');
+    await r.launch();
+    assert.deepEqual(r.answers[0]!.landings, { full: { branch: { kind: 'new', name: 'feat/branch-job' } } });
+  } finally { await r.unmount(); }
+});
+
+test('two blocs on one pipeline share its branch; another pipeline gets its own; an existing branch is picked for one only', async () => {
+  branchRoute = (branch, kind) => Response.json({ ok: true, branch, kind });
+  await withPipelines(async () => {
+    const form = landed(PR_LANDING, {
+      volets: [{ title: 'a1', group: 'A' }, { title: 'b1', group: 'B' }, { title: 'c1', group: 'C' }],
+      blocs: { A: { destination: 'full' }, B: { destination: 'full' }, C: { destination: 'ui-flow' } },
+    });
+    const r = await mount(form);
+    try {
+      await r.until(() => optionOf('C', 'ui-flow') !== null && menu('C').value === 'ui-flow', 'the account\'s pipelines to be listed');
+      assert.equal(lineText('A'), 'Branch feat/branch-job, a pull request into main at the end');
+      assert.equal(lineText('B'), lineText('A'), 'same pipeline, same branch');
+      assert.equal(lineText('C'), 'Branch feat/branch-job-ui-flow, a pull request into main at the end', 'a further pipeline adds its id');
+      await r.click(branchToggle('B'));
+      assert.match(bloc('B').querySelector('[data-testid="bloc-branch-hint"]')!.textContent!, /Shared with the bloc “A”/);
+      await r.click(branchToggle('A'));
+      assert.match(bloc('A').querySelector('[data-testid="bloc-branch-hint"]')!.textContent!, /Applies to every bloc of this pipeline/);
+      await r.click(segment('plan-branch-kind', 'existing', 'A'));
+      await r.click(listed('A')[0]!);
+      assert.equal(lineText('A'), 'Branch: changed for this series');
+      assert.equal(lineText('B'), 'Branch: changed for this series', 'the change is the pipeline\'s');
+      assert.equal(lineText('C'), 'Branch feat/branch-job-ui-flow, a pull request into main at the end');
+      await r.until(() => !launchButton().disabled, 'the pick to be checked');
+      await r.launch();
+      assert.deepEqual(r.answers[0]!.landings, { full: { branch: { kind: 'existing', name: 'feat/kanban-pr-landing' } } });
+    } finally { await r.unmount(); }
+  });
 });
 
 test('a typed name goes to the daemon: its refusal shows under the field and blocks the launch; its numbering is shown', async () => {
@@ -599,32 +698,33 @@ test('a typed name goes to the daemon: its refusal shows under the field and blo
     : Response.json({ ok: true, branch: `${branch}-2` }));
   const r = await mount(landed(PR_LANDING));
   try {
-    await r.click(branchHeader());
+    await r.click(branchToggle());
     await typeTopic(r, 'timon-thing');
-    await r.until(() => branchSection()!.querySelector('[data-testid="plan-branch-error"]') !== null, 'the refusal to show');
-    assert.match(branchSection()!.querySelector('[data-testid="plan-branch-error"]')!.textContent!, /reserved for Timon/);
+    await r.until(() => branchError() !== null, 'the refusal to show');
+    assert.match(branchError()!.textContent!, /reserved for Timon/);
     assert.equal(branchInput().getAttribute('aria-invalid'), 'true');
     assert.equal(launchButton().disabled, true);
     assert.deepEqual(branchChecks.map((c) => [c.branch, c.kind]), [['feat/timon-thing', 'new']]);
     await typeTopic(r, 'taken');
-    await r.until(() => /Created as feat\/taken-2/.test(branchSection()!.textContent!), 'the numbered name to show');
+    await r.until(() => /Created as feat\/taken-2/.test(branchPanel()!.textContent!), 'the numbered name to show');
     assert.equal(launchButton().disabled, false);
     await r.launch();
-    assert.deepEqual(r.answers[0]!.branch, { kind: 'new', name: 'feat/taken' });
+    assert.deepEqual(r.answers[0]!.landings, { full: { branch: { kind: 'new', name: 'feat/taken' } } });
   } finally { await r.unmount(); }
 });
 
-test('an empty name or a refused proposal opens the field with its error', async () => {
+test('an unnamed branch or a refused proposal opens the line with its error', async () => {
   const r = await mount(landed({ ...PR_LANDING, branch: 'feat/fix-bfd1c111de16', refusal: 'it carries an id' }));
   try {
-    assert.equal(branchHeader().getAttribute('aria-expanded'), 'true');
-    assert.match(branchSection()!.querySelector('[data-testid="plan-branch-error"]')!.textContent!, /it carries an id/);
+    assert.equal(branchToggle().getAttribute('aria-expanded'), 'true');
+    assert.match(branchError()!.textContent!, /it carries an id/);
     assert.equal(launchButton().disabled, true);
   } finally { await r.unmount(); }
   const unnamed = await mount(landed({ ...PR_LANDING, branch: 'feat/<topic>' }));
   try {
     assert.equal(branchInput().value, '');
-    assert.match(branchSection()!.querySelector('[data-testid="plan-branch-error"]')!.textContent!, /Name the branch/);
+    assert.match(branchError()!.textContent!, /Name the branch/);
+    assert.equal(launchButton().disabled, true);
   } finally { await unnamed.unmount(); }
 });
 
@@ -636,19 +736,19 @@ test('"Existing" lists the repository\'s branches but the target, checks the pic
       : Response.json({ ok: true, branch, kind }));
     const r = await mount(landed(landing));
     try {
-      await r.click(branchHeader());
+      await r.click(branchToggle());
       await r.click(segment('plan-branch-kind', 'existing'));
       assert.deepEqual(listed().map((o) => o.textContent), ['feat/kanban-pr-landing', 'fix/old'], 'newest first, never the target');
-      assert.match(branchSection()!.querySelector('[data-testid="plan-branch-error"]')!.textContent!, /Pick the branch/);
+      assert.match(branchError()!.textContent!, /Pick the branch/);
       assert.equal(launchButton().disabled, true, 'nothing picked yet');
       await r.click(listed()[1]!);
-      await r.until(() => branchSection()!.querySelector('[data-testid="plan-branch-error"]')?.textContent?.includes('already landed') === true, 'the refusal to show');
+      await r.until(() => branchError()?.textContent?.includes('already landed') === true, 'the refusal to show');
       assert.equal(launchButton().disabled, true);
       await r.click(listed()[0]!);
       await r.until(() => !launchButton().disabled, 'the pick to be accepted');
       assert.deepEqual(branchChecks.map((c) => [c.branch, c.kind]), [['fix/old', 'existing'], ['feat/kanban-pr-landing', 'existing']]);
       await r.launch();
-      assert.deepEqual(r.answers[0]!.branch, { kind: 'existing', name: 'feat/kanban-pr-landing' });
+      assert.deepEqual(r.answers[0]!.landings, { full: { branch: { kind: 'existing', name: 'feat/kanban-pr-landing' } } });
     } finally { await r.unmount(); }
   }
 });
@@ -657,120 +757,126 @@ test('a long branch list gets a search field; an empty one says so', async () =>
   const many = Array.from({ length: 12 }, (_, i) => ({ name: `feat/topic-${i}`, committed_at: 100 - i }));
   const r = await mount(landed({ ...LOCAL_LANDING, branches: [...many, { name: 'fix/needle', committed_at: 1 }] }));
   try {
-    await r.click(branchHeader());
+    await r.click(branchToggle());
     await r.click(segment('plan-branch-kind', 'existing'));
     assert.equal(listed().length, 13);
-    const search = branchSection()!.querySelector<HTMLInputElement>('[data-testid="plan-branch-search"]')!;
+    const search = branchPanel()!.querySelector<HTMLInputElement>('[data-testid="plan-branch-search"]')!;
     await typeTopic(r, 'NEED', search);
     assert.deepEqual(listed().map((o) => o.textContent), ['fix/needle']);
     await typeTopic(r, 'nothing-like-it', search);
     assert.equal(listed().length, 0);
-    assert.match(branchSection()!.textContent!, /No branch matches/);
+    assert.match(branchPanel()!.textContent!, /No branch matches/);
   } finally { await r.unmount(); }
   const none = await mount(landed({ ...LOCAL_LANDING, branches: [{ name: 'main', committed_at: 1 }] }));
   try {
-    await none.click(branchHeader());
+    await none.click(branchToggle());
     await none.click(segment('plan-branch-kind', 'existing'));
-    assert.match(branchSection()!.querySelector('[data-testid="plan-branch-none"]')!.textContent!, /no other branch/);
+    assert.match(branchPanel()!.querySelector('[data-testid="plan-branch-none"]')!.textContent!, /no other branch/);
     assert.equal(launchButton().disabled, true);
   } finally { await none.unmount(); }
 });
 
-test('"Keep on the branch" is sent, said in the summary, and drops the issues box', async () => {
-  for (const [landing, merged] of [[LOCAL_LANDING, 'merged into main'], [PR_LANDING, 'PR to main']] as const) {
-    const r = await mount(landed(landing));
-    try {
-      await r.click(branchHeader());
-      assert.equal(summary(), `feat/branch-job · ${merged}`);
-      if (landing.mode === 'pr') await r.click(branchSection()!.querySelector<HTMLInputElement>('[data-testid="plan-resolves-issues"]')!);
-      await r.click(segment('plan-finish', 'keep'));
-      assert.equal(summary(), 'feat/branch-job · kept on the branch');
-      assert.ok(!branchSection()!.querySelector('[data-testid="plan-resolves-issues"]'));
-      await r.launch();
-      assert.equal(r.answers[0]!.finish, 'keep');
-      assert.equal('resolves_issues' in r.answers[0]!, false, 'no pull request, nothing to close');
-    } finally { await r.unmount(); }
-  }
+test('"Keep on the branch" is sent for the pipeline, said on its line, and drops the issues box', async () => {
+  const r = await mount(landed(PR_LANDING));
+  try {
+    await r.click(branchToggle());
+    await r.click(branchPanel()!.querySelector<HTMLInputElement>('[data-testid="plan-resolves-issues"]')!);
+    await r.click(segment('plan-finish', 'keep'));
+    assert.ok(!branchPanel()!.querySelector('[data-testid="plan-resolves-issues"]'));
+    await r.click(resetBranch()!);
+    assert.equal(branchPanel()!.querySelector<HTMLInputElement>('[data-testid="plan-resolves-issues"]')!.checked, false, 'reset unticks it too');
+    await r.click(segment('plan-finish', 'keep'));
+    await r.launch();
+    assert.deepEqual(r.answers[0]!.landings, { full: { finish: 'keep' } }, 'no pull request, nothing to close');
+  } finally { await r.unmount(); }
 });
 
 test('the branch of the job under way is offered picked, and the person may name another one', async () => {
-  for (const landing of [PR_LANDING, LOCAL_LANDING]) {
+  for (const landing of [PR_LANDING, { ...LOCAL_LANDING, pull_request: { base_ref: 'origin/main' } }]) {
     branchChecks.length = 0;
     branchRoute = (branch, kind) => (branch.includes('0123abcd')
       ? Response.json({ error: 'id', code: 'plan_branch_refused', params: { detail: 'it carries an id' } }, { status: 400 })
       : Response.json({ ok: true, branch, kind }));
-    const r = await mount(landed({ ...landing, branch: 'feat/started', continues: true, finish: 'keep' }));
-    try {
-      await r.click(branchHeader());
-      assert.equal(segment('plan-branch-kind', 'existing').getAttribute('aria-pressed'), 'true');
-      assert.equal(listed()[0]!.textContent, 'feat/started');
-      assert.equal(listed()[0]!.getAttribute('aria-selected'), 'true');
-      assert.match(branchSection()!.querySelector('[data-testid="plan-branch-continues"]')!.textContent!, /carries on/);
-      assert.equal(summary(), 'feat/started · kept on the branch', 'the destination the series chose');
-      assert.equal(launchButton().disabled, false);
-      assert.deepEqual(branchChecks, [], 'the job under way needs no check');
+    await withPipelines(async () => {
+      // A project that merges locally carries its branch on for a pipeline that works on one.
+      const form = landed({ ...landing, branch: 'feat/started', continues: true, finish: 'keep' }, { blocs: { A: { destination: 'to-forge' } } });
+      const r = await mount(landing.mode === 'pr' ? landed({ ...landing, branch: 'feat/started', continues: true, finish: 'keep' }) : form);
+      try {
+        if (landing.mode !== 'pr') await r.until(() => menu('A').value === 'to-forge', 'the account\'s pipelines to be listed');
+        assert.equal(lineText(), landing.mode === 'pr' ? 'Branch feat/started, kept' : 'Branch feat/started, opens a pull request into main',
+          'the end the series chose, unless the pipeline decides it');
+        await r.click(branchToggle());
+        assert.equal(segment('plan-branch-kind', 'existing').getAttribute('aria-pressed'), 'true');
+        assert.equal(listed()[0]!.textContent, 'feat/started');
+        assert.equal(listed()[0]!.getAttribute('aria-selected'), 'true');
+        assert.match(branchPanel()!.querySelector('[data-testid="plan-branch-continues"]')!.textContent!, /carries on/);
+        assert.equal(launchButton().disabled, false);
+        assert.deepEqual(branchChecks, [], 'the job under way needs no check');
 
-      await r.click(segment('plan-branch-kind', 'new'));
-      assert.equal(branchInput().value, '');
-      assert.equal(launchButton().disabled, true, 'a new branch needs a name');
-      await typeTopic(r, 'fix-0123abcd');
-      await r.until(() => branchSection()!.querySelector('[data-testid="plan-branch-error"]')?.textContent?.includes('carries an id') === true, 'the refusal to show');
-      assert.equal(launchButton().disabled, true);
-      await typeTopic(r, 'release-automation');
-      await r.until(() => !launchButton().disabled, 'the new name to be accepted');
-      await r.click(segment('plan-finish', 'merge'));
-      await r.launch();
-      assert.deepEqual(r.answers[0]!.branch, { kind: 'new', name: 'feat/release-automation' });
-      assert.equal(r.answers[0]!.finish, 'merge');
-    } finally { await r.unmount(); }
+        await r.click(segment('plan-branch-kind', 'new'));
+        assert.equal(branchInput().value, '');
+        assert.equal(launchButton().disabled, true, 'a new branch needs a name');
+        await typeTopic(r, 'fix-0123abcd');
+        await r.until(() => branchError()?.textContent?.includes('carries an id') === true, 'the refusal to show');
+        assert.equal(launchButton().disabled, true);
+        await typeTopic(r, 'release-automation');
+        await r.until(() => !launchButton().disabled, 'the new name to be accepted');
+        if (landing.mode === 'pr') await r.click(segment('plan-finish', 'merge'));
+        else assert.ok(!segment('plan-finish', 'merge'), 'the open_pr step decides the end');
+        await r.launch();
+        const id = landing.mode === 'pr' ? 'full' : 'to-forge';
+        assert.deepEqual(r.answers[0]!.landings, { [id]: { branch: { kind: 'new', name: 'feat/release-automation' } } });
+      } finally { await r.unmount(); }
+    });
   }
 });
 
-test('carrying on with the job under way sends its branch back as it is', async () => {
-  const r = await mount(landed({ ...LOCAL_LANDING, branch: 'feat/started', continues: true }));
+test('carrying on with the job under way keeps the end the series chose', async () => {
+  const r = await mount(landed({ ...PR_LANDING, branch: 'feat/started', continues: true, finish: 'keep' }));
   try {
     await r.launch();
-    assert.deepEqual(r.answers[0]!.branch, { kind: 'existing', name: 'feat/started' });
+    assert.deepEqual(r.answers[0]!.landings, { full: { finish: 'keep' } }, 'the branch carries on by itself; the end is said');
   } finally { await r.unmount(); }
 });
 
-test('"Resolves its issues entirely" sits under Advanced, only for a pull request, off by default, and is sent only when ticked', async () => {
+test('"Resolves its issues entirely" sits in the unfolded line, only for a pull request, off by default, and is sent only when ticked', async () => {
   const r = await mount(landed(PR_LANDING));
   try {
     await r.launch();
-    assert.equal('resolves_issues' in r.answers[0]!, false, 'untouched, the answer is the previous one');
+    assert.equal('landings' in r.answers[0]!, false, 'untouched, nothing to say');
   } finally { await r.unmount(); }
   const ticked = await mount(landed(PR_LANDING));
   try {
-    await ticked.click(branchHeader());
-    const box = branchSection()!.querySelector<HTMLInputElement>('[data-testid="plan-resolves-issues"]')!;
+    await ticked.click(branchToggle());
+    const box = branchPanel()!.querySelector<HTMLInputElement>('[data-testid="plan-resolves-issues"]')!;
     assert.equal(box.checked, false);
     await ticked.click(box);
-    await ticked.click(branchHeader());
-    assert.equal(branchSection()!.querySelector('[data-testid="plan-resolves-summary"]')?.textContent, 'resolves its issues');
+    await ticked.click(branchToggle());
+    assert.ok(branchToggle().querySelector('[data-testid="bloc-branch-resolves"]'), 'folded, the line still says it');
+    assert.equal(lineText(), 'Branch: changed for this series');
     await ticked.launch();
-    assert.equal(ticked.answers[0]!.resolves_issues, true);
+    assert.deepEqual(ticked.answers[0]!.landings, { full: { resolves_issues: true } });
+    assert.equal('resolves_issues' in ticked.answers[0]!, false, 'never at the top level');
   } finally { await ticked.unmount(); }
 });
 
-test('the session draft keeps the kind of branch, the pick and the destination', async () => {
+test('the session draft keeps each pipeline\'s branch and end', async () => {
   const storage = tabStorage();
   branchRoute = (branch) => Response.json({ ok: true, branch });
-  let r = await mount(landed(LOCAL_LANDING), { missionId: 'm1', storage });
+  let r = await mount(landed(PR_LANDING), { missionId: 'm1', storage });
   try {
-    await r.click(branchHeader());
+    await r.click(branchToggle());
     await r.click(segment('plan-branch-kind', 'existing'));
     await r.click(listed()[0]!);
     await r.click(segment('plan-finish', 'keep'));
   } finally { await r.unmount(); }
 
-  r = await mount(landed(LOCAL_LANDING), { missionId: 'm1', storage });
+  r = await mount(landed(PR_LANDING), { missionId: 'm1', storage });
   try {
-    assert.equal(summary(), 'feat/kanban-pr-landing · kept on the branch');
+    assert.equal(lineText(), 'Branch: changed for this series');
     await r.until(() => !launchButton().disabled, 'the restored pick to be checked again');
     await r.launch();
-    assert.deepEqual(r.answers[0]!.branch, { kind: 'existing', name: 'feat/kanban-pr-landing' });
-    assert.equal(r.answers[0]!.finish, 'keep');
+    assert.deepEqual(r.answers[0]!.landings, { full: { branch: { kind: 'existing', name: 'feat/kanban-pr-landing' }, finish: 'keep' } });
   } finally { await r.unmount(); }
 });
 
@@ -887,17 +993,22 @@ test('a list that could not be read keeps the proposed pipeline, holds the launc
   }, LISTED);
 });
 
-test('a bloc on a pipeline that opens a pull request shows the landing of a project that merges locally as a pull request', async () => {
+test('a bloc on a pipeline that opens a pull request shows it read-only but for the branch, in a project that merges locally', async () => {
   await withPipelines(async () => {
     const r = await mount(landed({ ...LOCAL_LANDING, pull_request: { base_ref: 'origin/main' } }));
     try {
       await r.until(() => optionOf('A', 'to-forge') !== null, 'the account\'s pipelines to be listed');
-      assert.equal(summary(), 'feat/branch-job · merged into main', 'the project\'s own landing first');
+      assert.equal(lineText(), 'Directly on main', 'the project\'s own landing first');
       await r.select(menu('A'), 'to-forge');
-      assert.equal(summary(), 'feat/branch-job · PR to main');
-      assert.match(document.querySelector('[data-testid="plan-pipeline-pr"]')!.textContent!, /lands this job through a pull request into main/);
+      assert.equal(lineText(), 'Branch feat/branch-job, opens a pull request into main');
+      await r.click(branchToggle());
+      assert.ok(segment('plan-branch-kind', 'new'), 'the branch can change');
+      assert.ok(!segment('plan-finish', 'merge'), 'the end cannot');
+      assert.match(bloc('A').querySelector('[data-testid="bloc-branch-hint"]')!.textContent!, /“Open a pull request” step decides the end/);
+      assert.ok(branchPanel()!.querySelector('[data-testid="plan-resolves-issues"]'), 'its pull request may resolve the issues');
       await r.launch();
       assert.deepEqual(r.answers[0]!.blocs, { A: { kind: 'pipeline', pipeline: 'to-forge' } });
+      assert.equal('landings' in r.answers[0]!, false);
     } finally { await r.unmount(); }
   });
 });
@@ -908,7 +1019,7 @@ test('a project that cannot open the pull request its pipeline asks for says why
     try {
       await r.until(() => optionOf('A', 'to-forge') !== null, 'the account\'s pipelines to be listed');
       await r.select(menu('A'), 'to-forge');
-      assert.match(document.querySelector('[data-testid="plan-pipeline-pr"] [role="alert"]')!.textContent!, /This project cannot open it yet: no GitHub account/);
+      assert.match(bloc('A').querySelector('[data-testid="bloc-branch-pr-refused"]')!.textContent!, /which this project cannot open yet: no GitHub account/);
       assert.equal(launchButton().disabled, true);
       await r.select(menu('A'), 'full');
       assert.equal(launchButton().disabled, false);

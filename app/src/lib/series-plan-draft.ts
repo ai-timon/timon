@@ -7,7 +7,8 @@
  * card that plans the same job with the same workstreams, in the same mission,
  * starts from that draft. Same mechanism as `ask-user-draft.ts`.
  */
-import type { SeriesPlanFinish, SeriesPlanFormPayload } from '@/components/series-plan-form';
+import type { SeriesPlanFormPayload } from '@/components/series-plan-form';
+import type { LandingOverride } from '@/lib/series-plan-landings';
 import type { ModelPick } from '@/components/model-picker';
 import { isBlocChoice, planBlocNames } from '@/lib/series-plan-blocs';
 
@@ -22,17 +23,9 @@ export type SeriesPlanDraft = {
   /** The answer typed under a held bloc. */
   notes: Record<string, string>;
   note: string;
-  /** The branch topic typed in place of the proposed one; absent when untouched. */
-  branch?: string;
-  /** The branch kind chosen against the form's default (a new branch, or the
-   *  job under way among the existing ones); absent when untouched. */
-  branchKind?: 'existing' | 'new';
-  /** The existing branch picked in the list; absent when none. */
-  existing?: string;
-  /** The destination chosen against the form's default; absent when untouched. */
-  finish?: SeriesPlanFinish;
-  /** "Resolves its issues entirely" was ticked; absent when not. */
-  resolvesIssues?: true;
+  /** What the person changed of a pipeline's branch and end, by pipeline id;
+   *  absent when untouched. */
+  landings?: Record<string, LandingOverride>;
 };
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -50,11 +43,26 @@ function hasContent(draft: SeriesPlanDraft): boolean {
     || Object.values(draft.picks).some((p) => Object.keys(p).length > 0)
     || Object.values(draft.notes).some((n) => n.trim() !== '')
     || draft.note.trim() !== ''
-    || draft.branch !== undefined
-    || draft.branchKind !== undefined
-    || draft.existing !== undefined
-    || draft.finish !== undefined
-    || draft.resolvesIssues === true;
+    || Object.keys(draft.landings ?? {}).length > 0;
+}
+
+/** A pipeline id as the daemon writes one. */
+const PIPELINE_ID = /^[a-z][a-z0-9_-]{0,39}$/;
+
+/** Keeps the well-formed overrides of a pipeline id; none when nothing is left. */
+function cleanLandings(raw: unknown): Record<string, LandingOverride> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = Object.create(null) as Record<string, LandingOverride>;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!PIPELINE_ID.test(id) || !value || typeof value !== 'object') continue;
+    const { kind, topic, picked, finish, resolves } = value as Record<string, unknown>;
+    if (kind !== 'new' && kind !== 'existing' && kind !== 'target') continue;
+    if (finish !== 'merge' && finish !== 'keep') continue;
+    out[id] = {
+      kind, finish, topic: typeof topic === 'string' ? topic : '', picked: typeof picked === 'string' ? picked : '', resolves: resolves === true,
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** Keeps the cells that name a role and hold a well-formed pair. */
@@ -107,6 +115,7 @@ export function loadSeriesPlanDraft(
   if (!raw || typeof raw !== 'object') return null;
   const stored = raw as Record<string, unknown>;
   const blocs = new Set(planBlocNames(form.volets));
+  const landings = cleanLandings(stored.landings);
   const draft: SeriesPlanDraft = {
     blocs: perBloc(stored.blocs, blocs, (v) => (isBlocChoice(v) ? v : null)),
     picks: perBloc(stored.picks, blocs, (v) => {
@@ -115,11 +124,7 @@ export function loadSeriesPlanDraft(
     }),
     notes: perBloc(stored.notes, blocs, (v) => (typeof v === 'string' && v !== '' ? v : null)),
     note: typeof stored.note === 'string' ? stored.note : '',
-    ...(typeof stored.branch === 'string' ? { branch: stored.branch } : {}),
-    ...(stored.branchKind === 'existing' || stored.branchKind === 'new' ? { branchKind: stored.branchKind } : {}),
-    ...(typeof stored.existing === 'string' && stored.existing !== '' ? { existing: stored.existing } : {}),
-    ...(stored.finish === 'merge' || stored.finish === 'keep' ? { finish: stored.finish } : {}),
-    ...(stored.resolvesIssues === true ? { resolvesIssues: true as const } : {}),
+    ...(landings ? { landings } : {}),
   };
   return hasContent(draft) ? draft : null;
 }

@@ -13,7 +13,9 @@ import type { ModelPick } from '@/components/model-picker';
 import type {
   SeriesPlanGroupRole, SeriesPlanMode, SeriesPlanRole,
 } from '@/components/series-plan-form';
-import type { KanbanPipelineView, PipelineStepKind, PipelineStepView, PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
+import type {
+  KanbanPipelineView, PipelineLanding, PipelineStepKind, PipelineStepView, PipelineUnavailable,
+} from '@/plugins-client/kanban/pipeline-types';
 
 /** Where the work runs: the three choices at the top of the card. */
 export type PlanWhere = 'here' | 'new' | 'kanban';
@@ -85,6 +87,8 @@ export type PlanPipelineOption = {
   builtin: boolean;
   /** Empty for a built-in the daemon's list did not give. */
   steps: PipelineStepView[];
+  /** How its work lands, when it says (an own pipeline only). */
+  landing?: PipelineLanding;
   /** Why it cannot run in the job's project (a step's named agent is
    *  elsewhere, a post has no agent): offered disabled, with the reason. */
   unavailable?: PipelineUnavailable;
@@ -120,7 +124,7 @@ export function planPipelineOptions(listed: readonly KanbanPipelineView[], avail
   const mine = listed
     .filter((p) => !p.builtin)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((p) => ({ id: p.id, name: p.name, builtin: false, steps: p.steps, ...why(p) }));
+    .map((p) => ({ id: p.id, name: p.name, builtin: false, steps: p.steps, ...(p.landing ? { landing: p.landing } : {}), ...why(p) }));
   return [...builtin, ...mine];
 }
 

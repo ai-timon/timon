@@ -22,7 +22,7 @@
  */
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, CircleCheck, GitBranch } from 'lucide-react';
+import { ChevronDown, CircleCheck, GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ModelPickerPopover, type ModelPick } from '@/components/model-picker';
 import { BrandMark } from '@/components/brand-mark';
@@ -45,6 +45,10 @@ import {
   DEFAULT_PLAN_PIPELINE, PLAN_GROUP_ROLES, groupPipelineChoices, planGroupRoles, planPipelineOptions, resolvePlanPipeline, stepDefault, unavailableText,
   type PipelineAvailability, type PlanPipelineListState, type PlanPipelineOption, type StepDefault,
 } from '@/lib/series-plan-pipelines';
+import {
+  answerLandings, branchChanged, defaultOverride, landsByPr, overrideBranch, overrideChanged, pipelineBranchPlans,
+  type LandingOverride, type LandingPipeline, type PipelineBranchPlan,
+} from '@/lib/series-plan-landings';
 import { listKanbanPipelines } from '@/plugins-client/kanban/pipeline-api';
 import type { KanbanPipelineView, PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
 
@@ -108,9 +112,6 @@ export type SeriesPlanLanding = {
   /** In a project that merges locally: what the job becomes when the chosen
    *  pipeline opens a pull request (`open_pr`), and why the project cannot yet. */
   pull_request?: { base_ref: string; refusal?: string };
-  /** Set by the card (`landingForPipeline`): the pipeline, not the project,
-   *  lands this job through a pull request. */
-  viaPipeline?: { refusal?: string };
 };
 
 /** Where one bloc goes (`SeriesPlanAnswer.blocs`). */
@@ -186,6 +187,17 @@ export type SeriesPlanAnswer = {
   pipeline?: string;
   /** Where each bloc goes. */
   blocs?: Record<string, SeriesPlanBlocDestination>;
+  /** What the person changed, for this series, of how each pipeline lands,
+   *  by pipeline id. The card sends this, never the top-level `branch`,
+   *  `finish` and `resolves_issues`, which a saved default plan may still hold. */
+  landings?: Record<string, SeriesPlanPipelineLanding>;
+};
+
+/** One pipeline's landing as the person changed it (`SeriesPlanAnswer.landings`). */
+export type SeriesPlanPipelineLanding = {
+  branch?: SeriesPlanBranch;
+  finish?: SeriesPlanFinish;
+  resolves_issues?: boolean;
 };
 
 /** The branch a planned job works on (`SeriesPlanAnswer.branch`). */
@@ -441,46 +453,11 @@ function withPairs(picks: BlocPicks, column: PresetColumn, pairs: Partial<Record
   return next;
 }
 
-/** The placeholder the daemon writes when the title gives no usable name. */
-const UNNAMED_TOPIC = '<topic>';
-
-/** What the field holds: the name without the prefix the project imposes. */
-export function branchTopic(landing: SeriesPlanLanding): string {
-  if (landing.branch.endsWith(UNNAMED_TOPIC)) return '';
-  return landing.branch.startsWith(landing.prefix) ? landing.branch.slice(landing.prefix.length) : landing.branch;
-}
-
-/** The full name a typed topic stands for, written the daemon's way. */
-export function branchFullName(topic: string, prefix: string): string {
-  const name = topic.trim();
-  return name.startsWith(prefix) ? name : `${prefix}${name}`;
-}
-
 /** The branch the job ends up in, for a payload older than `target`. */
 export function landingTarget(landing: SeriesPlanLanding): string {
   if (landing.target) return landing.target;
   const slash = landing.base_ref.indexOf('/');
   return landing.mode !== 'local' && slash > 0 ? landing.base_ref.slice(slash + 1) : landing.base_ref;
-}
-
-/**
- * The landing the card shows once its pipelines are chosen: a pipeline that
- * opens a pull request (`open_pr`) lands the job of a project that merges
- * locally through one, as the daemon plans it (`plan-landing.ts`), so the
- * field reads as in a project that lands through pull requests.
- */
-export function landingForPipeline(landing: SeriesPlanLanding, opensPr: boolean): SeriesPlanLanding {
-  if (!opensPr || landing.mode !== 'local' || !landing.pull_request) return landing;
-  const { refusal } = landing.pull_request;
-  return {
-    ...landing, mode: 'pr', base_ref: landing.pull_request.base_ref, target: landingTarget(landing),
-    viaPipeline: refusal ? { refusal } : {},
-  };
-}
-
-/** A project without `mode` is one the field already knew: pull requests. */
-export function landsThroughPr(landing: SeriesPlanLanding): boolean {
-  return landing.mode !== 'local';
 }
 
 /** The repository's branches a job may start from: never its target, which
@@ -490,16 +467,6 @@ export function startableBranches(landing: SeriesPlanLanding): string[] {
   const names = (landing.branches ?? []).map((b) => b.name).filter((name) => name !== target);
   // The job under way is offered first, even when the list was cut short.
   return landing.continues ? [landing.branch, ...names.filter((name) => name !== landing.branch)] : names;
-}
-
-/** The branch kind the form opens on: the job under way is an existing branch. */
-export function initialBranchKind(landing: SeriesPlanLanding, drafted?: SeriesPlanBranch['kind']): SeriesPlanBranch['kind'] {
-  return drafted ?? (landing.continues ? 'existing' : 'new');
-}
-
-/** The picked branch is the job under way: nothing to ask the daemon. */
-function carriesOn(landing: SeriesPlanLanding, kind: SeriesPlanBranch['kind'], picked: string): boolean {
-  return landing.continues === true && kind === 'existing' && picked === landing.branch;
 }
 
 /** Beyond this many branches, the list gets a search field. */
@@ -512,16 +479,37 @@ export type BranchCheck =
   /** Typed, not judged yet; or the check could not answer (the daemon judges at launch). */
   | { state: 'pending' };
 
-function initialBranchCheck(landing: SeriesPlanLanding, kind: SeriesPlanBranch['kind'], topic: string, picked: string): BranchCheck {
-  if (carriesOn(landing, kind, picked)) return { state: 'ok', branch: landing.branch };
-  if (kind === 'existing') {
-    return picked === '' ? { state: 'refused', message: t('taskForm.seriesPlan.branch.pickExisting') } : { state: 'pending' };
-  }
-  if (landing.refusal) return { state: 'refused', message: t('apiErrors.plan_branch_refused', { detail: landing.refusal }) };
-  if (topic === '') return { state: 'refused', message: t('taskForm.seriesPlan.branch.empty') };
-  if (topic !== branchTopic(landing)) return { state: 'pending' };
-  return { state: 'ok', branch: landing.branch };
+/** A pipeline's branch line: its plan, what the person changed, and the verdict on its branch. */
+type BranchState = { plan: Exclude<PipelineBranchPlan, { kind: 'none' }>; override: LandingOverride; changed: boolean; check: BranchCheck };
+
+/** The branch the job under way carries on with: nothing to ask the daemon. */
+function carriesOn(landing: SeriesPlanLanding, plan: BranchState['plan'], o: LandingOverride): boolean {
+  return plan.kind === 'branch' && plan.first && landing.continues === true && o.kind === 'existing' && o.picked === landing.branch;
 }
+
+/**
+ * The verdict on a pipeline's branch the card has without asking the daemon,
+ * else the branch to ask about. Its default branch was judged when the card
+ * opened: the agent's proposal refused, or a name the title could not give,
+ * must be changed before the launch.
+ */
+function knownCheck(landing: SeriesPlanLanding, plan: BranchState['plan'], o: LandingOverride): BranchCheck | SeriesPlanBranch {
+  if (o.kind === 'target') return { state: 'ok', branch: '' };
+  if (carriesOn(landing, plan, o)) return { state: 'ok', branch: landing.branch };
+  if (!branchChanged(landing, plan, o) && plan.kind === 'branch') {
+    if (plan.branch.includes('<topic>')) return { state: 'refused', message: t('taskForm.seriesPlan.branch.empty') };
+    if (plan.first && plan.branchKind === 'new' && landing.refusal) {
+      return { state: 'refused', message: t('apiErrors.plan_branch_refused', { detail: landing.refusal }) };
+    }
+    return { state: 'ok', branch: plan.branch };
+  }
+  if (o.kind === 'existing' && o.picked === '') return { state: 'refused', message: t('taskForm.seriesPlan.branch.pickExisting') };
+  if (o.kind === 'new' && o.topic.trim() === '') return { state: 'refused', message: t('taskForm.seriesPlan.branch.empty') };
+  return overrideBranch(landing, o)!;
+}
+
+/** The key a branch's verdict is kept under. */
+const checkKey = (branch: SeriesPlanBranch): string => `${branch.kind}:${branch.name}`;
 
 /** Asks the daemon what the name would become; `pending` when it cannot say. */
 async function checkBranch(project: string, branch: string, kind: SeriesPlanBranch['kind']): Promise<BranchCheck> {
@@ -538,17 +526,6 @@ async function checkBranch(project: string, branch: string, kind: SeriesPlanBran
     if (res.status === 400) return { state: 'refused', message: apiErrorMessage(body, { status: res.status }) };
   } catch { /* offline: the daemon checks the name again at launch */ }
   return { state: 'pending' };
-}
-
-/**
- * The branch the answer names. The job under way is picked as `existing`, so
- * the daemon takes it without a prefix: it keeps the kind it recorded, and a
- * project that merges locally needs the branch named to keep its job on it.
- */
-export function answerBranch(
-  landing: SeriesPlanLanding, kind: SeriesPlanBranch['kind'], topic: string, picked: string,
-): SeriesPlanBranch {
-  return kind === 'existing' ? { kind, name: picked } : { kind, name: branchFullName(topic, landing.prefix) };
 }
 
 /** Two or three exclusive choices side by side, the chosen one filled. */
@@ -655,192 +632,205 @@ function ExistingBranchList({
   );
 }
 
-/** The folded summary's destination: "merged into main", "PR to main", "kept on the branch". */
-export function finishSummary(landing: SeriesPlanLanding, finish: SeriesPlanFinish): string {
-  if (finish === 'keep') return t('taskForm.seriesPlan.branch.summaryKeep');
+/** What a pipeline does with the branch, as its folded line says it. */
+function branchLineText(landing: SeriesPlanLanding, state: BranchState): string {
   const target = landingTarget(landing);
-  return landsThroughPr(landing)
-    ? t('taskForm.seriesPlan.branch.summaryPr', { target })
-    : t('taskForm.seriesPlan.branch.summaryMerge', { target });
+  const { plan, override: o } = state;
+  if (o.kind === 'target') return t('taskForm.seriesPlan.landing.target', { target });
+  const branch = state.check.state === 'ok' && state.check.branch ? state.check.branch : (overrideBranch(landing, o)?.name ?? '');
+  if (plan.kind === 'branch' && plan.prDecides) return t('taskForm.seriesPlan.landing.opensPr', { branch, target });
+  if (o.finish === 'keep') return t('taskForm.seriesPlan.landing.kept', { branch });
+  return landsByPr(landing, plan)
+    ? t('taskForm.seriesPlan.landing.pr', { branch, target })
+    : t('taskForm.seriesPlan.landing.merged', { branch, target });
 }
 
 /**
- * The job's branch and where it ends up, folded under "Advanced": most plans
- * keep the new branch the agent proposed, merged into the target. A new name
- * takes the project's prefix, which is not typed; an existing branch is picked
- * from the repository's list. The daemon judges every name
- * (`POST …/integration/branch`), so the field never accepts one the plan's
- * answer would refuse.
+ * A Kanban bloc's second folded line, under its Models line: what its
+ * pipeline will do with the branch. Unfolded, the person overrides it for this
+ * series — the branch (a new one, named; or one the repository has, picked)
+ * and the end (merge or keep) — and the change applies to every bloc of the
+ * same pipeline. A new name takes the project's prefix, which is not typed;
+ * the daemon judges every name (`POST …/integration/branch`), so the line
+ * never accepts one the plan's answer would refuse.
  */
-function BranchField({
-  landing,
-  kind,
-  onKind,
-  topic,
-  onTopic,
-  picked,
-  onPicked,
-  finish,
-  onFinish,
-  check,
-  resolvesIssues,
-  onResolvesIssues,
-  disabled,
+function BranchLine({
+  bloc, landing, state, open, onToggle, onReset, onChange, sharedWith, disabled,
 }: {
+  bloc: string;
   landing: SeriesPlanLanding;
-  kind: SeriesPlanBranch['kind'];
-  onKind: (kind: SeriesPlanBranch['kind']) => void;
-  topic: string;
-  onTopic: (topic: string) => void;
-  picked: string;
-  onPicked: (name: string) => void;
-  finish: SeriesPlanFinish;
-  onFinish: (finish: SeriesPlanFinish) => void;
-  check: BranchCheck;
-  resolvesIssues: boolean;
-  onResolvesIssues: (value: boolean) => void;
+  /** Null: the pipeline touches no repository, it has no branch. */
+  state: BranchState | null;
+  open: boolean;
+  onToggle: () => void;
+  onReset: () => void;
+  onChange: (next: LandingOverride) => void;
+  /** The first bloc on the same pipeline, when it is not this one. */
+  sharedWith: string | null;
   disabled: boolean;
 }) {
   const panelId = useId();
   const resolvesId = useId();
-  // A name to fix opens the field: folded, the error would stay unseen.
-  const [open, setOpen] = useState(() => check.state === 'refused');
-  useEffect(() => { if (check.state === 'refused') setOpen(true); }, [check.state]);
-  const pr = landsThroughPr(landing);
+  // A name to fix opens the panel: folded, the error would stay unseen.
+  const refused = state?.check.state === 'refused';
+  useEffect(() => {
+    if (refused && !open) onToggle();
+    // Only a new refusal opens it: the person may fold it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused]);
+  if (!state) {
+    return (
+      <div className="px-0.5 text-[11.5px] text-muted-foreground" data-testid="bloc-branch" data-branch="none">
+        {t('taskForm.seriesPlan.landing.none')}
+      </div>
+    );
+  }
+  const { plan, override: o, check, changed } = state;
   const target = landingTarget(landing);
-  const typed = branchFullName(topic, landing.prefix);
-  const named = kind === 'existing' ? picked : typed;
-  const shown = check.state === 'ok' ? check.branch : named;
-  const refused = check.state === 'refused';
-  const continuing = carriesOn(landing, kind, picked);
-  // The box only means something with a pull request that closes issues.
-  const offersResolves = pr && finish === 'merge';
-  const labelClass = 'w-[76px] shrink-0 text-[12px] font-medium sm:w-[92px]';
-  const hintClass = 'text-[10.5px] sm:pl-[100px]';
+  const shown = open;
+  const typed = overrideBranch(landing, o);
+  const prDecides = plan.kind === 'branch' && plan.prDecides;
+  const pr = landsByPr(landing, plan);
+  const offersResolves = o.kind !== 'target' && pr && o.finish === 'merge';
+  const prRefusal = plan.kind === 'branch' ? plan.prRefusal : undefined;
+  const set = (patch: Partial<LandingOverride>) => onChange({ ...o, ...patch });
+  const kinds: Array<{ value: LandingOverride['kind']; label: string }> = [
+    ...(plan.kind === 'target' ? [{ value: 'target' as const, label: t('taskForm.seriesPlan.landing.kindTarget', { target }) }] : []),
+    { value: 'new', label: t('taskForm.seriesPlan.branch.kindNew') },
+    { value: 'existing', label: t('taskForm.seriesPlan.branch.kindExisting') },
+  ];
   return (
-    <section className={cn('rounded-md', VEIL)} data-testid="plan-branch">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-        className={cn('flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left transition-colors', VEIL_HOVER, FOCUS_RING)}
-      >
-        <ChevronRight aria-hidden className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
-        <span className="shrink-0 text-[12px] font-medium">{t('taskForm.seriesPlan.branch.advanced')}</span>
-        <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+    <div className="flex flex-col" data-testid="bloc-branch" data-branch={plan.kind === 'target' ? 'target' : prDecides ? 'pr-step' : 'branch'}>
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <button
+          type="button"
+          aria-expanded={shown}
+          aria-controls={panelId}
+          onClick={onToggle}
+          className={cn('flex min-w-0 items-center gap-1 rounded text-left text-[11.5px] text-muted-foreground transition-colors hover:text-foreground', FOCUS_RING)}
+          data-testid="bloc-branch-line"
+        >
           <GitBranch aria-hidden className="size-3 shrink-0" />
-          <span className="truncate" data-testid="plan-branch-summary">{shown || t('taskForm.seriesPlan.branch.unpicked')}</span>
-          <span className="shrink-0" data-testid="plan-finish-summary">· {finishSummary(landing, finish)}</span>
-          {/* Folded, the ticked box would go unseen: the summary says it. */}
-          {offersResolves && resolvesIssues && (
-            <span className="ml-1 inline-flex shrink-0 items-center gap-1 text-foreground/75" data-testid="plan-resolves-summary" title={t('taskForm.seriesPlan.branch.resolvesIssues')}>
-              <CircleCheck aria-hidden className="size-3" />{t('taskForm.seriesPlan.branch.resolvesIssuesSummary')}
-            </span>
+          <span className="truncate">
+            {changed ? (
+              <>
+                {t('taskForm.seriesPlan.landing.label')}{' '}
+                <span className="font-semibold text-primary">{t('taskForm.seriesPlan.landing.changed')}</span>
+              </>
+            ) : branchLineText(landing, state)}
+          </span>
+          {o.resolves && offersResolves && (
+            <CircleCheck aria-label={t('taskForm.seriesPlan.branch.resolvesIssues')} className="size-3 shrink-0" data-testid="bloc-branch-resolves" />
           )}
+          <ChevronDown aria-hidden className={cn('size-3 shrink-0 transition-transform', shown && 'rotate-180')} />
+        </button>
+        {changed && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onReset}
+            className={cn('shrink-0 rounded px-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground', FOCUS_RING)}
+            data-testid="bloc-branch-reset"
+          >
+            {t('taskForm.seriesPlan.blocs.models.reset')}
+          </button>
+        )}
+      </div>
+      {prRefusal && (
+        <span role="alert" className="px-0.5 pt-0.5 text-[10.5px] leading-snug text-destructive" data-testid="bloc-branch-pr-refused">
+          {t('taskForm.seriesPlan.branch.pipelinePrRefused', { detail: prRefusal })}
         </span>
-      </button>
-      {landing.viaPipeline && (
-        <p className="m-0 px-2.5 pb-2 text-[11px] text-muted-foreground" data-testid="plan-pipeline-pr">
-          {t('taskForm.seriesPlan.branch.pipelinePr', { target })}
-          {landing.viaPipeline.refusal && (
-            <span role="alert" className="block text-destructive">
-              {t('taskForm.seriesPlan.branch.pipelinePrRefused', { detail: landing.viaPipeline.refusal })}
-            </span>
-          )}
-        </p>
       )}
-      {open && (
-        <div id={panelId} className="flex flex-col gap-1.5 px-2.5 pb-2.5">
+      {shown && (
+        <div id={panelId} className={cn('mt-1.5 flex flex-col gap-1.5 rounded-md p-2', INSET)} data-testid="bloc-branch-panel">
           <div className="flex items-center gap-2">
-            <span className={labelClass}>{t('taskForm.seriesPlan.branch.label')}</span>
+            <span className="w-[56px] shrink-0 text-[11.5px] text-muted-foreground">{t('taskForm.seriesPlan.branch.label')}</span>
             <Segmented
               label={t('taskForm.seriesPlan.branch.kindLabel')}
-              value={kind}
-              options={[
-                { value: 'new', label: t('taskForm.seriesPlan.branch.kindNew') },
-                { value: 'existing', label: t('taskForm.seriesPlan.branch.kindExisting') },
-              ]}
-              onChange={onKind}
+              value={o.kind}
+              options={kinds}
+              onChange={(kind) => set({ kind })}
               disabled={disabled}
               testId="plan-branch-kind"
             />
           </div>
-          <div className="flex items-start gap-2 sm:pl-[100px]">
-            {kind === 'existing' ? (
-              <ExistingBranchList
-                branches={startableBranches(landing)}
-                picked={picked}
-                onPick={onPicked}
-                disabled={disabled}
-                invalid={refused}
-              />
-            ) : (
-              <div
-                className={cn(
-                  'flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[12px]',
-                  INSET,
-                  refused && 'ring-1 ring-inset ring-destructive/60',
-                )}
-              >
-                <span className="shrink-0 text-muted-foreground" data-testid="plan-branch-prefix">{landing.prefix}</span>
-                <input
-                  aria-label={t('taskForm.seriesPlan.branch.label')}
-                  value={topic}
+          {o.kind !== 'target' && (
+            <div className="flex items-start gap-2 pl-[64px]">
+              {o.kind === 'existing' ? (
+                <ExistingBranchList
+                  branches={startableBranches(landing)}
+                  picked={o.picked}
+                  onPick={(picked) => set({ picked })}
                   disabled={disabled}
-                  spellCheck={false}
-                  autoComplete="off"
-                  aria-invalid={refused}
-                  onChange={(e) => onTopic(e.target.value)}
-                  className="min-w-0 flex-1 bg-transparent outline-none disabled:opacity-70 [@media_(pointer:coarse)]:text-[16px]"
-                  data-testid="plan-branch-input"
+                  invalid={refused}
                 />
-              </div>
-            )}
-          </div>
-          {refused ? (
-            <span role="alert" className={cn(hintClass, 'text-destructive')} data-testid="plan-branch-error">{check.message}</span>
-          ) : kind === 'new' && check.state === 'ok' && check.branch !== typed ? (
-            <span className={cn(hintClass, 'text-muted-foreground')}>
+              ) : (
+                <div className={cn('flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[12px]', VEIL, refused && 'ring-1 ring-inset ring-destructive/60')}>
+                  <span className="shrink-0 text-muted-foreground" data-testid="plan-branch-prefix">{landing.prefix}</span>
+                  <input
+                    aria-label={t('taskForm.seriesPlan.landing.nameOf', { bloc })}
+                    value={o.topic}
+                    disabled={disabled}
+                    spellCheck={false}
+                    autoComplete="off"
+                    aria-invalid={refused}
+                    onChange={(e) => set({ topic: e.target.value })}
+                    className="min-w-0 flex-1 bg-transparent outline-none disabled:opacity-70 [@media_(pointer:coarse)]:text-[16px]"
+                    data-testid="plan-branch-input"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          {check.state === 'refused' ? (
+            <span role="alert" className="pl-[64px] text-[10.5px] text-destructive" data-testid="plan-branch-error">{check.message}</span>
+          ) : o.kind === 'new' && check.state === 'ok' && typed && check.branch !== typed.name ? (
+            <span className="pl-[64px] text-[10.5px] text-muted-foreground">
               {t('taskForm.seriesPlan.branch.createdAs', { branch: check.branch })}
             </span>
-          ) : continuing ? (
-            <span className={cn(hintClass, 'text-muted-foreground')} data-testid="plan-branch-continues">{t('taskForm.seriesPlan.branch.continues')}</span>
+          ) : carriesOn(landing, plan, o) ? (
+            <span className="pl-[64px] text-[10.5px] text-muted-foreground" data-testid="plan-branch-continues">{t('taskForm.seriesPlan.branch.continues')}</span>
           ) : null}
-          <div className="flex items-center gap-2 pt-1">
-            <span className={labelClass}>{t('taskForm.seriesPlan.branch.finishLabel')}</span>
-            <Segmented
-              label={t('taskForm.seriesPlan.branch.finishLabel')}
-              value={finish}
-              options={[
-                {
-                  value: 'merge',
-                  label: pr ? t('taskForm.seriesPlan.branch.finishPr', { target }) : t('taskForm.seriesPlan.branch.finishMerge', { target }),
-                },
-                { value: 'keep', label: t('taskForm.seriesPlan.branch.finishKeep'), title: t('taskForm.seriesPlan.branch.finishKeepHint') },
-              ]}
-              onChange={onFinish}
-              disabled={disabled}
-              testId="plan-finish"
-            />
-          </div>
+          {o.kind !== 'target' && !prDecides && (
+            <div className="flex items-center gap-2 pt-1">
+              <span className="w-[56px] shrink-0 text-[11.5px] text-muted-foreground">{t('taskForm.seriesPlan.branch.finishLabel')}</span>
+              <Segmented
+                label={t('taskForm.seriesPlan.branch.finishLabel')}
+                value={o.finish}
+                options={[
+                  {
+                    value: 'merge',
+                    label: pr ? t('taskForm.seriesPlan.branch.finishPr', { target }) : t('taskForm.seriesPlan.branch.finishMerge', { target }),
+                  },
+                  { value: 'keep', label: t('taskForm.seriesPlan.branch.finishKeep'), title: t('taskForm.seriesPlan.branch.finishKeepHint') },
+                ]}
+                onChange={(finish) => set({ finish })}
+                disabled={disabled}
+                testId="plan-finish"
+              />
+            </div>
+          )}
           {offersResolves && (
-            <div className="flex items-center gap-2 pt-1 sm:pl-[100px]" title={t('taskForm.seriesPlan.branch.resolvesIssuesHint')}>
+            <div className="flex items-center gap-2 pt-1 pl-[64px]" title={t('taskForm.seriesPlan.branch.resolvesIssuesHint')}>
               <input
                 id={resolvesId}
                 type="checkbox"
-                checked={resolvesIssues}
+                checked={o.resolves}
                 disabled={disabled}
-                onChange={(e) => onResolvesIssues(e.target.checked)}
+                onChange={(e) => set({ resolves: e.target.checked })}
                 className="size-3.5 shrink-0 accent-primary"
                 data-testid="plan-resolves-issues"
               />
               <label htmlFor={resolvesId} className="text-[12px]">{t('taskForm.seriesPlan.branch.resolvesIssues')}</label>
             </div>
           )}
+          <p className="m-0 text-[10.5px] leading-snug text-muted-foreground" data-testid="bloc-branch-hint">
+            {prDecides && `${t('taskForm.seriesPlan.landing.prDecides')} `}
+            {sharedWith ? t('taskForm.seriesPlan.landing.shared', { bloc: sharedWith }) : t('taskForm.seriesPlan.landing.applies')}
+          </p>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -863,12 +853,27 @@ type BlocPipeline = {
   unresolved: boolean;
 };
 
-/** "Launch N tasks" at the right, with what waits beside it: above and below
- *  the blocs, so a long plan never hides it. */
+/** What the launch button says: the tasks sent to the Kanban and the
+ *  missions opened, counted apart; a bloc done in this mission is not in it. */
+function launchText(tasks: number, missions: number, here: number): string {
+  const parts = [
+    ...(tasks > 0 ? [t('taskForm.seriesPlan.blocs.launchTasks', { count: tasks })] : []),
+    ...(missions > 0 ? [t('taskForm.seriesPlan.blocs.launchMissions', { count: missions })] : []),
+  ];
+  if (parts.length === 2) return t('taskForm.seriesPlan.blocs.launchBoth', { tasks: parts[0]!, missions: parts[1]! });
+  if (parts.length === 1) return t('taskForm.seriesPlan.blocs.launch', { what: parts[0]! });
+  return here > 0 ? t('taskForm.seriesPlan.blocs.launchHere') : t('taskForm.seriesPlan.blocs.nothing');
+}
+
+/** "Launch N tasks and M missions" at the right, with what stays beside it:
+ *  above and below the blocs, so a long plan never hides it. */
 function LaunchBar({
-  readyParts, waiting, canLaunch, onLaunch, onCancel, busy, cancel,
+  tasks, missions, here, waiting, canLaunch, onLaunch, onCancel, busy, cancel,
 }: {
-  readyParts: number;
+  tasks: number;
+  missions: number;
+  /** Blocs done in this mission: said beside the button, not counted in it. */
+  here: number;
   waiting: number;
   canLaunch: boolean;
   onLaunch: () => void;
@@ -880,7 +885,8 @@ function LaunchBar({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2" data-testid="plan-launch-bar">
       <span className="min-w-0 flex-1 text-right text-[11.5px] text-muted-foreground" data-testid="plan-waiting">
-        {waiting > 0 ? t('taskForm.seriesPlan.blocs.waiting', { count: waiting }) : t('taskForm.seriesPlan.blocs.allLeave')}
+        {here > 0 && <span data-testid="plan-here">{t('taskForm.seriesPlan.blocs.hereNext', { count: here })} </span>}
+        {waiting > 0 ? t('taskForm.seriesPlan.blocs.waiting', { count: waiting }) : here > 0 ? null : t('taskForm.seriesPlan.blocs.allLeave')}
       </span>
       {cancel && (
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel} className={cn('h-7 gap-1.5', VEIL, VEIL_HOVER)}>
@@ -888,7 +894,7 @@ function LaunchBar({
         </Button>
       )}
       <Button size="sm" disabled={!canLaunch} onClick={onLaunch} className="h-7 gap-1.5" data-testid="plan-launch">
-        {readyParts > 0 ? t('taskForm.seriesPlan.blocs.launch', { count: readyParts }) : t('taskForm.seriesPlan.blocs.nothing')}
+        {launchText(tasks, missions, here)}
       </Button>
     </div>
   );
@@ -989,8 +995,8 @@ function BlocModels({
   );
 }
 
-/** The destination menu of a bloc: a native select, grouped in the three
- *  kinds of destination the spec names. */
+/** The menu of a bloc, labelled "Pipeline": a native select, grouped in the
+ *  three kinds of destination the spec names. */
 function DestinationMenu({
   bloc, value, pipelines, onChange, disabled,
 }: {
@@ -1040,7 +1046,7 @@ function DestinationMenu({
 
 /** One bloc: its parts on one side, where it goes on the other. */
 function BlocCard({
-  bloc, choice, onChoice, pipelines, resolved, rows, changed, open, onToggle, onReset, note, onNote, models, disabled,
+  bloc, choice, onChoice, pipelines, resolved, rows, changed, open, onToggle, onReset, note, onNote, models, branch, disabled,
 }: {
   bloc: PlanBloc;
   choice: BlocChoice;
@@ -1055,6 +1061,8 @@ function BlocCard({
   note: string;
   onNote: (note: string) => void;
   models: ReactNode;
+  /** What its pipeline does with the branch (`BranchLine`); only for a bloc on the Kanban. */
+  branch: ReactNode;
   disabled: boolean;
 }) {
   const panelId = useId();
@@ -1159,6 +1167,7 @@ function BlocCard({
             {open && <div id={panelId}>{models}</div>}
           </div>
         ) : null}
+        {!waits && branch}
       </div>
     </section>
   );
@@ -1285,60 +1294,22 @@ export function SeriesPlanForm({
   }
   const [note, setNote] = useState(() => draft?.note ?? '');
   const landing = form.landing;
-  // The job under way opens picked among the existing branches; the person
-  // may pick another one or name a new branch, which starts a new job.
-  const [branchKind, setBranchKind] = useState<SeriesPlanBranch['kind']>(() =>
-    (landing ? initialBranchKind(landing, draft?.branchKind) : 'new'));
-  /** The new branch's topic, without the project's prefix. */
-  const [topic, setTopic] = useState(() => (draft?.branch !== undefined ? draft.branch : landing && !landing.continues ? branchTopic(landing) : ''));
-  /** The existing branch picked in the repository's list. */
-  const [picked, setPicked] = useState(() => draft?.existing ?? (landing?.continues ? landing.branch : ''));
-  const [finish, setFinish] = useState<SeriesPlanFinish>(() => (landing ? draft?.finish ?? landing.finish ?? 'merge' : 'merge'));
-  const [branchCheck, setBranchCheck] = useState<BranchCheck>(() =>
-    (landing ? initialBranchCheck(landing, branchKind, topic, picked) : { state: 'pending' }));
-  const [resolvesIssues, setResolvesIssues] = useState(() => draft?.resolvesIssues === true);
-  useEffect(() => {
-    if (!landing || !pending) return;
-    let name: string;
-    if (carriesOn(landing, branchKind, picked)) { setBranchCheck({ state: 'ok', branch: landing.branch }); return; }
-    if (branchKind === 'existing') {
-      if (picked === '') { setBranchCheck({ state: 'refused', message: t('taskForm.seriesPlan.branch.pickExisting') }); return; }
-      name = picked;
-    } else {
-      if (topic.trim() === '') { setBranchCheck({ state: 'refused', message: t('taskForm.seriesPlan.branch.empty') }); return; }
-      // The opening already judged the proposal: no request until the name changes.
-      if (topic === branchTopic(landing) && !landing.refusal) { setBranchCheck({ state: 'ok', branch: landing.branch }); return; }
-      if (topic === branchTopic(landing) && landing.refusal) {
-        setBranchCheck({ state: 'refused', message: t('apiErrors.plan_branch_refused', { detail: landing.refusal }) });
-        return;
-      }
-      name = branchFullName(topic, landing.prefix);
-    }
-    setBranchCheck({ state: 'pending' });
-    let live = true;
-    // A pick is one click: no need to wait for the typing to settle.
-    const timer = setTimeout(() => {
-      void checkBranch(landing.project, name, branchKind).then((out) => { if (live) setBranchCheck(out); });
-    }, branchKind === 'existing' ? 0 : 350);
-    return () => { live = false; clearTimeout(timer); };
-    // `landing` comes with `form`, a new object on every render of the card.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchKind, topic, picked, pending]);
+  /** What the person changed of each pipeline's landing, by pipeline id
+   *  (no prototype: a pipeline may be named `constructor`). */
+  const [overrides, setOverrides] = useState<Record<string, LandingOverride>>(() =>
+    Object.assign(Object.create(null) as Record<string, LandingOverride>, draft?.landings ?? {}));
+  const [openBranch, setOpenBranch] = useState<Record<string, boolean>>({});
+  /** The daemon's verdict on each branch name asked about, by `kind:name`. */
+  const [checks, setChecks] = useState<Record<string, BranchCheck>>(() => Object.create(null) as Record<string, BranchCheck>);
   useEffect(() => {
     if (!pending) return;
-    const proposedTopic = landing && !landing.continues ? branchTopic(landing) : '';
-    const branch = landing && topic !== proposedTopic ? { branch: topic } : {};
-    const kind = landing && branchKind !== initialBranchKind(landing) ? { branchKind } : {};
-    const existing = landing && picked !== '' && picked !== (landing.continues ? landing.branch : '') ? { existing: picked } : {};
-    const changedFinish = landing && finish !== (landing.finish ?? 'merge') ? { finish } : {};
-    const resolves = resolvesIssues ? { resolvesIssues: true as const } : {};
     const moved = Object.fromEntries(Object.entries(choices).filter(([name, choice]) => proposed[name] !== choice));
     saveSeriesPlanDraft(sessionDraftStorage(), missionId, form, {
-      blocs: moved, picks, notes, note, ...branch, ...kind, ...existing, ...changedFinish, ...resolves,
+      blocs: moved, picks, notes, note, ...(Object.keys(overrides).length > 0 ? { landings: { ...overrides } } : {}),
     });
     // `form` is a new object on every render of the card; the draft follows what the user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [choices, picks, notes, note, topic, branchKind, picked, finish, resolvesIssues]);
+  }, [choices, picks, notes, note, overrides]);
 
   const availability = form.pipeline_availability;
   const options = useMemo(() => planPipelineOptions(listed.pipelines, availability ?? {}), [listed.pipelines, availability]);
@@ -1392,16 +1363,70 @@ export function SeriesPlanForm({
    *  not be): the launch waits for them, never sends a guess. */
   const unresolved = blocs.flatMap((b) => (pipelineOf(b.name).unresolved ? [choices[b.name]!] : []));
   const waitsForList = unresolved.length > 0;
-  // A bloc on a pipeline that opens a pull request lands the whole job through
-  // one (`planOpensPullRequest` of the daemon).
-  const opensPr = kanbanBlocs.some((b) => (pipelineOf(b.name).option?.steps ?? []).some((s) => s.kind === 'open_pr'));
-  // The branch and the finish are the Kanban job's: shown only when a bloc
-  // goes there.
-  const shownLanding = landing && kanbanBlocs.length > 0 ? landingForPipeline(landing, opensPr) : undefined;
-  // A project that cannot open the pull request its pipeline asks for: the
-  // daemon would refuse the plan, the card says why before.
-  const branchRefused = shownLanding !== undefined && (branchCheck.state === 'refused' || !!shownLanding.viaPipeline?.refusal);
+  const tasks = kanbanBlocs.reduce((n, b) => n + b.parts.length, 0);
+  const missions = ready.filter((b) => sentChoice(b.name) === BLOC_NEW_MISSION).length;
+  const hereBlocs = ready.filter((b) => sentChoice(b.name) === BLOC_HERE).length;
+
+  // Each pipeline the Kanban blocs go to lands on its own branch, or on none
+  // (slice 13): what it does is said under the bloc, and changed there.
+  const landingPipelines: LandingPipeline[] = kanbanBlocs.flatMap((b) => {
+    const option = pipelineOf(b.name).option;
+    return option ? [option] : [];
+  });
+  const plans = landing ? pipelineBranchPlans(landing, landingPipelines) : new Map<string, PipelineBranchPlan>();
+  const hasOverride = (id: string) => Object.prototype.hasOwnProperty.call(overrides, id);
+  /** A pipeline's branch line as it reads now; null when it has no branch. */
+  function branchState(id: string): BranchState | null {
+    const plan = plans.get(id);
+    if (!landing || !plan || plan.kind === 'none') return null;
+    const override = hasOverride(id) ? overrides[id]! : defaultOverride(landing, plan);
+    const known = knownCheck(landing, plan, override);
+    const check: BranchCheck = 'state' in known ? known : checks[checkKey(known)] ?? { state: 'pending' };
+    return { plan, override, changed: overrideChanged(landing, plan, override), check };
+  }
+  // The branches typed or picked, each asked of the daemon once.
+  const asks = landing ? [...plans.keys()].flatMap((id) => {
+    const plan = plans.get(id)!;
+    if (plan.kind === 'none' || !hasOverride(id)) return [];
+    const known = knownCheck(landing, plan, overrides[id]!);
+    return 'state' in known ? [] : [known];
+  }) : [];
+  const askKey = JSON.stringify(asks);
+  useEffect(() => {
+    if (!landing || !pending) return;
+    let live = true;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    for (const branch of asks) {
+      const key = checkKey(branch);
+      if (key in checks) continue;
+      // A pick is one click: no need to wait for the typing to settle.
+      timers.push(setTimeout(() => {
+        void checkBranch(landing.project, branch.name, branch.kind).then((out) => {
+          if (live) setChecks((prev) => Object.assign(Object.create(null) as Record<string, BranchCheck>, prev, { [key]: out }));
+        });
+      }, branch.kind === 'existing' ? 0 : 350));
+    }
+    return () => { live = false; for (const timer of timers) clearTimeout(timer); };
+    // `asks` and `landing` are new on every render: `askKey` says when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askKey, pending]);
+
+  const branchStates = [...plans.keys()].map(branchState);
+  // A branch to fix, or a project that cannot open the pull request its
+  // pipeline asks for: the daemon would refuse the plan, the card says why before.
+  const branchRefused = branchStates.some((s) => s !== null && (s.check.state === 'refused' || (s.plan.kind === 'branch' && !!s.plan.prRefusal)));
   const canLaunch = pending && !busy && readyParts > 0 && !branchRefused && !waitsForList;
+
+  function changeOverride(id: string, next: LandingOverride) {
+    setOverrides((prev) => Object.assign(Object.create(null) as Record<string, LandingOverride>, prev, { [id]: next }));
+  }
+  function resetOverride(id: string) {
+    setOverrides((prev) => {
+      const next = Object.assign(Object.create(null) as Record<string, LandingOverride>, prev);
+      delete next[id];
+      return next;
+    });
+  }
 
   function choose(name: string, choice: BlocChoice) {
     if (!isBlocChoice(choice)) return;
@@ -1414,11 +1439,11 @@ export function SeriesPlanForm({
   async function submit() {
     if (!canLaunch) return;
     const sentChoices = Object.fromEntries(blocs.map((b) => [b.name, sentChoice(b.name)]));
+    const landings = landing ? answerLandings(landing, plans, landingPipelines, overrides) : {};
     const answer: SeriesPlanAnswer = {
       ...blocAnswer(blocs, sentChoices, notes, picks, rowsOf),
       note: note.trim() || undefined,
-      ...(shownLanding ? { branch: answerBranch(shownLanding, branchKind, topic, picked), finish } : {}),
-      ...(shownLanding && landsThroughPr(shownLanding) && finish === 'merge' && resolvesIssues ? { resolves_issues: true } : {}),
+      ...(Object.keys(landings).length > 0 ? { landings } : {}),
     };
     const delivered = await onSubmit(answer);
     if (delivered !== false) clearSeriesPlanDraft(sessionDraftStorage(), missionId, form);
@@ -1445,7 +1470,9 @@ export function SeriesPlanForm({
 
   const bar = (lower: boolean) => (
     <LaunchBar
-      readyParts={readyParts}
+      tasks={tasks}
+      missions={missions}
+      here={hereBlocs}
       waiting={waiting}
       canLaunch={canLaunch}
       onLaunch={() => void submit()}
@@ -1487,6 +1514,9 @@ export function SeriesPlanForm({
           const choice = choices[bloc.name] ?? DEFAULT_PLAN_PIPELINE;
           const resolved = pipelineOf(bloc.name);
           const rows = rowsOf(bloc.name);
+          // The bloc's pipeline, when it goes to the Kanban, and the first bloc on it.
+          const pipelineId = isPipelineChoice(sentChoice(bloc.name)) ? resolved.option?.id ?? null : null;
+          const sharedWith = pipelineId ? kanbanBlocs.find((b) => pipelineOf(b.name).option?.id === pipelineId)?.name ?? null : null;
           const own = picks[bloc.name] ?? {};
           return (
             <BlocCard
@@ -1504,6 +1534,19 @@ export function SeriesPlanForm({
               note={notes[bloc.name] ?? ''}
               onNote={(value) => setNotes((prev) => ({ ...prev, [bloc.name]: value }))}
               disabled={disabled}
+              branch={landing && pipelineId && plans.has(pipelineId) && (
+                <BranchLine
+                  bloc={bloc.name}
+                  landing={landing}
+                  state={branchState(pipelineId)}
+                  open={openBranch[bloc.name] === true}
+                  onToggle={() => setOpenBranch((prev) => ({ ...prev, [bloc.name]: !prev[bloc.name] }))}
+                  onReset={() => resetOverride(pipelineId)}
+                  onChange={(next) => changeOverride(pipelineId, next)}
+                  sharedWith={sharedWith && sharedWith !== bloc.name ? sharedWith : null}
+                  disabled={disabled}
+                />
+              )}
               models={(
                 <BlocModels
                   bloc={bloc.name}
@@ -1524,24 +1567,6 @@ export function SeriesPlanForm({
           );
         })}
       </div>
-
-      {shownLanding && (
-        <BranchField
-          landing={shownLanding}
-          kind={branchKind}
-          onKind={setBranchKind}
-          topic={topic}
-          onTopic={setTopic}
-          picked={picked}
-          onPicked={setPicked}
-          finish={finish}
-          onFinish={setFinish}
-          check={branchCheck}
-          resolvesIssues={resolvesIssues}
-          onResolvesIssues={setResolvesIssues}
-          disabled={disabled}
-        />
-      )}
 
       <textarea
         value={note}

@@ -2452,7 +2452,7 @@ test('the landing of an own pipeline: two markers open its panel, set, changed a
     assert.equal(document.querySelectorAll('[data-step-card][aria-pressed="true"]').length, 0, 'no step stays selected');
     assert.match(landingPanel()!.textContent!, /Landing.*A setting of the pipeline, not of a step/);
     assert.equal(landingChoice('where', 'project')!.getAttribute('aria-pressed'), 'true');
-    assert.equal(landingChoice('finish', 'merge'), null, 'no end to choose while it follows the project');
+    assert.ok(!landingChoice('finish', 'merge'), 'no end to choose while it follows the project');
 
     await m.click(landingChoice('where', 'job'));
     assert.equal(landingPanel()!.getAttribute('data-landing-panel'), 'job');
@@ -2468,7 +2468,7 @@ test('the landing of an own pipeline: two markers open its panel, set, changed a
 
     // On the target: no end to choose; then back to the project, which clears it.
     await m.click(landingChoice('where', 'target'));
-    assert.equal(landingChoice('finish', 'keep'), null);
+    assert.ok(!landingChoice('finish', 'keep'));
     assert.match(marker('end')!.textContent!, /each part lands on the target/);
     await m.click(landingChoice('where', 'project'));
     await m.click(document.querySelector('[data-pipeline-save]'));
@@ -2477,7 +2477,7 @@ test('the landing of an own pipeline: two markers open its panel, set, changed a
 
     // A step gives the column back to its inspector.
     await m.click(card('review'));
-    assert.equal(landingPanel(), null);
+    assert.ok(!landingPanel());
     assert.ok(document.querySelector('[data-pipeline-inspector="review"]'));
   } finally {
     await m.unmount();
@@ -2497,22 +2497,22 @@ test('the landing reads only on a built-in and when open_pr decides; a pipeline 
     await m.render();
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="full"]'), 'full');
     await m.click(marker('start'));
-    assert.equal(document.querySelector('[data-landing-choice]'), null, 'a built-in is read-only');
+    assert.ok(!document.querySelector('[data-landing-choice]'), 'a built-in is read-only');
     assert.match(landingPanel()!.textContent!, /read-only.*follows the project.*as the project lands.*Duplicate it to choose another landing/);
 
     await m.click(document.querySelector('[data-pipeline-item="to-forge"]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="to-forge"]'), 'the forge pipeline');
-    assert.equal(landingPanel(), null, 'another pipeline opens on its step inspector');
+    assert.ok(!landingPanel(), 'another pipeline opens on its step inspector');
     assert.match(marker('end')!.textContent!, /the step above opens the pull request/);
     await m.click(marker('end'));
     assert.equal(landingPanel()!.getAttribute('data-landing-panel'), 'pull_request');
-    assert.equal(document.querySelector('[data-landing-choice]'), null, 'the open_pr step decides');
+    assert.ok(!document.querySelector('[data-landing-choice]'), 'the open_pr step decides');
     assert.match(landingPanel()!.textContent!, /One branch per series, then a pull request\..*Remove it to choose something else/);
 
     await m.click(document.querySelector('[data-pipeline-item="write"]'));
     await m.until(() => !!document.querySelector('[data-pipeline-canvas="write"]'), 'the writing pipeline');
-    assert.equal(marker('start'), null, 'nothing to land');
-    assert.equal(marker('end'), null);
+    assert.ok(!marker('start'), 'nothing to land');
+    assert.ok(!marker('end'));
   } finally {
     await m.unmount();
   }
