@@ -12,6 +12,7 @@ import {
 } from '@/lib/chat-mission-cache';
 import { GOOGLE_CONTENT_FIELD, googleContentGone, holdsGoogleContent, readGoogleContentMark, type GoogleContentMark } from '@/lib/google-content';
 import { openChat } from '@/lib/chat-navigation';
+import { textOfBlocksString } from '@/lib/tool-result-blocks';
 import { sharedGet } from '@/lib/shared-read';
 import { markConversationShown, useAfterConversation } from '@/lib/load-priority';
 import { useGlassBubble } from '@/components/chat/glass-bubbles';
@@ -150,6 +151,8 @@ import {
   turnAttachmentBytes,
   type PendingFile,
 } from '@/lib/attachments';
+import { ComputerCard, useMissionComputerJournal } from '@/components/chat/computer-card';
+import { groupComputerCalls, splitStackedCalls } from '@/lib/computer-card';
 import { ToolCall, ToolCallStack, ThinkingDots, fmtElapsedShort, type RunningTool } from '@/components/chat/tool-call';
 import { ThinkingBlock } from '@/components/chat/thinking-block';
 import { mergeThinking, readThinking } from '@/lib/thinking';
@@ -1040,7 +1043,9 @@ const TOOL_RESULT_MAX = 1200;
 function toolResultText(content: unknown): string {
   let text = '';
   if (typeof content === 'string') {
-    text = decodeGrokRawToolOutput(content);
+    // Codex stores an MCP answer as a string of JSON blocks: read the text of all of them (the computer card
+    // needs the second block of a screenshot, after the image).
+    text = decodeGrokRawToolOutput(textOfBlocksString(content));
   } else if (Array.isArray(content) && content.length > 0 && content.every((b) => b && typeof b === 'object' && typeof b.type === 'string')) {
     for (const b of content as Array<{ type?: string; text?: string }>) {
       if (b?.type === 'text' && typeof b.text === 'string') text += decodeGrokRawToolOutput(b.text);
@@ -7393,6 +7398,24 @@ function MessageBody({
     () => (hideToolNoise ? undefined : msg.tools?.map((tool) => toolView(tool, highlighter))),
     [msg.tools, hideToolNoise, highlighter],
   );
+  // The consecutive computer-use calls of this bubble become one card (not in the stacked mode, which
+  // is already one row). The journal is read once the first of them is answered, and again as they grow.
+  const computerBlocks = useMemo(
+    () => (hideToolNoise || appearance.toolCalls === 'stacked' || !msg.tools?.length ? null : groupComputerCalls(msg.tools)),
+    [msg.tools, hideToolNoise, appearance.toolCalls],
+  );
+  // Stacked: the computer calls still get their card; only the other calls stay in chip stacks.
+  const stackedSegments = useMemo(
+    () => (hideToolNoise || appearance.toolCalls !== 'stacked' || !msg.tools?.length ? null : splitStackedCalls(msg.tools)),
+    [msg.tools, hideToolNoise, appearance.toolCalls],
+  );
+  const computerCalls = (computerBlocks ?? stackedSegments)?.some((block) => block.kind === 'computer') ?? false;
+  const computerJournal = useMissionComputerJournal(missionId ?? null, computerCalls,
+    msg.tools?.filter((tool) => tool.result).length ?? 0,
+    live && msg.tools?.some((tool) => !tool.result && !tool.interrupted) ? 2_000 : 0);
+  const drawTool = (tool: NonNullable<typeof tools>[number]) => (
+    <ToolCall key={tool.id} {...tool} icon={toolIconFor(tool.name, tool.detail)} mode={appearance.toolCalls} />
+  );
   // The calls of THIS bubble still in flight — only ever non-empty on the
   // live bubble of a live turn, which the page tells us (`live`). Same
   // sentence as the bar above the composer: what the agent said the call is
@@ -7705,20 +7728,27 @@ function MessageBody({
               ever give back the column of lines the mode removes. */}
           {tools?.length ? (
             appearance.toolCalls === 'stacked' ? (
-              <ToolCallStack
-                tools={tools.map((tool) => ({ ...tool, icon: toolIconFor(tool.name, tool.detail) }))}
-                running={runningInline}
-                live={live}
-              />
+              (stackedSegments ?? []).map((segment, index, all) => {
+                if (segment.kind === 'computer') {
+                  return <ComputerCard key={segment.tools[0]!.id} tools={segment.tools} missionId={missionId ?? null} journal={computerJournal} />;
+                }
+                const ids = new Set(segment.tools.map((tool) => tool.id));
+                const stackTools = tools.filter((tool) => ids.has(tool.id));
+                return (
+                  <ToolCallStack
+                    key={`stack-${segment.tools[0]!.id}`}
+                    tools={stackTools.map((tool) => ({ ...tool, icon: toolIconFor(tool.name, tool.detail) }))}
+                    running={runningInline.filter((r) => ids.has(r.id))}
+                    live={live && index === all.length - 1}
+                  />
+                );
+              })
             ) : (
-              tools.map((tool) => (
-                <ToolCall
-                  key={tool.id}
-                  {...tool}
-                  icon={toolIconFor(tool.name, tool.detail)}
-                  mode={appearance.toolCalls}
-                />
-              ))
+              (computerBlocks && computerCalls
+                ? computerBlocks.map((block) => block.kind === 'computer'
+                  ? <ComputerCard key={block.tools[0]!.id} tools={block.tools} missionId={missionId ?? null} journal={computerJournal} />
+                  : tools.filter((tool) => tool.id === block.tool.id).map(drawTool))
+                : tools.map(drawTool))
             )
           ) : null}
         </div>

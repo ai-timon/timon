@@ -49,6 +49,7 @@ import { bus, type AgentEventSnapshot } from './bus.js';
 import { redactDeep, redactText } from './secrets/redact.js';
 import { readSkillsContent, readSkillsAllowedTools } from './skills.js';
 import { anyProfilePaired } from './chrome-extension/autonomous.js';
+import { computerUseSection } from './computer-use-method.js';
 import { describeSkill } from './skill-registry.js';
 import { listSkillFiles, remoteSkillFiles, REMOTE_SKILL_FILES_BUDGET, REMOTE_SKILL_FILES_PROMPT_BUDGET, skillFilesOnDisk } from './skill-files.js';
 import {
@@ -801,6 +802,9 @@ type PreambleContext = {
   /** The `chrome` server is handed to this mission (same condition as `providerMcpPlan`):
    *  a Chrome profile is paired and the backend gets Timon's servers. Only then is it described. */
   chrome?: boolean;
+  /** The `timon-computer` server is handed to this mission (same condition as `providerMcpPlan`):
+   *  only then is the computer-use method sent, so an agent without it never reads about it. */
+  computer?: boolean;
   /** The mission runs in the no-guard mode (`bypassPermissions`, Codex's
    *  `danger-full-access`): nothing arbitrates its tool uses, so the preamble
    *  must not send it to ask for a permission it already holds. */
@@ -1103,7 +1107,7 @@ ${ctx.timonMcp ? timonBrowserBullet() : timonBrowserBulletBare()}${ctx.chrome ? 
   never at a hard-coded path of the system's shared temporary folder: it is this mission's own
   folder, which Timon removes when the mission ends. Nothing to clean up yourself: no \`rm -rf\`
   on a temporary path.
-${NATIVE_EDITS_BULLET}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
+${NATIVE_EDITS_BULLET}${ctx.computer && ctx.timonMcp ? `\n${computerUseSection()}` : ''}${ctx.pilot && ctx.timonMcp ? pilotSection() : ''}
 ${ctx.timonMcp ? timonOfficialTools() : ''}`;
 }
 
@@ -1758,6 +1762,7 @@ export function buildPromptSegments(
         || (Array.isArray(cfg.orchestrates) ? cfg.orchestrates.length > 0 : cfg.orchestrates === '*'),
       timonMcp: backendCapabilities(backend.name).timonMcp,
       chrome: backendCapabilities(backend.name).timonMcp && anyProfilePaired(),
+      computer: backendCapabilities(backend.name).timonMcp && cfg.computer_use === true,
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
       ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
@@ -2760,7 +2765,8 @@ async function spawnTurn(args: {
   // it runs with Timon's own servers only — an agent's server or an account connector could write
   // a file or send what it read — and, below, on a launch with no shell, no file read and no write.
   const readOnlyTools = isConversionSource(missionRow?.source_meta);
-  if (readOnlyTools) cfg.mcp_servers = [];
+  // No screen either: `providerMcpPlan` leaves the computer server out, so the preamble must not describe it.
+  if (readOnlyTools) { cfg.mcp_servers = []; cfg.computer_use = false; }
   // Least-privilege for EXTERNAL claude.ai connectors (Gmail, Drive, a
   // notes connector…) on TASK missions. These connectors are enabled-by-default on
   // the claude CLI side and can ONLY be cut via excluded_mcp_servers; the
@@ -5769,7 +5775,10 @@ export type AgentSummary = {
   computer_use: boolean;
   /** Applications the agent may control while computer use is on, each with the mode it is driven in. */
   computer_use_apps: ComputerUseApp[];
-  /** 'background' = accessibility only, the user's screen, mouse and keyboard are never touched. */
+  /**
+   * The default mode of a bare name: 'background' = accessibility only, the user's screen, mouse and keyboard
+   * are never touched; 'virtual' = the application's own window, the user keeps the real pointer and keyboard.
+   */
   computer_use_mode: ComputerUseMode;
   /** Device id of the machine whose screen this agent controls; null = the machine it runs on. */
   computer_use_machine: string | null;
