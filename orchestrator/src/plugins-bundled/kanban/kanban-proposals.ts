@@ -115,12 +115,16 @@ const PipelineProposalBody = z.strictObject({
   id: z.unknown().optional(),
   name: z.unknown().optional(),
   steps: z.unknown().optional(),
+  /** How the work lands; on a change, null removes it. The store judges it. */
+  landing: z.unknown().optional(),
   rationale,
 }).superRefine((b, ctx) => {
   if (b.pipeline_id !== undefined) {
     if (b.version === undefined) ctx.addIssue({ code: 'custom', path: ['version'], message: 'a change names the version it was made from' });
     if (b.id !== undefined) ctx.addIssue({ code: 'custom', path: ['id'], message: 'a change keeps the pipeline\'s id' });
-    if (b.name === undefined && b.steps === undefined) ctx.addIssue({ code: 'custom', path: [], message: 'nothing to change: send name and/or steps' });
+    if (b.name === undefined && b.steps === undefined && b.landing === undefined) {
+      ctx.addIssue({ code: 'custom', path: [], message: 'nothing to change: send name, steps and/or landing' });
+    }
   } else {
     if (b.version !== undefined) ctx.addIssue({ code: 'custom', path: ['version'], message: 'only a change names a version (with pipeline_id)' });
     if (b.name === undefined) ctx.addIssue({ code: 'custom', path: ['name'], message: 'required' });
@@ -158,7 +162,7 @@ const StepProposalBody = z.strictObject({
 
 /** The keys a refusal may repeat: the bodies' own. Anything else is "(field)". */
 const BODY_KEYS: ReadonlySet<string> = new Set([
-  'pipeline_id', 'template_id', 'version', 'id', 'name', 'steps', 'reset', 'rationale', ...TEMPLATE_FIELDS,
+  'pipeline_id', 'template_id', 'version', 'id', 'name', 'steps', 'landing', 'reset', 'rationale', ...TEMPLATE_FIELDS,
 ]);
 
 function bodyIssues(error: z.ZodError): KanbanPipelineIssue[] {
@@ -348,7 +352,7 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
   const sent = b as Record<string, unknown>;
   try {
     if (b.pipeline_id === undefined) {
-      const body = pick(sent, ['id', 'name', 'steps']);
+      const body = pick(sent, ['id', 'name', 'steps', 'landing']);
       const proposed = createKanbanPipeline(body, viewer, { dryRun: true });
       // The id the card shows is the one stored: derived from the name now, it
       // could otherwise differ from the one derived at the person's click.
@@ -364,7 +368,7 @@ export function proposePipeline(req: Request, raw: unknown): ProposeReply {
       });
     }
     const before = getKanbanPipeline(b.pipeline_id, viewer);
-    const body = pick(sent, ['name', 'steps', 'version']);
+    const body = pick(sent, ['name', 'steps', 'landing', 'version']);
     const proposed = updateKanbanPipeline(b.pipeline_id, body, viewer, { dryRun: true });
     // The dry run found the row, readable and at the version sent.
     const base = dbApi.getKanbanPipeline(b.pipeline_id)!;

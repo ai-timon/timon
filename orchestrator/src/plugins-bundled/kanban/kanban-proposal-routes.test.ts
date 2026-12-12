@@ -283,6 +283,23 @@ test('a change proposed from a version that moved answers 409 on accept; from th
   assert.equal(builtin.status, 403, builtin.text);
 });
 
+test('a proposal carries the pipeline\'s landing: checked, shown, stored on accept, removed by null', async () => {
+  const wrong = await call('POST', '/api/kanban/pipeline-proposals', 'editorMission',
+    { name: name(), steps: steps(), landing: { branch: 'target', finish: 'keep' }, rationale: 'why' });
+  assert.equal(wrong.status, 400, wrong.text);
+  assert.deepEqual(wrong.json.issues?.map((i) => i.path.join('.')), ['landing.finish']);
+  const id = await proposePipeline({ name: name(), steps: steps(), landing: { branch: 'job', finish: 'keep' }, rationale: 'Kept on its branch.' });
+  const payload = JSON.parse(dbApi.getLayoutProposal(id)!.payload) as { proposed: { id: string; landing?: unknown } };
+  assert.deepEqual(payload.proposed.landing, { branch: 'job', finish: 'keep' });
+  assert.equal((await accept(id, 'editor')).status, 200);
+  const pid = payload.proposed.id;
+  assert.deepEqual(JSON.parse(dbApi.getKanbanPipeline(pid)!.definition).landing, { branch: 'job', finish: 'keep' });
+  // A change of the landing alone is a change; null removes it.
+  const removal = await proposePipeline({ pipeline_id: pid, version: 1, landing: null, rationale: 'Follow the project.' });
+  assert.equal((await accept(removal, 'editor')).status, 200);
+  assert.equal('landing' in JSON.parse(dbApi.getKanbanPipeline(pid)!.definition), false);
+});
+
 test('a proposal expires: the mission reads it so, and it is no longer accepted', async () => {
   const pipelineName = name();
   const id = await proposePipeline({ name: pipelineName, steps: steps(), rationale: 'why' });

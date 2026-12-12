@@ -122,6 +122,23 @@ test('well-formed commands send exactly what was asked', async () => {
   assert.deepEqual(JSON.parse(dup.requests[0]!.body), { id: 'copy', name: 'Copy' });
 });
 
+test('the file\'s landing goes with its steps: create, update (null removes it) and propose', async () => {
+  const landed = join(process.env.TIMON_HOME!, 'landed.json');
+  const steps = [{ id: 'code', kind: 'code', role: 'code', terminal: true }];
+  writeFileSync(landed, JSON.stringify({ steps, landing: { branch: 'job', finish: 'keep' } }));
+  const create = await run(['create', '--name', 'Fresh', '--file', landed]);
+  assert.equal(create.code, 0, create.stderr);
+  assert.deepEqual(JSON.parse(create.requests[0]!.body).landing, { branch: 'job', finish: 'keep' });
+  const update = await run(['update', 'sample', '--file', landed]);
+  assert.deepEqual(JSON.parse(update.requests[0]!.body), { steps, landing: { branch: 'job', finish: 'keep' } });
+  const proposal = await run(['propose', '--rationale', 'why', '--pipeline', 'sample', '--version', '1', '--file', landed]);
+  assert.equal(proposal.code, 0, proposal.stderr);
+  assert.deepEqual(JSON.parse(proposal.requests[0]!.body).landing, { branch: 'job', finish: 'keep' });
+  writeFileSync(landed, JSON.stringify({ steps, landing: null }));
+  const removal = await run(['update', 'sample', '--file', landed]);
+  assert.equal(JSON.parse(removal.requests[0]!.body).landing, null);
+});
+
 test('a refused request names a fixed route, never the id the caller typed', async () => {
   const cases: [string[], string][] = [
     [['get', typed], 'GET /api/kanban/pipelines/:id'],
