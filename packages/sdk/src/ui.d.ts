@@ -877,9 +877,12 @@ declare module '@timon/ui' {
    * Escape, and the update flow. `highlights` are plain text, written by hand at
    * the release, at most five, possibly none: then show `notesUrl` alone.
    * `download` is the desktop app's download (`null` in a browser or a window
-   * on another machine, where `actions` links the installer). `step` says where
+   * on another machine, where `actions` drive the update of the server Timon
+   * runs on, then link the installer for the computer the page runs on; only
+   * the link when the server cannot be updated from there). `step` says where
    * the flow stands (`offer`, `idle`, `downloading`, `verifying`,
-   * `download-failed`, `ready`, `missions`, `installing`, `restarting`, …);
+   * `download-failed`, `ready`, `missions`, `installing`, `restarting`,
+   * `server-command`, `refused`, …);
    * `line` and `command` are what to say under it, `alert` whether it is a
    * refusal. Paint `actions` as they come, the main one first, and call `run()`
    * — or open `href` — on a click. At `missions` they are "Install anyway" and
