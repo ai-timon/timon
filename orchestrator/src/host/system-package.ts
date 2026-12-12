@@ -248,3 +248,50 @@ export function packageFormatOf(platform: NodeJS.Platform, root: string, env: No
   if (platform === 'win32') return 'nsis';
   return null;
 }
+
+/**
+ * The package a running daemon belongs to. The service runs from a staged
+ * copy, so its own directory says nothing: Linux records where the copy came
+ * from (`packaged-handback.ts`), the macOS .pkg always installs in the same
+ * place.
+ */
+export async function daemonPackageRoot(home: string, platform: NodeJS.Platform): Promise<string | null> {
+  if (platform === 'linux') {
+    const { readReleaseSource } = await import('./packaged-handback.js');
+    return readReleaseSource(home)?.root ?? defaultPackageRoot(platform);
+  }
+  return defaultPackageRoot(platform);
+}
+
+/**
+ * Variables of the service that would make the CLI believe it is the
+ * desktop's upgrade runner or an Electron process.
+ */
+const SERVICE_ONLY_ENV = /^(TIMON_DESKTOP_|ELECTRON_RUN_AS_NODE$|TIMON_CLI_REEXEC$)/;
+
+export type FinisherSpec = {
+  platform: NodeJS.Platform;
+  /** The installed package's CLI launcher (`cliLauncherIn`). */
+  launcher: string;
+  args: string[];
+  home: string;
+  logFile: string;
+  env?: NodeJS.ProcessEnv;
+};
+
+/**
+ * Starts the new package's CLI to move the service onto it and approve the
+ * migration. That restarts the daemon that calls this, so the CLI must live
+ * outside it: a transient scope on Linux (the service's cgroup is emptied on
+ * restart), a new session on macOS (launchd kills the job's group).
+ */
+export async function launchUpgradeFinisher(spec: FinisherSpec): Promise<void> {
+  const source = spec.env ?? process.env;
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(source)) if (!SERVICE_ONLY_ENV.test(key)) env[key] = value;
+  env.TIMON_HOME = spec.home;
+  const { spawnDetachedGeneric, spawnInScope } = await import('./detached.js');
+  const detached = { cmd: spec.launcher, args: spec.args, env, cwd: spec.home, logFile: spec.logFile, name: 'timon-upgrade' };
+  if (spec.platform === 'linux') await spawnInScope(detached);
+  else await spawnDetachedGeneric(detached, spec.platform);
+}
