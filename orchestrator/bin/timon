@@ -4753,10 +4753,22 @@ async function cmdService(argv) {
   const mod = await loadDist('host/service-install');
   const { FORCE_FLAG, foreignService, guardServiceGesture, ownerLines, servicesSharingHome } = await loadDist('host/service-ownership');
   const { config } = await loadDist('config/load');
-  const { createHost } = await loadDist('host/index');
   const { markPackagedCli, serviceOptsFromEnvironment } = await loadDist('host/service-environment');
   const { timonVersion } = await loadDist('data-version');
   const { TIMON_HOME } = await loadDist('paths');
+  // `host/index` reaches db.ts, which refuses to load while an installed
+  // package waits for update approval. Starting the service is how that
+  // approval becomes possible without the app (the daemon serves it), so the
+  // service gestures fall back on the generic host, as `timon update apply` does.
+  let createHost;
+  let updatePending = null;
+  try {
+    ({ createHost } = await loadDist('host/index'));
+  } catch (e) {
+    if (e?.name !== 'PackagedCliUpdatePendingError') throw e;
+    updatePending = e;
+    ({ createGenericHost: createHost } = await loadDist('host/generic'));
+  }
 
   // The options of the onboarding button: run from the packaged app, the
   // service needs its Electron environment, its first-launch ports and its
@@ -4837,6 +4849,12 @@ async function cmdService(argv) {
     }
     case 'start':
       res = mod.startService(opts);
+      // A daemon of that version starts and waits: it opens the data only once approved.
+      if (res.ok && updatePending) {
+        res = { ...res, lines: [...res.lines,
+          `Timon ${updatePending.version} is installed and waits for approval to update your data. `
+          + 'Run `timon upgrade` to finish: it keeps a copy of your data first.'] };
+      }
       break;
     case 'repair':
       res = mod.repairSessionWitness(opts);

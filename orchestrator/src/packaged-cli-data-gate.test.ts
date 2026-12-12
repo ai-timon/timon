@@ -186,6 +186,25 @@ test('timon doctor from a packaged CLI says the update is pending, still lists i
   assert.equal(existsSync(backupsDir(home)), false);
 });
 
+test('timon service from a packaged CLI still runs while the update waits for approval: starting the service is how it gets approved', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'timon-packaged-service-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const dbPath = join(home, 'timon.db');
+  const seed = new Database(dbPath);
+  seed.exec("CREATE TABLE notes (value TEXT); INSERT INTO notes VALUES ('kept')");
+  seed.close();
+  writeDataVersion(home, '0.1.0');
+  const before = readFileSync(dbPath);
+
+  // Read-only: `status` reaches the same module loading as `start`, without touching a supervisor.
+  const status = await runPackagedCli(home, ['service', 'status', '--json']);
+  assert.doesNotMatch(status.stdout + status.stderr, /PackagedCliUpdatePendingError|not yet approved/);
+  assert.ok(JSON.parse(status.stdout), status.stdout + status.stderr);
+  assert.deepEqual(readFileSync(dbPath), before);
+  assert.equal(readDataVersion(home), '0.1.0');
+  assert.equal(existsSync(updateApprovalFile(home)), false);
+});
+
 /**
  * The other packaged process of TODO #592 (the daemon, in practice): it takes the data lock, waits
  * for the word, then copies and migrates as db.ts does.
