@@ -811,6 +811,16 @@
     "elicitation_gone": "This request is no longer waiting: it was already answered or it expired.",
     "elicitation_withdrawn": "The agent stopped waiting for this answer: it was not sent.",
     "series_plan_default_invalid": "This default series plan is not valid: use a known execution mode.",
-    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}"
+    "agent_display_name_refused": "{reason, select, control {A name must fit on one line, without control characters.} bidi {A name cannot hold characters that change the text direction.} invisible {A name needs at least one visible character.} too_long {This name is too long: 64 characters at most.} other {This name cannot be used.}}",
+    "standalone_app_invalid": "This name or logo cannot be used for an app.",
+    "standalone_app_unknown": "This app is no longer installed.",
+    "standalone_plugin_unknown": "This plugin does not offer an app right now: check that it is turned on.",
+    "standalone_app_exists": "This plugin is already installed as an app.",
+    "standalone_app_limit": "You have reached the number of apps an account can install.",
+    "standalone_app_name_taken": "Another of your apps already has this name.",
+    "standalone_logo_busy": "Logos are already being drawn: wait for them before asking again.",
+    "standalone_logo_unusable": "The agent drew no usable logo. Try again, or describe the app differently.",
+    "standalone_logo_unavailable": "No agent can draw a logo on this Timon: set up a provider first.",
+    "standalone_logo_failed": "The agent could not draw a logo. Try again in a moment."
   }
 }
