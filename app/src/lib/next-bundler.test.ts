@@ -1,15 +1,6 @@
 /**
- * The app stays on webpack under Next 16: `next.config.mjs` carries a
- * `webpack()` hook (the vault-graph UMD rule, `BundleModulesPlugin`) that
- * Turbopack ignores. `next build` and the custom server pick their bundler
- * separately, so both are pinned here: a custom server created without
- * `webpack: true` sets `TURBOPACK`, and Next then compiles dev with Turbopack
- * and loads the Turbopack runtime in production, whatever the build used.
- *
- * These tests read the behaviour of the Next that `node_modules` resolves. A
- * worktree whose `node_modules` still holds Next 15 (no `webpack` option, no
- * Turbopack default) would fail them for the wrong reason, so the first test
- * names the version it found.
+ * `next build` and the custom server select their bundler separately, so both
+ * are pinned to Turbopack here to keep development and production consistent.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,13 +46,13 @@ test('turbopack: false is not an opt-out, Turbopack stays selected', () => {
   assert.ok(turbopackAfter({ turbopack: false }));
 });
 
-test('a custom server created with webpack: true stays on webpack', () => {
-  assert.equal(turbopackAfter({ webpack: true }), undefined);
+test('a custom server created with turbopack: true selects Turbopack', () => {
+  assert.ok(turbopackAfter({ turbopack: true }));
 });
 
-test('server.ts and the build script both ask for webpack', () => {
+test('server.ts and the build script both ask for Turbopack', () => {
   const server = readFileSync(join(process.cwd(), 'src', 'server.ts'), 'utf8');
-  assert.match(server, /next\(\{[^}]*webpack: true/);
+  assert.match(server, /next\(\{[^}]*turbopack: true/);
   const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { scripts: Record<string, string> };
-  assert.match(pkg.scripts.build ?? '', /^next build --webpack\b/);
+  assert.match(pkg.scripts.build ?? '', /^next build --turbopack\b/);
 });

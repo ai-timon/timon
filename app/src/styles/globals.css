@@ -1,8 +1,8 @@
+@import '@xyflow/react/dist/style.css';
+@import '@xterm/xterm/css/xterm.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@import '@xyflow/react/dist/style.css';
-@import '@xterm/xterm/css/xterm.css';
 
 /*! Symbols Nerd Font Mono 3.5.1 — Copyright (c) 2014 Ryan L McIntyre — MIT License
  * https://github.com/ryanoasis/nerd-fonts (full text: src/styles/fonts/LICENSE-nerd-fonts) */

@@ -14,8 +14,7 @@ COPY tailwind.config.ts postcss.config.js components.json ./
 COPY src ./src
 COPY public ./public
 COPY scripts ./scripts
-# `npm run build` is `next build --webpack`: Turbopack, the default of
-# Next 16, would ignore the `webpack()` hook of next.config.mjs.
+# `npm run build` and the custom server both select Turbopack explicitly.
 RUN npm run build
 
 
