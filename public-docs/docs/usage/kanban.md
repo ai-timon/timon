@@ -312,6 +312,26 @@ until then, each landing tags it *partial* and the work return counts the
 chains landed (for example 1/7). A blocked sibling task keeps the idea open; a
 `research` sibling does not. An idea already done is never reopened.
 
+## Keep missions at hand: Pinned missions
+
+Some missions are worth coming back to when you plan the next work: a review
+you want to reread, a decision, a conversation to fork from. Pin them: in the
+chat, open a mission's menu in the missions list and choose **Pin**. The
+Kanban's **Pinned missions** column, right after TO DO, gathers your pins
+across every project, the latest pin first. Each card shows the mission's
+title, its agent, its project and its date; click it to open the mission.
+
+- Open and closed missions are both kept. A mission you archive or delete
+  leaves the column, and archiving unpins it.
+- Pins are yours: another person signed in to the same Timon does not see
+  them, and agents have none.
+- The board's project, agent and search filters narrow the column too.
+- Hover a card and press the unpin button to take it off; **Unpin** in the
+  mission's menu in the chat does the same.
+
+To hide the column on an instance, add `kanban.pinned` to `ui.hidden` in
+`timon.config.json`.
+
 ## Choose the pipeline
 
 | Pipeline | How integration works |
