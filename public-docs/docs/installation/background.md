@@ -26,7 +26,7 @@ What each answer means on each system:
 | --- | --- | --- | --- |
 | Linux | A systemd user service, without user lingering: it stops when your last session ends. | The same service with user lingering (`loginctl enable-linger`): it starts at boot and survives logout. | [Linux](linux.md) |
 | macOS | A launchd agent: it stops when you log out. | A launchd daemon: it starts at boot and survives logout. macOS asks for an administrator password, and Claude missions need a long-lived Claude token. | [macOS](macos.md#keep-timon-running-when-you-are-logged-out) |
-| Windows | The `TimonOrchestrator` scheduled task, started when you sign in: Windows ends it when you sign out. | The same task, started at boot under your account: it survives sign-out. After a restart, Timon waits for your first sign-in. | [Windows](windows.md) |
+| Windows | The `TimonOrchestrator` scheduled task, started when you sign in: Windows ends it when you sign out. | The same task, started at boot under your account: it survives sign-out. After a restart, Timon waits for your first sign-in. On some PCs, this mode makes browsers and Electron apps sign you out at each restart: [see why](troubleshooting.md#windows-browsers-and-apps-sign-you-out-at-every-restart). | [Windows](windows.md) |
 
 Choosing **Only while I'm logged in** on Linux turns user lingering off for your whole account if it was on, so your other user services also stop when you log out. Setup and Settings say so before you choose. On macOS and Windows, the switch reinstalls the service, and the system asks for permission; from the app, Timon shows the command to run in a terminal (`timon service install`).
 
