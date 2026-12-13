@@ -16,6 +16,7 @@ import {
 
 // Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
 const KanbanTodoColumn = dynamic(() => import('./kanban/kanban-todo-column').then((m) => m.KanbanTodoColumn), { ssr: false });
+const KanbanPinnedColumn = dynamic(() => import('./kanban/kanban-pinned-column').then((m) => m.KanbanPinnedColumn), { ssr: false });
 const ProjectTodoTile = dynamic(() => import('./kanban/project-todo-tile').then((m) => m.ProjectTodoTile), { ssr: false });
 const ProjectTodoWidget = dynamic(() => import('./kanban/project-todo-project-widget').then((m) => m.ProjectTodoWidget), { ssr: false });
 const PullRequestsWidget = dynamic(() => import('./kanban/pull-requests-widget').then((m) => m.PullRequestsWidget), { ssr: false });
@@ -35,7 +36,8 @@ const PullRequestSetting = dynamic(() => import('./kanban/pull-request-setting')
 const ContributorConflictsSetting = dynamic(() => import('./kanban/contributor-conflicts-setting').then((m) => m.ContributorConflictsSetting), { ssr: false });
 
 /**
- * Client half of `@timon/kanban`: the board page, and its "TO DO" column.
+ * Client half of `@timon/kanban`: the board page, its "TO DO" column and,
+ * beside it, the person's pinned missions.
  *
  * The ideas notebook was `@timon/backlog`, a separate module whose option
  * (`surfaces`) chose between the column and a cockpit tile. Since part 2/4
@@ -52,6 +54,7 @@ export const kanbanClient: BundledClientPlugin = {
   module: '@timon/kanban',
   apply(ctx) {
     const TodoColumn = () => <KanbanTodoColumn realtime={ctx.realtime} />;
+    const PinnedColumn = () => <KanbanPinnedColumn realtime={ctx.realtime} />;
     const TodoWidget = (props: WidgetProps) => (
       <ProjectTodoTile {...props} realtime={ctx.realtime} scope={{ kind: 'all' }} titre={t('projectTodo.titleAll')} />
     );
@@ -101,6 +104,12 @@ export const kanbanClient: BundledClientPlugin = {
     // registers without declaring one (those sort last).
     if (ctx.zoneVisible('kanban.todo')) {
       ctx.register({ slot: 'kanban.column', key: 'todo', order: -10 }, TodoColumn);
+    }
+    // Right after the ideas: the missions the person pinned to come back to,
+    // where the next work is planned. Its own zone, so an instance hides one
+    // column without the other.
+    if (ctx.zoneVisible('kanban.pinned')) {
+      ctx.register({ slot: 'kanban.column', key: 'pinned', order: -9 }, PinnedColumn);
     }
 
     // `frame: 'none'`: the tile paints its own chassis, whose bar under the

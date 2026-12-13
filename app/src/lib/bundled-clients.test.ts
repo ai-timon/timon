@@ -237,7 +237,7 @@ test('the notebook is a Kanban column, with no setting to move it out', () => {
   mountBundledClients(null);
   assert.deepEqual(
     slotEntries('kanban.column').map((e) => [e.pluginId, e.key]),
-    [['@timon/kanban', 'todo']],
+    [['@timon/kanban', 'todo'], ['@timon/kanban', 'pinned']],
   );
   // Part 4/4: the two notebook tiles are widgets, next to the
   // column and no longer in its place. They do not occupy `kanban.column`,
@@ -255,7 +255,7 @@ test('a config that still carries @timon/backlog changes nothing', () => {
   mountBundledClients(capabilities({
     modules: [{ id: '@timon/backlog', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntries('kanban.column').length, 1);
+  assert.equal(slotEntries('kanban.column').length, 2);
 });
 
 test('@timon/kanban off: no board, no "TO DO" column', () => {
@@ -269,7 +269,13 @@ test('@timon/kanban off: no board, no "TO DO" column', () => {
 test('the column also hides through ui.hidden, without touching the module', () => {
   mountLayout();
   mountBundledClients(capabilities({ ui: { hidden: ['kanban.todo'], home: '/' } }));
-  assert.equal(slotEntries('kanban.column').length, 0);
+  assert.deepEqual(slotEntries('kanban.column').map((e) => e.key), ['pinned']);
+});
+
+test('the pinned missions column hides through ui.hidden on its own', () => {
+  mountLayout();
+  mountBundledClients(capabilities({ ui: { hidden: ['kanban.pinned'], home: '/' } }));
+  assert.deepEqual(slotEntries('kanban.column').map((e) => e.key), ['todo']);
 });
 
 test('every tile registers with a key: without one, a card loses its place on reload', () => {
