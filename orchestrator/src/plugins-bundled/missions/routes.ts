@@ -72,6 +72,7 @@ import type { PromptPresentation } from '../../prompt-presentation.js';
 import { servedIconUrl } from '../../uploads.js';
 import { TitleModelBodySchema, effectiveTitleModel, instanceTitleModel, parseTitleModelChoice, serializeTitleModelChoice, titleBackends, titleChoiceRefusal } from '../../mission-title-model.js';
 import { apiError } from '../../api-error.js';
+import { publishPluginRealtime } from '../../plugins/realtime.js';
 import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
 import { findReplyTarget, messageTextOf, resolveReplyTo } from '../../reply-to.js';
 import { projectWritesOf } from '../../cross-project-writes.js';
@@ -256,8 +257,11 @@ const MissionListQuerySchema = z.object({
    * `1`: the first page also returns, under `pinned_missions`, the caller's
    * pinned missions it does not carry (older than the page), with the same
    * filters. A pin must head the list however long ago the mission ran.
+   * `only`: the page itself holds the caller's pins and nothing else, paged
+   * like any list (the Kanban's "Pinned missions" column). Empty for the
+   * daemon token and the agents, which have no pins.
    */
-  pinned: z.enum(['0', '1']).optional().transform((v) => v === '1'),
+  pinned: z.enum(['0', '1', 'only']).optional(),
 });
 
 /** How many pinned missions `?pinned=1` returns past the page: pins are a handful, not a list. */
@@ -295,6 +299,16 @@ export function missingMissionAncestors<R extends { id: string; parent_mission_i
 
 /** An archive or pin gesture carries no field: the mission is in the path, the account is the caller. */
 const ArchiveBodySchema = z.object({}).strict();
+
+/**
+ * Tells the person's own screens that their pins may have moved (a pin, an
+ * unpin, an archive that unpins, a deletion), so the Kanban's "Pinned
+ * missions" column reloads without polling. On the Kanban's channel: that
+ * column is its only listener. The id alone, to that account alone.
+ */
+function signalMissionPins(userId: string, missionId: string): void {
+  publishPluginRealtime('@timon/kanban', 'mission-pins.changed', { id: missionId }, { ownerUserId: userId });
+}
 
 /** Deleting for good carries no field either: the dialog already asked. */
 const PurgeBodySchema = z.object({}).strict();
@@ -751,12 +765,17 @@ export function registerRoutes(
       res.status(400).json({ ...apiError('invalid_query', 'invalid query'), issues: query.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) });
       return;
     }
-    const { limit, task_id: taskFilter, before, archived, ancestors: withAncestors, pinned: withPinned } = query.data;
+    const { limit, task_id: taskFilter, before, archived, ancestors: withAncestors, pinned } = query.data;
+    const withPinned = pinned === '1';
     const archivedFor = archiveOwner(req) ?? undefined;
     const projectFilter = typeof req.query.project === 'string' ? req.query.project : null;
     const agentFilter = typeof req.query.agent === 'string' ? req.query.agent : null;
     // A project's list also shows the missions of other projects that wrote into it (TODO #1239).
-    const page = { taskId: taskFilter, before, archived, archivedFor, ...(projectFilter && !agentFilter ? { wroteInto: projectFilter } : {}) };
+    const page = {
+      taskId: taskFilter, before, archived, archivedFor,
+      ...(projectFilter && !agentFilter ? { wroteInto: projectFilter } : {}),
+      ...(pinned === 'only' ? { pinnedOnly: true } : {}),
+    };
     // Statuses actually represented by the `missions.status` column. REJECT an
     // unknown value instead of filtering it silently: an empty list is
     // indistinguishable from an idle system, while a 400 explains the problem.
@@ -1533,6 +1552,8 @@ export function registerRoutes(
   const archiveReply = (req: Request, res: Response, userId: string, missionId: string, archive: boolean): void => {
     const archivedAt = dbApi.setMissionArchived(userId, missionId, archive);
     auditRequest(req, archive ? 'mission.archive' : 'mission.unarchive', missionId);
+    // Archiving unpins.
+    if (archive) signalMissionPins(userId, missionId);
     res.json({ ok: true, id: missionId, archived: archive, archived_at: archivedAt });
   };
   app.post('/api/missions/:id/archive', (req, res) => {
@@ -1573,6 +1594,7 @@ export function registerRoutes(
   const pinReply = (req: Request, res: Response, userId: string, missionId: string, pin: boolean): void => {
     const pinnedAt = dbApi.setMissionPinned(userId, missionId, pin);
     auditRequest(req, pin ? 'mission.pin' : 'mission.unpin', missionId);
+    signalMissionPins(userId, missionId);
     res.json({ ok: true, id: missionId, pinned: pin, pinned_at: pinnedAt });
   };
   app.post('/api/missions/:id/pin', (req, res) => {
@@ -1635,6 +1657,7 @@ export function registerRoutes(
     const sessionFiles = purgeMissionSessions(sessions);
     const filesLeft = purgeMissionFiles(mission.id, mission.agent_name).length + sessionFiles.left;
     auditRequest(req, 'mission.purge', mission.id);
+    signalMissionPins(auth.user.id, mission.id);
     res.json({ ok: true, id: mission.id, removed, files_left: filesLeft, session_files: sessionFiles.removed });
   });
 

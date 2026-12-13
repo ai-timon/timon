@@ -1,7 +1,8 @@
 /**
  * A person pins a mission for themselves: the list flags it (`pinned`,
  * `pinned_at`) for them alone, `?pinned=1` brings a pin older than the page,
- * and archiving unpins it. Agents and the daemon token have no pins. An
+ * `?pinned=only` lists the pins alone, archiving unpins it, and each gesture
+ * signals the pinner's screens. Agents and the daemon token have no pins. An
  * anonymous request is refused.
  */
 import { mkdtempSync } from 'node:fs';
@@ -24,6 +25,8 @@ const { registerRoutes: registerUserRoutes } = await import('../users/routes.js'
 const { registerRoutes: registerMissionRoutes } = await import('./routes.js');
 const { db, dbApi } = await import('../../db.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
+const { bus } = await import('../../bus.js');
+type BusEvent = import('../../bus.js').BusEvent;
 
 const TOKEN = 'witness-daemon-token';
 
@@ -181,6 +184,54 @@ test('`?pinned=1` brings the pins older than the first page, with its filters', 
   // An archived pin is no pin: archiving takes it out of `pinned_missions`.
   await call('POST', `/api/missions/${old}/archive`, { body: {}, cookie: admin });
   assert.deepEqual((await list('/api/missions?agent=admin.agent&limit=2&pinned=1', { cookie: admin })).pinned_missions, []);
+});
+
+test('`?pinned=only` lists the caller\'s pins alone, open or closed, and is refused anonymously', async () => {
+  assert.equal((await call('GET', '/api/missions?pinned=only')).status, 401);
+
+  const open = randomUUID();
+  const closed = randomUUID();
+  dbApi.createMission(open, 'admin.agent', 'kept open', undefined, adminId);
+  dbApi.createMission(closed, 'admin.agent', 'kept closed', undefined, adminId);
+  db.prepare(`UPDATE missions SET status = 'completed', ended_at = ? WHERE id = ?`).run(Date.now(), closed);
+  await call('POST', `/api/missions/${open}/pin`, { body: {}, cookie: admin });
+  await call('POST', `/api/missions/${closed}/pin`, { body: {}, cookie: admin });
+
+  const pins = await list('/api/missions?pinned=only', { cookie: admin });
+  const ids = pins.missions.map((m) => m.id);
+  assert.ok(ids.includes(open) && ids.includes(closed), 'both pins are listed');
+  assert.ok(pins.missions.every((m) => m.pinned), 'nothing unpinned is listed');
+  assert.equal(pins.pinned_missions, undefined);
+  // Pins are per account: another person and the daemon token list none of them.
+  assert.ok(!(await list('/api/missions?pinned=only', { cookie: bea })).missions.some((m) => ids.includes(m.id)));
+  assert.deepEqual((await list('/api/missions?pinned=only', { bearer: TOKEN })).missions, []);
+
+  await call('POST', `/api/missions/${open}/unpin`, { body: {}, cookie: admin });
+  await call('POST', `/api/missions/${closed}/unpin`, { body: {}, cookie: admin });
+  const after = await list('/api/missions?pinned=only', { cookie: admin });
+  assert.ok(!after.missions.some((m) => m.id === open || m.id === closed));
+});
+
+test('a pin, an unpin and an archive signal the pinner\'s screens alone', async () => {
+  const seen: Array<{ topic: string; owner: string; payload: unknown }> = [];
+  const listener = (ev: BusEvent) => {
+    if (ev.kind === 'plugin_realtime' && ev.pluginId === '@timon/kanban') {
+      seen.push({ topic: ev.topic, owner: ev.ownerUserId, payload: ev.payload });
+    }
+  };
+  bus.on('event', listener);
+  const off = () => { bus.off('event', listener); };
+  try {
+    await call('POST', `/api/missions/${adminMission}/pin`, { body: {}, cookie: admin });
+    await call('POST', `/api/missions/${adminMission}/unpin`, { body: {}, cookie: admin });
+    await call('POST', `/api/missions/${adminMission}/archive`, { body: {}, cookie: admin });
+    await call('POST', `/api/missions/${adminMission}/unarchive`, { body: {}, cookie: admin });
+    // Refused gestures say nothing.
+    await call('POST', `/api/missions/${adminMission}/pin`, { body: {} });
+  } finally {
+    off();
+  }
+  assert.deepEqual(seen, Array.from({ length: 3 }, () => ({ topic: 'mission-pins.changed', owner: adminId, payload: { id: adminMission } })));
 });
 
 test('deleting a mission drops its pin', () => {
