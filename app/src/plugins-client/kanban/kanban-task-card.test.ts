@@ -217,6 +217,26 @@ test('a blocked or interrupted task says why in the context zone, and a finished
   }
 });
 
+// Issue #454: a failed mission leaves its task BLOCKED, and the card used to drop
+// the link to that mission, so the person lost the way to the agent's
+// conversation exactly when they had to read why it failed.
+test('a blocked task that ran a mission keeps the link to it, without the gestures of a live one', async () => {
+  const m = await mount();
+  try {
+    await m.render(task({ status: 'BLOCKED', mission_id: 'm-3', blocked_reason: 'The agent gave up' }));
+    const link = m.zone('actions')?.querySelector<HTMLAnchorElement>('[aria-label="Open the mission"]');
+    assert.ok(link, 'the way back to the agent that ran the task');
+    assert.match(link.getAttribute('href') ?? '', /m-3/);
+    assert.ok(!m.zone('actions')?.querySelector('[aria-label="Stop the mission"]'), 'nothing left to stop');
+    assert.ok(!m.zone('actions')?.querySelector(`[aria-label="${MERGE_LABEL}"]`));
+
+    await m.render(task({ status: 'BLOCKED', blocked_reason: 'Refused before it started' }));
+    assert.equal(m.zone('actions'), null, 'a task blocked before any mission has nothing to open');
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('a ready task the dispatcher holds says why and since when, and loses it once it starts', async () => {
   const m = await mount();
   try {

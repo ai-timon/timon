@@ -96,7 +96,9 @@ export function KanbanTaskCard({
   ].filter(Boolean).join(' · ');
   const scheduled = t.scheduled_at ? formatScheduled(t.scheduled_at) : null;
   // The mission is reached from its button; a click anywhere else opens the task.
-  const showsMission = !!t.mission_id && (running || t.status === 'DONE');
+  // A blocked task keeps it: a failed mission ends there, and its conversation is
+  // where the person reads why. A pending one has not run its current attempt yet.
+  const showsMission = !!t.mission_id && t.status !== 'PENDING';
 
   // The daemon's summary says what the mission waits on and for how long; the
   // agent state alone only knows that it waits.
