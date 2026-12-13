@@ -24,6 +24,8 @@ import {
   upgradeNeedsFallback,
   upgradePackagedService,
   windowsSessionIntent,
+  windowsS4uUnwanted,
+  serviceSessionModeFile,
   declineWindowsRewrite,
   windowsRewriteDeclined,
   windowsTaskRepair,
@@ -366,7 +368,9 @@ test('windows #116: a task that opens a console is rewritten whatever its revisi
     const node = windowsTaskShape(taskXml('InteractiveToken', 'C:\\Timon\\resources\\node\\node.exe', 'Boot'));
     assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: node }), true, 'interactive + node.exe, revision 6 changed by hand');
     const s4u = windowsTaskShape(taskXml('S4U', 'C:\\Timon\\resources\\node\\node.exe', 'Boot'));
-    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: s4u }), false, 'S4U + node.exe: what Timon writes');
+    writeFileSync(join(home, 'run', 'service-session-mode'), 'always\n');
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: s4u }), false, 'S4U + node.exe, explicitly asked for: what Timon writes');
+    rmSync(join(home, 'run', 'service-session-mode'));
     const session = windowsTaskShape(taskXml('InteractiveToken', 'C:\\Timon\\Timon.exe', 'Logon'));
     assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: session }), false, 'the session task opens no console');
     assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: null }), false, 'unreadable: the revision decides');
@@ -398,7 +402,7 @@ test('windows #116: a declined repair is not asked again in the same version, an
     assert.equal(serviceUpgradeNeeded(home, '0.2.0', pcB), false);
     assert.equal(serviceUpgradeNeeded(home, '0.2.1', pcB), true);
     // A revision upgrade of a task that opens no console is no repair: the marker is not read.
-    assert.equal(windowsTaskRepair(home, { ...pcA, taskShape: windowsTaskShape(taskXml('S4U', 'node.exe', 'Boot')) }), false);
+    assert.equal(windowsTaskRepair(home, { ...pcA, taskShape: windowsTaskShape(taskXml('InteractiveToken', 'Timon.exe', 'Logon')) }), false);
     assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...pcA, serviceInstalled: true }), true, 'revision 5: still moved to 6');
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
@@ -421,8 +425,56 @@ test('windows #116: the revision-1 migration is no repair', () => {
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-test('windows #116: the boot trigger of a console task says it was meant to run logged out', () => {
-  assert.equal(windowsSessionIntent(windowsTaskShape(taskXml('InteractiveToken', 'cmd.exe', 'Boot'))), 'always');
+/**
+ * An S4U task that runs as the user at boot can leave DPAPI unable to open the
+ * user's master key: every Chromium and Electron application of the machine is
+ * signed out at each restart (support ticket, KB4598291). Every release before
+ * the logout question registered one. The next launch moves it to the session
+ * unless the user explicitly answered "always"; declining the elevation is a
+ * declined repair, asked again at the next version.
+ */
+test('windows: an S4U task nobody asked for is moved to the session at the next launch', () => {
+  const home = mkdtempSync(join(tmpdir(), 'timon-upgrade-s4u-'));
+  try {
+    mkdirSync(join(home, 'run'), { recursive: true });
+    writeFileSync(windowsServiceRevisionFile(home), `${WINDOWS_SERVICE_REVISION}\n`);
+    const facts = { platform: 'win32' as NodeJS.Platform, packaged: true, serviceInstalled: true, taskExists: true };
+    const s4u = windowsTaskShape(taskXml('S4U', 'C:\\Timon\\resources\\node\\node.exe', 'Boot'));
+    const mode = join(home, 'run', 'service-session-mode');
+
+    assert.equal(windowsS4uUnwanted(home, s4u), true, 'no recorded answer');
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: s4u }), true, 'current revision, still rewritten');
+    assert.equal(windowsTaskRepair(home, { ...facts, taskShape: s4u }), true, 'a repair: declining it does not fail the update');
+    assert.equal(windowsSessionIntent(s4u), undefined, 'no intent: the host adapter registers the session task itself');
+
+    writeFileSync(mode, 'session\n');
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: s4u }), true, 'answered "session", yet S4U in place');
+
+    writeFileSync(mode, 'always\r\n');
+    assert.equal(windowsS4uUnwanted(home, s4u), false, 'an explicit "always" keeps S4U');
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: s4u }), false);
+    assert.equal(windowsTaskRepair(home, { ...facts, taskShape: s4u }), false);
+    rmSync(mode);
+
+    declineWindowsRewrite(home, '0.2.0');
+    assert.equal(serviceUpgradeNeeded(home, '0.2.0', { ...facts, taskShape: s4u }), false, 'declined for this version');
+    assert.equal(serviceUpgradeNeeded(home, '0.2.1', { ...facts, taskShape: s4u }), true, 'asked again at the next one');
+
+    const session = windowsTaskShape(taskXml('InteractiveToken', 'C:\\Timon\\Timon.exe', 'Logon'));
+    assert.equal(windowsS4uUnwanted(home, session), false, 'the session task: nothing to move');
+    assert.equal(windowsS4uUnwanted(home, windowsTaskShape(taskXml('Password', 'node.exe', 'Boot'))), false, 'a stored password is not Timon\'s');
+    assert.equal(windowsS4uUnwanted(home, null), false, 'unreadable: nothing assumed');
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test('windows: the desktop reads the recorded answer where the host adapter writes it', () => {
+  const source = readFileSync(new URL('../../orchestrator/src/host/service-session-mode.ts', import.meta.url), 'utf8');
+  assert.match(source, /return join\(timonHome, 'run', 'service-session-mode'\);/);
+  assert.equal(serviceSessionModeFile(join('h')), join('h', 'run', 'service-session-mode'));
+});
+
+test('windows #116: a console task switched by hand is rewritten for the session, boot trigger or not', () => {
+  assert.equal(windowsSessionIntent(windowsTaskShape(taskXml('InteractiveToken', 'cmd.exe', 'Boot'))), 'session');
   assert.equal(windowsSessionIntent(windowsTaskShape(taskXml('InteractiveToken', 'cmd.exe', 'Logon'))), 'session');
   assert.equal(windowsSessionIntent(windowsTaskShape(taskXml('S4U', 'cmd.exe', 'Boot'))), undefined, 'no console: the runner reads the task');
   assert.equal(windowsSessionIntent(windowsTaskShape(taskXml('InteractiveToken', 'Timon.exe', 'Logon'))), undefined);

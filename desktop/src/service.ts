@@ -615,8 +615,9 @@ export async function restartDesktopService(
     return;
   }
   if (platform === 'win32') {
-    // The daemon runs in session 0 under S4U: this process cannot end it, and
-    // a `/Run` while it lives is dropped by IgnoreNew. The host adapter ends
+    // Under S4U (an explicit "always") the daemon runs in session 0, out of this
+    // process's reach; in the session task it is reachable, but a `/Run` while
+    // it lives is dropped by IgnoreNew either way. The host adapter ends
     // the launcher's tree and restarts the task under one elevation prompt;
     // the commands live there only.
     if (!win) throw new Error('The Windows restart needs the packaged service runner.');
