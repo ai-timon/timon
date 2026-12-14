@@ -426,9 +426,10 @@ test('windows #116: the revision-1 migration is no repair', () => {
 });
 
 /**
- * An S4U task that runs as the user at boot can leave DPAPI unable to open the
- * user's master key: every Chromium and Electron application of the machine is
- * signed out at each restart (support ticket, KB4598291). Every release before
+ * An S4U task that runs as the user at boot is suspected of leaving DPAPI
+ * unable to open the user's master key: every Chromium and Electron
+ * application of the machine is signed out at each restart (a support report;
+ * documented on Windows 10 only). Every release before
  * the logout question registered one. The next launch moves it to the session
  * unless the user explicitly answered "always"; declining the elevation is a
  * declined repair, asked again at the next version.

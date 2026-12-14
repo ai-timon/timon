@@ -904,12 +904,15 @@ export function windowsTaskOffSession(opts: Pick<ServiceOpts, 'exec'>): boolean 
  *
  * The task in place used to be kept as found, and every release before the
  * question registered the boot task under S4U. An S4U task that runs as the
- * user's own account, at boot, before that user logs on, is a known way to
- * leave DPAPI unable to open the user's master key (Microsoft's KB4598291
- * fixed one such case in 2021, Chromium issue 1069383): every Chromium or
+ * user's own account, at boot, before that user logs on, is suspected of
+ * leaving DPAPI unable to open the user's master key: every Chromium or
  * Electron application of the machine then loses its encrypted cookies and
- * sessions at each restart. Turning an upgraded user's night tasks off is the
- * smaller harm; an explicit `always` still brings S4U back, as before.
+ * sessions at each restart. That bug is documented on Windows 10 2004/20H2
+ * and fixed there by KB4598291 (2021, Chromium issue 1069383); nothing
+ * documents it on Windows 11, where the evidence is a support report whose
+ * sign-ins held once the task left S4U. Turning an upgraded user's night tasks
+ * off is the smaller harm; an explicit `always` still brings S4U back, as
+ * before.
  *
  * A task switched by hand to "Run only when user is logged on" (#116) keeps
  * its boot trigger, which used to be read as the wish to run logged out. It is

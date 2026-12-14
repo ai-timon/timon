@@ -607,9 +607,10 @@ test('windows: a source checkout, which has no Timon.exe, hides the launcher thr
 });
 
 /**
- * An S4U task that runs as the user at boot can leave DPAPI unable to open the
- * user's master key, which signs every Chromium and Electron application of
- * the machine out at each restart (support ticket, KB4598291). With no
+ * An S4U task that runs as the user at boot is suspected of leaving DPAPI
+ * unable to open the user's master key, which signs every Chromium and
+ * Electron application of the machine out at each restart (a support report;
+ * documented on Windows 10 only, see `windowsWantsOffSession`). With no
  * recorded answer, every install and every rewrite registers the session task,
  * whatever runs in place; only an explicit "always" asks for S4U.
  */
