@@ -526,7 +526,7 @@ Do not change the task in Task Scheduler afterwards: switch with `timon service 
 
 ## Windows: browsers and apps sign you out at every restart
 
-After each restart of the PC, Chrome, Edge and other Chromium or Electron apps (Claude Desktop, for example) have forgotten your accounts. The cause can be a scheduled task that runs under your own account at boot without your password, a logon Windows calls "S4U". Windows has a known problem with that kind of task: it can leave Windows unable to unlock the keys that protect your saved data, so those apps cannot read their saved sign-ins. Timon's `TimonOrchestrator` task runs that way with **Even when I'm logged out**.
+After each restart of the PC, Chrome, Edge and other Chromium or Electron apps (Claude Desktop, for example) have forgotten your accounts. The cause can be a scheduled task that runs under your own account at boot without your password, a logon Windows calls "S4U". That kind of task can leave Windows unable to unlock the keys that protect your saved data, so those apps cannot read their saved sign-ins. Microsoft documented this problem on Windows 10 (versions 2004 and 20H2) and fixed it there in February 2021; on Windows 11 it is not documented, but it has been reported to us, and the switch below ended it. Timon's `TimonOrchestrator` task runs that way with **Even when I'm logged out**.
 
 1. See which tasks run that way. In PowerShell:
 
