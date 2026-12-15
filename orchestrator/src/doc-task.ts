@@ -21,12 +21,22 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { dbApi, isCodeOnlyPipeline, type TaskRow } from './db.js';
+import { dbApi, isTaskType, type TaskRow } from './db.js';
+import { isCodeOnlyPipeline } from './pipeline-modes.js';
+import type { ChainDefinition } from './pipeline-chain.js';
+import { stepsLeadingToTerminal, type PipelineStep } from './pipeline-definition.js';
+import { docStepFor, documentsStep, type ChainNext } from './pipeline-evaluator.js';
+import { userChainNext } from './verification-loop.js';
 import { listAgents, loadConfig } from './agent.js';
 import { taskProjectSlug } from './task-project.js';
 import { agentDir } from './paths.js';
 import { apiBaseUrl } from './api-url.js';
 import { pendingLanding } from './chain-landing.js';
+import { awaitsApproval } from './chain-approval.js';
+import { holdsForPerson } from './human-step.js';
+import { stepAgentOf } from './pipeline-step-runner.js';
+import { inheritedLlm, resolveRoleAgent, roleForTaskType } from './agent-seed.js';
+import { readRoles, type TaskRole } from './projects.js';
 import { branchCommitMessages } from './code-gate.js';
 
 /** The name the librarian used to be REQUIRED to carry. Kept as a last
@@ -41,8 +51,11 @@ const LEGACY_LIBRARIAN = 'TIMON.librarian';
  * It was hard-coded to `TIMON.librarian`. An install whose librarian was
  * called anything else simply got no doc task, with a warning naming an agent
  * the user had never heard of.
+ *
+ * Exported for the project roles preview: a screen that says who documents a
+ * project's tasks must give the agent this function would pick.
  */
-function librarianFor(slug: string | null): string | null {
+export function librarianFor(slug: string | null): string | null {
   const librarians = listAgents().filter((a) => a.role === 'librarian');
   const onProject = slug
     ? librarians.find((a) => a.project?.toLowerCase() === slug.toLowerCase())
@@ -206,12 +219,69 @@ function buildDocDescription(task: TaskRow, projectSlug: string | null): string 
 }
 
 /**
+ * Does the task's chain document it? A step the daemon created for a code
+ * chain asks the evaluator: its definition must have a doc step. Any other
+ * task (a `chore`, a follow-up created by hand, a job's grouped or landing
+ * merge, a root since deleted) and every step of a chain with no frozen copy
+ * (started before copies existed) keep the rule they always had on their own
+ * `pipeline`: those rows name their mode themselves.
+ */
+function chainDocuments(task: TaskRow, chain: ChainDefinition): boolean {
+  const step = chainStepOfTask(task, chain);
+  if (!step) return !isCodeOnlyPipeline(task.pipeline);
+  return documentsStep(chain.definition, step);
+}
+
+/** The step a task the daemon chained stands for, in its frozen copy: none
+ *  for every other task, and for a chain with no frozen copy. */
+function chainStepOfTask(task: TaskRow, chain: ChainDefinition): PipelineStep | undefined {
+  if (chain.source !== 'frozen' || chain.rootId === null) return undefined;
+  return dbApi.chainStepOf(task, chain.definition, chain.rootId);
+}
+
+/**
+ * Who the doc step of `task`'s user pipeline runs on, when it says: the agent
+ * it names, or another project post than its default (`role` other than
+ * `doc`). Null for a built-in chain, a task the daemon did not chain, and a
+ * doc step on its default post, which stays the librarian.
+ */
+function docStepRunnerOf(doc: PipelineStep | undefined, chain: ChainDefinition): { agent: string } | { role: TaskRole } | null {
+  if (!doc || chain.definition.builtin) return null;
+  const agent = stepAgentOf(chain.definition, doc);
+  if (agent) return { agent };
+  const role = doc.role;
+  return role && role !== 'doc' && isTaskType(role) ? { role: role as TaskRole } : null;
+}
+
+/**
+ * The agent that holds the project post `role` (pin, holder, naming default,
+ * seeded when the project has a folder), as a review or merge step's post
+ * resolves (`roleAgentForProject`). Null with no project.
+ */
+function postAgentFor(slug: string | null, cwd: string | null, role: TaskRole, task: TaskRow): string | null {
+  if (!slug) return null;
+  let spec;
+  try { spec = readRoles(slug.toLowerCase())[role]; } catch { spec = undefined; }
+  return resolveRoleAgent(slug, roleForTaskType(role), { cwd, spec, inherit: inheritedLlm(task.creator_mission_id) });
+}
+
+/**
  * Creates the `doc` task of a freshly closed terminal task. Called by
  * `task-chain.ts` AFTER the verification-loop, so that terminality is
  * evaluated on a Kanban where the follow-up review/merge already exists.
  */
-export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
-  // The `doc` task never generates a doc (no recursion).
+export async function maybeCreateDocTask(task: TaskRow, chain?: ChainDefinition): Promise<void> {
+  // A step of a user pipeline's chain is documented where its evaluated
+  // transition leads to a doc step, and nowhere else (a doc after a doc
+  // included). Every other task keeps the rules below.
+  // A person's step closes as a chore of its chain; any other chore keeps
+  // the rules below.
+  if (task.status === 'DONE' && task.type !== 'research' && (task.type !== 'chore' || holdsForPerson(task))) {
+    const evaluated = userChainNext(task, chain);
+    if (evaluated) return createUserChainDoc(task, evaluated.chain, evaluated.next);
+  }
+
+  // Outside a user pipeline, the `doc` task never generates a doc (no recursion).
   if (task.type === 'doc') return;
 
   // It is the TASK's status that is authoritative, never the mission's: a
@@ -230,7 +300,8 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
 
   // Only landed work is documented. A `review` is a verdict on work that a
   // merge (or a blocked code task) already represents: a doc after it is empty
-  // or a duplicate (#319).
+  // or a duplicate (#319). A user pipeline whose own definition puts a doc
+  // step after its review chose that doc: its chain created it above.
   if (task.type === 'review') return;
 
   // A chore opened by an event trigger is, like a routine's, an automated
@@ -249,7 +320,12 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
 
   // "Code only" pipelines: day mode explicitly chosen by the user to
   // go fast, the doc does not have to slot in.
-  if (isCodeOnlyPipeline(task.pipeline)) return;
+  const chainDef = chain ?? dbApi.chainDefinitionOf(task);
+  if (!chainDocuments(task, chainDef)) return;
+
+  // A step waiting for a person's approval has not ended its chain: the doc
+  // comes once the decision lets the chain end.
+  if (awaitsApproval(task)) return;
 
   // Only create a doc if the task is terminal: no non-doc task depends on it.
   // Covers every pipeline: code→review→merge, code→review (without git), code only, chore, research.
@@ -270,12 +346,72 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
     return;
   }
 
+  // The built-in's doc step, recorded on the doc it creates.
+  const finished = chainStepOfTask(task, chainDef);
+  insertDocTask(task, chainDef, finished ? docStepFor(chainDef.definition, finished) : undefined);
+}
+
+/**
+ * The doc step a finished step of a user pipeline's chain leads to, as the
+ * evaluator read its transition: created once, after a doc step too (two doc
+ * steps in a row). Nothing when the transition leads elsewhere, when the
+ * chain waits (a person's approval, a loop past its bound) or ends: a step
+ * whose transition does not name a doc step is not documented.
+ */
+function createUserChainDoc(task: TaskRow, chain: ChainDefinition, next: ChainNext): void {
+  if (next.kind !== 'spawned' || next.step.kind !== 'doc') return;
+  createDocStepAfter(task, chain, next.step, next.iteration);
+}
+
+/**
+ * The doc step `docStep` of a user pipeline's chain, created after `task`
+ * because a transition of `task`'s step leads there (its outcome, or a
+ * person's request for changes: `chain-approval-flow.ts`), in round
+ * `iteration` of the chain. Once: a replay finds it.
+ *
+ * A doc step the chain still needs to reach its terminal step (the terminal
+ * step itself, or one whose `pass` leads on to it) is a step of the chain
+ * like any other: it is created whatever depends on `task` from outside the
+ * chain, and before the work lands, since those dependents and the landing
+ * both wait for the terminal step. The two guards of the documentation that
+ * follows the end of a chain (nothing else depends on the task it documents;
+ * the work landed) apply to every other doc step: one past the terminal step,
+ * even if a person approving it may send the work back.
+ */
+export function createDocStepAfter(task: TaskRow, chain: ChainDefinition, docStep: PipelineStep, iteration: number): void {
+  // A task moved to DONE by hand never ran a mission (#319). A person's step
+  // never runs one either: a person did its work.
+  if (task.mission_id == null && !holdsForPerson(task)) return;
+  if (!stepsLeadingToTerminal(chain.definition, true).has(docStep.id)) {
+    if (hasDownstreamNonDocTask(task.id)) return;
+    const waits = pendingLanding(task);
+    if (waits) {
+      console.log(`[doc-task] skip ${task.id}: integrated into ${waits}, documented when it lands`);
+      return;
+    }
+  }
+  if (hasDocTask(task.id)) {
+    console.log(`[doc-task] skip ${task.id}: doc task already exists`);
+    return;
+  }
+  insertDocTask(task, chain, docStep, iteration);
+}
+
+/** Creates the doc task that documents `task`, for the doc step `docStep`
+ *  of its chain when it has one. `iteration`: the round of a user pipeline's
+ *  chain the doc step is created in (`chainRoundOf`). */
+function insertDocTask(task: TaskRow, chainDef: ChainDefinition, docStep: PipelineStep | undefined, iteration?: number): void {
   const cfg = loadConfig(task.agent_name);
   const projectSlug = taskProjectSlug(task, cfg);
 
-  const librarian = librarianFor(projectSlug);
+  // The agent a user pipeline's doc step names writes its doc, or the agent
+  // of the other post it chose; otherwise the librarian, as always.
+  const runner = docStepRunnerOf(docStep, chainDef);
+  const librarian = runner && 'agent' in runner ? runner.agent
+    : runner ? postAgentFor(projectSlug, cfg.cwd ?? dbApi.getProjectRow((projectSlug ?? '').toLowerCase())?.cwd ?? null, runner.role, task)
+    : librarianFor(projectSlug);
   if (!librarian) {
-    console.warn('[doc-task] no agent holds the librarian role — skip');
+    console.warn(runner ? '[doc-task] no agent holds the doc step\'s post — skip' : '[doc-task] no agent holds the librarian role — skip');
     return;
   }
 
@@ -305,7 +441,9 @@ export async function maybeCreateDocTask(task: TaskRow): Promise<void> {
     // A silent task's chain stays silent: its doc would otherwise report up
     // the very thread the trigger kept out of it.
     silentReturn: task.silent_return === 1,
+    chainStepId: docStep?.id ?? null,
   });
+  if (iteration !== undefined && docStep && !chainDef.definition.builtin) dbApi.setTaskIteration(docTaskId, iteration);
 
   console.log(`[doc-task] created doc task ${docTaskId} ← task ${task.id} (${task.type}: ${task.title})`);
 }

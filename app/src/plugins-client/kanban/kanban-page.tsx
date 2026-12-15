@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Select,
   SelectContent,
@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Route, Search } from 'lucide-react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { TaskFormModal } from '@/components/task-form-modal';
 import { agentIdentity, pseudoIdentity, type AgentIdentity } from '@/components/agent-avatar';
@@ -40,6 +41,7 @@ import {
 } from '@/lib/kanban-filters';
 import { KanbanFiltersContext } from '@/lib/kanban-filters-context';
 import { MarkMergedDialog } from './mark-merged-dialog';
+import { HumanStepInboxHost } from './human-step-inbox-host';
 import { machineLocalStorage } from '@/lib/machines/machine-storage';
 import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header';
 import { KanbanCardHost } from './kanban-card-slot';
@@ -403,12 +405,26 @@ export function KanbanClient({ defaultAgent }: { defaultAgent?: string }) {
           )}
         </div>
         <div className="ml-auto flex items-center gap-3">
+          {/* The pipelines a code task follows; the project filter carries over,
+              so the editor names the agents that would run each step. */}
+          <Button asChild variant="ghost" size="sm" className="h-9 gap-1.5 px-3 text-[13px]">
+            <Link href={filters.project === ALL_FILTER ? '/kanban/pipelines' : `/kanban/pipelines?project=${encodeURIComponent(filters.project)}`}>
+              <Route className="size-4" aria-hidden />
+              {i18n('kanbanPage.pipelines')}
+            </Link>
+          </Button>
           <Button size="sm" onClick={() => setShowNew(true)} className="h-9 gap-1.5 px-4 text-[13px] font-semibold">
             <Plus className="size-4" aria-hidden />
             {i18n('kanbanPage.newTask')}
           </Button>
         </div>
       </header>
+
+      {/* The person's steps waiting for the viewer: a named assignee may not
+          read the chain's tasks, so no card below shows them their step. */}
+      <Suspense fallback={null}>
+        <HumanStepInboxHost onAnswered={() => { void fetchData(); }} />
+      </Suspense>
 
       {/* Columns are islands on the chrome fill: the gutter between them is
           the only line, no border draws it. */}

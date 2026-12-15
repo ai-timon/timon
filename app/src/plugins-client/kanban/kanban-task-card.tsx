@@ -1,6 +1,7 @@
 'use client';
 
-import { Clock, GitMerge, Hourglass, Network, Paperclip, ShieldAlert, Square, SquareArrowOutUpRight } from 'lucide-react';
+import { Clock, GitMerge, Hourglass, Network, Paperclip, ShieldAlert, Square, SquareArrowOutUpRight, UserCheck, UserRound } from 'lucide-react';
+import { formatDateTime } from '@/lib/intl';
 import { BoardCard } from '@/components/board-card';
 import { ChatLink } from '@/components/chat/chat-link';
 import { RoleBadge } from '@/components/role-badge';
@@ -22,6 +23,7 @@ import {
   type PriorityTone,
 } from '@/lib/kanban-card';
 import { canMarkMerged } from '@/lib/mark-merged';
+import { approvalPill } from '@/lib/task-approval';
 import { effectiveProgress } from '@/lib/project-todo-tags';
 import { hasSeriesGraph } from '@/lib/series-graph';
 import { taskRunAgent } from '@/lib/task-runner';
@@ -143,8 +145,34 @@ export function KanbanTaskCard({
   );
 
   const validation = running && needsAction && !waiting;
-  const context = (waiting || held || validation || t.interrupted_reason || t.blocked_reason) ? (
+  const approval = t.awaiting_approval ?? null;
+  const person = t.awaiting_person ?? null;
+  const context = (waiting || held || validation || approval || person || t.interrupted_reason || t.blocked_reason) ? (
     <>
+      {person && (
+        // A person's step: no agent picks it up; its assignee answers its form
+        // from the task, which the card opens.
+        <button
+          type="button"
+          data-awaiting-person={person.id}
+          data-can-answer={person.can_answer ? 'true' : undefined}
+          onClick={(e) => { e.stopPropagation(); onOpen(); }}
+          className={cn(
+            'flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] font-semibold',
+            person.can_answer ? 'bg-warning/10 text-warning hover:bg-warning/20' : 'bg-muted text-muted-foreground hover:bg-muted/80',
+          )}
+        >
+          <UserRound className="size-3.5 flex-none" aria-hidden />
+          <span className="min-w-0 truncate">
+            {person.can_answer ? i18n('kanbanPipelines.boardCard.personYours') : i18n('kanbanPipelines.boardCard.personOther')}
+            {person.deadline_at !== null && (
+              <span className="font-normal">
+                {' · '}{i18n('kanbanPipelines.boardCard.personDeadline', { date: formatDateTime(person.deadline_at, { dateStyle: 'short', timeStyle: 'short' }) })}
+              </span>
+            )}
+          </span>
+        </button>
+      )}
       {held && (
         <div
           data-dispatch-wait={t.dispatch_wait?.code}
@@ -156,6 +184,15 @@ export function KanbanTaskCard({
             <span className="font-medium text-foreground">{held.label}</span>
             <span className="whitespace-nowrap"> · {held.since}</span>
           </span>
+        </div>
+      )}
+      {approval && (
+        <div
+          data-awaiting-approval={approval.id}
+          className="flex min-w-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[11px] font-semibold text-warning"
+        >
+          <UserCheck className="size-3.5 flex-none" aria-hidden />
+          <span className="min-w-0 truncate">{approvalPill(approval)}</span>
         </div>
       )}
       {waiting && (

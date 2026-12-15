@@ -4,7 +4,9 @@ import { contentLanded } from './squash-proof.js';
 import { loadConfig } from './agent-config.js';
 import { integrationOfTask } from './chain-landing.js';
 import { localTargetOf } from './git-integration.js';
-import { db, dbApi, isCodeOnlyPipeline, type TaskRow } from './db.js';
+import { db, dbApi, type TaskRow } from './db.js';
+import { isCodeOnlyPipeline } from './pipeline-modes.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 
 /** Null distinguishes an unavailable inspection from an empty branch. */
 export type GitInspection = {
@@ -382,7 +384,7 @@ export function mergedShaOwner(
 /** Where git can tell whether a task's sha landed: its worktree, else its agent's repository. */
 export function taskRepo(task: TaskRow): string | null {
   if (task.worktree_path && existsSync(task.worktree_path)) return task.worktree_path;
-  try { return loadConfig(task.agent_name).cwd ?? null; } catch { return null; }
+  try { return loadConfig(taskRepoAgentOf(task)).cwd ?? null; } catch { return null; }
 }
 
 /** The sha a `merge` task's DONE will carry: the one sent, else the stored one,
