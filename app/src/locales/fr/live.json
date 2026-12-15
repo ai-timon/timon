@@ -1,0 +1,88 @@
+{
+  "live": {
+    "nav": {
+      "talk": "Parler à Timon",
+      "inCall": "En appel avec Timon",
+      "shortcut": "Parler à Timon (Alt+Maj+T)"
+    },
+    "card": {
+      "title": "Timon Live",
+      "opening": "Ouverture de l'appel…",
+      "listening": "À l'écoute",
+      "youSpeak": "Vous parlez…",
+      "timonSpeaks": "Timon parle…",
+      "micClosed": "Micro fermé",
+      "close": "Fermer la carte (l'appel continue)",
+      "simulatedVoice": "Voix simulée : le micro reste fermé",
+      "simulatedAgents": "Agents simulés : lecture seule, sans IA",
+      "disabled": "Timon Live est désactivé. Activez-le dans les Réglages, rubrique Voix.",
+      "empty": "Votre fil avec Timon est vide. Parlez, ou écrivez.",
+      "spoken": "Dit à voix haute",
+      "journalOnly": "Entendu après le raccrochage : gardé dans le fil, jamais exécuté",
+      "jobs": "Travaux",
+      "inputLabel": "Parler à Timon par écrit",
+      "inputPlaceholder": "Écrivez ce que vous diriez…",
+      "send": "Envoyer",
+      "start": "Parler",
+      "hangUp": "Raccrocher",
+      "interrupt": "Interrompre",
+      "erase": "Effacer le fil"
+    },
+    "job": {
+      "title": "{agent} sur {project}",
+      "state": {
+        "reserved": "Enregistré",
+        "dispatching": "Démarrage",
+        "running": "En cours",
+        "uncertain": "État à vérifier",
+        "done": "Terminé",
+        "stopped": "Arrêté",
+        "frozen": "Non démarré"
+      },
+      "verdict": {
+        "success": "Tests réussis",
+        "failure": "Échec de test confirmé",
+        "blocked": "Vérification bloquée",
+        "refused": "Refusé",
+        "reviewed": "Relecture écrite",
+        "to_verify": "À vérifier"
+      },
+      "uncertain": "Ce travail a pu démarrer avant une interruption. Timon ne le relancera pas tout seul : vérifiez-le avant de le redemander.",
+      "toVerify": "Deux résultats se contredisent pour la même exécution : rien ne sera annoncé avant le rapprochement avec la source.",
+      "blocked": {
+        "missing": "Aucun rapport à lire : aucun verdict n'a été donné.",
+        "unreadable": "Le rapport est illisible : aucun verdict n'a été donné.",
+        "incomplete": "L'exécution n'est pas terminée : aucun verdict n'a été donné."
+      },
+      "counts": "{failed, plural, =0 {Aucun test en échec sur {total}} one {# test en échec sur {total}} other {# tests en échec sur {total}}}",
+      "failure": "{id} : {title} (attendu {expected}, obtenu {actual})",
+      "noFinding": "Rien à signaler.",
+      "contradiction": "« {first} » contredit « {second} »",
+      "announceHere": "Me prévenir ici en cas d'échec",
+      "mute": "Ne pas annoncer",
+      "stop": "Arrêter"
+    },
+    "say": {
+      "testFailure": "Sur {project}, {failed} test sur {total} échoue : {title}.",
+      "failure": "Sur {project}, la vérification de {agent} a échoué. Le détail est à l'écrit."
+    },
+    "notice": {
+      "accepted": "Demande enregistrée : {count, plural, one {# travail} other {# travaux}} sur {project}. Continuons, je vous préviens comme convenu.",
+      "refused": "Je n'ai pas pu enregistrer cette demande ({reason}). Rien n'a été lancé.",
+      "closedElsewhere": "Cet appel a continué dans une autre fenêtre.",
+      "disabled": "Timon Live a été désactivé : l'appel est terminé. Les travaux acceptés continuent et leurs résultats restent écrits.",
+      "openFailed": "L'appel n'a pas pu démarrer ({reason})."
+    },
+    "demo": {
+      "stepRequest": "Démo 1 : la demande",
+      "stepFollowUp": "Démo 2 : parler de Boréal",
+      "stepStop": "Démo : un arrêt ambigu",
+      "request": "Sur Atlas, demande à Léa de consulter le dernier rapport de tests et à Paul de relire la documentation. Préviens-moi seulement si un test échoue. En attendant, réfléchissons à la page d'accueil de Boréal.",
+      "followUp": "Pour Boréal, j'aimerais une page pensée pour les indépendants. Propose deux accroches.",
+      "ambiguousStop": "Arrête celle-là.",
+      "replyFollowUp": "Deux pistes : « Votre activité, sans la paperasse. » ou « Travaillez à votre rythme, Boréal s'occupe du reste. »",
+      "replyAmbiguousStop": "Laquelle : la lecture du rapport de tests, ou la relecture de la documentation ?",
+      "replyUnknown": "(Simulation) Je vous entends. Dans cette démonstration, je ne comprends que les phrases du scénario."
+    }
+  }
+}

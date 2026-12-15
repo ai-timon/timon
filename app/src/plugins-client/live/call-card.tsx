@@ -1,0 +1,208 @@
+'use client';
+
+/**
+ * The Live call card: the thread with Timon, the work it started and the
+ * controls of the call. It floats above every page through the app's single
+ * toaster, so changing page never closes it; closing it never ends the call.
+ *
+ * What is simulated says so: the voice engine and, in this version, the
+ * agents (a read-only reading of one file, no AI). The microphone is never
+ * opened by the simulation.
+ */
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { MessageSquareText, PhoneOff, Play, Square, X } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import type { LiveJob, LiveSession } from '@/lib/live/session';
+
+function useLive(session: LiveSession) {
+  return useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+}
+
+function stateLabel(job: LiveJob): string {
+  if (job.state === 'done' || job.state === 'stopped') {
+    if (job.verdict) return t(`live.job.verdict.${job.verdict}`);
+  }
+  return t(`live.job.state.${job.state}`);
+}
+
+function JobDetail({ job }: { job: LiveJob }): ReactElement | null {
+  const r = job.result ?? {};
+  if (job.state === 'uncertain') return <p className="text-[12px] text-muted-foreground">{t('live.job.uncertain')}</p>;
+  if (job.verdict === 'to_verify') return <p className="text-[12px] text-muted-foreground">{t('live.job.toVerify')}</p>;
+  if (job.verdict === 'blocked') {
+    const reason = typeof r.reason === 'string' ? r.reason : 'missing';
+    return <p className="text-[12px] text-muted-foreground">{t(`live.job.blocked.${reason === 'unreadable' || reason === 'incomplete' ? reason : 'missing'}`)}</p>;
+  }
+  if (job.verdict === 'failure' || job.verdict === 'success') {
+    const failures = Array.isArray(r.failures) ? (r.failures as Array<{ id: string; title: string; expected: unknown; actual: unknown }>) : [];
+    return (
+      <div className="space-y-1 text-[12px] text-muted-foreground">
+        <p>{t('live.job.counts', { failed: Number(r.failed ?? 0), total: Number(r.total ?? 0) })}</p>
+        {failures.map((f) => (
+          <p key={f.id}>{t('live.job.failure', { id: f.id, title: f.title, expected: String(f.expected ?? ''), actual: String(f.actual ?? '') })}</p>
+        ))}
+      </div>
+    );
+  }
+  if (job.verdict === 'reviewed') {
+    const findings = Array.isArray(r.findings) ? (r.findings as Array<{ first: string; second: string }>) : [];
+    if (findings.length === 0) return <p className="text-[12px] text-muted-foreground">{t('live.job.noFinding')}</p>;
+    return (
+      <div className="space-y-1 text-[12px] text-muted-foreground">
+        {findings.map((f) => <p key={f.first}>{t('live.job.contradiction', { first: f.first, second: f.second })}</p>)}
+      </div>
+    );
+  }
+  return null;
+}
+
+function JobCard({ job, session, live }: { job: LiveJob; session: LiveSession; live: boolean }): ReactElement {
+  const announcing = job.policy === 'on_failure' && job.announceHere;
+  const running = job.state === 'reserved' || job.state === 'dispatching' || job.state === 'running';
+  return (
+    <li className="space-y-1.5 rounded-lg bg-muted/50 p-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-[12.5px] font-medium">{t('live.job.title', { agent: job.agent, project: job.project })}</span>
+        <span className={cn('shrink-0 text-[11.5px]', job.verdict === 'failure' ? 'text-destructive' : 'text-muted-foreground')}>{stateLabel(job)}</span>
+      </div>
+      <p className="text-[12px]">{job.action}</p>
+      <JobDetail job={job} />
+      <div className="flex flex-wrap gap-1.5">
+        {live && job.kind === 'test-report' && job.state !== 'stopped' && (
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => void session.setPolicy(job.id, announcing ? 'never' : 'on_failure')}>
+            {announcing ? t('live.job.mute') : t('live.job.announceHere')}
+          </Button>
+        )}
+        {running && (
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => void session.stopJob(job.id)}>
+            <Square aria-hidden />
+            {t('live.job.stop')}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function LiveCallCard({ session, onDemo }: { session: LiveSession; onDemo: (step: 'request' | 'followUp' | 'ambiguousStop') => void }): ReactElement {
+  const s = useLive(session);
+  const [draft, setDraft] = useState('');
+  const end = useRef<HTMLDivElement | null>(null);
+  const live = s.phase === 'live';
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [s.bubbles.length]);
+
+  const send = () => {
+    if (!draft.trim()) return;
+    session.hear(draft);
+    setDraft('');
+  };
+
+  return (
+    <section
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="timon-live-title"
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); session.closeCard(); } }}
+      className="flex max-h-[min(36rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 rounded-xl bg-background p-3.5 text-foreground shadow-lg ring-1 ring-foreground/5"
+    >
+      <header className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 id="timon-live-title" className="text-[13.5px] font-semibold">{t('live.card.title')}</h2>
+          <p className="text-[11.5px] text-muted-foreground" aria-live="polite">
+            {s.phase === 'opening' ? t('live.card.opening')
+              : live ? (s.speaking ? t('live.card.timonSpeaks') : s.userSpeaking ? t('live.card.youSpeak') : t('live.card.listening'))
+                : t('live.card.micClosed')}
+          </p>
+        </div>
+        <Button size="icon" variant="ghost" className="size-7" aria-label={t('live.card.close')} onClick={() => session.closeCard()}>
+          <X aria-hidden />
+        </Button>
+      </header>
+
+      <div className="flex flex-wrap gap-1.5 text-[11px]">
+        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{t('live.card.simulatedVoice')}</span>
+        {s.simulatedExecutor && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{t('live.card.simulatedAgents')}</span>}
+      </div>
+
+      {s.enabled === false ? (
+        <p className="text-[12.5px] text-muted-foreground">{t('live.card.disabled')}</p>
+      ) : (
+        <>
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1" aria-live="polite">
+            {s.bubbles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('live.card.empty')}</p>}
+            {s.bubbles.map((b) => (
+              <div key={b.id} className={cn('rounded-lg px-2.5 py-1.5 text-[12.5px]', b.role === 'user' ? 'ml-6 bg-primary/10' : b.role === 'notice' ? 'bg-muted/40 text-muted-foreground' : 'mr-6 bg-muted/60')}>
+                <p>{b.text}</p>
+                {b.spoken && <p className="text-[10.5px] text-muted-foreground">{t('live.card.spoken')}</p>}
+                {b.journalOnly && <p className="text-[10.5px] text-muted-foreground">{t('live.card.journalOnly')}</p>}
+              </div>
+            ))}
+            {s.userSpeaking && s.partial && <p className="ml-6 text-[12px] text-muted-foreground">{s.partial}</p>}
+            <div ref={end} />
+          </div>
+
+          {s.jobs.length > 0 && (
+            <div className="space-y-1.5">
+              <h3 className="text-[12px] font-semibold">{t('live.card.jobs')}</h3>
+              <ul className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                {s.jobs.map((job) => <JobCard key={job.id} job={job} session={session} live={live} />)}
+              </ul>
+            </div>
+          )}
+
+          {live && (
+            <div className="space-y-2">
+              <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
+                <label className="sr-only" htmlFor="timon-live-input">{t('live.card.inputLabel')}</label>
+                <Input
+                  id="timon-live-input"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={t('live.card.inputPlaceholder')}
+                  className="h-8 min-w-0 flex-1 px-2.5 text-[12.5px] md:text-[12.5px] [@media_(pointer:coarse)]:text-[16px]"
+                />
+                <Button type="submit" size="sm" variant="secondary" aria-label={t('live.card.send')}>
+                  <MessageSquareText aria-hidden />
+                </Button>
+              </form>
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('request')}>{t('live.demo.stepRequest')}</Button>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('followUp')}>{t('live.demo.stepFollowUp')}</Button>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('ambiguousStop')}>{t('live.demo.stepStop')}</Button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {live || s.phase === 'opening' ? (
+              <>
+                <Button size="sm" variant="destructive" onClick={() => session.hangup()}>
+                  <PhoneOff aria-hidden />
+                  {t('live.card.hangUp')}
+                </Button>
+                {s.speaking && (
+                  <Button size="sm" variant="outline" onClick={() => session.interrupt()}>{t('live.card.interrupt')}</Button>
+                )}
+              </>
+            ) : (
+              <>
+                <Button size="sm" onClick={() => void session.start()} disabled={s.enabled !== true}>
+                  <Play aria-hidden />
+                  {t('live.card.start')}
+                </Button>
+                {(s.bubbles.length > 0 || s.jobs.length > 0) && (
+                  <Button size="sm" variant="ghost" onClick={() => void session.eraseThread()}>{t('live.card.erase')}</Button>
+                )}
+              </>
+            )}
+          </div>
+          {s.error && <p role="alert" className="text-[12px] text-destructive">{s.error}</p>}
+        </>
+      )}
+    </section>
+  );
+}

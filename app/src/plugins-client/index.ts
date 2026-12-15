@@ -48,6 +48,7 @@ import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
 import { telemetryClient } from './telemetry';
 import { updatesClient } from './updates';
+import { liveClient } from './live';
 
 export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   uiThemeClient,
@@ -93,4 +94,5 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   chromeExtensionClient,
   telemetryClient,
   updatesClient,
+  liveClient,
 ];

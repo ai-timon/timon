@@ -1,0 +1,88 @@
+{
+  "live": {
+    "nav": {
+      "talk": "Talk to Timon",
+      "inCall": "In a call with Timon",
+      "shortcut": "Talk to Timon (Alt+Shift+T)"
+    },
+    "card": {
+      "title": "Timon Live",
+      "opening": "Opening the call…",
+      "listening": "Listening",
+      "youSpeak": "You are speaking…",
+      "timonSpeaks": "Timon is speaking…",
+      "micClosed": "Microphone closed",
+      "close": "Close the card (the call goes on)",
+      "simulatedVoice": "Simulated voice: the microphone stays closed",
+      "simulatedAgents": "Simulated agents: a read-only reading, no AI",
+      "disabled": "Timon Live is turned off. Turn it on in Settings, under Voice.",
+      "empty": "Your thread with Timon is empty. Start talking, or type.",
+      "spoken": "Said aloud",
+      "journalOnly": "Heard after you hung up: kept in the thread, never acted on",
+      "jobs": "Work",
+      "inputLabel": "Talk to Timon in writing",
+      "inputPlaceholder": "Type what you would say…",
+      "send": "Send",
+      "start": "Start talking",
+      "hangUp": "Hang up",
+      "interrupt": "Interrupt",
+      "erase": "Erase the thread"
+    },
+    "job": {
+      "title": "{agent} on {project}",
+      "state": {
+        "reserved": "Recorded",
+        "dispatching": "Starting",
+        "running": "In progress",
+        "uncertain": "State to verify",
+        "done": "Done",
+        "stopped": "Stopped",
+        "frozen": "Not started"
+      },
+      "verdict": {
+        "success": "Tests passed",
+        "failure": "Test failure confirmed",
+        "blocked": "Check blocked",
+        "refused": "Refused",
+        "reviewed": "Review written",
+        "to_verify": "To verify"
+      },
+      "uncertain": "This work may have started before an interruption. Timon will not start it again by itself: check it before asking again.",
+      "toVerify": "Two results disagree for the same run: nothing will be said until the source settles it.",
+      "blocked": {
+        "missing": "No report to read: no verdict was given.",
+        "unreadable": "The report cannot be read: no verdict was given.",
+        "incomplete": "The run did not finish: no verdict was given."
+      },
+      "counts": "{failed, plural, =0 {No test fails out of {total}} one {# test fails out of {total}} other {# tests fail out of {total}}}",
+      "failure": "{id}: {title} (expected {expected}, got {actual})",
+      "noFinding": "Nothing to point out.",
+      "contradiction": "“{first}” contradicts “{second}”",
+      "announceHere": "Tell me here if it fails",
+      "mute": "Do not announce",
+      "stop": "Stop"
+    },
+    "say": {
+      "testFailure": "On {project}, {failed} test out of {total} fails: {title}.",
+      "failure": "On {project}, the check by {agent} failed. The details are in writing."
+    },
+    "notice": {
+      "accepted": "Request recorded: {count, plural, one {# job} other {# jobs}} on {project}. Carry on, I will keep you posted as agreed.",
+      "refused": "I could not record this request ({reason}). Nothing was started.",
+      "closedElsewhere": "This call carried on in another window.",
+      "disabled": "Timon Live was turned off: the call is over. Accepted work goes on, and its results stay in writing.",
+      "openFailed": "The call could not start ({reason})."
+    },
+    "demo": {
+      "stepRequest": "Demo 1: the request",
+      "stepFollowUp": "Demo 2: talk about Boreal",
+      "stepStop": "Demo: an unclear stop",
+      "request": "On Atlas, ask Lea to look at the latest test report and Paul to review the documentation. Only tell me if a test fails. Meanwhile, let's think about the Boreal home page.",
+      "followUp": "For Boreal, I'd like a page designed for freelancers. Suggest two headlines.",
+      "ambiguousStop": "Stop that one.",
+      "replyFollowUp": "Two ideas: “Your business, without the paperwork.” or “Work at your pace, Boreal handles the rest.”",
+      "replyAmbiguousStop": "Which one: reading the test report, or reviewing the documentation?",
+      "replyUnknown": "(Simulation) I hear you. In this demonstration I only understand the scenario's sentences."
+    }
+  }
+}
