@@ -76,7 +76,7 @@ function refusal(e: LiveError) {
     case 'live_proposal_conflict': return apiError('live_proposal_conflict', 'this proposal was already made with another content');
     case 'live_project_not_found': return apiError('live_project_not_found', 'project not found');
     case 'live_turn_unknown': return apiError('live_turn_unknown', 'no finalized turn of this call matches the proposal');
-    case 'live_turn_used': return apiError('live_turn_used', 'this turn already backs another request', { request: d.request ?? '' });
+    case 'live_turn_used': return apiError('live_turn_used', 'this turn already backs another request');
     case 'live_job_key_repeated': return apiError('live_job_key_repeated', 'two jobs share a key', { job: d.job ?? '' });
     case 'live_job_refused': return apiError('live_job_refused', 'a job cannot be accepted', { job: d.job ?? '', reason: d.reason ?? '' });
     case 'live_job_not_found': return apiError('live_job_not_found', 'job not found');
