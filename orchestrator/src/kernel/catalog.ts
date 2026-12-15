@@ -81,6 +81,8 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/telegram', name: './plugins-bundled/telegram/index.js', tier: 'opt' },
   { id: '@timon/tts', name: './plugins-bundled/tts/index.js', tier: 'opt' },
   { id: '@timon/gpt-live', name: './plugins-bundled/gpt-live/index.js', tier: 'opt' },
+  // Timon Live: a spoken thread across every screen. Its own setting keeps it off by default.
+  { id: '@timon/live', name: './plugins-bundled/live/index.js', tier: 'opt' },
   { id: '@timon/video-factory', name: './plugins-bundled/video-factory/index.js', tier: 'opt' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },

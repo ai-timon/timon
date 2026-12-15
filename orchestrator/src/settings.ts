@@ -676,6 +676,9 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_GPT_LIVE_ENABLED', type: 'bool', default: false, group: 'Voice', owner: '@timon/gpt-live',
     label: 'GPT-Live conversation mode',
     description: "Adds a live voice conversation button to the chat composer. Uses the OPENAI_GPT_LIVE_API_KEY secret, billed per minute by OpenAI." },
+  { key: 'TIMON_LIVE_ENABLED', type: 'bool', default: false, group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live (prototype)',
+    description: "Adds \"Talk to Timon\" at the foot of the navigation: one spoken thread across every screen, while agents work. Off refuses new calls and new work; work already accepted keeps its written results." },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((d) => [d.key, d]));

@@ -1,0 +1,67 @@
+/**
+ * The Live service: the ledger, the executor that does the work, and the
+ * voice engines a call may use. Routes and tests drive it; it owns the only
+ * path from a reserved job to a started one.
+ */
+import type { JobRow, LiveError, LiveLedger } from './ledger.js';
+import type { LiveExecutor } from './executor.js';
+
+export type Locality = 'local' | 'remote' | 'unknown';
+
+/** The parts of a voice engine Timon knows the locality of. A part not
+ *  listed is `unknown`, which strict local mode refuses like a remote one. */
+export const ENGINE_PARTS: Readonly<Record<string, Locality>> = {
+  simulation: 'local',
+  'gpt-live': 'remote',
+  // The desktop app's sherpa dictation and Piper synthesis run on this machine.
+  'sherpa-local': 'local',
+  piper: 'local',
+};
+
+export type EngineChoice = { id: string; parts?: { stt?: string; dialogue?: string; tts?: string } };
+
+/** Every part an engine is made of, with where it runs. */
+export function engineParts(engine: EngineChoice): Array<{ part: string; locality: Locality }> {
+  const names = engine.id === 'chain'
+    ? [engine.parts?.stt, engine.parts?.dialogue, engine.parts?.tts].map((p) => p ?? 'missing')
+    : [engine.id];
+  return names.map((part) => ({ part, locality: ENGINE_PARTS[part] ?? 'unknown' }));
+}
+
+/** What keeps a call from being "everything on this machine": the engine's
+ *  parts that are not local, and the executor if it is not. */
+export function strictLocalBlockers(engine: EngineChoice, executor: Pick<LiveExecutor, 'id' | 'local'>): string[] {
+  const blockers = engineParts(engine).filter((p) => p.locality !== 'local').map((p) => p.part);
+  if (!executor.local) blockers.push(`executor:${executor.id}`);
+  return blockers;
+}
+
+export class LiveService {
+  constructor(readonly ledger: LiveLedger, readonly executor: LiveExecutor) {}
+
+  /** Hands a reserved job to the executor, once. */
+  async dispatch(jobId: string): Promise<void> {
+    const job = this.ledger.claim(jobId);
+    if (!job) return;
+    try {
+      const receipt = await this.executor.start(job, (id, result) => { this.ledger.recordResult(id, result); });
+      this.ledger.started(job.id, receipt);
+    } catch {
+      this.ledger.uncertain(job.id);
+    }
+  }
+
+  dispatchAll(jobs: readonly JobRow[]): void {
+    for (const job of jobs) void this.dispatch(job.id);
+  }
+
+  /** At startup: settle what a stop left half-done, then hand over the jobs
+   *  that were reserved and never taken. */
+  recover(): { recovered: number; uncertain: number } {
+    const counts = this.ledger.reconcile((job) => this.executor.find(job), (job) => this.executor.alive(job));
+    this.dispatchAll(this.ledger.reservedJobs());
+    return counts;
+  }
+}
+
+export type { LiveError };
