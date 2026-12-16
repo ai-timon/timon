@@ -646,6 +646,7 @@
     "live_job_key_repeated": "Two jobs of the request share the name {job}.",
     "live_job_refused": "The job {job} cannot be accepted ({reason}).",
     "live_job_not_found": "This work does not exist.",
+    "live_launch_denied": "Your account may not start work on this project.",
     "mission_refused": "Connecting an app is your gesture, not an agent's.",
     "mcp_app_unknown": "This connector is not in the catalogue.",
     "mcp_app_id_taken": "An MCP server named {id} already exists and was not added from the connectors.",

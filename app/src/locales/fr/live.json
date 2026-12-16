@@ -15,7 +15,7 @@
       "close": "Fermer la carte (l'appel continue)",
       "simulatedVoice": "Voix simulée : le micro reste fermé",
       "simulatedAgents": "Agents simulés : lecture seule, sans IA",
-      "disabled": "Timon Live est désactivé. Activez-le dans les Réglages, rubrique Voix.",
+      "disabled": "Timon Live est désactivé. Activez-le dans Réglages, Plugins, Timon Live.",
       "empty": "Votre fil avec Timon est vide. Parlez, ou écrivez.",
       "spoken": "Dit à voix haute",
       "journalOnly": "Entendu après le raccrochage : gardé dans le fil, jamais exécuté",

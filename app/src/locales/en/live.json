@@ -15,7 +15,7 @@
       "close": "Close the card (the call goes on)",
       "simulatedVoice": "Simulated voice: the microphone stays closed",
       "simulatedAgents": "Simulated agents: a read-only reading, no AI",
-      "disabled": "Timon Live is turned off. Turn it on in Settings, under Voice.",
+      "disabled": "Timon Live is turned off. Turn it on in Settings, Plugins, Timon Live.",
       "empty": "Your thread with Timon is empty. Start talking, or type.",
       "spoken": "Said aloud",
       "journalOnly": "Heard after you hung up: kept in the thread, never acted on",
