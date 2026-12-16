@@ -26,7 +26,26 @@
       "start": "Parler",
       "hangUp": "Raccrocher",
       "interrupt": "Interrompre",
-      "erase": "Effacer le fil"
+      "erase": "Effacer le fil",
+      "micOpen": "Micro ouvert"
+    },
+    "engine": {
+      "chain": "Chaîne vocale",
+      "simulation": "Voix simulée",
+      "passedOver": "{engine} n'est pas utilisée : {reason}.",
+      "why": {
+        "not-local": "une de ses pièces peut quitter cet ordinateur",
+        "no-answer": "elle n'a pas répondu à temps",
+        "failed": "elle n'a pas pu démarrer",
+        "no-dictation": "aucune dictée n'est disponible ici",
+        "no-voice": "ce navigateur n'a pas de voix",
+        "no-dialogue": "aucun fournisseur d'IA ne peut tenir la conversation"
+      }
+    },
+    "chain": {
+      "micLost": "Je ne vous entends plus : le micro s'est arrêté. Vous pouvez continuer par écrit.",
+      "noDialogue": "Aucun fournisseur d'IA ne peut me faire répondre pour l'instant. Rien n'a été lancé.",
+      "noAnswer": "Je n'ai pas de réponse à vous donner cette fois. Rien n'a été lancé."
     },
     "job": {
       "title": "{agent} sur {project}",
@@ -71,7 +90,9 @@
       "refused": "Je n'ai pas pu enregistrer cette demande ({reason}). Rien n'a été lancé.",
       "closedElsewhere": "Cet appel a continué dans une autre fenêtre.",
       "disabled": "Timon Live a été désactivé : l'appel est terminé. Les travaux acceptés continuent et leurs résultats restent écrits.",
-      "openFailed": "L'appel n'a pas pu démarrer ({reason})."
+      "openFailed": "L'appel n'a pas pu démarrer ({reason}).",
+      "noEngine": "Aucun moteur vocal ne peut fonctionner ici avec les réglages actuels.",
+      "fallback": "{skipped} Timon utilise : {engine}."
     },
     "demo": {
       "stepRequest": "Démo 1 : la demande",
@@ -82,7 +103,9 @@
       "ambiguousStop": "Arrête celle-là.",
       "replyFollowUp": "Deux pistes : « Votre activité, sans la paperasse. » ou « Travaillez à votre rythme, Boréal s'occupe du reste. »",
       "replyAmbiguousStop": "Laquelle : la lecture du rapport de tests, ou la relecture de la documentation ?",
-      "replyUnknown": "(Simulation) Je vous entends. Dans cette démonstration, je ne comprends que les phrases du scénario."
+      "replyUnknown": "(Simulation) Je vous entends. Dans cette démonstration, je ne comprends que les phrases du scénario.",
+      "actionTests": "Lire le dernier rapport de tests et donner un verdict.",
+      "actionDocs": "Relire la documentation et signaler les consignes contradictoires."
     }
   }
 }

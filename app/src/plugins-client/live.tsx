@@ -19,8 +19,12 @@ import { toast } from 'sonner';
 import { useNavChrome } from '@/components/nav-link';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { presentEngineConsent } from '@/components/dictation/engine-consent-card';
+import { chainDeclaration, chainEngine, chainLocality, type ChainParts } from '@/lib/live/chain';
 import { simulatedEngine, type DemoScript } from '@/lib/live/engine';
-import { createLiveSession, type LiveAnnouncement, type LiveFetch, type LiveSession } from '@/lib/live/session';
+import { dictationListener, serverThinker, systemSpeaker } from '@/lib/live/parts';
+import { chooseLiveEngine, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
+import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession } from '@/lib/live/session';
 import { LiveCallCard } from './live/call-card';
 import type { BundledClientPlugin } from './types';
 
@@ -65,19 +69,77 @@ function demoScript(): DemoScript {
     followUp: t('live.demo.followUp'),
     ambiguousStop: t('live.demo.ambiguousStop'),
     replies: { followUp: t('live.demo.replyFollowUp'), ambiguousStop: t('live.demo.replyAmbiguousStop'), unknown: t('live.demo.replyUnknown') },
+    actions: { tests: t('live.demo.actionTests'), docs: t('live.demo.actionDocs') },
   };
 }
 
-const project = (slug: string) => slug.charAt(0).toUpperCase() + slug.slice(1); // shortcut: the slug stands for the project's name; read the name from the server once projects are listed in the card
-
 /** One sentence about a finished job, from the facts the server handed over. */
 function phrase(a: LiveAnnouncement): string {
+  const project = a.projectName ?? a.project;
   const failures = Array.isArray(a.summary.failures) ? (a.summary.failures as Array<{ title?: unknown }>) : [];
   const title = typeof failures[0]?.title === 'string' ? failures[0].title : '';
   if (typeof a.summary.total === 'number' && typeof a.summary.failed === 'number' && title) {
-    return t('live.say.testFailure', { project: project(a.project), failed: a.summary.failed, total: a.summary.total, title });
+    return t('live.say.testFailure', { project, failed: a.summary.failed, total: a.summary.total, title });
   }
-  return t('live.say.failure', { project: project(a.project), agent: a.agent });
+  return t('live.say.failure', { project, agent: a.agentName ?? a.agent });
+}
+
+/** What Timon says when the chain's dialogue gives no answer: the call goes on, nothing started. */
+function failLine(code: string): string {
+  if (code.startsWith('listener:')) return t('live.chain.micLost');
+  if (code === 'live_dialogue_unavailable') return t('live.chain.noDialogue');
+  return t('live.chain.noAnswer');
+}
+
+const windowTimers = { setTimeout: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clearTimeout: (h: unknown) => window.clearTimeout(h as number) };
+
+// The chain's parts are read once per choice, so the engine created is the one that was judged.
+let dialogueReady = false;
+let chainParts: ChainParts | null = null;
+function readChainParts(): ChainParts | null {
+  const listener = dictationListener(presentEngineConsent);
+  const speaker = systemSpeaker();
+  return listener && speaker ? { listener, speaker, thinker: serverThinker(liveFetch) } : null;
+}
+
+/** The product's engines: the chain first, the simulation as the last resort. */
+function productEngines(): LiveEngineEntry[] {
+  const chain: LiveEngineEntry = {
+    id: 'chain',
+    get label() { return t('live.engine.chain'); },
+    locality: () => (chainParts ? chainLocality(chainParts) : 'unknown'),
+    declaration: () => (chainParts ? chainDeclaration(chainParts) : { id: 'chain' }),
+    async availability() {
+      if (!dialogueReady) return { ok: false, reason: 'no-dialogue' };
+      if (!chainParts) return { ok: false, reason: systemSpeaker() ? 'no-dictation' : 'no-voice' };
+      return { ok: true };
+    },
+    create: () => chainEngine(chainParts as ChainParts, failLine),
+  };
+  const simulation: LiveEngineEntry = {
+    id: 'simulation',
+    get label() { return t('live.engine.simulation'); },
+    locality: () => 'local',
+    declaration: () => ({ id: 'simulation' }),
+    availability: async () => ({ ok: true }),
+    create: () => simulatedEngine(demoScript(), windowTimers),
+  };
+  return [chain, simulation];
+}
+
+async function chooseEngine(rule: { preferred: string; localOnly: boolean }, dialogue: boolean): Promise<ChosenEngine | null> {
+  dialogueReady = dialogue;
+  // Read before the rule runs: the chain's locality is that of its parts.
+  chainParts = readChainParts();
+  const choice = await chooseLiveEngine(rule);
+  if (!choice.entry) return null;
+  return {
+    engine: choice.entry.create(),
+    declaration: choice.entry.declaration(),
+    label: choice.entry.label,
+    strictLocal: rule.localOnly,
+    passedOver: choice.skipped.map((s) => t('live.engine.passedOver', { engine: s.label, reason: t(`live.engine.why.${s.reason}`) })),
+  };
 }
 
 let session: LiveSession | null = null;
@@ -85,7 +147,7 @@ let session: LiveSession | null = null;
 function getSession(): LiveSession {
   session ??= createLiveSession({
     fetch: liveFetch,
-    engine: () => simulatedEngine(demoScript(), { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (h) => window.clearTimeout(h as number) }),
+    engine: chooseEngine,
     deviceId,
     phrase,
     notice: (key, vars) => t(`live.notice.${key}`, vars),
@@ -155,6 +217,7 @@ export const liveClient: BundledClientPlugin = {
     const s = getSession();
     void s.refreshStatus();
     ctx.register({ slot: 'nav.footer' }, TalkToTimon);
+    for (const entry of productEngines()) ctx.onDispose(registerLiveEngine(entry));
 
     // The card follows the session, not a component: open, it stays open
     // across pages until the person closes it.

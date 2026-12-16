@@ -66,7 +66,7 @@ function JobCard({ job, session, live }: { job: LiveJob; session: LiveSession; l
   return (
     <li className="space-y-1.5 rounded-lg bg-muted/50 p-2.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-[12.5px] font-medium">{t('live.job.title', { agent: job.agent, project: job.project })}</span>
+        <span className="min-w-0 truncate text-[12.5px] font-medium">{t('live.job.title', { agent: job.agentName ?? job.agent, project: job.projectName ?? job.project })}</span>
         <span className={cn('shrink-0 text-[11.5px]', job.verdict === 'failure' ? 'text-destructive' : 'text-muted-foreground')}>{stateLabel(job)}</span>
       </div>
       <p className="text-[12px]">{job.action}</p>
@@ -107,7 +107,7 @@ export function LiveCallCard({ session, onDemo }: { session: LiveSession; onDemo
       aria-modal="false"
       aria-labelledby="timon-live-title"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); session.closeCard(); } }}
-      className="flex max-h-[min(36rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col gap-3 rounded-xl bg-background p-3.5 text-foreground shadow-lg ring-1 ring-foreground/5"
+      className="flex max-h-[min(36rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-2rem))] [@media_(pointer:coarse)]:max-h-[60dvh] flex-col gap-3 rounded-xl bg-background p-3.5 text-foreground shadow-lg ring-1 ring-foreground/5"
     >
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -124,7 +124,10 @@ export function LiveCallCard({ session, onDemo }: { session: LiveSession; onDemo
       </header>
 
       <div className="flex flex-wrap gap-1.5 text-[11px]">
-        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{t('live.card.simulatedVoice')}</span>
+        {s.engine === 'simulation' || (s.phase === 'idle' && !s.dialogue)
+          ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{t('live.card.simulatedVoice')}</span>
+          : s.engineLabel && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{s.engineLabel}</span>}
+        {s.realMicrophone && live && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{t('live.card.micOpen')}</span>}
         {s.simulatedExecutor && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{t('live.card.simulatedAgents')}</span>}
       </div>
 

@@ -26,7 +26,26 @@
       "start": "Start talking",
       "hangUp": "Hang up",
       "interrupt": "Interrupt",
-      "erase": "Erase the thread"
+      "erase": "Erase the thread",
+      "micOpen": "Microphone open"
+    },
+    "engine": {
+      "chain": "Voice chain",
+      "simulation": "Simulated voice",
+      "passedOver": "{engine} is not used: {reason}.",
+      "why": {
+        "not-local": "one of its parts may leave this computer",
+        "no-answer": "it did not answer in time",
+        "failed": "it could not start",
+        "no-dictation": "no dictation is available here",
+        "no-voice": "this browser has no voice",
+        "no-dialogue": "no AI provider can hold the conversation"
+      }
+    },
+    "chain": {
+      "micLost": "I can no longer hear you: the microphone stopped. You can carry on in writing.",
+      "noDialogue": "No AI provider can make me answer right now. Nothing was started.",
+      "noAnswer": "I have no answer to give you this time. Nothing was started."
     },
     "job": {
       "title": "{agent} on {project}",
@@ -71,7 +90,9 @@
       "refused": "I could not record this request ({reason}). Nothing was started.",
       "closedElsewhere": "This call carried on in another window.",
       "disabled": "Timon Live was turned off: the call is over. Accepted work goes on, and its results stay in writing.",
-      "openFailed": "The call could not start ({reason})."
+      "openFailed": "The call could not start ({reason}).",
+      "noEngine": "No voice engine can run here with the current settings.",
+      "fallback": "{skipped} Timon uses: {engine}."
     },
     "demo": {
       "stepRequest": "Demo 1: the request",
@@ -82,7 +103,9 @@
       "ambiguousStop": "Stop that one.",
       "replyFollowUp": "Two ideas: “Your business, without the paperwork.” or “Work at your pace, Boreal handles the rest.”",
       "replyAmbiguousStop": "Which one: reading the test report, or reviewing the documentation?",
-      "replyUnknown": "(Simulation) I hear you. In this demonstration I only understand the scenario's sentences."
+      "replyUnknown": "(Simulation) I hear you. In this demonstration I only understand the scenario's sentences.",
+      "actionTests": "Read the latest test report and give a verdict.",
+      "actionDocs": "Review the documentation and point out contradicting instructions."
     }
   }
 }

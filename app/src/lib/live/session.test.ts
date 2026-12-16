@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createLiveSession, type LiveAnnouncement, type LiveFetch } from './session';
+import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch } from './session';
 import { simulatedEngine, type DemoScript, type EngineEvents, type LiveEngine } from './engine';
 
 const SCRIPT: DemoScript = {
@@ -16,7 +16,10 @@ const SCRIPT: DemoScript = {
   followUp: 'Two headlines for Boreal, please.',
   ambiguousStop: 'Stop that one.',
   replies: { followUp: 'Here are two.', ambiguousStop: 'Which one: the test report or the docs?', unknown: '(simulation) I only follow the demo.' },
+  actions: { tests: 'Read the latest test report.', docs: 'Review the documentation.' },
 };
+
+const chosen = (engine: LiveEngine): ChosenEngine => ({ engine, declaration: { id: engine.id }, label: engine.id, strictLocal: false, passedOver: [] });
 
 type Sent = { path: string; method: string; body: unknown };
 
@@ -71,7 +74,7 @@ function session(server = fakeServer(), engine?: LiveEngine) {
   let pollFn: (() => void) | null = null;
   const s = createLiveSession({
     fetch: server.fetch,
-    engine: () => engine ?? simulatedEngine(SCRIPT, timers),
+    engine: () => chosen(engine ?? simulatedEngine(SCRIPT, timers)),
     deviceId: () => 'device-1',
     phrase: (a) => `On ${a.project}, a test fails.`,
     notice: (key) => key,
@@ -106,6 +109,8 @@ test('a call granted after the hang-up is released at once and never goes live',
   const server = fakeServer({ 'POST /calls': () => new Promise((r) => { grant = r; }) });
   const { s } = session(server);
   const starting = s.start();
+  await flush();
+  assert.ok(server.sent.some((r) => r.method === 'POST' && r.path === '/calls'), 'the call is being granted');
   s.hangup();
   grant({ body: { call: { id: 'lcall_late' } } });
   await starting;
@@ -118,7 +123,7 @@ test('a call granted after the hang-up is released at once and never goes live',
 test('the request reaches the server after its turn, once, and "accepted" is said only after the server took it', async () => {
   let events: EngineEvents | null = null;
   const base = simulatedEngine(SCRIPT, manualTimers());
-  const engine: LiveEngine = { ...base, start: async (e) => { events = e; await base.start(e); } };
+  const engine: LiveEngine = { ...base, start: async (e, c) => { events = e; await base.start(e, c); } };
   const { s, server } = session(fakeServer(), engine);
   await s.start();
   s.hear(SCRIPT.request);
@@ -139,7 +144,7 @@ test('the request reaches the server after its turn, once, and "accepted" is sai
 test('a proposal arriving after the hang-up starts nothing', async () => {
   let events: EngineEvents | null = null;
   const base = simulatedEngine(SCRIPT, manualTimers());
-  const engine: LiveEngine = { ...base, start: async (e) => { events = e; await base.start(e); } };
+  const engine: LiveEngine = { ...base, start: async (e, c) => { events = e; await base.start(e, c); } };
   const { s, server } = session(fakeServer(), engine);
   await s.start();
   const captured = events!;

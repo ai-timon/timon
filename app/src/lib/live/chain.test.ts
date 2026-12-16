@@ -1,0 +1,152 @@
+/**
+ * The interchangeable chain with stand-in parts: a final turn goes to the
+ * thinker, its answer is said and its work proposed against that turn; the
+ * person speaking over Timon cuts the voice and the queued sentences; one
+ * answer at a time; a failed thinker is said, never guessed; the hang-up
+ * closes the microphone and drops a late answer.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chainEngine, chainLocality, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type ThinkResult } from './chain';
+import type { EngineEvents, EngineProposal, EngineTurn, SpeakOutcome } from './engine';
+
+function parts() {
+  let handlers: ListenerHandlers | null = null;
+  let micOpen = false;
+  const listener: LiveListener = {
+    part: 'sherpa-local', locality: 'local', realMicrophone: true,
+    start: (h) => { handlers = h; micOpen = true; },
+    stop: () => { micOpen = false; },
+  };
+  const spoken: string[] = [];
+  let finish: ((o: SpeakOutcome) => void) | null = null;
+  let cancels = 0;
+  const speaker: LiveSpeaker = {
+    part: 'piper', locality: 'local',
+    speak: (text) => { spoken.push(text); return new Promise<SpeakOutcome>((r) => { finish = r; }); },
+    cancel: () => { cancels += 1; finish?.('interrupted'); finish = null; },
+  };
+  const asked: Array<{ callId: string; turnId: string; text: string }> = [];
+  const answers: Array<(r: ThinkResult) => void> = [];
+  const thinker: LiveThinker = {
+    part: 'timon-dialogue', locality: 'unknown',
+    think: (callId, turnId, text) => { asked.push({ callId, turnId, text }); return new Promise((r) => { answers.push(r); }); },
+  };
+  return {
+    parts: { listener, speaker, thinker },
+    hear: () => handlers!,
+    micOpen: () => micOpen,
+    spoken, asked, answers,
+    endSentence: () => { const f = finish; finish = null; f?.('done'); },
+    cancels: () => cancels,
+  };
+}
+
+function recorder() {
+  const turns: EngineTurn[] = [];
+  const proposals: EngineProposal[] = [];
+  const speaking: boolean[] = [];
+  const events: EngineEvents = {
+    turn: (t) => turns.push(t),
+    proposal: (p) => proposals.push(p),
+    userSpeaking: () => {},
+    speaking: (on) => speaking.push(on),
+  };
+  return { events, turns, proposals, speaking };
+}
+
+const tick = () => new Promise<void>((r) => { setTimeout(r, 0); });
+
+test('a final turn is answered aloud, and its work is proposed against that turn', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, (code) => `failed:${code}`);
+  await engine.start(r.events, { callId: 'lcall_1' });
+  p.hear().final('On Atlas, ask Lea to read the report.');
+  assert.equal(p.asked[0]?.callId, 'lcall_1');
+  const userTurn = r.turns[0]!;
+  p.answers[0]!({ ok: true, say: 'Lea reads it.', work: { project: 'atlas', jobs: [{ agent: 'lea', kind: 'test-report', action: 'Read it.', source: 'r.json', announce: 'on_failure' }] } });
+  await tick();
+  assert.deepEqual(r.turns.map((t) => t.role), ['user', 'assistant']);
+  assert.equal(r.proposals[0]?.turnId, userTurn.turnId);
+  assert.equal(r.proposals[0]?.jobs[0]?.key, 'j1');
+  assert.deepEqual(p.spoken, ['Lea reads it.']);
+});
+
+test('speaking over Timon cuts its voice and the queued sentences', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  const first = engine.speak('First sentence.');
+  const second = engine.speak('Second sentence.');
+  await tick();
+  assert.deepEqual(p.spoken, ['First sentence.']);
+  p.hear().partial('wait');
+  assert.equal(await first, 'interrupted');
+  assert.equal(await second, 'interrupted');
+  assert.deepEqual(p.spoken, ['First sentence.'], 'the queued sentence is never said');
+});
+
+test('sentences queue up: the next one starts when the first is done', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  const first = engine.speak('One.');
+  const second = engine.speak('Two.');
+  await tick();
+  p.endSentence();
+  assert.equal(await first, 'done');
+  await tick();
+  assert.deepEqual(p.spoken, ['One.', 'Two.']);
+  p.endSentence();
+  assert.equal(await second, 'done');
+});
+
+test('one answer at a time: words heard meanwhile wait, only the latest are answered', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  engine.hear('one');
+  engine.hear('two');
+  engine.hear('three');
+  assert.equal(p.asked.length, 1);
+  p.answers[0]!({ ok: true, say: 'Answer one.', work: null });
+  await tick();
+  assert.deepEqual(p.asked.map((a) => a.text), ['one', 'three']);
+});
+
+test('a thinker that fails is said as such, and nothing is proposed', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, (code) => `failed:${code}`);
+  await engine.start(r.events, { callId: 'c' });
+  engine.hear('Start the tests.');
+  p.answers[0]!({ ok: false, code: 'live_dialogue_unreadable' });
+  await tick();
+  assert.equal(r.turns.at(-1)?.text, 'failed:live_dialogue_unreadable');
+  assert.equal(r.proposals.length, 0);
+});
+
+test('hanging up closes the microphone now and drops a late answer', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  engine.hear('Read the report.');
+  engine.stop();
+  assert.equal(p.micOpen(), false);
+  p.answers[0]!({ ok: true, say: 'Too late.', work: { project: 'atlas', jobs: [{ agent: 'lea', kind: 'test-report', action: 'Read.', source: null, announce: 'never' }] } });
+  await tick();
+  assert.equal(r.proposals.length, 0);
+  assert.deepEqual(p.spoken, []);
+});
+
+test('the chain is as local as its least local part', () => {
+  const p = parts();
+  assert.equal(chainLocality(p.parts), 'unknown');
+  assert.equal(chainLocality({ ...p.parts, thinker: { ...p.parts.thinker, locality: 'local' } }), 'local');
+  assert.equal(chainLocality({ ...p.parts, speaker: { ...p.parts.speaker, locality: 'remote' } }), 'remote');
+});

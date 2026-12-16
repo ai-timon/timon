@@ -6,8 +6,9 @@
  * An engine only carries words: it hears the person, says what it is given,
  * and may PROPOSE work in a structured form tied to the finalized turn that
  * asked for it. It never starts anything: the session hands proposals to the
- * server, which decides. A native engine (GPT-Live) and a chain (dictation,
- * dialogue model, synthesis) implement the same contract.
+ * server, which decides. The chain (dictation, dialogue model, synthesis) and
+ * any provider's native live voice implement the same contract, and are
+ * picked by the rule of `registry.ts`.
  */
 
 export type EngineTurn = { turnId: string; role: 'user' | 'assistant'; text: string };
@@ -46,9 +47,10 @@ export type EngineCapabilities = {
 export type SpeakOutcome = 'done' | 'interrupted' | 'stopped';
 
 export type LiveEngine = {
-  readonly id: 'simulation' | 'gpt-live' | 'chain';
+  /** The id it registered under (`registry.ts`). */
+  readonly id: string;
   readonly capabilities: EngineCapabilities;
-  start(events: EngineEvents): Promise<void>;
+  start(events: EngineEvents, call: { callId: string }): Promise<void>;
   /** Hang-up: capture and output stop now, synchronously. */
   stop(): void;
   /** The person's words, typed or injected: the written fallback of a call. */
@@ -77,6 +79,8 @@ export type DemoScript = {
   ambiguousStop: string;
   /** What the dialogue answers. */
   replies: { followUp: string; ambiguousStop: string; unknown: string };
+  /** The two jobs' instructions, in the interface's language. */
+  actions: { tests: string; docs: string };
 };
 
 let seq = 0;
@@ -131,8 +135,8 @@ export function simulatedEngine(script: DemoScript, timers: Timers, msPerChar = 
           turnId,
           project: script.project,
           jobs: [
-            { key: 'tests', agent: script.testsAgent, kind: 'test-report', action: 'Read the latest test report and give a verdict.', source: script.report, announce: 'on_failure' },
-            { key: 'docs', agent: script.docsAgent, kind: 'doc-review', action: 'Review the documentation and point out contradicting instructions.', source: script.guide, announce: 'never' },
+            { key: 'tests', agent: script.testsAgent, kind: 'test-report', action: script.actions.tests, source: script.report, announce: 'on_failure' },
+            { key: 'docs', agent: script.docsAgent, kind: 'doc-review', action: script.actions.docs, source: script.guide, announce: 'never' },
           ],
         });
       } else if (same(text, script.followUp)) {

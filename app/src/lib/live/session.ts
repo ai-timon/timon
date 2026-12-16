@@ -14,6 +14,18 @@
  * pause the session asks for the next announcement, and only then phrases it.
  */
 import type { EngineProposal, EngineTurn, LiveEngine, SpeakOutcome } from './engine';
+import type { EngineDeclaration } from './registry';
+
+/** The engine the rule picked for a call, and what the server is told of it. */
+export type ChosenEngine = {
+  engine: LiveEngine;
+  declaration: EngineDeclaration;
+  label: string;
+  /** Everything on this machine, or no call: the server checks it too. */
+  strictLocal: boolean;
+  /** Labels of the engines passed over before this one. */
+  passedOver: string[];
+};
 
 export type LivePhase = 'idle' | 'opening' | 'live' | 'closing';
 
@@ -22,6 +34,9 @@ export type LiveJob = {
   requestId: string;
   project: string;
   agent: string;
+  /** What a person reads; the id when the server knows no other name. */
+  projectName?: string;
+  agentName?: string;
   kind: string;
   action: string;
   state: 'reserved' | 'dispatching' | 'running' | 'uncertain' | 'done' | 'stopped' | 'frozen';
@@ -36,7 +51,7 @@ export type LiveJob = {
 
 export type LiveBubble = { id: string; role: 'user' | 'assistant' | 'notice'; text: string; spoken?: boolean; journalOnly?: boolean };
 
-export type LiveAnnouncement = { id: string; jobId: string; project: string; agent: string; verdict: string; summary: Record<string, unknown> };
+export type LiveAnnouncement = { id: string; jobId: string; project: string; agent: string; projectName?: string; agentName?: string; verdict: string; summary: Record<string, unknown> };
 
 export type LiveSnapshot = {
   /** null until the server answered. */
@@ -46,6 +61,13 @@ export type LiveSnapshot = {
   phase: LivePhase;
   callId: string | null;
   engine: LiveEngine['id'] | null;
+  /** The engine's name for a person, and whether it listens through a real microphone. */
+  engineLabel: string;
+  realMicrophone: boolean;
+  /** Whether the daemon has a provider for the chain's dialogue. */
+  dialogue: boolean;
+  /** The rule the daemon sets: an engine id or `auto`, and "local only". */
+  rule: { preferred: string; localOnly: boolean };
   bubbles: LiveBubble[];
   jobs: LiveJob[];
   partial: string;
@@ -58,12 +80,13 @@ export type LiveFetch = (path: string, init?: { method?: string; body?: unknown 
 
 export type SessionDeps = {
   fetch: LiveFetch;
-  engine: () => LiveEngine;
+  /** The engine for a new call under the current rule, or null when none can run. */
+  engine: (rule: LiveSnapshot['rule'], dialogue: boolean) => Promise<ChosenEngine | null> | ChosenEngine | null;
   deviceId: () => string;
   /** Phrases a server announcement in the interface's language. */
   phrase: (announcement: LiveAnnouncement) => string;
   /** Phrases a refusal or a fixed notice. */
-  notice: (key: 'accepted' | 'refused' | 'closedElsewhere' | 'disabled' | 'openFailed', vars?: Record<string, string | number>) => string;
+  notice: (key: 'accepted' | 'refused' | 'closedElsewhere' | 'disabled' | 'openFailed' | 'noEngine' | 'fallback', vars?: Record<string, string | number>) => string;
   setInterval: (fn: () => void, ms: number) => unknown;
   clearInterval: (handle: unknown) => void;
   pollMs?: number;
@@ -71,6 +94,7 @@ export type SessionDeps = {
 
 const INITIAL: LiveSnapshot = {
   enabled: null, simulatedExecutor: false, cardOpen: false, phase: 'idle', callId: null, engine: null,
+  engineLabel: '', realMicrophone: false, dialogue: false, rule: { preferred: 'auto', localOnly: false },
   bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, error: '',
 };
 
@@ -118,14 +142,23 @@ export function createLiveSession(deps: SessionDeps) {
     engine = null;
     seenProposals = new Set();
     announcing = false;
-    set({ phase: 'idle', callId: null, engine: null, partial: '', userSpeaking: false, speaking: false });
+    set({ phase: 'idle', callId: null, engine: null, engineLabel: '', realMicrophone: false, partial: '', userSpeaking: false, speaking: false });
   }
 
   async function refreshStatus(): Promise<void> {
     const res = await deps.fetch('/status');
     if (!res.ok) { set({ enabled: false }); return; }
     const executor = res.body.executor as { simulated?: boolean } | undefined;
-    set({ enabled: res.body.enabled === true, simulatedExecutor: executor?.simulated === true });
+    const rule = res.body.engine as { preferred?: unknown; localOnly?: unknown } | undefined;
+    set({
+      enabled: res.body.enabled === true,
+      simulatedExecutor: executor?.simulated === true,
+      dialogue: res.body.dialogue === true,
+      rule: {
+        preferred: typeof rule?.preferred === 'string' && rule.preferred ? rule.preferred : 'auto',
+        localOnly: rule?.localOnly === true,
+      },
+    });
   }
 
   async function loadThread(): Promise<void> {
@@ -163,7 +196,7 @@ export function createLiveSession(deps: SessionDeps) {
       const jobs = (res.body.jobs as LiveJob[]) ?? [];
       mergeJobs(jobs);
       // Said only now: the server has recorded the request.
-      void say(gen, deps.notice('accepted', { count: jobs.length, project: proposal.project }));
+      void say(gen, deps.notice('accepted', { count: jobs.length, project: jobs[0]?.projectName ?? proposal.project }));
     });
   }
 
@@ -230,8 +263,18 @@ export function createLiveSession(deps: SessionDeps) {
     generation += 1;
     const gen = generation;
     set({ phase: 'opening', error: '', cardOpen: true });
-    const candidate = deps.engine();
-    const res = await deps.fetch('/calls', { method: 'POST', body: { deviceId: deps.deviceId(), engine: { id: candidate.id } } });
+    await refreshStatus();
+    const chosen = await deps.engine(state.rule, state.dialogue);
+    if (gen !== generation) return;
+    if (!chosen) {
+      set({ phase: 'idle', error: deps.notice('noEngine') });
+      return;
+    }
+    const candidate = chosen.engine;
+    const res = await deps.fetch('/calls', {
+      method: 'POST',
+      body: { deviceId: deps.deviceId(), engine: chosen.declaration, ...(chosen.strictLocal ? { strictLocal: true } : {}) },
+    });
     const callId = (res.body.call as { id?: string } | undefined)?.id ?? null;
     if (gen !== generation) {
       // Hung up while the call was being granted: release it at once.
@@ -243,13 +286,14 @@ export function createLiveSession(deps: SessionDeps) {
       return;
     }
     engine = candidate;
-    set({ phase: 'live', callId, engine: candidate.id });
+    set({ phase: 'live', callId, engine: candidate.id, engineLabel: chosen.label, realMicrophone: candidate.capabilities.realMicrophone });
+    if (chosen.passedOver.length > 0) bubble({ role: 'notice', text: deps.notice('fallback', { skipped: chosen.passedOver.join(', '), engine: chosen.label }) });
     await candidate.start({
       turn: (turn) => { void onTurn(gen, callId, turn); },
       proposal: (proposal) => { void onProposal(gen, callId, proposal); },
       userSpeaking: (on, partial) => { if (gen === generation) set({ userSpeaking: on, partial: on ? partial : '' }); },
       speaking: (on) => { if (gen === generation) set({ speaking: on }); },
-    });
+    }, { callId });
     poll = deps.setInterval(() => { void tick(gen, callId); }, deps.pollMs ?? 1000);
   }
 
