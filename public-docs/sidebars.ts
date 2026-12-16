@@ -63,6 +63,7 @@ const sidebars: SidebarsConfig = {
         "usage/privacy",
         "usage/chrome-extension-privacy",
         "usage/voice-dictation",
+        "usage/timon-live",
         "usage/subscription-accounts",
         "usage/add-a-provider",
         "usage/github-copilot",

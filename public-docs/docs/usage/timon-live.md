@@ -1,0 +1,47 @@
+---
+title: Timon Live (preview)
+sidebar_position: 8.6
+---
+
+Timon Live is a call with Timon that follows you from page to page. You ask for work out loud (or in writing), Timon records it, the agents do it, and you carry on talking about something else. When a result matters, Timon tells you at a pause; everything else stays in writing in your thread.
+
+This is a **preview**: it is off by default, and the voice and the agents can run as a simulation that never opens the microphone and never calls an AI.
+
+## Turning it on
+
+Open **Settings → Plugins → Timon Live** and turn on **Timon Live**. It is separate from GPT-Live: turning one on or off never changes the other.
+
+Once it is on, **Talk to Timon** appears at the foot of the navigation. The shortcut **Alt+Shift+T** opens it from any page.
+
+## A call
+
+Click **Talk to Timon**: a call card opens and stays on screen while you move between pages. Changing page never ends the call. Closing the card only hides it; the call goes on.
+
+- **Hang up** closes the microphone and stops the voice at once, before anything else.
+- **Interrupt** stops Timon mid-sentence. Speaking over Timon does the same.
+- What you say a few seconds after hanging up is kept in the thread, marked as heard after the call, and never acted on.
+- Opening a call in another window or on another device ends the call here; the card says so.
+
+Your thread with Timon belongs to your account. **Erase the thread** deletes it.
+
+## Asking for work
+
+Say what you want done, and on which project: Timon records one job per agent, then confirms. It only says "recorded" once Timon has actually saved the request. You can only ask for work on projects you are allowed to launch work on; any other request is refused and nothing starts.
+
+Each job shows on the card with its state and, when it ends, its result in writing. For each job you choose:
+
+- **Tell me here if it fails**: Timon speaks up once, at a pause, and only for a confirmed failure.
+- **Do not announce**: the result stays in writing.
+- **Stop**: the job is stopped and is never announced.
+
+Hanging up does not stop the work: jobs carry on, and their results are waiting in the thread next time.
+
+Timon never says something it is not sure of. A report it cannot read, a run that did not finish or two results that disagree are shown in writing as such, and are never announced as a failure or a success. A job that may have started just before an interruption is marked **State to verify**: Timon does not start it again by itself.
+
+## What the agents may do
+
+Work asked through Timon Live is **read-only** on your projects: the agents read and report, they never change a file. With **Simulated agents**, Timon reads the files itself, without any AI. An administrator can switch the work to real agent missions (setting `TIMON_LIVE_EXECUTOR` to `missions`); those missions run in read-only mode, whatever the agent decides.
+
+## Privacy
+
+With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. Timon Live announces a result only if your account can still see the project at the moment it speaks.
