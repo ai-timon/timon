@@ -114,7 +114,13 @@ export function publicJob(job: JobRow, callId: string | null) {
   };
 }
 
-export function registerRoutes(router: Router, service: LiveService, enabled: () => boolean): void {
+export type RouteDeps = {
+  /** Whether the account may start work on the project (its `launch` right).
+   *  Seeing a project is not enough to put agents to work on it. */
+  mayLaunch: (userId: string, project: string) => boolean;
+};
+
+export function registerRoutes(router: Router, service: LiveService, enabled: () => boolean, deps: RouteDeps): void {
   const { ledger } = service;
 
   router.get('/api/live/status', (req, res) => {
@@ -191,6 +197,11 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (rejectIfDenied(req, res, 'missions:spawn')) return;
     const parsed = ProposalBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_proposal_invalid', 'a proposal key, its turn, a project and one to eight jobs are required')); return; }
+    // A project the account cannot see answers 404 from the ledger; one it sees without the right to launch, 403.
+    if (ledger.canSee(user, parsed.data.project) && !deps.mayLaunch(user, parsed.data.project)) {
+      res.status(403).json(apiError('live_launch_denied', 'this account may not start work on this project'));
+      return;
+    }
     const result = ledger.propose(String(req.params.id), user, parsed.data, (job, project) => service.executor.validate(job, project));
     if (!isLiveError(result) && !result.replayed) service.dispatchAll(result.jobs);
     answer(res, result, (v) => ({ requestId: v.requestId, replayed: v.replayed, jobs: v.jobs.map((j) => publicJob(j, String(req.params.id))) }), 201);

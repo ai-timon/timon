@@ -31,6 +31,8 @@ export type LiveExecutor = {
   find(job: JobRow): string | null;
   /** Whether a running job's work is still under way after a restart. */
   alive(job: JobRow): boolean;
+  /** Follows again, after a restart, a running job whose work survived. */
+  follow?(job: JobRow, report: ExecutorReport): void;
 };
 
 export const INSPECT_KINDS = ['test-report', 'doc-review'] as const;

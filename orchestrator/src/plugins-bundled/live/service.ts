@@ -39,12 +39,14 @@ export function strictLocalBlockers(engine: EngineChoice, executor: Pick<LiveExe
 export class LiveService {
   constructor(readonly ledger: LiveLedger, readonly executor: LiveExecutor) {}
 
+  private readonly report = (id: string, result: Parameters<LiveLedger['recordResult']>[1]): void => { this.ledger.recordResult(id, result); };
+
   /** Hands a reserved job to the executor, once. */
   async dispatch(jobId: string): Promise<void> {
     const job = this.ledger.claim(jobId);
     if (!job) return;
     try {
-      const receipt = await this.executor.start(job, (id, result) => { this.ledger.recordResult(id, result); });
+      const receipt = await this.executor.start(job, this.report);
       this.ledger.started(job.id, receipt);
     } catch {
       this.ledger.uncertain(job.id);
@@ -59,6 +61,7 @@ export class LiveService {
    *  that were reserved and never taken. */
   recover(): { recovered: number; uncertain: number } {
     const counts = this.ledger.reconcile((job) => this.executor.find(job), (job) => this.executor.alive(job));
+    for (const job of this.ledger.runningJobs()) this.executor.follow?.(job, this.report);
     this.dispatchAll(this.ledger.reservedJobs());
     return counts;
   }

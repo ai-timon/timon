@@ -679,6 +679,10 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_LIVE_ENABLED', type: 'bool', default: false, group: 'Voice', owner: '@timon/live',
     label: 'Timon Live (prototype)',
     description: "Adds \"Talk to Timon\" at the foot of the navigation: one spoken thread across every screen, while agents work. Off refuses new calls and new work; work already accepted keeps its written results." },
+  { key: 'TIMON_LIVE_EXECUTOR', type: 'string', default: 'inspect', group: 'Voice', owner: '@timon/live',
+    options: ['inspect', 'missions'],
+    label: 'Who does the work Timon Live asks for',
+    description: "inspect: a read-only reading of one project file, with no AI, to try Timon Live anywhere. missions: one read-only mission per job on the agent named, for the account that asked; the agent's backend must be able to keep it read-only. Read when the daemon starts." },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((d) => [d.key, d]));

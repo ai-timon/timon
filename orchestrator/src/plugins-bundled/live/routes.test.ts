@@ -39,7 +39,8 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerRoutes(app, service, () => settingBool(LIVE_SETTING));
+let launchAllowed = true;
+registerRoutes(app, service, () => settingBool(LIVE_SETTING), { mayLaunch: () => launchAllowed });
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -127,6 +128,11 @@ test('a call, a turn and a proposal; another account reaches none of it', async 
   const again = await call('POST', `/api/live/calls/${callId}/proposals`, { cookie: admin, body: proposal });
   assert.equal(again.json?.replayed, true);
   assert.equal((await call('POST', `/api/live/calls/${callId}/proposals`, { cookie: admin, body: { ...proposal, jobs: [] } })).status, 400);
+  launchAllowed = false;
+  const denied = await call('POST', `/api/live/calls/${callId}/proposals`, { cookie: admin, body: { ...proposal, proposalKey: 'D43' } });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.json?.code, 'live_launch_denied');
+  launchAllowed = true;
 
   createTestAccount(dbApi, { email: 'ada@example.com', name: 'Ada', passwordHash: await hashPassword('ada-secret'), isSuperadmin: false });
   const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });

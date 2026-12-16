@@ -217,6 +217,10 @@ export class LiveLedger {
     return this.db.transaction(fn)();
   }
 
+  canSee(userId: string, project: string): boolean {
+    return this.deps.canAccess(userId, project);
+  }
+
   // ── Thread ────────────────────────────────────────────────────────────
 
   threadFor(userId: string): string {
@@ -470,6 +474,10 @@ export class LiveLedger {
    *  nothing of them can have started. */
   reservedJobs(): JobRow[] {
     return this.db.prepare("SELECT * FROM live_jobs WHERE state = 'reserved' ORDER BY rowid").all() as JobRow[];
+  }
+
+  runningJobs(): JobRow[] {
+    return this.db.prepare("SELECT * FROM live_jobs WHERE state = 'running' ORDER BY rowid").all() as JobRow[];
   }
 
   /**
