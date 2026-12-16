@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listeningPart, pickVoice, readResults } from './parts';
+import { listeningPart, pickVoice, readResults, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
 
@@ -27,6 +27,28 @@ test('each finalized phrase is handed over once, partial words apart', () => {
   read = readResults([result('Hello.', true)], '');
   read = readResults([result('Hello. Stop the tests.', true)], read.consumed);
   assert.equal(read.final, 'Stop the tests.');
+});
+
+test('only a phrase said clearly louder than the room counts as the person at the microphone', () => {
+  const gate = voiceGate();
+  // Ten seconds of a room where people talk at a distance: levels around 0.02.
+  for (let at = 0; at < 10_000; at += 50) gate.sample(at, 0.015 + (at % 300) / 30_000);
+  // Someone across the room says a phrase: no louder than the room.
+  for (let at = 10_000; at < 11_000; at += 50) gate.sample(at, 0.03);
+  assert.equal(gate.near(10_500), false);
+  // The person at the microphone: several times the room's level.
+  for (let at = 12_000; at < 13_000; at += 50) gate.sample(at, 0.12);
+  assert.equal(gate.near(12_600), true);
+});
+
+test('before the room has been heard, a phrase counts unless it is near silence', () => {
+  const gate = voiceGate();
+  gate.sample(0, 0.05);
+  assert.equal(gate.near(0), true);
+  const quiet = voiceGate();
+  quiet.sample(0, 0.002);
+  assert.equal(quiet.near(0), false);
+  assert.equal(voiceGate().near(0), true, 'no level read at all: the gate stays out of the way');
 });
 
 test('the voice is the most natural one of the language, never another language', () => {

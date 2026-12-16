@@ -47,11 +47,78 @@ export function readResults(results: RecognitionResultList, consumed: string): {
   return { final: fresh, partial, consumed: finals };
 }
 
+type LevelSample = { at: number; level: number };
+
+/**
+ * "Only a voice near the microphone": a phrase counts when its loudest moment
+ * stands well above the room's usual level, measured over the seconds before
+ * it. People talking further away, a television, reach the microphone weaker
+ * than the person at it, and are left out. Before the room has been heard for
+ * a moment, every phrase counts.
+ */
+export function voiceGate(opts: { ratio?: number; floor?: number; roomMs?: number; leadMs?: number } = {}) {
+  // shortcut: one fixed ratio for every microphone; a per-device calibration if testers find it too strict or too loose.
+  const ratio = opts.ratio ?? 2.5;
+  const floor = opts.floor ?? 0.01;
+  const roomMs = opts.roomMs ?? 20_000;
+  const leadMs = opts.leadMs ?? 1_500;
+  const samples: LevelSample[] = [];
+  return {
+    sample(at: number, level: number): void {
+      samples.push({ at, level });
+      while (samples.length > 0 && samples[0]!.at < at - roomMs) samples.shift();
+    },
+    /** Whether the phrase heard since `start` was said near the microphone. */
+    near(start: number): boolean {
+      const from = start - leadMs;
+      const phrase = samples.filter((s) => s.at >= from).map((s) => s.level);
+      const room = samples.filter((s) => s.at < from).map((s) => s.level).sort((a, b) => a - b);
+      if (phrase.length === 0) return true;
+      const peak = Math.max(...phrase);
+      if (room.length < 20) return peak >= floor;
+      const usual = room[Math.floor(room.length / 2)]!;
+      return peak >= floor && peak >= usual * ratio;
+    },
+  };
+}
+
+/** The microphone's level, sampled for the gate. Null where it cannot be read. */
+async function micLevels(onLevel: (at: number, level: number) => void): Promise<(() => void) | null> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') return null;
+  try {
+    // No automatic gain: it would bring a far voice up to the level of a near one.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const audio = new AudioContext();
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 1024;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    const buffer = new Float32Array(analyser.fftSize);
+    const timer = window.setInterval(() => {
+      analyser.getFloatTimeDomainData(buffer);
+      let sum = 0;
+      for (const v of buffer) sum += v * v;
+      onLevel(Date.now(), Math.sqrt(sum / buffer.length));
+    }, 50);
+    return () => {
+      window.clearInterval(timer);
+      for (const track of stream.getTracks()) track.stop();
+      void audio.close();
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Recognizer errors worth a new try rather than the end of listening. */
+const PASSING_ERRORS = new Set(['no-speech', 'aborted', 'network']);
+const MAX_RETRIES = 3;
+
 /**
  * The person's chosen dictation, kept listening for the whole call. Null when
  * it cannot listen here (no engine, an engine that declared no destination).
+ * With `nearVoice`, a phrase said far from the microphone is not handed over.
  */
-export function dictationListener(present: (request: ConsentRequest) => boolean): LiveListener | null {
+export function dictationListener(present: (request: ConsentRequest) => boolean, opts: { nearVoice?: boolean } = {}): LiveListener | null {
   const route = currentDictationRoute();
   if (route.startsWith('unavailable')) return null;
   const engineId = routeEngineId(route);
@@ -62,6 +129,11 @@ export function dictationListener(present: (request: ConsentRequest) => boolean)
   let recognition: RecognitionLike | null = null;
   let running = false;
   let consumed = '';
+  let retries = 0;
+  const gate = opts.nearVoice ? voiceGate() : null;
+  let stopLevels: (() => void) | null = null;
+  // When the phrase being heard began: its first words, or the end of the last phrase.
+  let phraseStart: number | null = null;
 
   function open(handlers: ListenerHandlers): void {
     const rec = createRecognition(route, present);
@@ -72,14 +144,19 @@ export function dictationListener(present: (request: ConsentRequest) => boolean)
     rec.interimResults = true;
     rec.lang = dictationLang();
     rec.onresult = (event) => {
+      retries = 0;
       const read = readResults(event.results, consumed);
       consumed = read.consumed;
-      if (read.final) handlers.final(read.final);
-      else handlers.partial(read.partial);
+      phraseStart ??= Date.now();
+      const near = !gate || gate.near(phraseStart);
+      if (read.final) {
+        phraseStart = null;
+        if (near) handlers.final(read.final);
+      } else if (near) handlers.partial(read.partial);
     };
     rec.onerror = (event) => {
-      // Silence is not a failure: the recognizer is opened again on its end.
-      if (event.error === 'no-speech' || event.error === 'aborted') return;
+      // Silence is not a failure, nor a short network hiccup: the recognizer is opened again on its end.
+      if (PASSING_ERRORS.has(event.error) && (event.error !== 'network' || ++retries <= MAX_RETRIES)) return;
       running = false;
       handlers.failed(event.error);
     };
@@ -96,10 +173,15 @@ export function dictationListener(present: (request: ConsentRequest) => boolean)
     realMicrophone: true,
     start(handlers) {
       running = true;
+      retries = 0;
+      phraseStart = null;
+      if (gate) void micLevels((at, level) => gate.sample(at, level)).then((stop) => { if (running) stopLevels = stop; else stop?.(); });
       open(handlers);
     },
     stop() {
       running = false;
+      stopLevels?.();
+      stopLevels = null;
       const rec = recognition;
       recognition = null;
       if (rec) { rec.onresult = null; rec.onend = null; rec.onerror = null; rec.abort(); }

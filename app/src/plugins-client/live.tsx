@@ -96,8 +96,8 @@ const windowTimers = { setTimeout: (fn: () => void, ms: number) => window.setTim
 // The chain's parts are read once per choice, so the engine created is the one that was judged.
 let dialogueReady = false;
 let chainParts: ChainParts | null = null;
-function readChainParts(): ChainParts | null {
-  const listener = dictationListener(presentEngineConsent);
+function readChainParts(nearVoice: boolean): ChainParts | null {
+  const listener = dictationListener(presentEngineConsent, { nearVoice });
   const speaker = systemSpeaker();
   return listener && speaker ? { listener, speaker, thinker: serverThinker(liveFetch) } : null;
 }
@@ -127,10 +127,10 @@ function productEngines(): LiveEngineEntry[] {
   return [chain, simulation];
 }
 
-async function chooseEngine(rule: { preferred: string; localOnly: boolean }, dialogue: boolean): Promise<ChosenEngine | null> {
+async function chooseEngine(rule: { preferred: string; localOnly: boolean; nearVoice: boolean }, dialogue: boolean): Promise<ChosenEngine | null> {
   dialogueReady = dialogue;
   // Read before the rule runs: the chain's locality is that of its parts.
-  chainParts = readChainParts();
+  chainParts = readChainParts(rule.nearVoice);
   const choice = await chooseLiveEngine(rule);
   if (!choice.entry) return null;
   return {

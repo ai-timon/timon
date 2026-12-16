@@ -66,8 +66,8 @@ export type LiveSnapshot = {
   realMicrophone: boolean;
   /** Whether the daemon has a provider for the chain's dialogue. */
   dialogue: boolean;
-  /** The rule the daemon sets: an engine id or `auto`, and "local only". */
-  rule: { preferred: string; localOnly: boolean };
+  /** The rule the daemon sets: an engine id or `auto`, "local only", and "only the voice near the microphone". */
+  rule: { preferred: string; localOnly: boolean; nearVoice: boolean };
   bubbles: LiveBubble[];
   jobs: LiveJob[];
   partial: string;
@@ -94,7 +94,7 @@ export type SessionDeps = {
 
 const INITIAL: LiveSnapshot = {
   enabled: null, simulatedExecutor: false, cardOpen: false, phase: 'idle', callId: null, engine: null,
-  engineLabel: '', realMicrophone: false, dialogue: false, rule: { preferred: 'auto', localOnly: false },
+  engineLabel: '', realMicrophone: false, dialogue: false, rule: { preferred: 'auto', localOnly: false, nearVoice: true },
   bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, error: '',
 };
 
@@ -149,7 +149,7 @@ export function createLiveSession(deps: SessionDeps) {
     const res = await deps.fetch('/status');
     if (!res.ok) { set({ enabled: false }); return; }
     const executor = res.body.executor as { simulated?: boolean } | undefined;
-    const rule = res.body.engine as { preferred?: unknown; localOnly?: unknown } | undefined;
+    const rule = res.body.engine as { preferred?: unknown; localOnly?: unknown; nearVoice?: unknown } | undefined;
     set({
       enabled: res.body.enabled === true,
       simulatedExecutor: executor?.simulated === true,
@@ -157,6 +157,7 @@ export function createLiveSession(deps: SessionDeps) {
       rule: {
         preferred: typeof rule?.preferred === 'string' && rule.preferred ? rule.preferred : 'auto',
         localOnly: rule?.localOnly === true,
+        nearVoice: rule?.nearVoice !== false,
       },
     });
   }
