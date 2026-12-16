@@ -112,6 +112,7 @@ import { fenceUnixSocketsOf, nestedSandboxOf } from './backends/capabilities.js'
 import { accountConfinement, confinedToolchain, type AccountConfinement } from './account-confinement.js';
 import { config as timonConfig } from './config/load.js';
 import { settingBool, settingNum } from './settings.js';
+import { PROMPT_SUGGESTION, suggestionText } from './prompt-suggestion.js';
 import { appendCappedLine } from './agent-log.js';
 import {
   MissionFenceBlockedError, missionFenceApplies, missionFenceExpected, missionScopeActive, missionUnixSocketsDenied, profileLimits, releaseFencePolicy, watchFencedLaunch, wrapMissionLaunch,
@@ -2982,6 +2983,8 @@ async function spawnTurn(args: {
     // Nor a read-only mission: Timon's own tools write through the API.
     ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission ? {} : { timonMcp: false }),
     ...(readOnlyTools || readOnlyCommands ? { readOnlyTools: true } : {}),
+    // A mission nobody reads (no composer to show it in) would only pay for the extra request.
+    ...(settingBool('TIMON_PROMPT_SUGGESTIONS') && !missionRow?.task_id && !readOnlyTools && !readOnlyMission ? { promptSuggestions: true } : {}),
     ...(args.agentCommand ? { agentCommand: true } : {}),
   };
   // A remote backend spawns nothing: its session is opened below, and its
@@ -7573,6 +7576,13 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // a delta carries neither a session ID, usage, nor a rate-limit signal.
   if (type === ASSISTANT_DELTA) {
     bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload });
+    return;
+  }
+  // The CLI's guess at the next prompt: ephemeral too, never recorded, and an
+  // empty one is dropped here so the chat never has to.
+  if (type === PROMPT_SUGGESTION) {
+    const suggestion = suggestionText(payload);
+    if (suggestion) bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload: { suggestion } });
     return;
   }
   // The CLI holds its turn on a request to its host (an MCP elicitation): it
