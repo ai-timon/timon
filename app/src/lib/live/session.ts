@@ -293,6 +293,7 @@ export function createLiveSession(deps: SessionDeps) {
       proposal: (proposal) => { void onProposal(gen, callId, proposal); },
       userSpeaking: (on, partial) => { if (gen === generation) set({ userSpeaking: on, partial: on ? partial : '' }); },
       speaking: (on) => { if (gen === generation) set({ speaking: on }); },
+      microphoneLost: () => { if (gen === generation) set({ realMicrophone: false, userSpeaking: false, partial: '' }); },
     }, { callId });
     poll = deps.setInterval(() => { void tick(gen, callId); }, deps.pollMs ?? 1000);
   }

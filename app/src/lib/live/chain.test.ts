@@ -144,6 +144,19 @@ test('hanging up closes the microphone now and drops a late answer', async () =>
   assert.deepEqual(p.spoken, []);
 });
 
+test('a microphone that stops on its own is reported, and the call goes on in writing', async () => {
+  const p = parts();
+  const r = recorder();
+  let lost = 0;
+  const engine = chainEngine(p.parts, (code) => `failed:${code}`);
+  await engine.start({ ...r.events, microphoneLost: () => { lost += 1; } }, { callId: 'c' });
+  p.hear().failed('not-allowed');
+  assert.equal(lost, 1);
+  assert.equal(r.turns.at(-1)?.text, 'failed:listener:not-allowed');
+  engine.hear('Still there?');
+  assert.equal(p.asked.at(-1)?.text, 'Still there?');
+});
+
 test('the chain is as local as its least local part', () => {
   const p = parts();
   assert.equal(chainLocality(p.parts), 'unknown');

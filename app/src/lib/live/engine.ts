@@ -33,6 +33,8 @@ export type EngineEvents = {
   userSpeaking: (on: boolean, partial: string) => void;
   /** The engine's voice is playing. */
   speaking: (on: boolean) => void;
+  /** The microphone closed on its own (refused, engine gone): the call goes on in writing. */
+  microphoneLost?: () => void;
 };
 
 /** What the engine can actually do, shown as such rather than assumed. */

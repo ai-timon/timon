@@ -174,6 +174,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           heard(text);
         },
         failed: (code) => {
+          events?.microphoneLost?.();
           events?.turn({ turnId: nextId('a'), role: 'assistant', text: failLine(`listener:${code}`) });
         },
       });
