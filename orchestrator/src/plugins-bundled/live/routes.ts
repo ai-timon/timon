@@ -124,6 +124,9 @@ export type RouteDeps = {
   /** The dialogue model of the chain: a system prompt and a user message in,
    *  its raw answer out. Absent when no provider can play it. */
   think?: (system: string, user: string) => Promise<string>;
+  /** Whether `think` can answer right now (a provider able to run without
+   *  tools is active). Wired is not ready: without it, `think` counts as absent. */
+  dialogueReady?: () => Promise<boolean>;
   /** The projects, with their agents, the account may start work on. */
   targets: (userId: string) => DialogueTarget[];
   /** The job kinds the executor accepts. */
@@ -139,13 +142,17 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
   const names = deps.names ?? { project: (slug: string) => slug, agent: (name: string) => name };
   const view = (job: JobRow, callId: string | null) => ({ ...publicJob(job, callId), projectName: names.project(job.project), agentName: names.agent(job.agent) });
 
-  router.get('/api/live/status', (req, res) => {
+  router.get('/api/live/status', async (req, res) => {
     if (!person(req, res)) return;
+    // Whether the chain's dialogue part can run now: a wired step with no provider behind it cannot.
+    let dialogue = false;
+    if (deps.think && deps.dialogueReady) {
+      try { dialogue = await deps.dialogueReady(); } catch { dialogue = false; }
+    }
     res.json({
       enabled: enabled(),
       executor: { id: service.executor.id, local: service.executor.local, simulated: service.executor.id === 'inspect' },
-      // Whether the chain's dialogue part can run: a provider able to answer without tools is set.
-      dialogue: deps.think !== undefined,
+      dialogue,
       engine: deps.engineRule?.() ?? { preferred: 'auto', localOnly: false },
     });
   });

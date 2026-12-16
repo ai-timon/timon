@@ -43,9 +43,11 @@ let launchAllowed = true;
 // The dialogue model's stand-in: records what it was shown, answers what the test sets.
 let modelAnswer: () => Promise<string> = async () => 'LIVE_REPLY {"say": "Hello.", "work": null}';
 const shown: string[] = [];
+let providerReady = false;
 registerRoutes(app, service, () => settingBool(LIVE_SETTING), {
   mayLaunch: () => launchAllowed,
   think: async (system, user) => { shown.push(`${system}\n${user}`); return modelAnswer(); },
+  dialogueReady: async () => providerReady,
   targets: () => [{ project: 'atlas', agents: ['lea', 'paul'] }],
   kinds: ['test-report', 'doc-review'],
 });
@@ -111,6 +113,10 @@ test('the daemon token is refused on every route: a call is a person speaking', 
 test('nothing opens while Live is off; the status says so', async () => {
   const status = await call('GET', '/api/live/status', { cookie: admin });
   assert.equal(status.json?.enabled, false);
+  // A dialogue step wired with no provider behind it is not offered.
+  assert.equal(status.json?.dialogue, false);
+  providerReady = true;
+  assert.equal((await call('GET', '/api/live/status', { cookie: admin })).json?.dialogue, true);
   const off = await call('POST', '/api/live/calls', { cookie: admin, body: OPEN });
   assert.equal(off.status, 409);
   assert.equal(off.json?.code, 'live_disabled');

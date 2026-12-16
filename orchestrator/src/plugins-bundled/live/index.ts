@@ -132,6 +132,7 @@ export function apply(ctx: Context): void {
   registerRoutes(ctx.http.router(), service, enabled, {
     mayLaunch,
     think: toollessThink,
+    dialogueReady,
     targets: (userId) => launchTargets(userId, mayLaunch),
     kinds: INSPECT_KINDS,
     names: {
@@ -165,17 +166,28 @@ export function launchTargets(userId: string, mayLaunch: (userId: string, projec
  * at all, in an empty folder, the way a merge-conflict suggestion runs. A
  * provider that cannot run without tools is refused, never run with them.
  */
-async function toollessThink(system: string, user: string): Promise<string> {
-  const [{ defaultBackendName }, { backendRunsReadOnlyTools }, { oneShotPrompt, oneShotTarget }] = await Promise.all([
+async function dialogueBackend(): Promise<string> {
+  const [{ defaultBackendName }, { backendRunsReadOnlyTools }, { oneShotTarget }] = await Promise.all([
     import('../../backends/index.js'), import('../../backends/registry.js'), import('../../summary.js'),
   ]);
   let backend: string;
   try { backend = defaultBackendName(); } catch { throw new DialogueUnavailable('no backend is active'); }
   const target = oneShotTarget(backend, null);
   if (!backendRunsReadOnlyTools(target.backend.name)) throw new DialogueUnavailable(`${target.backend.name} cannot run without tools`);
+  return target.backend.name;
+}
+
+/** Whether the dialogue step has a provider now: what the status tells the window before it picks an engine. */
+async function dialogueReady(): Promise<boolean> {
+  try { await dialogueBackend(); return true; } catch { return false; }
+}
+
+async function toollessThink(system: string, user: string): Promise<string> {
+  const backend = await dialogueBackend();
+  const { oneShotPrompt } = await import('../../summary.js');
   const cwd = mkdtempSync(join(tmpdir(), 'timon-live-dialogue-'));
   try {
-    const cfg: AgentConfig = { backend: target.backend.name as AgentConfig['backend'], cwd };
+    const cfg: AgentConfig = { backend: backend as AgentConfig['backend'], cwd };
     return await oneShotPrompt('live-dialogue', cfg, user, system, undefined, DIALOGUE_TIMEOUT_MS);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
