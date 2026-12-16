@@ -107,6 +107,20 @@ export function dictationListener(present: (request: ConsentRequest) => boolean)
   };
 }
 
+/** The most natural voice for `lang`: a neural one when the system has it, else
+ *  the language's default, else none (the browser then picks). */
+export function pickVoice(voices: readonly Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'default'>[], lang: string): number {
+  const base = lang.toLowerCase().split('-')[0] ?? '';
+  const rank = (v: Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'default'>): number => {
+    const l = v.lang.toLowerCase().replace('_', '-');
+    if (!l.startsWith(base)) return -1;
+    return (l === lang.toLowerCase() ? 4 : 0) + (/natural|neural|online/i.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
+  };
+  let best = -1;
+  voices.forEach((v, i) => { if (rank(v) >= 0 && (best < 0 || rank(v) > rank(voices[best]!))) best = i; });
+  return best;
+}
+
 /** The system's voices, through the browser. Null where the browser has none. */
 export function systemSpeaker(): LiveSpeaker | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
@@ -129,6 +143,9 @@ export function systemSpeaker(): LiveSpeaker | null {
       return new Promise<SpeakOutcome>((resolve) => {
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = dictationLang();
+        const voices = synth.getVoices();
+        const voice = voices[pickVoice(voices, utterance.lang)];
+        if (voice) utterance.voice = voice;
         const mine = { resolve };
         current = mine;
         utterance.onend = () => { if (current === mine) settle('done'); };

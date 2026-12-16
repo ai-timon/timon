@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listeningPart, readResults } from './parts';
+import { listeningPart, pickVoice, readResults } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
 
@@ -27,4 +27,13 @@ test('each finalized phrase is handed over once, partial words apart', () => {
   read = readResults([result('Hello.', true)], '');
   read = readResults([result('Hello. Stop the tests.', true)], read.consumed);
   assert.equal(read.final, 'Stop the tests.');
+});
+
+test('the voice is the most natural one of the language, never another language', () => {
+  const voice = (name: string, lang: string, isDefault = false) => ({ name, lang, default: isDefault });
+  const voices = [voice('Zira', 'en-US', true), voice('Hortense', 'fr-FR'), voice('Denise Online (Natural)', 'fr-FR'), voice('Sylvie', 'fr-CA')];
+  assert.equal(pickVoice(voices, 'fr-FR'), 2);
+  assert.equal(pickVoice(voices.slice(0, 2), 'fr-FR'), 1);
+  assert.equal(pickVoice([voice('Sylvie', 'fr-CA')], 'fr-FR'), 0, 'the same language from another country beats none');
+  assert.equal(pickVoice([voice('Zira', 'en-US', true)], 'fr-FR'), -1, 'no voice of the language: the browser picks');
 });
