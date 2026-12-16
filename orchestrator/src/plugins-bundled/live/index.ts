@@ -167,13 +167,15 @@ export function launchTargets(userId: string, mayLaunch: (userId: string, projec
  * provider that cannot run without tools is refused, never run with them.
  */
 async function dialogueBackend(): Promise<string> {
-  const [{ defaultBackendName }, { backendRunsReadOnlyTools }, { oneShotTarget }] = await Promise.all([
-    import('../../backends/index.js'), import('../../backends/registry.js'), import('../../summary.js'),
+  const [{ defaultBackendName }, { backendRunsReadOnlyTools }, { oneShotTarget }, { backendBinaryAvailable }] = await Promise.all([
+    import('../../backends/index.js'), import('../../backends/registry.js'), import('../../summary.js'), import('../../backends/binary-check.js'),
   ]);
   let backend: string;
   try { backend = defaultBackendName(); } catch { throw new DialogueUnavailable('no backend is active'); }
   const target = oneShotTarget(backend, null);
   if (!backendRunsReadOnlyTools(target.backend.name)) throw new DialogueUnavailable(`${target.backend.name} cannot run without tools`);
+  // A provider set up whose CLI is not installed would die at spawn.
+  if (!backendBinaryAvailable(target.backend.name)) throw new DialogueUnavailable(`${target.backend.name} is not installed`);
   return target.backend.name;
 }
 
