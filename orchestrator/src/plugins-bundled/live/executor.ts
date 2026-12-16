@@ -11,8 +11,9 @@
  * machine with no AI engine, and is shown as simulated wherever its results
  * appear. Its reading is bounded to the project's folder.
  */
-import { readFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import type { Dirent } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { JobInput, JobResult, JobRow } from './ledger.js';
 
 export type ExecutorReport = (jobId: string, result: JobResult) => void;
@@ -47,6 +48,44 @@ export type InspectDeps = {
   delayMs?: Partial<Record<InspectKind, number>>;
   wait?: (ms: number) => Promise<void>;
 };
+
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor']);
+const FIND_DEPTH = 3;
+const FIND_LIMIT = 2000;
+/** Read on the path relative to the project: `reports/latest.json` is a report. */
+const WANTED: Record<InspectKind, (rel: string) => boolean> = {
+  'test-report': (p) => /\.json$/i.test(p) && /report|result/i.test(p),
+  'doc-review': (p) => /\.md$/i.test(p),
+};
+/** Doc paths that win over any other markdown file of the project. */
+const DOC_FIRST = /guide|readme|doc/i;
+
+/** The file a job without a source reads: the most recent match of its kind
+ *  in the project, a few levels deep, skipping hidden, dependency and build
+ *  folders. Symbolic links are not followed, so a path never leaves the project. */
+export async function findSource(root: string, kind: InspectKind): Promise<string | null> {
+  const wanted = WANTED[kind];
+  const found: Array<{ path: string; first: boolean; mtime: number }> = [];
+  let seen = 0;
+  async function walk(dir: string, depth: number): Promise<void> {
+    let entries: Dirent[];
+    try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (++seen > FIND_LIMIT) return;
+      const path = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (depth < FIND_DEPTH && !SKIPPED_DIRS.has(e.name) && !e.name.startsWith('.')) await walk(path, depth + 1);
+      } else if (e.isFile() && wanted(relative(root, path))) {
+        try {
+          found.push({ path, first: kind === 'doc-review' && DOC_FIRST.test(relative(root, path)), mtime: (await stat(path)).mtimeMs });
+        } catch { /* removed meanwhile */ }
+      }
+    }
+  }
+  await walk(root, 0);
+  found.sort((a, b) => Number(b.first) - Number(a.first) || b.mtime - a.mtime);
+  return found[0]?.path ?? null;
+}
 
 function inside(root: string, file: string): boolean {
   const rel = relative(root, file);
@@ -132,7 +171,8 @@ export function inspectExecutor(deps: InspectDeps): LiveExecutor {
       if (!(INSPECT_KINDS as readonly string[]).includes(job.kind)) return 'unsupported_kind';
       if (!deps.agentInProject(job.agent, project)) return 'agent_not_in_project';
       if (!deps.projectDir(project)) return 'project_has_no_folder';
-      // A missing source is accepted: the check then reports itself blocked.
+      // A missing source is accepted: the check looks for one, and reports
+      // itself blocked when the project has none.
       if (job.source && !file(job, project)) return 'source_outside_project';
       return null;
     },
@@ -141,7 +181,9 @@ export function inspectExecutor(deps: InspectDeps): LiveExecutor {
       inFlight.add(job.id);
       void (async () => {
         await wait(delays[job.kind as InspectKind] ?? 0);
-        const path = file(job, job.project);
+        const root = deps.projectDir(job.project);
+        const path = job.source ? file(job, job.project)
+          : root ? await findSource(resolve(root), job.kind as InspectKind) : null;
         let raw: string | null = null;
         if (path) { try { raw = await readFile(path, 'utf8'); } catch { raw = null; } }
         const outcome = raw === null

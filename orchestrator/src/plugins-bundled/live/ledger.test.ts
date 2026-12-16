@@ -8,12 +8,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { ANNOUNCE_CONFIRM_MS, CLOSING_GRACE_MS, LiveLedger, isLiveError, type JobRow, type ProposalInput } from './ledger.js';
-import { inspectExecutor, readTestReport, reviewDocument, type LiveExecutor } from './executor.js';
+import { findSource, inspectExecutor, readTestReport, reviewDocument, type LiveExecutor } from './executor.js';
 import { LiveService, strictLocalBlockers } from './service.js';
 
 const FAILING = JSON.stringify({ finished: true, total: 4, passed: 3, failed: 1, failures: [{ id: 'PREF-04', title: 'Language kept after a restart', expected: 'French', actual: 'English' }] });
@@ -417,4 +417,37 @@ test('the inspector reads English and the demonstration fixtures\' field names a
   // french-ok: the demonstration guide, word for word
   const guide = '## Enregistrer\nAprès avoir choisi la langue, sélectionner « Enregistrer ». Fermer directement la fenêtre annule les changements.\n## FAQ\nNon. Fermer la fenêtre suffit à conserver les changements.';
   assert.equal((reviewDocument(guide).summary as { findings: unknown[] }).findings.length, 1);
+});
+
+test('a job without a source reads the most recent file of its kind, never a dependency', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-live-find-'));
+  const at = (path: string, body: string, seconds: number) => {
+    writeFileSync(path, body);
+    utimesSync(path, seconds, seconds);
+  };
+  mkdirSync(join(dir, 'reports'));
+  mkdirSync(join(dir, 'node_modules', 'pkg'), { recursive: true });
+  mkdirSync(join(dir, 'notes'));
+  at(join(dir, 'reports', 'old-report.json'), PASSING, 1_000);
+  at(join(dir, 'reports', 'results.json'), FAILING, 2_000);
+  at(join(dir, 'node_modules', 'pkg', 'report.json'), PASSING, 9_000);
+  at(join(dir, 'package.json'), '{}', 9_000);
+  at(join(dir, 'notes', 'todo.md'), '# Todo', 9_000);
+  at(join(dir, 'guide.md'), GUIDE, 1_000);
+  assert.equal(await findSource(dir, 'test-report'), join(dir, 'reports', 'results.json'));
+  assert.equal(await findSource(dir, 'doc-review'), join(dir, 'guide.md'));
+  assert.equal(await findSource(join(dir, 'reports'), 'doc-review'), null);
+});
+
+test('a job without a source is inspected from the file found in its project', async () => {
+  const w = world();
+  const call = ok(w.ledger.openCall('alex', 'device-1', 'simulation'));
+  ok(w.ledger.addTurn(call.id, 'alex', { turnId: 'u1', role: 'user', text: 'On Atlas, ask Lea to read the test report.' }));
+  const input = atlas();
+  const request = ok(w.ledger.propose(call.id, 'alex', { ...input, jobs: [{ ...input.jobs[0]!, source: null }] }, validate(w)));
+  w.service.dispatchAll(request.jobs);
+  await flush();
+  w.gates.report.release();
+  await flush();
+  assert.equal(w.ledger.job(request.jobs[0]!.id)!.verdict, 'failure');
 });
