@@ -295,7 +295,9 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       res.json(reply);
     } catch (err) {
       if (err instanceof DialogueUnavailable) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
-      // Neither the turn nor the model's answer is logged: they are the person's words.
+      // Neither the turn nor the model's answer is logged: they are the person's words. The
+      // failure's first line is (a provider's refusal, a timeout), else nobody can tell why.
+      console.warn(`[live] dialogue failed: ${String((err as Error).message ?? err).split('\n')[0]!.replace(/sk-[A-Za-z0-9_-]{8,}/g, '[masked]').slice(0, 200)}`);
       res.status(502).json(apiError('live_dialogue_failed', 'the dialogue model did not answer'));
     } finally {
       thinking.delete(callId);

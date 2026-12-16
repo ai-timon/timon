@@ -715,8 +715,13 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
       }
     }
   }));
-  proc.stderr.on('data', () => { /* drained: a full pipe would stall the process */ });
-  proc.on('exit', () => end('held one-shot process exited'));
+  // Drained (a full pipe would stall the process); its end says why a CLI died.
+  let stderrTail = '';
+  proc.stderr.on('data', (d) => { stderrTail = (stderrTail + String(d)).slice(-2000); });
+  proc.on('exit', () => {
+    const why = stderrReason(stderrTail);
+    end(`held one-shot process exited${why ? `: ${why}` : ''}`);
+  });
   proc.on('error', (err) => end(err.message));
   if (prepared.spec.initialStdin != null) proc.stdin.write(prepared.spec.initialStdin);
 
