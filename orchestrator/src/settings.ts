@@ -690,6 +690,9 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_LIVE_LOCAL_ONLY', type: 'bool', default: false, group: 'Voice', owner: '@timon/live',
     label: 'Timon Live: everything on this machine',
     description: "Only engines whose every part runs on this machine, and work that stays on it. A call that cannot meet it does not open, and says which part would leave." },
+  { key: 'TIMON_LIVE_NEAR_VOICE', type: 'bool', default: true, group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live: only the voice near the microphone',
+    description: 'A phrase counts only when it is said clearly louder than the room around it: people talking further away, or a television, are not taken for you. Turn it off if Timon Live misses what you say from a distance.' },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((d) => [d.key, d]));

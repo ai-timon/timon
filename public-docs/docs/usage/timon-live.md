@@ -40,6 +40,7 @@ Two settings in **Settings → Plugins → Timon Live** set the rule:
 
 - **Preferred Timon Live voice engine**: `auto`, or the id of an engine to try first. When it cannot run, the next one is used and the call says which one and why.
 - **Timon Live: everything on this machine**: only engines whose every part runs on your computer, and work that stays on it. A call that cannot meet it does not open. Your browser's recognition and its voices, and the AI provider, count as leaving the machine unless Timon can tell otherwise.
+- **Timon Live: only the voice near the microphone** (on by default): a phrase counts only when it is said clearly louder than the room around it, so people talking further away or a television are not taken for you. Your dictation still hears them; Timon simply does not act on what they say. Turn it off if Timon Live misses what you say from a distance.
 
 ## Asking for work
 

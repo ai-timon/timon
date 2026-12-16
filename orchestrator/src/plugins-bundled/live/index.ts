@@ -146,7 +146,7 @@ export function apply(ctx: Context): void {
         try { return readAgentDisplayName(loadConfig(canonicalAgentName(agentName)).display_name) ?? agentName; } catch { return agentName; }
       },
     },
-    engineRule: () => ({ preferred: settingStr('TIMON_LIVE_ENGINE') || 'auto', localOnly: settingBool('TIMON_LIVE_LOCAL_ONLY') }),
+    engineRule: () => ({ preferred: settingStr('TIMON_LIVE_ENGINE') || 'auto', localOnly: settingBool('TIMON_LIVE_LOCAL_ONLY'), nearVoice: settingBool('TIMON_LIVE_NEAR_VOICE') }),
   });
 }
 

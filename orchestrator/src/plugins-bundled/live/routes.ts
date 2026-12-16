@@ -137,8 +137,8 @@ export type RouteDeps = {
   kinds: readonly string[];
   /** The names a person reads for a project slug and an agent id. */
   names?: { project: (slug: string) => string; agent: (name: string) => string };
-  /** The engine rule: an engine id or `auto`, and "local only". */
-  engineRule?: () => { preferred: string; localOnly: boolean };
+  /** The engine rule: an engine id or `auto`, "local only", and "only the voice near the microphone". */
+  engineRule?: () => { preferred: string; localOnly: boolean; nearVoice: boolean };
 };
 
 export function registerRoutes(router: Router, service: LiveService, enabled: () => boolean, deps: RouteDeps): void {
@@ -157,7 +157,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       enabled: enabled(),
       executor: { id: service.executor.id, local: service.executor.local, simulated: service.executor.id === 'inspect' },
       dialogue,
-      engine: deps.engineRule?.() ?? { preferred: 'auto', localOnly: false },
+      engine: deps.engineRule?.() ?? { preferred: 'auto', localOnly: false, nearVoice: true },
     });
   });
 
