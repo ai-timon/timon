@@ -14,9 +14,16 @@
  *  - `missions`: one read-only mission per job on the agent the proposal
  *    named, for the account that asked (`missions.ts`).
  */
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
-import { canonicalAgentName, loadConfig } from '../../agent-config.js';
+import { canonicalAgentName, loadConfig, type AgentConfig } from '../../agent-config.js';
+import { readAgentDisplayName } from '../../agent-display-name.js';
+import { isValidAgentName } from '../../agent-name.js';
+import { AGENTS_DIR } from '../../paths.js';
+import { DialogueUnavailable, type DialogueTarget } from './dialogue.js';
 import { turnReply } from '../../agent-request-replies.js';
 import { bus, type BusEvent } from '../../bus.js';
 import { db, dbApi } from '../../db.js';
@@ -24,7 +31,7 @@ import { readOnlyBackendRefusal, readOnlySourceMeta } from '../../read-only-miss
 import { settingBool, settingStr } from '../../settings.js';
 import { agentRegisteredProject } from '../../users/agent-access.js';
 import { projectAccess, projectAllows } from '../../users/project-access.js';
-import { inspectExecutor, type LiveExecutor } from './executor.js';
+import { INSPECT_KINDS, inspectExecutor, type LiveExecutor } from './executor.js';
 import { LiveLedger, type JobRow } from './ledger.js';
 import { LIVE_JOB_META_KEY, missionsExecutor } from './missions.js';
 import { LIVE_SETTING, registerRoutes } from './routes.js';
@@ -121,7 +128,59 @@ export function apply(ctx: Context): void {
   const service = new LiveService(ledger, executor);
   const counts = service.recover();
   if (counts.uncertain > 0) console.warn(`[live] ${counts.uncertain} job(s) left to verify after a restart; none restarted`);
+  const mayLaunch = (userId: string, project: string) => projectAllows({ id: userId, isSuperadmin: false }, project, 'launch');
   registerRoutes(ctx.http.router(), service, enabled, {
-    mayLaunch: (userId, project) => projectAllows({ id: userId, isSuperadmin: false }, project, 'launch'),
+    mayLaunch,
+    think: toollessThink,
+    targets: (userId) => launchTargets(userId, mayLaunch),
+    kinds: INSPECT_KINDS,
+    names: {
+      project: (slug) => dbApi.getProjectRow(slug)?.name || slug,
+      agent: (agentName) => {
+        try { return readAgentDisplayName(loadConfig(canonicalAgentName(agentName)).display_name) ?? agentName; } catch { return agentName; }
+      },
+    },
+    engineRule: () => ({ preferred: settingStr('TIMON_LIVE_ENGINE') || 'auto', localOnly: settingBool('TIMON_LIVE_LOCAL_ONLY') }),
   });
 }
+
+/** The projects the account may start work on, each with its agents. Names only. */
+export function launchTargets(userId: string, mayLaunch: (userId: string, project: string) => boolean): DialogueTarget[] {
+  const projects = dbApi.listProjectRows().map((p) => p.slug).filter((slug) => accountSeesProject(userId, slug) && mayLaunch(userId, slug));
+  if (projects.length === 0) return [];
+  const agents = new Map<string, string[]>(projects.map((slug) => [slug, []]));
+  const names = existsSync(AGENTS_DIR) ? readdirSync(AGENTS_DIR) : [];
+  for (const name of names) {
+    if (!isValidAgentName(name)) continue;
+    try {
+      const project = agentRegisteredProject(loadConfig(name));
+      if (project) agents.get(project)?.push(name);
+    } catch { /* an agent whose config cannot be read is not offered */ }
+  }
+  return projects.map((project) => ({ project, agents: agents.get(project) ?? [] }));
+}
+
+/**
+ * The chain's dialogue model: a one-shot on the default provider, with no tool
+ * at all, in an empty folder, the way a merge-conflict suggestion runs. A
+ * provider that cannot run without tools is refused, never run with them.
+ */
+async function toollessThink(system: string, user: string): Promise<string> {
+  const [{ defaultBackendName }, { backendRunsReadOnlyTools }, { oneShotPrompt, oneShotTarget }] = await Promise.all([
+    import('../../backends/index.js'), import('../../backends/registry.js'), import('../../summary.js'),
+  ]);
+  let backend: string;
+  try { backend = defaultBackendName(); } catch { throw new DialogueUnavailable('no backend is active'); }
+  const target = oneShotTarget(backend, null);
+  if (!backendRunsReadOnlyTools(target.backend.name)) throw new DialogueUnavailable(`${target.backend.name} cannot run without tools`);
+  const cwd = mkdtempSync(join(tmpdir(), 'timon-live-dialogue-'));
+  try {
+    const cfg: AgentConfig = { backend: target.backend.name as AgentConfig['backend'], cwd };
+    return await oneShotPrompt('live-dialogue', cfg, user, system, undefined, DIALOGUE_TIMEOUT_MS);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+/** A spoken answer that takes longer than this is no longer a conversation. */
+const DIALOGUE_TIMEOUT_MS = 45_000;

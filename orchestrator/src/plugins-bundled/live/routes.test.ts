@@ -40,7 +40,15 @@ app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
 let launchAllowed = true;
-registerRoutes(app, service, () => settingBool(LIVE_SETTING), { mayLaunch: () => launchAllowed });
+// The dialogue model's stand-in: records what it was shown, answers what the test sets.
+let modelAnswer: () => Promise<string> = async () => 'LIVE_REPLY {"say": "Hello.", "work": null}';
+const shown: string[] = [];
+registerRoutes(app, service, () => settingBool(LIVE_SETTING), {
+  mayLaunch: () => launchAllowed,
+  think: async (system, user) => { shown.push(`${system}\n${user}`); return modelAnswer(); },
+  targets: () => [{ project: 'atlas', agents: ['lea', 'paul'] }],
+  kinds: ['test-report', 'doc-review'],
+});
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -83,6 +91,7 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['POST', '/api/live/jobs/stop', { jobIds: ['ljob_x'] }],
   ['POST', '/api/live/calls/lcall_x/announcements/next', { userSpeaking: false, playerBusy: false }],
   ['POST', '/api/live/calls/lcall_x/announcements/lann_x/confirm', {}],
+  ['POST', '/api/live/calls/lcall_x/think', { turnId: 'u1', text: 'hi' }],
 ];
 
 test('an anonymous caller is refused on every route', async () => {
@@ -145,6 +154,47 @@ test('a call, a turn and a proposal; another account reaches none of it', async 
   // Her refusals change nothing for the owner.
   const mine = await call('GET', `/api/live/calls/${callId}`, { cookie: admin });
   assert.equal((mine.json?.call as { status: string }).status, 'open');
+});
+
+test('the dialogue answers the owner only, with only what the account may launch, and never guesses', async () => {
+  assert.deepEqual(setSetting(LIVE_SETTING, '1'), { ok: true });
+  const opened = await call('POST', '/api/live/calls', { cookie: admin, body: { deviceId: 'device-2', engine: { id: 'chain', parts: { stt: 'sherpa-local', dialogue: 'timon-dialogue', tts: 'piper' } } } });
+  assert.equal(opened.status, 201);
+  const callId = (opened.json?.call as { id: string }).id;
+  const say = { turnId: 'u9', text: 'On Atlas, ask Lea to read the latest report.' };
+
+  modelAnswer = async () => 'Thinking…\nLIVE_REPLY {"say": "Lea reads it.", "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read the report.", "source": "reports/latest.json", "announce": "on_failure"}]}}';
+  const ok = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json?.say, 'Lea reads it.');
+  assert.equal((ok.json?.work as { project: string }).project, 'atlas');
+  assert.match(shown.at(-1) ?? '', /- atlas: lea, paul/);
+  assert.match(shown.at(-1) ?? '', /ask Lea to read the latest report/);
+
+  modelAnswer = async () => 'I would start the tests now.';
+  const unreadable = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say });
+  assert.equal(unreadable.status, 502);
+  assert.equal(unreadable.json?.code, 'live_dialogue_unreadable');
+
+  modelAnswer = async () => { throw new Error('provider down'); };
+  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say })).json?.code, 'live_dialogue_failed');
+
+  // One answer at a time per call: a second turn while the first is thought about waits its turn.
+  let release: (v: string) => void = () => {};
+  modelAnswer = () => new Promise<string>((r) => { release = r; });
+  const first = call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say });
+  await new Promise((r) => setTimeout(r, 50));
+  const busy = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say });
+  assert.equal(busy.json?.code, 'live_dialogue_busy');
+  release('LIVE_REPLY {"say": "Done.", "work": null}');
+  assert.equal((await first).status, 200);
+
+  const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });
+  const ada = sessionCookie(login.res);
+  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: ada, body: say })).status, 404);
+
+  assert.equal((await call('POST', `/api/live/calls/${callId}/close`, { cookie: admin, body: { mode: 'abandon' } })).status, 200);
+  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say })).json?.code, 'live_call_not_open');
 });
 
 test('switching Live off refuses new work but keeps the thread readable', async () => {

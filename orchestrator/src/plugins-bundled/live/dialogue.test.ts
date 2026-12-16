@@ -1,0 +1,38 @@
+/**
+ * The chain's dialogue step: the model sees only the allowed targets and the
+ * recent turns, and its answer is read from its last LIVE_REPLY line through a
+ * schema — anything else is no answer, never a guess.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DIALOGUE_HISTORY, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
+
+test('the last LIVE_REPLY line wins, defaults filled, extra text ignored', () => {
+  const reply = parseDialogueReply([
+    'LIVE_REPLY {"say": "first", "work": null}',
+    'some reasoning',
+    'LIVE_REPLY {"say": "Paul reviews it.", "work": {"project": "atlas", "jobs": [{"agent": "paul", "kind": "doc-review", "action": "Review the guide."}]}}',
+  ].join('\n'));
+  assert.deepEqual(reply, {
+    say: 'Paul reviews it.',
+    work: { project: 'atlas', jobs: [{ agent: 'paul', kind: 'doc-review', action: 'Review the guide.', source: null, announce: 'never' }] },
+  });
+});
+
+test('no tag, broken JSON, an empty say or a job without action is no answer', () => {
+  assert.equal(parseDialogueReply('Sure, I started the tests.'), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": '), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "  ", "work": null}'), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "ok", "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report"}]}}'), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "ok", "work": {"project": "atlas", "jobs": []}}'), null);
+});
+
+test('the model sees the allowed targets and only the latest turns', () => {
+  const history = Array.from({ length: DIALOGUE_HISTORY + 5 }, (_, i) => ({ role: 'user' as const, text: `turn ${i}` }));
+  const message = dialogueUserMessage([{ project: 'atlas', agents: ['lea'] }], history, 'Now what?');
+  assert.match(message, /- atlas: lea/);
+  assert.doesNotMatch(message, /turn 4\n/);
+  assert.match(message, new RegExp(`turn ${DIALOGUE_HISTORY + 4}`));
+  assert.match(message, /# The person just said\nNow what\?$/);
+  assert.match(dialogueUserMessage([], [], 'hi'), /\(none: propose no work\)/);
+});

@@ -17,6 +17,7 @@ import { apiError } from '../../api-error.js';
 import { rejectIfDenied, requireAuth } from '../../users/identity.js';
 import { isLiveError, type JobRow, type LiveError } from './ledger.js';
 import { engineParts, strictLocalBlockers, type LiveService } from './service.js';
+import { DialogueUnavailable, dialogueSystemPrompt, dialogueUserMessage, parseDialogueReply, type DialogueTarget } from './dialogue.js';
 
 export const LIVE_SETTING = 'TIMON_LIVE_ENABLED';
 
@@ -26,7 +27,8 @@ const PartName = z.string().regex(/^[a-z0-9-]{1,40}$/);
 const OpenBody = z.object({
   deviceId: Id,
   engine: z.object({
-    id: z.enum(['simulation', 'gpt-live', 'chain']),
+    // Any registered engine: one Timon does not know is `unknown` to strict local mode.
+    id: PartName,
     parts: z.object({ stt: PartName.optional(), dialogue: PartName.optional(), tts: PartName.optional() }).strict().optional(),
   }).strict(),
   /** Everything on this machine, or no call at all. */
@@ -52,6 +54,7 @@ const ProposalBody = z.object({
 const PolicyBody = z.object({ policy: Policy, announceHere: z.boolean() }).strict();
 const StopBody = z.object({ jobIds: z.array(Id).min(1).max(8) }).strict();
 const MomentBody = z.object({ userSpeaking: z.boolean(), playerBusy: z.boolean() }).strict();
+const ThinkBody = z.object({ turnId: Id, text: z.string().trim().min(1).max(4_000) }).strict();
 
 /** The account a Live request acts for, or null after answering the refusal. */
 function person(req: Request, res: Response): string | null {
@@ -118,23 +121,39 @@ export type RouteDeps = {
   /** Whether the account may start work on the project (its `launch` right).
    *  Seeing a project is not enough to put agents to work on it. */
   mayLaunch: (userId: string, project: string) => boolean;
+  /** The dialogue model of the chain: a system prompt and a user message in,
+   *  its raw answer out. Absent when no provider can play it. */
+  think?: (system: string, user: string) => Promise<string>;
+  /** The projects, with their agents, the account may start work on. */
+  targets: (userId: string) => DialogueTarget[];
+  /** The job kinds the executor accepts. */
+  kinds: readonly string[];
+  /** The names a person reads for a project slug and an agent id. */
+  names?: { project: (slug: string) => string; agent: (name: string) => string };
+  /** The engine rule: an engine id or `auto`, and "local only". */
+  engineRule?: () => { preferred: string; localOnly: boolean };
 };
 
 export function registerRoutes(router: Router, service: LiveService, enabled: () => boolean, deps: RouteDeps): void {
   const { ledger } = service;
+  const names = deps.names ?? { project: (slug: string) => slug, agent: (name: string) => name };
+  const view = (job: JobRow, callId: string | null) => ({ ...publicJob(job, callId), projectName: names.project(job.project), agentName: names.agent(job.agent) });
 
   router.get('/api/live/status', (req, res) => {
     if (!person(req, res)) return;
     res.json({
       enabled: enabled(),
       executor: { id: service.executor.id, local: service.executor.local, simulated: service.executor.id === 'inspect' },
+      // Whether the chain's dialogue part can run: a provider able to answer without tools is set.
+      dialogue: deps.think !== undefined,
+      engine: deps.engineRule?.() ?? { preferred: 'auto', localOnly: false },
     });
   });
 
   router.get('/api/live/thread', (req, res) => {
     const user = person(req, res);
     if (!user) return;
-    res.json({ messages: ledger.messages(user), jobs: ledger.jobs(user).map((j) => publicJob(j, null)) });
+    res.json({ messages: ledger.messages(user), jobs: ledger.jobs(user).map((j) => view(j, null)) });
   });
 
   router.delete('/api/live/thread', (req, res) => {
@@ -166,7 +185,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (!user) return;
     const call = ledger.call(String(req.params.id));
     if (!call || call.user_id !== user) { res.status(404).json(apiError('live_call_not_found', 'call not found')); return; }
-    res.json({ call, enabled: enabled(), jobs: ledger.jobs(user).map((j) => publicJob(j, call.id)) });
+    res.json({ call, enabled: enabled(), jobs: ledger.jobs(user).map((j) => view(j, call.id)) });
   });
 
   router.post('/api/live/calls/:id/close', (req, res) => {
@@ -204,7 +223,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     }
     const result = ledger.propose(String(req.params.id), user, parsed.data, (job, project) => service.executor.validate(job, project));
     if (!isLiveError(result) && !result.replayed) service.dispatchAll(result.jobs);
-    answer(res, result, (v) => ({ requestId: v.requestId, replayed: v.replayed, jobs: v.jobs.map((j) => publicJob(j, String(req.params.id))) }), 201);
+    answer(res, result, (v) => ({ requestId: v.requestId, replayed: v.replayed, jobs: v.jobs.map((j) => view(j, String(req.params.id))) }), 201);
   });
 
   router.post('/api/live/calls/:id/jobs/:jobId/policy', (req, res) => {
@@ -213,7 +232,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     const parsed = PolicyBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_policy_invalid', 'policy is never or on_failure, announceHere a boolean')); return; }
     const callId = String(req.params.id);
-    answer(res, ledger.setPolicy(callId, user, String(req.params.jobId), parsed.data.policy, parsed.data.announceHere), (job) => ({ job: publicJob(job, callId) }));
+    answer(res, ledger.setPolicy(callId, user, String(req.params.jobId), parsed.data.policy, parsed.data.announceHere), (job) => ({ job: view(job, callId) }));
   });
 
   router.post('/api/live/jobs/stop', (req, res) => {
@@ -221,7 +240,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (!user) return;
     const parsed = StopBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_stop_invalid', 'name the jobs to stop')); return; }
-    answer(res, ledger.stop(user, parsed.data.jobIds), (jobs) => ({ jobs: jobs.map((j) => publicJob(j, null)) }));
+    answer(res, ledger.stop(user, parsed.data.jobIds), (jobs) => ({ jobs: jobs.map((j) => view(j, null)) }));
   });
 
   router.post('/api/live/calls/:id/announcements/next', (req, res) => {
@@ -229,7 +248,41 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (!user) return;
     const parsed = MomentBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_moment_invalid', 'userSpeaking and playerBusy are required')); return; }
-    answer(res, ledger.nextAnnouncement(String(req.params.id), user, parsed.data), (announcement) => ({ announcement }));
+    answer(res, ledger.nextAnnouncement(String(req.params.id), user, parsed.data), (announcement) => ({ announcement: announcement && { ...announcement, projectName: names.project(announcement.project), agentName: names.agent(announcement.agent) } }));
+  });
+
+  // The chain's dialogue step: Timon's spoken answer to a finalized turn, and
+  // the work it proposes. Nothing is started here: the browser posts the
+  // proposal like any other, and the ledger checks it.
+  const thinking = new Set<string>();
+  router.post('/api/live/calls/:id/think', async (req, res) => {
+    const user = person(req, res);
+    if (!user) return;
+    const parsed = ThinkBody.safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json(apiError('live_think_invalid', 'a turn id and a text (4000 characters max) are required')); return; }
+    if (!enabled()) { res.status(409).json(apiError('live_disabled', 'Timon Live is off')); return; }
+    const callId = String(req.params.id);
+    const call = ledger.call(callId);
+    if (!call || call.user_id !== user) { res.status(404).json(apiError('live_call_not_found', 'call not found')); return; }
+    if (call.status !== 'open') { res.status(409).json(apiError('live_call_not_open', 'this call no longer accepts work')); return; }
+    if (!deps.think) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
+    if (thinking.has(callId)) { res.status(409).json(apiError('live_dialogue_busy', 'Timon is still answering the previous turn')); return; }
+    thinking.add(callId);
+    try {
+      const history = ledger.messages(user, 50)
+        .filter((m) => !m.journalOnly && m.turnId !== parsed.data.turnId && (m.role === 'user' || m.role === 'assistant'))
+        .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
+      const raw = await deps.think(dialogueSystemPrompt(deps.kinds), dialogueUserMessage(deps.targets(user), history, parsed.data.text));
+      const reply = parseDialogueReply(raw);
+      if (!reply) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
+      res.json(reply);
+    } catch (err) {
+      if (err instanceof DialogueUnavailable) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
+      // Neither the turn nor the model's answer is logged: they are the person's words.
+      res.status(502).json(apiError('live_dialogue_failed', 'the dialogue model did not answer'));
+    } finally {
+      thinking.delete(callId);
+    }
   });
 
   router.post('/api/live/calls/:id/announcements/:annId/confirm', (req, res) => {

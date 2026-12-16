@@ -1,0 +1,88 @@
+/**
+ * The dialogue part of Timon Live's interchangeable chain: what Timon says
+ * back to a finalized turn, and the work it may propose. Any provider can
+ * play it (the route hands the prompt to whatever `think` the daemon wires);
+ * nothing here names one.
+ *
+ * The model receives the least it needs: a short role, this person's own
+ * recent turns, and the projects (with their agents) this person may start
+ * work on. Never another account's thread, a project's files or the global
+ * history. Its answer is data, not orders: one `LIVE_REPLY {json}` line read
+ * through a schema, and a proposal still goes through the ledger's checks.
+ */
+import { z } from 'zod';
+
+export type DialogueTarget = { project: string; agents: string[] };
+export type DialogueTurn = { role: 'user' | 'assistant'; text: string };
+export type DialogueJob = { agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' };
+export type DialogueReply = { say: string; work: { project: string; jobs: DialogueJob[] } | null };
+
+/** Turns of the thread the model sees, newest last. */
+export const DIALOGUE_HISTORY = 12;
+/** What a spoken reply may hold; the details stay in writing. */
+export const MAX_SAY = 600;
+const MAX_TARGETS = 40;
+const MAX_AGENTS = 20;
+
+const Reply = z.object({
+  say: z.string().trim().min(1).max(MAX_SAY),
+  work: z.object({
+    project: z.string().min(1).max(200),
+    jobs: z.array(z.object({
+      agent: z.string().min(1).max(200),
+      kind: z.string().min(1).max(40),
+      action: z.string().trim().min(1).max(1_000),
+      source: z.string().min(1).max(500).nullable().optional(),
+      announce: z.enum(['never', 'on_failure']).optional(),
+    })).min(1).max(8),
+  }).nullable().optional(),
+});
+
+const REPLY_TAG = 'LIVE_REPLY ';
+
+/** Thrown by a `think` that has no provider able to play the dialogue right now. */
+export class DialogueUnavailable extends Error {}
+
+export function dialogueSystemPrompt(kinds: readonly string[]): string {
+  return [
+    'You are Timon, speaking aloud with the person in a live call while agents work for them.',
+    'Answer in the language the person speaks, in one to three short spoken sentences. No markdown, no lists.',
+    'You may propose read-only work, only on a project and with agents named in the list you are given, and only when the person clearly asks for it.',
+    `A job kind is one of: ${kinds.join(', ')}. "source" is a path inside the project (a test report for test-report, a document for doc-review).`,
+    '"announce" is "on_failure" when the person asked to be told only if it fails, else "never".',
+    'When the person is unclear about which project, agent or job they mean, ask a short question and propose nothing.',
+    'You never start anything yourself: Timon checks every proposal, and says itself whether it was recorded.',
+    `End with exactly one line: ${REPLY_TAG}{"say": "...", "work": null} or ${REPLY_TAG}{"say": "...", "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": "...", "announce": "never"}]}}`,
+  ].join('\n');
+}
+
+/** The user message of one dialogue step: allowed targets, recent turns, the new turn. */
+export function dialogueUserMessage(targets: readonly DialogueTarget[], history: readonly DialogueTurn[], turn: string): string {
+  const allowed = targets.slice(0, MAX_TARGETS)
+    .map((t) => `- ${t.project}: ${t.agents.slice(0, MAX_AGENTS).join(', ') || '(no agent)'}`)
+    .join('\n') || '- (none: propose no work)';
+  const recent = history.slice(-DIALOGUE_HISTORY)
+    .map((m) => `${m.role === 'user' ? 'Person' : 'Timon'}: ${m.text}`)
+    .join('\n') || '(none)';
+  return `# Projects and agents you may propose work for\n${allowed}\n\n# Recent turns\n${recent}\n\n# The person just said\n${turn}`;
+}
+
+/**
+ * The model's reply, from its last `LIVE_REPLY` line only. Null when there is
+ * none or it fails the schema: the caller says so, it never guesses.
+ */
+export function parseDialogueReply(answer: string): DialogueReply | null {
+  const line = answer.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith(REPLY_TAG)).pop();
+  if (!line) return null;
+  let raw: unknown;
+  try { raw = JSON.parse(line.slice(REPLY_TAG.length)); } catch { return null; }
+  const parsed = Reply.safeParse(raw);
+  if (!parsed.success) return null;
+  const work = parsed.data.work;
+  return {
+    say: parsed.data.say,
+    work: work
+      ? { project: work.project, jobs: work.jobs.map((j) => ({ agent: j.agent, kind: j.kind, action: j.action, source: j.source ?? null, announce: j.announce ?? 'never' })) }
+      : null,
+  };
+}

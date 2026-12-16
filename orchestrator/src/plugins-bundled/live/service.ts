@@ -16,6 +16,16 @@ export const ENGINE_PARTS: Readonly<Record<string, Locality>> = {
   // The desktop app's sherpa dictation and Piper synthesis run on this machine.
   'sherpa-local': 'local',
   piper: 'local',
+  // A dictation plugin that declared its audio stays in the page or goes to the daemon.
+  'dictation-window': 'local',
+  'dictation-daemon': 'local',
+  'dictation-remote': 'remote',
+  // The browser's recognition sends audio to its vendor.
+  'web-speech': 'remote',
+  // The browser's voices may be the system's or an online service: Timon cannot tell.
+  'browser-voice': 'unknown',
+  // The dialogue runs on whatever provider the daemon is set to: unknown until it says.
+  'timon-dialogue': 'unknown',
 };
 
 export type EngineChoice = { id: string; parts?: { stt?: string; dialogue?: string; tts?: string } };

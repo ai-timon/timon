@@ -683,6 +683,13 @@ export const SETTINGS: SettingDef[] = [
     options: ['inspect', 'missions'],
     label: 'Who does the work Timon Live asks for',
     description: "inspect: a read-only reading of one project file, with no AI, to try Timon Live anywhere. missions: one read-only mission per job on the agent named, for the account that asked; the agent's backend must be able to keep it read-only. Read when the daemon starts." },
+  // Free text, not a list: a plugin's live engine registers its own id.
+  { key: 'TIMON_LIVE_ENGINE', type: 'string', default: 'auto', group: 'Voice', owner: '@timon/live',
+    label: 'Preferred Timon Live voice engine',
+    description: "auto: the first engine that can run, in order (the chain of dictation, dialogue model and speech, then the simulation). An engine id (chain, simulation, or a plugin's) is tried first; when it cannot run, the next one is used and the call says so." },
+  { key: 'TIMON_LIVE_LOCAL_ONLY', type: 'bool', default: false, group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live: everything on this machine',
+    description: "Only engines whose every part runs on this machine, and work that stays on it. A call that cannot meet it does not open, and says which part would leave." },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((d) => [d.key, d]));
