@@ -5,7 +5,7 @@ sidebar_position: 8.6
 
 Timon Live is a call with Timon that follows you from page to page. You ask for work out loud (or in writing), Timon records it, the agents do it, and you carry on talking about something else. When a result matters, Timon tells you at a pause; everything else stays in writing in your thread.
 
-This is a **preview**: it is off by default, and the voice and the agents can run as a simulation that never opens the microphone and never calls an AI.
+This is a **preview**: it is off by default. When no voice engine can run, it falls back to a simulation that never opens the microphone and never calls an AI.
 
 ## Turning it on
 
@@ -15,7 +15,7 @@ Once it is on, **Talk to Timon** appears at the foot of the navigation. The shor
 
 ## A call
 
-Click **Talk to Timon**: a call card opens and stays on screen while you move between pages. Changing page never ends the call. Closing the card only hides it; the call goes on.
+Click **Talk to Timon**: a call card opens and stays on screen while you move between pages. Click **Start talking** to begin the call: the microphone never opens before that second click. Changing page never ends the call. Closing the card only hides it; the call goes on.
 
 - **Hang up** closes the microphone and stops the voice at once, before anything else.
 - **Interrupt** stops Timon mid-sentence. Speaking over Timon does the same.
@@ -23,6 +23,23 @@ Click **Talk to Timon**: a call card opens and stays on screen while you move be
 - Opening a call in another window or on another device ends the call here; the card says so.
 
 Your thread with Timon belongs to your account. **Erase the thread** deletes it.
+
+## Voice engines
+
+Timon Live does not depend on one provider. Each way of talking is an engine, and the call uses the first one that can run:
+
+1. **Voice chain** (the default): three parts, each replaceable.
+   - **Listening** uses the dictation you chose in **Settings → Interface → Voice dictation** (the desktop app's local model, a plugin's engine, or your browser's recognition), with the same consent as the chat mic.
+   - **Answering** uses the AI provider Timon runs by default, in a call with no tools at all. It sees only a short role, your last turns in this thread, and the names of the projects and agents you may start work on.
+   - **Speaking** uses your system's voices.
+2. **Simulated voice**: a scripted demonstration, with the microphone closed.
+
+A plugin can add its own engine, such as another provider's live voice; it is chosen by the same rule.
+
+Two settings in **Settings → Plugins → Timon Live** set the rule:
+
+- **Preferred Timon Live voice engine**: `auto`, or the id of an engine to try first. When it cannot run, the next one is used and the call says which one and why.
+- **Timon Live: everything on this machine**: only engines whose every part runs on your computer, and work that stays on it. A call that cannot meet it does not open. Your browser's recognition and its voices, and the AI provider, count as leaving the machine unless Timon can tell otherwise.
 
 ## Asking for work
 
@@ -44,4 +61,4 @@ Work asked through Timon Live is **read-only** on your projects: the agents read
 
 ## Privacy
 
-With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. Timon Live announces a result only if your account can still see the project at the moment it speaks.
+With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. With the voice chain, your voice goes where your dictation sends it, and your words go to the AI provider that answers; the card names the engine in use. Timon Live announces a result only if your account can still see the project at the moment it speaks.
