@@ -24,6 +24,7 @@ import { readAgentDisplayName } from '../../agent-display-name.js';
 import { isValidAgentName } from '../../agent-name.js';
 import { AGENTS_DIR } from '../../paths.js';
 import { DialogueUnavailable, type DialogueTarget } from './dialogue.js';
+import { WARM_UP, dialogueSessions, type HeldModel } from './held-dialogue.js';
 import { turnReply } from '../../agent-request-replies.js';
 import { bus, type BusEvent } from '../../bus.js';
 import { db, dbApi } from '../../db.js';
@@ -129,9 +130,13 @@ export function apply(ctx: Context): void {
   const counts = service.recover();
   if (counts.uncertain > 0) console.warn(`[live] ${counts.uncertain} job(s) left to verify after a restart; none restarted`);
   const mayLaunch = (userId: string, project: string) => projectAllows({ id: userId, isSuperadmin: false }, project, 'launch');
+  const dialogue = dialogueSessions({ hold: holdDialogue, once: toollessThink, timeoutMs: DIALOGUE_TIMEOUT_MS });
+  ctx.effect(() => () => dialogue.closeAll());
   registerRoutes(ctx.http.router(), service, enabled, {
     mayLaunch,
-    think: toollessThink,
+    think: dialogue.think,
+    warmDialogue: dialogue.warm,
+    endDialogue: dialogue.end,
     dialogueReady,
     targets: (userId) => launchTargets(userId, mayLaunch),
     kinds: INSPECT_KINDS,
@@ -194,6 +199,12 @@ async function toollessThink(system: string, user: string): Promise<string> {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+}
+
+async function holdDialogue(system: string, cwd: string): Promise<HeldModel | null> {
+  const backend = await dialogueBackend();
+  const { holdOneShot } = await import('../../summary.js');
+  return holdOneShot('live-dialogue', { backend: backend as AgentConfig['backend'], cwd }, system, WARM_UP);
 }
 
 /** A spoken answer that takes longer than this is no longer a conversation. */

@@ -30,7 +30,7 @@ Timon Live does not depend on one provider. Each way of talking is an engine, an
 
 1. **Voice chain** (the default): three parts, each replaceable.
    - **Listening** uses the dictation you chose in **Settings → Interface → Voice dictation** (the desktop app's local model, a plugin's engine, or your browser's recognition), with the same consent as the chat mic.
-   - **Answering** uses the AI provider Timon runs by default, in a call with no tools at all. It sees only a short role, your last turns in this thread, and the names of the projects and agents you may start work on.
+   - **Answering** uses the AI provider Timon runs by default, in a call with no tools at all. It sees only a short role, your last turns in this thread, and the names of the projects and agents you may start work on. When the provider can, it starts as the call opens and stays open until you hang up (or after five silent minutes), so each answer comes in a few seconds; otherwise it starts again for every answer, which is slower.
    - **Speaking** uses your system's voices.
 2. **Simulated voice**: a scripted demonstration, with the microphone closed.
 

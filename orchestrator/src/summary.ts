@@ -472,7 +472,10 @@ export function unknownModelFallback(backend: string, model: string | undefined,
   return fallback === model ? { retry: false } : { retry: true, model: fallback };
 }
 
-async function runOneShot(
+type PreparedOneShot = { minimalCfg: AgentConfig; spawnOpts: BuildSpawnOpts; spec: SpawnResult; release: () => void; missionId: string };
+
+/** The launch of a one-shot, built and sealed, not started yet. */
+async function prepareOneShot(
   agentName: string,
   agentCfg: AgentConfig,
   backend: Backend,
@@ -480,8 +483,7 @@ async function runOneShot(
   userMessage: string,
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
-  timeoutMs: number | undefined,
-): Promise<string> {
+): Promise<PreparedOneShot> {
   const minimalCfg: AgentConfig = {
     backend: backend.name as AgentConfig['backend'],
     model,
@@ -535,6 +537,49 @@ async function runOneShot(
     release();
     throw err;
   }
+  return { minimalCfg, spawnOpts, spec, release, missionId };
+}
+
+/** Starts a prepared one-shot's process. Releases the launch when the spawn fails. */
+function startOneShotProcess(backend: Backend, prepared: PreparedOneShot): ChildProcessWithoutNullStreams {
+  const { spec, minimalCfg, release, missionId } = prepared;
+  let proc: ChildProcessWithoutNullStreams;
+  try {
+    // Same binary resolution as `spawnAgent`: `config.host.binaries`
+    // then PATH. `stdio: ['pipe','pipe','pipe']` guarantees the three streams, which
+    // the adapter's generic type does not express.
+    assertSpawnPinned(spec);
+    proc = getHost().spawn(spec.cmd, spec.args, {
+      cwd: spec.cwd ?? minimalCfg.cwd ?? process.cwd(),
+      // Same reason as for `missionEnv` (SECRETS-VAULT.md §6.1): the summariser is
+      // an agent like any other, and `...process.env` handed it back every
+      // secret loaded at boot. No vault injection here — this launch
+      // is not a registered mission. Only what the official provider
+      // received from `ctx.provider.env` (the agent's share of the vault) arrives through `spec.env`.
+      env: { ...systemEnv(), ...(spec.env ?? {}) },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    }) as ChildProcessWithoutNullStreams;
+  } catch (err) {
+    release();
+    throw err;
+  }
+  // Never fenced: on an account, it may rewrite the account's keychain entry, which no move may then delete.
+  recordOneShotProcess(missionId, backend.name, proc);
+  return proc;
+}
+
+async function runOneShot(
+  agentName: string,
+  agentCfg: AgentConfig,
+  backend: Backend,
+  model: string | undefined,
+  userMessage: string,
+  systemPrompt: string,
+  extraAllowedTools: string[] | undefined,
+  timeoutMs: number | undefined,
+): Promise<string> {
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, model, userMessage, systemPrompt, extraAllowedTools);
+  const { spawnOpts, spec, release } = prepared;
   // A session-driven agent (ACP) answers nothing until a client writes the handshake: read as lines, it
   // waited for one until the timeout (TIM-0129). Its own driver runs the one-shot instead.
   if (backend.openSession) {
@@ -546,28 +591,7 @@ async function runOneShot(
   }
 
   return new Promise<string>((resolve, reject) => {
-    // Same binary resolution as `spawnAgent`: `config.host.binaries`
-    // then PATH. `stdio: ['pipe','pipe','pipe']` guarantees the three streams, which
-    // the adapter's generic type does not express.
-    let proc: ChildProcessWithoutNullStreams;
-    try {
-      assertSpawnPinned(spec);
-      proc = getHost().spawn(spec.cmd, spec.args, {
-        cwd: spec.cwd ?? minimalCfg.cwd ?? process.cwd(),
-        // Same reason as for `missionEnv` (SECRETS-VAULT.md §6.1): the summariser is
-        // an agent like any other, and `...process.env` handed it back every
-        // secret loaded at boot. No vault injection here — this launch
-        // is not a registered mission. Only what the official provider
-        // received from `ctx.provider.env` (the agent's share of the vault) arrives through `spec.env`.
-        env: { ...systemEnv(), ...(spec.env ?? {}) },
-        stdio: ['pipe', 'pipe', 'pipe'],
-      }) as ChildProcessWithoutNullStreams;
-    } catch (err) {
-      release();
-      throw err;
-    }
-    // Never fenced: on an account, it may rewrite the account's keychain entry, which no move may then delete.
-    recordOneShotProcess(missionId, backend.name, proc);
+    const proc = startOneShotProcess(backend, prepared);
 
     let text = '';
     let resultSeen = false;
@@ -636,6 +660,94 @@ async function runOneShot(
     if (spec.initialStdin != null) proc.stdin.write(spec.initialStdin);
     if (!backend.persistentProcess) proc.stdin.end();
   });
+}
+
+const HELD_WARM_UP_MS = 60_000;
+
+/** A one-shot whose process stays open between prompts: one per conversation. */
+export type HeldOneShot = {
+  /** The next answer. One at a time: a call while another runs waits for it. */
+  ask(userMessage: string, timeoutMs: number): Promise<string>;
+  /** False once the process ended (closed, killed, failed or timed out). */
+  readonly alive: boolean;
+  close(): void;
+};
+
+/**
+ * Same launch as `oneShotPrompt` (no Timon tool, plan mode, no built-in tool
+ * when the provider can do without), kept open so a conversation does not pay
+ * the provider's start at every turn. `firstMessage` is sent at once: it warms
+ * the process up and its answer is dropped. Null when the provider keeps no
+ * process between turns, or runs through a session driver: the caller then
+ * uses `oneShotPrompt`.
+ */
+export async function holdOneShot(agentName: string, agentCfg: AgentConfig, systemPrompt: string, firstMessage: string): Promise<HeldOneShot | null> {
+  const target = oneShotTarget(agentCfg.backend, agentCfg.model);
+  const backend = target.backend;
+  if (!backend.persistentProcess || backend.openSession) return null;
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined);
+  const proc = startOneShotProcess(backend, prepared);
+  let alive = true;
+  type Turn = { text: string; settle: (err: Error | null, text: string) => void };
+  let turn: Turn | null = { text: '', settle: () => {} };
+  let queue: Promise<unknown> = Promise.resolve();
+  const end = (why: string): void => {
+    if (!alive) return;
+    alive = false;
+    try { proc.kill('SIGTERM'); } catch {}
+    prepared.release();
+    turn?.settle(new Error(why), '');
+    turn = null;
+  };
+  proc.stdout.setEncoding('utf8');
+  proc.stdout.on('data', createLineSplitter((line) => {
+    for (const ev of backend.parseLine(line)) {
+      if (!turn) continue;
+      if (ev.type === 'assistant') {
+        const t = extractText((ev.payload as { message?: { content?: unknown } } | undefined)?.message?.content);
+        if (t) turn.text += (turn.text ? '\n' : '') + t;
+      } else if (ev.type === 'result') {
+        const p = ev.payload as { is_error?: boolean };
+        const done = turn;
+        turn = null;
+        if (p.is_error) done.settle(new Error(`held one-shot failed: ${resultErrorText(p, done.text)}`), '');
+        else done.settle(null, done.text.trim());
+      }
+    }
+  }));
+  proc.stderr.on('data', () => { /* drained: a full pipe would stall the process */ });
+  proc.on('exit', () => end('held one-shot process exited'));
+  proc.on('error', (err) => end(err.message));
+  if (prepared.spec.initialStdin != null) proc.stdin.write(prepared.spec.initialStdin);
+
+  // The warm-up answer must be in before the first real prompt is written.
+  const warm = new Promise<void>((resolve) => {
+    const timer = setTimeout(() => end('held one-shot warm-up timeout'), HELD_WARM_UP_MS);
+    if (turn) turn.settle = () => { clearTimeout(timer); resolve(); };
+  });
+  queue = warm;
+  return {
+    get alive() { return alive; },
+    close: () => end('closed'),
+    ask(userMessage, timeoutMs) {
+      const answer = queue.then(() => new Promise<string>((resolve, reject) => {
+        if (!alive) { reject(new Error('held one-shot is closed')); return; }
+        const timer = setTimeout(() => end(`held one-shot timeout after ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
+        turn = {
+          text: '',
+          settle: (err, text) => {
+            clearTimeout(timer);
+            if (err) reject(err);
+            else if (!text) reject(new Error('held one-shot returned empty text'));
+            else resolve(text);
+          },
+        };
+        backend.writeUserInput(proc, userMessage);
+      }));
+      queue = answer.catch(() => undefined);
+      return answer;
+    },
+  };
 }
 
 /**

@@ -123,7 +123,11 @@ export type RouteDeps = {
   mayLaunch: (userId: string, project: string) => boolean;
   /** The dialogue model of the chain: a system prompt and a user message in,
    *  its raw answer out. Absent when no provider can play it. */
-  think?: (system: string, user: string) => Promise<string>;
+  think?: (system: string, user: string, callId: string) => Promise<string>;
+  /** Starts the call's dialogue model ahead of its first turn. */
+  warmDialogue?: (callId: string, system: string) => void;
+  /** The call ended: its dialogue model goes. */
+  endDialogue?: (callId: string) => void;
   /** Whether `think` can answer right now (a provider able to run without
    *  tools is active). Wired is not ready: without it, `think` counts as absent. */
   dialogueReady?: () => Promise<boolean>;
@@ -184,7 +188,9 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       }
     }
     const engineName = engine.id === 'chain' ? `chain:${engineParts(engine).map((p) => p.part).join('+')}` : engine.id;
-    answer(res, ledger.openCall(user, deviceId, engineName), (call) => ({ call }), 201);
+    const opened = ledger.openCall(user, deviceId, engineName);
+    if (!isLiveError(opened) && engine.id === 'chain' && deps.think) deps.warmDialogue?.(opened.id, dialogueSystemPrompt(deps.kinds));
+    answer(res, opened, (call) => ({ call }), 201);
   });
 
   router.get('/api/live/calls/:id', (req, res) => {
@@ -200,13 +206,17 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (!user) return;
     const parsed = CloseBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_close_invalid', 'mode is hangup or abandon')); return; }
-    answer(res, ledger.closeCall(String(req.params.id), user, parsed.data.mode), (call) => ({ call }));
+    const closed = ledger.closeCall(String(req.params.id), user, parsed.data.mode);
+    if (!isLiveError(closed)) deps.endDialogue?.(closed.id);
+    answer(res, closed, (call) => ({ call }));
   });
 
   router.post('/api/live/calls/:id/finish', (req, res) => {
     const user = person(req, res);
     if (!user) return;
-    answer(res, ledger.finishCall(String(req.params.id), user), (call) => ({ call }));
+    const finished = ledger.finishCall(String(req.params.id), user);
+    if (!isLiveError(finished)) deps.endDialogue?.(finished.id);
+    answer(res, finished, (call) => ({ call }));
   });
 
   router.post('/api/live/calls/:id/turns', (req, res) => {
@@ -279,7 +289,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       const history = ledger.messages(user, 50)
         .filter((m) => !m.journalOnly && m.turnId !== parsed.data.turnId && (m.role === 'user' || m.role === 'assistant'))
         .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
-      const raw = await deps.think(dialogueSystemPrompt(deps.kinds), dialogueUserMessage(deps.targets(user), history, parsed.data.text));
+      const raw = await deps.think(dialogueSystemPrompt(deps.kinds), dialogueUserMessage(deps.targets(user), history, parsed.data.text), callId);
       const reply = parseDialogueReply(raw);
       if (!reply) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
       res.json(reply);
