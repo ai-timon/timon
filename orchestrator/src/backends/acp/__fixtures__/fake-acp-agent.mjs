@@ -53,6 +53,8 @@
  *
  * Models: `a` offers the thinking levels low and high, `b` offers none — like
  * opencode, which leaves the `effort` option out for a model with no variants.
+ * FAKE_ACP_MODEL_NAMES=1 gives `a` a display name, as Kimi Code does for each of
+ * its models (`K3.1 Pro` for `kimi-code/k3.1-pro`); `b` stays without one.
  */
 import { createInterface } from 'node:readline';
 
@@ -79,7 +81,10 @@ const cancelled = new Promise((resolve) => { cancelWaiter = resolve; });
 
 const configOptions = () => [
   ...modeOption(),
-  { id: 'model', category: 'model', currentValue: currentModel, options: [{ value: 'a' }, { value: 'b' }] },
+  {
+    id: 'model', category: 'model', currentValue: currentModel,
+    options: [{ value: 'a', ...(process.env.FAKE_ACP_MODEL_NAMES === '1' ? { name: 'Model A Pro' } : {}) }, { value: 'b' }],
+  },
   ...(currentModel === 'a'
     ? [{ id: 'effort', category: 'thought_level', currentValue: 'low', options: [{ value: 'low' }, { value: 'high' }, { value: 'default' }] }]
     : []),

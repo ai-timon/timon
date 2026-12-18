@@ -7,16 +7,41 @@ function asRecord(v: unknown): Record<string, unknown> | null {
   return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/** The values of a select option's choices. A choice may itself be a group
- *  (`{ group, name, options: [...] }`) — an agent that serves several providers
- *  files its models by provider — so nested choices are read too, one level. */
-function collectChoices(choices: unknown, into: string[], depth = 0): void {
+type ListedModel = { id: string; name: unknown };
+
+/** The values of a select option's choices, with the name each shows. A choice
+ *  may itself be a group (`{ group, name, options: [...] }`) — an agent that
+ *  serves several providers files its models by provider — so nested choices are
+ *  read too, one level; a group's own name is not a model's. */
+function collectChoices(choices: unknown, into: ListedModel[], depth = 0): void {
   for (const choice of Array.isArray(choices) ? choices : []) {
     const c = asRecord(choice);
     if (!c) continue;
-    if (typeof c.value === 'string' && c.value.length > 0) into.push(c.value);
+    if (typeof c.value === 'string' && c.value.length > 0) into.push({ id: c.value, name: c.name });
     else if (depth === 0) collectChoices(c.options, into, 1);
   }
+}
+
+/** The models a `session/new` result lists, in its order: see `modelIdsFromSessionNew`. */
+function modelsFromSessionNew(result: unknown): ListedModel[] {
+  const r = asRecord(result);
+  if (!r) return [];
+  const models: ListedModel[] = [];
+  const available = asRecord(r.models)?.availableModels;
+  if (Array.isArray(available)) {
+    for (const m of available) {
+      const id = asRecord(m)?.modelId;
+      if (typeof id === 'string' && id.length > 0) models.push({ id, name: asRecord(m)?.name });
+    }
+  }
+  if (models.length === 0 && Array.isArray(r.configOptions)) {
+    for (const opt of r.configOptions) {
+      const o = asRecord(opt);
+      if (!o || (o.category !== 'model' && o.id !== 'model')) continue;
+      collectChoices(o.options, models);
+    }
+  }
+  return models;
 }
 
 /**
@@ -25,24 +50,21 @@ function collectChoices(choices: unknown, into: string[], depth = 0): void {
  * newer `configOptions` whose `model` category lists its `options[].value`.
  */
 export function modelIdsFromSessionNew(result: unknown): string[] {
-  const r = asRecord(result);
-  if (!r) return [];
-  const ids: string[] = [];
-  const available = asRecord(r.models)?.availableModels;
-  if (Array.isArray(available)) {
-    for (const m of available) {
-      const id = asRecord(m)?.modelId;
-      if (typeof id === 'string' && id.length > 0) ids.push(id);
-    }
+  return [...new Set(modelsFromSessionNew(result).map((m) => m.id))];
+}
+
+/**
+ * The name the agent shows for each model of a `session/new` result
+ * (`availableModels[].name`, or the `name` of a `model` option's choice), by id.
+ * Raw text: the caller decides what is fit to show. An id listed twice keeps
+ * its first name.
+ */
+export function modelNamesFromSessionNew(result: unknown): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const { id, name } of modelsFromSessionNew(result)) {
+    if (typeof name === 'string' && !names.has(id)) names.set(id, name);
   }
-  if (ids.length === 0 && Array.isArray(r.configOptions)) {
-    for (const opt of r.configOptions) {
-      const o = asRecord(opt);
-      if (!o || (o.category !== 'model' && o.id !== 'model')) continue;
-      collectChoices(o.options, ids);
-    }
-  }
-  return [...new Set(ids)];
+  return names;
 }
 
 /**
@@ -52,8 +74,8 @@ export function modelIdsFromSessionNew(result: unknown): string[] {
  * should reject rather than resolve `[]`.)
  */
 export function normalizeDiscoveredModels(
-  found: ReadonlyArray<string | { slug: string; supportedReasoningLevels?: string[]; contextWindow?: number }>,
-): Array<{ slug: string; supportedReasoningLevels?: string[]; contextWindow?: number }> {
+  found: ReadonlyArray<string | { slug: string; label?: string; supportedReasoningLevels?: string[]; contextWindow?: number }>,
+): Array<{ slug: string; label?: string; supportedReasoningLevels?: string[]; contextWindow?: number }> {
   return found
     .map((m) => (typeof m === 'string' ? { slug: m } : m))
     .filter((m) => typeof m.slug === 'string' && m.slug.length > 0);

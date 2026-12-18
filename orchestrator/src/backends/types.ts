@@ -664,6 +664,8 @@ export type RegisteredProfile = Omit<BackendProfile, 'envFrom' | 'requiredEnv' |
  *  the slider of the agent editor can follow the model chosen. */
 export type DiscoveredModel = {
   slug: string;
+  /** The model's name as the agent shows it ("K3.1 Pro" for `kimi-code/k3.1-pro`). Fills the label of a model the profile does not name; absent, the slug is shown. */
+  label?: string;
   supportedReasoningLevels?: string[];
   /** Context window in tokens, when the probe reports one (API 27). A positive integer fills a model the profile gives no window; the profile's figure and the one the user typed both win over it, and anything else is dropped. */
   contextWindow?: number;

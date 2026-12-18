@@ -12,6 +12,13 @@
  */
 export declare function modelIdsFromSessionNew(result: unknown): string[];
 /**
+ * The name the agent shows for each model of a `session/new` result
+ * (`availableModels[].name`, or the `name` of a `model` option's choice), by id.
+ * Raw text: the caller decides what is fit to show. An id listed twice keeps
+ * its first name.
+ */
+export declare function modelNamesFromSessionNew(result: unknown): Map<string, string>;
+/**
  * `Dialect.discoverModels` may answer plain ids or `{ slug, … }` objects; this
  * is the one reading of both, dropping what has no usable slug. (The catalogue
  * treats an empty answer as a failure, so a provider whose probe finds nothing
@@ -19,10 +26,12 @@ export declare function modelIdsFromSessionNew(result: unknown): string[];
  */
 export declare function normalizeDiscoveredModels(found: ReadonlyArray<string | {
     slug: string;
+    label?: string;
     supportedReasoningLevels?: string[];
     contextWindow?: number;
 }>): Array<{
     slug: string;
+    label?: string;
     supportedReasoningLevels?: string[];
     contextWindow?: number;
 }>;

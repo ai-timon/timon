@@ -99,18 +99,28 @@ function validWindow(value: number | undefined): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+/** A reported name is kept only as non-empty text. A probe answer cached before
+ *  names were read has none, and its models keep the slug as their label. */
+function validLabel(value: unknown): string | undefined {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function merge(profile: BackendProfile, found: DiscoveredModel[]): CatalogModel[] {
   const upstream = new Map(found.map((m) => [m.slug, m]));
-  // The profile's own levels win, as every other Timon metadata does; the agent's
-  // fill the models the profile does not describe.
+  // The profile's own levels and label win, as every other Timon metadata does;
+  // the agent's fill what the profile does not describe (a label that only
+  // repeats the slug describes nothing).
   const known = profile.models
     .filter((m) => upstream.has(m.slug))
     .map((m) => {
       const reported = upstream.get(m.slug);
       const levels = reported?.supportedReasoningLevels;
       const window = validWindow(reported?.contextWindow);
+      const label = validLabel(reported?.label);
       return {
         ...m,
+        ...(label && m.label === m.slug ? { label } : {}),
         ...(levels && !m.supportedReasoningLevels ? { supportedReasoningLevels: levels } : {}),
         ...(window && !m.contextWindow ? { contextWindow: window } : {}),
       };
@@ -121,7 +131,7 @@ function merge(profile: BackendProfile, found: DiscoveredModel[]): CatalogModel[
     .sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
     .map((m): CatalogModel => ({
       slug: m.slug,
-      label: m.slug,
+      label: validLabel(m.label) ?? m.slug,
       ...(m.supportedReasoningLevels ? { supportedReasoningLevels: m.supportedReasoningLevels } : {}),
       ...(validWindow(m.contextWindow) ? { contextWindow: m.contextWindow } : {}),
     }));

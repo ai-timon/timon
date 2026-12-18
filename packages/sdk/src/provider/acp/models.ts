@@ -10,6 +10,8 @@
  * listed 83 on the tested install), so a list written in the product is right
  * for nobody. `session/new` returns it — opencode as a `model` config option,
  * Hermes as `models.availableModels` (`modelIdsFromSessionNew` reads both).
+ * Each model keeps the name the agent shows for it ("K3.1 Pro" rather than
+ * `kimi-code/k3.1-pro`) as its label, the slug standing in when there is none.
  *
  * Same bargain as the Copilot provider's probe, and the same wart:
  * opening a session leaves an EMPTY one in the agent's own history, in the

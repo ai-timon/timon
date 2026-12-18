@@ -1005,7 +1005,9 @@ The profile's `dialect` is the provider's `id`. `signIn` is the sentence the use
 reads when the agent asks to sign in. `authenticateWith` must name a method the
 agent announced, and is never tried ahead of time because a method can open a
 browser. `modelProbe` costs an empty session in the agent's own history; Timon
-caches the answer for 12 hours.
+caches the answer for 12 hours. The model picker shows each model under the name
+the agent gives it (the `name` of a `model` option's choice, or of an
+`availableModels` entry), and under its id when the agent gives none.
 
 `env(spawn)` adds variables to the agent's process at each launch. `spawn` says
 what that launch is: `spawn.oneShot` for one of Timon's own short prompts, and

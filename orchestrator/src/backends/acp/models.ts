@@ -6,6 +6,8 @@
  * listed 83 on the tested install), so a list written in the product is right
  * for nobody. `session/new` returns it — opencode as a `model` config option,
  * Hermes as `models.availableModels` (`modelIdsFromSessionNew` reads both).
+ * Each model keeps the name the agent shows for it ("K3.1 Pro" rather than
+ * `kimi-code/k3.1-pro`) as its label, the slug standing in when there is none.
  *
  * Same bargain as the Copilot provider's probe, and the same wart:
  * opening a session leaves an EMPTY one in the agent's own history, in the
@@ -37,7 +39,7 @@ import { acpTransportOver, type AcpConversation } from './conversation-transport
 import { RPC_AUTH_REQUIRED, currentModel, newSessionAuthenticating, thoughtLevels } from './driver.js';
 import type { DiscoveredModel } from '../types.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
-import { modelIdsFromSessionNew } from '../model-ids.js';
+import { modelIdsFromSessionNew, modelNamesFromSessionNew } from '../model-ids.js';
 
 /** Whole probe, start to kill. A cold Python agent (Hermes) is slow to import. */
 const PROBE_TIMEOUT_MS = 30_000;
@@ -93,6 +95,13 @@ function usable(id: unknown): id is string {
   return typeof id === 'string' && id.length > 0 && id.length <= MAX_ID_CHARS
     // eslint-disable-next-line no-control-regex
     && !/[\u0000-\u001f\u007f]/.test(id);
+}
+
+/** The agent's name for a model, trimmed, when it is fit for a menu (the same
+ *  bounds as an id); otherwise none, and the picker shows the slug. */
+function usableName(name: string | undefined): string | undefined {
+  const trimmed = name?.trim();
+  return usable(trimmed) ? trimmed : undefined;
 }
 
 /**
@@ -210,9 +219,11 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   const { transport } = channel;
   const seen: { init: { authMethods?: unknown } | null; slugs: string[] | null } = { init: null, slugs: null };
   const levels = new Map<string, string[]>();
+  let names = new Map<string, string>();
   const listed = (slugs: readonly string[]): DiscoveredModel[] => slugs.map((slug) => {
     const own = levels.get(slug);
-    return own ? { slug, supportedReasoningLevels: own } : { slug };
+    const label = usableName(names.get(slug));
+    return { slug, ...(label ? { label } : {}), ...(own ? { supportedReasoningLevels: own } : {}) };
   });
   let deadline: NodeJS.Timeout | undefined;
   const timedOut = new Promise<never>((_, reject) => {
@@ -225,6 +236,7 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
       const created = await newSessionAuthenticating(transport, seen.init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
       const ids = modelIdsFromSessionNew(created.result);
       if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
+      names = modelNamesFromSessionNew(created.result);
       const current = currentModel(created.result);
       const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
       seen.slugs = slugs;

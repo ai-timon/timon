@@ -23,9 +23,11 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 process.on('exit', () => rmSync(TMP_HOME, { recursive: true, force: true }));
 
 const { discoverAcpModels, forgetAcpModels, selectModels, MAX_DISCOVERED_MODELS } = await import('./models.js');
-const { modelIdsFromSessionNew } = await import('../model-ids.js');
+const { modelIdsFromSessionNew, modelNamesFromSessionNew } = await import('../model-ids.js');
+const { discoveredModels, refreshModels } = await import('../model-discovery.js');
 const { signInAdvice } = await import('./auth.js');
 type AcpConversation = import('./conversation-transport.js').AcpConversation;
+type BackendProfile = import('../types.js').BackendProfile;
 
 // What each agent's provider declares for a sign-in (the same rows `provider-acp` carries).
 const OPENCODE_SIGN_IN = {
@@ -106,6 +108,75 @@ test('model ids are also read from grouped options', () => {
       ],
     }],
   }), ['opencode/muse-spark-1.3-contributor-free', 'anthropic/claude-sonnet-4.6']);
+});
+
+test('the name the agent shows for a model is its label, and a model without one has none', async () => {
+  forgetAcpModels();
+  assert.deepEqual(await discoverAcpModels(probeOf({ env: { ...process.env, FAKE_ACP_MODEL_NAMES: '1' } })), [
+    { slug: 'a', label: 'Model A Pro', supportedReasoningLevels: ['low', 'high'] },
+    { slug: 'b' },
+  ]);
+});
+
+test('Kimi Code shape: the names of the model config option are kept, whatever the provider', async () => {
+  forgetAcpModels();
+  const options = [
+    { value: 'kimi-code/k3.1-pro', name: 'K3.1 Pro' },
+    { value: 'kimi-code/k3', name: 'K3 (Retiring Dec 18)' },
+    { value: 'kimi-code/kimi-for-coding', name: 'K2.8 Preview' },
+  ];
+  const agent = inlineAgent(`{ sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'kimi-code/k3.1-pro', options: ${JSON.stringify(options)} }] }`);
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [agent], profileId: 'kimi-code' })), [
+    { slug: 'kimi-code/k3', label: 'K3 (Retiring Dec 18)' },
+    { slug: 'kimi-code/k3.1-pro', label: 'K3.1 Pro' },
+    { slug: 'kimi-code/kimi-for-coding', label: 'K2.8 Preview' },
+  ]);
+});
+
+test('Hermes shape: availableModels names are read, trimmed, and an unfit name falls back to the slug', async () => {
+  forgetAcpModels();
+  const available = [
+    { modelId: 'p/one', name: '  One  ' },
+    { modelId: 'p/two', name: '' },
+    { modelId: 'p/three', name: 'bad\nname' },
+    { modelId: 'p/four', name: 42 },
+    { modelId: 'p/five' },
+  ];
+  const agent = inlineAgent(`{ sessionId: 's', models: { currentModelId: 'p/one', availableModels: ${JSON.stringify(available)} } }`);
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [agent], profileId: 'hermes' })), [
+    { slug: 'p/five' }, { slug: 'p/four' }, { slug: 'p/one', label: 'One' }, { slug: 'p/three' }, { slug: 'p/two' },
+  ]);
+});
+
+test('model names: a group\'s own name is not a model\'s, and an id listed twice keeps its first name', () => {
+  assert.deepEqual([...modelNamesFromSessionNew({
+    configOptions: [{
+      id: 'model', category: 'model',
+      options: [
+        { group: 'opencode', name: 'OpenCode', options: [{ value: 'opencode/muse', name: 'Muse' }, { value: 'opencode/bare' }] },
+        { value: 'anthropic/sonnet', name: 'Sonnet' },
+        { value: 'anthropic/sonnet', name: 'Sonnet again' },
+      ],
+    }],
+  })], [['opencode/muse', 'Muse'], ['anthropic/sonnet', 'Sonnet']]);
+  assert.deepEqual([...modelNamesFromSessionNew(null)], []);
+});
+
+test('the catalogue shows the agent\'s name, the slug for an answer without one (an older cache), and the profile\'s own label first', async () => {
+  const profile = {
+    id: 'acp-labels',
+    models: [{ slug: 'named', label: 'Named by the profile' }, { slug: 'bare', label: 'bare' }],
+  } as unknown as BackendProfile;
+  await refreshModels(profile, true, async () => [{ slug: 'named' }, { slug: 'bare' }, { slug: 'fresh' }]);
+  assert.deepEqual(discoveredModels('acp-labels')!.map((m) => [m.slug, m.label]), [
+    ['named', 'Named by the profile'], ['bare', 'bare'], ['fresh', 'fresh'],
+  ]);
+  await refreshModels(profile, true, async () => [
+    { slug: 'named', label: 'Agent name' }, { slug: 'bare', label: 'Bare Model' }, { slug: 'fresh', label: ' Fresh ' }, { slug: 'blank', label: '  ' },
+  ]);
+  assert.deepEqual(discoveredModels('acp-labels')!.map((m) => [m.slug, m.label]), [
+    ['named', 'Named by the profile'], ['bare', 'Bare Model'], ['blank', 'blank'], ['fresh', 'Fresh'],
+  ]);
 });
 
 test('Hermes shape: an absurd list is bounded and sorted, and the ones the profile names survive', async () => {
