@@ -48,6 +48,12 @@ Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The m
 - **Output speed is a model of its own.** Kimi Code has no speed setting: the faster variants your account offers are separate models in the picker, with "Highspeed" in their name. They spend your plan's quota faster than their standard model. When Kimi Code states the extra cost, it is part of the name (for example "2x Usage Cost"); otherwise your Kimi account tells it.
 - **Context length follows your Kimi account and the model.** Kimi Code takes it from what your account offers for each model; Timon has no setting for it and cannot widen it. The context gauge of the conversation shows what Kimi Code reports.
 
+Models Kimi Code names "Retiring" (K3 and K3-256k) stay in the picker as long as Kimi Code still lists them, and leave it when Kimi Code stops offering them. An agent still set to a model Kimi Code no longer has keeps working: its session runs on Kimi Code's default model, and a notice in the chat names the model that was asked, the one that runs and Kimi Code's reason. Pick another model in the agent's settings to remove the notice.
+
+## Reasoning level
+
+Kimi Code calls it "thinking", and each model has its own levels, read from Kimi Code with the models: `low`, `high` and `max` on most of them, the single level `on` on K2.7 Code Highspeed. The agent's settings offer only the levels of its model. With no level chosen, Timon sends none and Kimi Code uses its own default (`max` on K2.8 Preview). A level the model refuses, for example one kept from before a model change, is not dropped silently: the session runs on Kimi Code's level and a notice in the chat says which level was refused and why.
+
 ## What agents can do
 
 Kimi Code is started with `kimi acp`, then set to the session mode of its own that matches the agent's permission mode:
