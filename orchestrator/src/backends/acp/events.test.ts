@@ -149,6 +149,33 @@ test('a cost in another currency is not read as dollars', () => {
   assert.equal((result!.payload as { total_cost_usd: number }).total_cost_usd, 0);
 });
 
+test('a context snapshot sent after the result gets its own row, once', () => {
+  // Kimi Code's order: the turn's reply first, its usage_update right after.
+  const mapper = new AcpEventMapper();
+  mapper.beginTurn();
+  const [result] = mapper.finishTurn({ stopReason: 'end_turn' });
+  assert.equal((result!.payload as Rec).context_window, undefined);
+  const late = mapper.update(upd({ sessionUpdate: 'usage_update', used: 68162, size: 1048576 }));
+  assert.deepEqual(late, [{
+    type: 'system',
+    payload: { type: 'system', subtype: 'context_usage', context_tokens: 68162, context_window: 1048576 },
+  }]);
+  // The same snapshot again adds nothing; a new one does.
+  assert.deepEqual(mapper.update(upd({ sessionUpdate: 'usage_update', used: 68162, size: 1048576 })), []);
+  assert.equal(mapper.update(upd({ sessionUpdate: 'usage_update', used: 70000, size: 1048576 })).length, 1);
+});
+
+test('a context snapshot inside the turn stays on its result, with no row of its own', () => {
+  const mapper = new AcpEventMapper();
+  mapper.beginTurn();
+  assert.deepEqual(mapper.update(upd({ sessionUpdate: 'usage_update', used: 5000, size: 262144 })), []);
+  const [result] = mapper.finishTurn({ stopReason: 'end_turn' });
+  assert.equal((result!.payload as Rec).context_tokens, 5000);
+  assert.equal((result!.payload as Rec).context_window, 262144);
+  // Repeated after the result, it is the snapshot the result already holds.
+  assert.deepEqual(mapper.update(upd({ sessionUpdate: 'usage_update', used: 5000, size: 262144 })), []);
+});
+
 test('opencode spans: turn, tool spans keyed by toolCallId, closed with their outcome', () => {
   const ops = spansOf(replay('opencode-turn.jsonl'));
   const o = opens(ops);
