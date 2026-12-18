@@ -41,7 +41,12 @@ Timon turns off Kimi Code's automatic update while it drives it, so a running mi
 
 ## Models
 
-Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly, which leaves one empty session in its own history. A model change applies from the next session.
+Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly, which leaves one empty session in its own history. A model change applies from the next session. Each model shows under the name Kimi Code gives it.
+
+### Speed and context
+
+- **Output speed is a model of its own.** Kimi Code has no speed setting: the faster variants your account offers are separate models in the picker, with "Highspeed" in their name. They spend your plan's quota faster than their standard model. When Kimi Code states the extra cost, it is part of the name (for example "2x Usage Cost"); otherwise your Kimi account tells it.
+- **Context length follows your Kimi account and the model.** Kimi Code takes it from what your account offers for each model; Timon has no setting for it and cannot widen it. The context gauge of the conversation shows what Kimi Code reports.
 
 ## What agents can do
 
