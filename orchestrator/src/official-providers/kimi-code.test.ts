@@ -3,7 +3,8 @@
  * its manifest declare, the command line, the profile, the sign-in sentence, the session opened through the
  * backend (permissions on the card, the agent's own modes, Timon's MCP servers), the model probe and the
  * version floor. Always against scripted stand-ins, never a real `kimi`: what the agent announces is
- * written down in `provider-kimi-code/lib/agent.js` (Kimi Code 0.27.0). It sits beside the `kimi` profile
+ * written down in `provider-kimi-code/lib/agent.js` (Kimi Code 0.27.0 and 2.10.1; the 2.10.1 models and
+ * thinking levels are the stand-in `fake-kimi-code-agent.mjs`). It sits beside the `kimi` profile
  * (Claude Code on Moonshot's API, `kimi.test.ts`), which keeps its own id, program and folder. The trust
  * of a real launch is in `acp-trust.test.ts`, the generic ACP contract in `acp.test.ts`.
  */
@@ -21,42 +22,26 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 process.env.PORT = '3010';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FAKE = join(HERE, '..', 'backends', 'acp', '__fixtures__', 'fake-acp-agent.mjs');
+/** Kimi Code 2.10.1 as its ACP server answers: models, per-model thinking levels, retired models. */
+const FAKE_KIMI = join(HERE, '..', 'backends', 'acp', '__fixtures__', 'fake-kimi-code-agent.mjs');
 const posix = process.platform !== 'win32';
 
 /**
- * A `kimi` on the PATH that answers the model probe in Kimi Code's shape (`session/new` with no `modes`
- * nor `models`, only config options), and writes the arguments and the update switch it was started with
- * next to itself. A shell script, hence POSIX only; elsewhere an empty stand-in makes the profile exist.
+ * A `kimi` on the PATH that runs the Kimi Code stand-in, and has it write the arguments and the update
+ * switch it was started with next to itself. A shell script, hence POSIX only; elsewhere an empty
+ * stand-in makes the profile exist.
  */
 const BIN = mkdtempSync(join(tmpdir(), 'timon-kimi-code-bin-'));
 process.on('exit', () => rmSync(BIN, { recursive: true, force: true }));
 const ARGV_FILE = join(BIN, 'argv.json');
 const KIMI_MODES = ['default', 'plan', 'auto', 'yolo'];
-const SESSION_NEW = {
-  sessionId: 'session-kimi-code-probe',
-  configOptions: [
-    {
-      id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'kimi-code/model-a',
-      options: [{ value: 'kimi-code/model-a', name: 'Model A' }],
-    },
-    { id: 'thinking', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: 'on', options: [{ value: 'on', name: 'On' }] },
-    { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'default', options: KIMI_MODES.map((value) => ({ value, name: value })) },
-  ],
-};
 if (posix) {
-  const agent = join(BIN, 'kimi-agent.mjs');
-  writeFileSync(agent, [
-    "import { createInterface } from 'node:readline';",
-    "import { writeFileSync } from 'node:fs';",
-    `writeFileSync(${JSON.stringify(ARGV_FILE)}, JSON.stringify({ argv: process.argv.slice(2), noAutoUpdate: process.env.KIMI_CODE_NO_AUTO_UPDATE ?? null }));`,
-    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
-    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
-    "  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [{ id: 'login', name: 'Login with Kimi account', type: 'terminal' }] } });",
-    `  else if (m.method === 'session/new') send({ id: m.id, result: ${JSON.stringify(SESSION_NEW)} });`,
-    "  else if (m.id !== undefined) send({ id: m.id, error: { code: -32601, message: 'Method not found' } });",
-    '});',
+  writeFileSync(join(BIN, 'kimi'), [
+    '#!/bin/sh',
+    'if [ "$1" = "--version" ]; then echo 2.10.1; exit 0; fi',
+    `FAKE_KIMI_ARGV_FILE="${ARGV_FILE}" exec "${process.execPath}" "${FAKE_KIMI}" "$@"`,
+    '',
   ].join('\n'));
-  writeFileSync(join(BIN, 'kimi'), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 0.27.0; exit 0; fi\nexec "${process.execPath}" "${agent}" "$@"\n`);
   chmodSync(join(BIN, 'kimi'), 0o755);
 } else {
   writeFileSync(join(BIN, 'kimi.cmd'), '');
@@ -91,9 +76,9 @@ function opts(over: Partial<BuildSpawnOpts> = {}, cfg: Partial<BuildSpawnOpts['c
   };
 }
 
-/** A session on `kimi-code` through the backend, the scripted fake agent behind its pipes. */
-function open(cfg: Partial<BuildSpawnOpts['cfg']> = {}, env: Record<string, string> = {}) {
-  const child = nodeSpawn(process.execPath, [FAKE], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+/** A session on `kimi-code` through the backend, a scripted agent behind its pipes (the generic one by default). */
+function open(cfg: Partial<BuildSpawnOpts['cfg']> = {}, env: Record<string, string> = {}, agent = FAKE) {
+  const child = nodeSpawn(process.execPath, [agent], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   child.stderr.resume();
   const events: NormalizedEvent[] = [];
   const asks: unknown[] = [];
@@ -283,8 +268,116 @@ test('the model list comes from the agent\'s own `session/new`, started with the
   const entry = activeProfiles().find((candidate) => candidate.profile.id === 'kimi-code')!;
   const resolved = await entry.runtimeFor();
   const found = await dialect().discoverModels!(resolved.runtime);
-  assert.deepEqual(found.map((model) => (typeof model === 'string' ? model : model.slug)), ['kimi-code/model-a']);
+  assert.deepEqual(Object.fromEntries(found.map((model) => (typeof model === 'string' ? [model, null] : [model.slug, model.supportedReasoningLevels ?? null]))), KIMI_LEVELS);
   assert.deepEqual(JSON.parse(readFileSync(ARGV_FILE, 'utf8')), { argv: ['acp'], noAutoUpdate: '1' }, 'the probe updates nothing either');
+});
+
+/* ── Thinking levels and retired models (Kimi Code 2.10.1) ──────────────── */
+
+/** The levels Kimi Code 2.10.1 accepts on each model of the account: `on` alone on K2.7 Code Highspeed. */
+const KIMI_LEVELS = {
+  'kimi-code/k3': ['low', 'high', 'max'],
+  'kimi-code/k3-256k': ['low', 'high', 'max'],
+  'kimi-code/k3.1-pro': ['low', 'high', 'max'],
+  'kimi-code/k3.1-pro-highspeed': ['low', 'high', 'max'],
+  'kimi-code/kimi-for-coding': ['low', 'high', 'max'],
+  'kimi-code/kimi-for-coding-highspeed': ['on'],
+};
+
+/** The model probe of the ACP runtime against the Kimi Code stand-in, on any system. */
+async function probeKimi(profileId: string, env: Record<string, string> = {}) {
+  const { discoverAcpModels } = await import('../backends/acp/models.js');
+  return discoverAcpModels({
+    command: 'kimi',
+    profileId,
+    open: async () => {
+      const child = nodeSpawn(process.execPath, [FAKE_KIMI], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+      child.stderr.resume();
+      child.stdin.on('error', () => undefined);
+      const listeners = new Set<(chunk: Uint8Array) => void>();
+      child.stdout.on('data', (chunk: Buffer) => { for (const listener of [...listeners]) listener(chunk); });
+      const exited = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
+      return {
+        cwd: tmpdir(),
+        write: (data: string) => { child.stdin.write(data); },
+        onData: (listener: (chunk: Uint8Array) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+        exited,
+        stderr: () => '',
+        async stop() { child.kill('SIGKILL'); await exited; },
+      };
+    },
+  });
+}
+
+test('each Kimi Code model gets its own thinking levels, not the one the previous model left selected', async () => {
+  // Kimi Code keeps the level across a model change and lists it on the new model even when it lacks
+  // it: `max` from K2.8 Preview shows on K2.7 Code Highspeed, which refuses it.
+  const found = await probeKimi('kimi-code-levels');
+  assert.deepEqual(Object.fromEntries(found.map((model) => [model.slug, model.supportedReasoningLevels ?? null])), KIMI_LEVELS);
+});
+
+test('the models Kimi Code names as retiring stay offered while it lists them, and go when it stops', async () => {
+  const listed = await probeKimi('kimi-code-retiring');
+  assert.ok(listed.some((model) => model.slug === 'kimi-code/k3'));
+  const retired = await probeKimi('kimi-code-retired', { FAKE_KIMI_RETIRED: '1' });
+  assert.deepEqual(retired.map((model) => model.slug).filter((slug) => slug.startsWith('kimi-code/k3-') || slug === 'kimi-code/k3'), []);
+});
+
+/** A session on the Kimi Code stand-in; `state` and `calls` are its own reports. */
+async function kimiSession(cfg: Partial<BuildSpawnOpts['cfg']>, env: Record<string, string> = {}) {
+  const s = open(cfg, env, FAKE_KIMI);
+  try {
+    await s.driver.start();
+    const refused = s.events.filter((e) => e.type === 'model_not_applied').map((e) => e.payload as Record<string, unknown>);
+    s.events.length = 0;
+    await s.driver.prompt('calls');
+    const calls = JSON.parse(said(s.events)) as string[];
+    s.events.length = 0;
+    await s.driver.prompt('state');
+    return { calls, state: said(s.events), refused };
+  } finally {
+    s.close();
+  }
+}
+
+test('a mission\'s thinking level goes through `thinking`, after the model it belongs to', async () => {
+  const run = await kimiSession({ model: 'kimi-code/k3.1-pro', reasoningEffort: 'low' });
+  assert.deepEqual(run.calls, ['set_model kimi-code/k3.1-pro', 'thinking=low']);
+  assert.equal(run.state, 'model:kimi-code/k3.1-pro thinking:low');
+  assert.deepEqual(run.refused, []);
+
+  const highspeed = await kimiSession({ model: 'kimi-code/kimi-for-coding-highspeed', reasoningEffort: 'on' });
+  assert.deepEqual(highspeed.calls, ['set_model kimi-code/kimi-for-coding-highspeed', 'thinking=on']);
+  assert.equal(highspeed.state, 'model:kimi-code/kimi-for-coding-highspeed thinking:on');
+});
+
+test('a level the model lacks is reported in the chat, with Kimi Code\'s reason, and the mission goes on', async () => {
+  const run = await kimiSession({ model: 'kimi-code/kimi-for-coding-highspeed', reasoningEffort: 'max' });
+  assert.deepEqual(run.calls, ['set_model kimi-code/kimi-for-coding-highspeed', 'thinking=max']);
+  assert.equal(run.refused.length, 1);
+  assert.equal(run.refused[0]!.requested_effort, 'max');
+  assert.match(String(run.refused[0]!.effort_reason), /Unknown thinking value: max/);
+  assert.equal(run.refused[0]!.requested_model, undefined, 'the model itself was applied');
+  assert.match(run.state, /^model:kimi-code\/kimi-for-coding-highspeed /);
+});
+
+test('no level chosen sends none: Kimi Code keeps its own', async () => {
+  const run = await kimiSession({ model: 'kimi-code/k3.1-pro' });
+  assert.deepEqual(run.calls, ['set_model kimi-code/k3.1-pro']);
+  assert.equal(run.state, 'model:kimi-code/k3.1-pro thinking:max');
+  assert.deepEqual(run.refused, []);
+});
+
+test('an agent left on a model Kimi Code has retired is told so, and runs on Kimi Code\'s default', async () => {
+  const run = await kimiSession({ model: 'kimi-code/k3', reasoningEffort: 'high' }, { FAKE_KIMI_RETIRED: '1' });
+  assert.equal(run.refused.length, 1);
+  const notice = run.refused[0]!;
+  assert.equal(notice.requested_model, 'kimi-code/k3');
+  assert.equal(notice.active_model, 'kimi-code/kimi-for-coding');
+  // Kimi Code answers "Internal error" and puts the reason in `data.details`: that is what the chat must say.
+  assert.match(String(notice.model_reason), /Model "kimi-code\/k3" is not configured in config\.toml/);
+  assert.equal(notice.requested_effort, undefined, 'the level exists on the model that runs');
+  assert.equal(run.state, 'model:kimi-code/kimi-for-coding thinking:high');
 });
 
 /* ── The version floor ─────────────────────────────────────────────────── */

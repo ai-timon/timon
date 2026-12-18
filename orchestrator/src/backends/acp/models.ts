@@ -170,6 +170,17 @@ function failure(opts: AcpProbeOptions, err: unknown, init: { authMethods?: unkn
   return err instanceof Error && err.message.startsWith(who) ? err : new Error(`${who} could not list its models`);
 }
 
+/** The value the session's thinking level holds, or null. */
+function heldLevel(result: AcpRecord): string | null {
+  if (!Array.isArray(result.configOptions)) return null;
+  for (const o of result.configOptions) {
+    if (o === null || typeof o !== 'object' || (o as AcpRecord).category !== 'thought_level') continue;
+    const value = (o as AcpRecord).currentValue;
+    return typeof value === 'string' ? value : null;
+  }
+  return null;
+}
+
 /** `request`, or `'late'` once `ms` have passed: an agent that never answers
  *  must not hold the pass past its budget. */
 async function within<T>(request: Promise<T>, ms: number): Promise<T | 'late'> {
@@ -188,6 +199,14 @@ async function within<T>(request: Promise<T>, ms: number): Promise<T | 'late'> {
  * as the pass goes, so what was learned before a failure or the end of the
  * budget is kept. Skipped when the agent has no `model` config option to select
  * through (the Hermes shape): `session/set_model` answers nothing to read.
+ *
+ * A model change may keep the level the previous model ran, and list it among
+ * the new model's levels even when that model refuses it (Kimi Code 2.10 does:
+ * K2.8 Preview's `max` shows on K2.7 Code Highspeed, which only takes `on`).
+ * So when the level held across the change is still the one selected, it is
+ * selected again on the new model: a level of its own is a no-op, one it lacks
+ * is refused and left out. That request changes nothing else, and only in this
+ * throwaway session.
  */
 async function collectLevels(
   transport: AcpTransport, sessionId: string, created: AcpRecord, slugs: readonly string[], levels: Map<string, string[]>,
@@ -197,20 +216,38 @@ async function collectLevels(
     && created.configOptions.some((o) => o !== null && typeof o === 'object' && (o as AcpRecord).id === 'model');
   if (!selectable) return;
   const current = currentModel(created);
+  let held = heldLevel(created);
   const stopAt = Date.now() + budgetMs;
   for (const slug of slugs) {
     if (slug === current) continue;
     if (stopAt - Date.now() <= 0) return;
+    let found: ReturnType<typeof thoughtLevels>;
     try {
       const reply = await within(transport.setConfigOption(sessionId, 'model', slug), stopAt - Date.now());
       if (reply === 'late') return;
-      const found = thoughtLevels(reply);
-      if (found) levels.set(slug, found.levels);
+      found = thoughtLevels(reply);
+      const now = heldLevel(reply);
+      const carried = found !== null && now !== null && now === held && found.levels.includes(now);
+      held = now;
+      if (found && carried) {
+        try {
+          const again = await within(transport.setConfigOption(sessionId, found.id, now), stopAt - Date.now());
+          if (again === 'late') return;
+          found = thoughtLevels(again) ?? found;
+          held = heldLevel(again) ?? now;
+        } catch (err) {
+          if (!(err instanceof AcpRpcError) || err.code === RPC_METHOD_NOT_FOUND) return;
+          const own = found.levels.filter((level) => level !== now);
+          found = own.length > 0 ? { id: found.id, levels: own } : null;
+        }
+      }
     } catch (err) {
       // This model is refused: the next may not be. Anything else (agent gone,
       // no such method) ends the pass.
       if (!(err instanceof AcpRpcError) || err.code === RPC_METHOD_NOT_FOUND) return;
+      continue;
     }
+    if (found) levels.set(slug, found.levels);
   }
 }
 

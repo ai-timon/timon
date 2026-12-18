@@ -126,6 +126,14 @@ function clip(text: string): string {
   return one.length > MAX_ERROR_CHARS ? `${one.slice(0, MAX_ERROR_CHARS)}…` : one;
 }
 
+/** Why the agent refused a setting, for the chat: its message, and the
+ *  `data.details` it may put the actual reason in (Kimi Code answers a model
+ *  it no longer has with "Internal error" and the reason there). */
+function refusal(err: AcpRpcError): string {
+  const details = str(asRecord(err.data)?.details);
+  return clip(details && !err.message.includes(details) ? `${err.message}: ${details}` : err.message);
+}
+
 function describe(err: unknown): string {
   if (err instanceof AcpRpcError || err instanceof AcpTransportError) return clip(err.message);
   return 'the agent session failed unexpectedly';
@@ -494,13 +502,13 @@ export class AcpSessionDriver implements SessionDriver {
     } catch (err) {
       if (!(err instanceof AcpRpcError)) throw err;
       const id = modelConfigId(this.options);
-      if (!id) return clip(err.message);
+      if (!id) return refusal(err);
       try {
         this.keepOptions(await this.transport.setConfigOption(sessionId, id, model));
         return null;
       } catch (err2) {
         if (!(err2 instanceof AcpRpcError)) throw err2;
-        return clip(err2.message);
+        return refusal(err2);
       }
     }
   }
@@ -574,8 +582,9 @@ export class AcpSessionDriver implements SessionDriver {
     } catch (err) {
       if (!(err instanceof AcpRpcError)) throw err;
       // The agent keeps the model's default level; the mission goes on with it.
-      console.warn(`[acp] ${this.opts.profileId}: thinking level ${want} not applied (${clip(err.message)})`);
-      return { requested: want, refused: clip(err.message) };
+      const reason = refusal(err);
+      console.warn(`[acp] ${this.opts.profileId}: thinking level ${want} not applied (${reason})`);
+      return { requested: want, refused: reason };
     }
   }
 
