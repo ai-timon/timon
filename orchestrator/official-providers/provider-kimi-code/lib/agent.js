@@ -29,6 +29,17 @@
  * | `auto`    | "Auto-approve safe operations"| "Run unattended, including sensitive operations, while honoring explicit deny rules."   |
  * | `yolo`    | "Auto-approve everything"     | "Approve routine operations automatically. Sensitive actions can still require confirmation." |
  *
+ * Read from the running Kimi Code 2.10.1 (`initialize`, `session/new`, `session/set_config_option`, never a
+ * prompt), the session announces `modes` too, and three config options: `model`, `mode`, and `thinking`,
+ * which is no longer a lone `on`. Its values depend on the model: `low`, `high` and `max` on K2.8 Preview,
+ * K3, K3-256k, K3.1 Pro and K3.1 Pro Highspeed, the one value `on` on K2.7 Code Highspeed. Kimi keeps the
+ * level across a model change and lists it among the new model's values even when that model refuses it
+ * (-32602 "Unknown thinking value"), which the daemon's probe reads around (`collectLevels`); `on` maps to
+ * the model's own default, `off` is refused everywhere. A model the account no longer has (K3 and K3-256k
+ * are named "Retiring Dec 18") is refused with -32603 whose `data.details` says it "is not configured in
+ * config.toml": the daemon shows that reason on the `model_not_applied` notice. No level chosen sends none,
+ * and Kimi keeps its own (`max` on K2.8 Preview).
+ *
  * @typedef {import('@timon-ai/sdk/provider').AcpAgentSpec} AcpAgentSpec
  * @typedef {import('@timon-ai/sdk/provider').PermissionMode} PermissionMode
  */
