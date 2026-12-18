@@ -318,7 +318,8 @@ test('each Kimi Code model gets its own thinking levels, not the one the previou
 
 test('the models Kimi Code names as retiring stay offered while it lists them, and go when it stops', async () => {
   const listed = await probeKimi('kimi-code-retiring');
-  assert.ok(listed.some((model) => model.slug === 'kimi-code/k3'));
+  // Under Kimi Code's own name, so the picker says "Retiring" in its words.
+  assert.equal(listed.find((model) => model.slug === 'kimi-code/k3')?.label, 'K3 (Retiring Dec 18)');
   const retired = await probeKimi('kimi-code-retired', { FAKE_KIMI_RETIRED: '1' });
   assert.deepEqual(retired.map((model) => model.slug).filter((slug) => slug.startsWith('kimi-code/k3-') || slug === 'kimi-code/k3'), []);
 });
