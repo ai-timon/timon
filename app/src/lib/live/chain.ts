@@ -133,6 +133,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     }
     held = null;
     if (h.timer) clearTimeout(h.timer);
+    events?.userSpeaking(false, '');
     heard(h.text);
   }
 
@@ -282,14 +283,18 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           if (unfinished && text.trim()) unfinished.quietSince = Date.now();
           if (resting && !callsTimon(text) && !(held && callsTimon(held.text))) return;
           if (text.trim()) cut();
-          events.userSpeaking(text.trim() !== '', text);
+          // The words held for their end stay shown before the new ones.
+          events.userSpeaking(text.trim() !== '', held && text.trim() ? `${held.text} ${text.trim()}` : text);
         },
         final: (text) => {
-          events?.userSpeaking(false, '');
           const words = text.trim();
-          if (!words) return;
-          if (holdMs <= 0) { heard(words); return; }
+          if (!words || holdMs <= 0) { events?.userSpeaking(false, ''); if (words) heard(words); return; }
           hold(held ? `${held.text} ${words}` : words, holdMs);
+          // Still the person's turn while the phrase waits for its end: it stays on screen
+          // (on standby only when it calls Timon, other words are never shown).
+          const shown = held?.text ?? '';
+          if (!resting || callsTimon(shown)) events?.userSpeaking(true, shown);
+          else events?.userSpeaking(false, '');
         },
         voice: () => { if (!resting) cut(); },
         failed: (code) => {

@@ -151,8 +151,16 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
   const [draft, setDraft] = useState('');
   const [engines, setEngines] = useState<EnginesView | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
+  const thread = useRef<HTMLDivElement | null>(null);
+  // Whether the thread is read at its foot: it then follows the words as they come,
+  // the person's own while they speak included; scrolled up to read, it stays put.
+  const atFoot = useRef(true);
   const live = s.phase === 'live';
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [s.bubbles.length]);
+  const lastText = s.bubbles.at(-1)?.text ?? '';
+  const shownPartial = s.userSpeaking ? s.partial : '';
+  useEffect(() => {
+    if (atFoot.current) end.current?.scrollIntoView({ block: 'nearest' });
+  }, [s.bubbles.length, lastText, shownPartial]);
 
   const send = () => {
     if (!draft.trim()) return;
@@ -206,7 +214,15 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
         <p className="text-[12.5px] text-muted-foreground">{t('live.card.disabled')}</p>
       ) : (
         <>
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1" aria-live="polite">
+          <div
+            ref={thread}
+            className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1"
+            aria-live="polite"
+            onScroll={() => {
+              const el = thread.current;
+              if (el) atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}
+          >
             {s.bubbles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('live.card.empty')}</p>}
             {s.bubbles.map((b) => (
               <div key={b.id} className={cn('rounded-lg px-2.5 py-1.5 text-[12.5px]', b.role === 'user' ? 'ml-6 bg-primary/10' : b.role === 'notice' ? 'bg-muted/40 text-muted-foreground' : 'mr-6 bg-muted/60')}>
@@ -215,7 +231,7 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
                 {b.journalOnly && <p className="text-[10.5px] text-muted-foreground">{t('live.card.journalOnly')}</p>}
               </div>
             ))}
-            {s.userSpeaking && s.partial && <p className="ml-6 text-[12px] text-muted-foreground">{s.partial}</p>}
+            {shownPartial && <p className="ml-6 rounded-lg px-2.5 py-1.5 text-[12.5px] text-muted-foreground ring-1 ring-primary/15">{shownPartial}</p>}
             <div ref={end} />
           </div>
 

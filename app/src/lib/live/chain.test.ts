@@ -114,6 +114,27 @@ test('a phrase cut by a short pause waits for the rest before Timon answers', as
   engine.stop();
 });
 
+test('what the person said stays on screen while it waits for its end, never on standby', async () => {
+  const p = parts();
+  const r = recorder();
+  const shown: string[] = [];
+  const engine = chainEngine(p.parts, () => 'x', { holdMs: 20 });
+  await engine.start({ ...r.events, userSpeaking: (on, text) => shown.push(on ? text : '-'), standby: () => {}, forget: () => {} }, { callId: 'c' });
+  p.hear().partial('So I');
+  p.hear().final('So I think');
+  p.hear().partial('we');
+  assert.deepEqual(shown, ['So I', 'So I think', 'So I think we'], 'the held words, then the new ones after them');
+  p.hear().final('we should.');
+  await new Promise((done) => { setTimeout(done, 40); });
+  assert.equal(shown.at(-1), '-', 'shown as a turn once released');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  shown.length = 0;
+  p.hear().final('Between us, the match was great.');
+  assert.deepEqual(shown, ['-'], 'words on standby are never shown');
+  engine.stop();
+});
+
 test('a phrase is not answered while the microphone still hears a voice', async () => {
   const p = parts();
   const r = recorder();
