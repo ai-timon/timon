@@ -48,8 +48,8 @@
  * another block goes to the model. Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
- * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
- * switch the agent was started with there; FAKE_KIMI_CALLS_FILE=<path> writes the
+ * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments, the update
+ * switch and the `KIMI_CODE_HOME` the agent was started with there; FAKE_KIMI_CALLS_FILE=<path> writes the
  * configuration requests received so far there (as `calls` reports them) at each
  * `session/delete` or `session/close`; FAKE_KIMI_COMPACT=cancel|refuse|silent makes
  * `/compact` end in "Compaction cancelled.", fail to start, or never report.
@@ -58,7 +58,9 @@ import { createInterface } from 'node:readline';
 import { writeFileSync } from 'node:fs';
 
 if (process.env.FAKE_KIMI_ARGV_FILE) {
-  writeFileSync(process.env.FAKE_KIMI_ARGV_FILE, JSON.stringify({ argv: process.argv.slice(2), noAutoUpdate: process.env.KIMI_CODE_NO_AUTO_UPDATE ?? null }));
+  writeFileSync(process.env.FAKE_KIMI_ARGV_FILE, JSON.stringify({
+    argv: process.argv.slice(2), noAutoUpdate: process.env.KIMI_CODE_NO_AUTO_UPDATE ?? null, home: process.env.KIMI_CODE_HOME ?? null,
+  }));
 }
 
 const EFFORTS = ['low', 'high', 'max'];

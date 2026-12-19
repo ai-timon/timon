@@ -175,6 +175,7 @@ test('the profile names its program, pins the verified version, invents no model
   assert.equal(KIMI_CODE_PROFILE.defaultModel, null);
   assert.deepEqual(KIMI_CODE_PROFILE.models, []);
   assert.deepEqual(KIMI_CODE_PROFILE.env, { KIMI_CODE_NO_AUTO_UPDATE: '1' });
+  assert.deepEqual(KIMI_CODE_PROFILE.envFrom, { KIMI_CODE_HOME: 'KIMI_CODE_HOME' }, 'a folder moved by the operator is handed on');
   assert.match(KIMI_CODE_PROFILE.subscription?.note ?? '', /`kimi login`/);
 });
 
@@ -188,6 +189,51 @@ test('buildSpawn: every mission is `kimi acp`; nothing goes on stdin or argv, th
     assert.equal(spawn.cwd, o.cfg.cwd);
     assert.equal(spawn.env.KIMI_CODE_NO_AUTO_UPDATE, '1', String(mode));
     assert.ok(!spawn.args.some((a) => a.includes(o.systemPrompt) || a.includes(o.message)));
+  }
+});
+
+/* ── A Kimi Code folder moved with KIMI_CODE_HOME ──────────────────────── */
+
+/** Runs `body` with the daemon's `KIMI_CODE_HOME` pointing at a fresh folder outside the home. */
+async function withMovedKimiHome(body: (moved: string) => Promise<void>): Promise<void> {
+  const moved = mkdtempSync(join(tmpdir(), 'timon-kimi-code-home-'));
+  process.env.KIMI_CODE_HOME = moved;
+  try {
+    await body(moved);
+  } finally {
+    delete process.env.KIMI_CODE_HOME;
+    rmSync(moved, { recursive: true, force: true });
+  }
+}
+
+test('a mission finds its sign-in where KIMI_CODE_HOME moved it, and the default folder when it is unset', async () => {
+  await withMovedKimiHome(async (moved) => {
+    const spawn = await buildUnderSeal('kimi-code', opts());
+    assert.equal(spawn.env.KIMI_CODE_HOME, moved);
+    assert.equal(spawn.env.KIMI_CODE_NO_AUTO_UPDATE, '1', 'the profile\'s own variables stay');
+  });
+  const spawn = await buildUnderSeal('kimi-code', opts());
+  assert.equal(spawn.env.KIMI_CODE_HOME, undefined, 'unset, Kimi Code falls back to `~/.kimi-code` itself');
+});
+
+test('KIMI_CODE_HOME widens neither the fence nor the mask: they keep `~/.kimi-code`, even for the home folder itself', async () => {
+  const { backendHomeStateDirs, resolveIsolation } = await import('../host/isolation.js');
+  const { TimonConfigSchema } = await import('../config/schema.js');
+  const home = mkdtempSync(join(tmpdir(), 'timon-kimi-code-user-'));
+  try {
+    for (const value of [join(home, 'elsewhere'), home, dirname(home)]) {
+      process.env.KIMI_CODE_HOME = value;
+      // The built-in table and the declaration both name the folder: once or twice, it is the only one.
+      assert.deepEqual([...new Set(backendHomeStateDirs('kimi-code', home))], [join(home, '.kimi-code')], value);
+      const other = resolveIsolation(TimonConfigSchema.parse({}), { home, backend: 'claude' });
+      assert.ok(other.deny.includes(join(home, '.kimi-code')), 'another backend\'s mission still has Kimi Code\'s folder masked');
+      assert.ok(!other.deny.some((path) => path === value), 'the variable is never read as a folder to mask');
+      const own = resolveIsolation(TimonConfigSchema.parse({}), { home, backend: 'kimi-code' });
+      assert.ok(!own.deny.includes(join(home, '.kimi-code')), 'a Kimi Code mission keeps its own folder');
+    }
+  } finally {
+    delete process.env.KIMI_CODE_HOME;
+    rmSync(home, { recursive: true, force: true });
   }
 });
 
@@ -269,7 +315,7 @@ test('the model list comes from the agent\'s own `session/new`, started with the
   const resolved = await entry.runtimeFor();
   const found = await dialect().discoverModels!(resolved.runtime);
   assert.deepEqual(Object.fromEntries(found.map((model) => (typeof model === 'string' ? [model, null] : [model.slug, model.supportedReasoningLevels ?? null]))), KIMI_LEVELS);
-  assert.deepEqual(JSON.parse(readFileSync(ARGV_FILE, 'utf8')), { argv: ['acp'], noAutoUpdate: '1' }, 'the probe updates nothing either');
+  assert.deepEqual(JSON.parse(readFileSync(ARGV_FILE, 'utf8')), { argv: ['acp'], noAutoUpdate: '1', home: null }, 'the probe updates nothing either');
 });
 
 /* ── Thinking levels and retired models (Kimi Code 2.10.1) ──────────────── */
@@ -537,4 +583,21 @@ test('an unreadable version is no verdict: the launch goes ahead', async () => {
   const unpinned = floored('0.1.0');
   await unpinned.definition.launch(opts(), { ...PROFILE, minCliVersion: undefined });
   assert.deepEqual(unpinned.asked, [], 'a profile without a floor asks nothing');
+});
+
+/* Last: the catalogue's probe starts every profile's agent, and the Kimi Code stand-in rewrites ARGV_FILE. */
+test('the catalogue\'s model probe starts Kimi Code with the daemon\'s KIMI_CODE_HOME', { skip: !posix }, async () => {
+  const { primeModelDiscovery } = await import('../backends/catalog.js');
+  const { providerRuntime } = await import('../backends/provider-runtime.js');
+  const started = (): { home?: string | null } | null => {
+    try { return JSON.parse(readFileSync(ARGV_FILE, 'utf8')) as { home?: string | null }; } catch { return null; }
+  };
+  await withMovedKimiHome(async (moved) => {
+    rmSync(ARGV_FILE, { force: true });
+    providerRuntime.acp.forgetModels();
+    primeModelDiscovery();
+    const deadline = Date.now() + 15_000;
+    while (started()?.home !== moved && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(started()?.home, moved, 'the probe looks for the account where the sign-in is');
+  });
 });
