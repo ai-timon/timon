@@ -381,6 +381,34 @@ test('an agent left on a model Kimi Code has retired is told so, and runs on Kim
   assert.equal(run.state, 'model:kimi-code/kimi-for-coding thinking:high');
 });
 
+test('a model change reaches the running Kimi Code session, through the pipes the mission token is sealed on', async () => {
+  const child = nodeSpawn(process.execPath, [FAKE_KIMI], { stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
+  child.stderr.resume();
+  const events: NormalizedEvent[] = [];
+  const spawn = opts();
+  const seal = openLaunchSeal(spawn.missionId, 'kimi-code', spawn, () => 'issued-token');
+  const backend = getBackend('kimi-code');
+  // With the token in `mcpEnv`, the plugin's driver writes through a sealed stdin, not the process's own.
+  const driver = backend.openSession!({
+    io: { stdin: child.stdin, stdout: child.stdout },
+    spawn,
+    host: { emit: (ev) => { events.push(ev); }, requestPermission: async () => ({ allow: true }) },
+    mcpEnv: { TIMON_API_TOKEN: 'issued-token' },
+  });
+  try {
+    await driver.start();
+    assert.ok(backend.setModel, 'the backend switches models live');
+    assert.equal(await backend.setModel(child, 'kimi-code/k3.1-pro'), true);
+    events.length = 0;
+    await driver.prompt('state');
+    assert.equal(said(events), 'model:kimi-code/k3.1-pro thinking:max');
+  } finally {
+    driver.close();
+    child.kill('SIGKILL');
+    closeLaunchSeal(seal);
+  }
+});
+
 /* ── The version floor ─────────────────────────────────────────────────── */
 
 function floored(version: string | null | Error) {

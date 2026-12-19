@@ -41,7 +41,9 @@ Timon turns off Kimi Code's automatic update while it drives it, so a running mi
 
 ## Models
 
-Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly, which leaves one empty session in its own history. A model change applies from the next session. Each model shows under the name Kimi Code gives it.
+Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly, which leaves one empty session in its own history. Each model shows under the name Kimi Code gives it.
+
+Changing the model of a running conversation switches Kimi Code in the same session: your next message is answered by the new model, with the whole conversation kept. A change made while Kimi Code is answering applies as soon as it has finished. If Kimi Code refuses the model, the conversation goes on with the model it runs, a notice in the chat gives Kimi Code's reason, and the next session starts on the model you picked.
 
 ### Speed and context
 
@@ -52,7 +54,7 @@ Models Kimi Code names "Retiring" (K3 and K3-256k) stay in the picker as long as
 
 ## Reasoning level
 
-Kimi Code calls it "thinking", and each model has its own levels, read from Kimi Code with the models: `low`, `high` and `max` on most of them, the single level `on` on K2.7 Code Highspeed. The agent's settings offer only the levels of its model. With no level chosen, Timon sends none and Kimi Code uses its own default (`max` on K2.8 Preview). A level the model refuses, for example one kept from before a model change, is not dropped silently: the session runs on Kimi Code's level and a notice in the chat says which level was refused and why.
+Kimi Code calls it "thinking", and each model has its own levels, read from Kimi Code with the models: `low`, `high` and `max` on most of them, the single level `on` on K2.7 Code Highspeed. The agent's settings offer only the levels of its model. With no level chosen, Timon sends none and Kimi Code uses its own default (`max` on K2.8 Preview). After a model change in a running conversation, Timon selects the agent's level again on the new model. A level the model refuses, for example one kept from before a model change, is not dropped silently: the session runs on Kimi Code's level and a notice in the chat says which level was refused and why.
 
 ## What agents can do
 
@@ -87,7 +89,3 @@ What the gauge does not show:
 - **The Kimi Code share of the monthly limit.** Only the monthly total is shown.
 
 The context window of the current conversation is a separate gauge, filled from what Kimi Code reports during the session.
-
-## Limitations
-
-- **No live model switch.** A model change applies from the next session.

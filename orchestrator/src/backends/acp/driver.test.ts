@@ -39,6 +39,8 @@ const rigs: Rig[] = [];
 type LaunchOptions = Partial<Omit<DriverOptions, 'io' | 'host'>> & {
   env?: Record<string, string>;
   decide?: (req: PermissionRequest) => Promise<PermissionDecision>;
+  /** Called inside `emit`, as the runner reacts to an event. */
+  onEvent?: (ev: NormalizedEvent, driver: InstanceType<typeof AcpSessionDriver>) => void;
 };
 
 function launch(over: LaunchOptions = {}): Rig {
@@ -50,11 +52,11 @@ function launch(over: LaunchOptions = {}): Rig {
   const events: NormalizedEvent[] = [];
   const asks: PermissionRequest[] = [];
   let closes = 0;
-  const { env: _env, decide, ...rest } = over;
-  const driver = new AcpSessionDriver({
+  const { env: _env, decide, onEvent, ...rest } = over;
+  const driver: InstanceType<typeof AcpSessionDriver> = new AcpSessionDriver({
     io: { stdin: child.stdin!, stdout: child.stdout! },
     host: {
-      emit: (ev) => { events.push(ev); },
+      emit: (ev) => { events.push(ev); onEvent?.(ev, driver); },
       requestPermission: async (req) => {
         asks.push(req);
         return decide ? decide(req) : { allow: true };
@@ -516,6 +518,20 @@ test('setModel switches between turns and refuses during one', async () => {
   assert.equal(await driver.setModel!('a'), false);
   await driver.cancel();
   await turn;
+});
+
+test('the turn is over when its result is handed on: a switch the runner makes there goes through', async () => {
+  let atResult: Promise<boolean> | null = null;
+  const { driver, events } = launch({
+    onEvent: (ev, d) => { if (ev.type === 'result' && atResult === null) atResult = d.setModel!('b'); },
+  });
+  await driver.start();
+  await driver.prompt('hello');
+  assert.ok(atResult, 'the turn handed on a result');
+  assert.equal(await atResult, true);
+  events.length = 0;
+  await driver.prompt('model');
+  assert.equal(said(events), 'model:b');
 });
 
 test('the thinking level is selected after the model, through the config option', async () => {

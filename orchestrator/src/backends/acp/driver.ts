@@ -358,6 +358,8 @@ export class AcpSessionDriver implements SessionDriver {
    *  `session/set_config_option` reply): the way to select a model, and the
    *  thinking levels of the one running. */
   private options: AcpRecord = {};
+  /** The model the session runs, as far as it is known: what a refused switch leaves running. */
+  private activeModel: string | null = null;
   private replaying = false;
   private systemSent = false;
   private turn: Turn | null = null;
@@ -426,6 +428,7 @@ export class AcpSessionDriver implements SessionDriver {
       const mode = await this.applySessionMode(sessionId, announcedModes(result));
       const model = await this.applyModel(sessionId);
       const effort = await this.applyEffort(sessionId);
+      this.activeModel = model.active;
 
       this.sessionInfo = { sessionId, capabilities, resumed };
       this.systemSent = resumed;
@@ -612,13 +615,13 @@ export class AcpSessionDriver implements SessionDriver {
       const won = await Promise.race([reply, forced]);
       if (won === 'forced') {
         this.stuck = true;
-        this.emit(this.mapper.finishTurn({
+        this.settle(turn, this.mapper.finishTurn({
           stopReason: 'cancelled',
           ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
         }));
         return { stopReason: 'cancelled' };
       }
-      this.emit(this.mapper.finishTurn({
+      this.settle(turn, this.mapper.finishTurn({
         stopReason: won.stopReason,
         usage: won.usage,
         ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
@@ -631,10 +634,10 @@ export class AcpSessionDriver implements SessionDriver {
         // the turn was cut, it did not fail. The rejection stays, per the
         // `close` contract; the thread shows a cut turn, as for the agents
         // whose process is simply killed, not an error.
-        this.emit(this.mapper.finishTurn({ stopReason: 'cancelled' }));
+        this.settle(turn, this.mapper.finishTurn({ stopReason: 'cancelled' }));
         throw new Error(message);
       }
-      this.emit(this.mapper.finishTurn({ error: message }));
+      this.settle(turn, this.mapper.finishTurn({ error: message }));
       // The agent answered with an error but is still there: the turn failed,
       // the session did not. A dead one is the runner's to handle.
       if (this.transport.alive) return { stopReason: 'error' };
@@ -686,6 +689,16 @@ export class AcpSessionDriver implements SessionDriver {
     }
   }
 
+  /**
+   * Ends the turn, THEN hands its last events on: the runner reacts to the
+   * `result` at once, inside `emit` (a model switch asked during the turn is
+   * applied there), and must find the session idle.
+   */
+  private settle(turn: Turn, events: NormalizedEvent[]): void {
+    this.endTurn(turn);
+    this.emit(events);
+  }
+
   private endTurn(turn: Turn): void {
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     if (turn.graceTimer) clearTimeout(turn.graceTimer);
@@ -707,13 +720,47 @@ export class AcpSessionDriver implements SessionDriver {
     turn.idleTimer.unref?.();
   }
 
+  /**
+   * Switches the model of the open session, between two turns. `false` when no
+   * session is open, a turn runs (the runner queues the switch to its end) or the
+   * agent refuses the model: the refusal is said in the chat, as at the start.
+   *
+   * The thinking level the mission asked for is selected again on the new model:
+   * an agent may keep the previous model's level across the change, one the new
+   * model does not have (Kimi Code 2.10 does). A refused level is said too; the
+   * model switch stands.
+   */
   async setModel(model: string): Promise<boolean> {
-    if (this.turn || this.sessionId === null || this.closed) return false;
+    const want = model.trim();
+    if (!want || this.turn || this.sessionId === null || this.closed || this.stuck) return false;
+    const sessionId = this.sessionId;
+    let refused: string | null;
     try {
-      return (await this.selectModel(this.sessionId, model)) === null;
+      refused = await this.selectModel(sessionId, want);
     } catch {
       return false;
     }
+    if (refused !== null) {
+      console.warn(`[acp] ${this.opts.profileId}: model ${want} not applied (${refused})`);
+      this.notApplied({ requested_model: want, active_model: this.activeModel, model_reason: refused });
+      return false;
+    }
+    this.activeModel = want;
+    let effort: { requested: string | null; refused: string | null } = { requested: null, refused: null };
+    try {
+      effort = await this.applyEffort(sessionId);
+    } catch {
+      // The agent died between the two requests: the runner sees the exit.
+    }
+    if (effort.refused !== null) this.notApplied({ requested_effort: effort.requested, effort_reason: effort.refused });
+    return true;
+  }
+
+  private notApplied(fields: AcpRecord): void {
+    this.emit([{
+      type: MODEL_NOT_APPLIED,
+      payload: { type: MODEL_NOT_APPLIED, backend: this.opts.profileId, ...fields },
+    }]);
   }
 
   /* ── From the agent ──────────────────────────────────────────────────── */
