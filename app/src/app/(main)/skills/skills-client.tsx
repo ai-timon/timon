@@ -129,7 +129,9 @@ export function SkillsClient({ leading }: { leading?: ReactNode } = {}) {
                   </h2>
                   <p className="m-0 mb-1.5 mt-0.5 text-[12px] text-muted-foreground">{t(`skillsPage.${sec.key}Hint`, brand)}</p>
                   <div className="grid grid-cols-1 gap-x-8 gap-y-0.5 xl:grid-cols-2">
-                    {sec.items.map((s) => <SkillRow key={s.source + ':' + s.id} skill={s} />)}
+                    {sec.items.map((s, index) => (
+                      <SkillRow key={`${s.source}:${s.id}:${s.path}:${index}`} skill={s} />
+                    ))}
                   </div>
                 </section>
               );

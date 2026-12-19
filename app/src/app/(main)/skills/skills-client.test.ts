@@ -6,10 +6,15 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { IslandContent } from '@/lib/island-tree';
+import type { Skill } from '@/lib/skill-sources';
 
 type Opened = { content: IslandContent; edge: string };
 
-async function mount(ctx: TestContext) {
+async function mount(ctx: TestContext, skills: Skill[] = [
+  { id: 'review-pr', title: 'Review a PR', description: 'Reads the diff', source: 'timon', format: 'timon', scope: 'global', path: '/x/SKILL.md', editable: true, size: 10, updated_at: Date.now() },
+  { id: 'geo-audit', title: 'Geo audit', description: 'Audits', source: 'claude-user', format: 'claude-skill', scope: 'global', path: '/c/SKILL.md', editable: true, size: 10, updated_at: Date.now() },
+  { id: 'proj-lint', title: 'Lint', description: 'Lints', source: 'project', format: 'claude-skill', scope: 'project', path: '/p/SKILL.md', editable: true, size: 10, updated_at: Date.now() },
+]) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/skills', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -22,16 +27,15 @@ async function mount(ctx: TestContext) {
   }
   install('IS_REACT_ACT_ENVIRONMENT', true);
   const posts: unknown[] = [];
+  const consoleErrors: string[] = [];
+  const originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => { consoleErrors.push(args.map(String).join(' ')); };
   install('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     if (init?.method === 'POST') {
       posts.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
-    return new Response(JSON.stringify({ skills: [
-      { id: 'review-pr', title: 'Review a PR', description: 'Reads the diff', source: 'timon', format: 'timon', scope: 'global', path: '/x/SKILL.md', editable: true, size: 10, updated_at: Date.now() },
-      { id: 'geo-audit', title: 'Geo audit', description: 'Audits', source: 'claude-user', format: 'claude-skill', scope: 'global', path: '/c/SKILL.md', editable: true, size: 10, updated_at: Date.now() },
-      { id: 'proj-lint', title: 'Lint', description: 'Lints', source: 'project', format: 'claude-skill', scope: 'project', path: '/p/SKILL.md', editable: true, size: 10, updated_at: Date.now() },
-    ] }), { status: 200 });
+    return new Response(JSON.stringify({ skills }), { status: 200 });
   });
 
   const opened: Opened[] = [];
@@ -52,12 +56,13 @@ async function mount(ctx: TestContext) {
     await act(() => root.unmount());
     withdraw();
     dom.window.close();
+    console.error = originalConsoleError;
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   const flush = () => act(async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0)); });
   await act(() => { root.render(React.createElement(SkillsClient)); });
   await flush();
-  return { act, flush, opened, posts, window: dom.window };
+  return { act, flush, opened, posts, consoleErrors, window: dom.window };
 }
 
 test('a card opens its skill previewed, in a popup of the workspace', async (t) => {
@@ -126,4 +131,14 @@ test('the skills are rows grouped by source, each section listed in the table of
   const row = Array.from(document.querySelectorAll('article[role="button"]')).find((el) => el.textContent?.includes('/review-pr'));
   assert.match(row?.textContent ?? '', /Reads the diff/);
   assert.ok(!row?.querySelector('[class*="badge"], .border-dashed'), 'no chips on a row');
+});
+
+test('duplicate skill entries render without duplicate React keys', async (t) => {
+  const duplicate: Skill = {
+    id: 'frontend-design', title: 'Frontend design', source: 'plugin', format: 'claude-skill',
+    scope: 'global', path: '/plugins/frontend-design/SKILL.md', editable: false, size: 10, updated_at: Date.now(),
+  };
+  const w = await mount(t, [duplicate, duplicate]);
+  assert.equal(document.querySelectorAll('article[role="button"]').length, 2);
+  assert.ok(!w.consoleErrors.some((error) => error.includes('same key')), 'React keys stay unique even for repeated entries');
 });
