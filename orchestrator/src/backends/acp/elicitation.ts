@@ -16,7 +16,6 @@
  *
  * Leaf: types, validation, translation. The wait on the person is the driver's.
  */
-import { z } from 'zod';
 import { SESSION_ASK_MAX_QUESTIONS, SESSION_LABEL_MAX_CHARS, SESSION_QUESTION_MAX_CHARS } from '../session-questions.js';
 import type { AcpCardAnswer, AcpCardQuestion } from './extensions.js';
 
@@ -32,61 +31,136 @@ const ID_MAX_CHARS = 200;
 const MAX_ENUM = 64;
 const MAX_PROPERTIES = 32;
 
-const text = (max: number) => z.string().max(max);
+// The checks below are written by hand, not with zod: this module is part of the ACP driver, which ships
+// in the published provider bench, and the bench imports nothing but Node's builtins (sdk-closure.test.ts).
+// Each one returns `BAD` for a value that does not fit, `null` for an absent one where that is allowed.
+// Keys a form adds beyond these are ignored, as the protocol's schema allows.
 
-const enumOption = z.object({
-  const: text(SESSION_LABEL_MAX_CHARS),
-  title: text(SESSION_LABEL_MAX_CHARS).nullish(),
-  description: text(SESSION_QUESTION_MAX_CHARS).nullish(),
-});
+/** Fails the parse. */
+const BAD = Symbol('bad');
+type Bad = typeof BAD;
 
-const propertyBase = {
-  title: text(SESSION_QUESTION_MAX_CHARS).nullish(),
-  description: text(SESSION_QUESTION_MAX_CHARS).nullish(),
-};
+type Obj = Readonly<Record<string, unknown>>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 
-const stringProperty = z.object({
-  type: z.literal('string'),
-  ...propertyBase,
-  oneOf: z.array(enumOption).max(MAX_ENUM).nullish(),
-  enum: z.array(text(SESSION_LABEL_MAX_CHARS)).max(MAX_ENUM).nullish(),
-  minLength: z.number().int().nonnegative().nullish(),
-  maxLength: z.number().int().nonnegative().nullish(),
+/** An optional field: absent (`undefined` or `null`) reads as `null`. */
+function nullish<T>(v: unknown, read: (v: unknown) => T | Bad): T | null | Bad {
+  return v === undefined || v === null ? null : read(v);
+}
+const textOf = (max: number) => (v: unknown): string | Bad => (isText(v, max) ? v : BAD);
+const countOf = (v: unknown): number | Bad => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : BAD);
+function listOf<T>(v: unknown, max: number, read: (v: unknown) => T | Bad): T[] | Bad {
+  if (!Array.isArray(v) || v.length > max) return BAD;
+  const out: T[] = [];
+  for (const item of v) {
+    const got = read(item);
+    if (got === BAD) return BAD;
+    out.push(got);
+  }
+  return out;
+}
+
+type EnumOption = { readonly const: string; readonly title: string | null; readonly description: string | null };
+
+function enumOption(v: unknown): EnumOption | Bad {
+  if (!isObj(v) || !isText(v.const, SESSION_LABEL_MAX_CHARS)) return BAD;
+  const title = nullish(v.title, textOf(SESSION_LABEL_MAX_CHARS));
+  const description = nullish(v.description, textOf(SESSION_QUESTION_MAX_CHARS));
+  if (title === BAD || description === BAD) return BAD;
+  return { const: v.const, title, description };
+}
+
+type StringProperty = {
+  readonly type: 'string';
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly oneOf: readonly EnumOption[] | null;
+  readonly enum: readonly string[] | null;
+  readonly minLength: number | null;
+  readonly maxLength: number | null;
   // Read only to refuse them: the card cannot hold a typed answer to either, and an agent's regular
   // expression is not run in the daemon.
-  pattern: z.string().nullish(),
-  format: z.string().nullish(),
-});
+  readonly pattern: string | null;
+  readonly format: string | null;
+};
 
-const arrayProperty = z.object({
-  type: z.literal('array'),
-  ...propertyBase,
-  minItems: z.number().int().nonnegative().nullish(),
-  maxItems: z.number().int().nonnegative().nullish(),
-  items: z.union([
-    z.object({ anyOf: z.array(enumOption).max(MAX_ENUM) }),
-    z.object({ type: z.literal('string').optional(), enum: z.array(text(SESSION_LABEL_MAX_CHARS)).max(MAX_ENUM) }),
-  ]),
-});
+type ArrayProperty = {
+  readonly type: 'array';
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly minItems: number | null;
+  readonly maxItems: number | null;
+  readonly items: { readonly anyOf: readonly EnumOption[] } | { readonly enum: readonly string[] };
+};
 
-const property = z.discriminatedUnion('type', [stringProperty, arrayProperty]);
-type Property = z.infer<typeof property>;
+type Property = StringProperty | ArrayProperty;
+
+const anyText = (v: unknown): string | Bad => (typeof v === 'string' ? v : BAD);
+const labels = (v: unknown): string[] | Bad => listOf(v, MAX_ENUM, textOf(SESSION_LABEL_MAX_CHARS));
+const options = (v: unknown): EnumOption[] | Bad => listOf(v, MAX_ENUM, enumOption);
+
+function arrayItems(v: unknown): ArrayProperty['items'] | Bad {
+  if (!isObj(v)) return BAD;
+  const anyOf = options(v.anyOf);
+  if (anyOf !== BAD) return { anyOf };
+  if (v.type !== undefined && v.type !== 'string') return BAD;
+  const listed = labels(v.enum);
+  return listed === BAD ? BAD : { enum: listed };
+}
+
+function property(v: unknown): Property | Bad {
+  if (!isObj(v)) return BAD;
+  const title = nullish(v.title, textOf(SESSION_QUESTION_MAX_CHARS));
+  const description = nullish(v.description, textOf(SESSION_QUESTION_MAX_CHARS));
+  if (title === BAD || description === BAD) return BAD;
+  if (v.type === 'string') {
+    const oneOf = nullish(v.oneOf, options);
+    const listed = nullish(v.enum, labels);
+    const minLength = nullish(v.minLength, countOf);
+    const maxLength = nullish(v.maxLength, countOf);
+    const pattern = nullish(v.pattern, anyText);
+    const format = nullish(v.format, anyText);
+    if (oneOf === BAD || listed === BAD || minLength === BAD || maxLength === BAD || pattern === BAD || format === BAD) return BAD;
+    return { type: 'string', title, description, oneOf, enum: listed, minLength, maxLength, pattern, format };
+  }
+  if (v.type === 'array') {
+    const minItems = nullish(v.minItems, countOf);
+    const maxItems = nullish(v.maxItems, countOf);
+    const items = arrayItems(v.items);
+    if (minItems === BAD || maxItems === BAD || items === BAD) return BAD;
+    return { type: 'array', title, description, minItems, maxItems, items };
+  }
+  return BAD;
+}
+
+type Params = {
+  readonly sessionId: string;
+  readonly toolCallId: string | null;
+  readonly message: string;
+  readonly properties: Obj;
+  readonly required: readonly string[] | null;
+};
 
 /**
  * Form mode, scoped to a session (`sessionId`, and the tool call it belongs to when the agent names one).
  * A request scoped to a JSON-RPC request (`requestId`), or `url` mode, fails here: Timon announces neither.
  */
-const params = z.object({
-  sessionId: z.string().min(1).max(ID_MAX_CHARS),
-  toolCallId: z.string().max(ID_MAX_CHARS).nullish(),
-  mode: z.literal('form'),
-  message: text(SESSION_QUESTION_MAX_CHARS),
-  requestedSchema: z.object({
-    type: z.literal('object').optional(),
-    properties: z.record(z.string().min(1).max(ID_MAX_CHARS), z.unknown()),
-    required: z.array(z.string()).max(MAX_PROPERTIES).nullish(),
-  }),
-});
+function params(v: unknown): Params | Bad {
+  if (!isObj(v) || v.mode !== 'form') return BAD;
+  if (!isText(v.sessionId, ID_MAX_CHARS) || v.sessionId.length === 0) return BAD;
+  if (!isText(v.message, SESSION_QUESTION_MAX_CHARS)) return BAD;
+  const toolCallId = nullish(v.toolCallId, textOf(ID_MAX_CHARS));
+  if (toolCallId === BAD) return BAD;
+  const schema = v.requestedSchema;
+  if (!isObj(schema) || (schema.type !== undefined && schema.type !== 'object')) return BAD;
+  const properties = schema.properties;
+  if (!isObj(properties)) return BAD;
+  for (const key of Object.keys(properties)) if (key.length === 0 || key.length > ID_MAX_CHARS) return BAD;
+  const required = nullish(schema.required, (r) => listOf(r, MAX_PROPERTIES, anyText));
+  if (required === BAD) return BAD;
+  return { sessionId: v.sessionId, toolCallId, message: v.message, properties, required };
+}
 
 type Field = {
   readonly key: string;
@@ -179,24 +253,23 @@ function answerOf(f: Field, answer: AcpCardAnswer | undefined): string | string[
 
 /** Reads an `elicitation/create` request, network input, into a form the card shows; a reason when it cannot. */
 export function parseElicitation(raw: unknown): AcpElicitationParse {
-  const got = params.safeParse(raw);
-  if (!got.success) return { ok: false, reason: 'not a form request Timon can show' };
-  const { requestedSchema: schema } = got.data;
-  const keys = Object.keys(schema.properties);
+  const got = params(raw);
+  if (got === BAD) return { ok: false, reason: 'not a form request Timon can show' };
+  const keys = Object.keys(got.properties);
   if (keys.length === 0) return { ok: false, reason: 'a form with no field' };
   if (keys.length > SESSION_ASK_MAX_QUESTIONS) return { ok: false, reason: `${keys.length} fields (at most ${SESSION_ASK_MAX_QUESTIONS})` };
-  const required = new Set(schema.required ?? []);
+  const required = new Set(got.required ?? []);
   for (const key of required) if (!keys.includes(key)) return { ok: false, reason: `\`${key.slice(0, 40)}\` is required but not described` };
   const fields: Field[] = [];
   for (const key of keys) {
-    const parsed = property.safeParse(schema.properties[key]);
-    if (!parsed.success) return { ok: false, reason: `\`${key.slice(0, 40)}\`: a field the card cannot show` };
-    const field: Field = { key, required: required.has(key), property: parsed.data, choice: Boolean(choices(parsed.data)?.length) };
+    const parsed = property(got.properties[key]);
+    if (parsed === BAD) return { ok: false, reason: `\`${key.slice(0, 40)}\`: a field the card cannot show` };
+    const field: Field = { key, required: required.has(key), property: parsed, choice: Boolean(choices(parsed)?.length) };
     const problem = fieldProblem(field);
     if (problem) return { ok: false, reason: problem };
     fields.push(field);
   }
-  const texts = questionTexts(got.data.message, fields);
+  const texts = questionTexts(got.message, fields);
   const questions: AcpCardQuestion[] = fields.map((f, i) => {
     const options = choices(f.property);
     return {
@@ -209,8 +282,8 @@ export function parseElicitation(raw: unknown): AcpElicitationParse {
   return {
     ok: true,
     form: {
-      sessionId: got.data.sessionId,
-      toolCallId: got.data.toolCallId ?? null,
+      sessionId: got.sessionId,
+      toolCallId: got.toolCallId,
       questions,
       content(answers) {
         const content: AcpElicitationContent = {};
