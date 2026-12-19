@@ -2683,7 +2683,8 @@
       "members": {
         "emit": "(ev: NormalizedEvent) => void",
         "requestPermission": "(req: PermissionRequest, wait?: PermissionWait) => Promise<PermissionDecision>",
-        "ask?": "((req: SessionAskRequest, wait?: PermissionWait) => Promise<SessionAskOutcome>) | undefined"
+        "ask?": "((req: SessionAskRequest, wait?: PermissionWait) => Promise<SessionAskOutcome>) | undefined",
+        "tellAfterTurn?": "((text: string) => void) | undefined"
       }
     },
     "SessionInfo": {
@@ -4254,7 +4255,8 @@
       "members": {
         "title": "string",
         "plan": "string",
-        "steps?": "readonly string[] | undefined"
+        "steps?": "readonly string[] | undefined",
+        "choices?": "readonly AcpCardOption[] | undefined"
       }
     },
     "AcpPlanVerdict": {
@@ -4262,7 +4264,8 @@
       "signature": "AcpPlanVerdict",
       "members": {
         "approved": "boolean",
-        "note": "string | null"
+        "note": "string | null",
+        "choice?": "string | undefined"
       }
     },
     "ProviderBinaryIdentity": {
