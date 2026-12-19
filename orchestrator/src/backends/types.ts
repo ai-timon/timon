@@ -949,6 +949,14 @@ export type SessionHost = {
    * retires the card when the agent no longer waits. Never rejects.
    */
   ask?(req: SessionAskRequest, wait?: PermissionWait): Promise<SessionAskOutcome>;
+  /**
+   * Hands the agent a message once its current turn has ended, as the next
+   * prompt: what a protocol answer cannot carry (the remark a person typed
+   * beside a choice the agent's reply has no text for). Dropped when the
+   * mission is over. Absent on a host with no conversation to continue (a
+   * daemon one-shot). Never throws.
+   */
+  tellAfterTurn?(text: string): void;
 };
 
 /**

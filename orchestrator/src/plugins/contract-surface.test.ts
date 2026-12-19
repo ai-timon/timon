@@ -137,7 +137,7 @@ const KIT_TYPE_NAMES: Record<'provider' | 'testing', readonly string[]> = {
     'ProviderAccount', 'ProviderAccountContext', 'ProviderAccountsDeclaration', 'ProviderLoginDriver', 'ProviderHostSignInDeclaration',
     'ProviderTokenDriver', 'AcpAgentSpec', 'AcpSignIn', 'AcpCompact', 'AcpCompactNotice',
     'AcpExtensionHandler', 'AcpExtensionCards', 'AcpCardQuestion', 'AcpCardOption', 'AcpCardAnswer', 'AcpCardOutcome',
-    'AcpPlanApproval', 'AcpPlanVerdict', 'ProviderBinaryIdentity', 'ProviderUnverified', 'ProviderNpmNative',
+    'AcpPlanApproval', 'AcpPlanVerdict', 'AcpPermissionAsk', 'AcpPermissionAnswer', 'AcpPermissionHook', 'ProviderBinaryIdentity', 'ProviderUnverified', 'ProviderNpmNative',
     'NativeCompact', 'NativeCompactContext', 'NativeCompactResult', 'ProviderModelCache', 'ProviderCachedModel'],
   testing: ['ConformanceCheck', 'ConformanceContext', 'LineExpectation', 'RemoteExpectation', 'TestFn', 'BoundProfile',
     'FakeCli', 'FakeCliOptions', 'ReplayResult', 'Chunking', 'ProviderContextOptions', 'LoggedLine',

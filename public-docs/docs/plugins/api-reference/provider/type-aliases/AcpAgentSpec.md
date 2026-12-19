@@ -129,6 +129,19 @@ tools. Never applied to a mission.
 
 ***
 
+### permissionRequest?
+
+> `readonly` `optional` **permissionRequest?**: [`AcpPermissionHook`](AcpPermissionHook.md)
+
+A permission request this provider recognises as its agent's own and answers itself, before the
+daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
+"revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
+and the cards, and returns the option to pick, or `null` for a request that is not its own (the
+daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
+uses.
+
+***
+
 ### permissionsByAgent?
 
 > `readonly` `optional` **permissionsByAgent?**: `boolean`

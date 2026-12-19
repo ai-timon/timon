@@ -19,6 +19,7 @@
  * conformance bench runs the same code a mission does.
  */
 import type { SessionHost } from '../types.js';
+import type { PermissionMode } from '../permission-models.js';
 import type { PLAN_APPROVE_LABEL, PLAN_REJECT_LABEL } from '../session-questions.js';
 /** One question of a card, with the ids the agent uses for it and its options. */
 export type AcpCardQuestion = {
@@ -43,16 +44,25 @@ export type AcpCardAnswer = {
     readonly selected: readonly string[];
     readonly text: string | null;
 };
-/** A plan put to the person: a title, the plan itself (plain text or Markdown, line breaks kept) and its steps. */
+/**
+ * A plan put to the person: a title, the plan itself (plain text or Markdown, line breaks kept) and its steps.
+ * `choices`: the approaches the agent offers, each a way to approve the plan (1 to 3, distinct labels, none
+ * equal to the reject choice). They replace the card's single approve choice; absent = that one.
+ */
 export type AcpPlanApproval = {
     readonly title: string;
     readonly plan: string;
     readonly steps?: readonly string[];
+    readonly choices?: readonly AcpCardOption[];
 };
-/** `note`: what the person typed beside their verdict, `null` when nothing. */
+/**
+ * `note`: what the person typed beside their verdict, `null` when nothing. `choice`: the id of the approach
+ * approved, when the plan offered `choices` (absent otherwise, and on a rejection).
+ */
 export type AcpPlanVerdict = {
     readonly approved: boolean;
     readonly note: string | null;
+    readonly choice?: string;
 };
 /**
  * How a card ended:
@@ -80,7 +90,7 @@ export type AcpExtensionCards = {
     ask(questions: readonly AcpCardQuestion[], options?: {
         readonly id?: string | null;
     }): Promise<AcpCardOutcome<Readonly<Record<string, AcpCardAnswer>>>>;
-    /** Puts a plan to the person: a card with the plan and two choices, approve or reject, plus a remark. */
+    /** Puts a plan to the person: a card with the plan, approve (or one of its `choices`) or reject, plus a remark. */
     approvePlan(plan: AcpPlanApproval, options?: {
         readonly id?: string | null;
     }): Promise<AcpCardOutcome<AcpPlanVerdict>>;
@@ -93,6 +103,38 @@ export type AcpExtensionCards = {
  * seconds later otherwise.
  */
 export type AcpExtensionHandler = (params: unknown, cards: AcpExtensionCards) => Promise<unknown>;
+/** A `session/request_permission` of the agent, as a provider's own hook sees it (`AcpAgentSpec.permissionRequest`). */
+export type AcpPermissionAsk = {
+    /** The `toolCall` object as the agent sent it (`toolCallId`, `title`, `content`…), unchecked: validate it. */
+    readonly toolCall: Readonly<Record<string, unknown>>;
+    /** The agent's options, as sent: `kind` is `allow_once`, `reject_once`… (left open). */
+    readonly options: readonly {
+        readonly optionId: string;
+        readonly name: string;
+        readonly kind: string;
+    }[];
+    /** The mission's permission mode, fixed for the session's life; `null` when it has none. */
+    readonly permissionMode: PermissionMode | null;
+};
+/**
+ * The hook's reply to the agent: one of the options it offered, or `cancelled`. `tellAfterTurn`: a message
+ * the reply has no room for (a remark typed on the card), handed to the agent as its next prompt once its
+ * turn has ended (`SessionHost.tellAfterTurn`); dropped on a host with no conversation to continue.
+ */
+export type AcpPermissionAnswer = {
+    readonly outcome: 'selected';
+    readonly optionId: string;
+    readonly tellAfterTurn?: string;
+} | {
+    readonly outcome: 'cancelled';
+};
+/**
+ * Answers a permission request the provider recognises as its agent's own, before the daemon's
+ * Allow/Deny card (a plan review, say). `null`: not one of its own, and the daemon answers it as usual.
+ * An `optionId` the agent did not offer is answered `cancelled`; a throw, as if `null` came back. Same
+ * cards, same wait and ceiling as an extension request.
+ */
+export type AcpPermissionHook = (request: AcpPermissionAsk, cards: AcpExtensionCards) => Promise<AcpPermissionAnswer | null>;
 export declare const ACP_EXTENSION_METHOD_MAX_CHARS = 120;
 /** Why `method` cannot be an extension request a provider handles, or `null`. */
 export declare function acpExtensionMethodProblem(method: string): string | null;
