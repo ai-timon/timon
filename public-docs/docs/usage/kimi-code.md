@@ -19,7 +19,7 @@ Kimi Code is not the **Kimi** backend. Kimi runs Claude Code on Moonshot's API w
 
    The **Install** button of the Kimi Code card, in the onboarding and in **Settings › AI models › Providers**, runs the installer for you. The older Python `kimi-cli` also installs a `kimi` command: Timon does not drive it. If you still have it, `kimi migrate` moves its settings to Kimi Code.
 
-2. Sign in, in a terminal, under the OS account that runs Timon:
+2. Sign in. Either add a Kimi account from Timon, with no terminal ([Several Kimi accounts](#several-kimi-accounts)), or sign the machine's own Kimi Code in, in a terminal, under the OS account that runs Timon:
 
    ```bash
    kimi login
@@ -40,6 +40,25 @@ If Kimi Code does not appear, run `timon doctor`: it tells you whether the `kimi
 Missions use the Kimi account Kimi Code is signed in to, within that account's Kimi Code plan. Timon holds no Moonshot key for Kimi Code, and adds no charge of its own. The account is yours, under the terms of Moonshot's service.
 
 Timon turns off Kimi Code's automatic update while it drives it, so a running mission never has its program replaced under it. Update Kimi Code yourself with `kimi upgrade`.
+
+## Several Kimi accounts
+
+Kimi Code takes [subscription accounts](subscription-accounts.md), like Claude and Codex: several Kimi plans side by side, each its own choice in the model selectors (`Kimi Code · Work`), with its own quotas.
+
+1. Open **Settings → AI models → Providers**, choose **Kimi Code**, then **Add an account** in its **Connection** section, and give it a name.
+2. **Create and sign in** runs `kimi login` for that account on the machine that runs Timon. Open the sign-in page Timon shows, sign in with the Kimi account this account is for, and confirm the code. Timon finishes on its own; the sign-in stops after 15 minutes without a confirmation.
+3. The row then shows **Signed in as** the Kimi user identifier of the account. Kimi does not give Timon an e-mail address.
+
+Good to know:
+
+- **Each account has a Kimi Code folder of its own**, a private folder of the Timon home that Kimi Code uses as its `KIMI_CODE_HOME`: its sign-in, settings and sessions stay apart from the other accounts and from `~/.kimi-code`. A mission on an account runs Kimi Code on that folder, and [mission isolation](mission-isolation.md) opens that account's folder only.
+- **The same Kimi account cannot be added twice.** A second sign-in with a Kimi account already held by another account is refused.
+- **The machine's own sign-in is unchanged.** The plain **Kimi Code** entry keeps using `kimi login` in `~/.kimi-code`, or the folder `KIMI_CODE_HOME` names.
+- `kimi login` may also open a browser on the machine that runs Timon. On a server with no screen it simply fails to; the sign-in page Timon shows is enough.
+- **Deleting an account** removes its folder, sign-in included. Kimi Code has no sign-out command, so the sign-in is not revoked on Kimi's side.
+- The model list is read with the machine's own sign-in: with accounts only and no `kimi login` on the machine, the picker cannot list your account's models.
+
+**When an account runs out of quota**, it shows **Out of quota** and comes back by itself once Kimi reports its limit open again, as for the other providers. A mission never moves to another account by itself, except the orchestrator of a series, which moves to another of your own connections ([Quotas, fallback and Auto switch](subscription-accounts.md#quotas-fallback-and-auto-switch)).
 
 ## Models
 
@@ -100,7 +119,7 @@ Kimi Code also compacts by itself when the context fills up during a turn. Timon
 
 The LLM quotas widget and the strip under the chat composer show your Kimi Code plan: the share already used of its **5 h**, **weekly** and **monthly** limits, each with when it resets. A limit Kimi does not report for your plan is left out; one it reports without readable figures shows as unavailable.
 
-To read it, Timon asks Kimi's usage service once, with the sign-in `kimi login` stored in `~/.kimi-code` (or the folder `KIMI_CODE_HOME` names), the same figures Kimi Code itself shows. Timon only reads that sign-in and never renews it: Kimi Code does, the next time it runs. Once the stored sign-in has expired, Kimi Code shows as not signed in until a mission or `kimi` runs again; run `kimi login` if it stays so. Both regions are supported: a sign-in to the global service (`kimi.ai`) is read from its own slot, as Kimi Code keeps it. A reading is reused for a minute; the widget's ↻ button asks again. An account the service has no plan figures for shows no gauge.
+To read it, Timon asks Kimi's usage service once, with the sign-in `kimi login` stored in `~/.kimi-code` (or the folder `KIMI_CODE_HOME` names), the same figures Kimi Code itself shows. Timon only reads that sign-in and never renews it: Kimi Code does, the next time it runs. Once the stored sign-in has expired, Kimi Code shows as not signed in until a mission or `kimi` runs again; run `kimi login` if it stays so. Both regions are supported: a sign-in to the global service (`kimi.ai`) is read from its own slot, as Kimi Code keeps it. An account added in Timon is read from its own folder, so each account shows its own gauge. A reading is reused for a minute; the widget's ↻ button asks again. An account the service has no plan figures for shows no gauge.
 
 What the gauge does not show:
 
