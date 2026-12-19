@@ -398,6 +398,16 @@ test('a job outside the project, of an unknown kind or reading outside the folde
   assert.deepEqual(w.ledger.jobs('alex'), []);
 });
 
+test('words Timon went on standby over are erased, but never a turn that backs a request', async () => {
+  const w = world();
+  const { call } = await demo(w);
+  ok(w.ledger.addTurn(call.id, 'alex', { turnId: 'u2', role: 'user', text: 'Did you see the game?' }));
+  assert.deepEqual(ok(w.ledger.forgetTurn(call.id, 'alex', 'u2')), { forgotten: true });
+  assert.deepEqual(ok(w.ledger.forgetTurn(call.id, 'alex', 'u1')), { forgotten: false });
+  assert.deepEqual(w.ledger.messages('alex').map((m) => m.turnId), ['u1']);
+  assert.ok(isLiveError(w.ledger.forgetTurn(call.id, 'sam', 'u1')), 'another account cannot erase it');
+});
+
 test('erasing the thread removes its messages, calls and jobs', async () => {
   const w = world();
   await demo(w);

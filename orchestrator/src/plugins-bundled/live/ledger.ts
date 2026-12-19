@@ -349,6 +349,23 @@ export class LiveLedger {
     });
   }
 
+  /**
+   * Erases words of the person that were not meant for Timon (it went on
+   * standby over them). A turn that already backs a request stays: the
+   * request's record needs it.
+   */
+  forgetTurn(callId: string, userId: string, turnId: string): { forgotten: boolean } | LiveError {
+    const row = this.owned(callId, userId);
+    if (isLiveError(row)) return row;
+    return this.tx(() => {
+      const used = this.db.prepare('SELECT consumed_by FROM live_turns WHERE call_id = ? AND turn_id = ?').get(callId, turnId) as { consumed_by: string | null } | undefined;
+      if (used?.consumed_by) return { forgotten: false };
+      this.db.prepare('DELETE FROM live_turns WHERE call_id = ? AND turn_id = ?').run(callId, turnId);
+      const gone = this.db.prepare("DELETE FROM live_messages WHERE call_id = ? AND turn_id = ? AND role = 'user'").run(callId, turnId);
+      return { forgotten: gone.changes > 0 };
+    });
+  }
+
   // ── Requests and jobs ─────────────────────────────────────────────────
 
   /**

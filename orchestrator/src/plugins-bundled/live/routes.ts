@@ -227,6 +227,13 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     answer(res, ledger.addTurn(String(req.params.id), user, parsed.data), (v) => v, 201);
   });
 
+  // Words Timon went on standby over: the person's, not meant for it, erased.
+  router.delete('/api/live/calls/:id/turns/:turnId', (req, res) => {
+    const user = person(req, res);
+    if (!user) return;
+    answer(res, ledger.forgetTurn(String(req.params.id), user, String(req.params.turnId)), (v) => v);
+  });
+
   router.post('/api/live/calls/:id/proposals', (req, res) => {
     const user = person(req, res);
     if (!user) return;
