@@ -33,7 +33,8 @@ const notice = (said: string): AcpCompactNotice | null => {
 };
 const COMPACT: AcpCompact = { command: '/compact', notice };
 
-function rig(env: Record<string, string> = {}, compact: AcpCompact | undefined = COMPACT, compactWaitMs?: number) {
+// `null` and not `undefined` for "no compaction": an `undefined` argument would take the default.
+function rig(env: Record<string, string> = {}, compact: AcpCompact | null = COMPACT, compactWaitMs?: number) {
   const child = nodeSpawn(process.execPath, [FAKE], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   child.stderr.resume();
   const events: NormalizedEvent[] = [];
@@ -130,7 +131,7 @@ test('a stop while the compaction runs ends the wait, and the turn is cancelled'
 });
 
 test('without a declared compaction, `/compact` is an ordinary prompt, behind Timon\'s instructions', async () => {
-  const r = rig({}, undefined);
+  const r = rig({}, null);
   try {
     await r.driver.start();
     await r.driver.prompt('/compact');
