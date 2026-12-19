@@ -54,7 +54,7 @@ const { activeProfiles, backendTakesHttpMcp, backendTrust, getDialect, isProduct
 const { getBackend } = await import('../backends/index.js');
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
 const { openLaunchSeal, closeLaunchSeal } = await import('../backends/launch-seal.js');
-const { KIMI_CODE_AGENT, KIMI_SIGN_IN, KIMI_SUPPORTED_MODES } = await import('../../official-providers/provider-kimi-code/lib/agent.js');
+const { KIMI_CODE_AGENT, KIMI_SIGN_IN, KIMI_SUPPORTED_MODES, kimiCompactNotice } = await import('../../official-providers/provider-kimi-code/lib/agent.js');
 const { KIMI_CODE_PROFILE } = await import('../../official-providers/provider-kimi-code/lib/profile.js');
 const { withMinimumVersion } = await import('../../official-providers/provider-kimi-code/lib/version.js');
 type BuildSpawnOpts = import('../backends/types.js').BuildSpawnOpts;
@@ -379,6 +379,55 @@ test('an agent left on a model Kimi Code has retired is told so, and runs on Kim
   assert.match(String(notice.model_reason), /Model "kimi-code\/k3" is not configured in config\.toml/);
   assert.equal(notice.requested_effort, undefined, 'the level exists on the model that runs');
   assert.equal(run.state, 'model:kimi-code/kimi-for-coding thinking:high');
+});
+
+/* ── Native compaction ─────────────────────────────────────────────────── */
+
+test('compacting is Kimi Code\'s own `/compact`, in the same session, not a summary in a new mission', () => {
+  assert.equal(KIMI_CODE_AGENT.compact?.command, '/compact');
+  assert.deepEqual(dialect().nativeCompact, { command: '/compact' });
+});
+
+test('what Kimi Code says of a compaction is read as it says it', () => {
+  assert.deepEqual(kimiCompactNotice('Context compaction started — it runs in the background and the compacted context applies once it finishes.'), { state: 'running' });
+  assert.deepEqual(kimiCompactNotice('Context compaction scheduled — it will run right after the current turn finishes.'), { state: 'running' });
+  assert.deepEqual(
+    kimiCompactNotice('Context compaction started — …Compaction completed.\n- Messages compacted: 42\n- Tokens before: 187,654\n- Tokens after: 9,876'),
+    { state: 'done', preTokens: 187654, postTokens: 9876 },
+  );
+  assert.deepEqual(kimiCompactNotice('Context compaction started — …Compaction completed.'), { state: 'done' });
+  for (const failed of ['Context compaction started — …Compaction cancelled.', 'Compaction is blocked by the current turn; retry when the turn is idle.', '/compact failed: no session']) {
+    assert.deepEqual(kimiCompactNotice(failed), { state: 'failed' }, failed);
+  }
+  assert.equal(kimiCompactNotice('Hello'), null);
+});
+
+test('through the backend: `/compact` goes alone, waits for Kimi Code\'s compaction, and ends on its boundary', async () => {
+  const s = open({}, {}, FAKE_KIMI);
+  try {
+    await s.driver.start();
+    assert.equal((await s.driver.prompt('/compact')).stopReason, 'end_turn');
+    const boundary = s.events.find((e) => e.type === 'system' && (e.payload as { subtype?: string }).subtype === 'compact_boundary');
+    assert.ok(boundary, 'the compaction runner needs a compact_boundary');
+    assert.deepEqual((boundary.payload as { compact_metadata: unknown }).compact_metadata, { trigger: 'manual', pre_tokens: 12345, post_tokens: 1234 });
+    assert.ok(s.events.indexOf(boundary) < s.events.map((e) => e.type).lastIndexOf('result'), 'before the end of the turn');
+    const from = s.events.length;
+    await s.driver.prompt('calls');
+    assert.ok((JSON.parse(said(s.events.slice(from))) as string[]).includes('compact blocks=1'), 'the command, without Timon\'s instructions in front');
+  } finally {
+    s.close();
+  }
+});
+
+test('a Kimi Code compaction that is cancelled ends the turn without a boundary', async () => {
+  const s = open({}, { FAKE_KIMI_COMPACT: 'cancel' }, FAKE_KIMI);
+  try {
+    await s.driver.start();
+    assert.equal((await s.driver.prompt('/compact')).stopReason, 'end_turn');
+    assert.equal(s.events.some((e) => e.type === 'system' && (e.payload as { subtype?: string }).subtype === 'compact_boundary'), false);
+  } finally {
+    s.close();
+  }
 });
 
 /* ── The version floor ─────────────────────────────────────────────────── */
