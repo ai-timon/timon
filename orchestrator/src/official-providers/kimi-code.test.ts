@@ -174,8 +174,10 @@ test('the profile names its program, pins the verified version, invents no model
   assert.equal(KIMI_CODE_PROFILE.minCliVersion, '0.27.0');
   assert.equal(KIMI_CODE_PROFILE.defaultModel, null);
   assert.deepEqual(KIMI_CODE_PROFILE.models, []);
-  assert.deepEqual(KIMI_CODE_PROFILE.env, { KIMI_CODE_NO_AUTO_UPDATE: '1' });
-  assert.deepEqual(KIMI_CODE_PROFILE.envFrom, { KIMI_CODE_HOME: 'KIMI_CODE_HOME' }, 'a folder moved by the operator is handed on');
+  // The switch and a moved folder are added around the launch (`env.js`): a profile with an environment
+  // of its own would be offered no account.
+  assert.equal(KIMI_CODE_PROFILE.env, undefined);
+  assert.equal(KIMI_CODE_PROFILE.envFrom, undefined);
   assert.match(KIMI_CODE_PROFILE.subscription?.note ?? '', /`kimi login`/);
 });
 
