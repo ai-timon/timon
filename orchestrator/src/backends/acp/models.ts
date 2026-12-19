@@ -218,18 +218,27 @@ async function collectLevels(
   const current = currentModel(created);
   let held = heldLevel(created);
   const stopAt = Date.now() + budgetMs;
-  for (const slug of slugs) {
-    if (slug === current) continue;
+  const pending = slugs.filter((slug) => slug !== current);
+  for (const [index, slug] of pending.entries()) {
     if (stopAt - Date.now() <= 0) return;
     let found: ReturnType<typeof thoughtLevels>;
     try {
+      const asked = Date.now();
       const reply = await within(transport.setConfigOption(sessionId, 'model', slug), stopAt - Date.now());
       if (reply === 'late') return;
       found = thoughtLevels(reply);
       const now = heldLevel(reply);
       const carried = found !== null && now !== null && now === held && found.levels.includes(now);
       held = now;
-      if (found && carried) {
+      // The check costs one request. It is made only when what is left of the
+      // budget still covers it and one model switch for each model to come, at
+      // the pace of this switch: the check never costs a later model its levels.
+      // Skipped, the carried level is left out, since it may be refused.
+      const room = stopAt - Date.now() > (Date.now() - asked) * (pending.length - index);
+      if (found && carried && !room) {
+        const own = found.levels.filter((level) => level !== now);
+        found = own.length > 0 ? { id: found.id, levels: own } : null;
+      } else if (found && carried) {
         try {
           const again = await within(transport.setConfigOption(sessionId, found.id, now), stopAt - Date.now());
           if (again === 'late') return;

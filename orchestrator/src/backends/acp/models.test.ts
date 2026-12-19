@@ -323,6 +323,30 @@ test('an agent that does not answer the levels still gives its models, within th
   assert.ok(Date.now() - started < 10_000);
 });
 
+test('a tight budget skips the check of a carried level rather than a later model\'s levels', async () => {
+  forgetAcpModels();
+  // Every request takes 300 ms and the level `max` is carried from model to
+  // model. Checking it on `two` would leave no time to switch to `three`.
+  const file = join(mkdtempSync(join(TMP_HOME, 'agent-')), 'slow.mjs');
+  writeFileSync(file, [
+    "import { createInterface } from 'node:readline';",
+    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
+    "const opts = [{ value: 'one' }, { value: 'two' }, { value: 'three' }];",
+    "const effort = { id: 'effort', category: 'thought_level', currentValue: 'max', options: [{ value: 'low' }, { value: 'max' }] };",
+    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
+    "  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [] } });",
+    "  else if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'one', options: opts }, effort] } });",
+    "  else if (m.method === 'session/set_config_option') setTimeout(() => send({ id: m.id, result: { configOptions: [effort] } }), 300);",
+    '});',
+  ].join('\n'));
+  const found = await discoverAcpModels(probeOf({ args: [file], levelsBudgetMs: 800 }));
+  assert.deepEqual(found.map((m) => [m.slug, m.supportedReasoningLevels]), [
+    ['one', ['low', 'max']],
+    ['three', ['low']],
+    ['two', ['low']],
+  ]);
+});
+
 test('an agent that cannot select a model through the protocol has no levels, and the probe still succeeds', async () => {
   forgetAcpModels();
   const agent = levelsAgent("send({ id: m.id, error: { code: -32601, message: 'Method not found' } });");
