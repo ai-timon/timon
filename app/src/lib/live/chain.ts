@@ -66,15 +66,9 @@ export function chainDeclaration(parts: ChainParts): EngineDeclaration {
   return { id: 'chain', parts: { stt: parts.listener.part, dialogue: parts.thinker.part, tts: parts.speaker.part } };
 }
 
-/**
- * Whether the words call Timon by its name, whatever the case and accents.
- * Dictation often mishears the name ("Simon", "Timont"): those count only
- * as the first word, where a person calls someone.
- */
+/** Whether the words call Timon by its name, whatever the case and accents. Only its own name: no look-alike. */
 export function callsTimon(text: string): boolean {
-  const words = text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  if (/\btimon\b/.test(words)) return true;
-  return /^\W*(?:(?:he|eh|dis|ok|allo|bon|alors)\W+)?(?:simon|timont|thimon|tymon|timo|t'y mon)\b/.test(words);
+  return /\btimon\b/.test(text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
 }
 
 let seq = 0;

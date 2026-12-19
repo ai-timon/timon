@@ -225,9 +225,7 @@ test('the name is found whatever the case and accents, and only as a word', () =
   assert.equal(callsTimon('TIMON, tu es là ?'), true);
   assert.equal(callsTimon('Hé Tîmon'), true);
   assert.equal(callsTimon('Timonerie'), false);
-  assert.equal(callsTimon('Simon.'), true, 'a misheard name counts as the first word');
-  assert.equal(callsTimon('Dis Simon, tu es là ?'), true);
-  assert.equal(callsTimon('Tu as vu Simon hier ?'), false, 'but not in the middle of a sentence');
+  assert.equal(callsTimon('Simon.'), false, 'a look-alike name never calls Timon');
 });
 
 test('the chain is as local as its least local part', () => {
