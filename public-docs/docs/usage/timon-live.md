@@ -22,6 +22,8 @@ Click **Talk to Timon**: a call card opens and stays on screen while you move be
 - What you say a few seconds after hanging up is kept in the thread, marked as heard after the call, and never acted on.
 - Opening a call in another window or on another device ends the call here; the card says so.
 
+When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby. On standby, what the microphone hears is neither shown, kept nor sent. Say "Timon" to call it back (two rising notes), or type a message.
+
 Your thread with Timon belongs to your account. **Erase the thread** deletes it.
 
 ## Voice engines
