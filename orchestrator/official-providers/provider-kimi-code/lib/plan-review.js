@@ -74,7 +74,7 @@ export async function kimiPlanReview(request, cards) {
     && (ids.includes(PLAN_APPROVE) || approaches.length > 0);
   // Any other request is a tool grant: the daemon's gate answers it.
   if (!isReview) return null;
-  const approve = approaches.length > 0 ? approaches[0].optionId : PLAN_APPROVE;
+  const approve = approaches[0]?.optionId ?? PLAN_APPROVE;
 
   // Bypass approves without asking, like every other request in that mode. Kimi's own `yolo` still asks.
   if (request.permissionMode === 'bypassPermissions') return pick(approve);
