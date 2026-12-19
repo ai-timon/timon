@@ -24,7 +24,8 @@
 import type { ImageAttachment, SessionHost, SessionInfo, SessionDriver, SessionStdio, TurnOutcome } from '../types.js';
 import type { AcpTransport, AcpSessionMcpServer, AcpRecord } from './transport.js';
 import type { AcpSignIn } from './auth.js';
-import type { AcpExtensionHandler } from './extensions.js';
+import type { AcpExtensionHandler, AcpPermissionHook } from './extensions.js';
+import type { PermissionMode } from '../permission-models.js';
 /** JSON-RPC code ACP uses for "authenticate first". */
 export declare const RPC_AUTH_REQUIRED = -32000;
 export type AcpDriverOptions = {
@@ -81,6 +82,10 @@ export type AcpDriverOptions = {
     fenced?: () => boolean;
     /** The agent's own blocking requests the provider answers (`AcpAgentSpec.extensionRequests`). */
     extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+    /** The permission requests the provider answers itself (`AcpAgentSpec.permissionRequest`), asked first. */
+    permissionRequest?: AcpPermissionHook;
+    /** The mission's permission mode as the hook reads it; `null`/absent = none. */
+    permissionMode?: PermissionMode | null;
     clientVersion?: string;
     requestTimeoutMs?: number;
     turnIdleTimeoutMs?: number;

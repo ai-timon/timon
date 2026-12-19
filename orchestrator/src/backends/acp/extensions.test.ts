@@ -206,3 +206,109 @@ test('a provider extends the protocol, never takes over its methods', () => {
   assert.throws(() => defineProvider(services, { ...spec, extensionRequests: { 'session/prompt': pick } }), /belongs to the protocol itself/);
   assert.doesNotThrow(() => defineProvider(services, { ...spec, extensionRequests: { 'acme/pick': pick } }));
 });
+
+/* ── A permission request the provider answers itself (`AcpAgentSpec.permissionRequest`) ── */
+
+type Hook = import('./extensions.js').AcpPermissionHook;
+
+const REVIEW = {
+  id: 'p1',
+  method: 'session/request_permission',
+  params: {
+    sessionId: 's-1',
+    toolCall: { toolCallId: 'call-9', title: 'AcmePlan', content: [{ type: 'content', content: { type: 'text', text: 'Do it.' } }] },
+    options: [
+      { optionId: 'go', name: 'Go', kind: 'allow_once' },
+      { optionId: 'again', name: 'Again', kind: 'reject_once' },
+    ],
+  },
+};
+
+function permissionRig(hook: Hook, over: { permissionMode?: 'plan' | 'bypassPermissions' | null; ask?: SessionHost['ask'] } = {}) {
+  const peer = createAcpReplayPeer(script([REVIEW]));
+  const asked: string[] = [];
+  const told: string[] = [];
+  const driver = new AcpSessionDriver({
+    io: peer.io,
+    host: {
+      emit: () => undefined,
+      requestPermission: async (req) => { asked.push(req.title ?? ''); return { allow: false }; },
+      tellAfterTurn: (text) => { told.push(text); },
+      ...(over.ask ? { ask: over.ask } : {}),
+    },
+    cwd: TMP_HOME, systemPrompt: '', model: null, resumeSession: null, mcpServers: async () => [],
+    permissionsByAgent: false, profileId: 'acme', permissionRequest: hook,
+    ...(over.permissionMode !== undefined ? { permissionMode: over.permissionMode } : {}),
+  });
+  const run = async (): Promise<unknown> => {
+    await driver.start();
+    await driver.prompt('go');
+    return (peer.answer('p1') as { outcome?: unknown } | undefined)?.outcome;
+  };
+  return { run, asked, told, close: () => { driver.close(); peer.close(); } };
+}
+
+test('a permission request the provider recognises is answered by its hook, never by the Allow/Deny card', async () => {
+  const seen: Array<Parameters<Hook>[0]> = [];
+  const r = permissionRig(async (request) => {
+    seen.push(request);
+    return { outcome: 'selected', optionId: 'again', tellAfterTurn: '  smaller steps  ' };
+  }, { permissionMode: 'plan' });
+  try {
+    assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'again' });
+    assert.deepEqual(r.asked, []);
+    // The remark the reply has no room for reaches the agent after its turn.
+    assert.deepEqual(r.told, ['smaller steps']);
+    assert.equal(seen[0]!.permissionMode, 'plan');
+    assert.equal(seen[0]!.toolCall.title, 'AcmePlan');
+    assert.deepEqual(seen[0]!.options.map((o) => o.optionId), ['go', 'again']);
+  } finally {
+    r.close();
+  }
+});
+
+test('a request the hook does not claim, or a hook that throws, goes through the daemon as usual', async () => {
+  for (const hook of [async () => null, async () => { throw new Error('boom'); }] as Hook[]) {
+    const r = permissionRig(hook);
+    try {
+      assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'again' });
+      assert.deepEqual(r.asked, ['AcmePlan']);
+      assert.deepEqual(r.told, []);
+    } finally {
+      r.close();
+    }
+  }
+});
+
+test('an option the agent did not offer is never sent: the request is cancelled', async () => {
+  const r = permissionRig(async () => ({ outcome: 'selected', optionId: 'invented', tellAfterTurn: 'x' }));
+  try {
+    assert.deepEqual(await r.run(), { outcome: 'cancelled' });
+    assert.deepEqual(r.asked, []);
+    assert.deepEqual(r.told, []);
+  } finally {
+    r.close();
+  }
+});
+
+test('the hook is lent the cards of the session: a plan card goes through the host', async () => {
+  const r = permissionRig(async (_request, cards) => {
+    const got = await cards.approvePlan({ title: 'Plan', plan: 'Do it.' }, { id: 'call-9' });
+    return got.outcome === 'answered' && got.value.approved ? { outcome: 'selected', optionId: 'go' } : { outcome: 'cancelled' };
+  }, {
+    ask: async (req) => ({ answered: true, answers: { [req.questions[0]!.question]: { picked: [PLAN_APPROVE_LABEL], text: null } } }),
+  });
+  try {
+    assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'go' });
+  } finally {
+    r.close();
+  }
+});
+
+test('a permission hook that is not a function is refused at definition', () => {
+  const services = { mcp: async () => ({ servers: [] }) } as unknown as Parameters<typeof defineProvider>[0];
+  const spec = { id: 'acme', args: ['acp'], binary: { names: ['acme-agent'] } };
+  const notAHook = { permissionRequest: 'yes' } as unknown as { permissionRequest: Hook };
+  assert.throws(() => defineProvider(services, { ...spec, ...notAHook }), /`permissionRequest` must be a function/);
+  assert.doesNotThrow(() => defineProvider(services, { ...spec, permissionRequest: async () => null }));
+});

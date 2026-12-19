@@ -30,7 +30,8 @@ import {
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
-import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler, type AcpPermissionHook } from './extensions.js';
+import type { PermissionMode } from '../permission-models.js';
 import { announcedAdditionalDirectories } from './additional-dirs.js';
 import { parseElicitation } from './elicitation.js';
 
@@ -104,6 +105,10 @@ export type AcpDriverOptions = {
   fenced?: () => boolean;
   /** The agent's own blocking requests the provider answers (`AcpAgentSpec.extensionRequests`). */
   extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+  /** The permission requests the provider answers itself (`AcpAgentSpec.permissionRequest`), asked first. */
+  permissionRequest?: AcpPermissionHook;
+  /** The mission's permission mode as the hook reads it; `null`/absent = none. */
+  permissionMode?: PermissionMode | null;
   clientVersion?: string;
   requestTimeoutMs?: number;
   turnIdleTimeoutMs?: number;
@@ -820,6 +825,8 @@ export class AcpSessionDriver implements SessionDriver {
 
   private async onPermission(req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse> {
     if (this.sessionId !== null && req.sessionId !== this.sessionId) return { outcome: 'cancelled' };
+    const own = this.opts.permissionRequest ? await this.providerPermission(this.opts.permissionRequest, req, signal) : null;
+    if (own) return own;
     // A question, not a grant: the person picks the answer on a question card. Never the Allow/Deny
     // card, whose Allow (or a mode that allows on its own) would pick one for them.
     if (permissionOptionsAreChoices(req.options)) return this.withCards(signal, false, (cards) => this.askChoices(req, cards));
@@ -832,6 +839,29 @@ export class AcpSessionDriver implements SessionDriver {
       this.pendingPermissions -= 1;
       this.armIdle();
     }
+  }
+
+  /**
+   * The provider's own reading of a permission request, with the cards lent as for an extension request.
+   * `null` (not its own, or a hook that threw): the daemon answers as usual. An option the agent did not
+   * offer is never sent: `cancelled`.
+   */
+  private async providerPermission(hook: AcpPermissionHook, req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse | null> {
+    const request = { toolCall: req.toolCall, options: req.options, permissionMode: this.opts.permissionMode ?? null };
+    const answer = await this.withCards(signal, false, (cards) => hook(request, cards)).catch((err: unknown) => {
+      console.warn(`[acp] ${this.opts.profileId}: permission hook failed (${(err as Error)?.message ?? 'unknown error'})`);
+      return null;
+    });
+    // A plugin is JavaScript too: anything but an answer is "not mine".
+    if (!answer || typeof answer !== 'object') return null;
+    if (answer.outcome !== 'selected') return { outcome: 'cancelled' };
+    if (!req.options.some((o) => o.optionId === answer.optionId)) {
+      console.warn(`[acp] ${this.opts.profileId}: permission hook picked an option the agent did not offer`);
+      return { outcome: 'cancelled' };
+    }
+    const later = typeof answer.tellAfterTurn === 'string' ? answer.tellAfterTurn.trim() : '';
+    if (later && !signal.aborted) this.opts.host.tellAfterTurn?.(later);
+    return { outcome: 'selected', optionId: answer.optionId };
   }
 
   /**

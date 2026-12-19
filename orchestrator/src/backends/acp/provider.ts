@@ -34,7 +34,7 @@ import { discoverAcpModels } from './models.js';
 import type { AcpConversation } from './conversation-transport.js';
 import { extractAcpSessionId } from './events.js';
 import type { AcpSignIn } from './auth.js';
-import { acpExtensionMethodProblem, type AcpExtensionHandler } from './extensions.js';
+import { acpExtensionMethodProblem, type AcpExtensionHandler, type AcpPermissionHook } from './extensions.js';
 import { PERMISSION_MODES, resolveSupportedPermissionMode, type PermissionMode } from '../permission-models.js';
 
 /** What a plugin writes for an ACP agent. */
@@ -113,6 +113,15 @@ export type AcpAgentSpec = {
    * (`session/*`, `fs/*`, `terminal/*`, `initialize`, `authenticate`) are refused here.
    */
   readonly extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+  /**
+   * A permission request this provider recognises as its agent's own and answers itself, before the
+   * daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
+   * "revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
+   * and the cards, and returns the option to pick, or `null` for a request that is not its own (the
+   * daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
+   * uses.
+   */
+  readonly permissionRequest?: AcpPermissionHook;
   /**
    * API 20 — when the agent is declared the session's HTTP MCP servers (ACP's `McpServerHttp`). `'announced'`, the
    * default: only once it announced `agentCapabilities.mcpCapabilities.http` at `initialize`, since an entry an agent
@@ -226,6 +235,13 @@ function sessionModeFor(table: SessionModeTable | undefined, mode: string | unde
   return Object.entries(table).find(([m]) => m === canonical)?.[1] ?? null;
 }
 
+/** The mission's permission mode as Timon names it, resolved as `sessionModeFor` does; `null` when it has none. */
+function permissionModeOf(mode: string | undefined): PermissionMode | null {
+  if (!mode) return null;
+  const canonical = resolveSupportedPermissionMode(mode, PERMISSION_MODES);
+  return PERMISSION_MODES.find((m) => m === canonical) ?? null;
+}
+
 /** The provider's extra arguments for this launch; anything but a list of strings fails the launch, named. */
 function launchArgsOf(spec: AcpAgentSpec, spawn: BuildSpawnOpts): string[] {
   if (!spec.launchArgs) return [];
@@ -259,6 +275,10 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     const problem = acpExtensionMethodProblem(method);
     if (problem) throw new Error(`provider \`${spec.id}\`: extension request ${problem}`);
     if (typeof handler !== 'function') throw new Error(`provider \`${spec.id}\`: extension request \`${method}\` has no handler`);
+  }
+  const permissionRequest: unknown = spec.permissionRequest;
+  if (permissionRequest !== undefined && typeof permissionRequest !== 'function') {
+    throw new Error(`provider \`${spec.id}\`: \`permissionRequest\` must be a function`);
   }
   const sessionModes = checkedSessionModes(spec);
   const models = modelsOf(services, spec);
@@ -306,6 +326,11 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           ...(spec.authenticateWith ? { authenticateWith: spec.authenticateWith } : {}),
           fenced: () => fenceSource(spawn.missionId),
           ...(extensionRequests ? { extensionRequests } : {}),
+          ...(spec.permissionRequest ? {
+            permissionRequest: spec.permissionRequest,
+            // Fixed at launch for an ACP session (`switchableBackend`): what the hook reads holds for the session.
+            permissionMode: permissionModeOf(spawn.cfg.permission_mode),
+          } : {}),
           onClose: () => {
             if (sessions.get(spawn.missionId) === driver) sessions.delete(spawn.missionId);
             if (byPipe.get(io.stdout) === driver) byPipe.delete(io.stdout);

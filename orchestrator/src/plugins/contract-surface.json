@@ -4090,6 +4090,7 @@
         "oneShotEnv?": "Readonly<Record<string, string>> | undefined",
         "sessionModes?": "Readonly<Partial<Record<\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\", string | readonly string[]>>> | undefined",
         "extensionRequests?": "Readonly<Record<string, AcpExtensionHandler>> | undefined",
+        "permissionRequest?": "AcpPermissionHook | undefined",
         "mcpHttp?": "\"announced\" | \"always\" | undefined",
         "mcpCatalog?": "\"full\" | \"compact\" | undefined"
       }
@@ -4267,6 +4268,28 @@
         "note": "string | null",
         "choice?": "string | undefined"
       }
+    },
+    "AcpPermissionAsk": {
+      "since": 33,
+      "signature": "AcpPermissionAsk",
+      "members": {
+        "toolCall": "Readonly<Record<string, unknown>>",
+        "options": "readonly { readonly optionId: string; readonly name: string; readonly kind: string; }[]",
+        "permissionMode": "PermissionMode | null"
+      }
+    },
+    "AcpPermissionAnswer": {
+      "since": 33,
+      "signature": "AcpPermissionAnswer",
+      "members": {
+        "|0": "{ readonly outcome: \"cancelled\"; }",
+        "|1": "{ readonly outcome: \"selected\"; readonly optionId: string; readonly tellAfterTurn?: string | undefined; }"
+      }
+    },
+    "AcpPermissionHook": {
+      "since": 33,
+      "signature": "(request: AcpPermissionAsk, cards: AcpExtensionCards): Promise<AcpPermissionAnswer | null>",
+      "members": {}
     },
     "ProviderBinaryIdentity": {
       "since": 14,

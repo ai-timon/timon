@@ -27,7 +27,7 @@ import type { BuildSpawnOpts } from '../types.js';
 import type { ModelsStrategy } from '../engine/definition.js';
 import type { AcpConversation } from './conversation-transport.js';
 import type { AcpSignIn } from './auth.js';
-import type { AcpExtensionHandler } from './extensions.js';
+import type { AcpExtensionHandler, AcpPermissionHook } from './extensions.js';
 import type { PermissionMode } from '../permission-models.js';
 /** What a plugin writes for an ACP agent. */
 export type AcpAgentSpec = {
@@ -105,6 +105,15 @@ export type AcpAgentSpec = {
      * (`session/*`, `fs/*`, `terminal/*`, `initialize`, `authenticate`) are refused here.
      */
     readonly extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+    /**
+     * A permission request this provider recognises as its agent's own and answers itself, before the
+     * daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
+     * "revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
+     * and the cards, and returns the option to pick, or `null` for a request that is not its own (the
+     * daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
+     * uses.
+     */
+    readonly permissionRequest?: AcpPermissionHook;
     /**
      * API 20 — when the agent is declared the session's HTTP MCP servers (ACP's `McpServerHttp`). `'announced'`, the
      * default: only once it announced `agentCapabilities.mcpCapabilities.http` at `initialize`, since an entry an agent
