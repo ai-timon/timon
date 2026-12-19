@@ -350,5 +350,6 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     hear: (text) => heard(text, true),
     speak: voice,
     interrupt: cut,
+    wake: () => { if (events) rest(false, 'button'); },
   };
 }

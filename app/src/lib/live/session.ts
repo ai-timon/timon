@@ -362,6 +362,10 @@ export function createLiveSession(deps: SessionDeps) {
     start,
     hangup,
     abandon,
+    /** The person calls Timon back from standby with a gesture, not its name. */
+    wake(): void {
+      if (state.phase === 'live' && state.standby) engine?.wake?.();
+    },
     /** Words typed (or injected) while a call is open. */
     hear(text: string): void {
       if (state.phase !== 'live' || !engine || !text.trim()) return;

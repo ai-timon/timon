@@ -310,6 +310,24 @@ test('after a wait, a long enough silence gets an answer to what was said', asyn
   engine.stop();
 });
 
+test('a button calls Timon back from standby, with its sound', async () => {
+  const p = parts();
+  const r = recorder();
+  const cues: string[] = [];
+  const standby: boolean[] = [];
+  const engine = chainEngine({ ...p.parts, speaker: { ...p.parts.speaker, cue: (k) => cues.push(k) } }, () => 'x');
+  await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: () => {} }, { callId: 'c' });
+  p.hear().final('Between us.');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  engine.wake?.();
+  assert.deepEqual(standby, [true, false]);
+  assert.deepEqual(cues, ['standby', 'wake']);
+  p.hear().final('Read the report.');
+  assert.equal(p.asked.at(-1)?.text, 'Read the report.', 'spoken words reach Timon again');
+  engine.stop();
+});
+
 test('typed words always reach Timon on standby', async () => {
   const p = parts();
   const r = recorder();

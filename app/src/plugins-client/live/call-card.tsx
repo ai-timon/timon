@@ -277,6 +277,9 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
                 {s.speaking && (
                   <Button size="sm" variant="outline" onClick={() => session.interrupt()}>{t('live.card.interrupt')}</Button>
                 )}
+                {live && s.standby && (
+                  <Button size="sm" variant="outline" onClick={() => session.wake()}>{t('live.card.wake')}</Button>
+                )}
               </>
             ) : (
               <>

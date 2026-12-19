@@ -65,6 +65,8 @@ export type LiveEngine = {
   speak(text: string): Promise<SpeakOutcome>;
   /** Cuts the voice now; the call stays open. */
   interrupt(): void;
+  /** Ends a standby at the person's gesture (a button), as its name would. */
+  wake?(): void;
 };
 
 export type Timers = {
