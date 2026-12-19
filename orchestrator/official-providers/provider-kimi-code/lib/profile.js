@@ -5,6 +5,14 @@
  * manifest declares, writable by a Kimi Code mission and masked from the others. Timon stores no key.
  * It is not the `kimi` profile, which runs Claude Code on Moonshot's API with a `KIMI_API_KEY`.
  *
+ * `KIMI_CODE_HOME` moves that folder elsewhere. The daemon hands a CLI only the variables it is told
+ * to, so the profile's `envFrom` copies this one from the daemon's environment: a mission, the model
+ * probe (which receives a profile's `envFrom`, never `passthroughEnv`) and the plan usage (`usage.js`)
+ * all look where the operator put the sign-in. It is a path, not a secret. The manifest's
+ * `credentialDirs` stay `~/.kimi-code`: the mission fence and the mask of the other backends' folders
+ * know folders of the home only, and `declares.credentialDirEnv` widens nothing but `scratch.link`,
+ * which this agent does not use.
+ *
  * `timon.provider.backends` of the manifest: the vendor's own installers (getting-started guide of
  * moonshotai.github.io/kimi-code, read 15/12/2026), `install.sh` and `install.ps1`, which need no
  * Node.js and write `~/.kimi-code/bin/kimi` (`kimi.exe` on Windows), hence `searchDirs`. Kimi Code is
@@ -36,6 +44,8 @@ export const KIMI_CODE_PROFILE = {
   },
   // A self-update in the middle of a mission, or of the model probe, would replace the program under it.
   env: { KIMI_CODE_NO_AUTO_UPDATE: '1' },
+  // Where an operator moved Kimi Code's folder, sign-in included (the comment above).
+  envFrom: { KIMI_CODE_HOME: 'KIMI_CODE_HOME' },
   // No model is named: the list depends on the account and comes from the agent (`session/new`). An
   // empty field means "the agent's own default".
   defaultModel: null,

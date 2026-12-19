@@ -24,14 +24,16 @@
  * requests received so far (JSON, in order). Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
- * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
- * switch the agent was started with there.
+ * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments, the update
+ * switch and the `KIMI_CODE_HOME` the agent was started with there.
  */
 import { createInterface } from 'node:readline';
 import { writeFileSync } from 'node:fs';
 
 if (process.env.FAKE_KIMI_ARGV_FILE) {
-  writeFileSync(process.env.FAKE_KIMI_ARGV_FILE, JSON.stringify({ argv: process.argv.slice(2), noAutoUpdate: process.env.KIMI_CODE_NO_AUTO_UPDATE ?? null }));
+  writeFileSync(process.env.FAKE_KIMI_ARGV_FILE, JSON.stringify({
+    argv: process.argv.slice(2), noAutoUpdate: process.env.KIMI_CODE_NO_AUTO_UPDATE ?? null, home: process.env.KIMI_CODE_HOME ?? null,
+  }));
 }
 
 const EFFORTS = ['low', 'high', 'max'];

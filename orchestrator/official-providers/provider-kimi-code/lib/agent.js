@@ -12,7 +12,8 @@
  *  - `initialize` announces `loadSession`, HTTP and SSE MCP servers, images and embedded context, and one
  *    auth method, `login`, of type `terminal` (`kimi login`, a device-code sign-in to the Kimi account);
  *  - without a sign-in, `session/new` answers -32000 "Authentication required". The data folder is
- *    `~/.kimi-code` (or `KIMI_CODE_HOME`): binary, `config.toml`, credentials, sessions, logs;
+ *    `~/.kimi-code` (or `KIMI_CODE_HOME`, which the profile hands on): binary, `config.toml`, credentials,
+ *    sessions, logs;
  *  - `session/new` announces no `modes` nor `models`: everything is a config option. `model` lists the
  *    account's models (`kimi-code/…`), hence the probe; `thinking` is a thought level with the one value
  *    `on`; `mode` offers `default`, `plan`, `auto` and `yolo`. `session/set_config_option` switches both
@@ -103,7 +104,10 @@ export const KIMI_CODE_AGENT = Object.freeze({
   // No `authenticateWith`: `authenticate login` only checks the token `kimi login` stored and answers
   // -32000 without one; the sentence says how to get it.
   signIn: { byMethod: { login: KIMI_SIGN_IN }, fallback: KIMI_SIGN_IN },
-  // `KIMI_CODE_NO_AUTO_UPDATE` is in the profile's `env` (`profile.js`): the model probe gets it too.
+  // `KIMI_CODE_NO_AUTO_UPDATE` is in the profile's `env`, `KIMI_CODE_HOME` in its `envFrom` (`profile.js`):
+  // the model probe gets both, which it would not from `declares.passthroughEnv`.
   binary: /** @type {NonNullable<typeof KIMI_CODE.binary>} */ (KIMI_CODE.binary),
+  // The folder of the home, `~/.kimi-code`. One moved by `KIMI_CODE_HOME` is not among them: the fence and
+  // the mask read folders of the home only, and `credentialDirEnv` serves `scratch.link` alone (`profile.js`).
   declares: { credentialDirs: KIMI_CODE.credentialDirs },
 });
