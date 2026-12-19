@@ -268,6 +268,25 @@ export function systemSpeaker(): LiveSpeaker | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const synth = window.speechSynthesis;
   let current: { resolve: (o: SpeakOutcome) => void } | null = null;
+  // One voice for the whole call: voices differ in loudness, and the list
+  // fills late, so picking at each sentence made Timon louder or softer.
+  let chosen: SpeechSynthesisVoice | null = null;
+  let tickets = 0;
+
+  async function voiceFor(lang: string): Promise<SpeechSynthesisVoice | null> {
+    if (chosen) return chosen;
+    let voices = synth.getVoices();
+    if (voices.length === 0) {
+      await new Promise<void>((resolve) => {
+        const done = () => { synth.removeEventListener('voiceschanged', done); resolve(); };
+        synth.addEventListener('voiceschanged', done);
+        setTimeout(done, 1_500);
+      });
+      voices = synth.getVoices();
+    }
+    chosen = voices[pickVoice(voices, lang)] ?? null;
+    return chosen;
+  }
 
   function settle(outcome: SpeakOutcome): void {
     const c = current;
@@ -279,15 +298,22 @@ export function systemSpeaker(): LiveSpeaker | null {
     part: 'browser-voice',
     // A browser may route its voices to an online service: Timon cannot tell.
     locality: 'unknown',
-    speak(text) {
+    async speak(text) {
       settle('interrupted');
       synth.cancel();
+      const lang = dictationLang();
+      const ticket = ++tickets;
+      const voice = await voiceFor(lang);
+      // Cut or replaced while the voices were loading: never said.
+      if (ticket !== tickets) return 'interrupted';
       return new Promise<SpeakOutcome>((resolve) => {
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = dictationLang();
-        const voices = synth.getVoices();
-        const voice = voices[pickVoice(voices, utterance.lang)];
+        utterance.lang = lang;
         if (voice) utterance.voice = voice;
+        // The same level, pace and pitch for every sentence.
+        utterance.volume = 1;
+        utterance.rate = 1;
+        utterance.pitch = 1;
         const mine = { resolve };
         current = mine;
         utterance.onend = () => { if (current === mine) settle('done'); };
@@ -296,6 +322,7 @@ export function systemSpeaker(): LiveSpeaker | null {
       });
     },
     cancel() {
+      tickets += 1;
       settle('interrupted');
       synth.cancel();
     },
