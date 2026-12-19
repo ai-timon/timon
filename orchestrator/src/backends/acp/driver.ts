@@ -124,8 +124,9 @@ export type AcpDriverOptions = {
   compact?: AcpCompact;
   /** The permission requests the provider answers itself (`AcpAgentSpec.permissionRequest`), asked first. */
   permissionRequest?: AcpPermissionHook;
-  /** The mission's permission mode as the hook reads it; `null`/absent = none. */
-  permissionMode?: PermissionMode | null;
+  /** The mission's permission mode as the hook reads it, read at each request: the level can change
+   *  mid-mission (`sessionModeNow`). `null`/absent = none. */
+  permissionModeNow?: () => PermissionMode | null;
   clientVersion?: string;
   requestTimeoutMs?: number;
   turnIdleTimeoutMs?: number;
@@ -1069,7 +1070,13 @@ export class AcpSessionDriver implements SessionDriver {
    * offer is never sent: `cancelled`.
    */
   private async providerPermission(hook: AcpPermissionHook, req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse | null> {
-    const request = { toolCall: req.toolCall, options: req.options, permissionMode: this.opts.permissionMode ?? null };
+    let permissionMode: PermissionMode | null = null;
+    try {
+      permissionMode = this.opts.permissionModeNow?.() ?? null;
+    } catch {
+      // An unreadable level is none: the hook then leaves a plan review to the cards.
+    }
+    const request = { toolCall: req.toolCall, options: req.options, permissionMode };
     const answer = await this.withCards(signal, false, (cards) => hook(request, cards)).catch((err: unknown) => {
       console.warn(`[acp] ${this.opts.profileId}: permission hook failed (${(err as Error)?.message ?? 'unknown error'})`);
       return null;

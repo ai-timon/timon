@@ -390,8 +390,8 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           ...(compact ? { compact } : {}),
           ...(spec.permissionRequest ? {
             permissionRequest: spec.permissionRequest,
-            // Fixed at launch for an ACP session (`switchableBackend`): what the hook reads holds for the session.
-            permissionMode: permissionModeOf(spawn.cfg.permission_mode),
+            // Read at each request: the mission's level can change mid-session (`live-session-modes.ts`).
+            permissionModeNow: () => permissionModeOf(acpPermissionModeOf(spawn.missionId) ?? spawn.cfg.permission_mode),
           } : {}),
           // A session that ends on its own (the agent exits) takes its modes with it, but a replaced one never
           // clears what its successor announced.

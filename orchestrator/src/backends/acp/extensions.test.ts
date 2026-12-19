@@ -224,7 +224,10 @@ const REVIEW = {
   },
 };
 
-function permissionRig(hook: Hook, over: { permissionMode?: 'plan' | 'bypassPermissions' | null; ask?: SessionHost['ask'] } = {}) {
+type Level = 'plan' | 'bypassPermissions' | null;
+
+function permissionRig(hook: Hook, over: { permissionMode?: Level | (() => Level); ask?: SessionHost['ask'] } = {}) {
+  const level = over.permissionMode;
   const peer = createAcpReplayPeer(script([REVIEW]));
   const asked: string[] = [];
   const told: string[] = [];
@@ -238,7 +241,7 @@ function permissionRig(hook: Hook, over: { permissionMode?: 'plan' | 'bypassPerm
     },
     cwd: TMP_HOME, systemPrompt: '', model: null, resumeSession: null, mcpServers: async () => [],
     permissionsByAgent: false, profileId: 'acme', permissionRequest: hook,
-    ...(over.permissionMode !== undefined ? { permissionMode: over.permissionMode } : {}),
+    ...(level !== undefined ? { permissionModeNow: typeof level === 'function' ? level : () => level } : {}),
   });
   const run = async (): Promise<unknown> => {
     await driver.start();
@@ -262,6 +265,23 @@ test('a permission request the provider recognises is answered by its hook, neve
     assert.equal(seen[0]!.permissionMode, 'plan');
     assert.equal(seen[0]!.toolCall.title, 'AcmePlan');
     assert.deepEqual(seen[0]!.options.map((o) => o.optionId), ['go', 'again']);
+  } finally {
+    r.close();
+  }
+});
+
+test('the hook reads the mission\'s permission mode as it stands at the request, not at the launch', async () => {
+  let level: Level = 'plan';
+  const seen: Level[] = [];
+  const r = permissionRig(async (request) => {
+    seen.push(request.permissionMode as Level);
+    return { outcome: 'selected', optionId: 'go' };
+  }, { permissionMode: () => level });
+  try {
+    // The level changes mid-mission (`live-session-modes.ts`), after the session opened.
+    level = 'bypassPermissions';
+    assert.deepEqual(await r.run(), { outcome: 'selected', optionId: 'go' });
+    assert.deepEqual(seen, ['bypassPermissions']);
   } finally {
     r.close();
   }

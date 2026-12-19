@@ -97,8 +97,9 @@ export type AcpDriverOptions = {
     compact?: AcpCompact;
     /** The permission requests the provider answers itself (`AcpAgentSpec.permissionRequest`), asked first. */
     permissionRequest?: AcpPermissionHook;
-    /** The mission's permission mode as the hook reads it; `null`/absent = none. */
-    permissionMode?: PermissionMode | null;
+    /** The mission's permission mode as the hook reads it, read at each request: the level can change
+     *  mid-mission (`sessionModeNow`). `null`/absent = none. */
+    permissionModeNow?: () => PermissionMode | null;
     clientVersion?: string;
     requestTimeoutMs?: number;
     turnIdleTimeoutMs?: number;
