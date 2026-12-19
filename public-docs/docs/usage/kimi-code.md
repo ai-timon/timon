@@ -78,6 +78,30 @@ When Kimi Code asks you a question (its AskUserQuestion tool), it appears as a *
 
 Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation; after a restart, the mission reopens its Kimi Code session. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent reach Kimi Code.
 
+### Plan review
+
+When Kimi Code has written a plan and asks you to approve it (its ExitPlanMode tool), the plan appears on a **plan card**, not on an Allow / Deny card: the plan, then **Approve the plan** and **Reject the plan**, with a field for a remark. When Kimi Code proposes several approaches (two or three), each one is a button of its own in place of **Approve the plan**, and the approach you pick is the one Kimi Code carries out.
+
+| What you do on the card | What Kimi Code gets |
+|---|---|
+| **Approve the plan**, or one of its approaches | The plan, or that approach, is approved: Kimi Code leaves its plan mode and carries it out |
+| **Reject the plan** with a remark | Revise: Kimi Code stays in plan mode and revises the plan; your remark reaches it at the end of its turn |
+| **Reject the plan** without a remark | Reject and exit: Kimi Code leaves its plan mode without carrying the plan out |
+
+Kimi Code asks for the review in every one of its modes. What Timon answers depends on the agent's permission mode:
+
+| Permission mode | Plan review |
+|---|---|
+| **Plan**, **Default**, **Accept edits**, **Don't ask** | The plan card |
+| **Bypass permissions** | Approved without a card; with several approaches, the first one |
+| Unattended mission (a Kanban task, a routine, a mission started by another agent) | Rejected and exited: the plan is not carried out, and Kimi Code is not sent back to revise a plan nobody read |
+
+A closed card is a rejection too. If nobody answers within 40 minutes, or Kimi Code stops waiting, the review is dismissed and Kimi Code stays in plan mode.
+
+In **Plan**, approving ends Kimi Code's own read-only plan mode, but not Timon's: every edit or command the plan leads to still gets its Allow / Deny card, and is refused on an unattended mission. Choose **Accept edits** or another mode on the agent for Kimi Code to carry a plan out without a card per step.
+
+Your remark goes back as a message after Kimi Code's turn, because its plan review has no room for text. Kimi Code may propose a revised plan before that message reaches it, in the same turn: reject it with the same remark, or wait for the turn to end. A plan with more approaches than the card holds (three) is rejected, and Kimi Code is asked to propose it again with three at most.
+
 ### Extra folders
 
 The agent's [extra folders](agents.md#extra-folders) with **Read and write** access are added to the Kimi Code session's workspace, next to the project folder: Kimi Code lists them to its model and works in them as in the project.
