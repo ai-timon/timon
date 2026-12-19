@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callsTimon, chainEngine, chainLocality, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type ThinkResult } from './chain';
+import { callsTimon, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type ThinkResult } from './chain';
 import type { EngineEvents, EngineProposal, EngineTurn, SpeakOutcome } from './engine';
 
 function parts() {
@@ -320,6 +320,38 @@ test('typed words always reach Timon on standby', async () => {
   await tick();
   engine.hear('Read the report.');
   assert.equal(p.asked.at(-1)?.text, 'Read the report.');
+});
+
+test('hesitation sounds, and lone English words for someone who speaks French, are noise', () => {
+  assert.equal(onlyNoise('Um', 'fr-FR'), true);
+  assert.equal(onlyNoise('Euh…', 'fr-FR'), true);
+  assert.equal(onlyNoise('Yeah.', 'fr-FR'), true);
+  assert.equal(onlyNoise('Like Yeah, Mm.', 'fr-FR'), true);
+  assert.equal(onlyNoise('S', 'fr-FR'), true);
+  assert.equal(onlyNoise('Yeah.', 'en-US'), false, 'an English speaker says yeah');
+  assert.equal(onlyNoise('OK.', 'fr-FR'), false, 'OK is a word everywhere');
+  assert.equal(onlyNoise('Oui.', 'fr-FR'), false);
+  assert.equal(onlyNoise('Timon.', 'fr-FR'), false);
+  assert.equal(onlyNoise('Non merci.', 'fr-FR'), false);
+});
+
+test('noise is never shown, sent, nor cuts Timon', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x', { lang: () => 'fr-FR' });
+  await engine.start(r.events, { callId: 'c' });
+  const said = engine.speak('Une longue phrase.');
+  await tick();
+  p.hear().partial('Yeah');
+  p.hear().final('Yeah.');
+  assert.equal(p.cancels(), 0, 'Timon goes on');
+  assert.equal(p.asked.length, 0);
+  assert.equal(r.turns.length, 0);
+  p.endSentence();
+  assert.equal(await said, 'done');
+  p.hear().final('Timon, tu es là ?');
+  assert.equal(p.asked.length, 1);
+  engine.stop();
 });
 
 test('the name is found whatever the case and accents, and only as a word', () => {

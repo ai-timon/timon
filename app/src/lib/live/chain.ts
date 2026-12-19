@@ -74,6 +74,28 @@ export function callsTimon(text: string): boolean {
   return /\btimon\b/.test(text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
 }
 
+/** Sounds that carry no words in any language: a phrase made only of them is noise. */
+const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'hm', 'hmm', 'mm', 'mmm', 'mhm', 'oh', 'ah', 'eh', 'h', 'euh', 'heu', 'hein']); // french-ok: hesitation sounds
+/**
+ * Short English words a dictation model invents on a far voice or a noise
+ * when the person does not speak English: alone, they are noise too.
+ */
+const MISHEARD_ENGLISH = new Set(['yeah', 'yes', 'yep', 'no', 'nope', 'so', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'you', 'peace', 'interesting', 'whatever', 'sure']);
+
+/**
+ * Whether a phrase is only noise for a person speaking `lang` (a BCP 47 tag):
+ * hesitation sounds, or, when they do not speak English, a few lone English
+ * words. "OK" stays a word: people say it in every language.
+ */
+export function onlyNoise(text: string, lang: string): boolean {
+  const words = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z]+/).filter(Boolean);
+  if (words.length === 0) return true;
+  // A lone letter ("S") is a cut-off sound, not a word said to Timon.
+  if (words.length === 1 && words[0]!.length === 1) return true;
+  const english = lang.toLowerCase().startsWith('en');
+  return words.length <= 4 && words.every((w) => FILLERS.has(w) || (!english && MISHEARD_ENGLISH.has(w)));
+}
+
 let seq = 0;
 /** Each chain of the page, numbered in its log lines: a second one running shows at once. */
 let chains = 0;
@@ -86,7 +108,9 @@ function nextId(prefix: string): string {
  * `failLine` phrases, in the interface's language, what Timon says when the
  * thinker gives no answer: the call goes on, nothing was started.
  */
-export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number; patienceMs?: number } = {}): LiveEngine {
+export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number; patienceMs?: number; lang?: () => string } = {}): LiveEngine {
+  // The person's language: a phrase that is only noise for it is never shown, sent, nor cuts Timon.
+  const noise = (text: string): boolean => opts.lang !== undefined && onlyNoise(text, opts.lang());
   const { listener, thinker, speaker } = parts;
   chains += 1;
   const tag = `[live] chain ${chains}`;
@@ -277,6 +301,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       listener.start({
         partial: (text) => {
           if (!events) return;
+          if (text.trim() && noise(text)) return;
           // The person goes on after a pause: the held phrase waits for the rest
           // (a recognizer that never closes the phrase still lets it through).
           if (held && text.trim()) hold(held.text, Math.max(holdMs * 4, 3_000));
@@ -287,6 +312,11 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           events.userSpeaking(text.trim() !== '', held && text.trim() ? `${held.text} ${text.trim()}` : text);
         },
         final: (text) => {
+          if (text.trim() && noise(text)) {
+            console.info(`[live] noise was left out · ${tag}`);
+            if (!held) events?.userSpeaking(false, '');
+            return;
+          }
           const words = text.trim();
           if (!words || holdMs <= 0) { events?.userSpeaking(false, ''); if (words) heard(words); return; }
           hold(held ? `${held.text} ${words}` : words, holdMs);
