@@ -22,10 +22,11 @@ import { cn } from '@/lib/utils';
 import { presentEngineConsent } from '@/components/dictation/engine-consent-card';
 import { chainDeclaration, chainEngine, chainLocality, type ChainParts } from '@/lib/live/chain';
 import { simulatedEngine, type DemoScript } from '@/lib/live/engine';
-import { dictationListener, serverThinker, systemSpeaker } from '@/lib/live/parts';
-import { chooseLiveEngine, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
-import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession } from '@/lib/live/session';
-import { LiveCallCard } from './live/call-card';
+import { dictationListener, dictationPartOf, liveDictationRoute, serverThinker, systemSpeaker } from '@/lib/live/parts';
+import { chooseLiveEngine, liveEngines, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
+import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession, type LiveSnapshot } from '@/lib/live/session';
+import { chooseLiveSpeaker, liveSpeakers, registerLiveSpeaker, type LiveSpeakerEntry } from '@/lib/live/speakers';
+import { LiveCallCard, type EnginesView } from './live/call-card';
 import type { BundledClientPlugin } from './types';
 
 const CARD_TOAST_ID = 'timon-live-card';
@@ -96,10 +97,54 @@ const windowTimers = { setTimeout: (fn: () => void, ms: number) => window.setTim
 // The chain's parts are read once per choice, so the engine created is the one that was judged.
 let dialogueReady = false;
 let chainParts: ChainParts | null = null;
-function readChainParts(nearVoice: boolean): ChainParts | null {
-  const listener = dictationListener(presentEngineConsent, { nearVoice });
-  const speaker = systemSpeaker();
-  return listener && speaker ? { listener, speaker, thinker: serverThinker(liveFetch) } : null;
+let chainNotes: string[] = [];
+/** What the engines panel shows of the chain's parts, from the last reading. */
+let chainView: { dictation: string | null; voice: string | null } = { dictation: null, voice: null };
+
+function readChainParts(rule: LiveSnapshot['rule']): ChainParts | null {
+  chainNotes = [];
+  const named = liveDictationRoute(rule.parts.dictation);
+  if (named.passedOver) chainNotes.push(t('live.engine.partPassedOver', { part: t('live.engine.part.dictation'), name: rule.parts.dictation }));
+  const listener = dictationListener(presentEngineConsent, { nearVoice: rule.nearVoice, route: named.route });
+  const voice = chooseLiveSpeaker(rule.parts.voice, rule.parts.voiceName);
+  if (voice.unknown || (rule.parts.voice && voice.entry?.id !== rule.parts.voice)) {
+    chainNotes.push(t('live.engine.partPassedOver', { part: t('live.engine.part.voice'), name: rule.parts.voice }));
+  }
+  const provider = getSession().snapshot().dialogueProvider;
+  if (provider && 'note' in provider && provider.note) chainNotes.push(t('live.engine.dialoguePassedOver', { reason: provider.note }));
+  chainView = { dictation: listener ? listener.part : null, voice: voice.entry?.label ?? null };
+  return listener && voice.speaker ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch) } : null;
+}
+
+/** The product's voice: the system's, through the browser. */
+function productSpeakers(): LiveSpeakerEntry[] {
+  return [{
+    id: 'system',
+    get label() { return t('live.engine.systemVoice'); },
+    // A browser may route its voices to an online service: Timon cannot tell.
+    locality: 'unknown',
+    create: ({ voiceName }) => systemSpeaker({ voiceName }),
+  }];
+}
+
+/** Everything the engines panel lists: engines in their order, the chain's parts, the rule. */
+function describeEngines(): EnginesView {
+  const snap = getSession().snapshot();
+  // In a call, the parts it uses; otherwise what a call would use now (nothing is opened to tell).
+  const inCall = snap.phase !== 'idle';
+  const route = liveDictationRoute(snap.rule.parts.dictation).route;
+  const preview = route.startsWith('unavailable') ? null : dictationPartOf(route);
+  return {
+    engines: liveEngines().map((e) => ({ id: e.id, label: e.label })),
+    preferred: snap.rule.preferred,
+    localOnly: snap.rule.localOnly,
+    nearVoice: snap.rule.nearVoice,
+    dictation: inCall ? chainView.dictation : preview,
+    voices: liveSpeakers().map((v) => ({ id: v.id, label: v.label })),
+    voice: inCall ? chainView.voice : (liveSpeakers().find((v) => v.id === snap.rule.parts.voice) ?? liveSpeakers()[0])?.label ?? null,
+    voiceName: snap.rule.parts.voiceName,
+    dialogue: snap.dialogueProvider,
+  };
 }
 
 /** The product's engines: the chain first, the simulation as the last resort. */
@@ -111,7 +156,7 @@ function productEngines(): LiveEngineEntry[] {
     declaration: () => (chainParts ? chainDeclaration(chainParts) : { id: 'chain' }),
     async availability() {
       if (!dialogueReady) return { ok: false, reason: 'no-dialogue' };
-      if (!chainParts) return { ok: false, reason: systemSpeaker() ? 'no-dictation' : 'no-voice' };
+      if (!chainParts) return { ok: false, reason: chainView.voice ? 'no-dictation' : 'no-voice' };
       return { ok: true };
     },
     // shortcut: one fixed wait after a phrase for every voice; adapt it to each speaker's pace if testers find it slow.
@@ -128,10 +173,10 @@ function productEngines(): LiveEngineEntry[] {
   return [chain, simulation];
 }
 
-async function chooseEngine(rule: { preferred: string; localOnly: boolean; nearVoice: boolean }, dialogue: boolean): Promise<ChosenEngine | null> {
+async function chooseEngine(rule: LiveSnapshot['rule'], dialogue: boolean): Promise<ChosenEngine | null> {
   dialogueReady = dialogue;
   // Read before the rule runs: the chain's locality is that of its parts.
-  chainParts = readChainParts(rule.nearVoice);
+  chainParts = readChainParts(rule);
   const choice = await chooseLiveEngine(rule);
   if (!choice.entry) return null;
   return {
@@ -140,6 +185,8 @@ async function chooseEngine(rule: { preferred: string; localOnly: boolean; nearV
     label: choice.entry.label,
     strictLocal: rule.localOnly,
     passedOver: choice.skipped.map((s) => t('live.engine.passedOver', { engine: s.label, reason: t(`live.engine.why.${s.reason}`) })),
+    // The parts' notes belong to the chain alone.
+    notes: choice.entry.id === 'chain' ? chainNotes : [],
   };
 }
 
@@ -179,7 +226,7 @@ function playDemo(step: 'request' | 'followUp' | 'ambiguousStop'): void {
 }
 
 function showCard(): void {
-  toast.custom(() => <LiveCallCard session={getSession()} onDemo={playDemo} />, {
+  toast.custom(() => <LiveCallCard session={getSession()} onDemo={playDemo} describeEngines={describeEngines} />, {
     id: CARD_TOAST_ID,
     duration: Number.POSITIVE_INFINITY,
     unstyled: true,
@@ -219,6 +266,7 @@ export const liveClient: BundledClientPlugin = {
     void s.refreshStatus();
     ctx.register({ slot: 'nav.footer' }, TalkToTimon);
     for (const entry of productEngines()) ctx.onDispose(registerLiveEngine(entry));
+    for (const entry of productSpeakers()) ctx.onDispose(registerLiveSpeaker(entry));
 
     // The card follows the session, not a component: open, it stays open
     // across pages until the person closes it.

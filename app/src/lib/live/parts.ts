@@ -11,7 +11,8 @@ import type { SpeakOutcome } from './engine';
 import type { ListenerHandlers, LiveListener, LiveSpeaker, LiveThinker, ThinkResult } from './chain';
 import type { Locality } from './registry';
 import type { LiveFetch } from './session';
-import { dictationEngine } from '@/lib/dictation/engines';
+import { dictationEngine, dictationEngines } from '@/lib/dictation/engines';
+import type { DictationChoice } from '@/lib/dictation/choice';
 import { engineDestination, type VoiceDestination } from '@/lib/dictation/destination';
 import { createRecognition, currentDictationRoute, dictationLang, routeEngineId, type DictationRoute } from '@/lib/dictation/recognition';
 import type { RecognitionLike, RecognitionResultList } from '@/lib/dictation/engine-recognition';
@@ -28,6 +29,13 @@ export function listeningPart(route: DictationRoute, destination: VoiceDestinati
     case 'hosts': return { part: 'dictation-remote', locality: 'remote' };
     case 'undeclared': return null;
   }
+}
+
+/** The part a dictation route listens through, or null when Timon cannot name where the voice goes. */
+export function dictationPartOf(route: DictationRoute): string | null {
+  const engineId = routeEngineId(route);
+  const registered = engineId ? dictationEngine(engineId) : null;
+  return listeningPart(route, registered ? engineDestination(registered.pluginId, registered.engine.id) : null)?.part ?? null;
 }
 
 /**
@@ -192,8 +200,32 @@ export function retryDelay(retries: number): number {
  * it cannot listen here (no engine, an engine that declared no destination).
  * With `nearVoice`, a phrase said far from the microphone is not handed over.
  */
-export function dictationListener(present: (request: ConsentRequest) => boolean, opts: { nearVoice?: boolean } = {}): LiveListener | null {
-  const route = currentDictationRoute();
+/**
+ * The dictation choice Timon Live names (`web-speech`, or a registered
+ * engine's id), or null for the chat's own choice. `unknown` when the id names
+ * no engine registered here.
+ */
+export function liveDictationChoice(setting: string, engines: ReadonlyArray<{ pluginId: string; engine: { id: string; label: string } }>): { choice: DictationChoice | null; unknown: boolean } {
+  const id = setting.trim();
+  if (!id) return { choice: null, unknown: false };
+  if (id === 'web-speech') return { choice: { kind: 'web-speech' }, unknown: false };
+  const found = engines.find((e) => e.engine.id === id);
+  if (!found) return { choice: null, unknown: true };
+  return { choice: { kind: 'engine', pluginId: found.pluginId, engineId: found.engine.id, label: found.engine.label }, unknown: false };
+}
+
+/** The route a Live call listens through: the one the settings name when it can listen, else the chat's. */
+export function liveDictationRoute(setting: string): { route: DictationRoute; passedOver: boolean } {
+  const { choice, unknown } = liveDictationChoice(setting, dictationEngines());
+  if (choice) {
+    const route = currentDictationRoute(choice);
+    if (!route.startsWith('unavailable')) return { route, passedOver: false };
+  }
+  return { route: currentDictationRoute(), passedOver: unknown || choice !== null };
+}
+
+export function dictationListener(present: (request: ConsentRequest) => boolean, opts: { nearVoice?: boolean; route?: DictationRoute } = {}): LiveListener | null {
+  const route = opts.route ?? currentDictationRoute();
   if (route.startsWith('unavailable')) return null;
   const engineId = routeEngineId(route);
   const registered = engineId ? dictationEngine(engineId) : null;
@@ -282,9 +314,12 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
 
 /** The most natural voice for `lang`: a neural one when the system has it, else
  *  the language's default, else none (the browser then picks). */
-export function pickVoice(voices: readonly Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'default'>[], lang: string): number {
+export function pickVoice(voices: readonly Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'default'>[], lang: string, name = ''): number {
   const base = lang.toLowerCase().split('-')[0] ?? '';
+  const wanted = name.trim().toLowerCase();
   const rank = (v: Pick<SpeechSynthesisVoice, 'lang' | 'name' | 'default'>): number => {
+    // A voice named in the settings wins, whatever its language: the person asked for it.
+    if (wanted && v.name.toLowerCase().includes(wanted)) return 100;
     const l = v.lang.toLowerCase().replace('_', '-');
     if (!l.startsWith(base)) return -1;
     return (l === lang.toLowerCase() ? 4 : 0) + (/natural|neural|online/i.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
@@ -295,7 +330,7 @@ export function pickVoice(voices: readonly Pick<SpeechSynthesisVoice, 'lang' | '
 }
 
 /** The system's voices, through the browser. Null where the browser has none. */
-export function systemSpeaker(): LiveSpeaker | null {
+export function systemSpeaker(opts: { voiceName?: string } = {}): LiveSpeaker | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const synth = window.speechSynthesis;
   let current: { resolve: (o: SpeakOutcome) => void } | null = null;
@@ -315,7 +350,7 @@ export function systemSpeaker(): LiveSpeaker | null {
       });
       voices = synth.getVoices();
     }
-    chosen = voices[pickVoice(voices, lang)] ?? null;
+    chosen = voices[pickVoice(voices, lang, opts.voiceName)] ?? null;
     return chosen;
   }
 

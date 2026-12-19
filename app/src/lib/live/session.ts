@@ -25,7 +25,15 @@ export type ChosenEngine = {
   strictLocal: boolean;
   /** Labels of the engines passed over before this one. */
   passedOver: string[];
+  /** Parts named in the settings that could not be used, already phrased. */
+  notes?: string[];
 };
+
+/** The chain's parts the settings name; empty: the default one. */
+export type PartsRule = { dictation: string; voice: string; voiceName: string };
+
+/** Who holds the dialogue, as the daemon tells it. */
+export type DialogueProviderView = { backend: string; model: string | null; note: string | null } | { unavailable: string } | null;
 
 export type LivePhase = 'idle' | 'opening' | 'live' | 'closing';
 
@@ -67,7 +75,8 @@ export type LiveSnapshot = {
   /** Whether the daemon has a provider for the chain's dialogue. */
   dialogue: boolean;
   /** The rule the daemon sets: an engine id or `auto`, "local only", and "only the voice near the microphone". */
-  rule: { preferred: string; localOnly: boolean; nearVoice: boolean };
+  rule: { preferred: string; localOnly: boolean; nearVoice: boolean; parts: PartsRule };
+  dialogueProvider: DialogueProviderView;
   bubbles: LiveBubble[];
   jobs: LiveJob[];
   partial: string;
@@ -96,11 +105,20 @@ export type SessionDeps = {
 
 const INITIAL: LiveSnapshot = {
   enabled: null, simulatedExecutor: false, cardOpen: false, phase: 'idle', callId: null, engine: null,
-  engineLabel: '', realMicrophone: false, dialogue: false, rule: { preferred: 'auto', localOnly: false, nearVoice: true },
+  engineLabel: '', realMicrophone: false, dialogue: false, dialogueProvider: null,
+  rule: { preferred: 'auto', localOnly: false, nearVoice: true, parts: { dictation: '', voice: '', voiceName: '' } },
   bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, standby: false, error: '',
 };
 
 export type LiveSession = ReturnType<typeof createLiveSession>;
+
+function readProvider(raw: unknown): DialogueProviderView {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.unavailable === 'string') return { unavailable: r.unavailable };
+  if (typeof r.backend !== 'string') return null;
+  return { backend: r.backend, model: typeof r.model === 'string' ? r.model : null, note: typeof r.note === 'string' ? r.note : null };
+}
 
 export function createLiveSession(deps: SessionDeps) {
   let state: LiveSnapshot = INITIAL;
@@ -151,15 +169,18 @@ export function createLiveSession(deps: SessionDeps) {
     const res = await deps.fetch('/status');
     if (!res.ok) { set({ enabled: false }); return; }
     const executor = res.body.executor as { simulated?: boolean } | undefined;
-    const rule = res.body.engine as { preferred?: unknown; localOnly?: unknown; nearVoice?: unknown } | undefined;
+    const rule = res.body.engine as { preferred?: unknown; localOnly?: unknown; nearVoice?: unknown; parts?: Record<string, unknown> } | undefined;
+    const part = (key: keyof PartsRule): string => (typeof rule?.parts?.[key] === 'string' ? (rule.parts[key] as string) : '');
     set({
       enabled: res.body.enabled === true,
       simulatedExecutor: executor?.simulated === true,
       dialogue: res.body.dialogue === true,
+      dialogueProvider: readProvider(res.body.dialogueProvider),
       rule: {
         preferred: typeof rule?.preferred === 'string' && rule.preferred ? rule.preferred : 'auto',
         localOnly: rule?.localOnly === true,
         nearVoice: rule?.nearVoice !== false,
+        parts: { dictation: part('dictation'), voice: part('voice'), voiceName: part('voiceName') },
       },
     });
   }
@@ -291,6 +312,7 @@ export function createLiveSession(deps: SessionDeps) {
     engine = candidate;
     set({ phase: 'live', callId, engine: candidate.id, engineLabel: chosen.label, realMicrophone: candidate.capabilities.realMicrophone });
     if (chosen.passedOver.length > 0) bubble({ role: 'notice', text: deps.notice('fallback', { skipped: chosen.passedOver.join(', '), engine: chosen.label }) });
+    for (const note of chosen.notes ?? []) bubble({ role: 'notice', text: note });
     await candidate.start({
       turn: (turn) => { void onTurn(gen, callId, turn); },
       proposal: (proposal) => { void onProposal(gen, callId, proposal); },

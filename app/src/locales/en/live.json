@@ -41,6 +41,38 @@
         "no-dictation": "no dictation is available here",
         "no-voice": "this browser has no voice",
         "no-dialogue": "no AI provider can hold the conversation"
+      },
+      "systemVoice": "System voices",
+      "part": {
+        "dictation": "Dictation",
+        "dialogue": "Dialogue",
+        "voice": "Voice"
+      },
+      "partPassedOver": "The {part} named in the settings ({name}) cannot be used here: the default one is used.",
+      "dialoguePassedOver": "The AI provider named in the settings is not used ({reason}): Timon's default provider answers."
+    },
+    "engines": {
+      "toggle": "Engines of Timon Live",
+      "title": "Engines",
+      "engine": "Engine",
+      "auto": "The first that can run: {order}",
+      "preferred": "{engine} first, in order: {order}",
+      "rule": "Rule",
+      "localOnly": "Everything on this computer",
+      "anywhere": "Parts may leave this computer",
+      "nearVoice": "Only the voice near the microphone",
+      "anyVoice": "Every voice heard",
+      "providerModel": "{provider}, model {model}",
+      "providerDefault": "{provider}, its default model",
+      "unavailable": "None can answer now ({reason})",
+      "none": "None available here",
+      "where": "Change them in Settings › Plugins › Timon Live.",
+      "dictationPart": {
+        "web-speech": "The browser's dictation (online)",
+        "sherpa-local": "The desktop app's local dictation",
+        "dictation-window": "A dictation running in this window",
+        "dictation-daemon": "A dictation running on Timon's server",
+        "dictation-remote": "A dictation on another machine"
       }
     },
     "chain": {

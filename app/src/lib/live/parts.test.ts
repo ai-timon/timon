@@ -6,9 +6,28 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bargeIn, listeningPart, pickVoice, readResults, retryDelay, voiceActivity, voiceGate } from './parts';
+import { bargeIn, listeningPart, liveDictationChoice, pickVoice, readResults, retryDelay, voiceActivity, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
+
+test('the dictation Live names: the browser\'s, a registered engine, or the chat\'s', () => {
+  const engines = [{ pluginId: 'p', engine: { id: 'whisper-local', label: 'Whisper' } }];
+  assert.deepEqual(liveDictationChoice('', engines), { choice: null, unknown: false });
+  assert.deepEqual(liveDictationChoice('web-speech', engines), { choice: { kind: 'web-speech' }, unknown: false });
+  assert.deepEqual(liveDictationChoice('whisper-local', engines), { choice: { kind: 'engine', pluginId: 'p', engineId: 'whisper-local', label: 'Whisper' }, unknown: false });
+  assert.deepEqual(liveDictationChoice('gone', engines), { choice: null, unknown: true });
+});
+
+test('a system voice named in the settings wins, whatever its language', () => {
+  const voices = [
+    { name: 'Microsoft Hortense', lang: 'fr-FR', default: true },
+    { name: 'Microsoft Denise Online (Natural)', lang: 'fr-FR', default: false },
+    { name: 'Microsoft Guy Online (Natural)', lang: 'en-US', default: false },
+  ];
+  assert.equal(pickVoice(voices, 'fr-FR'), 1);
+  assert.equal(pickVoice(voices, 'fr-FR', 'hortense'), 0);
+  assert.equal(pickVoice(voices, 'fr-FR', 'Guy'), 2);
+});
 
 test('a voice clearly over Timon\'s echo cuts it, once; its own echo never does', () => {
   const b = bargeIn();

@@ -10,13 +10,13 @@
  * opened by the simulation.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { MessageSquareText, PhoneOff, Play, Square, X } from 'lucide-react';
+import { MessageSquareText, PhoneOff, Play, SlidersHorizontal, Square, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { LiveJob, LiveSession } from '@/lib/live/session';
+import type { DialogueProviderView, LiveJob, LiveSession } from '@/lib/live/session';
 
 function useLive(session: LiveSession) {
   return useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
@@ -88,9 +88,68 @@ function JobCard({ job, session, live }: { job: LiveJob; session: LiveSession; l
   );
 }
 
-export function LiveCallCard({ session, onDemo }: { session: LiveSession; onDemo: (step: 'request' | 'followUp' | 'ambiguousStop') => void }): ReactElement {
+/** What the engines panel lists, read when it opens. */
+export type EnginesView = {
+  engines: Array<{ id: string; label: string }>;
+  preferred: string;
+  localOnly: boolean;
+  nearVoice: boolean;
+  /** The dictation part listening (or named), null when none can. */
+  dictation: string | null;
+  voices: Array<{ id: string; label: string }>;
+  voice: string | null;
+  voiceName: string;
+  dialogue: DialogueProviderView;
+};
+
+const DICTATION_PARTS = new Set(['web-speech', 'sherpa-local', 'dictation-window', 'dictation-daemon', 'dictation-remote']);
+
+/** A person's name for where the voice is heard; a plugin's own part keeps its id. */
+function dictationLabel(part: string): string {
+  return DICTATION_PARTS.has(part) ? t(`live.engines.dictationPart.${part}`) : part;
+}
+
+function EnginesPanel({ view }: { view: EnginesView }): ReactElement {
+  const order = view.engines.map((e) => e.label).join(' → ');
+  const preferred = view.engines.find((e) => e.id === view.preferred)?.label ?? view.preferred;
+  const dialogue = !view.dialogue ? t('live.engines.none')
+    : 'unavailable' in view.dialogue ? t('live.engines.unavailable', { reason: view.dialogue.unavailable })
+      : view.dialogue.model ? t('live.engines.providerModel', { provider: view.dialogue.backend, model: view.dialogue.model })
+        : t('live.engines.providerDefault', { provider: view.dialogue.backend });
+  const rows: Array<[string, string]> = [
+    [t('live.engines.engine'), view.preferred === 'auto' ? t('live.engines.auto', { order }) : t('live.engines.preferred', { engine: preferred, order })],
+    [t('live.engine.part.dictation'), view.dictation ? dictationLabel(view.dictation) : t('live.engines.none')],
+    [t('live.engine.part.dialogue'), dialogue],
+    [t('live.engine.part.voice'), [view.voice ?? t('live.engines.none'), view.voiceName].filter(Boolean).join(' · ')],
+    [t('live.engines.rule'), [view.localOnly ? t('live.engines.localOnly') : t('live.engines.anywhere'), view.nearVoice ? t('live.engines.nearVoice') : t('live.engines.anyVoice')].join(' · ')],
+  ];
+  return (
+    <div className="space-y-2 rounded-lg bg-muted/40 p-2.5 text-[12px]">
+      <h3 className="font-semibold">{t('live.engines.title')}</h3>
+      <dl className="space-y-1.5">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-[11px] text-muted-foreground">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {view.dialogue && 'note' in view.dialogue && view.dialogue.note && (
+        <p className="text-[11.5px] text-muted-foreground">{t('live.engine.dialoguePassedOver', { reason: view.dialogue.note })}</p>
+      )}
+      <p className="text-[11.5px] text-muted-foreground">{t('live.engines.where')}</p>
+    </div>
+  );
+}
+
+export function LiveCallCard({ session, onDemo, describeEngines }: {
+  session: LiveSession;
+  onDemo: (step: 'request' | 'followUp' | 'ambiguousStop') => void;
+  describeEngines: () => EnginesView;
+}): ReactElement {
   const s = useLive(session);
   const [draft, setDraft] = useState('');
+  const [engines, setEngines] = useState<EnginesView | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const live = s.phase === 'live';
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [s.bubbles.length]);
@@ -118,10 +177,22 @@ export function LiveCallCard({ session, onDemo }: { session: LiveSession; onDemo
                 : t('live.card.micClosed')}
           </p>
         </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-7"
+          aria-label={t('live.engines.toggle')}
+          aria-expanded={engines !== null}
+          onClick={() => setEngines(engines ? null : describeEngines())}
+        >
+          <SlidersHorizontal aria-hidden />
+        </Button>
         <Button size="icon" variant="ghost" className="size-7" aria-label={t('live.card.close')} onClick={() => session.closeCard()}>
           <X aria-hidden />
         </Button>
       </header>
+
+      {engines && <EnginesPanel view={engines} />}
 
       <div className="flex flex-wrap gap-1.5 text-[11px]">
         {s.engine === 'simulation' || (s.phase === 'idle' && !s.dialogue)

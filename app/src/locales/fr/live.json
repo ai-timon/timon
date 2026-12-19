@@ -41,6 +41,38 @@
         "no-dictation": "aucune dictée n'est disponible ici",
         "no-voice": "ce navigateur n'a pas de voix",
         "no-dialogue": "aucun fournisseur d'IA ne peut tenir la conversation"
+      },
+      "systemVoice": "Voix du système",
+      "part": {
+        "dictation": "Dictée",
+        "dialogue": "Dialogue",
+        "voice": "Voix"
+      },
+      "partPassedOver": "La pièce « {part} » choisie dans les réglages ({name}) ne peut pas servir ici : celle par défaut est utilisée.",
+      "dialoguePassedOver": "Le fournisseur d'IA choisi dans les réglages n'est pas utilisé ({reason}) : le fournisseur par défaut de Timon répond."
+    },
+    "engines": {
+      "toggle": "Moteurs de Timon Live",
+      "title": "Moteurs",
+      "engine": "Moteur",
+      "auto": "Le premier qui peut fonctionner : {order}",
+      "preferred": "{engine} d'abord, dans l'ordre : {order}",
+      "rule": "Règle",
+      "localOnly": "Tout sur cet ordinateur",
+      "anywhere": "Des pièces peuvent quitter cet ordinateur",
+      "nearVoice": "Seulement la voix proche du micro",
+      "anyVoice": "Toutes les voix entendues",
+      "providerModel": "{provider}, modèle {model}",
+      "providerDefault": "{provider}, son modèle par défaut",
+      "unavailable": "Aucun ne peut répondre pour l'instant ({reason})",
+      "none": "Aucune disponible ici",
+      "where": "Modifiez-les dans Réglages › Plugins › Timon Live.",
+      "dictationPart": {
+        "web-speech": "La dictée du navigateur (en ligne)",
+        "sherpa-local": "La dictée locale de l'appli de bureau",
+        "dictation-window": "Une dictée qui tourne dans cette fenêtre",
+        "dictation-daemon": "Une dictée qui tourne sur le serveur de Timon",
+        "dictation-remote": "Une dictée sur une autre machine"
       }
     },
     "chain": {
