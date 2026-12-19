@@ -114,6 +114,21 @@ test('a phrase cut by a short pause waits for the rest before Timon answers', as
   engine.stop();
 });
 
+test('a phrase is not answered while the microphone still hears a voice', async () => {
+  const p = parts();
+  const r = recorder();
+  let talking = true;
+  const engine = chainEngine({ ...p.parts, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { holdMs: 20 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('So what I mean is');
+  await new Promise((done) => { setTimeout(done, 80); });
+  assert.equal(p.asked.length, 0, 'still talking, no words yet');
+  talking = false;
+  await new Promise((done) => { setTimeout(done, 300); });
+  assert.deepEqual(p.asked.map((a) => a.text), ['So what I mean is']);
+  engine.stop();
+});
+
 test('sentences queue up: the next one starts when the first is done', async () => {
   const p = parts();
   const r = recorder();

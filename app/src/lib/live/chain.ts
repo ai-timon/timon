@@ -30,6 +30,8 @@ export type LiveListener = {
   stop(): void;
   /** Timon's voice started or ended: the listener watches for a voice over it. */
   timonSpeaking?(on: boolean): void;
+  /** Whether a voice is still heard right now (the microphone's level), words or not. */
+  hearsVoice?(): boolean;
 };
 
 export type LiveSpeaker = {
@@ -86,18 +88,26 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
   // A recognizer closes a phrase at the first short pause; the person often
   // goes on. A finished phrase waits this long for more words before Timon answers.
   const holdMs = opts.holdMs ?? 0;
-  let held: { text: string; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  let held: { text: string; since: number; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  /** However long the person keeps sounding, a phrase is answered after this. */
+  const HOLD_CAP_MS = 6_000;
 
   function release(): void {
     const h = held;
+    if (!h) return;
+    // Still talking (the level says so, even before any word): wait a little more.
+    if (listener.hearsVoice?.() && Date.now() - h.since < HOLD_CAP_MS) {
+      h.timer = setTimeout(release, 250);
+      return;
+    }
     held = null;
-    if (h?.timer) clearTimeout(h.timer);
-    if (h) heard(h.text);
+    if (h.timer) clearTimeout(h.timer);
+    heard(h.text);
   }
 
   function hold(text: string, ms: number): void {
     if (held?.timer) clearTimeout(held.timer);
-    held = { text, timer: setTimeout(release, ms) };
+    held = { text, since: held?.since ?? Date.now(), timer: setTimeout(release, ms) };
   }
   let events: EngineEvents | null = null;
   let callId = '';
@@ -107,9 +117,11 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
   // On standby, what the microphone hears is neither shown, kept nor sent until Timon's name is said.
   let resting = false;
 
-  function rest(on: boolean): void {
+  function rest(on: boolean, why: string): void {
     if (resting === on) return;
     resting = on;
+    // Never the words: only what changed, and why.
+    console.info(`[live] standby ${on ? 'on' : 'off'} (${why})`);
     speaker.cue?.(on ? 'standby' : 'wake');
     events?.standby?.(on);
   }
@@ -165,7 +177,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       }
       if (result.standby) {
         // Words not meant for Timon: no words back, no work, a short sound, and they are erased.
-        rest(true);
+        rest(true, 'not for Timon');
         events.forget?.(turnId);
         return;
       }
@@ -186,7 +198,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       waiting = null;
       // Words that waited while Timon went on standby are answered only if they call it.
       if (next && events === mine && resting) {
-        if (callsTimon(next.text)) rest(false);
+        if (callsTimon(next.text)) rest(false, 'name, while answering');
         else mine?.forget?.(next.turnId);
       }
       if (next && events === mine && !resting) void answer(next.turnId, next.text);
@@ -199,8 +211,8 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     if (!words) return;
     if (resting) {
       // Typed words are always for Timon; spoken ones only with its name.
-      if (!typed && !callsTimon(words)) return;
-      rest(false);
+      if (!typed && !callsTimon(words)) { console.info('[live] standby: a phrase was left out'); return; }
+      rest(false, typed ? 'typed' : 'name');
     }
     // Speaking over Timon cuts it.
     cut();

@@ -123,6 +123,33 @@ export function bargeIn(opts: { ratio?: number; floor?: number; settleMs?: numbe
   };
 }
 
+/**
+ * Whether someone is still talking, from the level alone: a voice clearly
+ * above the room's usual level in the last moment. Timon's own voice does not
+ * count (nothing is answered while it speaks anyway).
+ */
+export function voiceActivity(opts: { ratio?: number; floor?: number; roomMs?: number; recentMs?: number } = {}) {
+  const ratio = opts.ratio ?? 2.5;
+  const floor = opts.floor ?? 0.015;
+  const roomMs = opts.roomMs ?? 20_000;
+  const recentMs = opts.recentMs ?? 450;
+  const samples: LevelSample[] = [];
+  let lastVoice = -Infinity;
+  let timon = false;
+  return {
+    timonSpeaking(on: boolean): void { timon = on; },
+    sample(at: number, level: number): void {
+      samples.push({ at, level });
+      while (samples.length > 0 && samples[0]!.at < at - roomMs) samples.shift();
+      if (timon) return;
+      const sorted = samples.map((s) => s.level).sort((a, b) => a - b);
+      const usual = sorted[Math.floor(sorted.length / 2)] ?? 0;
+      if (level >= floor && level >= usual * ratio) lastVoice = at;
+    },
+    active(at: number): boolean { return at - lastVoice < recentMs; },
+  };
+}
+
 /** The microphone's level, sampled for the gate. Null where it cannot be read. */
 async function micLevels(onLevel: (at: number, level: number) => void): Promise<(() => void) | null> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') return null;
@@ -179,6 +206,7 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
   let retries = 0;
   const gate = opts.nearVoice ? voiceGate() : null;
   const barge = bargeIn();
+  const activity = voiceActivity();
   let current: ListenerHandlers | null = null;
   let stopLevels: (() => void) | null = null;
   // When the phrase being heard began: its first words, or the end of the last phrase.
@@ -233,11 +261,13 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
       current = handlers;
       void micLevels((at, level) => {
         gate?.sample(at, level);
+        activity.sample(at, level);
         if (barge.sample(at, level)) current?.voice?.();
       }).then((stop) => { if (running) stopLevels = stop; else stop?.(); });
       open(handlers);
     },
-    timonSpeaking(on) { barge.timonSpeaking(on, Date.now()); },
+    timonSpeaking(on) { barge.timonSpeaking(on, Date.now()); activity.timonSpeaking(on); },
+    hearsVoice: () => activity.active(Date.now()),
     stop() {
       running = false;
       current = null;

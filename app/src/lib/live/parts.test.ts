@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bargeIn, listeningPart, pickVoice, readResults, retryDelay, voiceGate } from './parts';
+import { bargeIn, listeningPart, pickVoice, readResults, retryDelay, voiceActivity, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
 
@@ -27,6 +27,18 @@ test('a voice clearly over Timon\'s echo cuts it, once; its own echo never does'
   // Nothing is watched while Timon is silent.
   b.timonSpeaking(false, 5_000);
   assert.equal(b.sample(5_500, 0.5), false);
+});
+
+test('a voice is heard from the level alone, and stops being heard a moment after it ends', () => {
+  const v = voiceActivity();
+  for (let at = 0; at < 2_000; at += 50) v.sample(at, 0.005);
+  assert.equal(v.active(2_000), false, 'the room alone is no voice');
+  v.sample(2_050, 0.1);
+  assert.equal(v.active(2_100), true);
+  assert.equal(v.active(2_600), false);
+  v.timonSpeaking(true);
+  v.sample(3_000, 0.2);
+  assert.equal(v.active(3_050), false, 'Timon\'s own voice does not count');
 });
 
 test('after a network hiccup the recognizer opens again, each try waiting longer, capped', () => {
