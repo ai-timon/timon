@@ -204,6 +204,7 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
       } else if (near) handlers.partial(read.partial);
     };
     rec.onerror = (event) => {
+      if (event.error !== 'no-speech') console.warn(`[live] recognizer: ${event.error}`);
       // Silence is not a failure, nor a short network hiccup: the recognizer is opened again on its end.
       if (PASSING_ERRORS.has(event.error) && (event.error !== 'network' || ++retries <= MAX_RETRIES)) return;
       running = false;

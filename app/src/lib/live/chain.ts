@@ -87,8 +87,24 @@ function nextId(prefix: string): string {
  * `failLine` phrases, in the interface's language, what Timon says when the
  * thinker gives no answer: the call goes on, nothing was started.
  */
-export function chainEngine(parts: ChainParts, failLine: (code: string) => string): LiveEngine {
+export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number } = {}): LiveEngine {
   const { listener, thinker, speaker } = parts;
+  // A recognizer closes a phrase at the first short pause; the person often
+  // goes on. A finished phrase waits this long for more words before Timon answers.
+  const holdMs = opts.holdMs ?? 0;
+  let held: { text: string; timer: ReturnType<typeof setTimeout> | null } | null = null;
+
+  function release(): void {
+    const h = held;
+    held = null;
+    if (h?.timer) clearTimeout(h.timer);
+    if (h) heard(h.text);
+  }
+
+  function hold(text: string, ms: number): void {
+    if (held?.timer) clearTimeout(held.timer);
+    held = { text, timer: setTimeout(release, ms) };
+  }
   let events: EngineEvents | null = null;
   let callId = '';
   let speaking = false;
@@ -209,13 +225,19 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       listener.start({
         partial: (text) => {
           if (!events) return;
-          if (resting && !callsTimon(text)) return;
+          // The person goes on after a pause: the held phrase waits for the rest
+          // (a recognizer that never closes the phrase still lets it through).
+          if (held && text.trim()) hold(held.text, Math.max(holdMs * 4, 3_000));
+          if (resting && !callsTimon(text) && !(held && callsTimon(held.text))) return;
           if (text.trim()) cut();
           events.userSpeaking(text.trim() !== '', text);
         },
         final: (text) => {
           events?.userSpeaking(false, '');
-          heard(text);
+          const words = text.trim();
+          if (!words) return;
+          if (holdMs <= 0) { heard(words); return; }
+          hold(held ? `${held.text} ${words}` : words, holdMs);
         },
         voice: () => { if (!resting) cut(); },
         failed: (code) => {
@@ -229,6 +251,8 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       listener.stop();
       speaker.cancel();
       epoch += 1;
+      if (held?.timer) clearTimeout(held.timer);
+      held = null;
       events = null;
       waiting = null;
       speaking = false;

@@ -114,7 +114,8 @@ function productEngines(): LiveEngineEntry[] {
       if (!chainParts) return { ok: false, reason: systemSpeaker() ? 'no-dictation' : 'no-voice' };
       return { ok: true };
     },
-    create: () => chainEngine(chainParts as ChainParts, failLine),
+    // shortcut: one fixed wait after a phrase for every voice; adapt it to each speaker's pace if testers find it slow.
+    create: () => chainEngine(chainParts as ChainParts, failLine, { holdMs: 700 }),
   };
   const simulation: LiveEngineEntry = {
     id: 'simulation',

@@ -99,6 +99,21 @@ test('a voice heard over Timon cuts it before any word is recognized', async () 
   assert.equal(await said, 'interrupted');
 });
 
+test('a phrase cut by a short pause waits for the rest before Timon answers', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x', { holdMs: 20 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('But it is not bad and');
+  p.hear().partial('the rest');
+  await new Promise((done) => { setTimeout(done, 40); });
+  assert.equal(p.asked.length, 0, 'the person is still speaking');
+  p.hear().final('the rest comes now.');
+  await new Promise((done) => { setTimeout(done, 40); });
+  assert.deepEqual(p.asked.map((a) => a.text), ['But it is not bad and the rest comes now.']);
+  engine.stop();
+});
+
 test('sentences queue up: the next one starts when the first is done', async () => {
   const p = parts();
   const r = recorder();
