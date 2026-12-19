@@ -170,6 +170,19 @@ function failure(opts: AcpProbeOptions, err: unknown, init: { authMethods?: unkn
   return err instanceof Error && err.message.startsWith(who) ? err : new Error(`${who} could not list its models`);
 }
 
+/** `request`, or `'late'` once `ms` have passed: an agent that never answers
+ *  must not hold the pass past its budget. */
+async function within<T>(request: Promise<T>, ms: number): Promise<T | 'late'> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), ms); });
+  request.catch(() => undefined);
+  try {
+    return await Promise.race([request, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * The levels of each model, by selecting it in the session. `levels` is filled
  * as the pass goes, so what was learned before a failure or the end of the
@@ -187,15 +200,9 @@ async function collectLevels(
   const stopAt = Date.now() + budgetMs;
   for (const slug of slugs) {
     if (slug === current) continue;
-    const left = stopAt - Date.now();
-    if (left <= 0) return;
-    // An agent that never answers this request must not hold the pass past its budget.
-    let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), left); });
-    const request = transport.setConfigOption(sessionId, 'model', slug);
-    request.catch(() => undefined);
+    if (stopAt - Date.now() <= 0) return;
     try {
-      const reply = await Promise.race([request, late]);
+      const reply = await within(transport.setConfigOption(sessionId, 'model', slug), stopAt - Date.now());
       if (reply === 'late') return;
       const found = thoughtLevels(reply);
       if (found) levels.set(slug, found.levels);
@@ -203,8 +210,6 @@ async function collectLevels(
       // This model is refused: the next may not be. Anything else (agent gone,
       // no such method) ends the pass.
       if (!(err instanceof AcpRpcError) || err.code === RPC_METHOD_NOT_FOUND) return;
-    } finally {
-      clearTimeout(timer);
     }
   }
 }
