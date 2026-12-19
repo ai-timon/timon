@@ -524,6 +524,24 @@ A black console window (Command Prompt, PowerShell or `node.exe`) opens on its o
 
 Do not change the task in Task Scheduler afterwards: switch with `timon service session-mode` or **Settings › System › Installation** instead.
 
+## Windows: browsers and apps sign you out at every restart
+
+After each restart of the PC, Chrome, Edge and other Chromium or Electron apps (Claude Desktop, for example) have forgotten your accounts. The cause can be a scheduled task that runs under your own account at boot without your password, a logon Windows calls "S4U". That kind of task can leave Windows unable to unlock the keys that protect your saved data, so those apps cannot read their saved sign-ins. Microsoft documented this problem on Windows 10 (versions 2004 and 20H2) and fixed it there in February 2021; on Windows 11 it is not documented, but it has been reported to us, and the switch below ended it. Timon's `TimonOrchestrator` task runs that way with **Even when I'm logged out**.
+
+1. See which tasks run that way. In PowerShell:
+
+   ```powershell
+   Get-ScheduledTask | Where-Object { $_.Principal.LogonType -eq 'S4U' } | Select-Object TaskPath, TaskName
+   ```
+
+   `timon service status` shows the logon of Timon's own task on its `logon` line: `S4U` for **Even when I'm logged out**, `InteractiveToken` for **Only while I'm logged in**.
+2. If `TimonOrchestrator` is listed, switch Timon to **Only while I'm logged in** in **Settings › System › Installation**, or run `timon service session-mode session`, and allow the Windows permission prompt. Do not change the task in Task Scheduler: Timon would then open a console window every few minutes (see above).
+3. Restart the PC, then sign in to your accounts once more. Accounts lost before the switch do not come back on their own.
+
+To confirm the cause before you switch, open Event Viewer at **Applications and Services Logs › Microsoft › Windows › Crypto-DPAPI › Operational**. Errors with event ID 8198, "DPAPI Unprotect failed", status `0x8009000B` and reason "Could not get the master key", appear in groups right after boot. With **Even when I'm logged out**, Timon itself adds some of these errors until you sign in for the first time: that is how it waits for your sign-in. On their own, these errors do not prove the problem; apps that lose their sign-ins at every restart do.
+
+Earlier versions of Timon registered the task this way even when you never chose **Even when I'm logged out**. The first launch after the update that fixes this moves it to **Only while I'm logged in**, with one Windows permission prompt; see [Windows](windows.md#desktop-installer).
+
 ## Timon says its installation is incomplete
 
 Timon checks at launch that the files of its window engine are the ones of its version. When some are missing or come from another version, usually after an update that did not finish, it says "Timon's installation is incomplete" instead of opening, since every page would show as raw text such as `Timon :root{color-scheme:light}…`. Choose **Download Timon**, install it again over the current installation (on Windows, with the installer or `irm https://timon-ai.com/install.ps1 | iex`, see [Install with one command](overview.md#install-with-one-command)), then open Timon. Your data are kept. The line after the message says which file differs; send it with the diagnostic report if reinstalling does not help.

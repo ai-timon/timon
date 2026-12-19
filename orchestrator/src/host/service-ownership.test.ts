@@ -591,7 +591,9 @@ test('win32: a task of this installation older than the SID is rewritten with it
   const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
   assert.ok(xml.includes(`<UserId>${sid}</UserId>`), xml);
   assert.ok(!xml.includes('<UserId>tester</UserId>'), xml);
-  assert.match(xml, /<LogonType>S4U<\/LogonType>/);
+  // The S4U boot task of revision 3, with no recorded answer, comes back as the
+  // session task: S4U costs the user's DPAPI sessions (`windowsWantsOffSession`).
+  assert.match(xml, /<LogonType>InteractiveToken<\/LogonType>/);
   assert.equal(readFileSync(revision, 'utf8').trim(), WINDOWS_SERVICE_REVISION);
   assert.notEqual(WINDOWS_SERVICE_REVISION, '3');
 });

@@ -47,16 +47,42 @@ export type ServiceSessionIntent = 'session' | 'always';
 
 /**
  * What a task that opens a console was meant to do, for the runner that
- * rewrites it. Timon registered every boot-triggered task under S4U: one now
- * on the interactive token was switched by hand ("Run only when user is
- * logged on"), and its boot trigger still says the user wanted it to run
- * logged out (#116). The rewrite tries S4U again, and the host adapter falls
- * back on the session task if Windows still refuses it. Any other task: no
- * intent, the runner reads the recorded answer or the task as before.
+ * rewrites it: the session. It was switched by hand to "Run only when user is
+ * logged on" (#116), and its boot trigger was once read as the wish to run
+ * logged out, which put S4U back. That switch is exactly what a user makes
+ * when S4U signed every browser of the machine out at restart: only a
+ * recorded "always" (which the runner reads first) asks for S4U now. Any other
+ * task: no intent, the runner reads the recorded answer.
  */
 export function windowsSessionIntent(shape: WindowsTaskShape | null | undefined): ServiceSessionIntent | undefined {
-  if (!shape?.consoleVisible) return undefined;
-  return shape.triggers.includes('Boot') ? 'always' : 'session';
+  return shape?.consoleVisible ? 'session' : undefined;
+}
+
+/** Copy of `serviceSessionModePath` (orchestrator `host/service-session-mode.ts`). */
+export function serviceSessionModeFile(home: string): string {
+  return join(home, 'run', 'service-session-mode');
+}
+
+/** The user's recorded answer to "keep running when logged out?", `null` when none. */
+function recordedSessionMode(home: string): ServiceSessionIntent | null {
+  try {
+    const value = readFileSync(serviceSessionModeFile(home), 'utf8').trim();
+    return value === 'session' || value === 'always' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A task under S4U the user never explicitly asked for. An S4U task running
+ * as the user at boot can leave DPAPI unable to open the user's master key,
+ * which signs every Chromium and Electron application of the machine out at
+ * each restart; every release before the logout question registered one. The
+ * runner rewrites it as the session task (the host adapter registers S4U for
+ * an explicit "always" only). `Password` is not Timon's and is left alone.
+ */
+export function windowsS4uUnwanted(home: string, shape: WindowsTaskShape | null | undefined): boolean {
+  return shape?.logon === 'S4U' && recordedSessionMode(home) !== 'always';
 }
 
 export function packagedReleaseId(version: string): string {
@@ -89,6 +115,8 @@ export function serviceUpgradeNeeded(
     // A task that opens a console on the desktop is outdated whatever its
     // revision says: it was changed after Timon wrote it (#116).
     if (facts.taskShape?.consoleVisible) return true;
+    // An S4U task nobody asked for costs the user's DPAPI sessions: moved to the session.
+    if (windowsS4uUnwanted(home, facts.taskShape)) return true;
     return windowsTaskOutdated(home, facts.taskExists === true);
   }
   if ((platform !== 'darwin' && platform !== 'linux') || !facts.packaged || !facts.serviceInstalled) return false;
@@ -123,12 +151,17 @@ function windowsTaskOutdated(home: string, taskExists: boolean): boolean {
  * or one Task Scheduler has with no revision recorded. The revision-1 logon
  * task records none either, but its launcher marks it: moving it is a
  * migration, which an approved update still cannot skip.
+ *
+ * Moving an unwanted S4U task to the session (`windowsS4uUnwanted`) is a
+ * repair too: the task in place still serves, so a declined elevation must
+ * not fail the update, and is asked again at the next version.
  */
 export function windowsTaskRepair(
   home: string,
   facts: { taskExists?: boolean; taskShape?: WindowsTaskShape | null },
 ): boolean {
   if (facts.taskShape?.consoleVisible) return true;
+  if (windowsS4uUnwanted(home, facts.taskShape)) return true;
   return facts.taskExists === true && !existsSync(windowsServiceRevisionFile(home)) && !existsSync(windowsLegacyLauncher(home));
 }
 
