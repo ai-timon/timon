@@ -298,6 +298,12 @@ export function createLiveSession(deps: SessionDeps) {
       speaking: (on) => { if (gen === generation) set({ speaking: on }); },
       microphoneLost: () => { if (gen === generation) set({ realMicrophone: false, userSpeaking: false, partial: '' }); },
       standby: (on) => { if (gen === generation) set({ standby: on, ...(on ? { userSpeaking: false, partial: '' } : {}) }); },
+      forget: (turnId) => {
+        if (gen !== generation) return;
+        set({ bubbles: state.bubbles.filter((b) => b.id !== `${callId}:${turnId}`) });
+        // After the turn's own post, so the erasure never comes first.
+        void inOrder(gen, async () => { await deps.fetch(`/calls/${callId}/turns/${turnId}`, { method: 'DELETE' }); });
+      },
     }, { callId });
     poll = deps.setInterval(() => { void tick(gen, callId); }, deps.pollMs ?? 1000);
   }

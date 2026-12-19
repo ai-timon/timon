@@ -17,6 +17,8 @@ export type ListenerHandlers = {
   final: (text: string) => void;
   /** The listener stopped for good (microphone refused, engine gone). */
   failed: (code: string) => void;
+  /** A voice rose clearly over Timon's while it spoke: cut it now, before any word is recognized. */
+  voice?: () => void;
 };
 
 export type LiveListener = {
@@ -26,6 +28,8 @@ export type LiveListener = {
   start(handlers: ListenerHandlers): void;
   /** Synchronous: the microphone closes now. */
   stop(): void;
+  /** Timon's voice started or ended: the listener watches for a voice over it. */
+  timonSpeaking?(on: boolean): void;
 };
 
 export type LiveSpeaker = {
@@ -62,9 +66,15 @@ export function chainDeclaration(parts: ChainParts): EngineDeclaration {
   return { id: 'chain', parts: { stt: parts.listener.part, dialogue: parts.thinker.part, tts: parts.speaker.part } };
 }
 
-/** Whether the words call Timon by its name, whatever the case and accents. */
+/**
+ * Whether the words call Timon by its name, whatever the case and accents.
+ * Dictation often mishears the name ("Simon", "Timont"): those count only
+ * as the first word, where a person calls someone.
+ */
 export function callsTimon(text: string): boolean {
-  return /\btimon\b/.test(text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
+  const words = text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/\btimon\b/.test(words)) return true;
+  return /^\W*(?:(?:he|eh|dis|ok|allo|bon|alors)\W+)?(?:simon|timont|thimon|tymon|timo|t'y mon)\b/.test(words);
 }
 
 let seq = 0;
@@ -97,6 +107,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
   function setSpeaking(on: boolean): void {
     if (speaking === on) return;
     speaking = on;
+    listener.timonSpeaking?.(on);
     events?.speaking(on);
   }
 
@@ -143,8 +154,9 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
         return;
       }
       if (result.standby) {
-        // Words not meant for Timon: no words back, no work, a short sound.
+        // Words not meant for Timon: no words back, no work, a short sound, and they are erased.
         rest(true);
+        events.forget?.(turnId);
         return;
       }
       events.turn({ turnId: nextId('a'), role: 'assistant', text: result.say });
@@ -163,7 +175,10 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       const next = waiting;
       waiting = null;
       // Words that waited while Timon went on standby are answered only if they call it.
-      if (next && events === mine && resting && callsTimon(next.text)) rest(false);
+      if (next && events === mine && resting) {
+        if (callsTimon(next.text)) rest(false);
+        else mine?.forget?.(next.turnId);
+      }
       if (next && events === mine && !resting) void answer(next.turnId, next.text);
     }
   }
@@ -202,6 +217,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           events?.userSpeaking(false, '');
           heard(text);
         },
+        voice: () => { if (!resting) cut(); },
         failed: (code) => {
           events?.microphoneLost?.();
           events?.turn({ turnId: nextId('a'), role: 'assistant', text: failLine(`listener:${code}`) });

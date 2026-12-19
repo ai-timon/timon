@@ -37,6 +37,8 @@ export type EngineEvents = {
   microphoneLost?: () => void;
   /** Timon waits in silence for its name (`true`), or was called back (`false`). */
   standby?: (on: boolean) => void;
+  /** The person's turns that were not meant for Timon: erased from the thread. */
+  forget?: (turnId: string) => void;
 };
 
 /** What the engine can actually do, shown as such rather than assumed. */

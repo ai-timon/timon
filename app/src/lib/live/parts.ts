@@ -82,6 +82,47 @@ export function voiceGate(opts: { ratio?: number; floor?: number; roomMs?: numbe
   };
 }
 
+/**
+ * Cutting Timon by speaking over it, from the microphone's level rather than
+ * recognized words (which come a second later). While Timon speaks, what the
+ * microphone hears of it (its echo, often removed by the system) sets the
+ * level to beat; a voice clearly above it for a moment cuts Timon.
+ */
+export function bargeIn(opts: { ratio?: number; floor?: number; settleMs?: number; holdMs?: number } = {}) {
+  const ratio = opts.ratio ?? 3;
+  const floor = opts.floor ?? 0.02;
+  const settleMs = opts.settleMs ?? 400;
+  const holdMs = opts.holdMs ?? 250;
+  let since: number | null = null;
+  let loudFrom: number | null = null;
+  let fired = false;
+  const heard: number[] = [];
+  return {
+    timonSpeaking(on: boolean, at: number): void {
+      since = on ? at : null;
+      loudFrom = null;
+      fired = false;
+      heard.length = 0;
+    },
+    /** True once, when a voice has stood over Timon's long enough. */
+    sample(at: number, level: number): boolean {
+      if (since === null || fired) return false;
+      if (at - since < settleMs || heard.length === 0) { heard.push(level); return false; }
+      const sorted = [...heard].sort((a, b) => a - b);
+      const usual = sorted[Math.floor(sorted.length / 2)]!;
+      if (level >= floor && level >= usual * ratio) {
+        loudFrom ??= at;
+        if (at - loudFrom >= holdMs) { fired = true; return true; }
+      } else {
+        loudFrom = null;
+        heard.push(level);
+        if (heard.length > 200) heard.shift();
+      }
+      return false;
+    },
+  };
+}
+
 /** The microphone's level, sampled for the gate. Null where it cannot be read. */
 async function micLevels(onLevel: (at: number, level: number) => void): Promise<(() => void) | null> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') return null;
@@ -137,6 +178,8 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
   let consumed = '';
   let retries = 0;
   const gate = opts.nearVoice ? voiceGate() : null;
+  const barge = bargeIn();
+  let current: ListenerHandlers | null = null;
   let stopLevels: (() => void) | null = null;
   // When the phrase being heard began: its first words, or the end of the last phrase.
   let phraseStart: number | null = null;
@@ -186,11 +229,17 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
       running = true;
       retries = 0;
       phraseStart = null;
-      if (gate) void micLevels((at, level) => gate.sample(at, level)).then((stop) => { if (running) stopLevels = stop; else stop?.(); });
+      current = handlers;
+      void micLevels((at, level) => {
+        gate?.sample(at, level);
+        if (barge.sample(at, level)) current?.voice?.();
+      }).then((stop) => { if (running) stopLevels = stop; else stop?.(); });
       open(handlers);
     },
+    timonSpeaking(on) { barge.timonSpeaking(on, Date.now()); },
     stop() {
       running = false;
+      current = null;
       stopLevels?.();
       stopLevels = null;
       const rec = recognition;

@@ -88,6 +88,17 @@ test('speaking over Timon cuts its voice and the queued sentences', async () => 
   assert.deepEqual(p.spoken, ['First sentence.'], 'the queued sentence is never said');
 });
 
+test('a voice heard over Timon cuts it before any word is recognized', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  const said = engine.speak('A long sentence.');
+  await tick();
+  p.hear().voice?.();
+  assert.equal(await said, 'interrupted');
+});
+
 test('sentences queue up: the next one starts when the first is done', async () => {
   const p = parts();
   const r = recorder();
@@ -162,11 +173,13 @@ test('words not meant for Timon: a sound, then only its name calls it back', asy
   const r = recorder();
   const cues: string[] = [];
   const standby: boolean[] = [];
+  const forgotten: string[] = [];
   const engine = chainEngine({ ...p.parts, speaker: { ...p.parts.speaker, cue: (k) => cues.push(k) } }, () => 'x');
-  await engine.start({ ...r.events, standby: (on) => standby.push(on) }, { callId: 'c' });
+  await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: (id) => forgotten.push(id) }, { callId: 'c' });
   p.hear().final('Did you see the game last night?');
   p.answers[0]!({ ok: true, say: '', standby: true, work: null });
   await tick();
+  assert.deepEqual(forgotten, [r.turns[0]!.turnId], 'the words not meant for Timon are erased');
   assert.deepEqual(cues, ['standby']);
   assert.deepEqual(standby, [true]);
   assert.deepEqual(p.spoken, [], 'nothing is said');
@@ -197,7 +210,9 @@ test('the name is found whatever the case and accents, and only as a word', () =
   assert.equal(callsTimon('TIMON, tu es là ?'), true);
   assert.equal(callsTimon('Hé Tîmon'), true);
   assert.equal(callsTimon('Timonerie'), false);
-  assert.equal(callsTimon('Simon arrive'), false);
+  assert.equal(callsTimon('Simon.'), true, 'a misheard name counts as the first word');
+  assert.equal(callsTimon('Dis Simon, tu es là ?'), true);
+  assert.equal(callsTimon('Tu as vu Simon hier ?'), false, 'but not in the middle of a sentence');
 });
 
 test('the chain is as local as its least local part', () => {

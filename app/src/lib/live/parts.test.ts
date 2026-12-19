@@ -6,9 +6,28 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listeningPart, pickVoice, readResults, retryDelay, voiceGate } from './parts';
+import { bargeIn, listeningPart, pickVoice, readResults, retryDelay, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
+
+test('a voice clearly over Timon\'s echo cuts it, once; its own echo never does', () => {
+  const b = bargeIn();
+  b.timonSpeaking(true, 0);
+  let fired = 0;
+  // Timon's echo, steady: never enough.
+  for (let at = 0; at <= 2_000; at += 50) if (b.sample(at, 0.03)) fired += 1;
+  assert.equal(fired, 0);
+  // The person speaks over it for 300 ms.
+  for (let at = 2_050; at <= 2_400; at += 50) if (b.sample(at, 0.2)) fired += 1;
+  assert.equal(fired, 1);
+  // A short knock does not count.
+  b.timonSpeaking(true, 3_000);
+  for (let at = 3_000; at <= 4_000; at += 50) b.sample(at, 0.03);
+  assert.equal(b.sample(4_050, 0.3) || b.sample(4_100, 0.3) || b.sample(4_150, 0.03), false);
+  // Nothing is watched while Timon is silent.
+  b.timonSpeaking(false, 5_000);
+  assert.equal(b.sample(5_500, 0.5), false);
+});
 
 test('after a network hiccup the recognizer opens again, each try waiting longer, capped', () => {
   assert.equal(retryDelay(0), 0);
