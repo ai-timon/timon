@@ -91,6 +91,40 @@ export const KIMI_SESSION_MODES = Object.freeze({
  */
 export const KIMI_SUPPORTED_MODES = Object.freeze(/** @type {PermissionMode[]} */ (['plan', 'default', 'acceptEdits', 'dontAsk', 'bypassPermissions']));
 
+/** A count as Kimi writes it, `12,345` (en-US grouping). */
+function count(/** @type {string | undefined} */ text) {
+  if (!text) return undefined;
+  const n = Number(text.replace(/,/g, ''));
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * What Kimi Code says of a `/compact` turn (`AcpAgentSpec.compact.notice`), read from the npm package 2.10.1
+ * without running it. A prompt whose first text block is `/compact` runs as a built-in command, never reaches
+ * the model, and its turn ends at once with one sentence: "Context compaction started" (it runs in the
+ * background) or "Context compaction scheduled" (after the current turn). The outcome comes later, outside the
+ * turn: "Compaction completed." with "Tokens before: N" and "Tokens after: N", or "Compaction cancelled.", or
+ * "Compaction is blocked by the current turn", and "/compact failed: …" when it could not start. ACP has no
+ * compaction event and Kimi sends no `usage_update` after one, so these words are the only signal.
+ *
+ * @param {string} said everything the agent said in the turn so far, chunks joined
+ * @returns {import('@timon-ai/sdk/provider').AcpCompactNotice | null}
+ */
+export function kimiCompactNotice(said) {
+  if (/Compaction completed\./.test(said)) {
+    const preTokens = count(/Tokens before:\s*([\d,]+)/.exec(said)?.[1]);
+    const postTokens = count(/Tokens after:\s*([\d,]+)/.exec(said)?.[1]);
+    return {
+      state: 'done',
+      ...(preTokens !== undefined ? { preTokens } : {}),
+      ...(postTokens !== undefined ? { postTokens } : {}),
+    };
+  }
+  if (/Compaction cancelled\.|Compaction is blocked|\/compact failed:/.test(said)) return { state: 'failed' };
+  if (/Context compaction (started|scheduled)/.test(said)) return { state: 'running' };
+  return null;
+}
+
 /** @type {AcpAgentSpec} */
 export const KIMI_CODE_AGENT = Object.freeze({
   id: 'kimi-code',
@@ -107,4 +141,6 @@ export const KIMI_CODE_AGENT = Object.freeze({
   // `KIMI_CODE_NO_AUTO_UPDATE` is in the profile's `env` (`profile.js`): the model probe gets it too.
   binary: /** @type {NonNullable<typeof KIMI_CODE.binary>} */ (KIMI_CODE.binary),
   declares: { credentialDirs: KIMI_CODE.credentialDirs },
+  // Kimi's own compaction, in the same session: the turn waits for its outcome (`kimiCompactNotice`).
+  compact: { command: '/compact', notice: kimiCompactNotice },
 });

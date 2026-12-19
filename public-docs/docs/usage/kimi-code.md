@@ -86,6 +86,14 @@ Folders with **Read only** access are not added. Kimi Code has no read-only work
 
 The folders are given when Kimi Code creates the session. A session reopened after a restart keeps the folders it was created with: a folder added or removed since applies from the agent's next new session.
 
+## Compacting a conversation
+
+**Compact** on a Kimi Code chat uses Kimi Code's own compaction: Timon sends it `/compact` in the same session, and the conversation goes on in the same mission. Kimi Code compacts in the background and says when it is done; the turn stays open until then, and the chat shows Kimi Code's own message with the tokens before and after. The context gauge drops to what is left at once. Earlier versions summarized the conversation and opened a new mission instead.
+
+A compaction Kimi Code cancels, or cannot start (for example while one of its turns is still running), ends with Kimi Code's reason in the chat and the conversation as it was: try again once the agent is idle. **Stop** ends the wait; Kimi Code may still finish the compaction on its side.
+
+Kimi Code also compacts by itself when the context fills up during a turn. Timon does not see those compactions: the gauge follows at the end of the turn.
+
 ## Plan usage
 
 The LLM quotas widget and the strip under the chat composer show your Kimi Code plan: the share already used of its **5 h**, **weekly** and **monthly** limits, each with when it resets. A limit Kimi does not report for your plan is left out; one it reports without readable figures shows as unavailable.

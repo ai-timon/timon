@@ -33,6 +33,7 @@ import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './ev
 import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler } from './extensions.js';
 import { announcedAdditionalDirectories } from './additional-dirs.js';
 import { parseElicitation } from './elicitation.js';
+import type { AcpCompact, AcpCompactNotice } from './provider.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
 export const RPC_AUTH_REQUIRED = -32000;
@@ -48,6 +49,10 @@ const AUTHENTICATE_TIMEOUT_MS = 30_000;
 /** A card nobody answers. The host bounds it too (autonomous missions); this is
  *  the floor under a host that does not, so the agent is never blocked on us. */
 const DEFAULT_PERMISSION_WAIT_MS = 40 * 60_000;
+/** A compaction the agent runs after its reply (`AcpCompactNotice` `running`): how long the turn waits for its
+ *  notice. Past the compaction runner's own limit (`TIMON_SUMMARY_TIMEOUT_MS`, 5 min by default), so the
+ *  runner is the one that reports a slow compaction; this only frees the session. */
+const DEFAULT_COMPACT_WAIT_MS = 10 * 60_000;
 const MAX_ERROR_CHARS = 500;
 
 export type AcpDriverOptions = {
@@ -104,13 +109,25 @@ export type AcpDriverOptions = {
   fenced?: () => boolean;
   /** The agent's own blocking requests the provider answers (`AcpAgentSpec.extensionRequests`). */
   extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+  /** How the agent compacts its own session (`AcpAgentSpec.compact`): a prompt that is its `command` is a compaction turn. */
+  compact?: AcpCompact;
   clientVersion?: string;
   requestTimeoutMs?: number;
   turnIdleTimeoutMs?: number;
   cancelGraceMs?: number;
   permissionWaitMs?: number;
+  compactWaitMs?: number;
   /** Called once, when the driver lets go of the pipes. */
   onClose?: () => void;
+};
+
+/** A compaction turn: what the agent said of it, and the wait for its notice once it replied. */
+type Compaction = {
+  readonly compact: AcpCompact;
+  said: string;
+  notice: AcpCompactNotice | null;
+  /** Set while the turn waits past the agent's reply; called with the reason the wait ends. */
+  wake: ((why: 'notice' | 'stopped') => void) | null;
 };
 
 type Turn = {
@@ -120,6 +137,7 @@ type Turn = {
   graceTimer: NodeJS.Timeout | null;
   /** Settles the turn without the agent's reply (cancel that was not obeyed). */
   force: () => void;
+  compaction: Compaction | null;
 };
 
 function asRecord(v: unknown): AcpRecord | null {
@@ -128,6 +146,33 @@ function asRecord(v: unknown): AcpRecord | null {
 
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null;
+}
+
+/** A prompt that is the compaction command, with or without an instruction. */
+function isCommand(text: string, command: string): boolean {
+  const t = text.trim();
+  return t === command || t.startsWith(`${command} `) || t.startsWith(`${command}\n`);
+}
+
+function tokens(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
+/** What a provider's `notice` returned, kept only when it has the right shape:
+ *  a plugin's reading of the agent's words must not break the turn. */
+function checkedNotice(v: unknown): AcpCompactNotice | null {
+  const r = asRecord(v);
+  if (!r) return null;
+  if (r.state === 'running') return { state: 'running' };
+  if (r.state === 'failed') return { state: 'failed' };
+  if (r.state !== 'done') return null;
+  const preTokens = tokens(r.preTokens);
+  const postTokens = tokens(r.postTokens);
+  return {
+    state: 'done',
+    ...(preTokens !== undefined ? { preTokens } : {}),
+    ...(postTokens !== undefined ? { postTokens } : {}),
+  };
 }
 
 /** One line, bounded: an error that ends up in the chat and in `result`. */
@@ -644,11 +689,17 @@ export class AcpSessionDriver implements SessionDriver {
     if (this.turn) throw new Error('a turn is already running');
 
     const sessionId = this.sessionId;
-    const blocks = this.buildPrompt(text, images);
+    const compact = this.opts.compact;
+    const compaction: Compaction | null = compact && isCommand(text, compact.command)
+      ? { compact, said: '', notice: null, wake: null }
+      : null;
+    // The command goes alone: an agent reads a command off the prompt's first text (Kimi Code), and Timon's
+    // instructions in front of it would make it a message to the model. They ride on the next message instead.
+    const blocks: AcpContentBlock[] = compaction ? [{ type: 'text', text: text.trim() }] : this.buildPrompt(text, images);
     this.mapper.beginTurn();
     let force!: () => void;
     const forced = new Promise<'forced'>((resolve) => { force = () => resolve('forced'); });
-    const turn: Turn = { cancelled: false, timedOut: false, idleTimer: null, graceTimer: null, force };
+    const turn: Turn = { cancelled: false, timedOut: false, idleTimer: null, graceTimer: null, force, compaction };
     this.turn = turn;
     this.armIdle();
 
@@ -665,12 +716,26 @@ export class AcpSessionDriver implements SessionDriver {
         }));
         return { stopReason: 'cancelled' };
       }
+      let stopReason = won.stopReason;
+      let error = turn.timedOut ? this.timeoutMessage() : undefined;
+      if (compaction && stopReason === 'end_turn') {
+        const ended = await this.compactionEnd(compaction);
+        const notice = compaction.notice;
+        if (ended === 'stopped') {
+          stopReason = 'cancelled';
+          if (turn.timedOut) error = this.timeoutMessage();
+        } else if (ended === 'timeout') {
+          error = 'the agent did not say its compaction ended: the turn was closed, the compaction may still finish in the agent';
+        } else if (notice?.state === 'done') {
+          this.emit(this.mapper.compacted(notice));
+        }
+      }
       this.settle(turn, this.mapper.finishTurn({
-        stopReason: won.stopReason,
+        stopReason,
         usage: won.usage,
-        ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
+        ...(error ? { error } : {}),
       }));
-      return { stopReason: won.stopReason };
+      return { stopReason };
     } catch (err) {
       const message = describe(err);
       if (this.closed) {
@@ -689,6 +754,44 @@ export class AcpSessionDriver implements SessionDriver {
     } finally {
       this.endTurn(turn);
     }
+  }
+
+  /**
+   * How a compaction turn ends once the agent replied: at once when it already said whether it compacted;
+   * else, for an agent that compacts after its reply (`running`), once it says so, the turn is stopped, or
+   * the wait runs out. The agent goes on compacting whichever way the wait ends: nothing is cancelled there.
+   */
+  private async compactionEnd(c: Compaction): Promise<'notice' | 'stopped' | 'timeout'> {
+    if (c.notice?.state !== 'running') return 'notice';
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await new Promise<'notice' | 'stopped' | 'timeout'>((resolve) => {
+        c.wake = resolve;
+        timer = setTimeout(() => resolve('timeout'), this.opts.compactWaitMs ?? DEFAULT_COMPACT_WAIT_MS);
+        timer.unref?.();
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+      c.wake = null;
+    }
+  }
+
+  /** What the agent says during a compaction turn, read by the provider's `notice`. A notice that throws or is malformed says nothing. */
+  private hearCompaction(c: Compaction, params: AcpRecord): void {
+    const u = asRecord(asRecord(params)?.update);
+    if (!u || str(u.sessionUpdate) !== 'agent_message_chunk') return;
+    const content = asRecord(u.content);
+    const text = content && content.type === 'text' ? str(content.text) : null;
+    if (!text) return;
+    c.said += text;
+    let notice: AcpCompactNotice | null = null;
+    try {
+      notice = checkedNotice(c.compact.notice(c.said));
+    } catch {
+      notice = null;
+    }
+    if (notice) c.notice = notice;
+    if (c.notice && c.notice.state !== 'running') c.wake?.('notice');
   }
 
   private timeoutMessage(): string {
@@ -725,6 +828,11 @@ export class AcpSessionDriver implements SessionDriver {
   /** Asks the agent to stop, and gives up waiting if it does not. */
   private stop(turn: Turn): void {
     turn.cancelled = true;
+    // Past the agent's reply to a compaction there is no prompt left to cancel: only the wait ends.
+    if (turn.compaction?.wake) {
+      turn.compaction.wake('stopped');
+      return;
+    }
     if (this.sessionId === null) return;
     this.transport.cancel(this.sessionId);
     if (!turn.graceTimer) {
@@ -816,6 +924,8 @@ export class AcpSessionDriver implements SessionDriver {
     if (sid && this.sessionId && sid !== this.sessionId) return;
     this.armIdle();
     this.emit(this.mapper.update(params));
+    const compaction = this.turn?.compaction;
+    if (compaction) this.hearCompaction(compaction, params);
   }
 
   private async onPermission(req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse> {
@@ -973,6 +1083,7 @@ export class AcpSessionDriver implements SessionDriver {
     if (this.closed) return;
     this.closed = true;
     const turn = this.turn;
+    turn?.compaction?.wake?.('stopped');
     if (turn) this.endTurn(turn);
     this.transport.dispose();
     this.opts.onClose?.();

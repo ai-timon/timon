@@ -41,6 +41,8 @@ before you ship).
 - [AcpCardOption](type-aliases/AcpCardOption.md)
 - [AcpCardOutcome](type-aliases/AcpCardOutcome.md)
 - [AcpCardQuestion](type-aliases/AcpCardQuestion.md)
+- [AcpCompact](type-aliases/AcpCompact.md)
+- [AcpCompactNotice](type-aliases/AcpCompactNotice.md)
 - [AcpExtensionCards](type-aliases/AcpExtensionCards.md)
 - [AcpExtensionHandler](type-aliases/AcpExtensionHandler.md)
 - [AcpMcpServer](type-aliases/AcpMcpServer.md)

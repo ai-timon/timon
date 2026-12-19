@@ -4090,7 +4090,8 @@
         "sessionModes?": "Readonly<Partial<Record<\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\", string | readonly string[]>>> | undefined",
         "extensionRequests?": "Readonly<Record<string, AcpExtensionHandler>> | undefined",
         "mcpHttp?": "\"announced\" | \"always\" | undefined",
-        "mcpCatalog?": "\"full\" | \"compact\" | undefined"
+        "mcpCatalog?": "\"full\" | \"compact\" | undefined",
+        "compact?": "AcpCompact | undefined"
       }
     },
     "AcpSignIn": {
@@ -4100,6 +4101,23 @@
         "byMethod?": "Readonly<Record<string, string>> | undefined",
         "fallback": "string",
         "socketsDenied?": "string | undefined"
+      }
+    },
+    "AcpCompact": {
+      "since": 33,
+      "signature": "AcpCompact",
+      "members": {
+        "command": "string",
+        "notice": "(text: string) => AcpCompactNotice | null"
+      }
+    },
+    "AcpCompactNotice": {
+      "since": 33,
+      "signature": "AcpCompactNotice",
+      "members": {
+        "|0": "{ readonly state: \"done\"; readonly preTokens?: number; readonly postTokens?: number; }",
+        "|1": "{ readonly state: \"failed\"; }",
+        "|2": "{ readonly state: \"running\"; }"
       }
     },
     "DictationExpectation": {

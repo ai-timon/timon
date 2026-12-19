@@ -35,6 +35,16 @@ The binary, as for any provider (`ProviderDeclarations.binary`).
 
 ***
 
+### compact?
+
+> `readonly` `optional` **compact?**: [`AcpCompact`](AcpCompact.md)
+
+How the agent compacts its own session in place (`SessionStrategy.compact`), for an agent that takes a
+command as the text of a `session/prompt` (Kimi Code's `/compact`). Absent = no native compaction:
+Timon summarizes the conversation and forks a new mission.
+
+***
+
 ### declares?
 
 > `readonly` `optional` **declares?**: `Omit`\<[`ProviderDeclarations`](ProviderDeclarations.md), `"binary"` \| `"spans"`\>
