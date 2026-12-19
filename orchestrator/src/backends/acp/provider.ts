@@ -28,7 +28,8 @@ import type { ProviderDeclarations, ProviderBinaryDeclaration } from '../provide
 import type { ProviderMcpOptions, ProviderMcpPlan } from '../provider-services.js';
 import type { BuildSpawnOpts } from '../types.js';
 import type { ModelsStrategy, ProcessDriverCodec } from '../engine/definition.js';
-import { AcpSessionDriver } from './driver.js';
+import { AcpSessionDriver, type AcpSessionModeState } from './driver.js';
+import { acpPermissionModeOf, forgetAcpSessionModes, recordAcpSessionModes } from './live-session-modes.js';
 import { acpAdditionalDirectories } from './additional-dirs.js';
 import { discoverAcpModels } from './models.js';
 import type { AcpConversation } from './conversation-transport.js';
@@ -257,7 +258,7 @@ function checkedSessionModes(spec: AcpAgentSpec): SessionModeTable | undefined {
  * the mode it means, and a value Timon does not know as `plan`, as everywhere a mode is resolved. No
  * permission mode set = none: the session keeps the agent's own.
  */
-function sessionModeFor(table: SessionModeTable | undefined, mode: string | undefined): readonly string[] | null {
+function sessionModeFor(table: SessionModeTable | undefined, mode: string | null | undefined): readonly string[] | null {
   if (!table || !mode) return null;
   const canonical = resolveSupportedPermissionMode(mode, PERMISSION_MODES);
   return Object.entries(table).find(([m]) => m === canonical)?.[1] ?? null;
@@ -342,6 +343,10 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
       kind: 'driver',
       extractSessionId: extractAcpSessionId,
       openSession: ({ io, spawn, host, profileId }: Parameters<ProcessDriverCodec['openSession']>[0]) => {
+        // A new session knows nothing yet: what the previous one announced must never be offered while this one
+        // starts, nor survive it if this agent announces nothing.
+        forgetAcpSessionModes(spawn.missionId);
+        const current = () => sessions.get(spawn.missionId) === driver;
         const driver: AcpSessionDriver = new AcpSessionDriver({
           io,
           host,
@@ -351,6 +356,17 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           model: spawn.cfg.model ?? null,
           reasoningEffort: spawn.cfg.reasoningEffort ?? null,
           sessionMode: sessionModeFor(sessionModes, spawn.cfg.permission_mode),
+          // A level changed mid-mission reaches the agent through its own modes, before the next turn: only where
+          // the provider wrote the table that says which mode a level is.
+          ...(sessionModes
+            ? {
+              sessionModeNow: () => sessionModeFor(sessionModes, acpPermissionModeOf(spawn.missionId) ?? spawn.cfg.permission_mode),
+              // Only the mission's current session speaks for it: a replaced one reporting late is ignored.
+              onSessionModes: (state: AcpSessionModeState) => {
+                if (current()) recordAcpSessionModes(spawn.missionId, (mode) => sessionModeFor(sessionModes, mode), state);
+              },
+            }
+            : {}),
           resumeSession: spawn.resumeSession,
           // The HTTP servers only to an agent that announced it takes them, or whose provider affirms it does:
           // a wrong entry fails the whole `session/new`.
@@ -377,9 +393,13 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
             // Fixed at launch for an ACP session (`switchableBackend`): what the hook reads holds for the session.
             permissionMode: permissionModeOf(spawn.cfg.permission_mode),
           } : {}),
+          // A session that ends on its own (the agent exits) takes its modes with it, but a replaced one never
+          // clears what its successor announced.
           onClose: () => {
-            if (sessions.get(spawn.missionId) === driver) sessions.delete(spawn.missionId);
             if (byPipe.get(io.stdout) === driver) byPipe.delete(io.stdout);
+            if (!current()) return;
+            sessions.delete(spawn.missionId);
+            forgetAcpSessionModes(spawn.missionId);
           },
         });
         sessions.set(spawn.missionId, driver);
@@ -416,6 +436,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
         // `close` calls `onClose`, which drops the pipe entry too.
         sessions.get(missionId)?.close();
         sessions.delete(missionId);
+        forgetAcpSessionModes(missionId);
       },
     },
     ...(models ? { models } : {}),
