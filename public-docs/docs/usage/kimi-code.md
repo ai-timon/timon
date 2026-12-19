@@ -27,6 +27,8 @@ Kimi Code is not the **Kimi** backend. Kimi runs Claude Code on Moonshot's API w
 
    It shows a code to enter on the Kimi website, then keeps the sign-in in Kimi Code's own `~/.kimi-code` folder. The **Sign in** button of the card copies the command with the path Timon found.
 
+   If you moved that folder with `KIMI_CODE_HOME`, set the variable where Timon's service sees it too: missions, the model list and the plan usage then use the folder it names. With [mission isolation](mission-isolation.md) on, add that folder to the agent's [extra folders](mission-isolation.md#an-agents-extra-folders), read-write, so Kimi Code can keep its sessions there. Timon hides `~/.kimi-code` from missions on other AI providers; a folder moved elsewhere is not hidden from them.
+
 3. Restart Timon. **Kimi Code** then appears in the model selectors.
 
 Timon looks for `kimi` on the service's PATH, in the npm folders, and in `~/.kimi-code/bin`, where the installer writes it. It checks that the program it found is Kimi Code and not the older `kimi-cli`.
