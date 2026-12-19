@@ -3,7 +3,8 @@
  * its manifest declare, the command line, the profile, the sign-in sentence, the session opened through the
  * backend (permissions on the card, the agent's own modes, Timon's MCP servers), the model probe and the
  * version floor. Always against scripted stand-ins, never a real `kimi`: what the agent announces is
- * written down in `provider-kimi-code/lib/agent.js` (Kimi Code 0.27.0). It sits beside the `kimi` profile
+ * written down in `provider-kimi-code/lib/agent.js` (Kimi Code 0.27.0 and 2.10.1; the 2.10.1 models and
+ * thinking levels are the stand-in `fake-kimi-code-agent.mjs`). It sits beside the `kimi` profile
  * (Claude Code on Moonshot's API, `kimi.test.ts`), which keeps its own id, program and folder. The trust
  * of a real launch is in `acp-trust.test.ts`, the generic ACP contract in `acp.test.ts`.
  */
@@ -14,49 +15,33 @@ import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 process.env.PORT = '3010';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FAKE = join(HERE, '..', 'backends', 'acp', '__fixtures__', 'fake-acp-agent.mjs');
+/** Kimi Code 2.10.1 as its ACP server answers: models, per-model thinking levels, retired models. */
+const FAKE_KIMI = join(HERE, '..', 'backends', 'acp', '__fixtures__', 'fake-kimi-code-agent.mjs');
 const posix = process.platform !== 'win32';
 
 /**
- * A `kimi` on the PATH that answers the model probe in Kimi Code's shape (`session/new` with no `modes`
- * nor `models`, only config options), and writes the arguments and the update switch it was started with
- * next to itself. A shell script, hence POSIX only; elsewhere an empty stand-in makes the profile exist.
+ * A `kimi` on the PATH that runs the Kimi Code stand-in, and has it write the arguments and the update
+ * switch it was started with next to itself. A shell script, hence POSIX only; elsewhere an empty
+ * stand-in makes the profile exist.
  */
 const BIN = mkdtempSync(join(tmpdir(), 'timon-kimi-code-bin-'));
 process.on('exit', () => rmSync(BIN, { recursive: true, force: true }));
 const ARGV_FILE = join(BIN, 'argv.json');
 const KIMI_MODES = ['default', 'plan', 'auto', 'yolo'];
-const SESSION_NEW = {
-  sessionId: 'session-kimi-code-probe',
-  configOptions: [
-    {
-      id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'kimi-code/model-a',
-      options: [{ value: 'kimi-code/model-a', name: 'Model A' }],
-    },
-    { id: 'thinking', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: 'on', options: [{ value: 'on', name: 'On' }] },
-    { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'default', options: KIMI_MODES.map((value) => ({ value, name: value })) },
-  ],
-};
 if (posix) {
-  const agent = join(BIN, 'kimi-agent.mjs');
-  writeFileSync(agent, [
-    "import { createInterface } from 'node:readline';",
-    "import { writeFileSync } from 'node:fs';",
-    `writeFileSync(${JSON.stringify(ARGV_FILE)}, JSON.stringify({ argv: process.argv.slice(2), noAutoUpdate: process.env.KIMI_CODE_NO_AUTO_UPDATE ?? null }));`,
-    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
-    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
-    "  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [{ id: 'login', name: 'Login with Kimi account', type: 'terminal' }] } });",
-    `  else if (m.method === 'session/new') send({ id: m.id, result: ${JSON.stringify(SESSION_NEW)} });`,
-    "  else if (m.id !== undefined) send({ id: m.id, error: { code: -32601, message: 'Method not found' } });",
-    '});',
+  writeFileSync(join(BIN, 'kimi'), [
+    '#!/bin/sh',
+    'if [ "$1" = "--version" ]; then echo 2.10.1; exit 0; fi',
+    `FAKE_KIMI_ARGV_FILE="${ARGV_FILE}" exec "${process.execPath}" "${FAKE_KIMI}" "$@"`,
+    '',
   ].join('\n'));
-  writeFileSync(join(BIN, 'kimi'), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 0.27.0; exit 0; fi\nexec "${process.execPath}" "${agent}" "$@"\n`);
   chmodSync(join(BIN, 'kimi'), 0o755);
 } else {
   writeFileSync(join(BIN, 'kimi.cmd'), '');
@@ -69,7 +54,7 @@ const { activeProfiles, backendTakesHttpMcp, backendTrust, getDialect, isProduct
 const { getBackend } = await import('../backends/index.js');
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
 const { openLaunchSeal, closeLaunchSeal } = await import('../backends/launch-seal.js');
-const { KIMI_CODE_AGENT, KIMI_SIGN_IN, KIMI_SUPPORTED_MODES } = await import('../../official-providers/provider-kimi-code/lib/agent.js');
+const { KIMI_CODE_AGENT, KIMI_SIGN_IN, KIMI_SUPPORTED_MODES, kimiCompactNotice } = await import('../../official-providers/provider-kimi-code/lib/agent.js');
 const { KIMI_CODE_PROFILE } = await import('../../official-providers/provider-kimi-code/lib/profile.js');
 const { withMinimumVersion } = await import('../../official-providers/provider-kimi-code/lib/version.js');
 type BuildSpawnOpts = import('../backends/types.js').BuildSpawnOpts;
@@ -91,13 +76,13 @@ function opts(over: Partial<BuildSpawnOpts> = {}, cfg: Partial<BuildSpawnOpts['c
   };
 }
 
-/** A session on `kimi-code` through the backend, the scripted fake agent behind its pipes. */
-function open(cfg: Partial<BuildSpawnOpts['cfg']> = {}, env: Record<string, string> = {}) {
-  const child = nodeSpawn(process.execPath, [FAKE], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+/** A session on `kimi-code` through the backend, a scripted agent behind its pipes (the generic one by default). */
+function open(cfg: Partial<BuildSpawnOpts['cfg']> = {}, env: Record<string, string> = {}, agent = FAKE, over: Partial<BuildSpawnOpts> = {}) {
+  const child = nodeSpawn(process.execPath, [agent], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   child.stderr.resume();
   const events: NormalizedEvent[] = [];
   const asks: unknown[] = [];
-  const spawn = opts({}, cfg);
+  const spawn = opts(over, cfg);
   const seal = openLaunchSeal(spawn.missionId, 'kimi-code', spawn, () => 'issued-token');
   const driver = getBackend('kimi-code').openSession!({
     io: { stdin: child.stdin, stdout: child.stdout },
@@ -189,7 +174,10 @@ test('the profile names its program, pins the verified version, invents no model
   assert.equal(KIMI_CODE_PROFILE.minCliVersion, '0.27.0');
   assert.equal(KIMI_CODE_PROFILE.defaultModel, null);
   assert.deepEqual(KIMI_CODE_PROFILE.models, []);
-  assert.deepEqual(KIMI_CODE_PROFILE.env, { KIMI_CODE_NO_AUTO_UPDATE: '1' });
+  // The switch and a moved folder are added around the launch (`env.js`): a profile with an environment
+  // of its own would be offered no account.
+  assert.equal(KIMI_CODE_PROFILE.env, undefined);
+  assert.equal(KIMI_CODE_PROFILE.envFrom, undefined);
   assert.match(KIMI_CODE_PROFILE.subscription?.note ?? '', /`kimi login`/);
 });
 
@@ -203,6 +191,51 @@ test('buildSpawn: every mission is `kimi acp`; nothing goes on stdin or argv, th
     assert.equal(spawn.cwd, o.cfg.cwd);
     assert.equal(spawn.env.KIMI_CODE_NO_AUTO_UPDATE, '1', String(mode));
     assert.ok(!spawn.args.some((a) => a.includes(o.systemPrompt) || a.includes(o.message)));
+  }
+});
+
+/* ── A Kimi Code folder moved with KIMI_CODE_HOME ──────────────────────── */
+
+/** Runs `body` with the daemon's `KIMI_CODE_HOME` pointing at a fresh folder outside the home. */
+async function withMovedKimiHome(body: (moved: string) => Promise<void>): Promise<void> {
+  const moved = mkdtempSync(join(tmpdir(), 'timon-kimi-code-home-'));
+  process.env.KIMI_CODE_HOME = moved;
+  try {
+    await body(moved);
+  } finally {
+    delete process.env.KIMI_CODE_HOME;
+    rmSync(moved, { recursive: true, force: true });
+  }
+}
+
+test('a mission finds its sign-in where KIMI_CODE_HOME moved it, and the default folder when it is unset', async () => {
+  await withMovedKimiHome(async (moved) => {
+    const spawn = await buildUnderSeal('kimi-code', opts());
+    assert.equal(spawn.env.KIMI_CODE_HOME, moved);
+    assert.equal(spawn.env.KIMI_CODE_NO_AUTO_UPDATE, '1', 'the profile\'s own variables stay');
+  });
+  const spawn = await buildUnderSeal('kimi-code', opts());
+  assert.equal(spawn.env.KIMI_CODE_HOME, undefined, 'unset, Kimi Code falls back to `~/.kimi-code` itself');
+});
+
+test('KIMI_CODE_HOME widens neither the fence nor the mask: they keep `~/.kimi-code`, even for the home folder itself', async () => {
+  const { backendHomeStateDirs, resolveIsolation } = await import('../host/isolation.js');
+  const { TimonConfigSchema } = await import('../config/schema.js');
+  const home = mkdtempSync(join(tmpdir(), 'timon-kimi-code-user-'));
+  try {
+    for (const value of [join(home, 'elsewhere'), home, dirname(home)]) {
+      process.env.KIMI_CODE_HOME = value;
+      // The built-in table and the declaration both name the folder: once or twice, it is the only one.
+      assert.deepEqual([...new Set(backendHomeStateDirs('kimi-code', home))], [join(home, '.kimi-code')], value);
+      const other = resolveIsolation(TimonConfigSchema.parse({}), { home, backend: 'claude' });
+      assert.ok(other.deny.includes(join(home, '.kimi-code')), 'another backend\'s mission still has Kimi Code\'s folder masked');
+      assert.ok(!other.deny.some((path) => path === value), 'the variable is never read as a folder to mask');
+      const own = resolveIsolation(TimonConfigSchema.parse({}), { home, backend: 'kimi-code' });
+      assert.ok(!own.deny.includes(join(home, '.kimi-code')), 'a Kimi Code mission keeps its own folder');
+    }
+  } finally {
+    delete process.env.KIMI_CODE_HOME;
+    rmSync(home, { recursive: true, force: true });
   }
 });
 
@@ -283,8 +316,356 @@ test('the model list comes from the agent\'s own `session/new`, started with the
   const entry = activeProfiles().find((candidate) => candidate.profile.id === 'kimi-code')!;
   const resolved = await entry.runtimeFor();
   const found = await dialect().discoverModels!(resolved.runtime);
-  assert.deepEqual(found.map((model) => (typeof model === 'string' ? model : model.slug)), ['kimi-code/model-a']);
-  assert.deepEqual(JSON.parse(readFileSync(ARGV_FILE, 'utf8')), { argv: ['acp'], noAutoUpdate: '1' }, 'the probe updates nothing either');
+  assert.deepEqual(Object.fromEntries(found.map((model) => (typeof model === 'string' ? [model, null] : [model.slug, model.supportedReasoningLevels ?? null]))), KIMI_LEVELS);
+  assert.deepEqual(JSON.parse(readFileSync(ARGV_FILE, 'utf8')), { argv: ['acp'], noAutoUpdate: '1', home: null }, 'the probe updates nothing either');
+});
+
+/* ── Thinking levels and retired models (Kimi Code 2.10.1) ──────────────── */
+
+/** The levels Kimi Code 2.10.1 accepts on each model of the account: `on` alone on K2.7 Code Highspeed. */
+const KIMI_LEVELS = {
+  'kimi-code/k3': ['low', 'high', 'max'],
+  'kimi-code/k3-256k': ['low', 'high', 'max'],
+  'kimi-code/k3.1-pro': ['low', 'high', 'max'],
+  'kimi-code/k3.1-pro-highspeed': ['low', 'high', 'max'],
+  'kimi-code/kimi-for-coding': ['low', 'high', 'max'],
+  'kimi-code/kimi-for-coding-highspeed': ['on'],
+};
+
+/** The model probe of the ACP runtime against the Kimi Code stand-in, on any system. */
+async function probeKimi(profileId: string, env: Record<string, string> = {}) {
+  const { discoverAcpModels } = await import('../backends/acp/models.js');
+  return discoverAcpModels({
+    command: 'kimi',
+    profileId,
+    open: async () => {
+      const child = nodeSpawn(process.execPath, [FAKE_KIMI], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+      child.stderr.resume();
+      child.stdin.on('error', () => undefined);
+      const listeners = new Set<(chunk: Uint8Array) => void>();
+      child.stdout.on('data', (chunk: Buffer) => { for (const listener of [...listeners]) listener(chunk); });
+      const exited = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
+      return {
+        cwd: tmpdir(),
+        write: (data: string) => { child.stdin.write(data); },
+        onData: (listener: (chunk: Uint8Array) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+        exited,
+        stderr: () => '',
+        async stop() { child.kill('SIGKILL'); await exited; },
+      };
+    },
+  });
+}
+
+test('each Kimi Code model gets its own thinking levels, not the one the previous model left selected', async () => {
+  // Kimi Code keeps the level across a model change and lists it on the new model even when it lacks
+  // it: `max` from K2.8 Preview shows on K2.7 Code Highspeed, which refuses it.
+  const found = await probeKimi('kimi-code-levels');
+  assert.deepEqual(Object.fromEntries(found.map((model) => [model.slug, model.supportedReasoningLevels ?? null])), KIMI_LEVELS);
+});
+
+test('the probe deletes the session it opened in Kimi Code\'s history, once every level is read', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'timon-kimi-calls-')), 'calls.json');
+  try {
+    const found = await probeKimi('kimi-code-delete', { FAKE_KIMI_CALLS_FILE: file });
+    // A session deleted too early would refuse the model switches, and the levels would be lost.
+    assert.deepEqual(Object.fromEntries(found.map((model) => [model.slug, model.supportedReasoningLevels ?? null])), KIMI_LEVELS);
+    const calls = JSON.parse(readFileSync(file, 'utf8')) as string[];
+    assert.equal(calls.at(-1), 'delete session-kimi-code');
+    assert.equal(calls.filter((call) => call.startsWith('delete ') || call.startsWith('close ')).length, 1);
+  } finally {
+    rmSync(dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('the models Kimi Code names as retiring stay offered while it lists them, and go when it stops', async () => {
+  const listed = await probeKimi('kimi-code-retiring');
+  // Under Kimi Code's own name, so the picker says "Retiring" in its words.
+  assert.equal(listed.find((model) => model.slug === 'kimi-code/k3')?.label, 'K3 (Retiring Dec 18)');
+  const retired = await probeKimi('kimi-code-retired', { FAKE_KIMI_RETIRED: '1' });
+  assert.deepEqual(retired.map((model) => model.slug).filter((slug) => slug.startsWith('kimi-code/k3-') || slug === 'kimi-code/k3'), []);
+});
+
+/** A session on the Kimi Code stand-in; `state` and `calls` are its own reports. */
+async function kimiSession(cfg: Partial<BuildSpawnOpts['cfg']>, env: Record<string, string> = {}) {
+  const s = open(cfg, env, FAKE_KIMI);
+  try {
+    await s.driver.start();
+    const refused = s.events.filter((e) => e.type === 'model_not_applied').map((e) => e.payload as Record<string, unknown>);
+    s.events.length = 0;
+    await s.driver.prompt('calls');
+    const calls = JSON.parse(said(s.events)) as string[];
+    s.events.length = 0;
+    await s.driver.prompt('state');
+    return { calls, state: said(s.events), refused };
+  } finally {
+    s.close();
+  }
+}
+
+test('the agent\'s write folders join the Kimi Code session, normalised; its read folders stay out', async () => {
+  const root = tmpdir();
+  const s = open({}, {}, FAKE_KIMI, {
+    extraDirs: [
+      { path: `${join(root, 'kimi-shared', 'sub', '..')}${sep}`, mode: 'write' },
+      { path: join(root, 'kimi-reference'), mode: 'read' },
+    ],
+  });
+  try {
+    await s.driver.start();
+    s.events.length = 0;
+    await s.driver.prompt('dirs');
+    assert.deepEqual(JSON.parse(said(s.events)), [join(root, 'kimi-shared')]);
+  } finally {
+    s.close();
+  }
+
+  const none = open({}, {}, FAKE_KIMI, { extraDirs: [{ path: join(root, 'kimi-reference'), mode: 'read' }] });
+  try {
+    await none.driver.start();
+    none.events.length = 0;
+    await none.driver.prompt('dirs');
+    assert.equal(JSON.parse(said(none.events)), 'absent', 'no write folder: the field is left out');
+  } finally {
+    none.close();
+  }
+});
+
+/* ── The plan review (ExitPlanMode) ───────────────────────────────────── */
+
+const { PLAN_APPROVE_LABEL, PLAN_REJECT_LABEL } = await import('../backends/acp/extensions.js');
+type SessionAskRequest = import('../backends/types.js').SessionAskRequest;
+type SessionAskOutcome = import('../backends/types.js').SessionAskOutcome;
+
+/**
+ * A plan review on the Kimi Code stand-in: `plan one` (a lone Approve) or `plan three` (three approaches),
+ * answered by `ask` (no `ask`: no card channel). Reports what Kimi got, the cards shown, the Allow/Deny
+ * cards and what was told after the turn.
+ */
+async function reviewPlan(
+  which: 'one' | 'three',
+  permission_mode: string,
+  ask?: (req: SessionAskRequest) => Promise<SessionAskOutcome>,
+) {
+  const child = nodeSpawn(process.execPath, [FAKE_KIMI], { stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
+  child.stderr.resume();
+  const events: NormalizedEvent[] = [];
+  const cards: SessionAskRequest[] = [];
+  const grants: unknown[] = [];
+  const told: string[] = [];
+  const spawn = opts({}, { permission_mode });
+  const seal = openLaunchSeal(spawn.missionId, 'kimi-code', spawn, () => 'issued-token');
+  const driver = getBackend('kimi-code').openSession!({
+    io: { stdin: child.stdin, stdout: child.stdout },
+    spawn,
+    host: {
+      emit: (ev) => { events.push(ev); },
+      requestPermission: async (req) => { grants.push(req); return { allow: true }; },
+      tellAfterTurn: (text) => { told.push(text); },
+      ...(ask ? { ask: async (req: SessionAskRequest) => { cards.push(req); return ask(req); } } : {}),
+    },
+  });
+  try {
+    await driver.start();
+    events.length = 0;
+    await driver.prompt(`plan ${which}`);
+    return { got: said(events), cards, grants, told };
+  } finally {
+    driver.close();
+    child.kill('SIGKILL');
+    closeLaunchSeal(seal);
+  }
+}
+
+/** The person ticks `picked` on the plan card, with `text` in its field. */
+const answering = (picked: string[], text: string | null = null) => async (req: SessionAskRequest): Promise<SessionAskOutcome> =>
+  ({ answered: true, answers: { [req.questions[0]!.question]: { picked, text } } });
+
+test('a plan review goes on the plan card with the plan, never on the Allow/Deny card; Approve approves it', async () => {
+  const run = await reviewPlan('one', 'acceptEdits', answering([PLAN_APPROVE_LABEL]));
+  assert.equal(run.got, 'plan:plan_approve');
+  assert.deepEqual(run.grants, [], 'the plan is not a tool grant');
+  assert.equal(run.cards.length, 1);
+  const card = run.cards[0]!;
+  assert.match(card.id ?? '', /^tool-plan-/);
+  const question = card.questions[0]!;
+  assert.match(question.question, /^Kimi Code proposes a plan\n\n/);
+  assert.match(question.question, /# Fix the parser\n1\. Read it\n2\. Change it/);
+  assert.doesNotMatch(question.question, /Requesting approval/);
+  assert.deepEqual(question.options?.map((o) => o.label), [PLAN_APPROVE_LABEL, PLAN_REJECT_LABEL]);
+  assert.deepEqual(run.told, []);
+});
+
+test('Kimi Code\'s approaches are the card\'s ways to approve; the one picked is the one Kimi gets', async () => {
+  const run = await reviewPlan('three', 'default', answering(['Rewrite the parser']));
+  assert.equal(run.got, 'plan:plan_opt_1');
+  assert.deepEqual(run.cards[0]!.questions[0]!.options?.map((o) => o.label),
+    ['Patch the parser', 'Rewrite the parser', 'Wrap the parser', PLAN_REJECT_LABEL]);
+  assert.deepEqual(run.grants, []);
+});
+
+test('Reject with a remark is Revise, and the remark reaches Kimi after its turn', async () => {
+  const run = await reviewPlan('three', 'plan', answering([PLAN_REJECT_LABEL], 'keep the old API'));
+  assert.equal(run.got, 'plan:plan_revise');
+  assert.equal(run.told.length, 1);
+  assert.match(run.told[0]!, /keep the old API/);
+});
+
+test('Reject with no remark ends Kimi\'s plan mode without carrying the plan out', async () => {
+  const run = await reviewPlan('one', 'acceptEdits', answering([PLAN_REJECT_LABEL]));
+  assert.equal(run.got, 'plan:plan_reject_and_exit');
+  assert.deepEqual(run.told, []);
+});
+
+test('in Bypass the plan is approved without a card, as the first approach when there are several', async () => {
+  const shown = async (): Promise<SessionAskOutcome> => { throw new Error('no card in Bypass'); };
+  const one = await reviewPlan('one', 'bypassPermissions', shown);
+  assert.equal(one.got, 'plan:plan_approve');
+  assert.deepEqual(one.cards, []);
+  const three = await reviewPlan('three', 'bypassPermissions', shown);
+  assert.equal(three.got, 'plan:plan_opt_0');
+  assert.deepEqual(three.cards, []);
+  assert.deepEqual([...one.grants, ...three.grants], []);
+});
+
+test('an unattended mission, or no card at all, rejects the plan: never a Revise loop nobody answers', async () => {
+  const unattended = await reviewPlan('three', 'acceptEdits', async () => ({ answered: false, reason: 'unattended mission: nobody can answer' }));
+  assert.equal(unattended.got, 'plan:plan_reject_and_exit');
+  assert.equal(unattended.cards.length, 1);
+  assert.deepEqual(unattended.told, []);
+  const noChannel = await reviewPlan('one', 'default');
+  assert.equal(noChannel.got, 'plan:plan_reject_and_exit');
+  assert.deepEqual(noChannel.grants, []);
+});
+
+test('the plan hook claims Kimi Code\'s plan review only: its other requests stay with the daemon', async () => {
+  const hook = KIMI_CODE_AGENT.permissionRequest!;
+  const cards = {
+    ask: async () => { throw new Error('no card'); },
+    approvePlan: async () => { throw new Error('no card'); },
+  } as unknown as Parameters<typeof hook>[1];
+  const grant = { optionId: 'approve_once', name: 'Approve once', kind: 'allow_once' };
+  const reject = { optionId: 'reject', name: 'Reject', kind: 'reject_once' };
+  assert.equal(await hook({ toolCall: { title: 'Bash' }, options: [grant, reject], permissionMode: 'acceptEdits' }, cards), null);
+  // A tool named like the plan tool, without the plan review's options, is a grant too.
+  assert.equal(await hook({ toolCall: { title: 'ExitPlanMode' }, options: [grant, reject], permissionMode: 'acceptEdits' }, cards), null);
+});
+
+test('a mission\'s thinking level goes through `thinking`, after the model it belongs to', async () => {
+  const run = await kimiSession({ model: 'kimi-code/k3.1-pro', reasoningEffort: 'low' });
+  assert.deepEqual(run.calls, ['set_model kimi-code/k3.1-pro', 'thinking=low']);
+  assert.equal(run.state, 'model:kimi-code/k3.1-pro thinking:low');
+  assert.deepEqual(run.refused, []);
+
+  const highspeed = await kimiSession({ model: 'kimi-code/kimi-for-coding-highspeed', reasoningEffort: 'on' });
+  assert.deepEqual(highspeed.calls, ['set_model kimi-code/kimi-for-coding-highspeed', 'thinking=on']);
+  assert.equal(highspeed.state, 'model:kimi-code/kimi-for-coding-highspeed thinking:on');
+});
+
+test('a level the model lacks is reported in the chat, with Kimi Code\'s reason, and the mission goes on', async () => {
+  const run = await kimiSession({ model: 'kimi-code/kimi-for-coding-highspeed', reasoningEffort: 'max' });
+  assert.deepEqual(run.calls, ['set_model kimi-code/kimi-for-coding-highspeed', 'thinking=max']);
+  assert.equal(run.refused.length, 1);
+  assert.equal(run.refused[0]!.requested_effort, 'max');
+  assert.match(String(run.refused[0]!.effort_reason), /Unknown thinking value: max/);
+  assert.equal(run.refused[0]!.requested_model, undefined, 'the model itself was applied');
+  assert.match(run.state, /^model:kimi-code\/kimi-for-coding-highspeed /);
+});
+
+test('no level chosen sends none: Kimi Code keeps its own', async () => {
+  const run = await kimiSession({ model: 'kimi-code/k3.1-pro' });
+  assert.deepEqual(run.calls, ['set_model kimi-code/k3.1-pro']);
+  assert.equal(run.state, 'model:kimi-code/k3.1-pro thinking:max');
+  assert.deepEqual(run.refused, []);
+});
+
+test('an agent left on a model Kimi Code has retired is told so, and runs on Kimi Code\'s default', async () => {
+  const run = await kimiSession({ model: 'kimi-code/k3', reasoningEffort: 'high' }, { FAKE_KIMI_RETIRED: '1' });
+  assert.equal(run.refused.length, 1);
+  const notice = run.refused[0]!;
+  assert.equal(notice.requested_model, 'kimi-code/k3');
+  assert.equal(notice.active_model, 'kimi-code/kimi-for-coding');
+  // Kimi Code answers "Internal error" and puts the reason in `data.details`: that is what the chat must say.
+  assert.match(String(notice.model_reason), /Model "kimi-code\/k3" is not configured in config\.toml/);
+  assert.equal(notice.requested_effort, undefined, 'the level exists on the model that runs');
+  assert.equal(run.state, 'model:kimi-code/kimi-for-coding thinking:high');
+});
+
+test('a model change reaches the running Kimi Code session, through the pipes the mission token is sealed on', async () => {
+  const child = nodeSpawn(process.execPath, [FAKE_KIMI], { stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
+  child.stderr.resume();
+  const events: NormalizedEvent[] = [];
+  const spawn = opts();
+  const seal = openLaunchSeal(spawn.missionId, 'kimi-code', spawn, () => 'issued-token');
+  const backend = getBackend('kimi-code');
+  // With the token in `mcpEnv`, the plugin's driver writes through a sealed stdin, not the process's own.
+  const driver = backend.openSession!({
+    io: { stdin: child.stdin, stdout: child.stdout },
+    spawn,
+    host: { emit: (ev) => { events.push(ev); }, requestPermission: async () => ({ allow: true }) },
+    mcpEnv: { TIMON_API_TOKEN: 'issued-token' },
+  });
+  try {
+    await driver.start();
+    assert.ok(backend.setModel, 'the backend switches models live');
+    assert.equal(await backend.setModel(child, 'kimi-code/k3.1-pro'), true);
+    events.length = 0;
+    await driver.prompt('state');
+    assert.equal(said(events), 'model:kimi-code/k3.1-pro thinking:max');
+  } finally {
+    driver.close();
+    child.kill('SIGKILL');
+    closeLaunchSeal(seal);
+  }
+});
+
+/* ── Native compaction ─────────────────────────────────────────────────── */
+
+test('compacting is Kimi Code\'s own `/compact`, in the same session, not a summary in a new mission', () => {
+  assert.equal(KIMI_CODE_AGENT.compact?.command, '/compact');
+  assert.deepEqual(dialect().nativeCompact, { command: '/compact' });
+});
+
+test('what Kimi Code says of a compaction is read as it says it', () => {
+  assert.deepEqual(kimiCompactNotice('Context compaction started — it runs in the background and the compacted context applies once it finishes.'), { state: 'running' });
+  assert.deepEqual(kimiCompactNotice('Context compaction scheduled — it will run right after the current turn finishes.'), { state: 'running' });
+  assert.deepEqual(
+    kimiCompactNotice('Context compaction started — …Compaction completed.\n- Messages compacted: 42\n- Tokens before: 187,654\n- Tokens after: 9,876'),
+    { state: 'done', preTokens: 187654, postTokens: 9876 },
+  );
+  assert.deepEqual(kimiCompactNotice('Context compaction started — …Compaction completed.'), { state: 'done' });
+  for (const failed of ['Context compaction started — …Compaction cancelled.', 'Compaction is blocked by the current turn; retry when the turn is idle.', '/compact failed: no session']) {
+    assert.deepEqual(kimiCompactNotice(failed), { state: 'failed' }, failed);
+  }
+  assert.equal(kimiCompactNotice('Hello'), null);
+});
+
+test('through the backend: `/compact` goes alone, waits for Kimi Code\'s compaction, and ends on its boundary', async () => {
+  const s = open({}, {}, FAKE_KIMI);
+  try {
+    await s.driver.start();
+    assert.equal((await s.driver.prompt('/compact')).stopReason, 'end_turn');
+    const boundary = s.events.find((e) => e.type === 'system' && (e.payload as { subtype?: string }).subtype === 'compact_boundary');
+    assert.ok(boundary, 'the compaction runner needs a compact_boundary');
+    assert.deepEqual((boundary.payload as { compact_metadata: unknown }).compact_metadata, { trigger: 'manual', pre_tokens: 12345, post_tokens: 1234 });
+    assert.ok(s.events.indexOf(boundary) < s.events.map((e) => e.type).lastIndexOf('result'), 'before the end of the turn');
+    const from = s.events.length;
+    await s.driver.prompt('calls');
+    assert.ok((JSON.parse(said(s.events.slice(from))) as string[]).includes('compact blocks=1'), 'the command, without Timon\'s instructions in front');
+  } finally {
+    s.close();
+  }
+});
+
+test('a Kimi Code compaction that is cancelled ends the turn without a boundary', async () => {
+  const s = open({}, { FAKE_KIMI_COMPACT: 'cancel' }, FAKE_KIMI);
+  try {
+    await s.driver.start();
+    assert.equal((await s.driver.prompt('/compact')).stopReason, 'end_turn');
+    assert.equal(s.events.some((e) => e.type === 'system' && (e.payload as { subtype?: string }).subtype === 'compact_boundary'), false);
+  } finally {
+    s.close();
+  }
 });
 
 /* ── The version floor ─────────────────────────────────────────────────── */
@@ -324,4 +705,21 @@ test('an unreadable version is no verdict: the launch goes ahead', async () => {
   const unpinned = floored('0.1.0');
   await unpinned.definition.launch(opts(), { ...PROFILE, minCliVersion: undefined });
   assert.deepEqual(unpinned.asked, [], 'a profile without a floor asks nothing');
+});
+
+/* Last: the catalogue's probe starts every profile's agent, and the Kimi Code stand-in rewrites ARGV_FILE. */
+test('the catalogue\'s model probe starts Kimi Code with the daemon\'s KIMI_CODE_HOME', { skip: !posix }, async () => {
+  const { primeModelDiscovery } = await import('../backends/catalog.js');
+  const { providerRuntime } = await import('../backends/provider-runtime.js');
+  const started = (): { home?: string | null } | null => {
+    try { return JSON.parse(readFileSync(ARGV_FILE, 'utf8')) as { home?: string | null }; } catch { return null; }
+  };
+  await withMovedKimiHome(async (moved) => {
+    rmSync(ARGV_FILE, { force: true });
+    providerRuntime.acp.forgetModels();
+    primeModelDiscovery();
+    const deadline = Date.now() + 15_000;
+    while (started()?.home !== moved && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(started()?.home, moved, 'the probe looks for the account where the sign-in is');
+  });
 });

@@ -21,7 +21,9 @@
  *    text of the call's `content`, and sends `rawInput` only once they are
  *    whole: the hold lasts as long as the call runs without input.
  *  - `usage_update.cost` is cumulative for the session; a turn's cost is the
- *    difference to its start.
+ *    difference to its start. Its context snapshot (`used` / `size`) goes on
+ *    the turn's `result`, or on a `system/context_usage` row of its own when
+ *    it comes after that `result`.
  *
  * Never throws: an unexpected payload yields `[]`. A missing line is a gap in
  * the transcript, an exception here kills the stream handler.
@@ -98,6 +100,17 @@ function assistantEvent(content: unknown[]): NormalizedEvent {
   return {
     type: 'assistant',
     payload: { type: 'assistant', message: { id: randomUUID(), role: 'assistant', content } },
+  };
+}
+
+/** A context snapshot that came after its turn's `result`, with the same keys
+ *  the `result` carries (`context_tokens`, `context_window`). `type` and
+ *  `subtype` stay the first keys: the history reads the row by that prefix
+ *  (`mission-history-page.ts`). */
+function contextUsageEvent(ctx: { used: number; size: number }): NormalizedEvent {
+  return {
+    type: 'system',
+    payload: { type: 'system', subtype: 'context_usage', context_tokens: ctx.used, context_window: ctx.size },
   };
 }
 
@@ -228,6 +241,8 @@ export class AcpEventMapper {
   private cumulativeCost: number | null = null;
   private turnCostBase = 0;
   private context: { used: number; size: number } | null = null;
+  /** The snapshot the journal holds last, on a `result` or its own row. */
+  private shownContext: { used: number; size: number } | null = null;
   private resulted = false;
 
   constructor(opts: AcpEventMapperOptions = {}) {
@@ -266,6 +281,33 @@ export class AcpEventMapper {
     if (!t) return null;
     const rawInput = isEmptyInput(t.rawInput) ? (parsedArgs(t.streamedArgs) ?? t.rawInput) : t.rawInput;
     return { title: t.title, kind: t.kind, rawInput };
+  }
+
+  /**
+   * The agent compacted its session (`AcpCompact`): what it said so far, then the `system/compact_boundary`
+   * the chat and the compaction runner read, the same row Claude Code writes. The context left after it, when
+   * the agent said it, becomes the snapshot the turn's `result` carries: the gauge drops at once instead of
+   * at the next turn.
+   */
+  compacted(meta: { preTokens?: number; postTokens?: number } = {}): NormalizedEvent[] {
+    try {
+      const pre = num(meta.preTokens);
+      const post = num(meta.postTokens);
+      if (post !== null && this.context) this.context = { used: post, size: this.context.size };
+      return [
+        ...this.flushBuffers(),
+        {
+          type: 'system',
+          payload: {
+            type: 'system',
+            subtype: 'compact_boundary',
+            compact_metadata: { trigger: 'manual', ...(pre !== null ? { pre_tokens: pre } : {}), ...(post !== null ? { post_tokens: post } : {}) },
+          },
+        },
+      ];
+    } catch {
+      return [];
+    }
   }
 
   /** End of turn: flushes what is buffered and emits the ONE `result`. A second
@@ -312,8 +354,7 @@ export class AcpEventMapper {
       case 'plan':
         return this.onPlan(u);
       case 'usage_update':
-        this.onUsageUpdate(u);
-        return [];
+        return this.onUsageUpdate(u);
       default:
         // user_message_chunk (history replay), available_commands_update,
         // config_option_update, current_mode_update, session_info_update and
@@ -469,10 +510,23 @@ export class AcpEventMapper {
     ];
   }
 
-  private onUsageUpdate(u: AcpRecord): void {
+  private onUsageUpdate(u: AcpRecord): NormalizedEvent[] {
     const used = num(u.used);
     const size = num(u.size);
     if (used !== null && size !== null) this.context = { used, size };
+    this.readCost(u);
+    // An update that comes after the turn's reply finds its `result` out
+    // already. Kimi Code's journal shows it: no snapshot on a process's first
+    // turn, the previous turn's on every later one. Its own row keeps the
+    // gauge in step instead of one turn behind.
+    const ctx = this.context;
+    const shown = this.shownContext;
+    if (!this.resulted || !ctx || (shown && shown.used === ctx.used && shown.size === ctx.size)) return [];
+    this.shownContext = ctx;
+    return [contextUsageEvent(ctx)];
+  }
+
+  private readCost(u: AcpRecord): void {
     const cost = asRecord(u.cost);
     // Only a USD amount is comparable to `total_cost_usd`; a token-priced
     // currency or a bare number of unknown unit is left out rather than guessed.
@@ -526,6 +580,7 @@ export class AcpEventMapper {
         ...(this.context ? { context_tokens: this.context.used, context_window: this.context.size } : {}),
       },
     });
+    this.shownContext = this.context;
     return out;
   }
 }

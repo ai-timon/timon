@@ -15,6 +15,7 @@
  * SDK's testing kit runs the same code a mission does.
  */
 import type { SessionAskOutcome, SessionAskRequest, SessionHost, SessionQuestion } from '../types.js';
+import type { PermissionMode } from '../permission-models.js';
 import {
   askRequestProblem,
   PLAN_APPROVE_DESCRIPTION,
@@ -51,17 +52,26 @@ export type AcpCardAnswer = {
   readonly text: string | null;
 };
 
-/** A plan put to the person: a title, the plan itself (plain text or Markdown, line breaks kept) and its steps. */
+/**
+ * A plan put to the person: a title, the plan itself (plain text or Markdown, line breaks kept) and its steps.
+ * `choices`: the approaches the agent offers, each a way to approve the plan (1 to 3, distinct labels, none
+ * equal to the reject choice). They replace the card's single approve choice; absent = that one.
+ */
 export type AcpPlanApproval = {
   readonly title: string;
   readonly plan: string;
   readonly steps?: readonly string[];
+  readonly choices?: readonly AcpCardOption[];
 };
 
-/** `note`: what the person typed beside their verdict, `null` when nothing. */
+/**
+ * `note`: what the person typed beside their verdict, `null` when nothing. `choice`: the id of the approach
+ * approved, when the plan offered `choices` (absent otherwise, and on a rejection).
+ */
 export type AcpPlanVerdict = {
   readonly approved: boolean;
   readonly note: string | null;
+  readonly choice?: string;
 };
 
 /**
@@ -84,7 +94,7 @@ export type AcpExtensionCards = {
   readonly signal: AbortSignal;
   /** Opens a question card. `id` ties the card to the request (the agent's own call id, when it sends one). */
   ask(questions: readonly AcpCardQuestion[], options?: { readonly id?: string | null }): Promise<AcpCardOutcome<Readonly<Record<string, AcpCardAnswer>>>>;
-  /** Puts a plan to the person: a card with the plan and two choices, approve or reject, plus a remark. */
+  /** Puts a plan to the person: a card with the plan, approve (or one of its `choices`) or reject, plus a remark. */
   approvePlan(plan: AcpPlanApproval, options?: { readonly id?: string | null }): Promise<AcpCardOutcome<AcpPlanVerdict>>;
 };
 
@@ -96,6 +106,33 @@ export type AcpExtensionCards = {
  * seconds later otherwise.
  */
 export type AcpExtensionHandler = (params: unknown, cards: AcpExtensionCards) => Promise<unknown>;
+
+/** A `session/request_permission` of the agent, as a provider's own hook sees it (`AcpAgentSpec.permissionRequest`). */
+export type AcpPermissionAsk = {
+  /** The `toolCall` object as the agent sent it (`toolCallId`, `title`, `content`…), unchecked: validate it. */
+  readonly toolCall: Readonly<Record<string, unknown>>;
+  /** The agent's options, as sent: `kind` is `allow_once`, `reject_once`… (left open). */
+  readonly options: readonly { readonly optionId: string; readonly name: string; readonly kind: string }[];
+  /** The mission's permission mode when the agent asks (it can change mid-mission); `null` when it has none. */
+  readonly permissionMode: PermissionMode | null;
+};
+
+/**
+ * The hook's reply to the agent: one of the options it offered, or `cancelled`. `tellAfterTurn`: a message
+ * the reply has no room for (a remark typed on the card), handed to the agent as its next prompt once its
+ * turn has ended (`SessionHost.tellAfterTurn`); dropped on a host with no conversation to continue.
+ */
+export type AcpPermissionAnswer =
+  | { readonly outcome: 'selected'; readonly optionId: string; readonly tellAfterTurn?: string }
+  | { readonly outcome: 'cancelled' };
+
+/**
+ * Answers a permission request the provider recognises as its agent's own, before the daemon's
+ * Allow/Deny card (a plan review, say). `null`: not one of its own, and the daemon answers it as usual.
+ * An `optionId` the agent did not offer is answered `cancelled`; a throw, as if `null` came back. Same
+ * cards, same wait and ceiling as an extension request.
+ */
+export type AcpPermissionHook = (request: AcpPermissionAsk, cards: AcpExtensionCards) => Promise<AcpPermissionAnswer | null>;
 
 export const ACP_EXTENSION_METHOD_MAX_CHARS = 120;
 /** The protocol's own methods: a provider extends the protocol, it does not take it over. */
@@ -159,6 +196,25 @@ function planQuestion(plan: AcpPlanApproval): string {
   return clipText(body, SESSION_QUESTION_MAX_CHARS);
 }
 
+/** The most approaches a plan card offers: with the reject choice, the four options a card holds. */
+const ACP_PLAN_MAX_CHOICES = 3;
+
+/** Why a plan's approaches cannot go on its card, or `null`. */
+function planChoicesProblem(choices: readonly AcpCardOption[]): string | null {
+  if (choices.length < 1 || choices.length > ACP_PLAN_MAX_CHOICES) return `1 to ${ACP_PLAN_MAX_CHOICES} approaches, not ${choices.length}`;
+  const ids = new Set<string>();
+  const labels = new Set<string>([PLAN_REJECT_LABEL]);
+  for (const [i, c] of choices.entries()) {
+    if (typeof c?.id !== 'string' || !c.id) return `approach ${i + 1}: no id`;
+    if (typeof c.label !== 'string' || !c.label.trim()) return `approach ${i + 1}: no label`;
+    if (ids.has(c.id)) return `approach ${i + 1}: the same id as another approach`;
+    if (labels.has(c.label)) return `approach ${i + 1}: the same label as another choice of the card`;
+    ids.add(c.id);
+    labels.add(c.label);
+  }
+  return null;
+}
+
 /**
  * The cards lent to a handler. `ask` is the host's (absent on a host nobody can
  * answer); `signal` is the agent's wait. Never rejects.
@@ -192,20 +248,25 @@ export function acpExtensionCards(ask: SessionHost['ask'], signal: AbortSignal):
       return { outcome: 'answered', value };
     },
     async approvePlan(plan, options) {
+      const choices = plan.choices ?? null;
+      const defect = choices ? planChoicesProblem(choices) : null;
+      if (defect) return { outcome: 'unanswered', reason: `the plan cannot be shown: ${defect}` };
+      const approve = choices
+        ? choices.map((c) => ({ label: c.label, description: c.description || PLAN_APPROVE_DESCRIPTION }))
+        : [{ label: PLAN_APPROVE_LABEL, description: PLAN_APPROVE_DESCRIPTION }];
       const question: SessionQuestion = {
         question: planQuestion(plan),
         header: PLAN_CARD_HEADER,
-        options: [
-          { label: PLAN_APPROVE_LABEL, description: PLAN_APPROVE_DESCRIPTION },
-          { label: PLAN_REJECT_LABEL, description: PLAN_REJECT_DESCRIPTION },
-        ],
+        options: [...approve, { label: PLAN_REJECT_LABEL, description: PLAN_REJECT_DESCRIPTION }],
       };
       const got = await open({ id: options?.id ?? null, questions: [question] });
       if (got === 'cancelled') return { outcome: 'cancelled' };
       if (!got.answered) return { outcome: 'unanswered', reason: got.reason };
       const answer = got.answers[question.question] ?? { picked: [], text: null };
       // A remark with no choice ticked is not an approval: the plan waits on the person's yes.
-      return { outcome: 'answered', value: { approved: answer.picked.includes(PLAN_APPROVE_LABEL), note: answer.text } };
+      if (!choices) return { outcome: 'answered', value: { approved: answer.picked.includes(PLAN_APPROVE_LABEL), note: answer.text } };
+      const chosen = choices.find((c) => answer.picked.includes(c.label));
+      return { outcome: 'answered', value: chosen ? { approved: true, note: answer.text, choice: chosen.id } : { approved: false, note: answer.text } };
     },
   };
 }

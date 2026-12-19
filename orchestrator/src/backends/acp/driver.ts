@@ -25,12 +25,16 @@ import type {
 } from '../types.js';
 import {
   AcpRpcError, AcpTransport, AcpTransportError,
-  type AcpContentBlock, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
+  type AcpContentBlock, type AcpElicitationResponse, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
-import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler, type AcpPermissionHook } from './extensions.js';
+import type { PermissionMode } from '../permission-models.js';
+import { announcedAdditionalDirectories } from './additional-dirs.js';
+import { parseElicitation } from './elicitation.js';
+import type { AcpCompact, AcpCompactNotice } from './provider.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
 export const RPC_AUTH_REQUIRED = -32000;
@@ -46,6 +50,10 @@ const AUTHENTICATE_TIMEOUT_MS = 30_000;
 /** A card nobody answers. The host bounds it too (autonomous missions); this is
  *  the floor under a host that does not, so the agent is never blocked on us. */
 const DEFAULT_PERMISSION_WAIT_MS = 40 * 60_000;
+/** A compaction the agent runs after its reply (`AcpCompactNotice` `running`): how long the turn waits for its
+ *  notice. Past the compaction runner's own limit (`TIMON_SUMMARY_TIMEOUT_MS`, 5 min by default), so the
+ *  runner is the one that reports a slow compaction; this only frees the session. */
+const DEFAULT_COMPACT_WAIT_MS = 10 * 60_000;
 const MAX_ERROR_CHARS = 500;
 
 export type AcpDriverOptions = {
@@ -84,6 +92,14 @@ export type AcpDriverOptions = {
    *  user's configuration and may refresh a token. Called after `initialize`,
    *  with what the agent announced it takes (`AcpAgentMcp`). */
   mcpServers: (agent: AcpAgentMcp) => Promise<AcpSessionMcpServer[]>;
+  /**
+   * Absolute folders the session adds to its workspace besides `cwd` (`additionalDirectories` of
+   * `session/new`): the agent's `write` extra folders (`additional-dirs.ts`). Sent only to an agent that
+   * announced `sessionCapabilities.additionalDirectories`, and only to `session/new`: Kimi Code ignores
+   * the field on `session/resume` and `session/load`, a reopened session keeping the folders it was
+   * created with. Absent or empty = the field is left out.
+   */
+  additionalDirectories?: readonly string[];
   /** This agent never asks (cf. `SessionCapabilities.permissionsByAgent`). */
   permissionsByAgent: boolean;
   /** Only for the messages and the init event: which profile this is. */
@@ -104,13 +120,30 @@ export type AcpDriverOptions = {
   fenced?: () => boolean;
   /** The agent's own blocking requests the provider answers (`AcpAgentSpec.extensionRequests`). */
   extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+  /** How the agent compacts its own session (`AcpAgentSpec.compact`): a prompt that is its `command` is a compaction turn. */
+  compact?: AcpCompact;
+  /** The permission requests the provider answers itself (`AcpAgentSpec.permissionRequest`), asked first. */
+  permissionRequest?: AcpPermissionHook;
+  /** The mission's permission mode as the hook reads it, read at each request: the level can change
+   *  mid-mission (`sessionModeNow`). `null`/absent = none. */
+  permissionModeNow?: () => PermissionMode | null;
   clientVersion?: string;
   requestTimeoutMs?: number;
   turnIdleTimeoutMs?: number;
   cancelGraceMs?: number;
   permissionWaitMs?: number;
+  compactWaitMs?: number;
   /** Called once, when the driver lets go of the pipes. */
   onClose?: () => void;
+};
+
+/** A compaction turn: what the agent said of it, and the wait for its notice once it replied. */
+type Compaction = {
+  readonly compact: AcpCompact;
+  said: string;
+  notice: AcpCompactNotice | null;
+  /** Set while the turn waits past the agent's reply; called with the reason the wait ends. */
+  wake: ((why: 'notice' | 'stopped') => void) | null;
 };
 
 type Turn = {
@@ -120,6 +153,7 @@ type Turn = {
   graceTimer: NodeJS.Timeout | null;
   /** Settles the turn without the agent's reply (cancel that was not obeyed). */
   force: () => void;
+  compaction: Compaction | null;
 };
 
 function asRecord(v: unknown): AcpRecord | null {
@@ -130,10 +164,45 @@ function str(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null;
 }
 
+/** A prompt that is the compaction command, with or without an instruction. */
+function isCommand(text: string, command: string): boolean {
+  const t = text.trim();
+  return t === command || t.startsWith(`${command} `) || t.startsWith(`${command}\n`);
+}
+
+function tokens(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
+/** What a provider's `notice` returned, kept only when it has the right shape:
+ *  a plugin's reading of the agent's words must not break the turn. */
+function checkedNotice(v: unknown): AcpCompactNotice | null {
+  const r = asRecord(v);
+  if (!r) return null;
+  if (r.state === 'running') return { state: 'running' };
+  if (r.state === 'failed') return { state: 'failed' };
+  if (r.state !== 'done') return null;
+  const preTokens = tokens(r.preTokens);
+  const postTokens = tokens(r.postTokens);
+  return {
+    state: 'done',
+    ...(preTokens !== undefined ? { preTokens } : {}),
+    ...(postTokens !== undefined ? { postTokens } : {}),
+  };
+}
+
 /** One line, bounded: an error that ends up in the chat and in `result`. */
 function clip(text: string): string {
   const one = text.replace(/\s+/g, ' ').trim();
   return one.length > MAX_ERROR_CHARS ? `${one.slice(0, MAX_ERROR_CHARS)}…` : one;
+}
+
+/** Why the agent refused a setting, for the chat: its message, and the
+ *  `data.details` it may put the actual reason in (Kimi Code answers a model
+ *  it no longer has with "Internal error" and the reason there). */
+function refusal(err: AcpRpcError): string {
+  const details = str(asRecord(err.data)?.details);
+  return clip(details && !err.message.includes(details) ? `${err.message}: ${details}` : err.message);
 }
 
 function describe(err: unknown): string {
@@ -338,12 +407,37 @@ function optionFor(options: readonly AcpPermissionOption[], allow: boolean): Acp
 }
 
 /**
+ * Options that answer a question rather than grant a tool use: more than one `allow_once`. A grant
+ * offers one way to allow once (several ways to allow always, at most: Qwen Code's "always allow this
+ * server" and "this tool"); a question offers one `allow_once` per answer, as Kimi Code does with its
+ * AskUserQuestion when the client takes no form elicitation. Picking "the" allow option there would
+ * pick an answer nobody gave.
+ */
+function permissionOptionsAreChoices(options: readonly AcpPermissionOption[]): boolean {
+  return options.filter((o) => o.kind === 'allow_once').length > 1;
+}
+
+/** The text a permission request shows beside its title: its first text content. */
+function callText(call: AcpRecord): string | null {
+  if (!Array.isArray(call.content)) return null;
+  for (const item of call.content.slice(0, 16)) {
+    const inner = asRecord(asRecord(item)?.content);
+    if (inner?.type === 'text') {
+      const text = str(inner.text)?.trim();
+      if (text) return text;
+    }
+  }
+  return null;
+}
+
+/**
  * `session/new`; on `auth_required`, once, the method the provider declared if the agent announced it in `initialize`,
  * then `session/new` again. Any refusal of that detour leaves the original `auth_required` to report; a dead agent
  * surfaces as itself. Shared by the session driver and the model probe, so both sign in the same way.
  */
 export async function newSessionAuthenticating(
-  transport: AcpTransport, init: AcpRecord, params: { cwd: string; mcpServers: AcpSessionMcpServer[] }, authenticateWith: string | undefined,
+  transport: AcpTransport, init: AcpRecord,
+  params: { cwd: string; mcpServers: AcpSessionMcpServer[]; additionalDirectories?: string[] }, authenticateWith: string | undefined,
 ): Promise<{ sessionId: string; result: AcpRecord }> {
   try {
     return await transport.newSession(params);
@@ -372,6 +466,8 @@ export class AcpSessionDriver implements SessionDriver {
    *  `session/set_config_option` reply): the way to select a model, and the
    *  thinking levels of the one running. */
   private options: AcpRecord = {};
+  /** The model the session runs, as far as it is known: what a refused switch leaves running. */
+  private activeModel: string | null = null;
   /** The modes the session announced when it opened, `current` kept up to date
    *  by each switch; null = none, and nothing is ever selected. */
   private modes: AnnouncedModes | null = null;
@@ -394,6 +490,7 @@ export class AcpSessionDriver implements SessionDriver {
       io: opts.io,
       onSessionUpdate: (params) => this.onUpdate(params),
       onPermissionRequest: (req, signal) => this.onPermission(req, signal),
+      onElicitationRequest: (params, signal) => this.onElicitation(params, signal),
       ...(opts.extensionRequests && Object.keys(opts.extensionRequests).length
         ? {
           extensionMethods: new Set(Object.keys(opts.extensionRequests)),
@@ -431,7 +528,13 @@ export class AcpSessionDriver implements SessionDriver {
       if (sessionId === null) {
         try {
           const authenticateWith = this.opts.fenced?.() ? undefined : this.opts.authenticateWith;
-          const created = await newSessionAuthenticating(this.transport, init, { cwd: this.opts.cwd, mcpServers: servers }, authenticateWith);
+          const dirs = this.opts.additionalDirectories ?? [];
+          const created = await newSessionAuthenticating(this.transport, init, {
+            cwd: this.opts.cwd,
+            mcpServers: servers,
+            // Never to an agent that did not announce it: one that does not know the field may refuse the session.
+            ...(dirs.length > 0 && announcedAdditionalDirectories(init) ? { additionalDirectories: [...dirs] } : {}),
+          }, authenticateWith);
           sessionId = created.sessionId;
           result = created.result;
         } catch (err) {
@@ -455,6 +558,7 @@ export class AcpSessionDriver implements SessionDriver {
       this.reportModes(asked, selected?.applied ?? asked.length === 0);
       const model = await this.applyModel(sessionId);
       const effort = await this.applyEffort(sessionId);
+      this.activeModel = model.active;
 
       this.sessionInfo = { sessionId, capabilities, resumed };
       this.systemSent = resumed;
@@ -494,6 +598,8 @@ export class AcpSessionDriver implements SessionDriver {
   /** Reopens a stored session. `null` = the agent cannot or will not, and the
    *  caller starts a fresh one: losing history must not lose the mission. */
   private async reopen(sessionId: string, caps: SessionCapabilities, servers: AcpSessionMcpServer[]): Promise<AcpRecord | null> {
+    // No `additionalDirectories`: Kimi Code 2.10.1 ignores them here (its engine merges folders only when a
+    // session is created) and logs a warning. The session keeps the folders it was created with.
     const params = { sessionId, cwd: this.opts.cwd, mcpServers: servers };
     const ways: Array<() => Promise<AcpRecord>> = [];
     if (caps.resume) ways.push(() => this.transport.resumeSession(params));
@@ -531,13 +637,13 @@ export class AcpSessionDriver implements SessionDriver {
     } catch (err) {
       if (!(err instanceof AcpRpcError)) throw err;
       const id = modelConfigId(this.options);
-      if (!id) return clip(err.message);
+      if (!id) return refusal(err);
       try {
         this.keepOptions(await this.transport.setConfigOption(sessionId, id, model));
         return null;
       } catch (err2) {
         if (!(err2 instanceof AcpRpcError)) throw err2;
-        return clip(err2.message);
+        return refusal(err2);
       }
     }
   }
@@ -654,8 +760,9 @@ export class AcpSessionDriver implements SessionDriver {
     } catch (err) {
       if (!(err instanceof AcpRpcError)) throw err;
       // The agent keeps the model's default level; the mission goes on with it.
-      console.warn(`[acp] ${this.opts.profileId}: thinking level ${want} not applied (${clip(err.message)})`);
-      return { requested: want, refused: clip(err.message) };
+      const reason = refusal(err);
+      console.warn(`[acp] ${this.opts.profileId}: thinking level ${want} not applied (${reason})`);
+      return { requested: want, refused: reason };
     }
   }
 
@@ -698,11 +805,17 @@ export class AcpSessionDriver implements SessionDriver {
         return { stopReason: 'cancelled' };
       }
     }
-    const blocks = this.buildPrompt(text, images);
+    const compact = this.opts.compact;
+    const compaction: Compaction | null = compact && isCommand(text, compact.command)
+      ? { compact, said: '', notice: null, wake: null }
+      : null;
+    // The command goes alone: an agent reads a command off the prompt's first text (Kimi Code), and Timon's
+    // instructions in front of it would make it a message to the model. They ride on the next message instead.
+    const blocks: AcpContentBlock[] = compaction ? [{ type: 'text', text: text.trim() }] : this.buildPrompt(text, images);
     this.mapper.beginTurn();
     let force!: () => void;
     const forced = new Promise<'forced'>((resolve) => { force = () => resolve('forced'); });
-    const turn: Turn = { cancelled: false, timedOut: false, idleTimer: null, graceTimer: null, force };
+    const turn: Turn = { cancelled: false, timedOut: false, idleTimer: null, graceTimer: null, force, compaction };
     this.turn = turn;
     this.armIdle();
 
@@ -713,18 +826,32 @@ export class AcpSessionDriver implements SessionDriver {
       const won = await Promise.race([reply, forced]);
       if (won === 'forced') {
         this.stuck = true;
-        this.emit(this.mapper.finishTurn({
+        this.settle(turn, this.mapper.finishTurn({
           stopReason: 'cancelled',
           ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
         }));
         return { stopReason: 'cancelled' };
       }
-      this.emit(this.mapper.finishTurn({
-        stopReason: won.stopReason,
+      let stopReason = won.stopReason;
+      let error = turn.timedOut ? this.timeoutMessage() : undefined;
+      if (compaction && stopReason === 'end_turn') {
+        const ended = await this.compactionEnd(compaction);
+        const notice = compaction.notice;
+        if (ended === 'stopped') {
+          stopReason = 'cancelled';
+          if (turn.timedOut) error = this.timeoutMessage();
+        } else if (ended === 'timeout') {
+          error = 'the agent did not say its compaction ended: the turn was closed, the compaction may still finish in the agent';
+        } else if (notice?.state === 'done') {
+          this.emit(this.mapper.compacted(notice));
+        }
+      }
+      this.settle(turn, this.mapper.finishTurn({
+        stopReason,
         usage: won.usage,
-        ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
+        ...(error ? { error } : {}),
       }));
-      return { stopReason: won.stopReason };
+      return { stopReason };
     } catch (err) {
       const message = describe(err);
       if (this.closed) {
@@ -732,10 +859,10 @@ export class AcpSessionDriver implements SessionDriver {
         // the turn was cut, it did not fail. The rejection stays, per the
         // `close` contract; the thread shows a cut turn, as for the agents
         // whose process is simply killed, not an error.
-        this.emit(this.mapper.finishTurn({ stopReason: 'cancelled' }));
+        this.settle(turn, this.mapper.finishTurn({ stopReason: 'cancelled' }));
         throw new Error(message);
       }
-      this.emit(this.mapper.finishTurn({ error: message }));
+      this.settle(turn, this.mapper.finishTurn({ error: message }));
       // The agent answered with an error but is still there: the turn failed,
       // the session did not. A dead one is the runner's to handle.
       if (this.transport.alive) return { stopReason: 'error' };
@@ -743,6 +870,44 @@ export class AcpSessionDriver implements SessionDriver {
     } finally {
       this.endTurn(turn);
     }
+  }
+
+  /**
+   * How a compaction turn ends once the agent replied: at once when it already said whether it compacted;
+   * else, for an agent that compacts after its reply (`running`), once it says so, the turn is stopped, or
+   * the wait runs out. The agent goes on compacting whichever way the wait ends: nothing is cancelled there.
+   */
+  private async compactionEnd(c: Compaction): Promise<'notice' | 'stopped' | 'timeout'> {
+    if (c.notice?.state !== 'running') return 'notice';
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await new Promise<'notice' | 'stopped' | 'timeout'>((resolve) => {
+        c.wake = resolve;
+        timer = setTimeout(() => resolve('timeout'), this.opts.compactWaitMs ?? DEFAULT_COMPACT_WAIT_MS);
+        timer.unref?.();
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+      c.wake = null;
+    }
+  }
+
+  /** What the agent says during a compaction turn, read by the provider's `notice`. A notice that throws or is malformed says nothing. */
+  private hearCompaction(c: Compaction, params: AcpRecord): void {
+    const u = asRecord(asRecord(params)?.update);
+    if (!u || str(u.sessionUpdate) !== 'agent_message_chunk') return;
+    const content = asRecord(u.content);
+    const text = content && content.type === 'text' ? str(content.text) : null;
+    if (!text) return;
+    c.said += text;
+    let notice: AcpCompactNotice | null = null;
+    try {
+      notice = checkedNotice(c.compact.notice(c.said));
+    } catch {
+      notice = null;
+    }
+    if (notice) c.notice = notice;
+    if (c.notice && c.notice.state !== 'running') c.wake?.('notice');
   }
 
   private timeoutMessage(): string {
@@ -781,12 +946,27 @@ export class AcpSessionDriver implements SessionDriver {
   /** Asks the agent to stop, and gives up waiting if it does not. */
   private stop(turn: Turn): void {
     turn.cancelled = true;
+    // Past the agent's reply to a compaction there is no prompt left to cancel: only the wait ends.
+    if (turn.compaction?.wake) {
+      turn.compaction.wake('stopped');
+      return;
+    }
     if (this.sessionId === null) return;
     this.transport.cancel(this.sessionId);
     if (!turn.graceTimer) {
       turn.graceTimer = setTimeout(() => turn.force(), this.opts.cancelGraceMs ?? DEFAULT_CANCEL_GRACE_MS);
       turn.graceTimer.unref?.();
     }
+  }
+
+  /**
+   * Ends the turn, THEN hands its last events on: the runner reacts to the
+   * `result` at once, inside `emit` (a model switch asked during the turn is
+   * applied there), and must find the session idle.
+   */
+  private settle(turn: Turn, events: NormalizedEvent[]): void {
+    this.endTurn(turn);
+    this.emit(events);
   }
 
   private endTurn(turn: Turn): void {
@@ -810,13 +990,47 @@ export class AcpSessionDriver implements SessionDriver {
     turn.idleTimer.unref?.();
   }
 
+  /**
+   * Switches the model of the open session, between two turns. `false` when no
+   * session is open, a turn runs (the runner queues the switch to its end) or the
+   * agent refuses the model: the refusal is said in the chat, as at the start.
+   *
+   * The thinking level the mission asked for is selected again on the new model:
+   * an agent may keep the previous model's level across the change, one the new
+   * model does not have (Kimi Code 2.10 does). A refused level is said too; the
+   * model switch stands.
+   */
   async setModel(model: string): Promise<boolean> {
-    if (this.turn || this.switchingMode || this.sessionId === null || this.closed) return false;
+    const want = model.trim();
+    if (!want || this.turn || this.switchingMode || this.sessionId === null || this.closed || this.stuck) return false;
+    const sessionId = this.sessionId;
+    let refused: string | null;
     try {
-      return (await this.selectModel(this.sessionId, model)) === null;
+      refused = await this.selectModel(sessionId, want);
     } catch {
       return false;
     }
+    if (refused !== null) {
+      console.warn(`[acp] ${this.opts.profileId}: model ${want} not applied (${refused})`);
+      this.notApplied({ requested_model: want, active_model: this.activeModel, model_reason: refused });
+      return false;
+    }
+    this.activeModel = want;
+    let effort: { requested: string | null; refused: string | null } = { requested: null, refused: null };
+    try {
+      effort = await this.applyEffort(sessionId);
+    } catch {
+      // The agent died between the two requests: the runner sees the exit.
+    }
+    if (effort.refused !== null) this.notApplied({ requested_effort: effort.requested, effort_reason: effort.refused });
+    return true;
+  }
+
+  private notApplied(fields: AcpRecord): void {
+    this.emit([{
+      type: MODEL_NOT_APPLIED,
+      payload: { type: MODEL_NOT_APPLIED, backend: this.opts.profileId, ...fields },
+    }]);
   }
 
   /* ── From the agent ──────────────────────────────────────────────────── */
@@ -828,10 +1042,17 @@ export class AcpSessionDriver implements SessionDriver {
     if (sid && this.sessionId && sid !== this.sessionId) return;
     this.armIdle();
     this.emit(this.mapper.update(params));
+    const compaction = this.turn?.compaction;
+    if (compaction) this.hearCompaction(compaction, params);
   }
 
   private async onPermission(req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse> {
     if (this.sessionId !== null && req.sessionId !== this.sessionId) return { outcome: 'cancelled' };
+    const own = this.opts.permissionRequest ? await this.providerPermission(this.opts.permissionRequest, req, signal) : null;
+    if (own) return own;
+    // A question, not a grant: the person picks the answer on a question card. Never the Allow/Deny
+    // card, whose Allow (or a mode that allows on its own) would pick one for them.
+    if (permissionOptionsAreChoices(req.options)) return this.withCards(signal, false, (cards) => this.askChoices(req, cards));
     this.pendingPermissions += 1;
     this.armIdle();
     try {
@@ -844,6 +1065,55 @@ export class AcpSessionDriver implements SessionDriver {
   }
 
   /**
+   * The provider's own reading of a permission request, with the cards lent as for an extension request.
+   * `null` (not its own, or a hook that threw): the daemon answers as usual. An option the agent did not
+   * offer is never sent: `cancelled`.
+   */
+  private async providerPermission(hook: AcpPermissionHook, req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse | null> {
+    let permissionMode: PermissionMode | null = null;
+    try {
+      permissionMode = this.opts.permissionModeNow?.() ?? null;
+    } catch {
+      // An unreadable level is none: the hook then leaves a plan review to the cards.
+    }
+    const request = { toolCall: req.toolCall, options: req.options, permissionMode };
+    const answer = await this.withCards(signal, false, (cards) => hook(request, cards)).catch((err: unknown) => {
+      console.warn(`[acp] ${this.opts.profileId}: permission hook failed (${(err as Error)?.message ?? 'unknown error'})`);
+      return null;
+    });
+    // A plugin is JavaScript too: anything but an answer is "not mine".
+    if (!answer || typeof answer !== 'object') return null;
+    if (answer.outcome !== 'selected') return { outcome: 'cancelled' };
+    if (!req.options.some((o) => o.optionId === answer.optionId)) {
+      console.warn(`[acp] ${this.opts.profileId}: permission hook picked an option the agent did not offer`);
+      return { outcome: 'cancelled' };
+    }
+    const later = typeof answer.tellAfterTurn === 'string' ? answer.tellAfterTurn.trim() : '';
+    if (later && !signal.aborted) this.opts.host.tellAfterTurn?.(later);
+    return { outcome: 'selected', optionId: answer.optionId };
+  }
+
+  /**
+   * A permission request whose options are answers, put to the person as one question. Anything but
+   * an answer picked on the card is the agent's own way out (its `reject_once`, "Skip" for Kimi Code),
+   * else `cancelled`.
+   */
+  private async askChoices(req: AcpPermissionRequest, cards: AcpExtensionCards): Promise<AcpPermissionResponse> {
+    const skip = req.options.find((o) => o.kind === 'reject_once');
+    const none: AcpPermissionResponse = skip ? { outcome: 'selected', optionId: skip.optionId } : { outcome: 'cancelled' };
+    const call = req.toolCall;
+    const question = callText(call) ?? str(call.title)?.trim() ?? null;
+    if (!question) return none;
+    const answers = req.options.filter((o) => !o.kind.startsWith('reject'));
+    const got = await cards.ask(
+      [{ id: 'choice', question, options: answers.map((o) => ({ id: o.optionId, label: o.name })) }],
+      { id: str(call.toolCallId) },
+    );
+    const picked = got.outcome === 'answered' ? got.value.choice?.selected[0] : undefined;
+    return picked !== undefined ? { outcome: 'selected', optionId: picked } : none;
+  }
+
+  /**
    * One of the agent's own blocking requests, answered by the provider's handler with the cards the
    * host lends. Like a permission card, the wait is the person's time (the silence timer pauses) and
    * has the same ceiling, after which the handler is told the agent stopped waiting.
@@ -852,16 +1122,48 @@ export class AcpSessionDriver implements SessionDriver {
     const handler = this.opts.extensionRequests?.[method];
     if (!handler) throw new Error('no handler');
     const named = asRecord(params)?.sessionId;
+    const foreign = typeof named === 'string' && this.sessionId !== null && named !== this.sessionId;
+    return this.withCards(signal, foreign, (cards) => handler(params, cards));
+  }
+
+  /**
+   * A form the agent asks the person to fill in (`elicitation/create`), shown as a question card. A
+   * form the card cannot show, a card closed or that nobody may answer (an unattended mission) is a
+   * `decline`; a wait the agent or the ceiling ended is a `cancel`. Never an answer nobody gave.
+   */
+  private async onElicitation(params: AcpRecord, signal: AbortSignal): Promise<AcpElicitationResponse> {
+    const parsed = parseElicitation(params);
+    if (!parsed.ok) {
+      console.warn(`[acp] ${this.opts.profileId}: form declined (${parsed.reason})`);
+      return { action: 'decline' };
+    }
+    const { form } = parsed;
+    if (this.sessionId === null || form.sessionId !== this.sessionId) return { action: 'decline' };
+    return this.withCards(signal, false, async (cards): Promise<AcpElicitationResponse> => {
+      const got = await cards.ask(form.questions, { id: form.toolCallId });
+      if (got.outcome === 'cancelled') return { action: 'cancel' };
+      if (got.outcome === 'unanswered') return { action: 'decline' };
+      const content = form.content(got.value);
+      return content ? { action: 'accept', content } : { action: 'decline' };
+    });
+  }
+
+  /**
+   * Lends the cards for a wait on the person: the silence timer pauses meanwhile, and the wait ends
+   * with the agent's (`signal`) or at the permission ceiling. `foreign`: the request names another
+   * session, and the cards are lent already stopped.
+   */
+  private async withCards<T>(signal: AbortSignal, foreign: boolean, run: (cards: AcpExtensionCards) => Promise<T>): Promise<T> {
     const wait = new AbortController();
     const stop = (): void => wait.abort();
-    if (signal.aborted || (typeof named === 'string' && this.sessionId !== null && named !== this.sessionId)) wait.abort();
+    if (signal.aborted || foreign) wait.abort();
     signal.addEventListener('abort', stop, { once: true });
     const ceiling = setTimeout(stop, this.opts.permissionWaitMs ?? DEFAULT_PERMISSION_WAIT_MS);
     ceiling.unref?.();
     this.pendingPermissions += 1;
     this.armIdle();
     try {
-      return await handler(params, acpExtensionCards(this.opts.host.ask?.bind(this.opts.host), wait.signal));
+      return await run(acpExtensionCards(this.opts.host.ask?.bind(this.opts.host), wait.signal));
     } finally {
       clearTimeout(ceiling);
       signal.removeEventListener('abort', stop);
@@ -930,6 +1232,7 @@ export class AcpSessionDriver implements SessionDriver {
     if (this.closed) return;
     this.closed = true;
     const turn = this.turn;
+    turn?.compaction?.wake?.('stopped');
     if (turn) this.endTurn(turn);
     this.transport.dispose();
     this.opts.onClose?.();

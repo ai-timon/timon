@@ -15,7 +15,7 @@
  */
 import { z } from 'zod';
 import { dbApi, type EventRow } from './db.js';
-import { CHAT_VIEW_SQL, INIT_PREFIX, INIT_ROW_SQL, keepLatestState, likeContains } from './mission-events-view.js';
+import { CHAT_VIEW_SQL, INIT_PREFIX, INIT_ROW_SQL, keepLatestState, likeContains, likePrefix } from './mission-events-view.js';
 
 /** Rows of a page when `before=` comes without `tail=`. */
 export const HISTORY_PAGE_DEFAULT = 300;
@@ -257,26 +257,32 @@ function scan<T>(missionId: string, where: string, params: (string | number)[], 
   return dbApi.scanMissionEvents(missionId, { where: `(${where}) AND ${CHAT_VIEW_SQL}`, params, order, ...extra }) as T[];
 }
 
-function lastContextTokens(missionId: string, cut: number): number {
-  type Row = { type: string; sub: string | null; tin: number | null; tread: number | null; tmake: number | null; ctx: number | null };
-  const rows = scan<Row>(missionId, `id < ? AND type IN ('assistant', 'result')`, [cut], 'DESC', {
+/** The row an ACP agent's late context snapshot lands in (`acp/events.ts`). */
+const CONTEXT_USAGE_ROW_SQL = `type = 'system' AND payload LIKE ${likePrefix('{"type":"system","subtype":"context_usage"')}`;
+
+/** The context filled at the last snapshot before `cut`, with the window the
+ *  runtime reported along with it (ACP agents), and the row it was read from. */
+function lastContextSnapshot(missionId: string, cut: number): { tokens: number; window: number; rowId: number | null } {
+  type Row = { id: number; type: string; sub: string | null; tin: number | null; tread: number | null; tmake: number | null; ctx: number | null; win: number | null };
+  const rows = scan<Row>(missionId, `id < ? AND (type IN ('assistant', 'result') OR (${CONTEXT_USAGE_ROW_SQL}))`, [cut], 'DESC', {
     limit: 50,
     columns: `id, type, json_extract(payload, '$.parent_tool_use_id') AS sub,
       json_extract(payload, '$.message.usage.input_tokens') AS tin,
       json_extract(payload, '$.message.usage.cache_read_input_tokens') AS tread,
       json_extract(payload, '$.message.usage.cache_creation_input_tokens') AS tmake,
-      json_extract(payload, '$.context_tokens') AS ctx`,
+      json_extract(payload, '$.context_tokens') AS ctx,
+      json_extract(payload, '$.context_window') AS win`,
   });
   for (const row of rows) {
     if (row.type === 'assistant') {
       if (row.sub) continue;
       const snapshot = num(row.tin) + num(row.tread) + num(row.tmake);
-      if (snapshot > 0) return snapshot;
+      if (snapshot > 0) return { tokens: snapshot, window: 0, rowId: row.id };
     } else if (num(row.ctx) > 0) {
-      return num(row.ctx);
+      return { tokens: num(row.ctx), window: num(row.win), rowId: row.id };
     }
   }
-  return 0;
+  return { tokens: 0, window: 0, rowId: null };
 }
 
 /** The words a typed `user` row carries, `null` when it is not one. */
@@ -557,6 +563,14 @@ export function readHistoryPrelude(
   const fold = preludeFold(missionId, cut);
   const [human] = fold.humanRowId === null ? [] : scan<EventRow>(missionId, 'id = ?', [fold.humanRowId], 'ASC');
   const events = [...lastRateLimits(missionId, cut), ...pendingCards(missionId, cut)].sort((a, b) => a.id - b.id);
+  const snapshot = lastContextSnapshot(missionId, cut);
+  const contextWindows = { ...fold.contextWindows };
+  // An ACP agent reports its window with each snapshot and names no model: it
+  // is the observed model's, unless a switch came after it.
+  const snapshotRow = snapshot.rowId;
+  if (snapshot.window > 0 && observed && snapshotRow !== null && !switches.some((row) => row.id > snapshotRow)) {
+    contextWindows[observed] = snapshot.window;
+  }
   return {
     session_id: sessionId,
     backend,
@@ -564,8 +578,8 @@ export function readHistoryPrelude(
     observed_model: observed,
     stats: { ...fold.stats },
     totals: { ...fold.totals },
-    context_windows: { ...fold.contextWindows },
-    last_context_tokens: lastContextTokens(missionId, cut),
+    context_windows: contextWindows,
+    last_context_tokens: snapshot.tokens,
     last_human_text: human ? typedText(human) : null,
     todo_tool_uses: fold.todo,
     events,

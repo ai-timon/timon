@@ -71,9 +71,14 @@ const ALLOWED = new Set([
   'orchestrator/src/rate-limit.ts',
   'orchestrator/src/secrets/redact.ts',
   'orchestrator/src/backends/account-usage.ts',
+  // The directories a session announces beyond its cwd: node:path and a type of the transport.
+  'orchestrator/src/backends/acp/additional-dirs.ts',
   'orchestrator/src/backends/acp/auth.ts',
   'orchestrator/src/backends/acp/conversation-transport.ts',
   'orchestrator/src/backends/acp/driver.ts',
+  // An agent's form (`elicitation/create`) read into a question card: checks written by hand, no zod,
+  // importing only the question limits and the card types.
+  'orchestrator/src/backends/acp/elicitation.ts',
   'orchestrator/src/backends/acp/events.ts',
   'orchestrator/src/backends/acp/extensions.ts',
   // What each mission's ACP session announced of its own modes (TODO #1291): a Map and a source the daemon

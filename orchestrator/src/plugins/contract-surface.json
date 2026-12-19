@@ -1653,6 +1653,11 @@
       "arity": 1,
       "since": 12
     },
+    "provider.runtime.models.modelNamesFromSessionNew": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
     "provider.runtime.models.normalizeDiscoveredModels": {
       "type": "function",
       "arity": 1,
@@ -2566,6 +2571,7 @@
       "signature": "DiscoveredModel",
       "members": {
         "slug": "string",
+        "label?": "string | undefined",
         "supportedReasoningLevels?": "string[] | undefined",
         "contextWindow?": "number | undefined"
       }
@@ -2651,6 +2657,7 @@
         "emit": "(ev: NormalizedEvent) => void",
         "requestPermission": "(req: PermissionRequest, wait?: PermissionWait) => Promise<PermissionDecision>",
         "ask?": "((req: SessionAskRequest, wait?: PermissionWait) => Promise<SessionAskOutcome>) | undefined",
+        "tellAfterTurn?": "((text: string) => void) | undefined",
         "end": "(outcome: SessionEnd) => void",
         "saveResume": "(state: RemoteResumeState | null) => void"
       }
@@ -2683,7 +2690,8 @@
       "members": {
         "emit": "(ev: NormalizedEvent) => void",
         "requestPermission": "(req: PermissionRequest, wait?: PermissionWait) => Promise<PermissionDecision>",
-        "ask?": "((req: SessionAskRequest, wait?: PermissionWait) => Promise<SessionAskOutcome>) | undefined"
+        "ask?": "((req: SessionAskRequest, wait?: PermissionWait) => Promise<SessionAskOutcome>) | undefined",
+        "tellAfterTurn?": "((text: string) => void) | undefined"
       }
     },
     "SessionInfo": {
@@ -4094,8 +4102,10 @@
         "oneShotEnv?": "Readonly<Record<string, string>> | undefined",
         "sessionModes?": "Readonly<Partial<Record<\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\", string | readonly string[]>>> | undefined",
         "extensionRequests?": "Readonly<Record<string, AcpExtensionHandler>> | undefined",
+        "permissionRequest?": "AcpPermissionHook | undefined",
         "mcpHttp?": "\"announced\" | \"always\" | undefined",
-        "mcpCatalog?": "\"full\" | \"compact\" | undefined"
+        "mcpCatalog?": "\"full\" | \"compact\" | undefined",
+        "compact?": "AcpCompact | undefined"
       }
     },
     "AcpSignIn": {
@@ -4105,6 +4115,23 @@
         "byMethod?": "Readonly<Record<string, string>> | undefined",
         "fallback": "string",
         "socketsDenied?": "string | undefined"
+      }
+    },
+    "AcpCompact": {
+      "since": 33,
+      "signature": "AcpCompact",
+      "members": {
+        "command": "string",
+        "notice": "(text: string) => AcpCompactNotice | null"
+      }
+    },
+    "AcpCompactNotice": {
+      "since": 33,
+      "signature": "AcpCompactNotice",
+      "members": {
+        "|0": "{ readonly state: \"done\"; readonly preTokens?: number; readonly postTokens?: number; }",
+        "|1": "{ readonly state: \"failed\"; }",
+        "|2": "{ readonly state: \"running\"; }"
       }
     },
     "DictationExpectation": {
@@ -4259,7 +4286,8 @@
       "members": {
         "title": "string",
         "plan": "string",
-        "steps?": "readonly string[] | undefined"
+        "steps?": "readonly string[] | undefined",
+        "choices?": "readonly AcpCardOption[] | undefined"
       }
     },
     "AcpPlanVerdict": {
@@ -4267,8 +4295,31 @@
       "signature": "AcpPlanVerdict",
       "members": {
         "approved": "boolean",
-        "note": "string | null"
+        "note": "string | null",
+        "choice?": "string | undefined"
       }
+    },
+    "AcpPermissionAsk": {
+      "since": 33,
+      "signature": "AcpPermissionAsk",
+      "members": {
+        "toolCall": "Readonly<Record<string, unknown>>",
+        "options": "readonly { readonly optionId: string; readonly name: string; readonly kind: string; }[]",
+        "permissionMode": "\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\" | null"
+      }
+    },
+    "AcpPermissionAnswer": {
+      "since": 33,
+      "signature": "AcpPermissionAnswer",
+      "members": {
+        "|0": "{ readonly outcome: \"cancelled\"; }",
+        "|1": "{ readonly outcome: \"selected\"; readonly optionId: string; readonly tellAfterTurn?: string; }"
+      }
+    },
+    "AcpPermissionHook": {
+      "since": 33,
+      "signature": "(request: AcpPermissionAsk, cards: AcpExtensionCards): Promise<AcpPermissionAnswer | null>",
+      "members": {}
     },
     "ProviderBinaryIdentity": {
       "since": 14,

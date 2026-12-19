@@ -6,12 +6,17 @@
  * listed 83 on the tested install), so a list written in the product is right
  * for nobody. `session/new` returns it — opencode as a `model` config option,
  * Hermes as `models.availableModels` (`modelIdsFromSessionNew` reads both).
+ * Each model keeps the name the agent shows for it ("K3.1 Pro" rather than
+ * `kimi-code/k3.1-pro`) as its label, the slug standing in when there is none.
  *
  * Same bargain as the Copilot provider's probe, and the same wart:
  * opening a session leaves an EMPTY one in the agent's own history, in the
  * user's `opencode` / `hermes` session list. No prompt is sent, so nothing is
  * spent, but the history is visible — hence a long cache, and a probe that
  * starts in TIMON's home rather than in a project the user would find it in.
+ * An agent that announces `sessionCapabilities.delete` (Kimi Code 2.10) is asked
+ * to delete that session once read, one that announces only `close` to close it;
+ * best effort, within a short budget, never at the cost of the models read.
  * The process is bounded in time and always stopped.
  *
  * The thinking levels are per model (opencode offers an `effort` option only
@@ -37,7 +42,7 @@ import { acpTransportOver, type AcpConversation } from './conversation-transport
 import { RPC_AUTH_REQUIRED, currentModel, newSessionAuthenticating, thoughtLevels } from './driver.js';
 import type { DiscoveredModel } from '../types.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
-import { modelIdsFromSessionNew } from '../model-ids.js';
+import { modelIdsFromSessionNew, modelNamesFromSessionNew } from '../model-ids.js';
 
 /** Whole probe, start to kill. A cold Python agent (Hermes) is slow to import. */
 const PROBE_TIMEOUT_MS = 30_000;
@@ -46,11 +51,15 @@ const REQUEST_TIMEOUT_MS = 25_000;
 /** What the levels pass may take once the list is in hand: the list is worth
  *  more than the levels, so they never use up the probe's own deadline. */
 const LEVELS_BUDGET_MS = 10_000;
+/** What deleting (or closing) the probed session may take: a courtesy to the
+ *  user's history, worth less than anything the probe read. */
+const END_SESSION_BUDGET_MS = 3_000;
 
 /**
- * A successful answer is reused this long. Every probe leaves an empty session
- * in the user's history, and the catalogue asks again every 30 minutes and at
- * each boot: at 12 hours a machine that stays up adds two a day, not forty-eight.
+ * A successful answer is reused this long. A probe leaves an empty session in
+ * the user's history when the agent offers no way to delete it, and the
+ * catalogue asks again every 30 minutes and at each boot: at 12 hours a machine
+ * that stays up adds two a day, not forty-eight.
  */
 const ANSWER_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -93,6 +102,13 @@ function usable(id: unknown): id is string {
   return typeof id === 'string' && id.length > 0 && id.length <= MAX_ID_CHARS
     // eslint-disable-next-line no-control-regex
     && !/[\u0000-\u001f\u007f]/.test(id);
+}
+
+/** The agent's name for a model, trimmed, when it is fit for a menu (the same
+ *  bounds as an id); otherwise none, and the picker shows the slug. */
+function usableName(name: string | undefined): string | undefined {
+  const trimmed = name?.trim();
+  return usable(trimmed) ? trimmed : undefined;
 }
 
 /**
@@ -161,11 +177,43 @@ function failure(opts: AcpProbeOptions, err: unknown, init: { authMethods?: unkn
   return err instanceof Error && err.message.startsWith(who) ? err : new Error(`${who} could not list its models`);
 }
 
+/** The value the session's thinking level holds, or null. */
+function heldLevel(result: AcpRecord): string | null {
+  if (!Array.isArray(result.configOptions)) return null;
+  for (const o of result.configOptions) {
+    if (o === null || typeof o !== 'object' || (o as AcpRecord).category !== 'thought_level') continue;
+    const value = (o as AcpRecord).currentValue;
+    return typeof value === 'string' ? value : null;
+  }
+  return null;
+}
+
+/** `request`, or `'late'` once `ms` have passed: an agent that never answers
+ *  must not hold the pass past its budget. */
+async function within<T>(request: Promise<T>, ms: number): Promise<T | 'late'> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), ms); });
+  request.catch(() => undefined);
+  try {
+    return await Promise.race([request, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * The levels of each model, by selecting it in the session. `levels` is filled
  * as the pass goes, so what was learned before a failure or the end of the
  * budget is kept. Skipped when the agent has no `model` config option to select
  * through (the Hermes shape): `session/set_model` answers nothing to read.
+ *
+ * A model change may keep the level the previous model ran, and list it among
+ * the new model's levels even when that model refuses it (Kimi Code 2.10 does:
+ * K2.8 Preview's `max` shows on K2.7 Code Highspeed, which only takes `on`).
+ * So when the level held across the change is still the one selected, it is
+ * selected again on the new model: a level of its own is a no-op, one it lacks
+ * is refused and left out. That request changes nothing else, and only in this
+ * throwaway session.
  */
 async function collectLevels(
   transport: AcpTransport, sessionId: string, created: AcpRecord, slugs: readonly string[], levels: Map<string, string[]>,
@@ -175,28 +223,76 @@ async function collectLevels(
     && created.configOptions.some((o) => o !== null && typeof o === 'object' && (o as AcpRecord).id === 'model');
   if (!selectable) return;
   const current = currentModel(created);
+  let held = heldLevel(created);
   const stopAt = Date.now() + budgetMs;
-  for (const slug of slugs) {
-    if (slug === current) continue;
-    const left = stopAt - Date.now();
-    if (left <= 0) return;
-    // An agent that never answers this request must not hold the pass past its budget.
-    let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), left); });
-    const request = transport.setConfigOption(sessionId, 'model', slug);
-    request.catch(() => undefined);
+  const pending = slugs.filter((slug) => slug !== current);
+  for (const [index, slug] of pending.entries()) {
+    if (stopAt - Date.now() <= 0) return;
+    let found: ReturnType<typeof thoughtLevels>;
     try {
-      const reply = await Promise.race([request, late]);
+      const asked = Date.now();
+      const reply = await within(transport.setConfigOption(sessionId, 'model', slug), stopAt - Date.now());
       if (reply === 'late') return;
-      const found = thoughtLevels(reply);
-      if (found) levels.set(slug, found.levels);
+      found = thoughtLevels(reply);
+      const now = heldLevel(reply);
+      const carried = found !== null && now !== null && now === held && found.levels.includes(now);
+      held = now;
+      // The check costs one request. It is made only when what is left of the
+      // budget still covers it and one model switch for each model to come, at
+      // the pace of this switch: the check never costs a later model its levels.
+      // Skipped, the carried level is left out, since it may be refused.
+      const room = stopAt - Date.now() > (Date.now() - asked) * (pending.length - index);
+      if (found && carried && !room) {
+        const own = found.levels.filter((level) => level !== now);
+        found = own.length > 0 ? { id: found.id, levels: own } : null;
+      } else if (found && carried) {
+        try {
+          const again = await within(transport.setConfigOption(sessionId, found.id, now), stopAt - Date.now());
+          if (again === 'late') return;
+          found = thoughtLevels(again) ?? found;
+          held = heldLevel(again) ?? now;
+        } catch (err) {
+          if (!(err instanceof AcpRpcError) || err.code === RPC_METHOD_NOT_FOUND) return;
+          const own = found.levels.filter((level) => level !== now);
+          found = own.length > 0 ? { id: found.id, levels: own } : null;
+        }
+      }
     } catch (err) {
       // This model is refused: the next may not be. Anything else (agent gone,
       // no such method) ends the pass.
       if (!(err instanceof AcpRpcError) || err.code === RPC_METHOD_NOT_FOUND) return;
-    } finally {
-      clearTimeout(timer);
+      continue;
     }
+    if (found) levels.set(slug, found.levels);
+  }
+}
+
+/** Whether `initialize` announced the session capability `name` (an object, per
+ *  the protocol; `true` is taken as well). */
+function announces(init: AcpRecord, name: 'delete' | 'close'): boolean {
+  const caps = init.agentCapabilities;
+  if (caps === null || typeof caps !== 'object') return false;
+  const session = (caps as AcpRecord).sessionCapabilities;
+  if (session === null || typeof session !== 'object') return false;
+  const value = (session as AcpRecord)[name];
+  return value === true || (value !== null && typeof value === 'object');
+}
+
+/**
+ * Deletes the probed session, so it does not stay in the agent's own history, or
+ * closes it when the agent offers only that; nothing when it offers neither.
+ * Never throws: a refusal, a dead agent or no answer within the budget leaves the
+ * session behind, as before, and costs the probe nothing.
+ */
+async function endSession(transport: AcpTransport, init: AcpRecord, sessionId: string): Promise<void> {
+  const end = announces(init, 'delete') ? transport.deleteSession(sessionId)
+    : announces(init, 'close') ? transport.closeSession(sessionId)
+      : null;
+  if (!end) return;
+  try {
+    await within(end, END_SESSION_BUDGET_MS);
+  } catch {
+    // Best effort, see above.
   }
 }
 
@@ -210,9 +306,11 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   const { transport } = channel;
   const seen: { init: { authMethods?: unknown } | null; slugs: string[] | null } = { init: null, slugs: null };
   const levels = new Map<string, string[]>();
+  let names = new Map<string, string>();
   const listed = (slugs: readonly string[]): DiscoveredModel[] => slugs.map((slug) => {
     const own = levels.get(slug);
-    return own ? { slug, supportedReasoningLevels: own } : { slug };
+    const label = usableName(names.get(slug));
+    return { slug, ...(label ? { label } : {}), ...(own ? { supportedReasoningLevels: own } : {}) };
   });
   let deadline: NodeJS.Timeout | undefined;
   const timedOut = new Promise<never>((_, reject) => {
@@ -221,17 +319,24 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   timedOut.catch(() => undefined);
   try {
     const run = (async (): Promise<DiscoveredModel[]> => {
-      seen.init = await transport.initialize();
-      const created = await newSessionAuthenticating(transport, seen.init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
-      const ids = modelIdsFromSessionNew(created.result);
-      if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
-      const current = currentModel(created.result);
-      const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
-      seen.slugs = slugs;
-      const own = current ? thoughtLevels(created.result) : null;
-      if (current && own) levels.set(current, own.levels);
-      await collectLevels(transport, created.sessionId, created.result, slugs, levels, opts.levelsBudgetMs ?? LEVELS_BUDGET_MS);
-      return listed(slugs);
+      const init = await transport.initialize();
+      seen.init = init;
+      const created = await newSessionAuthenticating(transport, init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
+      try {
+        const ids = modelIdsFromSessionNew(created.result);
+        if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
+        names = modelNamesFromSessionNew(created.result);
+        const current = currentModel(created.result);
+        const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
+        seen.slugs = slugs;
+        const own = current ? thoughtLevels(created.result) : null;
+        if (current && own) levels.set(current, own.levels);
+        await collectLevels(transport, created.sessionId, created.result, slugs, levels, opts.levelsBudgetMs ?? LEVELS_BUDGET_MS);
+        return listed(slugs);
+      } finally {
+        // Once everything is read, levels included: the pass selects models in this very session.
+        await endSession(transport, init, created.sessionId);
+      }
     })();
     // A losing `run` must not surface as an unhandled rejection.
     run.catch(() => undefined);

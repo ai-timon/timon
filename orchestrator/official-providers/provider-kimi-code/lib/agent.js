@@ -12,7 +12,8 @@
  *  - `initialize` announces `loadSession`, HTTP and SSE MCP servers, images and embedded context, and one
  *    auth method, `login`, of type `terminal` (`kimi login`, a device-code sign-in to the Kimi account);
  *  - without a sign-in, `session/new` answers -32000 "Authentication required". The data folder is
- *    `~/.kimi-code` (or `KIMI_CODE_HOME`): binary, `config.toml`, credentials, sessions, logs;
+ *    `~/.kimi-code` (or `KIMI_CODE_HOME`, which the plugin hands on, `env.js`): binary, `config.toml`, credentials,
+ *    sessions, logs;
  *  - `session/new` announces no `modes` nor `models`: everything is a config option. `model` lists the
  *    account's models (`kimi-code/…`), hence the probe; `thinking` is a thought level with the one value
  *    `on`; `mode` offers `default`, `plan`, `auto` and `yolo`. `session/set_config_option` switches both
@@ -29,10 +30,23 @@
  * | `auto`    | "Auto-approve safe operations"| "Run unattended, including sensitive operations, while honoring explicit deny rules."   |
  * | `yolo`    | "Auto-approve everything"     | "Approve routine operations automatically. Sensitive actions can still require confirmation." |
  *
+ * Read from the running Kimi Code 2.10.1 (`initialize`, `session/new`, `session/set_config_option`, never a
+ * prompt), the session announces `modes` too, and three config options: `model`, `mode`, and `thinking`,
+ * which is no longer a lone `on`. Its values depend on the model: `low`, `high` and `max` on K2.8 Preview,
+ * K3, K3-256k, K3.1 Pro and K3.1 Pro Highspeed, the one value `on` on K2.7 Code Highspeed. Kimi keeps the
+ * level across a model change and lists it among the new model's values even when that model refuses it
+ * (-32602 "Unknown thinking value"), which the daemon's probe reads around (`collectLevels`); `on` maps to
+ * the model's own default, `off` is refused everywhere. A model the account no longer has (K3 and K3-256k
+ * are named "Retiring Dec 18") is refused with -32603 whose `data.details` says it "is not configured in
+ * config.toml": the daemon shows that reason on the `model_not_applied` notice. No level chosen sends none,
+ * and Kimi keeps its own (`max` on K2.8 Preview).
+ *
  * @typedef {import('@timon-ai/sdk/provider').AcpAgentSpec} AcpAgentSpec
  * @typedef {import('@timon-ai/sdk/provider').PermissionMode} PermissionMode
  */
+import { kimiLoginDriver } from './login.js';
 import { manifestBackend } from './manifest.js';
+import { kimiPlanReview } from './plan-review.js';
 
 const KIMI_CODE = manifestBackend('kimi-code');
 
@@ -80,6 +94,40 @@ export const KIMI_SESSION_MODES = Object.freeze({
  */
 export const KIMI_SUPPORTED_MODES = Object.freeze(/** @type {PermissionMode[]} */ (['plan', 'default', 'acceptEdits', 'dontAsk', 'bypassPermissions']));
 
+/** A count as Kimi writes it, `12,345` (en-US grouping). */
+function count(/** @type {string | undefined} */ text) {
+  if (!text) return undefined;
+  const n = Number(text.replace(/,/g, ''));
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * What Kimi Code says of a `/compact` turn (`AcpAgentSpec.compact.notice`), read from the npm package 2.10.1
+ * without running it. A prompt whose first text block is `/compact` runs as a built-in command, never reaches
+ * the model, and its turn ends at once with one sentence: "Context compaction started" (it runs in the
+ * background) or "Context compaction scheduled" (after the current turn). The outcome comes later, outside the
+ * turn: "Compaction completed." with "Tokens before: N" and "Tokens after: N", or "Compaction cancelled.", or
+ * "Compaction is blocked by the current turn", and "/compact failed: …" when it could not start. ACP has no
+ * compaction event and Kimi sends no `usage_update` after one, so these words are the only signal.
+ *
+ * @param {string} said everything the agent said in the turn so far, chunks joined
+ * @returns {import('@timon-ai/sdk/provider').AcpCompactNotice | null}
+ */
+export function kimiCompactNotice(said) {
+  if (/Compaction completed\./.test(said)) {
+    const preTokens = count(/Tokens before:\s*([\d,]+)/.exec(said)?.[1]);
+    const postTokens = count(/Tokens after:\s*([\d,]+)/.exec(said)?.[1]);
+    return {
+      state: 'done',
+      ...(preTokens !== undefined ? { preTokens } : {}),
+      ...(postTokens !== undefined ? { postTokens } : {}),
+    };
+  }
+  if (/Compaction cancelled\.|Compaction is blocked|\/compact failed:/.test(said)) return { state: 'failed' };
+  if (/Context compaction (started|scheduled)/.test(said)) return { state: 'running' };
+  return null;
+}
+
 /** @type {AcpAgentSpec} */
 export const KIMI_CODE_AGENT = Object.freeze({
   id: 'kimi-code',
@@ -87,12 +135,23 @@ export const KIMI_CODE_AGENT = Object.freeze({
   // In `default` and `plan` Kimi Code sends `session/request_permission` for each edit and command.
   permissionsByAgent: false,
   sessionModes: KIMI_SESSION_MODES,
-  // Which models an account offers is Kimi's to say. The probe leaves an empty session in Kimi's history.
+  // Its plan review (ExitPlanMode) comes as a permission request too: it goes on the plan card, not the
+  // Allow/Deny one; what is answered in each mode is in `plan-review.js`.
+  permissionRequest: kimiPlanReview,
+  // Which models an account offers is Kimi's to say. Kimi Code announces `sessionCapabilities.delete`,
+  // so the probe deletes the session it opens once the models are read.
   modelProbe: 'session-new',
   // No `authenticateWith`: `authenticate login` only checks the token `kimi login` stored and answers
   // -32000 without one; the sentence says how to get it.
   signIn: { byMethod: { login: KIMI_SIGN_IN }, fallback: KIMI_SIGN_IN },
-  // `KIMI_CODE_NO_AUTO_UPDATE` is in the profile's `env` (`profile.js`): the model probe gets it too.
+  // `KIMI_CODE_NO_AUTO_UPDATE` and `KIMI_CODE_HOME` are added around the launch and the model probe
+  // (`env.js`, `index.js`): an account's own folder, else the daemon's `KIMI_CODE_HOME`.
   binary: /** @type {NonNullable<typeof KIMI_CODE.binary>} */ (KIMI_CODE.binary),
-  declares: { credentialDirs: KIMI_CODE.credentialDirs },
+  // The folder of the home, `~/.kimi-code`. One moved by `KIMI_CODE_HOME` is not among them: the fence and
+  // the mask read folders of the home only, and `credentialDirEnv` serves `scratch.link` alone (`profile.js`).
+  // `accounts`: several Kimi accounts signed in from Timon, each in a folder of its own (`login.js`). No
+  // `host`: the host's own sign-in stays in `~/.kimi-code`, where `kimi login` in a terminal puts it.
+  declares: { credentialDirs: KIMI_CODE.credentialDirs, accounts: { login: kimiLoginDriver } },
+  // Kimi's own compaction, in the same session: the turn waits for its outcome (`kimiCompactNotice`).
+  compact: { command: '/compact', notice: kimiCompactNotice },
 });

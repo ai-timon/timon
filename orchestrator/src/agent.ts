@@ -7659,6 +7659,13 @@ function openMissionSession(
     }),
     // An agent's own blocking question (an ACP extension request): the `question` card, same gate.
     ask: questionHost(missionId, agentName, sessionPermissionGate),
+    // What a protocol answer has no room for (a remark typed on a card): the next prompt, once the turn ends.
+    tellAfterTurn: (text) => {
+      // Loaded here, not at module load: `late-delivery.ts` imports this file.
+      import('./late-delivery.js')
+        .then(({ deliverLate }) => deliverLate(missionId, text))
+        .catch((err: unknown) => console.warn(`[${backend.name}:${missionId.slice(0, 8)}] late message: ${(err as Error).message}`));
+    },
     end: (outcome: SessionEnd) => {
       // Once a stop is under way, a driver whose connection we cut may still
       // report it as a failure: that is our gesture, not the agent's word.

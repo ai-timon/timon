@@ -301,6 +301,7 @@ import {
   fmtRelativeShort,
   fmtSize,
   paletteFor,
+  reportedContextWindows,
   shortModelSlug,
   stripTaskIdPreamble,
 } from '@/components/chat/chat-format';
@@ -4948,15 +4949,31 @@ export function ChatClient({
           setLiveStats((s) => ({ ...s, contextWindows: { ...s.contextWindows, ...found } }));
         }
       }
-      // Backends whose assistant events carry no per-call usage (codex) get
-      // the snapshot from the daemon on the result instead.
+      // Backends whose assistant events carry no per-call usage (codex, ACP
+      // agents) get the snapshot from the daemon on the result instead; an
+      // ACP agent also reports its window there.
       const ctxTokens = payload.context_tokens;
-      setLiveStats((s) => ({
-        ...s,
-        totalIn: s.totalIn + inT,
-        totalOut: s.totalOut + outT,
-        ...(typeof ctxTokens === 'number' && ctxTokens > 0 ? { lastContextTokens: ctxTokens } : {}),
-      }));
+      setLiveStats((s) => {
+        const reported = reportedContextWindows(payload, s.model);
+        return {
+          ...s,
+          totalIn: s.totalIn + inT,
+          totalOut: s.totalOut + outT,
+          ...(typeof ctxTokens === 'number' && ctxTokens > 0 ? { lastContextTokens: ctxTokens } : {}),
+          ...(Object.keys(reported).length ? { contextWindows: { ...s.contextWindows, ...reported } } : {}),
+        };
+      });
+    } else if (payload.type === 'system' && payload.subtype === 'context_usage') {
+      // An ACP agent's snapshot that came after its turn's result (Kimi Code).
+      const ctxTokens = payload.context_tokens;
+      setLiveStats((s) => {
+        const reported = reportedContextWindows(payload, s.model);
+        return {
+          ...s,
+          ...(typeof ctxTokens === 'number' && ctxTokens > 0 ? { lastContextTokens: ctxTokens } : {}),
+          ...(Object.keys(reported).length ? { contextWindows: { ...s.contextWindows, ...reported } } : {}),
+        };
+      });
     } else if (payload.type === 'system' && payload.subtype === 'compact_boundary') {
       // A native compaction happened: the gauge drops to what is left now,
       // without waiting for the next turn's usage.

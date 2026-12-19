@@ -19,6 +19,14 @@ Context window in tokens, when the probe reports one (API 27). A positive intege
 
 ***
 
+### label?
+
+> `optional` **label?**: `string`
+
+The model's name as the agent shows it ("K3.1 Pro" for `kimi-code/k3.1-pro`). Fills the label of a model the profile does not name; absent, the slug is shown.
+
+***
+
 ### slug
 
 > **slug**: `string`

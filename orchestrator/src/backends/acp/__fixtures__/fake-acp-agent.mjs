@@ -16,12 +16,14 @@
  *   nonl      replies without a trailing newline, then exits
  *   echo      reports the content blocks it received (type or text, joined by |)
  *   mcp       reports the mcpServers of session/new (JSON)
+ *   dirs      reports the additionalDirectories each session method received, `absent` when it had none (JSON)
  *   model     reports the model id of the last session/set_model
  *   effort    reports the thinking level the last session/set_config_option chose
  *   mode      reports the session mode last selected and how (`mode:<id> via:<method>`)
  *   permalways  asks permission with an allow_always option only
  *   permhyphen  asks permission with options that carry no `kind`, only the ids `allow-once`, `allow-always`, `reject-once` (Cursor's), reports the answer
  *   permshell   asks permission for a one-line shell command (`execute`), reports the answer
+ *   permservers asks permission for an MCP tool with two `allow_always` options (Qwen Code's), reports the answer
  *   preamble    text, a tool call it asks permission for, then `The summary (<answer>).`
  *   permbare    asks permission for announced calls with omitted, empty and null rawInput
  *   permstream  streams a call's arguments as Kimi Code does (no rawInput yet), asks permission naming no input,
@@ -36,6 +38,7 @@
  * Environment: FAKE_ACP_STDERR=<text> written to stderr at start,
  * FAKE_ACP_IGNORE_TERM=1 traps SIGTERM (only SIGKILL stops it),
  * FAKE_ACP_RESUME=1 announces sessionCapabilities.resume,
+ * FAKE_ACP_ADDITIONAL_DIRS=1 announces sessionCapabilities.additionalDirectories (Kimi Code 2.10.1),
  * FAKE_ACP_RESUME_FAIL=1 answers session/resume with -32601,
  * FAKE_ACP_LOAD_FAIL=1 answers session/load with "session not found",
  * FAKE_ACP_AUTH=1 announces an auth method and refuses session/new (-32000),
@@ -50,11 +53,18 @@
  * FAKE_ACP_MODES=1 announces the session modes `default` (current), `plan`, `accept-edits` as `modes`
  *   (session/set_mode), FAKE_ACP_MODES=config as a `mode` config option instead, FAKE_ACP_MODES=both as both;
  *   session/resume and session/load announce them too. FAKE_ACP_NO_SET_MODE=1 answers session/set_mode with -32601.
+ * FAKE_ACP_SESSION_END=delete|close|both announces sessionCapabilities.delete, .close or both;
+ *   FAKE_ACP_SESSION_END_FAIL=1 answers session/delete and session/close with -32603;
+ *   FAKE_ACP_SESSION_END_FILE=<path> appends `<method> <sessionId>` there for each of them received,
+ *   announced or not (one not announced is answered -32601).
  *
  * Models: `a` offers the thinking levels low and high, `b` offers none — like
  * opencode, which leaves the `effort` option out for a model with no variants.
+ * FAKE_ACP_MODEL_NAMES=1 gives `a` a display name, as Kimi Code does for each of
+ * its models (`K3.1 Pro` for `kimi-code/k3.1-pro`); `b` stays without one.
  */
 import { createInterface } from 'node:readline';
+import { appendFileSync } from 'node:fs';
 
 const out = (obj) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...obj })}\n`);
 const update = (sessionId, u) => out({ method: 'session/update', params: { sessionId, update: u } });
@@ -65,6 +75,8 @@ const chunk = (sessionId, text) => update(sessionId, {
 if (process.env.FAKE_ACP_STDERR) process.stderr.write(process.env.FAKE_ACP_STDERR);
 if (process.env.FAKE_ACP_IGNORE_TERM === '1') process.on('SIGTERM', () => { /* trapped on purpose */ });
 if (process.env.FAKE_ACP_EXIT) process.stderr.write('', () => process.exit(Number(process.env.FAKE_ACP_EXIT)));
+
+const SESSION_END = process.env.FAKE_ACP_SESSION_END ?? '';
 
 let nextOut = 100;
 const waiting = new Map();
@@ -79,7 +91,10 @@ const cancelled = new Promise((resolve) => { cancelWaiter = resolve; });
 
 const configOptions = () => [
   ...modeOption(),
-  { id: 'model', category: 'model', currentValue: currentModel, options: [{ value: 'a' }, { value: 'b' }] },
+  {
+    id: 'model', category: 'model', currentValue: currentModel,
+    options: [{ value: 'a', ...(process.env.FAKE_ACP_MODEL_NAMES === '1' ? { name: 'Model A Pro' } : {}) }, { value: 'b' }],
+  },
   ...(currentModel === 'a'
     ? [{ id: 'effort', category: 'thought_level', currentValue: 'low', options: [{ value: 'low' }, { value: 'high' }, { value: 'default' }] }]
     : []),
@@ -104,6 +119,9 @@ let lastModel = null;
 let lastEffort = null;
 let currentModel = 'a';
 let seenMcpServers = null;
+/** `additionalDirectories` by session method, `absent` when the call left the field out. */
+const seenDirs = {};
+const recordDirs = (method, p) => { seenDirs[method] = 'additionalDirectories' in p ? p.additionalDirectories : 'absent'; };
 let authenticated = false;
 const authenticateCalls = [];
 
@@ -123,6 +141,22 @@ async function prompt(id, sessionId, text) {
         options: [
           { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
           { optionId: 'deny', name: 'Deny', kind: 'reject_once' },
+        ],
+      });
+      const o = r.result?.outcome;
+      chunk(sessionId, o?.outcome === 'selected' ? `selected:${o.optionId}` : `outcome:${o?.outcome}`);
+      return out({ id, result: { stopReason: 'end_turn' } });
+    }
+    case 'permservers': {
+      // Qwen Code's options for an MCP tool: two ways to allow always, one to allow once.
+      const r = await call('session/request_permission', {
+        sessionId,
+        toolCall: { toolCallId: 't12', title: 'docs.search', kind: 'other', rawInput: { query: 'acp' } },
+        options: [
+          { optionId: 'proceed_always_server', name: 'Always allow docs', kind: 'allow_always' },
+          { optionId: 'proceed_always_tool', name: 'Always allow search', kind: 'allow_always' },
+          { optionId: 'proceed_once', name: 'Allow', kind: 'allow_once' },
+          { optionId: 'cancel', name: 'Reject', kind: 'reject_once' },
         ],
       });
       const o = r.result?.outcome;
@@ -244,6 +278,9 @@ async function prompt(id, sessionId, text) {
     case 'mcp':
       chunk(sessionId, JSON.stringify(seenMcpServers));
       return out({ id, result: { stopReason: 'end_turn' } });
+    case 'dirs':
+      chunk(sessionId, JSON.stringify(seenDirs));
+      return out({ id, result: { stopReason: 'end_turn' } });
     case 'effort':
       chunk(sessionId, `effort:${lastEffort}`);
       return out({ id, result: { stopReason: 'end_turn' } });
@@ -317,7 +354,16 @@ rl.on('line', (line) => {
           agentCapabilities: {
             loadSession: true,
             promptCapabilities: { image: process.env.FAKE_ACP_NO_IMAGE !== '1' },
-            ...(process.env.FAKE_ACP_RESUME === '1' ? { sessionCapabilities: { resume: {} } } : {}),
+            ...(process.env.FAKE_ACP_RESUME === '1' || SESSION_END || process.env.FAKE_ACP_ADDITIONAL_DIRS === '1'
+              ? {
+                sessionCapabilities: {
+                  ...(process.env.FAKE_ACP_RESUME === '1' ? { resume: {} } : {}),
+                  ...(SESSION_END === 'delete' || SESSION_END === 'both' ? { delete: {} } : {}),
+                  ...(SESSION_END === 'close' || SESSION_END === 'both' ? { close: {} } : {}),
+                  ...(process.env.FAKE_ACP_ADDITIONAL_DIRS === '1' ? { additionalDirectories: {} } : {}),
+                },
+              }
+              : {}),
           },
           authMethods: process.env.FAKE_ACP_AUTH === '1' ? [{ id: 'login', name: 'Log in' }]
             : process.env.FAKE_ACP_AUTH === 'authenticate' ? [{ id: 'cursor_login', name: 'Cursor Login' }] : [],
@@ -335,6 +381,7 @@ rl.on('line', (line) => {
       if (process.env.FAKE_ACP_AUTH === 'authenticate' && !authenticated) return out({ id: msg.id, error: { code: -32000, message: 'auth_required' } });
       if (process.env.FAKE_ACP_AUTH === '1') return out({ id: msg.id, error: { code: -32000, message: 'auth_required' } });
       seenMcpServers = p.mcpServers ?? null;
+      recordDirs(msg.method, p);
       return out({
         id: msg.id,
         result: {
@@ -354,6 +401,7 @@ rl.on('line', (line) => {
         return out({ id: msg.id, error: { code: -32002, message: 'session not found' } });
       }
       seenMcpServers = p.mcpServers ?? null;
+      recordDirs(msg.method, p);
       // Hermes replays the history even on resume.
       chunk(p.sessionId, 'replayed');
       if (MODES) return out({ id: msg.id, result: { ...modeFields(), ...(modeOption().length ? { configOptions: configOptions() } : {}) } });
@@ -394,6 +442,14 @@ rl.on('line', (line) => {
     }
     case 'session/cancel':
       return cancelWaiter();
+    case 'session/delete':
+    case 'session/close': {
+      if (process.env.FAKE_ACP_SESSION_END_FILE) appendFileSync(process.env.FAKE_ACP_SESSION_END_FILE, `${msg.method} ${p.sessionId}\n`);
+      const kind = msg.method === 'session/delete' ? 'delete' : 'close';
+      if (SESSION_END !== kind && SESSION_END !== 'both') return out({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
+      if (process.env.FAKE_ACP_SESSION_END_FAIL === '1') return out({ id: msg.id, error: { code: -32603, message: 'Internal error' } });
+      return out({ id: msg.id, result: {} });
+    }
     case 'test/hang':
       // A non-prompt request that is never answered: only a budget ends it.
       return undefined;

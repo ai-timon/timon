@@ -35,6 +35,16 @@ The binary, as for any provider (`ProviderDeclarations.binary`).
 
 ***
 
+### compact?
+
+> `readonly` `optional` **compact?**: [`AcpCompact`](AcpCompact.md)
+
+How the agent compacts its own session in place (`SessionStrategy.compact`), for an agent that takes a
+command as the text of a `session/prompt` (Kimi Code's `/compact`). Absent = no native compaction:
+Timon summarizes the conversation and forks a new mission.
+
+***
+
 ### declares?
 
 > `readonly` `optional` **declares?**: `Omit`\<[`ProviderDeclarations`](ProviderDeclarations.md), `"binary"` \| `"spans"`\>
@@ -92,8 +102,10 @@ the daemon may hand it a stdio server with variables through its relay, the vari
 
 Ask the agent itself for its models (`session/new`; needs `services.binary`): which models
 opencode or Hermes offer depends on the account and on what the user configured, so a list
-written in the product is right for nobody. The probe leaves an EMPTY session in the agent's
-own history — hence a 12 h cache and a start in Timon's home, not in a project.
+written in the product is right for nobody. The probe deletes its session once read when the
+agent announces `sessionCapabilities.delete` (closes it with only `close`); otherwise it leaves
+an EMPTY session in the agent's own history — hence a 12 h cache and a start in Timon's home,
+not in a project.
 
 ***
 
@@ -114,6 +126,19 @@ title, memory pass), on top of `env`. It is the only lever on an agent that deci
 uses alone (`permissionsByAgent`): the one-shot refuses every permission request, and such an
 agent sends none, so a prompt injection in the summarised transcript would otherwise run its
 tools. Never applied to a mission.
+
+***
+
+### permissionRequest?
+
+> `readonly` `optional` **permissionRequest?**: [`AcpPermissionHook`](AcpPermissionHook.md)
+
+A permission request this provider recognises as its agent's own and answers itself, before the
+daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
+"revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
+and the cards, and returns the option to pick, or `null` for a request that is not its own (the
+daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
+uses.
 
 ***
 

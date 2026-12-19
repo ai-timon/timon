@@ -24,7 +24,9 @@
 import type { ImageAttachment, SessionHost, SessionInfo, SessionDriver, SessionStdio, TurnOutcome } from '../types.js';
 import type { AcpTransport, AcpSessionMcpServer, AcpRecord } from './transport.js';
 import type { AcpSignIn } from './auth.js';
-import type { AcpExtensionHandler } from './extensions.js';
+import type { AcpExtensionHandler, AcpPermissionHook } from './extensions.js';
+import type { AcpCompact } from './provider.js';
+import type { PermissionMode } from '../permission-models.js';
 /** JSON-RPC code ACP uses for "authenticate first". */
 export declare const RPC_AUTH_REQUIRED = -32000;
 export type AcpDriverOptions = {
@@ -63,6 +65,14 @@ export type AcpDriverOptions = {
      *  user's configuration and may refresh a token. Called after `initialize`,
      *  with what the agent announced it takes (`AcpAgentMcp`). */
     mcpServers: (agent: AcpAgentMcp) => Promise<AcpSessionMcpServer[]>;
+    /**
+     * Absolute folders the session adds to its workspace besides `cwd` (`additionalDirectories` of
+     * `session/new`): the agent's `write` extra folders. Sent only to an agent that announced
+     * `sessionCapabilities.additionalDirectories`, and only to `session/new`: Kimi Code ignores
+     * the field on `session/resume` and `session/load`, a reopened session keeping the folders it was
+     * created with. Absent or empty = the field is left out.
+     */
+    additionalDirectories?: readonly string[];
     /** This agent never asks (cf. `SessionCapabilities.permissionsByAgent`). */
     permissionsByAgent: boolean;
     /** Only for the messages and the init event: which profile this is. */
@@ -83,11 +93,19 @@ export type AcpDriverOptions = {
     fenced?: () => boolean;
     /** The agent's own blocking requests the provider answers (`AcpAgentSpec.extensionRequests`). */
     extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+    /** How the agent compacts its own session (`AcpAgentSpec.compact`): a prompt that is its `command` is a compaction turn. */
+    compact?: AcpCompact;
+    /** The permission requests the provider answers itself (`AcpAgentSpec.permissionRequest`), asked first. */
+    permissionRequest?: AcpPermissionHook;
+    /** The mission's permission mode as the hook reads it, read at each request: the level can change
+     *  mid-mission (`sessionModeNow`). `null`/absent = none. */
+    permissionModeNow?: () => PermissionMode | null;
     clientVersion?: string;
     requestTimeoutMs?: number;
     turnIdleTimeoutMs?: number;
     cancelGraceMs?: number;
     permissionWaitMs?: number;
+    compactWaitMs?: number;
     /** Called once, when the driver lets go of the pipes. */
     onClose?: () => void;
 };
