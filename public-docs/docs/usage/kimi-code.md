@@ -41,7 +41,7 @@ Timon turns off Kimi Code's automatic update while it drives it, so a running mi
 
 ## Models
 
-Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly, which leaves one empty session in its own history. A model change applies from the next session. Each model shows under the name Kimi Code gives it.
+Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly. A model change applies from the next session. Each model shows under the name Kimi Code gives it.
 
 ### Speed and context
 
