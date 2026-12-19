@@ -20,8 +20,23 @@
  *  - a model the account no longer has is refused, -32603 "Internal error", with the
  *    reason in `data.details`, by `session/set_model` as by the config option.
  *
+ * Its questions (AskUserQuestion), read from its `questionRequestToElicitationParams`,
+ * `elicitationResponseToQuestionAnswers` and the permission fallback beside them:
+ *
+ *  - a client that announces `elicitation.form` gets `elicitation/create`: one form
+ *    field `q<i>` per question, `message` the questions one per line, a single choice
+ *    a string with `oneOf`, a multiple one an array of `anyOf`, every field required;
+ *  - only `accept` answers, and a value is kept only when it is one of the labels (a
+ *    multiple answer joined with ", "); anything else is a dismissed question;
+ *  - a client that does not announce it, or answers `elicitation/create` with an
+ *    error, gets `session/request_permission` instead, for the first question only:
+ *    an option `q0_opt_<n>` per answer, of kind `allow_once`, then `q0_skip` "Skip".
+ *
  * Prompts: `state` reports `model:<id> thinking:<level>`, `calls` the configuration
- * requests received so far (JSON, in order). Anything else ends the turn.
+ * requests received so far (JSON, in order), `capabilities` the client's capabilities
+ * of `initialize` (JSON). `ask single|multi|several` asks those questions and reports
+ * `answers:<JSON>` or `dismissed`; `fallback single|multi|several` goes straight to the
+ * permission fallback. Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
  * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
@@ -89,13 +104,107 @@ function setThinking(value) {
   return true;
 }
 
+/* ── Questions ─────────────────────────────────────────────────────────── */
+
+const DATABASE = {
+  question: 'Which database should the service use?',
+  header: 'Database',
+  options: [{ label: 'Postgres', description: 'A server, for several writers' }, { label: 'SQLite', description: 'One file' }],
+};
+const CHECKS = {
+  question: 'Which checks should run before each commit?',
+  header: 'Checks',
+  multiSelect: true,
+  options: [{ label: 'Lint' }, { label: 'Tests' }, { label: 'Types' }],
+};
+const QUESTIONS = { single: [DATABASE], multi: [CHECKS], several: [DATABASE, CHECKS] };
+
+let clientCapabilities = {};
+let nextId = 1000;
+let nextCall = 1;
+const pending = new Map();
+
+/** A request of the agent's own; resolves with the whole reply (`result` or `error`). */
+function request(method, params) {
+  const id = nextId++;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    out({ id, method, params });
+  });
+}
+
+/** `questionRequestToElicitationParams`. */
+function elicitationParams(sessionId, toolCallId, questions) {
+  const properties = {};
+  questions.forEach((q, i) => {
+    const choices = q.options.map((o) => ({ const: o.label, title: o.label, ...(o.description ? { description: o.description } : {}) }));
+    const title = q.header ?? q.question;
+    properties[`q${i}`] = q.multiSelect
+      ? { type: 'array', title, minItems: 1, items: { anyOf: choices } }
+      : { type: 'string', title, oneOf: choices };
+  });
+  return {
+    sessionId,
+    toolCallId,
+    mode: 'form',
+    message: questions.map((q) => q.question).join('\n'),
+    requestedSchema: { type: 'object', properties, required: Object.keys(properties) },
+  };
+}
+
+/** `elicitationResponseToQuestionAnswers`: null = dismissed. */
+function answersOf(questions, response) {
+  if (response?.action !== 'accept' || !response.content) return null;
+  const answers = {};
+  questions.forEach((q, i) => {
+    const labels = q.options.map((o) => o.label);
+    const value = response.content[`q${i}`];
+    const picked = (Array.isArray(value) ? value : [value]).filter((v) => labels.includes(v));
+    if (picked.length) answers[q.question] = picked.join(', ');
+  });
+  return Object.keys(answers).length ? answers : null;
+}
+
+/** The permission fallback: the first question only. */
+async function askByPermission(sessionId, toolCallId, questions) {
+  const q = questions[0];
+  const reply = await request('session/request_permission', {
+    sessionId,
+    toolCall: { toolCallId, title: 'AskUserQuestion', content: [{ type: 'content', content: { type: 'text', text: q.question } }] },
+    options: [
+      ...q.options.map((o, n) => ({ optionId: `q0_opt_${n}`, name: o.label, kind: 'allow_once' })),
+      { optionId: 'q0_skip', name: 'Skip', kind: 'reject_once' },
+    ],
+  });
+  const outcome = reply.result?.outcome;
+  const n = outcome?.outcome === 'selected' ? /^q0_opt_(\d+)$/.exec(String(outcome.optionId))?.[1] : undefined;
+  const option = n === undefined ? undefined : q.options[Number(n)];
+  return option ? { [q.question]: option.label } : null;
+}
+
+async function ask(sessionId, how, questions) {
+  const toolCallId = `tool-ask-${nextCall++}`;
+  if (how === 'ask' && clientCapabilities?.elicitation?.form) {
+    const reply = await request('elicitation/create', elicitationParams(sessionId, toolCallId, questions));
+    if (!reply.error) return answersOf(questions, reply.result);
+  }
+  return askByPermission(sessionId, toolCallId, questions);
+}
+
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let msg;
   try { msg = JSON.parse(line); } catch { return; }
+  if (msg.method === undefined && pending.has(msg.id)) {
+    const resolve = pending.get(msg.id);
+    pending.delete(msg.id);
+    resolve(msg);
+    return undefined;
+  }
   const p = msg.params ?? {};
   switch (msg.method) {
     case 'initialize':
+      clientCapabilities = p.clientCapabilities ?? {};
       return out({
         id: msg.id,
         result: {
@@ -145,6 +254,15 @@ rl.on('line', (line) => {
       const text = texts.length ? texts[texts.length - 1].text : '';
       if (text === 'state') chunk(p.sessionId, `model:${currentModel} thinking:${currentLevel}`);
       else if (text === 'calls') chunk(p.sessionId, JSON.stringify(calls));
+      else if (text === 'capabilities') chunk(p.sessionId, JSON.stringify(clientCapabilities));
+      const asked = /^(ask|fallback) (single|multi|several)$/.exec(text);
+      if (asked) {
+        void ask(p.sessionId, asked[1], QUESTIONS[asked[2]]).then((answers) => {
+          chunk(p.sessionId, answers ? `answers:${JSON.stringify(answers)}` : 'dismissed');
+          out({ id: msg.id, result: { stopReason: 'end_turn' } });
+        });
+        return undefined;
+      }
       return out({ id: msg.id, result: { stopReason: 'end_turn' } });
     }
     case 'session/cancel':

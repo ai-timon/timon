@@ -25,12 +25,13 @@ import type {
 } from '../types.js';
 import {
   AcpRpcError, AcpTransport, AcpTransportError,
-  type AcpContentBlock, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
+  type AcpContentBlock, type AcpElicitationResponse, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
-import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { parseElicitation } from './elicitation.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
 export const RPC_AUTH_REQUIRED = -32000;
@@ -371,6 +372,7 @@ export class AcpSessionDriver implements SessionDriver {
       io: opts.io,
       onSessionUpdate: (params) => this.onUpdate(params),
       onPermissionRequest: (req, signal) => this.onPermission(req, signal),
+      onElicitationRequest: (params, signal) => this.onElicitation(params, signal),
       ...(opts.extensionRequests && Object.keys(opts.extensionRequests).length
         ? {
           extensionMethods: new Set(Object.keys(opts.extensionRequests)),
@@ -749,16 +751,48 @@ export class AcpSessionDriver implements SessionDriver {
     const handler = this.opts.extensionRequests?.[method];
     if (!handler) throw new Error('no handler');
     const named = asRecord(params)?.sessionId;
+    const foreign = typeof named === 'string' && this.sessionId !== null && named !== this.sessionId;
+    return this.withCards(signal, foreign, (cards) => handler(params, cards));
+  }
+
+  /**
+   * A form the agent asks the person to fill in (`elicitation/create`), shown as a question card. A
+   * form the card cannot show, a card closed or that nobody may answer (an unattended mission) is a
+   * `decline`; a wait the agent or the ceiling ended is a `cancel`. Never an answer nobody gave.
+   */
+  private async onElicitation(params: AcpRecord, signal: AbortSignal): Promise<AcpElicitationResponse> {
+    const parsed = parseElicitation(params);
+    if (!parsed.ok) {
+      console.warn(`[acp] ${this.opts.profileId}: form declined (${parsed.reason})`);
+      return { action: 'decline' };
+    }
+    const { form } = parsed;
+    if (this.sessionId === null || form.sessionId !== this.sessionId) return { action: 'decline' };
+    return this.withCards(signal, false, async (cards): Promise<AcpElicitationResponse> => {
+      const got = await cards.ask(form.questions, { id: form.toolCallId });
+      if (got.outcome === 'cancelled') return { action: 'cancel' };
+      if (got.outcome === 'unanswered') return { action: 'decline' };
+      const content = form.content(got.value);
+      return content ? { action: 'accept', content } : { action: 'decline' };
+    });
+  }
+
+  /**
+   * Lends the cards for a wait on the person: the silence timer pauses meanwhile, and the wait ends
+   * with the agent's (`signal`) or at the permission ceiling. `foreign`: the request names another
+   * session, and the cards are lent already stopped.
+   */
+  private async withCards<T>(signal: AbortSignal, foreign: boolean, run: (cards: AcpExtensionCards) => Promise<T>): Promise<T> {
     const wait = new AbortController();
     const stop = (): void => wait.abort();
-    if (signal.aborted || (typeof named === 'string' && this.sessionId !== null && named !== this.sessionId)) wait.abort();
+    if (signal.aborted || foreign) wait.abort();
     signal.addEventListener('abort', stop, { once: true });
     const ceiling = setTimeout(stop, this.opts.permissionWaitMs ?? DEFAULT_PERMISSION_WAIT_MS);
     ceiling.unref?.();
     this.pendingPermissions += 1;
     this.armIdle();
     try {
-      return await handler(params, acpExtensionCards(this.opts.host.ask?.bind(this.opts.host), wait.signal));
+      return await run(acpExtensionCards(this.opts.host.ask?.bind(this.opts.host), wait.signal));
     } finally {
       clearTimeout(ceiling);
       signal.removeEventListener('abort', stop);
