@@ -15,7 +15,8 @@ import { z } from 'zod';
 export type DialogueTarget = { project: string; agents: string[] };
 export type DialogueTurn = { role: 'user' | 'assistant'; text: string };
 export type DialogueJob = { agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' };
-export type DialogueReply = { say: string; work: { project: string; jobs: DialogueJob[] } | null };
+/** `standby`: the words were not for Timon; it says nothing and waits for its name. */
+export type DialogueReply = { say: string; work: { project: string; jobs: DialogueJob[] } | null; standby: boolean };
 
 /** Turns of the thread the model sees, newest last. */
 export const DIALOGUE_HISTORY = 12;
@@ -25,7 +26,8 @@ const MAX_TARGETS = 40;
 const MAX_AGENTS = 20;
 
 const Reply = z.object({
-  say: z.string().trim().min(1).max(MAX_SAY),
+  say: z.string().trim().max(MAX_SAY),
+  standby: z.boolean().optional(),
   work: z.object({
     project: z.string().min(1).max(200),
     jobs: z.array(z.object({
@@ -36,7 +38,9 @@ const Reply = z.object({
       announce: z.enum(['never', 'on_failure']).optional(),
     })).min(1).max(8),
   }).nullable().optional(),
-});
+})
+  // Silence only on standby, and a standby proposes nothing.
+  .refine((r) => (r.standby === true ? !r.work : r.say.length > 0));
 
 const REPLY_TAG = 'LIVE_REPLY ';
 
@@ -55,7 +59,9 @@ export function dialogueSystemPrompt(kinds: readonly string[]): string {
     '"announce" is "on_failure" when the person asked to be told only if it fails, else "never". Promise to report back only when it is "on_failure".',
     'When the person is unclear about which project, agent or job they mean, ask a short question and propose nothing.',
     'You never start anything yourself: Timon checks every proposal, and says itself whether it was recorded.',
-    `End with exactly one line: ${REPLY_TAG}{"say": "...", "work": null} or ${REPLY_TAG}{"say": "...", "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": null, "announce": "never"}]}}`,
+    'The microphone may also catch other people in the room. While you and the person are talking together, answer them as usual.',
+    'When the words are plainly not for you (people talking among themselves, the person speaking to someone else, or asking you to step back), say nothing: "say" is "", "standby" is true and "work" is null. You then wait in silence until the person says "Timon".',
+    `End with exactly one line: ${REPLY_TAG}{"say": "...", "standby": false, "work": null} or ${REPLY_TAG}{"say": "...", "standby": false, "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": null, "announce": "never"}]}} or ${REPLY_TAG}{"say": "", "standby": true, "work": null}`,
   ].join('\n');
 }
 
@@ -87,5 +93,6 @@ export function parseDialogueReply(answer: string): DialogueReply | null {
     work: work
       ? { project: work.project, jobs: work.jobs.map((j) => ({ agent: j.agent, kind: j.kind, action: j.action, source: j.source ?? null, announce: j.announce ?? 'never' })) }
       : null,
+    standby: parsed.data.standby === true,
   };
 }

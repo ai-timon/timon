@@ -16,7 +16,14 @@ test('the last LIVE_REPLY line wins, defaults filled, extra text ignored', () =>
   assert.deepEqual(reply, {
     say: 'Paul reviews it.',
     work: { project: 'atlas', jobs: [{ agent: 'paul', kind: 'doc-review', action: 'Review the guide.', source: null, announce: 'never' }] },
+    standby: false,
   });
+});
+
+test('words not meant for Timon: a silent standby, which never proposes work', () => {
+  assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": null}'), { say: '', work: null, standby: true });
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": false, "work": null}'), null);
 });
 
 test('no tag, broken JSON, an empty say or a job without action is no answer', () => {
