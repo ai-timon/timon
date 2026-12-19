@@ -1653,6 +1653,11 @@
       "arity": 1,
       "since": 12
     },
+    "provider.runtime.models.modelNamesFromSessionNew": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
     "provider.runtime.models.normalizeDiscoveredModels": {
       "type": "function",
       "arity": 1,
@@ -2566,6 +2571,7 @@
       "signature": "DiscoveredModel",
       "members": {
         "slug": "string",
+        "label?": "string | undefined",
         "supportedReasoningLevels?": "string[] | undefined",
         "contextWindow?": "number | undefined"
       }
@@ -2651,6 +2657,7 @@
         "emit": "(ev: NormalizedEvent) => void",
         "requestPermission": "(req: PermissionRequest, wait?: PermissionWait) => Promise<PermissionDecision>",
         "ask?": "((req: SessionAskRequest, wait?: PermissionWait) => Promise<SessionAskOutcome>) | undefined",
+        "tellAfterTurn?": "((text: string) => void) | undefined",
         "end": "(outcome: SessionEnd) => void",
         "saveResume": "(state: RemoteResumeState | null) => void"
       }
@@ -4293,7 +4300,7 @@
       "members": {
         "toolCall": "Readonly<Record<string, unknown>>",
         "options": "readonly { readonly optionId: string; readonly name: string; readonly kind: string; }[]",
-        "permissionMode": "PermissionMode | null"
+        "permissionMode": "\"plan\" | \"default\" | \"acceptEdits\" | \"auto\" | \"dontAsk\" | \"bypassPermissions\" | null"
       }
     },
     "AcpPermissionAnswer": {
@@ -4301,7 +4308,7 @@
       "signature": "AcpPermissionAnswer",
       "members": {
         "|0": "{ readonly outcome: \"cancelled\"; }",
-        "|1": "{ readonly outcome: \"selected\"; readonly optionId: string; readonly tellAfterTurn?: string | undefined; }"
+        "|1": "{ readonly outcome: \"selected\"; readonly optionId: string; readonly tellAfterTurn?: string; }"
       }
     },
     "AcpPermissionHook": {
