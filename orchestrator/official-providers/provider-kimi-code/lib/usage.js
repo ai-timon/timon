@@ -185,9 +185,11 @@ export function parseKimiCodeUsage(payload, helpers) {
 
 /**
  * The probe, with its cache and its in-flight requests, built from `ctx.provider`: the "not signed in"
- * error and the gauge helpers are the daemon's.
+ * error and the gauge helpers are the daemon's. A profile of an account (`login.js`) is read in that
+ * account's own folder (`account.of`): each account has its own quotas, and the daemon moves a mission
+ * to the next account when one runs out.
  *
- * @param {Pick<import('@timon-ai/sdk/provider').ProviderServices, 'runtime'>} services
+ * @param {Pick<import('@timon-ai/sdk/provider').ProviderServices, 'runtime'> & Partial<Pick<import('@timon-ai/sdk/provider').ProviderServices, 'account'>>} services
  * @param {{ fetchImpl?: typeof fetch; now?: () => number }} [deps]
  */
 export function createKimiCodeUsage(services, deps = {}) {
@@ -291,7 +293,11 @@ export function createKimiCodeUsage(services, deps = {}) {
   /** @type {import('@timon-ai/sdk/provider').UsageStrategy} */
   const usage = {
     // `options.force`: a person's ↻, already spaced by the daemon's floor.
-    probe: (profile, options) => getKimiCodeUsage({ ...process.env, ...(profile?.env ?? {}) }, { force: options?.force === true }),
+    probe: (profile, options) => {
+      const account = profile && services.account ? services.account.of(profile) : undefined;
+      const env = { ...process.env, ...(profile?.env ?? {}), ...(account ? { KIMI_CODE_HOME: account.configDir } : {}) };
+      return getKimiCodeUsage(env, { force: options?.force === true });
+    },
   };
   return { getKimiCodeUsage, usage };
 }
