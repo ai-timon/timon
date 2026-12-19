@@ -113,7 +113,7 @@ export type AcpPermissionAsk = {
   readonly toolCall: Readonly<Record<string, unknown>>;
   /** The agent's options, as sent: `kind` is `allow_once`, `reject_once`… (left open). */
   readonly options: readonly { readonly optionId: string; readonly name: string; readonly kind: string }[];
-  /** The mission's permission mode, fixed for the session's life; `null` when it has none. */
+  /** The mission's permission mode when the agent asks (it can change mid-mission); `null` when it has none. */
   readonly permissionMode: PermissionMode | null;
 };
 

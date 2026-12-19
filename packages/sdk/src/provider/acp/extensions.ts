@@ -113,7 +113,7 @@ export type AcpPermissionAsk = {
         readonly name: string;
         readonly kind: string;
     }[];
-    /** The mission's permission mode, fixed for the session's life; `null` when it has none. */
+    /** The mission's permission mode when the agent asks (it can change mid-mission); `null` when it has none. */
     readonly permissionMode: PermissionMode | null;
 };
 /**
