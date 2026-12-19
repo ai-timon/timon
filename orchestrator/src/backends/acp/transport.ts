@@ -574,7 +574,7 @@ export class AcpTransport {
 
   /** Full `session/new` result (`configOptions`, `models`, `modes`… stay the
    *  dialect's to read) with the session id checked. */
-  async newSession(params: { cwd: string; mcpServers: AcpSessionMcpServer[] }): Promise<{ sessionId: string; result: AcpRecord }> {
+  async newSession(params: { cwd: string; mcpServers: AcpSessionMcpServer[]; additionalDirectories?: string[] }): Promise<{ sessionId: string; result: AcpRecord }> {
     const r = asRecord(await this.request('session/new', params));
     if (!r || typeof r.sessionId !== 'string' || r.sessionId.length === 0) {
       throw new AcpTransportError('protocol', 'session/new: no sessionId in the reply');

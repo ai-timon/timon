@@ -408,6 +408,54 @@ test('the MCP servers are handed to session/new as given', async () => {
   assert.deepEqual(JSON.parse(said(events)), servers);
 });
 
+/** What each session method received as `additionalDirectories`, as the fake agent reports it. */
+async function seenDirs(rig: Rig): Promise<Record<string, unknown>> {
+  rig.events.length = 0;
+  await rig.driver.prompt('dirs');
+  return JSON.parse(said(rig.events)) as Record<string, unknown>;
+}
+
+const DIRS = [join(TMP_HOME, 'shared'), join(TMP_HOME, 'notes')];
+
+test('an agent that announces additionalDirectories gets the folders in session/new', async () => {
+  const rig = launch({ additionalDirectories: DIRS, env: { FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  await rig.driver.start();
+  assert.deepEqual(await seenDirs(rig), { 'session/new': DIRS });
+});
+
+test('an agent that does not announce additionalDirectories never sees the field', async () => {
+  const rig = launch({ additionalDirectories: DIRS });
+  await rig.driver.start();
+  assert.deepEqual(await seenDirs(rig), { 'session/new': 'absent' });
+});
+
+test('no folder to add: the field is left out, even for an agent that takes it', async () => {
+  const rig = launch({ additionalDirectories: [], env: { FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  await rig.driver.start();
+  assert.deepEqual(await seenDirs(rig), { 'session/new': 'absent' });
+});
+
+test('a reopened session is not sent the folders: the agent keeps those it was created with', async () => {
+  const rig = launch({ resumeSession: 'old-dirs', additionalDirectories: DIRS, env: { FAKE_ACP_RESUME: '1', FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  const info = await rig.driver.start();
+  assert.equal(info.resumed, true);
+  assert.deepEqual(await seenDirs(rig), { 'session/resume': 'absent' });
+
+  const loaded = launch({ resumeSession: 'old-dirs', additionalDirectories: DIRS, env: { FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  await loaded.driver.start();
+  assert.deepEqual(await seenDirs(loaded), { 'session/load': 'absent' });
+});
+
+test('a session the agent no longer has starts afresh, with the folders', async () => {
+  const rig = launch({
+    resumeSession: 'gone', additionalDirectories: DIRS,
+    env: { FAKE_ACP_ADDITIONAL_DIRS: '1', FAKE_ACP_LOAD_FAIL: '1' },
+  });
+  const info = await rig.driver.start();
+  assert.equal(info.resumed, false);
+  assert.deepEqual(await seenDirs(rig), { 'session/new': DIRS });
+});
+
 test('the configured model is selected when the session does not already run it', async () => {
   const { driver, events } = launch({ model: 'b' });
   await driver.start();

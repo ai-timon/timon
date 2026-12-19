@@ -20,8 +20,12 @@
  *  - a model the account no longer has is refused, -32603 "Internal error", with the
  *    reason in `data.details`, by `session/set_model` as by the config option.
  *
+ * It announces `sessionCapabilities.additionalDirectories`, as 2.10.1 does (the real one announces
+ * `list`, `resume`, `close`, `delete` and `fork` beside it, which this stand-in does not serve).
+ *
  * Prompts: `state` reports `model:<id> thinking:<level>`, `calls` the configuration
- * requests received so far (JSON, in order). Anything else ends the turn.
+ * requests received so far (JSON, in order), `dirs` the `additionalDirectories` of
+ * `session/new` (JSON, `absent` when the field was left out). Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
  * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
@@ -49,6 +53,8 @@ let currentModel = 'kimi-code/kimi-for-coding';
 let currentLevel = 'max';
 let currentMode = 'default';
 const calls = [];
+/** The `additionalDirectories` of `session/new`, `absent` when it left the field out. */
+let additionalDirectories = null;
 
 const out = (obj) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...obj })}\n`);
 const chunk = (sessionId, text) => out({
@@ -100,11 +106,17 @@ rl.on('line', (line) => {
         id: msg.id,
         result: {
           protocolVersion: 1,
-          agentCapabilities: { loadSession: true, promptCapabilities: { image: true, embeddedContext: true }, mcpCapabilities: { http: true, sse: true } },
+          agentCapabilities: {
+            loadSession: true,
+            promptCapabilities: { image: true, embeddedContext: true },
+            sessionCapabilities: { additionalDirectories: {} },
+            mcpCapabilities: { http: true, sse: true },
+          },
           authMethods: [{ id: 'login', type: 'terminal', name: 'Login with Kimi account' }],
         },
       });
     case 'session/new':
+      additionalDirectories = 'additionalDirectories' in p ? p.additionalDirectories : 'absent';
       return out({
         id: msg.id,
         result: {
@@ -145,6 +157,7 @@ rl.on('line', (line) => {
       const text = texts.length ? texts[texts.length - 1].text : '';
       if (text === 'state') chunk(p.sessionId, `model:${currentModel} thinking:${currentLevel}`);
       else if (text === 'calls') chunk(p.sessionId, JSON.stringify(calls));
+      else if (text === 'dirs') chunk(p.sessionId, JSON.stringify(additionalDirectories));
       return out({ id: msg.id, result: { stopReason: 'end_turn' } });
     }
     case 'session/cancel':

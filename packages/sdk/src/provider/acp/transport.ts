@@ -182,6 +182,7 @@ export declare class AcpTransport {
     newSession(params: {
         cwd: string;
         mcpServers: AcpSessionMcpServer[];
+        additionalDirectories?: string[];
     }): Promise<{
         sessionId: string;
         result: AcpRecord;

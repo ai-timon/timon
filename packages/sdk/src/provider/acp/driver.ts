@@ -53,6 +53,14 @@ export type AcpDriverOptions = {
      *  user's configuration and may refresh a token. Called after `initialize`,
      *  with what the agent announced it takes (`AcpAgentMcp`). */
     mcpServers: (agent: AcpAgentMcp) => Promise<AcpSessionMcpServer[]>;
+    /**
+     * Absolute folders the session adds to its workspace besides `cwd` (`additionalDirectories` of
+     * `session/new`): the agent's `write` extra folders. Sent only to an agent that announced
+     * `sessionCapabilities.additionalDirectories`, and only to `session/new`: Kimi Code ignores
+     * the field on `session/resume` and `session/load`, a reopened session keeping the folders it was
+     * created with. Absent or empty = the field is left out.
+     */
+    additionalDirectories?: readonly string[];
     /** This agent never asks (cf. `SessionCapabilities.permissionsByAgent`). */
     permissionsByAgent: boolean;
     /** Only for the messages and the init event: which profile this is. */
