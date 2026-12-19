@@ -9,6 +9,7 @@
       "title": "Timon Live",
       "opening": "Opening the call…",
       "listening": "Listening",
+      "standby": "On standby: say “Timon” to call it back",
       "youSpeak": "You are speaking…",
       "timonSpeaks": "Timon is speaking…",
       "micClosed": "Microphone closed",

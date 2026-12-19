@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chainEngine, chainLocality, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type ThinkResult } from './chain';
+import { callsTimon, chainEngine, chainLocality, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type ThinkResult } from './chain';
 import type { EngineEvents, EngineProposal, EngineTurn, SpeakOutcome } from './engine';
 
 function parts() {
@@ -155,6 +155,49 @@ test('a microphone that stops on its own is reported, and the call goes on in wr
   assert.equal(r.turns.at(-1)?.text, 'failed:listener:not-allowed');
   engine.hear('Still there?');
   assert.equal(p.asked.at(-1)?.text, 'Still there?');
+});
+
+test('words not meant for Timon: a sound, then only its name calls it back', async () => {
+  const p = parts();
+  const r = recorder();
+  const cues: string[] = [];
+  const standby: boolean[] = [];
+  const engine = chainEngine({ ...p.parts, speaker: { ...p.parts.speaker, cue: (k) => cues.push(k) } }, () => 'x');
+  await engine.start({ ...r.events, standby: (on) => standby.push(on) }, { callId: 'c' });
+  p.hear().final('Did you see the game last night?');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.deepEqual(cues, ['standby']);
+  assert.deepEqual(standby, [true]);
+  assert.deepEqual(p.spoken, [], 'nothing is said');
+  const before = r.turns.length;
+  p.hear().partial('and then he');
+  p.hear().final('And then he left.');
+  assert.equal(r.turns.length, before, 'words on standby are neither shown nor kept');
+  assert.equal(p.asked.length, 1, 'nor sent');
+  p.hear().final('Timon, start the tests on Atlas.');
+  assert.deepEqual(cues, ['standby', 'wake']);
+  assert.deepEqual(standby, [true, false]);
+  assert.equal(p.asked.at(-1)?.text, 'Timon, start the tests on Atlas.');
+});
+
+test('typed words always reach Timon on standby', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  engine.hear('talk among us');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  engine.hear('Read the report.');
+  assert.equal(p.asked.at(-1)?.text, 'Read the report.');
+});
+
+test('the name is found whatever the case and accents, and only as a word', () => {
+  assert.equal(callsTimon('TIMON, tu es là ?'), true);
+  assert.equal(callsTimon('Hé Tîmon'), true);
+  assert.equal(callsTimon('Timonerie'), false);
+  assert.equal(callsTimon('Simon arrive'), false);
 });
 
 test('the chain is as local as its least local part', () => {

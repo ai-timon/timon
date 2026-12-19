@@ -35,6 +35,8 @@ export type EngineEvents = {
   speaking: (on: boolean) => void;
   /** The microphone closed on its own (refused, engine gone): the call goes on in writing. */
   microphoneLost?: () => void;
+  /** Timon waits in silence for its name (`true`), or was called back (`false`). */
+  standby?: (on: boolean) => void;
 };
 
 /** What the engine can actually do, shown as such rather than assumed. */

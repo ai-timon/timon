@@ -114,7 +114,7 @@ export function LiveCallCard({ session, onDemo }: { session: LiveSession; onDemo
           <h2 id="timon-live-title" className="text-[13.5px] font-semibold">{t('live.card.title')}</h2>
           <p className="text-[11.5px] text-muted-foreground" aria-live="polite">
             {s.phase === 'opening' ? t('live.card.opening')
-              : live ? (s.speaking ? t('live.card.timonSpeaks') : s.userSpeaking ? t('live.card.youSpeak') : t('live.card.listening'))
+              : live ? (s.speaking ? t('live.card.timonSpeaks') : s.userSpeaking ? t('live.card.youSpeak') : s.standby ? t('live.card.standby') : t('live.card.listening'))
                 : t('live.card.micClosed')}
           </p>
         </div>

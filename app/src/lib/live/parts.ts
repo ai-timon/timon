@@ -111,7 +111,13 @@ async function micLevels(onLevel: (at: number, level: number) => void): Promise<
 
 /** Recognizer errors worth a new try rather than the end of listening. */
 const PASSING_ERRORS = new Set(['no-speech', 'aborted', 'network']);
-const MAX_RETRIES = 3;
+/** Network hiccups in a row before listening gives up, each new try waiting longer (about a minute in all). */
+const MAX_RETRIES = 10;
+
+/** How long to wait before opening the recognizer again after `retries` failed tries in a row. */
+export function retryDelay(retries: number): number {
+  return retries <= 0 ? 0 : Math.min(500 * 2 ** (retries - 1), 8_000);
+}
 
 /**
  * The person's chosen dictation, kept listening for the whole call. Null when
@@ -158,11 +164,16 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
       // Silence is not a failure, nor a short network hiccup: the recognizer is opened again on its end.
       if (PASSING_ERRORS.has(event.error) && (event.error !== 'network' || ++retries <= MAX_RETRIES)) return;
       running = false;
+      console.warn(`[live] listening stopped: ${event.error}`);
       handlers.failed(event.error);
     };
     rec.onend = () => {
-      // A recognizer stops after a pause; the call is still on, so it listens again.
-      if (running && recognition === rec) open(handlers);
+      // A recognizer stops after a pause; the call is still on, so it listens again,
+      // after a short wait when the network just failed.
+      if (!running || recognition !== rec) return;
+      const wait = retryDelay(retries);
+      if (wait === 0) { open(handlers); return; }
+      setTimeout(() => { if (running && recognition === rec) open(handlers); }, wait);
     };
     rec.start();
   }
@@ -239,7 +250,35 @@ export function systemSpeaker(): LiveSpeaker | null {
       settle('interrupted');
       synth.cancel();
     },
+    cue: playCue,
   };
+}
+
+let cueAudio: AudioContext | null = null;
+
+/** Two soft notes: falling when Timon steps back, rising when it is called. No file, no words. */
+export function playCue(kind: 'standby' | 'wake'): void {
+  if (typeof AudioContext === 'undefined') return;
+  try {
+    cueAudio ??= new AudioContext();
+    const audio = cueAudio;
+    const notes = kind === 'standby' ? [660, 440] : [440, 660];
+    notes.forEach((hz, i) => {
+      const at = audio.currentTime + i * 0.14;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.12, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.13);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 0.14);
+    });
+  } catch {
+    // No sound is no failure: the card still shows the standby.
+  }
 }
 
 /** The daemon's dialogue route: the provider it runs is its business. */
@@ -251,6 +290,7 @@ export function serverThinker(fetch: LiveFetch): LiveThinker {
       const res = await fetch(`/calls/${callId}/think`, { method: 'POST', body: { turnId, text } });
       if (!res.ok) return { ok: false, code: typeof res.body.code === 'string' ? res.body.code : `http_${res.status}` };
       const say = typeof res.body.say === 'string' ? res.body.say : '';
+      if (res.body.standby === true) return { ok: true, say: '', standby: true, work: null };
       if (!say) return { ok: false, code: 'live_dialogue_unreadable' };
       const work = res.body.work as Extract<ThinkResult, { ok: true }>['work'] | null | undefined;
       return { ok: true, say, work: work ?? null };

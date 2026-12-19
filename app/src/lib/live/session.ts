@@ -73,6 +73,8 @@ export type LiveSnapshot = {
   partial: string;
   userSpeaking: boolean;
   speaking: boolean;
+  /** Timon waits in silence for its name. */
+  standby: boolean;
   error: string;
 };
 
@@ -95,7 +97,7 @@ export type SessionDeps = {
 const INITIAL: LiveSnapshot = {
   enabled: null, simulatedExecutor: false, cardOpen: false, phase: 'idle', callId: null, engine: null,
   engineLabel: '', realMicrophone: false, dialogue: false, rule: { preferred: 'auto', localOnly: false, nearVoice: true },
-  bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, error: '',
+  bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, standby: false, error: '',
 };
 
 export type LiveSession = ReturnType<typeof createLiveSession>;
@@ -142,7 +144,7 @@ export function createLiveSession(deps: SessionDeps) {
     engine = null;
     seenProposals = new Set();
     announcing = false;
-    set({ phase: 'idle', callId: null, engine: null, engineLabel: '', realMicrophone: false, partial: '', userSpeaking: false, speaking: false });
+    set({ phase: 'idle', callId: null, engine: null, engineLabel: '', realMicrophone: false, partial: '', userSpeaking: false, speaking: false, standby: false });
   }
 
   async function refreshStatus(): Promise<void> {
@@ -295,6 +297,7 @@ export function createLiveSession(deps: SessionDeps) {
       userSpeaking: (on, partial) => { if (gen === generation) set({ userSpeaking: on, partial: on ? partial : '' }); },
       speaking: (on) => { if (gen === generation) set({ speaking: on }); },
       microphoneLost: () => { if (gen === generation) set({ realMicrophone: false, userSpeaking: false, partial: '' }); },
+      standby: (on) => { if (gen === generation) set({ standby: on, ...(on ? { userSpeaking: false, partial: '' } : {}) }); },
     }, { callId });
     poll = deps.setInterval(() => { void tick(gen, callId); }, deps.pollMs ?? 1000);
   }

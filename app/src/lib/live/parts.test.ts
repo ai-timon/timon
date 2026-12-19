@@ -6,9 +6,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listeningPart, pickVoice, readResults, voiceGate } from './parts';
+import { listeningPart, pickVoice, readResults, retryDelay, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
+
+test('after a network hiccup the recognizer opens again, each try waiting longer, capped', () => {
+  assert.equal(retryDelay(0), 0);
+  assert.equal(retryDelay(1), 500);
+  assert.equal(retryDelay(3), 2_000);
+  assert.equal(retryDelay(10), 8_000);
+});
 
 test('where the voice goes names the part and its locality', () => {
   assert.deepEqual(listeningPart('web-speech', null), { part: 'web-speech', locality: 'remote' });

@@ -34,10 +34,12 @@ export type LiveSpeaker = {
   speak(text: string): Promise<SpeakOutcome>;
   /** Cuts the current sentence now. */
   cancel(): void;
+  /** A short sound, no words: Timon goes on standby, or is called back. */
+  cue?(kind: 'standby' | 'wake'): void;
 };
 
 export type ThinkResult =
-  | { ok: true; say: string; work: { project: string; jobs: Array<{ agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' }> } | null }
+  | { ok: true; say: string; standby?: boolean; work: { project: string; jobs: Array<{ agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' }> } | null }
   | { ok: false; code: string };
 
 export type LiveThinker = {
@@ -60,6 +62,11 @@ export function chainDeclaration(parts: ChainParts): EngineDeclaration {
   return { id: 'chain', parts: { stt: parts.listener.part, dialogue: parts.thinker.part, tts: parts.speaker.part } };
 }
 
+/** Whether the words call Timon by its name, whatever the case and accents. */
+export function callsTimon(text: string): boolean {
+  return /\btimon\b/.test(text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
+}
+
 let seq = 0;
 function nextId(prefix: string): string {
   seq += 1;
@@ -77,6 +84,15 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
   let speaking = false;
   let thinking = false;
   let waiting: { turnId: string; text: string } | null = null;
+  // On standby, what the microphone hears is neither shown, kept nor sent until Timon's name is said.
+  let resting = false;
+
+  function rest(on: boolean): void {
+    if (resting === on) return;
+    resting = on;
+    speaker.cue?.(on ? 'standby' : 'wake');
+    events?.standby?.(on);
+  }
 
   function setSpeaking(on: boolean): void {
     if (speaking === on) return;
@@ -126,6 +142,11 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
         void voice(line);
         return;
       }
+      if (result.standby) {
+        // Words not meant for Timon: no words back, no work, a short sound.
+        rest(true);
+        return;
+      }
       events.turn({ turnId: nextId('a'), role: 'assistant', text: result.say });
       if (result.work) {
         const proposal: EngineProposal = {
@@ -141,14 +162,21 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       thinking = false;
       const next = waiting;
       waiting = null;
-      if (next && events === mine) void answer(next.turnId, next.text);
+      // Words that waited while Timon went on standby are answered only if they call it.
+      if (next && events === mine && resting && callsTimon(next.text)) rest(false);
+      if (next && events === mine && !resting) void answer(next.turnId, next.text);
     }
   }
 
-  function heard(text: string): void {
+  function heard(text: string, typed = false): void {
     if (!events) return;
     const words = text.trim();
     if (!words) return;
+    if (resting) {
+      // Typed words are always for Timon; spoken ones only with its name.
+      if (!typed && !callsTimon(words)) return;
+      rest(false);
+    }
     // Speaking over Timon cuts it.
     cut();
     const turnId = nextId('u');
@@ -166,6 +194,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       listener.start({
         partial: (text) => {
           if (!events) return;
+          if (resting && !callsTimon(text)) return;
           if (text.trim()) cut();
           events.userSpeaking(text.trim() !== '', text);
         },
@@ -187,8 +216,9 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       events = null;
       waiting = null;
       speaking = false;
+      resting = false;
     },
-    hear: heard,
+    hear: (text) => heard(text, true),
     speak: voice,
     interrupt: cut,
   };
