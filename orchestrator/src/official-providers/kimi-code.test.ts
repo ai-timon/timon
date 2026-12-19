@@ -383,6 +383,126 @@ test('the agent\'s write folders join the Kimi Code session, normalised; its rea
   }
 });
 
+/* ── The plan review (ExitPlanMode) ───────────────────────────────────── */
+
+const { PLAN_APPROVE_LABEL, PLAN_REJECT_LABEL } = await import('../backends/acp/extensions.js');
+type SessionAskRequest = import('../backends/types.js').SessionAskRequest;
+type SessionAskOutcome = import('../backends/types.js').SessionAskOutcome;
+
+/**
+ * A plan review on the Kimi Code stand-in: `plan one` (a lone Approve) or `plan three` (three approaches),
+ * answered by `ask` (no `ask`: no card channel). Reports what Kimi got, the cards shown, the Allow/Deny
+ * cards and what was told after the turn.
+ */
+async function reviewPlan(
+  which: 'one' | 'three',
+  permission_mode: string,
+  ask?: (req: SessionAskRequest) => Promise<SessionAskOutcome>,
+) {
+  const child = nodeSpawn(process.execPath, [FAKE_KIMI], { stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
+  child.stderr.resume();
+  const events: NormalizedEvent[] = [];
+  const cards: SessionAskRequest[] = [];
+  const grants: unknown[] = [];
+  const told: string[] = [];
+  const spawn = opts({}, { permission_mode });
+  const seal = openLaunchSeal(spawn.missionId, 'kimi-code', spawn, () => 'issued-token');
+  const driver = getBackend('kimi-code').openSession!({
+    io: { stdin: child.stdin, stdout: child.stdout },
+    spawn,
+    host: {
+      emit: (ev) => { events.push(ev); },
+      requestPermission: async (req) => { grants.push(req); return { allow: true }; },
+      tellAfterTurn: (text) => { told.push(text); },
+      ...(ask ? { ask: async (req: SessionAskRequest) => { cards.push(req); return ask(req); } } : {}),
+    },
+  });
+  try {
+    await driver.start();
+    events.length = 0;
+    await driver.prompt(`plan ${which}`);
+    return { got: said(events), cards, grants, told };
+  } finally {
+    driver.close();
+    child.kill('SIGKILL');
+    closeLaunchSeal(seal);
+  }
+}
+
+/** The person ticks `picked` on the plan card, with `text` in its field. */
+const answering = (picked: string[], text: string | null = null) => async (req: SessionAskRequest): Promise<SessionAskOutcome> =>
+  ({ answered: true, answers: { [req.questions[0]!.question]: { picked, text } } });
+
+test('a plan review goes on the plan card with the plan, never on the Allow/Deny card; Approve approves it', async () => {
+  const run = await reviewPlan('one', 'acceptEdits', answering([PLAN_APPROVE_LABEL]));
+  assert.equal(run.got, 'plan:plan_approve');
+  assert.deepEqual(run.grants, [], 'the plan is not a tool grant');
+  assert.equal(run.cards.length, 1);
+  const card = run.cards[0]!;
+  assert.match(card.id ?? '', /^tool-plan-/);
+  const question = card.questions[0]!;
+  assert.match(question.question, /^Kimi Code proposes a plan\n\n/);
+  assert.match(question.question, /# Fix the parser\n1\. Read it\n2\. Change it/);
+  assert.doesNotMatch(question.question, /Requesting approval/);
+  assert.deepEqual(question.options?.map((o) => o.label), [PLAN_APPROVE_LABEL, PLAN_REJECT_LABEL]);
+  assert.deepEqual(run.told, []);
+});
+
+test('Kimi Code\'s approaches are the card\'s ways to approve; the one picked is the one Kimi gets', async () => {
+  const run = await reviewPlan('three', 'default', answering(['Rewrite the parser']));
+  assert.equal(run.got, 'plan:plan_opt_1');
+  assert.deepEqual(run.cards[0]!.questions[0]!.options?.map((o) => o.label),
+    ['Patch the parser', 'Rewrite the parser', 'Wrap the parser', PLAN_REJECT_LABEL]);
+  assert.deepEqual(run.grants, []);
+});
+
+test('Reject with a remark is Revise, and the remark reaches Kimi after its turn', async () => {
+  const run = await reviewPlan('three', 'plan', answering([PLAN_REJECT_LABEL], 'keep the old API'));
+  assert.equal(run.got, 'plan:plan_revise');
+  assert.equal(run.told.length, 1);
+  assert.match(run.told[0]!, /keep the old API/);
+});
+
+test('Reject with no remark ends Kimi\'s plan mode without carrying the plan out', async () => {
+  const run = await reviewPlan('one', 'acceptEdits', answering([PLAN_REJECT_LABEL]));
+  assert.equal(run.got, 'plan:plan_reject_and_exit');
+  assert.deepEqual(run.told, []);
+});
+
+test('in Bypass the plan is approved without a card, as the first approach when there are several', async () => {
+  const shown = async (): Promise<SessionAskOutcome> => { throw new Error('no card in Bypass'); };
+  const one = await reviewPlan('one', 'bypassPermissions', shown);
+  assert.equal(one.got, 'plan:plan_approve');
+  assert.deepEqual(one.cards, []);
+  const three = await reviewPlan('three', 'bypassPermissions', shown);
+  assert.equal(three.got, 'plan:plan_opt_0');
+  assert.deepEqual(three.cards, []);
+  assert.deepEqual([...one.grants, ...three.grants], []);
+});
+
+test('an unattended mission, or no card at all, rejects the plan: never a Revise loop nobody answers', async () => {
+  const unattended = await reviewPlan('three', 'acceptEdits', async () => ({ answered: false, reason: 'unattended mission: nobody can answer' }));
+  assert.equal(unattended.got, 'plan:plan_reject_and_exit');
+  assert.equal(unattended.cards.length, 1);
+  assert.deepEqual(unattended.told, []);
+  const noChannel = await reviewPlan('one', 'default');
+  assert.equal(noChannel.got, 'plan:plan_reject_and_exit');
+  assert.deepEqual(noChannel.grants, []);
+});
+
+test('the plan hook claims Kimi Code\'s plan review only: its other requests stay with the daemon', async () => {
+  const hook = KIMI_CODE_AGENT.permissionRequest!;
+  const cards = {
+    ask: async () => { throw new Error('no card'); },
+    approvePlan: async () => { throw new Error('no card'); },
+  } as unknown as Parameters<typeof hook>[1];
+  const grant = { optionId: 'approve_once', name: 'Approve once', kind: 'allow_once' };
+  const reject = { optionId: 'reject', name: 'Reject', kind: 'reject_once' };
+  assert.equal(await hook({ toolCall: { title: 'Bash' }, options: [grant, reject], permissionMode: 'acceptEdits' }, cards), null);
+  // A tool named like the plan tool, without the plan review's options, is a grant too.
+  assert.equal(await hook({ toolCall: { title: 'ExitPlanMode' }, options: [grant, reject], permissionMode: 'acceptEdits' }, cards), null);
+});
+
 test('a mission\'s thinking level goes through `thinking`, after the model it belongs to', async () => {
   const run = await kimiSession({ model: 'kimi-code/k3.1-pro', reasoningEffort: 'low' });
   assert.deepEqual(run.calls, ['set_model kimi-code/k3.1-pro', 'thinking=low']);

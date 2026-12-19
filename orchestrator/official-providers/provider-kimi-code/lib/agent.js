@@ -44,6 +44,7 @@
  * @typedef {import('@timon-ai/sdk/provider').PermissionMode} PermissionMode
  */
 import { manifestBackend } from './manifest.js';
+import { kimiPlanReview } from './plan-review.js';
 
 const KIMI_CODE = manifestBackend('kimi-code');
 
@@ -98,6 +99,9 @@ export const KIMI_CODE_AGENT = Object.freeze({
   // In `default` and `plan` Kimi Code sends `session/request_permission` for each edit and command.
   permissionsByAgent: false,
   sessionModes: KIMI_SESSION_MODES,
+  // Its plan review (ExitPlanMode) comes as a permission request too: it goes on the plan card, not the
+  // Allow/Deny one; what is answered in each mode is in `plan-review.js`.
+  permissionRequest: kimiPlanReview,
   // Which models an account offers is Kimi's to say. Kimi Code announces `sessionCapabilities.delete`,
   // so the probe deletes the session it opens once the models are read.
   modelProbe: 'session-new',

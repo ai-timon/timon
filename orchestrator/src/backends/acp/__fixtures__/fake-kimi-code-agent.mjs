@@ -41,7 +41,11 @@
  * `session/new` (JSON, `absent` when the field was left out), `capabilities` the
  * client's capabilities of `initialize` (JSON). `ask single|multi|several` asks those
  * questions and reports `answers:<JSON>` or `dismissed`; `fallback single|multi|several`
- * goes straight to the permission fallback. Anything else ends the turn.
+ * goes straight to the permission fallback. `plan one|three` asks for a plan review as
+ * ExitPlanMode does (read from its `approval.ts`: `plan_approve` alone, or one
+ * `plan_opt_<i>` per approach when there are two or more, then `plan_revise` and
+ * `plan_reject_and_exit`, both `reject_once`) and reports `plan:<optionId>` or
+ * `plan:cancelled`. Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
  * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
@@ -192,6 +196,36 @@ async function askByPermission(sessionId, toolCallId, questions) {
   return option ? { [q.question]: option.label } : null;
 }
 
+/** The plans of `plan one|three`: one approach (Kimi then offers a lone Approve), or three. */
+const PLAN_APPROACHES = {
+  one: [],
+  three: ['Patch the parser', 'Rewrite the parser', 'Wrap the parser'],
+};
+
+/** A plan review, as Kimi Code's ExitPlanMode asks for it; resolves to the option picked, or `cancelled`. */
+async function reviewPlan(sessionId, approaches) {
+  const reply = await request('session/request_permission', {
+    sessionId,
+    toolCall: {
+      toolCallId: `tool-plan-${nextCall++}`,
+      title: 'ExitPlanMode',
+      content: [
+        { type: 'content', content: { type: 'text', text: 'Plan saved to: plans/parser.md\n\n# Fix the parser\n1. Read it\n2. Change it' } },
+        { type: 'content', content: { type: 'text', text: 'Requesting approval to exit plan mode' } },
+      ],
+    },
+    options: [
+      ...(approaches.length >= 2
+        ? approaches.map((label, i) => ({ optionId: `plan_opt_${i}`, name: label, kind: 'allow_once' }))
+        : [{ optionId: 'plan_approve', name: 'Approve', kind: 'allow_once' }]),
+      { optionId: 'plan_revise', name: 'Revise', kind: 'reject_once' },
+      { optionId: 'plan_reject_and_exit', name: 'Reject and Exit', kind: 'reject_once' },
+    ],
+  });
+  const outcome = reply.result?.outcome;
+  return outcome?.outcome === 'selected' ? String(outcome.optionId) : 'cancelled';
+}
+
 async function ask(sessionId, how, questions) {
   const toolCallId = `tool-ask-${nextCall++}`;
   if (how === 'ask' && clientCapabilities?.elicitation?.form) {
@@ -279,6 +313,14 @@ rl.on('line', (line) => {
       if (asked) {
         void ask(p.sessionId, asked[1], QUESTIONS[asked[2]]).then((answers) => {
           chunk(p.sessionId, answers ? `answers:${JSON.stringify(answers)}` : 'dismissed');
+          out({ id: msg.id, result: { stopReason: 'end_turn' } });
+        });
+        return undefined;
+      }
+      const planned = /^plan (one|three)$/.exec(text);
+      if (planned) {
+        void reviewPlan(p.sessionId, PLAN_APPROACHES[planned[1]]).then((picked) => {
+          chunk(p.sessionId, `plan:${picked}`);
           out({ id: msg.id, result: { stopReason: 'end_turn' } });
         });
         return undefined;
