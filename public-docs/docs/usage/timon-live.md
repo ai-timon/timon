@@ -38,10 +38,13 @@ Timon Live does not depend on one provider. Each way of talking is an engine, an
 
 A plugin can add its own engine, such as another provider's live voice; it is chosen by the same rule.
 
+The **Engines** button of the call card shows what a call uses: the engines in their order, the dictation, the provider and model of the dialogue (and why the one you named was passed over), the voice, and the rule.
+
 Two settings in **Settings → Plugins → Timon Live** set the rule:
 
 - **Preferred Timon Live voice engine**: `auto`, or the id of an engine to try first. When it cannot run, the next one is used and the call says which one and why.
 - **Timon Live: everything on this machine**: only engines whose every part runs on your computer, and work that stays on it. A call that cannot meet it does not open. Your browser's recognition and its voices, and the AI provider, count as leaving the machine unless Timon can tell otherwise.
+- **Timon Live: dictation**, **AI provider of the dialogue**, **model of the dialogue**, **voice** and **system voice's name**: each part of the voice chain, chosen on its own. Empty means the default: the chat's dictation, Timon's default provider and its default model, the most natural system voice of your language. A small fast model makes the answers quicker. A part named that cannot run here is replaced by the default one, and the call says so.
 - **Timon Live: only the voice near the microphone** (on by default): a phrase counts only when it is said clearly louder than the room around it, so people talking further away or a television are not taken for you. Your dictation still hears them; Timon simply does not act on what they say. Turn it off if Timon Live misses what you say from a distance.
 
 ## Asking for work
