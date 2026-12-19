@@ -261,6 +261,9 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
   const models = modelsOf(services, spec);
   // Open sessions by mission, so that killing a mission lets go of its pipes.
   const sessions = new Map<string, AcpSessionDriver>();
+  // The same drivers by the process's stdout, the one pipe `session.setModel` is handed that the driver saw
+  // too: the stdin a plugin driver gets is a wrapper (`mission-token-seal.ts`), the process's own is not.
+  const byPipe = new WeakMap<object, AcpSessionDriver>();
   return {
     id: spec.id,
     // The agent is one process for the whole conversation; its exit ends the chat.
@@ -299,9 +302,11 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           ...(extensionRequests ? { extensionRequests } : {}),
           onClose: () => {
             if (sessions.get(spawn.missionId) === driver) sessions.delete(spawn.missionId);
+            if (byPipe.get(io.stdout) === driver) byPipe.delete(io.stdout);
           },
         });
         sessions.set(spawn.missionId, driver);
+        byPipe.set(io.stdout, driver);
         return driver;
       },
     }, !mcpHttpAlways),
@@ -314,7 +319,13 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
       initialStdin: null,
     }),
     // opencode and Hermes both keep sessions in their own global store, found again by `session/resume` or `session/load` from any process.
-    session: { store: 'global', resumable: true },
+    // The model switches in the live session (`session/set_model`, else the `model` config option): `false` when no
+    // session is open on these pipes, a turn is running (the daemon then queues it to the turn's end) or the agent refuses.
+    session: {
+      store: 'global',
+      resumable: true,
+      setModel: async (io, model) => (await byPipe.get(io.stdout)?.setModel(model)) ?? false,
+    },
     // Shared by an agent that asks and one that never does: the channel exists, `permissionsByAgent` says which this is.
     permission: { model: 'protocol', byAgent: permissionsByAgent },
     // Provider errors come back as text in the reply, never as a reset time.
@@ -323,6 +334,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     // Lets go of the pipes; the runner kills the process.
     lifecycle: {
       dispose(missionId: string): void {
+        // `close` calls `onClose`, which drops the pipe entry too.
         sessions.get(missionId)?.close();
         sessions.delete(missionId);
       },
