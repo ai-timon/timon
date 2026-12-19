@@ -18,11 +18,11 @@ Once it is on, **Talk to Timon** appears at the foot of the navigation. The shor
 Click **Talk to Timon**: a call card opens and stays on screen while you move between pages. Click **Start talking** to begin the call: the microphone never opens before that second click. Changing page never ends the call. Closing the card only hides it; the call goes on.
 
 - **Hang up** closes the microphone and stops the voice at once, before anything else.
-- **Interrupt** stops Timon mid-sentence. Speaking over Timon does the same.
+- **Interrupt** stops Timon mid-sentence. Speaking over Timon does the same, as soon as your voice rises over its own, before your words are even recognized.
 - What you say a few seconds after hanging up is kept in the thread, marked as heard after the call, and never acted on.
 - Opening a call in another window or on another device ends the call here; the card says so.
 
-When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby. On standby, what the microphone hears is neither shown, kept nor sent. Say "Timon" to call it back (two rising notes), or type a message.
+When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent. Say "Timon" to call it back (two rising notes), or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
 
 Your thread with Timon belongs to your account. **Erase the thread** deletes it.
 
