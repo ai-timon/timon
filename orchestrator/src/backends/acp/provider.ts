@@ -29,6 +29,7 @@ import type { ProviderMcpOptions, ProviderMcpPlan } from '../provider-services.j
 import type { BuildSpawnOpts } from '../types.js';
 import type { ModelsStrategy, ProcessDriverCodec } from '../engine/definition.js';
 import { AcpSessionDriver } from './driver.js';
+import { acpAdditionalDirectories } from './additional-dirs.js';
 import { discoverAcpModels } from './models.js';
 import type { AcpConversation } from './conversation-transport.js';
 import { extractAcpSessionId } from './events.js';
@@ -296,6 +297,9 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
             }
             return servers;
           },
+          // The `write` extra folders only: a `read` one would become writable to an agent that approves its
+          // own edits inside its workspace (`additional-dirs.ts`).
+          additionalDirectories: acpAdditionalDirectories(spawn.extraDirs),
           permissionsByAgent,
           profileId: profileId ?? spec.id,
           ...(spec.signIn ? { signIn: signInFor(spec.signIn, spawn) } : {}),

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
@@ -77,12 +77,12 @@ function opts(over: Partial<BuildSpawnOpts> = {}, cfg: Partial<BuildSpawnOpts['c
 }
 
 /** A session on `kimi-code` through the backend, a scripted agent behind its pipes (the generic one by default). */
-function open(cfg: Partial<BuildSpawnOpts['cfg']> = {}, env: Record<string, string> = {}, agent = FAKE) {
+function open(cfg: Partial<BuildSpawnOpts['cfg']> = {}, env: Record<string, string> = {}, agent = FAKE, over: Partial<BuildSpawnOpts> = {}) {
   const child = nodeSpawn(process.execPath, [agent], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   child.stderr.resume();
   const events: NormalizedEvent[] = [];
   const asks: unknown[] = [];
-  const spawn = opts({}, cfg);
+  const spawn = opts(over, cfg);
   const seal = openLaunchSeal(spawn.missionId, 'kimi-code', spawn, () => 'issued-token');
   const driver = getBackend('kimi-code').openSession!({
     io: { stdin: child.stdin, stdout: child.stdout },
@@ -354,6 +354,34 @@ async function kimiSession(cfg: Partial<BuildSpawnOpts['cfg']>, env: Record<stri
     s.close();
   }
 }
+
+test('the agent\'s write folders join the Kimi Code session, normalised; its read folders stay out', async () => {
+  const root = tmpdir();
+  const s = open({}, {}, FAKE_KIMI, {
+    extraDirs: [
+      { path: `${join(root, 'kimi-shared', 'sub', '..')}${sep}`, mode: 'write' },
+      { path: join(root, 'kimi-reference'), mode: 'read' },
+    ],
+  });
+  try {
+    await s.driver.start();
+    s.events.length = 0;
+    await s.driver.prompt('dirs');
+    assert.deepEqual(JSON.parse(said(s.events)), [join(root, 'kimi-shared')]);
+  } finally {
+    s.close();
+  }
+
+  const none = open({}, {}, FAKE_KIMI, { extraDirs: [{ path: join(root, 'kimi-reference'), mode: 'read' }] });
+  try {
+    await none.driver.start();
+    none.events.length = 0;
+    await none.driver.prompt('dirs');
+    assert.equal(JSON.parse(said(none.events)), 'absent', 'no write folder: the field is left out');
+  } finally {
+    none.close();
+  }
+});
 
 test('a mission\'s thinking level goes through `thinking`, after the model it belongs to', async () => {
   const run = await kimiSession({ model: 'kimi-code/k3.1-pro', reasoningEffort: 'low' });

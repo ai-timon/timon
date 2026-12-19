@@ -16,6 +16,7 @@
  *   nonl      replies without a trailing newline, then exits
  *   echo      reports the content blocks it received (type or text, joined by |)
  *   mcp       reports the mcpServers of session/new (JSON)
+ *   dirs      reports the additionalDirectories each session method received, `absent` when it had none (JSON)
  *   model     reports the model id of the last session/set_model
  *   effort    reports the thinking level the last session/set_config_option chose
  *   mode      reports the session mode last selected and how (`mode:<id> via:<method>`)
@@ -36,6 +37,7 @@
  * Environment: FAKE_ACP_STDERR=<text> written to stderr at start,
  * FAKE_ACP_IGNORE_TERM=1 traps SIGTERM (only SIGKILL stops it),
  * FAKE_ACP_RESUME=1 announces sessionCapabilities.resume,
+ * FAKE_ACP_ADDITIONAL_DIRS=1 announces sessionCapabilities.additionalDirectories (Kimi Code 2.10.1),
  * FAKE_ACP_RESUME_FAIL=1 answers session/resume with -32601,
  * FAKE_ACP_LOAD_FAIL=1 answers session/load with "session not found",
  * FAKE_ACP_AUTH=1 announces an auth method and refuses session/new (-32000),
@@ -116,6 +118,9 @@ let lastModel = null;
 let lastEffort = null;
 let currentModel = 'a';
 let seenMcpServers = null;
+/** `additionalDirectories` by session method, `absent` when the call left the field out. */
+const seenDirs = {};
+const recordDirs = (method, p) => { seenDirs[method] = 'additionalDirectories' in p ? p.additionalDirectories : 'absent'; };
 let authenticated = false;
 const authenticateCalls = [];
 
@@ -256,6 +261,9 @@ async function prompt(id, sessionId, text) {
     case 'mcp':
       chunk(sessionId, JSON.stringify(seenMcpServers));
       return out({ id, result: { stopReason: 'end_turn' } });
+    case 'dirs':
+      chunk(sessionId, JSON.stringify(seenDirs));
+      return out({ id, result: { stopReason: 'end_turn' } });
     case 'effort':
       chunk(sessionId, `effort:${lastEffort}`);
       return out({ id, result: { stopReason: 'end_turn' } });
@@ -329,12 +337,13 @@ rl.on('line', (line) => {
           agentCapabilities: {
             loadSession: true,
             promptCapabilities: { image: process.env.FAKE_ACP_NO_IMAGE !== '1' },
-            ...(process.env.FAKE_ACP_RESUME === '1' || SESSION_END
+            ...(process.env.FAKE_ACP_RESUME === '1' || SESSION_END || process.env.FAKE_ACP_ADDITIONAL_DIRS === '1'
               ? {
                 sessionCapabilities: {
                   ...(process.env.FAKE_ACP_RESUME === '1' ? { resume: {} } : {}),
                   ...(SESSION_END === 'delete' || SESSION_END === 'both' ? { delete: {} } : {}),
                   ...(SESSION_END === 'close' || SESSION_END === 'both' ? { close: {} } : {}),
+                  ...(process.env.FAKE_ACP_ADDITIONAL_DIRS === '1' ? { additionalDirectories: {} } : {}),
                 },
               }
               : {}),
@@ -355,6 +364,7 @@ rl.on('line', (line) => {
       if (process.env.FAKE_ACP_AUTH === 'authenticate' && !authenticated) return out({ id: msg.id, error: { code: -32000, message: 'auth_required' } });
       if (process.env.FAKE_ACP_AUTH === '1') return out({ id: msg.id, error: { code: -32000, message: 'auth_required' } });
       seenMcpServers = p.mcpServers ?? null;
+      recordDirs(msg.method, p);
       return out({
         id: msg.id,
         result: {
@@ -374,6 +384,7 @@ rl.on('line', (line) => {
         return out({ id: msg.id, error: { code: -32002, message: 'session not found' } });
       }
       seenMcpServers = p.mcpServers ?? null;
+      recordDirs(msg.method, p);
       // Hermes replays the history even on resume.
       chunk(p.sessionId, 'replayed');
       if (MODES) return out({ id: msg.id, result: { ...modeFields(), ...(modeOption().length ? { configOptions: configOptions() } : {}) } });

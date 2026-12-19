@@ -31,6 +31,7 @@ import {
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
 import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { announcedAdditionalDirectories } from './additional-dirs.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
 export const RPC_AUTH_REQUIRED = -32000;
@@ -74,6 +75,14 @@ export type AcpDriverOptions = {
    *  user's configuration and may refresh a token. Called after `initialize`,
    *  with what the agent announced it takes (`AcpAgentMcp`). */
   mcpServers: (agent: AcpAgentMcp) => Promise<AcpSessionMcpServer[]>;
+  /**
+   * Absolute folders the session adds to its workspace besides `cwd` (`additionalDirectories` of
+   * `session/new`): the agent's `write` extra folders (`additional-dirs.ts`). Sent only to an agent that
+   * announced `sessionCapabilities.additionalDirectories`, and only to `session/new`: Kimi Code ignores
+   * the field on `session/resume` and `session/load`, a reopened session keeping the folders it was
+   * created with. Absent or empty = the field is left out.
+   */
+  additionalDirectories?: readonly string[];
   /** This agent never asks (cf. `SessionCapabilities.permissionsByAgent`). */
   permissionsByAgent: boolean;
   /** Only for the messages and the init event: which profile this is. */
@@ -329,7 +338,8 @@ function optionFor(options: readonly AcpPermissionOption[], allow: boolean): Acp
  * surfaces as itself. Shared by the session driver and the model probe, so both sign in the same way.
  */
 export async function newSessionAuthenticating(
-  transport: AcpTransport, init: AcpRecord, params: { cwd: string; mcpServers: AcpSessionMcpServer[] }, authenticateWith: string | undefined,
+  transport: AcpTransport, init: AcpRecord,
+  params: { cwd: string; mcpServers: AcpSessionMcpServer[]; additionalDirectories?: string[] }, authenticateWith: string | undefined,
 ): Promise<{ sessionId: string; result: AcpRecord }> {
   try {
     return await transport.newSession(params);
@@ -410,7 +420,13 @@ export class AcpSessionDriver implements SessionDriver {
       if (sessionId === null) {
         try {
           const authenticateWith = this.opts.fenced?.() ? undefined : this.opts.authenticateWith;
-          const created = await newSessionAuthenticating(this.transport, init, { cwd: this.opts.cwd, mcpServers: servers }, authenticateWith);
+          const dirs = this.opts.additionalDirectories ?? [];
+          const created = await newSessionAuthenticating(this.transport, init, {
+            cwd: this.opts.cwd,
+            mcpServers: servers,
+            // Never to an agent that did not announce it: one that does not know the field may refuse the session.
+            ...(dirs.length > 0 && announcedAdditionalDirectories(init) ? { additionalDirectories: [...dirs] } : {}),
+          }, authenticateWith);
           sessionId = created.sessionId;
           result = created.result;
         } catch (err) {
@@ -468,6 +484,8 @@ export class AcpSessionDriver implements SessionDriver {
   /** Reopens a stored session. `null` = the agent cannot or will not, and the
    *  caller starts a fresh one: losing history must not lose the mission. */
   private async reopen(sessionId: string, caps: SessionCapabilities, servers: AcpSessionMcpServer[]): Promise<AcpRecord | null> {
+    // No `additionalDirectories`: Kimi Code 2.10.1 ignores them here (its engine merges folders only when a
+    // session is created) and logs a warning. The session keeps the folders it was created with.
     const params = { sessionId, cwd: this.opts.cwd, mcpServers: servers };
     const ways: Array<() => Promise<AcpRecord>> = [];
     if (caps.resume) ways.push(() => this.transport.resumeSession(params));

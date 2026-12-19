@@ -19,13 +19,14 @@
  *    `on` on a model with levels selects that model's default level;
  *  - a model the account no longer has is refused, -32603 "Internal error", with the
  *    reason in `data.details`, by `session/set_model` as by the config option;
- *  - `sessionCapabilities` announces `delete` and `close` (the real one also announces
- *    `list`, `resume`, `fork` and `additionalDirectories`, which this stand-in does not
- *    implement); a deleted or closed session refuses every
+ *  - `sessionCapabilities` announces `delete`, `close` and `additionalDirectories`, as
+ *    2.10.1 does (the real one also announces `list`, `resume` and `fork`, which this
+ *    stand-in does not implement); a deleted or closed session refuses every
  *    configuration request, -32602 "Unknown session".
  *
  * Prompts: `state` reports `model:<id> thinking:<level>`, `calls` the configuration
- * requests received so far (JSON, in order). Anything else ends the turn.
+ * requests received so far (JSON, in order), `dirs` the `additionalDirectories` of
+ * `session/new` (JSON, `absent` when the field was left out). Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
  * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
@@ -56,6 +57,8 @@ let currentLevel = 'max';
 let currentMode = 'default';
 const calls = [];
 const ended = new Set();
+/** The `additionalDirectories` of `session/new`, `absent` when it left the field out. */
+let additionalDirectories = null;
 
 const out = (obj) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...obj })}\n`);
 const chunk = (sessionId, text) => out({
@@ -114,12 +117,13 @@ rl.on('line', (line) => {
             loadSession: true,
             promptCapabilities: { image: true, embeddedContext: true },
             mcpCapabilities: { http: true, sse: true },
-            sessionCapabilities: { close: {}, delete: {} },
+            sessionCapabilities: { close: {}, delete: {}, additionalDirectories: {} },
           },
           authMethods: [{ id: 'login', type: 'terminal', name: 'Login with Kimi account' }],
         },
       });
     case 'session/new':
+      additionalDirectories = 'additionalDirectories' in p ? p.additionalDirectories : 'absent';
       return out({
         id: msg.id,
         result: {
@@ -160,6 +164,7 @@ rl.on('line', (line) => {
       const text = texts.length ? texts[texts.length - 1].text : '';
       if (text === 'state') chunk(p.sessionId, `model:${currentModel} thinking:${currentLevel}`);
       else if (text === 'calls') chunk(p.sessionId, JSON.stringify(calls));
+      else if (text === 'dirs') chunk(p.sessionId, JSON.stringify(additionalDirectories));
       return out({ id: msg.id, result: { stopReason: 'end_turn' } });
     }
     case 'session/delete':
