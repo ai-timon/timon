@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bargeIn, listeningPart, liveDictationChoice, pickVoice, readResults, retryDelay, voiceActivity, voiceGate } from './parts';
+import { afterRecognizerError, bargeIn, listeningPart, liveDictationChoice, pickVoice, readResults, retryDelay, voiceActivity, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
 
@@ -65,6 +65,14 @@ test('after a network hiccup the recognizer opens again, each try waiting longer
   assert.equal(retryDelay(1), 500);
   assert.equal(retryDelay(3), 2_000);
   assert.equal(retryDelay(10), 8_000);
+});
+
+test('a busy microphone or the network gets new tries, counted; silence is never counted; a refusal ends listening', () => {
+  assert.deepEqual(afterRecognizerError('no-speech', 4), { goOn: true, retries: 4 });
+  assert.deepEqual(afterRecognizerError('audio-capture', 0), { goOn: true, retries: 1 });
+  assert.deepEqual(afterRecognizerError('network', 9), { goOn: true, retries: 10 });
+  assert.deepEqual(afterRecognizerError('audio-capture', 10), { goOn: false, retries: 11 });
+  assert.equal(afterRecognizerError('not-allowed', 0).goOn, false);
 });
 
 test('where the voice goes names the part and its locality', () => {

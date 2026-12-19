@@ -186,20 +186,30 @@ async function micLevels(onLevel: (at: number, level: number) => void): Promise<
 }
 
 /** Recognizer errors worth a new try rather than the end of listening. */
-const PASSING_ERRORS = new Set(['no-speech', 'aborted', 'network']);
-/** Network hiccups in a row before listening gives up, each new try waiting longer (about a minute in all). */
+const PASSING_ERRORS = new Set(['no-speech', 'aborted', 'network', 'audio-capture']);
+/**
+ * Errors counted against `MAX_RETRIES`: a network hiccup, or a microphone not
+ * free yet (the call's own level meter can hold it for a moment as it opens).
+ */
+const COUNTED_ERRORS = new Set(['network', 'audio-capture']);
+/** Counted errors in a row before listening gives up, each new try waiting longer (about a minute in all). */
 const MAX_RETRIES = 10;
+
+/**
+ * What a recognizer error means for listening: a new try (counted or not), or
+ * the end. `retries` is the count of counted errors in a row before this one.
+ */
+export function afterRecognizerError(error: string, retries: number): { goOn: boolean; retries: number } {
+  if (!PASSING_ERRORS.has(error)) return { goOn: false, retries };
+  if (!COUNTED_ERRORS.has(error)) return { goOn: true, retries };
+  return { goOn: retries + 1 <= MAX_RETRIES, retries: retries + 1 };
+}
 
 /** How long to wait before opening the recognizer again after `retries` failed tries in a row. */
 export function retryDelay(retries: number): number {
   return retries <= 0 ? 0 : Math.min(500 * 2 ** (retries - 1), 8_000);
 }
 
-/**
- * The person's chosen dictation, kept listening for the whole call. Null when
- * it cannot listen here (no engine, an engine that declared no destination).
- * With `nearVoice`, a phrase said far from the microphone is not handed over.
- */
 /**
  * The dictation choice Timon Live names (`web-speech`, or a registered
  * engine's id), or null for the chat's own choice. `unknown` when the id names
@@ -224,6 +234,11 @@ export function liveDictationRoute(setting: string): { route: DictationRoute; pa
   return { route: currentDictationRoute(), passedOver: unknown || choice !== null };
 }
 
+/**
+ * The person's chosen dictation, kept listening for the whole call. Null when
+ * it cannot listen here (no engine, an engine that declared no destination).
+ * With `nearVoice`, a phrase said far from the microphone is not handed over.
+ */
 export function dictationListener(present: (request: ConsentRequest) => boolean, opts: { nearVoice?: boolean; route?: DictationRoute } = {}): LiveListener | null {
   const route = opts.route ?? currentDictationRoute();
   if (route.startsWith('unavailable')) return null;
@@ -265,8 +280,10 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
     };
     rec.onerror = (event) => {
       if (event.error !== 'no-speech') console.warn(`[live] recognizer: ${event.error}`);
-      // Silence is not a failure, nor a short network hiccup: the recognizer is opened again on its end.
-      if (PASSING_ERRORS.has(event.error) && (event.error !== 'network' || ++retries <= MAX_RETRIES)) return;
+      // Silence is not a failure, nor a short network hiccup or a busy microphone: the recognizer is opened again on its end.
+      const next = afterRecognizerError(event.error, retries);
+      retries = next.retries;
+      if (next.goOn) return;
       running = false;
       console.warn(`[live] listening stopped: ${event.error}`);
       handlers.failed(event.error);
