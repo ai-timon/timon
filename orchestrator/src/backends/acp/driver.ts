@@ -612,13 +612,13 @@ export class AcpSessionDriver implements SessionDriver {
       const won = await Promise.race([reply, forced]);
       if (won === 'forced') {
         this.stuck = true;
-        this.emit(this.mapper.finishTurn({
+        this.settle(turn, this.mapper.finishTurn({
           stopReason: 'cancelled',
           ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
         }));
         return { stopReason: 'cancelled' };
       }
-      this.emit(this.mapper.finishTurn({
+      this.settle(turn, this.mapper.finishTurn({
         stopReason: won.stopReason,
         usage: won.usage,
         ...(turn.timedOut ? { error: this.timeoutMessage() } : {}),
@@ -631,10 +631,10 @@ export class AcpSessionDriver implements SessionDriver {
         // the turn was cut, it did not fail. The rejection stays, per the
         // `close` contract; the thread shows a cut turn, as for the agents
         // whose process is simply killed, not an error.
-        this.emit(this.mapper.finishTurn({ stopReason: 'cancelled' }));
+        this.settle(turn, this.mapper.finishTurn({ stopReason: 'cancelled' }));
         throw new Error(message);
       }
-      this.emit(this.mapper.finishTurn({ error: message }));
+      this.settle(turn, this.mapper.finishTurn({ error: message }));
       // The agent answered with an error but is still there: the turn failed,
       // the session did not. A dead one is the runner's to handle.
       if (this.transport.alive) return { stopReason: 'error' };
@@ -684,6 +684,16 @@ export class AcpSessionDriver implements SessionDriver {
       turn.graceTimer = setTimeout(() => turn.force(), this.opts.cancelGraceMs ?? DEFAULT_CANCEL_GRACE_MS);
       turn.graceTimer.unref?.();
     }
+  }
+
+  /**
+   * Ends the turn, THEN hands its last events on: the runner reacts to the
+   * `result` at once, inside `emit` (a model switch asked during the turn is
+   * applied there), and must find the session idle.
+   */
+  private settle(turn: Turn, events: NormalizedEvent[]): void {
+    this.endTurn(turn);
+    this.emit(events);
   }
 
   private endTurn(turn: Turn): void {
