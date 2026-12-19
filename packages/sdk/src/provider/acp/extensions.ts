@@ -43,16 +43,25 @@ export type AcpCardAnswer = {
     readonly selected: readonly string[];
     readonly text: string | null;
 };
-/** A plan put to the person: a title, the plan itself (plain text or Markdown, line breaks kept) and its steps. */
+/**
+ * A plan put to the person: a title, the plan itself (plain text or Markdown, line breaks kept) and its steps.
+ * `choices`: the approaches the agent offers, each a way to approve the plan (1 to 3, distinct labels, none
+ * equal to the reject choice). They replace the card's single approve choice; absent = that one.
+ */
 export type AcpPlanApproval = {
     readonly title: string;
     readonly plan: string;
     readonly steps?: readonly string[];
+    readonly choices?: readonly AcpCardOption[];
 };
-/** `note`: what the person typed beside their verdict, `null` when nothing. */
+/**
+ * `note`: what the person typed beside their verdict, `null` when nothing. `choice`: the id of the approach
+ * approved, when the plan offered `choices` (absent otherwise, and on a rejection).
+ */
 export type AcpPlanVerdict = {
     readonly approved: boolean;
     readonly note: string | null;
+    readonly choice?: string;
 };
 /**
  * How a card ended:
@@ -80,7 +89,7 @@ export type AcpExtensionCards = {
     ask(questions: readonly AcpCardQuestion[], options?: {
         readonly id?: string | null;
     }): Promise<AcpCardOutcome<Readonly<Record<string, AcpCardAnswer>>>>;
-    /** Puts a plan to the person: a card with the plan and two choices, approve or reject, plus a remark. */
+    /** Puts a plan to the person: a card with the plan, approve (or one of its `choices`) or reject, plus a remark. */
     approvePlan(plan: AcpPlanApproval, options?: {
         readonly id?: string | null;
     }): Promise<AcpCardOutcome<AcpPlanVerdict>>;

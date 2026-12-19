@@ -96,6 +96,39 @@ test('a plan goes to the person as one card with its steps; approve and reject c
   assert.equal(shown[0], 'Refactor\n\n1. look\n2. change\n\n- read\n- write');
 });
 
+test('a plan with approaches offers each as a way to approve; the verdict names the one picked', async () => {
+  const choices = [{ id: 'opt-a', label: 'Small patch' }, { id: 'opt-b', label: 'Rewrite', description: 'Slower.' }];
+  const seen: unknown[] = [];
+  const answering = (picked: string[], text: string | null) => acpExtensionCards(async (req) => {
+    seen.push(req.questions[0]!.options);
+    return { answered: true, answers: { [req.questions[0]!.question]: { picked, text } } };
+  }, new AbortController().signal);
+  assert.deepEqual(await answering(['Rewrite'], null).approvePlan({ title: 'T', plan: 'P', choices }),
+    { outcome: 'answered', value: { approved: true, note: null, choice: 'opt-b' } });
+  assert.deepEqual(seen[0], [
+    { label: 'Small patch', description: 'The agent carries it out.' },
+    { label: 'Rewrite', description: 'Slower.' },
+    { label: PLAN_REJECT_LABEL, description: 'The agent does not; say why in the field below.' },
+  ]);
+  assert.deepEqual(await answering([PLAN_REJECT_LABEL], 'smaller').approvePlan({ title: 'T', plan: 'P', choices }),
+    { outcome: 'answered', value: { approved: false, note: 'smaller' } });
+  // A remark alone approves nothing, and the generic approve label is not one of the approaches.
+  assert.deepEqual(await answering([PLAN_APPROVE_LABEL], 'hm').approvePlan({ title: 'T', plan: 'P', choices }),
+    { outcome: 'answered', value: { approved: false, note: 'hm' } });
+});
+
+test('approaches a card cannot hold are refused before any card opens', async () => {
+  let opened = 0;
+  const cards = acpExtensionCards(async () => { opened += 1; return { answered: false, reason: 'x' }; }, new AbortController().signal);
+  const four = [1, 2, 3, 4].map((i) => ({ id: `o${i}`, label: `Way ${i}` }));
+  for (const choices of [[], four, [{ id: 'a', label: 'Same' }, { id: 'b', label: 'Same' }], [{ id: 'a', label: PLAN_REJECT_LABEL }], [{ id: '', label: 'X' }]]) {
+    const got = await cards.approvePlan({ title: 'T', plan: 'P', choices });
+    assert.equal(got.outcome, 'unanswered', JSON.stringify(choices));
+    assert.match(got.outcome === 'unanswered' ? got.reason : '', /^the plan cannot be shown: /);
+  }
+  assert.equal(opened, 0);
+});
+
 test('nobody to ask (a one-shot host) or a refusal: the agent is answered at once, with the reason', async () => {
   const none = rig(script([PICK]), undefined);
   try {
