@@ -74,6 +74,14 @@ What Kimi Code asks about appears as an **Allow / Deny** card, or is settled by 
 
 Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation; after a restart, the mission reopens its Kimi Code session. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent reach Kimi Code.
 
+### Extra folders
+
+The agent's [extra folders](agents.md#extra-folders) with **Read and write** access are added to the Kimi Code session's workspace, next to the project folder: Kimi Code lists them to its model and works in them as in the project.
+
+Folders with **Read only** access are not added. Kimi Code has no read-only workspace folder: a folder in its workspace is one it may edit, and it approves some edits there by itself, without asking Timon. A read-only folder therefore stays outside the session; Kimi Code can still read it by its full path, and the [mission isolation](mission-isolation.md#an-agents-extra-folders) keeps it read-only where it applies.
+
+The folders are given when Kimi Code creates the session. A session reopened after a restart keeps the folders it was created with: a folder added or removed since applies from the agent's next new session.
+
 ## Plan usage
 
 The LLM quotas widget and the strip under the chat composer show your Kimi Code plan: the share already used of its **5 h**, **weekly** and **monthly** limits, each with when it resets. A limit Kimi does not report for your plan is left out; one it reports without readable figures shows as unavailable.
