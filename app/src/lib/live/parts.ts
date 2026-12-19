@@ -441,15 +441,19 @@ export function playCue(kind: 'standby' | 'wake'): void {
 }
 
 /** The daemon's dialogue route: the provider it runs is its business. */
-export function serverThinker(fetch: LiveFetch): LiveThinker {
+export function serverThinker(fetch: LiveFetch, opts: { lang?: () => string } = {}): LiveThinker {
   return {
     part: 'timon-dialogue',
     locality: 'unknown',
-    async think(callId, turnId, text): Promise<ThinkResult> {
-      const res = await fetch(`/calls/${callId}/think`, { method: 'POST', body: { turnId, text } });
+    async think(callId, turnId, text, how): Promise<ThinkResult> {
+      // The language of the person's settings, for words that show none (a name said alone).
+      const lang = opts.lang?.();
+      const body = { turnId, text, ...(lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(lang) ? { lang } : {}), ...(how?.mustAnswer ? { mustAnswer: true } : {}) };
+      const res = await fetch(`/calls/${callId}/think`, { method: 'POST', body });
       if (!res.ok) return { ok: false, code: typeof res.body.code === 'string' ? res.body.code : `http_${res.status}` };
       const say = typeof res.body.say === 'string' ? res.body.say : '';
       if (res.body.standby === true) return { ok: true, say: '', standby: true, work: null };
+      if (res.body.wait === true) return { ok: true, say: '', wait: true, work: null };
       if (!say) return { ok: false, code: 'live_dialogue_unreadable' };
       const work = res.body.work as Extract<ThinkResult, { ok: true }>['work'] | null | undefined;
       return { ok: true, say, work: work ?? null };

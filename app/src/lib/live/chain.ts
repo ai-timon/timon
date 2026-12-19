@@ -45,13 +45,14 @@ export type LiveSpeaker = {
 };
 
 export type ThinkResult =
-  | { ok: true; say: string; standby?: boolean; work: { project: string; jobs: Array<{ agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' }> } | null }
+  | { ok: true; say: string; standby?: boolean; wait?: boolean; work: { project: string; jobs: Array<{ agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' }> } | null }
   | { ok: false; code: string };
 
 export type LiveThinker = {
   readonly part: string;
   readonly locality: Locality;
-  think(callId: string, turnId: string, text: string): Promise<ThinkResult>;
+  /** `mustAnswer`: the person stopped talking after a turn the thinker waited on; it answers now. */
+  think(callId: string, turnId: string, text: string, opts?: { mustAnswer?: boolean }): Promise<ThinkResult>;
 };
 
 export type ChainParts = { listener: LiveListener; thinker: LiveThinker; speaker: LiveSpeaker };
@@ -83,8 +84,34 @@ function nextId(prefix: string): string {
  * `failLine` phrases, in the interface's language, what Timon says when the
  * thinker gives no answer: the call goes on, nothing was started.
  */
-export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number } = {}): LiveEngine {
+export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number; patienceMs?: number } = {}): LiveEngine {
   const { listener, thinker, speaker } = parts;
+  // A thought the thinker waited on: its words stay shown, the next words join
+  // them, and after this much silence Timon answers what it has.
+  const patienceMs = opts.patienceMs ?? 6_000;
+  let unfinished: { turnId: string; text: string; quietSince: number; timer: ReturnType<typeof setInterval> } | null = null;
+
+  function dropUnfinished(): { turnId: string; text: string } | null {
+    const u = unfinished;
+    if (!u) return null;
+    clearInterval(u.timer);
+    unfinished = null;
+    return { turnId: u.turnId, text: u.text };
+  }
+
+  function awaitRest(turnId: string, text: string): void {
+    dropUnfinished();
+    const u = { turnId, text, quietSince: Date.now(), timer: setInterval(() => {
+      if (unfinished !== u) return;
+      // Still talking, or a phrase held for its end: the silence starts again.
+      if (listener.hearsVoice?.() || held) { u.quietSince = Date.now(); return; }
+      if (Date.now() - u.quietSince < patienceMs) return;
+      dropUnfinished();
+      if (thinking) return;
+      void answer(u.turnId, u.text, true);
+    }, 250) };
+    unfinished = u;
+  }
   // A recognizer closes a phrase at the first short pause; the person often
   // goes on. A finished phrase waits this long for more words before Timon answers.
   const holdMs = opts.holdMs ?? 0;
@@ -163,12 +190,19 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     return run;
   }
 
-  async function answer(turnId: string, text: string): Promise<void> {
+  async function answer(turnId: string, text: string, mustAnswer = false): Promise<void> {
     thinking = true;
     const mine = events;
     try {
-      const result = await thinker.think(callId, turnId, text);
+      const result = await thinker.think(callId, turnId, text, mustAnswer ? { mustAnswer } : undefined);
       if (!events || events !== mine) return;
+      if (result.ok && result.wait) {
+        // The person is laying out a thought: nothing said yet, the rest is heard first
+        // (words already heard meanwhile are that rest: answered next, this turn in their history).
+        console.info('[live] waiting for the rest of the thought');
+        if (!waiting) awaitRest(turnId, text);
+        return;
+      }
       if (!result.ok) {
         const line = failLine(result.code);
         events.turn({ turnId: nextId('a'), role: 'assistant', text: line });
@@ -216,10 +250,14 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     }
     // Speaking over Timon cuts it.
     cut();
+    // The rest of a thought Timon waited on: one turn, shown whole, in place of its beginning.
+    const prior = dropUnfinished();
+    if (prior) events.forget?.(prior.turnId);
+    const said = prior ? `${prior.text} ${words}` : words;
     const turnId = nextId('u');
-    events.turn({ turnId, role: 'user', text: words });
-    if (thinking) { waiting = { turnId, text: words }; return; }
-    void answer(turnId, words);
+    events.turn({ turnId, role: 'user', text: said });
+    if (thinking) { waiting = { turnId, text: said }; return; }
+    void answer(turnId, said);
   }
 
   return {
@@ -234,6 +272,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           // The person goes on after a pause: the held phrase waits for the rest
           // (a recognizer that never closes the phrase still lets it through).
           if (held && text.trim()) hold(held.text, Math.max(holdMs * 4, 3_000));
+          if (unfinished && text.trim()) unfinished.quietSince = Date.now();
           if (resting && !callsTimon(text) && !(held && callsTimon(held.text))) return;
           if (text.trim()) cut();
           events.userSpeaking(text.trim() !== '', text);
@@ -259,6 +298,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       epoch += 1;
       if (held?.timer) clearTimeout(held.timer);
       held = null;
+      dropUnfinished();
       events = null;
       waiting = null;
       speaking = false;

@@ -20,6 +20,7 @@ import { useNavChrome } from '@/components/nav-link';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { presentEngineConsent } from '@/components/dictation/engine-consent-card';
+import { dictationLang } from '@/lib/dictation/recognition';
 import { chainDeclaration, chainEngine, chainLocality, type ChainParts } from '@/lib/live/chain';
 import { simulatedEngine, type DemoScript } from '@/lib/live/engine';
 import { dictationListener, dictationPartOf, liveDictationRoute, serverThinker, systemSpeaker } from '@/lib/live/parts';
@@ -113,7 +114,7 @@ function readChainParts(rule: LiveSnapshot['rule']): ChainParts | null {
   const provider = getSession().snapshot().dialogueProvider;
   if (provider && 'note' in provider && provider.note) chainNotes.push(t('live.engine.dialoguePassedOver', { reason: provider.note }));
   chainView = { dictation: listener ? listener.part : null, voice: voice.entry?.label ?? null };
-  return listener && voice.speaker ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch) } : null;
+  return listener && voice.speaker ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch, { lang: () => dictationLang() }) } : null;
 }
 
 /** The product's voice: the system's, through the browser. */

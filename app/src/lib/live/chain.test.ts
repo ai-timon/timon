@@ -224,6 +224,71 @@ test('words not meant for Timon: a sound, then only its name calls it back', asy
   assert.equal(p.asked.at(-1)?.text, 'Timon, start the tests on Atlas.');
 });
 
+test('on standby, a look-alike name said after a pause is left out too', async () => {
+  const p = parts();
+  const r = recorder();
+  let talking = false;
+  const engine = chainEngine({ ...p.parts, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { holdMs: 20 });
+  await engine.start({ ...r.events, standby: () => {}, forget: () => {} }, { callId: 'c' });
+  p.hear().final('By the way the sound is on.');
+  await new Promise((done) => { setTimeout(done, 40); });
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  for (const words of ['Can you hear me?', 'Hello?']) {
+    talking = true;
+    p.hear().partial(words);
+    p.hear().final(words);
+    talking = false;
+    await new Promise((done) => { setTimeout(done, 60); });
+  }
+  p.hear().partial('Simon');
+  p.hear().final('Simon.');
+  p.hear().final('S');
+  await new Promise((done) => { setTimeout(done, 60); });
+  assert.equal(p.asked.length, 1, 'only the first phrase was ever sent');
+  engine.stop();
+});
+
+test('a thought laid out over several sentences: Timon waits, then hears it whole', async () => {
+  const p = parts();
+  const r = recorder();
+  const forgotten: string[] = [];
+  const engine = chainEngine(p.parts, () => 'x', { patienceMs: 100 });
+  await engine.start({ ...r.events, forget: (id) => forgotten.push(id) }, { callId: 'c' });
+  p.hear().final('For the home page I was thinking that');
+  p.answers[0]!({ ok: true, say: '', wait: true, work: null });
+  await tick();
+  assert.deepEqual(p.spoken, [], 'nothing said while the person thinks');
+  assert.equal(r.turns.length, 1, 'the beginning stays shown');
+  p.hear().final('we could start with the prices.');
+  assert.deepEqual(forgotten, [r.turns[0]!.turnId], 'the beginning gives way to the whole thought');
+  assert.equal(p.asked.at(-1)?.text, 'For the home page I was thinking that we could start with the prices.');
+  assert.equal(r.turns.at(-1)?.text, 'For the home page I was thinking that we could start with the prices.');
+  engine.stop();
+});
+
+test('after a wait, a long enough silence gets an answer to what was said', async () => {
+  const p = parts();
+  const r = recorder();
+  let talking = false;
+  const asks: Array<boolean | undefined> = [];
+  const thinker = { ...p.parts.thinker, think: (c: string, t: string, text: string, how?: { mustAnswer?: boolean }) => { asks.push(how?.mustAnswer); return p.parts.thinker.think(c, t, text); } };
+  const engine = chainEngine({ ...p.parts, thinker, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { patienceMs: 120 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('So the idea is');
+  p.answers[0]!({ ok: true, say: '', wait: true, work: null });
+  await tick();
+  // A voice still sounding (a long "uh…") keeps Timon waiting.
+  talking = true;
+  await new Promise((done) => { setTimeout(done, 300); });
+  assert.equal(p.asked.length, 1, 'no answer while a voice is heard');
+  talking = false;
+  await new Promise((done) => { setTimeout(done, 450); });
+  assert.deepEqual(asks, [undefined, true], 'asked again, told to answer now');
+  assert.equal(p.asked.at(-1)?.text, 'So the idea is');
+  engine.stop();
+});
+
 test('typed words always reach Timon on standby', async () => {
   const p = parts();
   const r = recorder();
