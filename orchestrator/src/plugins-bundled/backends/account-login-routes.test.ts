@@ -255,7 +255,7 @@ test('a user signs their account in by pasting the code; nothing secret leaves',
   assert.ok(!logged.some((line) => line.includes(CODE) || line.includes('Secr3t')), 'the code never reaches a log');
 
   const page = (await call('GET', '/api/backends/accounts', { cookie: ada })).json;
-  assert.deepEqual([...(page.backends as string[])].sort(), ['claude', 'codex'], 'where an account can be added');
+  assert.deepEqual([...(page.backends as string[])].sort(), ['claude', 'codex', 'kimi-code'], 'where an account can be added');
   const listed = page.accounts as { id: string; connected: boolean; identity: string }[];
   const mine = listed.find((a) => a.id === adaPerso)!;
   assert.equal(mine.connected, true);
