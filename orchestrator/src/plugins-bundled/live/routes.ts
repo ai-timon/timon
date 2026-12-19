@@ -131,14 +131,17 @@ export type RouteDeps = {
   /** Whether `think` can answer right now (a provider able to run without
    *  tools is active). Wired is not ready: without it, `think` counts as absent. */
   dialogueReady?: () => Promise<boolean>;
+  /** Which provider and model would hold the dialogue now (names only, for the engines screen). */
+  dialogueChoice?: () => Promise<{ backend: string; model: string | undefined; note: string | null } | { unavailable: string }>;
   /** The projects, with their agents, the account may start work on. */
   targets: (userId: string) => DialogueTarget[];
   /** The job kinds the executor accepts. */
   kinds: readonly string[];
   /** The names a person reads for a project slug and an agent id. */
   names?: { project: (slug: string) => string; agent: (name: string) => string };
-  /** The engine rule: an engine id or `auto`, "local only", and "only the voice near the microphone". */
-  engineRule?: () => { preferred: string; localOnly: boolean; nearVoice: boolean };
+  /** The engine rule: an engine id or `auto`, "local only", "only the voice near the microphone",
+   *  and the chain's parts the settings name (empty: the default one). */
+  engineRule?: () => { preferred: string; localOnly: boolean; nearVoice: boolean; parts?: { dictation: string; voice: string; voiceName: string } };
 };
 
 export function registerRoutes(router: Router, service: LiveService, enabled: () => boolean, deps: RouteDeps): void {
@@ -153,10 +156,15 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (deps.think && deps.dialogueReady) {
       try { dialogue = await deps.dialogueReady(); } catch { dialogue = false; }
     }
+    let dialogueProvider: unknown = null;
+    if (deps.think && deps.dialogueChoice) {
+      try { dialogueProvider = await deps.dialogueChoice(); } catch { dialogueProvider = null; }
+    }
     res.json({
       enabled: enabled(),
       executor: { id: service.executor.id, local: service.executor.local, simulated: service.executor.id === 'inspect' },
       dialogue,
+      dialogueProvider,
       engine: deps.engineRule?.() ?? { preferred: 'auto', localOnly: false, nearVoice: true },
     });
   });

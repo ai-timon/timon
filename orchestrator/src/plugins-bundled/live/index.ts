@@ -23,7 +23,8 @@ import { canonicalAgentName, loadConfig, type AgentConfig } from '../../agent-co
 import { readAgentDisplayName } from '../../agent-display-name.js';
 import { isValidAgentName } from '../../agent-name.js';
 import { AGENTS_DIR } from '../../paths.js';
-import { DialogueUnavailable, type DialogueTarget } from './dialogue.js';
+import type { DialogueTarget } from './dialogue.js';
+import { chooseDialogueProvider, type DialogueProvider } from './dialogue-provider.js';
 import { WARM_UP, dialogueSessions, type HeldModel } from './held-dialogue.js';
 import { turnReply } from '../../agent-request-replies.js';
 import { bus, type BusEvent } from '../../bus.js';
@@ -39,6 +40,8 @@ import { LIVE_SETTING, registerRoutes } from './routes.js';
 import { LiveService } from './service.js';
 
 export const LIVE_EXECUTOR_SETTING = 'TIMON_LIVE_EXECUTOR';
+export const LIVE_DIALOGUE_PROVIDER_SETTING = 'TIMON_LIVE_DIALOGUE_PROVIDER';
+export const LIVE_DIALOGUE_MODEL_SETTING = 'TIMON_LIVE_DIALOGUE_MODEL';
 
 export const manifest: ModuleManifest = {
   name: '@timon/live',
@@ -138,6 +141,7 @@ export function apply(ctx: Context): void {
     warmDialogue: dialogue.warm,
     endDialogue: dialogue.end,
     dialogueReady,
+    dialogueChoice,
     targets: (userId) => launchTargets(userId, mayLaunch),
     kinds: INSPECT_KINDS,
     names: {
@@ -146,7 +150,12 @@ export function apply(ctx: Context): void {
         try { return readAgentDisplayName(loadConfig(canonicalAgentName(agentName)).display_name) ?? agentName; } catch { return agentName; }
       },
     },
-    engineRule: () => ({ preferred: settingStr('TIMON_LIVE_ENGINE') || 'auto', localOnly: settingBool('TIMON_LIVE_LOCAL_ONLY'), nearVoice: settingBool('TIMON_LIVE_NEAR_VOICE') }),
+    engineRule: () => ({
+      preferred: settingStr('TIMON_LIVE_ENGINE') || 'auto',
+      localOnly: settingBool('TIMON_LIVE_LOCAL_ONLY'),
+      nearVoice: settingBool('TIMON_LIVE_NEAR_VOICE'),
+      parts: { dictation: settingStr('TIMON_LIVE_DICTATION'), voice: settingStr('TIMON_LIVE_VOICE'), voiceName: settingStr('TIMON_LIVE_VOICE_NAME') },
+    }),
   });
 }
 
@@ -167,21 +176,31 @@ export function launchTargets(userId: string, mayLaunch: (userId: string, projec
 }
 
 /**
- * The chain's dialogue model: a one-shot on the default provider, with no tool
- * at all, in an empty folder, the way a merge-conflict suggestion runs. A
- * provider that cannot run without tools is refused, never run with them.
+ * The chain's dialogue model: a one-shot with no tool at all, in an empty
+ * folder, the way a merge-conflict suggestion runs, on the provider and model
+ * the settings name, else the default provider. A provider that cannot run
+ * without tools is refused, never run with them.
  */
-async function dialogueBackend(): Promise<string> {
-  const [{ defaultBackendName }, { backendRunsReadOnlyTools }, { oneShotTarget }, { backendBinaryAvailable }] = await Promise.all([
+async function dialogueBackend(): Promise<DialogueProvider> {
+  const [{ defaultBackendName, isBackendName }, { backendRunsReadOnlyTools }, { oneShotTarget }, { backendBinaryAvailable }] = await Promise.all([
     import('../../backends/index.js'), import('../../backends/registry.js'), import('../../summary.js'), import('../../backends/binary-check.js'),
   ]);
-  let backend: string;
-  try { backend = defaultBackendName(); } catch { throw new DialogueUnavailable('no backend is active'); }
-  const target = oneShotTarget(backend, null);
-  if (!backendRunsReadOnlyTools(target.backend.name)) throw new DialogueUnavailable(`${target.backend.name} cannot run without tools`);
-  // A provider set up whose CLI is not installed would die at spawn.
-  if (!backendBinaryAvailable(target.backend.name)) throw new DialogueUnavailable(`${target.backend.name} is not installed`);
-  return target.backend.name;
+  return chooseDialogueProvider({
+    preferred: settingStr(LIVE_DIALOGUE_PROVIDER_SETTING),
+    model: settingStr(LIVE_DIALOGUE_MODEL_SETTING),
+    defaultBackend: () => { try { return defaultBackendName(); } catch { return null; } },
+    refusal: (name) => {
+      if (!isBackendName(name)) return 'is not set up';
+      let target: string;
+      try { target = oneShotTarget(name, null).backend.name; } catch { return 'cannot run here'; }
+      // A remote provider would move the one-shot to another one: not the provider asked for.
+      if (target !== name) return 'runs remotely';
+      if (!backendRunsReadOnlyTools(name)) return 'cannot run without tools';
+      // A provider set up whose CLI is not installed would die at spawn.
+      if (!backendBinaryAvailable(name)) return 'is not installed';
+      return null;
+    },
+  });
 }
 
 /** Whether the dialogue step has a provider now: what the status tells the window before it picks an engine. */
@@ -189,12 +208,17 @@ async function dialogueReady(): Promise<boolean> {
   try { await dialogueBackend(); return true; } catch { return false; }
 }
 
+/** Which provider and model would hold the dialogue now, and why the one named was passed over. */
+async function dialogueChoice(): Promise<DialogueProvider | { unavailable: string }> {
+  try { return await dialogueBackend(); } catch (err) { return { unavailable: (err as Error).message }; }
+}
+
 async function toollessThink(system: string, user: string): Promise<string> {
-  const backend = await dialogueBackend();
+  const { backend, model } = await dialogueBackend();
   const { oneShotPrompt } = await import('../../summary.js');
   const cwd = mkdtempSync(join(tmpdir(), 'timon-live-dialogue-'));
   try {
-    const cfg: AgentConfig = { backend: backend as AgentConfig['backend'], cwd };
+    const cfg: AgentConfig = { backend: backend as AgentConfig['backend'], model, cwd };
     return await oneShotPrompt('live-dialogue', cfg, user, system, undefined, DIALOGUE_TIMEOUT_MS);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -202,9 +226,9 @@ async function toollessThink(system: string, user: string): Promise<string> {
 }
 
 async function holdDialogue(system: string, cwd: string): Promise<HeldModel | null> {
-  const backend = await dialogueBackend();
+  const { backend, model } = await dialogueBackend();
   const { holdOneShot } = await import('../../summary.js');
-  return holdOneShot('live-dialogue', { backend: backend as AgentConfig['backend'], cwd }, system, WARM_UP);
+  return holdOneShot('live-dialogue', { backend: backend as AgentConfig['backend'], model, cwd }, system, WARM_UP);
 }
 
 /** A spoken answer that takes longer than this is no longer a conversation. */

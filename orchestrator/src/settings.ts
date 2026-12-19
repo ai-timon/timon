@@ -693,6 +693,22 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_LIVE_NEAR_VOICE', type: 'bool', default: true, group: 'Voice', owner: '@timon/live',
     label: 'Timon Live: only the voice near the microphone',
     description: 'A phrase counts only when it is said clearly louder than the room around it: people talking further away, or a television, are not taken for you. Turn it off if Timon Live misses what you say from a distance.' },
+  // The voice chain's three parts, each chosen on its own. Free text: a plugin's part registers its own id.
+  { key: 'TIMON_LIVE_DICTATION', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live: dictation',
+    description: "Empty: the dictation chosen for the chat (Settings → Interface → Voice dictation). Otherwise the id of a dictation engine (web-speech for the browser's, or an engine a plugin registers). When it cannot listen here, the chat's dictation is used and the call says so." },
+  { key: 'TIMON_LIVE_DIALOGUE_PROVIDER', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live: AI provider of the dialogue',
+    description: "Empty: Timon's default provider. Otherwise the id of a provider set up in Timon (as listed under Backends) that can answer with no tool at all. When it cannot, the default provider answers and the engines list says why." },
+  { key: 'TIMON_LIVE_DIALOGUE_MODEL', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live: model of the dialogue',
+    description: "Empty: the provider's default model. A small fast model makes the answers quicker. Applies to the provider named above (or the default one when none is named)." },
+  { key: 'TIMON_LIVE_VOICE', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
+    label: 'Timon Live: voice',
+    description: "Empty: the first voice that can speak (your system's voices by default). Otherwise the id of a voice part (system, or one a plugin registers)." },
+  { key: 'TIMON_LIVE_VOICE_NAME', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
+    label: "Timon Live: system voice's name",
+    description: "Empty: the most natural voice of your language. Otherwise part of a system voice's name (for example Denise or Henri): the first one that matches speaks." },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((d) => [d.key, d]));
