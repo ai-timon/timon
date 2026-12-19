@@ -54,7 +54,14 @@ const ProposalBody = z.object({
 const PolicyBody = z.object({ policy: Policy, announceHere: z.boolean() }).strict();
 const StopBody = z.object({ jobIds: z.array(Id).min(1).max(8) }).strict();
 const MomentBody = z.object({ userSpeaking: z.boolean(), playerBusy: z.boolean() }).strict();
-const ThinkBody = z.object({ turnId: Id, text: z.string().trim().min(1).max(4_000) }).strict();
+const ThinkBody = z.object({
+  turnId: Id,
+  text: z.string().trim().min(1).max(4_000),
+  /** The person's language setting (a BCP 47 tag), for words that do not show one. */
+  lang: z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/).optional(),
+  /** The person stopped talking after a turn Timon waited on: it answers now. */
+  mustAnswer: z.boolean().optional(),
+}).strict();
 
 /** The account a Live request acts for, or null after answering the refusal. */
 function person(req: Request, res: Response): string | null {
@@ -304,9 +311,10 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       const history = ledger.messages(user, 50)
         .filter((m) => !m.journalOnly && m.turnId !== parsed.data.turnId && (m.role === 'user' || m.role === 'assistant'))
         .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
-      const raw = await deps.think(dialogueSystemPrompt(deps.kinds), dialogueUserMessage(deps.targets(user), history, parsed.data.text), callId);
+      const raw = await deps.think(dialogueSystemPrompt(deps.kinds), dialogueUserMessage(deps.targets(user), history, parsed.data.text, { lang: parsed.data.lang, mustAnswer: parsed.data.mustAnswer }), callId);
       const reply = parseDialogueReply(raw);
-      if (!reply) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
+      // Waiting while the person has stopped talking would leave them unanswered: unreadable too.
+      if (!reply || (reply.wait && parsed.data.mustAnswer)) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
       res.json(reply);
     } catch (err) {
       if (err instanceof DialogueUnavailable) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }

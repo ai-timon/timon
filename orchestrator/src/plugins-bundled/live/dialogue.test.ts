@@ -17,11 +17,24 @@ test('the last LIVE_REPLY line wins, defaults filled, extra text ignored', () =>
     say: 'Paul reviews it.',
     work: { project: 'atlas', jobs: [{ agent: 'paul', kind: 'doc-review', action: 'Review the guide.', source: null, announce: 'never' }] },
     standby: false,
+    wait: false,
   });
 });
 
+test('a thought not finished yet: a silent wait, never with work nor with standby', () => {
+  assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "wait": true, "work": null}'), { say: '', work: null, standby: false, wait: true });
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "Go on.", "wait": true, "work": null}'), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "wait": true, "standby": true, "work": null}'), null);
+  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "wait": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), null);
+});
+
+test('the turn says the language of the settings, and when the person has stopped talking', () => {
+  const message = dialogueUserMessage([], [], 'Timon.', { lang: 'fr-FR', mustAnswer: true });
+  assert.match(message, /# About this turn\nThe language of the person's settings: fr-FR\.\nThe person has stopped talking: answer now\.$/);
+});
+
 test('words not meant for Timon: a silent standby, which never proposes work', () => {
-  assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": null}'), { say: '', work: null, standby: true });
+  assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": null}'), { say: '', work: null, standby: true, wait: false });
   assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), null);
   assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": false, "work": null}'), null);
 });

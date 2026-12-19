@@ -15,8 +15,14 @@ import { z } from 'zod';
 export type DialogueTarget = { project: string; agents: string[] };
 export type DialogueTurn = { role: 'user' | 'assistant'; text: string };
 export type DialogueJob = { agent: string; kind: string; action: string; source: string | null; announce: 'never' | 'on_failure' };
-/** `standby`: the words were not for Timon; it says nothing and waits for its name. */
-export type DialogueReply = { say: string; work: { project: string; jobs: DialogueJob[] } | null; standby: boolean };
+/**
+ * `standby`: the words were not for Timon; it says nothing and waits for its name.
+ * `wait`: the person has not finished (a thought laid out over several
+ * sentences); Timon says nothing yet and hears the rest first.
+ */
+export type DialogueReply = { say: string; work: { project: string; jobs: DialogueJob[] } | null; standby: boolean; wait: boolean };
+/** What the turn's context adds: the person's language setting, and whether they have stopped talking. */
+export type DialogueTurnContext = { lang?: string; mustAnswer?: boolean };
 
 /** Turns of the thread the model sees, newest last. */
 export const DIALOGUE_HISTORY = 12;
@@ -28,6 +34,7 @@ const MAX_AGENTS = 20;
 const Reply = z.object({
   say: z.string().trim().max(MAX_SAY),
   standby: z.boolean().optional(),
+  wait: z.boolean().optional(),
   work: z.object({
     project: z.string().min(1).max(200),
     jobs: z.array(z.object({
@@ -39,8 +46,12 @@ const Reply = z.object({
     })).min(1).max(8),
   }).nullable().optional(),
 })
-  // Silence only on standby, and a standby proposes nothing.
-  .refine((r) => (r.standby === true ? !r.work : r.say.length > 0));
+  // Silence only on standby or while waiting for the rest; neither proposes anything, and they never come together.
+  .refine((r) => {
+    const silent = r.standby === true || r.wait === true;
+    if (r.standby === true && r.wait === true) return false;
+    return silent ? !r.work && r.say.length === 0 : r.say.length > 0;
+  });
 
 const REPLY_TAG = 'LIVE_REPLY ';
 
@@ -50,7 +61,7 @@ export class DialogueUnavailable extends Error {}
 export function dialogueSystemPrompt(kinds: readonly string[]): string {
   return [
     'You are Timon, speaking aloud with the person in a live call while agents work for them. Speak as Timon in the first person, never about Timon.',
-    'Answer in the language the person speaks. "say" is read aloud: talk the way a warm, quick colleague talks on the phone, not the way one writes.',
+    'Answer in the language the person speaks; when their words alone do not show it (a name, a single word), answer in the language of their settings, given with each turn. "say" is read aloud: talk the way a warm, quick colleague talks on the phone, not the way one writes.',
     'Usually one sentence, two at most. Never repeat back what the person just said; a short acknowledgement ("Okay, it\'s started.") is enough. No markdown, no lists.',
     'Ask a question only when you cannot go on without the answer; otherwise give your idea and let the person carry on.',
     'Use the formal address in languages that have one (in French, always "vous", never "tu").',
@@ -62,19 +73,24 @@ export function dialogueSystemPrompt(kinds: readonly string[]): string {
     'The microphone may also catch other people in the room. While you and the person are talking together, answer them as usual.',
     'When the words are plainly not for you (people talking among themselves, the person speaking to someone else, or asking you to step back), say nothing: "say" is "", "standby" is true and "work" is null. You then wait in silence until the person says "Timon" (never tell them they need not say it). You cannot change how their voice is transcribed: do not offer to.',
     'Several people may also talk with you together; answer whoever speaks to you. When people talk among themselves about something you could help with (one of the projects, the work), do not interrupt with advice: ask once, briefly, whether you may join the conversation. If they say no, go on standby.',
-    `End with exactly one line: ${REPLY_TAG}{"say": "...", "standby": false, "work": null} or ${REPLY_TAG}{"say": "...", "standby": false, "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": null, "announce": "never"}]}} or ${REPLY_TAG}{"say": "", "standby": true, "work": null}`,
+    'The person may think aloud and lay out an idea over several sentences, with long pauses. When their words plainly stop mid-thought (a sentence cut off, "and", "so", "because", a list just begun, an idea announced but not yet given), say nothing: "say" is "", "wait" is true and "work" is null; you will get the whole of it. Never wait on a complete question, a request or a short reply: a quick exchange stays quick. When the turn says the person has stopped talking, answer: never wait then.',
+    `End with exactly one line: ${REPLY_TAG}{"say": "...", "standby": false, "wait": false, "work": null} or ${REPLY_TAG}{"say": "...", "standby": false, "wait": false, "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": null, "announce": "never"}]}} or ${REPLY_TAG}{"say": "", "standby": true, "wait": false, "work": null} or ${REPLY_TAG}{"say": "", "standby": false, "wait": true, "work": null}`,
   ].join('\n');
 }
 
 /** The user message of one dialogue step: allowed targets, recent turns, the new turn. */
-export function dialogueUserMessage(targets: readonly DialogueTarget[], history: readonly DialogueTurn[], turn: string): string {
+export function dialogueUserMessage(targets: readonly DialogueTarget[], history: readonly DialogueTurn[], turn: string, context: DialogueTurnContext = {}): string {
   const allowed = targets.slice(0, MAX_TARGETS)
     .map((t) => `- ${t.project}: ${t.agents.slice(0, MAX_AGENTS).join(', ') || '(no agent)'}`)
     .join('\n') || '- (none: propose no work)';
   const recent = history.slice(-DIALOGUE_HISTORY)
     .map((m) => `${m.role === 'user' ? 'Person' : 'Timon'}: ${m.text}`)
     .join('\n') || '(none)';
-  return `# Projects and agents you may propose work for\n${allowed}\n\n# Recent turns\n${recent}\n\n# The person just said\n${turn}`;
+  const notes = [
+    ...(context.lang ? [`The language of the person's settings: ${context.lang}.`] : []),
+    ...(context.mustAnswer ? ['The person has stopped talking: answer now.'] : []),
+  ];
+  return `# Projects and agents you may propose work for\n${allowed}\n\n# Recent turns\n${recent}\n\n# The person just said\n${turn}${notes.length ? `\n\n# About this turn\n${notes.join('\n')}` : ''}`;
 }
 
 /**
@@ -95,5 +111,6 @@ export function parseDialogueReply(answer: string): DialogueReply | null {
       ? { project: work.project, jobs: work.jobs.map((j) => ({ agent: j.agent, kind: j.kind, action: j.action, source: j.source ?? null, announce: j.announce ?? 'never' })) }
       : null,
     standby: parsed.data.standby === true,
+    wait: parsed.data.wait === true,
   };
 }
