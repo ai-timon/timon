@@ -18,6 +18,9 @@
  * user's `opencode` / `hermes` session list. No prompt is sent, so nothing is
  * spent, but the history is visible — hence a long cache, and a probe that
  * starts in TIMON's home rather than in a project the user would find it in.
+ * An agent that announces `sessionCapabilities.delete` (Kimi Code 2.10) is asked
+ * to delete that session once read, one that announces only `close` to close it;
+ * best effort, within a short budget, never at the cost of the models read.
  * The process is bounded in time and always stopped.
  *
  * The thinking levels are per model (opencode offers an `effort` option only

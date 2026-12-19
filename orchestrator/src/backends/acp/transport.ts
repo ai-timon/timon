@@ -650,6 +650,18 @@ export class AcpTransport {
     return asRecord(await this.request('session/set_config_option', { sessionId, configId, value })) ?? {};
   }
 
+  /** Removes the session from the agent's own history (`session/delete`), for an
+   *  agent that announced `sessionCapabilities.delete`. */
+  async deleteSession(sessionId: string): Promise<void> {
+    await this.request('session/delete', { sessionId });
+  }
+
+  /** Ends the session on the agent's side (`session/close`), for an agent that
+   *  announced `sessionCapabilities.close`. */
+  async closeSession(sessionId: string): Promise<void> {
+    await this.request('session/close', { sessionId });
+  }
+
   /* ── End of life ─────────────────────────────────────────────────────── */
 
   private streamClosed(): void {
