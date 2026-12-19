@@ -21,11 +21,16 @@
  *    reason in `data.details`, by `session/set_model` as by the config option.
  *
  * Prompts: `state` reports `model:<id> thinking:<level>`, `calls` the configuration
- * requests received so far (JSON, in order). Anything else ends the turn.
+ * requests received so far (JSON, in order). A prompt whose first block is `/compact`
+ * is the built-in command, as in 2.10.1: the turn ends at once on "Context compaction
+ * started", and "Compaction completed." with the token counts comes after it, outside
+ * the turn; `calls` records it with the number of blocks it came in. The command behind
+ * another block goes to the model. Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
  * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
- * switch the agent was started with there.
+ * switch the agent was started with there; FAKE_KIMI_COMPACT=cancel|refuse|silent makes
+ * `/compact` end in "Compaction cancelled.", fail to start, or never report.
  */
 import { createInterface } from 'node:readline';
 import { writeFileSync } from 'node:fs';
@@ -141,7 +146,32 @@ rl.on('line', (line) => {
       return out({ id: msg.id, result: { configOptions: configOptions() } });
     }
     case 'session/prompt': {
-      const texts = (Array.isArray(p.prompt) ? p.prompt : []).filter((b) => b.type === 'text');
+      const blocks = Array.isArray(p.prompt) ? p.prompt : [];
+      // `leadingText`: only the first block can carry a command.
+      const leading = blocks[0]?.type === 'text' ? String(blocks[0].text).trim() : '';
+      if (leading === '/compact' || leading.startsWith('/compact ')) {
+        calls.push(`compact blocks=${blocks.length}`);
+        if (process.env.FAKE_KIMI_COMPACT === 'refuse') {
+          chunk(p.sessionId, '/compact failed: nothing to compact');
+          return out({ id: msg.id, result: { stopReason: 'end_turn' } });
+        }
+        chunk(p.sessionId, 'Context compaction started — it runs in the background and the compacted context applies once it finishes.');
+        out({ id: msg.id, result: { stopReason: 'end_turn' } });
+        // The outcome comes after the turn, as from Kimi's background compaction, in one chunk as Kimi sends it.
+        const sessionId = p.sessionId;
+        if (process.env.FAKE_KIMI_COMPACT === 'silent') return undefined;
+        setTimeout(() => {
+          if (process.env.FAKE_KIMI_COMPACT === 'cancel') return chunk(sessionId, 'Compaction cancelled.');
+          return chunk(sessionId, 'Compaction completed.\n- Messages compacted: 3\n- Tokens before: 12,345\n- Tokens after: 1,234');
+        }, 30);
+        return undefined;
+      }
+      if (blocks.slice(1).some((b) => b.type === 'text' && String(b.text).trim().startsWith('/compact'))) {
+        // Behind another block the command is a message to the model.
+        chunk(p.sessionId, 'sent to the model');
+        return out({ id: msg.id, result: { stopReason: 'end_turn' } });
+      }
+      const texts = blocks.filter((b) => b.type === 'text');
       const text = texts.length ? texts[texts.length - 1].text : '';
       if (text === 'state') chunk(p.sessionId, `model:${currentModel} thinking:${currentLevel}`);
       else if (text === 'calls') chunk(p.sessionId, JSON.stringify(calls));

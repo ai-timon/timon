@@ -126,7 +126,35 @@ export type AcpAgentSpec = {
    * 1.5.25: about 57 KB for all servers together). Passed to `services.mcp` as `compactCatalog`.
    */
   readonly mcpCatalog?: 'full' | 'compact';
+  /**
+   * How the agent compacts its own session in place (`SessionStrategy.compact`), for an agent that takes a
+   * command as the text of a `session/prompt` (Kimi Code's `/compact`). Absent = no native compaction:
+   * Timon summarizes the conversation and forks a new mission.
+   */
+  readonly compact?: AcpCompact;
 };
+
+/**
+ * Native compaction of an ACP agent. The protocol has no compaction event, so the agent's own words are
+ * the only sign it compacted: `notice` reads them.
+ */
+export type AcpCompact = {
+  /** The text of the turn that makes the agent compact (`/compact`). It is sent alone, Timon's instructions never in front of it. */
+  readonly command: string;
+  /**
+   * What the agent's words say of the compaction: every text it sent since the command, joined, each time it
+   * says more. `running` keeps the turn open past the agent's reply, for an agent that answers at once and
+   * compacts in the background (Kimi Code); `done` ends it with a `system/compact_boundary`, the context gauge
+   * dropping to `postTokens`; `failed` ends it without one; null = nothing said yet about it. A turn that ends
+   * on null or `failed` is a compaction that did not happen.
+   */
+  notice(text: string): AcpCompactNotice | null;
+};
+
+export type AcpCompactNotice =
+  | { readonly state: 'running' }
+  | { readonly state: 'done'; readonly preTokens?: number; readonly postTokens?: number }
+  | { readonly state: 'failed' };
 
 /** What the session needs: the MCP servers of the mission, and for a `'session-new'` model probe the declared program's pipes. */
 export type AcpProviderServices = {
@@ -247,6 +275,22 @@ function checkedMcpCatalog(spec: AcpAgentSpec): 'full' | 'compact' {
   throw new Error(`provider \`${spec.id}\`: \`mcpCatalog\` must be 'full' or 'compact', not ${JSON.stringify(value)}`);
 }
 
+/** The compaction a plugin declared, checked when the provider is defined rather than at the first `/compact`. */
+function checkedCompact(spec: AcpAgentSpec): AcpCompact | undefined {
+  const value: unknown = spec.compact;
+  if (value === undefined) return undefined;
+  const rec = value !== null && typeof value === 'object' ? value as Record<string, unknown> : null;
+  const command = rec?.command;
+  if (typeof command !== 'string' || !/^\/\S+$/.test(command)) {
+    throw new Error(`provider \`${spec.id}\`: \`compact.command\` must be one slash command such as '/compact'`);
+  }
+  const notice = rec?.notice;
+  if (typeof notice !== 'function') {
+    throw new Error(`provider \`${spec.id}\`: \`compact.notice\` must read the agent's words: ACP has no compaction event`);
+  }
+  return { command, notice: (text) => (notice as AcpCompact['notice']).call(value, text) };
+}
+
 export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec): NativeProviderDefinition {
   const permissionsByAgent = spec.permissionsByAgent ?? false;
   const mcpHttpAlways = checkedMcpHttp(spec) === 'always';
@@ -258,6 +302,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     if (typeof handler !== 'function') throw new Error(`provider \`${spec.id}\`: extension request \`${method}\` has no handler`);
   }
   const sessionModes = checkedSessionModes(spec);
+  const compact = checkedCompact(spec);
   const models = modelsOf(services, spec);
   // Open sessions by mission, so that killing a mission lets go of its pipes.
   const sessions = new Map<string, AcpSessionDriver>();
@@ -297,6 +342,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           ...(spec.authenticateWith ? { authenticateWith: spec.authenticateWith } : {}),
           fenced: () => fenceSource(spawn.missionId),
           ...(extensionRequests ? { extensionRequests } : {}),
+          ...(compact ? { compact } : {}),
           onClose: () => {
             if (sessions.get(spawn.missionId) === driver) sessions.delete(spawn.missionId);
           },
@@ -314,7 +360,8 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
       initialStdin: null,
     }),
     // opencode and Hermes both keep sessions in their own global store, found again by `session/resume` or `session/load` from any process.
-    session: { store: 'global', resumable: true },
+    // A declared compaction is sent as the text of a turn, the driver reading the agent's notice (`AcpCompact`).
+    session: { store: 'global', resumable: true, ...(compact ? { compact: { command: compact.command } } : {}) },
     // Shared by an agent that asks and one that never does: the channel exists, `permissionsByAgent` says which this is.
     permission: { model: 'protocol', byAgent: permissionsByAgent },
     // Provider errors come back as text in the reply, never as a reset time.

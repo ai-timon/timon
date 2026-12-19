@@ -25,6 +25,7 @@ import type { ImageAttachment, SessionHost, SessionInfo, SessionDriver, SessionS
 import type { AcpTransport, AcpSessionMcpServer, AcpRecord } from './transport.js';
 import type { AcpSignIn } from './auth.js';
 import type { AcpExtensionHandler } from './extensions.js';
+import type { AcpCompact } from './provider.js';
 /** JSON-RPC code ACP uses for "authenticate first". */
 export declare const RPC_AUTH_REQUIRED = -32000;
 export type AcpDriverOptions = {
@@ -73,11 +74,14 @@ export type AcpDriverOptions = {
     fenced?: () => boolean;
     /** The agent's own blocking requests the provider answers (`AcpAgentSpec.extensionRequests`). */
     extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
+    /** How the agent compacts its own session (`AcpAgentSpec.compact`): a prompt that is its `command` is a compaction turn. */
+    compact?: AcpCompact;
     clientVersion?: string;
     requestTimeoutMs?: number;
     turnIdleTimeoutMs?: number;
     cancelGraceMs?: number;
     permissionWaitMs?: number;
+    compactWaitMs?: number;
     /** Called once, when the driver lets go of the pipes. */
     onClose?: () => void;
 };

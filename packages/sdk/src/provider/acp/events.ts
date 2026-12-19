@@ -83,6 +83,16 @@ export declare class AcpEventMapper {
         kind: string | null;
         rawInput: unknown;
     } | null;
+    /**
+     * The agent compacted its session (`AcpCompact`): what it said so far, then the `system/compact_boundary`
+     * the chat and the compaction runner read, the same row Claude Code writes. The context left after it, when
+     * the agent said it, becomes the snapshot the turn's `result` carries: the gauge drops at once instead of
+     * at the next turn.
+     */
+    compacted(meta?: {
+        preTokens?: number;
+        postTokens?: number;
+    }): NormalizedEvent[];
     /** End of turn: flushes what is buffered and emits the ONE `result`. A second
      *  call for the same turn returns `[]`. */
     finishTurn(outcome?: AcpTurnOutcome): NormalizedEvent[];

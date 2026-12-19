@@ -119,6 +119,37 @@ export type AcpAgentSpec = {
      * 1.5.25: about 57 KB for all servers together). Passed to `services.mcp` as `compactCatalog`.
      */
     readonly mcpCatalog?: 'full' | 'compact';
+    /**
+     * How the agent compacts its own session in place (`SessionStrategy.compact`), for an agent that takes a
+     * command as the text of a `session/prompt` (Kimi Code's `/compact`). Absent = no native compaction:
+     * Timon summarizes the conversation and forks a new mission.
+     */
+    readonly compact?: AcpCompact;
+};
+/**
+ * Native compaction of an ACP agent. The protocol has no compaction event, so the agent's own words are
+ * the only sign it compacted: `notice` reads them.
+ */
+export type AcpCompact = {
+    /** The text of the turn that makes the agent compact (`/compact`). It is sent alone, Timon's instructions never in front of it. */
+    readonly command: string;
+    /**
+     * What the agent's words say of the compaction: every text it sent since the command, joined, each time it
+     * says more. `running` keeps the turn open past the agent's reply, for an agent that answers at once and
+     * compacts in the background (Kimi Code); `done` ends it with a `system/compact_boundary`, the context gauge
+     * dropping to `postTokens`; `failed` ends it without one; null = nothing said yet about it. A turn that ends
+     * on null or `failed` is a compaction that did not happen.
+     */
+    notice(text: string): AcpCompactNotice | null;
+};
+export type AcpCompactNotice = {
+    readonly state: 'running';
+} | {
+    readonly state: 'done';
+    readonly preTokens?: number;
+    readonly postTokens?: number;
+} | {
+    readonly state: 'failed';
 };
 /** What the session needs: the MCP servers of the mission, and for a `'session-new'` model probe the declared program's pipes. */
 export type AcpProviderServices = {
