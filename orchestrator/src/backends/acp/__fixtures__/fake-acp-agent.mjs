@@ -50,6 +50,10 @@
  * FAKE_ACP_MODES=1 announces the session modes `default` (current), `plan`, `accept-edits` as `modes`
  *   (session/set_mode), FAKE_ACP_MODES=config as a `mode` config option instead, FAKE_ACP_MODES=both as both;
  *   session/resume and session/load announce them too. FAKE_ACP_NO_SET_MODE=1 answers session/set_mode with -32601.
+ * FAKE_ACP_SESSION_END=delete|close|both announces sessionCapabilities.delete, .close or both;
+ *   FAKE_ACP_SESSION_END_FAIL=1 answers session/delete and session/close with -32603;
+ *   FAKE_ACP_SESSION_END_FILE=<path> appends `<method> <sessionId>` there for each of them received,
+ *   announced or not (one not announced is answered -32601).
  *
  * Models: `a` offers the thinking levels low and high, `b` offers none — like
  * opencode, which leaves the `effort` option out for a model with no variants.
@@ -57,6 +61,7 @@
  * its models (`K3.1 Pro` for `kimi-code/k3.1-pro`); `b` stays without one.
  */
 import { createInterface } from 'node:readline';
+import { appendFileSync } from 'node:fs';
 
 const out = (obj) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...obj })}\n`);
 const update = (sessionId, u) => out({ method: 'session/update', params: { sessionId, update: u } });
@@ -67,6 +72,8 @@ const chunk = (sessionId, text) => update(sessionId, {
 if (process.env.FAKE_ACP_STDERR) process.stderr.write(process.env.FAKE_ACP_STDERR);
 if (process.env.FAKE_ACP_IGNORE_TERM === '1') process.on('SIGTERM', () => { /* trapped on purpose */ });
 if (process.env.FAKE_ACP_EXIT) process.stderr.write('', () => process.exit(Number(process.env.FAKE_ACP_EXIT)));
+
+const SESSION_END = process.env.FAKE_ACP_SESSION_END ?? '';
 
 let nextOut = 100;
 const waiting = new Map();
@@ -322,7 +329,15 @@ rl.on('line', (line) => {
           agentCapabilities: {
             loadSession: true,
             promptCapabilities: { image: process.env.FAKE_ACP_NO_IMAGE !== '1' },
-            ...(process.env.FAKE_ACP_RESUME === '1' ? { sessionCapabilities: { resume: {} } } : {}),
+            ...(process.env.FAKE_ACP_RESUME === '1' || SESSION_END
+              ? {
+                sessionCapabilities: {
+                  ...(process.env.FAKE_ACP_RESUME === '1' ? { resume: {} } : {}),
+                  ...(SESSION_END === 'delete' || SESSION_END === 'both' ? { delete: {} } : {}),
+                  ...(SESSION_END === 'close' || SESSION_END === 'both' ? { close: {} } : {}),
+                },
+              }
+              : {}),
           },
           authMethods: process.env.FAKE_ACP_AUTH === '1' ? [{ id: 'login', name: 'Log in' }]
             : process.env.FAKE_ACP_AUTH === 'authenticate' ? [{ id: 'cursor_login', name: 'Cursor Login' }] : [],
@@ -399,6 +414,14 @@ rl.on('line', (line) => {
     }
     case 'session/cancel':
       return cancelWaiter();
+    case 'session/delete':
+    case 'session/close': {
+      if (process.env.FAKE_ACP_SESSION_END_FILE) appendFileSync(process.env.FAKE_ACP_SESSION_END_FILE, `${msg.method} ${p.sessionId}\n`);
+      const kind = msg.method === 'session/delete' ? 'delete' : 'close';
+      if (SESSION_END !== kind && SESSION_END !== 'both') return out({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
+      if (process.env.FAKE_ACP_SESSION_END_FAIL === '1') return out({ id: msg.id, error: { code: -32603, message: 'Internal error' } });
+      return out({ id: msg.id, result: {} });
+    }
     case 'test/hang':
       // A non-prompt request that is never answered: only a budget ends it.
       return undefined;

@@ -66,8 +66,10 @@ export type AcpAgentSpec = {
   /**
    * Ask the agent itself for its models (`session/new`; needs `services.binary`): which models
    * opencode or Hermes offer depends on the account and on what the user configured, so a list
-   * written in the product is right for nobody. The probe leaves an EMPTY session in the agent's
-   * own history — hence a 12 h cache and a start in Timon's home, not in a project.
+   * written in the product is right for nobody. The probe deletes its session once read when the
+   * agent announces `sessionCapabilities.delete` (closes it with only `close`); otherwise it leaves
+   * an EMPTY session in the agent's own history — hence a 12 h cache and a start in Timon's home,
+   * not in a project.
    */
   readonly modelProbe?: 'session-new';
   /**

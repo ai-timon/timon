@@ -18,14 +18,20 @@
  *  - a level the current model lacks is refused, -32602 "Unknown thinking value";
  *    `on` on a model with levels selects that model's default level;
  *  - a model the account no longer has is refused, -32603 "Internal error", with the
- *    reason in `data.details`, by `session/set_model` as by the config option.
+ *    reason in `data.details`, by `session/set_model` as by the config option;
+ *  - `sessionCapabilities` announces `delete` and `close` (the real one also announces
+ *    `list`, `resume`, `fork` and `additionalDirectories`, which this stand-in does not
+ *    implement); a deleted or closed session refuses every
+ *    configuration request, -32602 "Unknown session".
  *
  * Prompts: `state` reports `model:<id> thinking:<level>`, `calls` the configuration
  * requests received so far (JSON, in order). Anything else ends the turn.
  *
  * Environment: FAKE_KIMI_RETIRED=1 drops `k3` and `k3-256k` from the account, as once
  * they are retired; FAKE_KIMI_ARGV_FILE=<path> writes the arguments and the update
- * switch the agent was started with there.
+ * switch the agent was started with there; FAKE_KIMI_CALLS_FILE=<path> writes the
+ * configuration requests received so far there (as `calls` reports them) at each
+ * `session/delete` or `session/close`.
  */
 import { createInterface } from 'node:readline';
 import { writeFileSync } from 'node:fs';
@@ -49,6 +55,7 @@ let currentModel = 'kimi-code/kimi-for-coding';
 let currentLevel = 'max';
 let currentMode = 'default';
 const calls = [];
+const ended = new Set();
 
 const out = (obj) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...obj })}\n`);
 const chunk = (sessionId, text) => out({
@@ -94,13 +101,21 @@ rl.on('line', (line) => {
   let msg;
   try { msg = JSON.parse(line); } catch { return; }
   const p = msg.params ?? {};
+  if (ended.has(p.sessionId) && (msg.method === 'session/set_model' || msg.method === 'session/set_mode' || msg.method === 'session/set_config_option')) {
+    return out({ id: msg.id, error: { code: -32602, message: `Invalid params: Unknown session: ${p.sessionId}` } });
+  }
   switch (msg.method) {
     case 'initialize':
       return out({
         id: msg.id,
         result: {
           protocolVersion: 1,
-          agentCapabilities: { loadSession: true, promptCapabilities: { image: true, embeddedContext: true }, mcpCapabilities: { http: true, sse: true } },
+          agentCapabilities: {
+            loadSession: true,
+            promptCapabilities: { image: true, embeddedContext: true },
+            mcpCapabilities: { http: true, sse: true },
+            sessionCapabilities: { close: {}, delete: {} },
+          },
           authMethods: [{ id: 'login', type: 'terminal', name: 'Login with Kimi account' }],
         },
       });
@@ -147,6 +162,12 @@ rl.on('line', (line) => {
       else if (text === 'calls') chunk(p.sessionId, JSON.stringify(calls));
       return out({ id: msg.id, result: { stopReason: 'end_turn' } });
     }
+    case 'session/delete':
+    case 'session/close':
+      calls.push(`${msg.method.slice('session/'.length)} ${p.sessionId}`);
+      ended.add(p.sessionId);
+      if (process.env.FAKE_KIMI_CALLS_FILE) writeFileSync(process.env.FAKE_KIMI_CALLS_FILE, JSON.stringify(calls));
+      return out({ id: msg.id, result: {} });
     case 'session/cancel':
       return undefined;
     default:

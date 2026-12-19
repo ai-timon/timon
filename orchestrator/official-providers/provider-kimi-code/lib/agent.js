@@ -98,7 +98,8 @@ export const KIMI_CODE_AGENT = Object.freeze({
   // In `default` and `plan` Kimi Code sends `session/request_permission` for each edit and command.
   permissionsByAgent: false,
   sessionModes: KIMI_SESSION_MODES,
-  // Which models an account offers is Kimi's to say. The probe leaves an empty session in Kimi's history.
+  // Which models an account offers is Kimi's to say. Kimi Code announces `sessionCapabilities.delete`,
+  // so the probe deletes the session it opens once the models are read.
   modelProbe: 'session-new',
   // No `authenticateWith`: `authenticate login` only checks the token `kimi login` stored and answers
   // -32000 without one; the sentence says how to get it.

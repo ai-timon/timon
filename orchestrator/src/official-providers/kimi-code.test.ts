@@ -316,6 +316,20 @@ test('each Kimi Code model gets its own thinking levels, not the one the previou
   assert.deepEqual(Object.fromEntries(found.map((model) => [model.slug, model.supportedReasoningLevels ?? null])), KIMI_LEVELS);
 });
 
+test('the probe deletes the session it opened in Kimi Code\'s history, once every level is read', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'timon-kimi-calls-')), 'calls.json');
+  try {
+    const found = await probeKimi('kimi-code-delete', { FAKE_KIMI_CALLS_FILE: file });
+    // A session deleted too early would refuse the model switches, and the levels would be lost.
+    assert.deepEqual(Object.fromEntries(found.map((model) => [model.slug, model.supportedReasoningLevels ?? null])), KIMI_LEVELS);
+    const calls = JSON.parse(readFileSync(file, 'utf8')) as string[];
+    assert.equal(calls.at(-1), 'delete session-kimi-code');
+    assert.equal(calls.filter((call) => call.startsWith('delete ') || call.startsWith('close ')).length, 1);
+  } finally {
+    rmSync(dirname(file), { recursive: true, force: true });
+  }
+});
+
 test('the models Kimi Code names as retiring stay offered while it lists them, and go when it stops', async () => {
   const listed = await probeKimi('kimi-code-retiring');
   // Under Kimi Code's own name, so the picker says "Retiring" in its words.

@@ -14,6 +14,9 @@
  * user's `opencode` / `hermes` session list. No prompt is sent, so nothing is
  * spent, but the history is visible — hence a long cache, and a probe that
  * starts in TIMON's home rather than in a project the user would find it in.
+ * An agent that announces `sessionCapabilities.delete` (Kimi Code 2.10) is asked
+ * to delete that session once read, one that announces only `close` to close it;
+ * best effort, within a short budget, never at the cost of the models read.
  * The process is bounded in time and always stopped.
  *
  * The thinking levels are per model (opencode offers an `effort` option only
@@ -48,11 +51,15 @@ const REQUEST_TIMEOUT_MS = 25_000;
 /** What the levels pass may take once the list is in hand: the list is worth
  *  more than the levels, so they never use up the probe's own deadline. */
 const LEVELS_BUDGET_MS = 10_000;
+/** What deleting (or closing) the probed session may take: a courtesy to the
+ *  user's history, worth less than anything the probe read. */
+const END_SESSION_BUDGET_MS = 3_000;
 
 /**
- * A successful answer is reused this long. Every probe leaves an empty session
- * in the user's history, and the catalogue asks again every 30 minutes and at
- * each boot: at 12 hours a machine that stays up adds two a day, not forty-eight.
+ * A successful answer is reused this long. A probe leaves an empty session in
+ * the user's history when the agent offers no way to delete it, and the
+ * catalogue asks again every 30 minutes and at each boot: at 12 hours a machine
+ * that stays up adds two a day, not forty-eight.
  */
 const ANSWER_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -260,6 +267,35 @@ async function collectLevels(
   }
 }
 
+/** Whether `initialize` announced the session capability `name` (an object, per
+ *  the protocol; `true` is taken as well). */
+function announces(init: AcpRecord, name: 'delete' | 'close'): boolean {
+  const caps = init.agentCapabilities;
+  if (caps === null || typeof caps !== 'object') return false;
+  const session = (caps as AcpRecord).sessionCapabilities;
+  if (session === null || typeof session !== 'object') return false;
+  const value = (session as AcpRecord)[name];
+  return value === true || (value !== null && typeof value === 'object');
+}
+
+/**
+ * Deletes the probed session, so it does not stay in the agent's own history, or
+ * closes it when the agent offers only that; nothing when it offers neither.
+ * Never throws: a refusal, a dead agent or no answer within the budget leaves the
+ * session behind, as before, and costs the probe nothing.
+ */
+async function endSession(transport: AcpTransport, init: AcpRecord, sessionId: string): Promise<void> {
+  const end = announces(init, 'delete') ? transport.deleteSession(sessionId)
+    : announces(init, 'close') ? transport.closeSession(sessionId)
+      : null;
+  if (!end) return;
+  try {
+    await within(end, END_SESSION_BUDGET_MS);
+  } catch {
+    // Best effort, see above.
+  }
+}
+
 async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   let channel: ReturnType<typeof acpTransportOver>;
   try {
@@ -283,18 +319,24 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   timedOut.catch(() => undefined);
   try {
     const run = (async (): Promise<DiscoveredModel[]> => {
-      seen.init = await transport.initialize();
-      const created = await newSessionAuthenticating(transport, seen.init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
-      const ids = modelIdsFromSessionNew(created.result);
-      if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
-      names = modelNamesFromSessionNew(created.result);
-      const current = currentModel(created.result);
-      const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
-      seen.slugs = slugs;
-      const own = current ? thoughtLevels(created.result) : null;
-      if (current && own) levels.set(current, own.levels);
-      await collectLevels(transport, created.sessionId, created.result, slugs, levels, opts.levelsBudgetMs ?? LEVELS_BUDGET_MS);
-      return listed(slugs);
+      const init = await transport.initialize();
+      seen.init = init;
+      const created = await newSessionAuthenticating(transport, init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
+      try {
+        const ids = modelIdsFromSessionNew(created.result);
+        if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
+        names = modelNamesFromSessionNew(created.result);
+        const current = currentModel(created.result);
+        const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
+        seen.slugs = slugs;
+        const own = current ? thoughtLevels(created.result) : null;
+        if (current && own) levels.set(current, own.levels);
+        await collectLevels(transport, created.sessionId, created.result, slugs, levels, opts.levelsBudgetMs ?? LEVELS_BUDGET_MS);
+        return listed(slugs);
+      } finally {
+        // Once everything is read, levels included: the pass selects models in this very session.
+        await endSession(transport, init, created.sessionId);
+      }
     })();
     // A losing `run` must not surface as an unhandled rejection.
     run.catch(() => undefined);

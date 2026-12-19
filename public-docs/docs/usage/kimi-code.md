@@ -41,7 +41,7 @@ Timon turns off Kimi Code's automatic update while it drives it, so a running mi
 
 ## Models
 
-Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly, which leaves one empty session in its own history. Each model shows under the name Kimi Code gives it.
+Timon does not pick a model for Kimi Code: the default is Kimi Code's own. The model picker lists what your account offers, asked from Kimi Code and refreshed at most every 12 hours; opening it starts Kimi Code briefly. Each model shows under the name Kimi Code gives it.
 
 Changing the model of a running conversation switches Kimi Code in the same session: your next message is answered by the new model, with the whole conversation kept. A change made while Kimi Code is answering applies as soon as it has finished. If Kimi Code refuses the model, the conversation goes on with the model it runs, a notice in the chat gives Kimi Code's reason, and the next session starts on the model you picked.
 

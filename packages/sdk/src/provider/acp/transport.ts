@@ -219,6 +219,12 @@ export declare class AcpTransport {
      *  returns the options as they stand afterwards — which, for opencode, differ
      *  per model: the thinking levels follow the model. Never during a turn. */
     setConfigOption(sessionId: string, configId: string, value: string): Promise<AcpRecord>;
+    /** Removes the session from the agent's own history (`session/delete`), for an
+     *  agent that announced `sessionCapabilities.delete`. */
+    deleteSession(sessionId: string): Promise<void>;
+    /** Ends the session on the agent's side (`session/close`), for an agent that
+     *  announced `sessionCapabilities.close`. */
+    closeSession(sessionId: string): Promise<void>;
     /** Fails once both halves (stream ended, process exited) are known, or
      *  shortly after the first when the other never comes. */
     /** Lets go: rejects what is pending, stops listening. Never touches the

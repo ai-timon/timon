@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -345,6 +345,53 @@ test('a tight budget skips the check of a carried level rather than a later mode
     ['three', ['low']],
     ['two', ['low']],
   ]);
+});
+
+/** Probes the shared fake agent announcing `end` (`FAKE_ACP_SESSION_END`), and
+ *  returns the models with the `session/delete` / `session/close` it received. */
+async function probeEnding(end: string, extra: NodeJS.ProcessEnv = {}): Promise<{ models: unknown; ends: string[] }> {
+  forgetAcpModels();
+  const file = join(mkdtempSync(join(TMP_HOME, 'ends-')), 'ends.txt');
+  writeFileSync(file, '');
+  const env = { ...process.env, FAKE_ACP_SESSION_END: end, FAKE_ACP_SESSION_END_FILE: file, ...extra };
+  const models = await discoverAcpModels(probeOf({ env }));
+  return { models, ends: readFileSync(file, 'utf8').split('\n').filter(Boolean) };
+}
+
+const FAKE_MODELS = [{ slug: 'a', supportedReasoningLevels: ['low', 'high'] }, { slug: 'b' }];
+
+test('an agent that announces session deletion has the probed session deleted', async () => {
+  assert.deepEqual(await probeEnding('delete'), { models: FAKE_MODELS, ends: ['session/delete sess-1'] });
+  // Both announced: deleting is what keeps the history clean, closing is not asked as well.
+  assert.deepEqual((await probeEnding('both')).ends, ['session/delete sess-1']);
+});
+
+test('an agent that announces only closing has the probed session closed', async () => {
+  assert.deepEqual(await probeEnding('close'), { models: FAKE_MODELS, ends: ['session/close sess-1'] });
+});
+
+test('an agent that announces neither is asked for neither', async () => {
+  assert.deepEqual(await probeEnding(''), { models: FAKE_MODELS, ends: [] });
+});
+
+test('a deletion the agent refuses costs nothing: the models are still given', async () => {
+  assert.deepEqual(await probeEnding('delete', { FAKE_ACP_SESSION_END_FAIL: '1' }), { models: FAKE_MODELS, ends: ['session/delete sess-1'] });
+});
+
+test('an agent that announces deletion but never answers it still gives its models, within the deadline', async () => {
+  forgetAcpModels();
+  const file = join(mkdtempSync(join(TMP_HOME, 'agent-')), 'mute-delete.mjs');
+  writeFileSync(file, [
+    "import { createInterface } from 'node:readline';",
+    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
+    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
+    "  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { sessionCapabilities: { delete: {} } } } });",
+    "  else if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'one', options: [{ value: 'one' }] }] } });",
+    '});',
+  ].join('\n'));
+  const started = Date.now();
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [file] })), [{ slug: 'one' }]);
+  assert.ok(Date.now() - started < 10_000);
 });
 
 test('an agent that cannot select a model through the protocol has no levels, and the probe still succeeds', async () => {
