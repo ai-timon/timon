@@ -158,3 +158,21 @@ test('nobody answering before the ceiling ends the wait: dismissed, never answer
   assert.equal(rig.cards.length, 1);
   assert.ok(Date.now() - started < 10_000);
 });
+
+test('the permission fallback is a question too: the card shows the answers, the pick selects its option', async () => {
+  const rig = launch(picks({ [DATABASE]: ['SQLite'] }));
+  assert.equal(await turn(rig, 'fallback single'), `answers:${JSON.stringify({ [DATABASE]: 'SQLite' })}`);
+  assert.equal(rig.permissions.length, 0, 'never the Allow/Deny card, whose Allow would pick an answer');
+  assert.deepEqual(rig.cards[0], {
+    id: 'tool-ask-1',
+    questions: [{ question: DATABASE, options: [{ label: 'Postgres' }, { label: 'SQLite' }] }],
+  });
+});
+
+test('the permission fallback never picks an answer without a card, a host that allows everything included', async () => {
+  for (const ask of [undefined, async (): Promise<SessionAskOutcome> => ({ answered: false, reason: 'the person closed the card' })]) {
+    const rig = launch(ask);
+    assert.equal(await turn(rig, 'fallback multi'), 'dismissed', 'the agent\'s own Skip');
+    assert.equal(rig.permissions.length, 0);
+  }
+});
