@@ -23,6 +23,7 @@
  *   permalways  asks permission with an allow_always option only
  *   permhyphen  asks permission with options that carry no `kind`, only the ids `allow-once`, `allow-always`, `reject-once` (Cursor's), reports the answer
  *   permshell   asks permission for a one-line shell command (`execute`), reports the answer
+ *   permservers asks permission for an MCP tool with two `allow_always` options (Qwen Code's), reports the answer
  *   preamble    text, a tool call it asks permission for, then `The summary (<answer>).`
  *   permbare    asks permission for announced calls with omitted, empty and null rawInput
  *   permstream  streams a call's arguments as Kimi Code does (no rawInput yet), asks permission naming no input,
@@ -140,6 +141,22 @@ async function prompt(id, sessionId, text) {
         options: [
           { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
           { optionId: 'deny', name: 'Deny', kind: 'reject_once' },
+        ],
+      });
+      const o = r.result?.outcome;
+      chunk(sessionId, o?.outcome === 'selected' ? `selected:${o.optionId}` : `outcome:${o?.outcome}`);
+      return out({ id, result: { stopReason: 'end_turn' } });
+    }
+    case 'permservers': {
+      // Qwen Code's options for an MCP tool: two ways to allow always, one to allow once.
+      const r = await call('session/request_permission', {
+        sessionId,
+        toolCall: { toolCallId: 't12', title: 'docs.search', kind: 'other', rawInput: { query: 'acp' } },
+        options: [
+          { optionId: 'proceed_always_server', name: 'Always allow docs', kind: 'allow_always' },
+          { optionId: 'proceed_always_tool', name: 'Always allow search', kind: 'allow_always' },
+          { optionId: 'proceed_once', name: 'Allow', kind: 'allow_once' },
+          { optionId: 'cancel', name: 'Reject', kind: 'reject_once' },
         ],
       });
       const o = r.result?.outcome;

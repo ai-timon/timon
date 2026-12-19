@@ -25,13 +25,14 @@ import type {
 } from '../types.js';
 import {
   AcpRpcError, AcpTransport, AcpTransportError,
-  type AcpContentBlock, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
+  type AcpContentBlock, type AcpElicitationResponse, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
-import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
+import { acpExtensionCards, type AcpExtensionCards, type AcpExtensionHandler } from './extensions.js';
 import { announcedAdditionalDirectories } from './additional-dirs.js';
+import { parseElicitation } from './elicitation.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
 export const RPC_AUTH_REQUIRED = -32000;
@@ -333,6 +334,30 @@ function optionFor(options: readonly AcpPermissionOption[], allow: boolean): Acp
 }
 
 /**
+ * Options that answer a question rather than grant a tool use: more than one `allow_once`. A grant
+ * offers one way to allow once (several ways to allow always, at most: Qwen Code's "always allow this
+ * server" and "this tool"); a question offers one `allow_once` per answer, as Kimi Code does with its
+ * AskUserQuestion when the client takes no form elicitation. Picking "the" allow option there would
+ * pick an answer nobody gave.
+ */
+function permissionOptionsAreChoices(options: readonly AcpPermissionOption[]): boolean {
+  return options.filter((o) => o.kind === 'allow_once').length > 1;
+}
+
+/** The text a permission request shows beside its title: its first text content. */
+function callText(call: AcpRecord): string | null {
+  if (!Array.isArray(call.content)) return null;
+  for (const item of call.content.slice(0, 16)) {
+    const inner = asRecord(asRecord(item)?.content);
+    if (inner?.type === 'text') {
+      const text = str(inner.text)?.trim();
+      if (text) return text;
+    }
+  }
+  return null;
+}
+
+/**
  * `session/new`; on `auth_required`, once, the method the provider declared if the agent announced it in `initialize`,
  * then `session/new` again. Any refusal of that detour leaves the original `auth_required` to report; a dead agent
  * surfaces as itself. Shared by the session driver and the model probe, so both sign in the same way.
@@ -383,6 +408,7 @@ export class AcpSessionDriver implements SessionDriver {
       io: opts.io,
       onSessionUpdate: (params) => this.onUpdate(params),
       onPermissionRequest: (req, signal) => this.onPermission(req, signal),
+      onElicitationRequest: (params, signal) => this.onElicitation(params, signal),
       ...(opts.extensionRequests && Object.keys(opts.extensionRequests).length
         ? {
           extensionMethods: new Set(Object.keys(opts.extensionRequests)),
@@ -794,6 +820,9 @@ export class AcpSessionDriver implements SessionDriver {
 
   private async onPermission(req: AcpPermissionRequest, signal: AbortSignal): Promise<AcpPermissionResponse> {
     if (this.sessionId !== null && req.sessionId !== this.sessionId) return { outcome: 'cancelled' };
+    // A question, not a grant: the person picks the answer on a question card. Never the Allow/Deny
+    // card, whose Allow (or a mode that allows on its own) would pick one for them.
+    if (permissionOptionsAreChoices(req.options)) return this.withCards(signal, false, (cards) => this.askChoices(req, cards));
     this.pendingPermissions += 1;
     this.armIdle();
     try {
@@ -806,6 +835,26 @@ export class AcpSessionDriver implements SessionDriver {
   }
 
   /**
+   * A permission request whose options are answers, put to the person as one question. Anything but
+   * an answer picked on the card is the agent's own way out (its `reject_once`, "Skip" for Kimi Code),
+   * else `cancelled`.
+   */
+  private async askChoices(req: AcpPermissionRequest, cards: AcpExtensionCards): Promise<AcpPermissionResponse> {
+    const skip = req.options.find((o) => o.kind === 'reject_once');
+    const none: AcpPermissionResponse = skip ? { outcome: 'selected', optionId: skip.optionId } : { outcome: 'cancelled' };
+    const call = req.toolCall;
+    const question = callText(call) ?? str(call.title)?.trim() ?? null;
+    if (!question) return none;
+    const answers = req.options.filter((o) => !o.kind.startsWith('reject'));
+    const got = await cards.ask(
+      [{ id: 'choice', question, options: answers.map((o) => ({ id: o.optionId, label: o.name })) }],
+      { id: str(call.toolCallId) },
+    );
+    const picked = got.outcome === 'answered' ? got.value.choice?.selected[0] : undefined;
+    return picked !== undefined ? { outcome: 'selected', optionId: picked } : none;
+  }
+
+  /**
    * One of the agent's own blocking requests, answered by the provider's handler with the cards the
    * host lends. Like a permission card, the wait is the person's time (the silence timer pauses) and
    * has the same ceiling, after which the handler is told the agent stopped waiting.
@@ -814,16 +863,48 @@ export class AcpSessionDriver implements SessionDriver {
     const handler = this.opts.extensionRequests?.[method];
     if (!handler) throw new Error('no handler');
     const named = asRecord(params)?.sessionId;
+    const foreign = typeof named === 'string' && this.sessionId !== null && named !== this.sessionId;
+    return this.withCards(signal, foreign, (cards) => handler(params, cards));
+  }
+
+  /**
+   * A form the agent asks the person to fill in (`elicitation/create`), shown as a question card. A
+   * form the card cannot show, a card closed or that nobody may answer (an unattended mission) is a
+   * `decline`; a wait the agent or the ceiling ended is a `cancel`. Never an answer nobody gave.
+   */
+  private async onElicitation(params: AcpRecord, signal: AbortSignal): Promise<AcpElicitationResponse> {
+    const parsed = parseElicitation(params);
+    if (!parsed.ok) {
+      console.warn(`[acp] ${this.opts.profileId}: form declined (${parsed.reason})`);
+      return { action: 'decline' };
+    }
+    const { form } = parsed;
+    if (this.sessionId === null || form.sessionId !== this.sessionId) return { action: 'decline' };
+    return this.withCards(signal, false, async (cards): Promise<AcpElicitationResponse> => {
+      const got = await cards.ask(form.questions, { id: form.toolCallId });
+      if (got.outcome === 'cancelled') return { action: 'cancel' };
+      if (got.outcome === 'unanswered') return { action: 'decline' };
+      const content = form.content(got.value);
+      return content ? { action: 'accept', content } : { action: 'decline' };
+    });
+  }
+
+  /**
+   * Lends the cards for a wait on the person: the silence timer pauses meanwhile, and the wait ends
+   * with the agent's (`signal`) or at the permission ceiling. `foreign`: the request names another
+   * session, and the cards are lent already stopped.
+   */
+  private async withCards<T>(signal: AbortSignal, foreign: boolean, run: (cards: AcpExtensionCards) => Promise<T>): Promise<T> {
     const wait = new AbortController();
     const stop = (): void => wait.abort();
-    if (signal.aborted || (typeof named === 'string' && this.sessionId !== null && named !== this.sessionId)) wait.abort();
+    if (signal.aborted || foreign) wait.abort();
     signal.addEventListener('abort', stop, { once: true });
     const ceiling = setTimeout(stop, this.opts.permissionWaitMs ?? DEFAULT_PERMISSION_WAIT_MS);
     ceiling.unref?.();
     this.pendingPermissions += 1;
     this.armIdle();
     try {
-      return await handler(params, acpExtensionCards(this.opts.host.ask?.bind(this.opts.host), wait.signal));
+      return await run(acpExtensionCards(this.opts.host.ask?.bind(this.opts.host), wait.signal));
     } finally {
       clearTimeout(ceiling);
       signal.removeEventListener('abort', stop);

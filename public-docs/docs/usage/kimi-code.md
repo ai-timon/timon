@@ -74,6 +74,8 @@ The meaning of `yolo` changed in Kimi Code 2. Before 2, it approves everything. 
 
 What Kimi Code asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one, like on the other backends.
 
+When Kimi Code asks you a question (its AskUserQuestion tool), it appears as a **question card** with the answers it offers: one choice, several, or up to four questions on the same card. What you pick goes back to Kimi Code. No permission mode answers for you, **Bypass permissions** included: if you close the card, nobody answers it within 40 minutes, or the mission runs unattended (a Kanban task, a routine, a mission started by another agent), Kimi Code is told the question was dismissed and carries on without an answer.
+
 Replies stream into the chat and tool calls appear with their results. **Stop** in a chat ends the current turn and keeps the conversation; after a restart, the mission reopens its Kimi Code session. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent reach Kimi Code.
 
 ### Extra folders

@@ -247,6 +247,15 @@ test('options with no `kind` are answered by their ids, hyphenated as Cursor wri
   assert.equal(said(refused.events), 'selected:reject-once');
 });
 
+test('several ways to allow always are still a grant: the Allow/Deny card, its Allow the one allow-once', async () => {
+  const { driver, events, asks } = launch({ decide: async () => ({ allow: true }) });
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('permservers');
+  assert.equal(asks.length, 1);
+  assert.equal(said(events), 'selected:proceed_once');
+});
+
 test('an allow-always-only ask is never turned into a standing grant: the agent is told cancelled', async () => {
   const { driver, events } = launch({ decide: async () => ({ allow: true }) });
   await driver.start();

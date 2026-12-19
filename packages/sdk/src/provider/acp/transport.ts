@@ -95,6 +95,18 @@ export type AcpPermissionResponse = {
 export type AcpPermissionHandler = (req: AcpPermissionRequest, signal: AbortSignal) => Promise<AcpPermissionResponse>;
 /** Cf. `AcpTransportOptions.onExtensionRequest`. */
 export type AcpExtensionRequestHandler = (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
+/** The answer to `elicitation/create`: the form filled in (`accept`), refused (`decline`), or dropped (`cancel`). */
+export type AcpElicitationResponse = {
+    action: 'accept';
+    content: Record<string, string | number | boolean | string[]>;
+} | {
+    action: 'decline';
+} | {
+    action: 'cancel';
+};
+/** Cf. `AcpTransportOptions.onElicitationRequest`. `params` is what the agent sent, an object but
+ *  otherwise unchecked. */
+export type AcpElicitationHandler = (params: AcpRecord, signal: AbortSignal) => Promise<AcpElicitationResponse>;
 export type AcpSpawnFn = (name: string, args: string[], opts: SpawnOptions) => ChildProcess;
 export type AcpCloseInfo = {
     /** Why the transport stopped being usable. */
@@ -118,6 +130,10 @@ export type AcpTransportOptions = {
     /** Answers one of `extensionMethods`: the value is the `result`, a throw a generic error. `signal`
      *  aborts when the turn is cancelled or the transport dies. */
     onExtensionRequest?: AcpExtensionRequestHandler;
+    /** Answers `elicitation/create` (a form the agent asks the person to fill in). Present = `initialize`
+     *  announces `elicitation.form`; absent = neither the capability nor the method. Throwing, rejecting or
+     *  an answer of no known shape = `decline`: an error would have the agent ask a second way. */
+    onElicitationRequest?: AcpElicitationHandler;
     /** Default budget of a request, ms. Default 30 000. */
     requestTimeoutMs?: number;
     /** Budget of `session/prompt`, ms. Default none: a turn legitimately runs for
