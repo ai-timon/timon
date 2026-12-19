@@ -872,7 +872,7 @@ stand-in `ctx` that carries a copy of the runtime for tests run outside Timon.
 | Report the account's consumption | `usage.usageWindow`, `percentOf`, `accountUsage`, and `usage.UsageNotSignedInError` when nobody is signed in |
 | Declare Timon's MCP servers to your CLI | `mcp.serializeMcpJson`, `serializeCodexMcpToml`, `serializeGrokMcpToml`, `serializeAcpMcpServers` |
 | Map `permission_mode` to a sandbox level | `permissions.sandboxLevelForPermissionMode` |
-| Read a model list | `models.modelIdsFromList`, `modelIdsFromSessionNew`, `normalizeDiscoveredModels` |
+| Read a model list | `models.modelIdsFromList`, `modelIdsFromSessionNew`, `modelNamesFromSessionNew`, `normalizeDiscoveredModels` |
 | Check your own declarations | `check.dialectProblems`, `check.definitionProblems` |
 
 Pass the USD cost of a single turn as `totalCostUsd` to a result helper. If your dialect emits its own result, set `cost_scope: 'turn'` for a per-turn `total_cost_usd`. Timon treats an unmarked `total_cost_usd` as the cumulative total for the current process.
