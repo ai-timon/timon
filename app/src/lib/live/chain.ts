@@ -75,6 +75,8 @@ export function callsTimon(text: string): boolean {
 }
 
 let seq = 0;
+/** Each chain of the page, numbered in its log lines: a second one running shows at once. */
+let chains = 0;
 function nextId(prefix: string): string {
   seq += 1;
   return `${prefix}${Date.now().toString(36)}${seq.toString(36)}`;
@@ -86,6 +88,8 @@ function nextId(prefix: string): string {
  */
 export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number; patienceMs?: number } = {}): LiveEngine {
   const { listener, thinker, speaker } = parts;
+  chains += 1;
+  const tag = `[live] chain ${chains}`;
   // A thought the thinker waited on: its words stay shown, the next words join
   // them, and after this much silence Timon answers what it has.
   const patienceMs = opts.patienceMs ?? 6_000;
@@ -148,7 +152,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     if (resting === on) return;
     resting = on;
     // Never the words: only what changed, and why.
-    console.info(`[live] standby ${on ? 'on' : 'off'} (${why})`);
+    console.info(`[live] standby ${on ? 'on' : 'off'} (${why}) · ${tag}`);
     speaker.cue?.(on ? 'standby' : 'wake');
     events?.standby?.(on);
   }
@@ -245,7 +249,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     if (!words) return;
     if (resting) {
       // Typed words are always for Timon; spoken ones only with its name.
-      if (!typed && !callsTimon(words)) { console.info('[live] standby: a phrase was left out'); return; }
+      if (!typed && !callsTimon(words)) { console.info(`[live] standby: a phrase was left out · ${tag}`); return; }
       rest(false, typed ? 'typed' : 'name');
     }
     // Speaking over Timon cuts it.
@@ -255,6 +259,8 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     if (prior) events.forget?.(prior.turnId);
     const said = prior ? `${prior.text} ${words}` : words;
     const turnId = nextId('u');
+    // Never the words: how they came in, and the state they found.
+    console.info(`${tag}: a phrase is answered (${typed ? 'typed' : 'spoken'}, ${said.length} characters${prior ? ', joined to a waited thought' : ''})`);
     events.turn({ turnId, role: 'user', text: said });
     if (thinking) { waiting = { turnId, text: said }; return; }
     void answer(turnId, said);
@@ -264,6 +270,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     id: 'chain',
     capabilities: { realMicrophone: listener.realMicrophone, bargeIn: true, local: chainLocality(parts) === 'local' },
     async start(handlers, call) {
+      console.info(`${tag} starts`);
       events = handlers;
       callId = call.callId;
       listener.start({
@@ -293,6 +300,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     },
     stop() {
       // Capture and sound end now; an answer still being thought about is dropped.
+      console.info(`${tag} stops`);
       listener.stop();
       speaker.cancel();
       epoch += 1;
