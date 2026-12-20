@@ -716,15 +716,15 @@ export class AcpTransport {
   }
 
   /** Removes the session from the agent's own history (`session/delete`), for an
-   *  agent that announced `sessionCapabilities.delete`. */
-  async deleteSession(sessionId: string): Promise<void> {
-    await this.request('session/delete', { sessionId });
+   *  agent that announced `sessionCapabilities.delete`. Never during a turn. */
+  async deleteSession(sessionId: string, timeoutMs?: number): Promise<void> {
+    await this.request('session/delete', { sessionId }, timeoutMs);
   }
 
-  /** Ends the session on the agent's side (`session/close`), for an agent that
-   *  announced `sessionCapabilities.close`. */
-  async closeSession(sessionId: string): Promise<void> {
-    await this.request('session/close', { sessionId });
+  /** Ends a session and lets the agent drop it (`session/close`), for an agent that
+   *  announced `sessionCapabilities.close`. Never during a turn. */
+  async closeSession(sessionId: string, timeoutMs?: number): Promise<void> {
+    await this.request('session/close', { sessionId }, timeoutMs);
   }
 
   /* ── End of life ─────────────────────────────────────────────────────── */

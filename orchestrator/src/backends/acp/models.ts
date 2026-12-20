@@ -11,12 +11,16 @@
  *
  * Same bargain as the Copilot provider's probe, and the same wart:
  * opening a session leaves an EMPTY one in the agent's own history, in the
- * user's `opencode` / `hermes` session list. No prompt is sent, so nothing is
- * spent, but the history is visible — hence a long cache, and a probe that
- * starts in TIMON's home rather than in a project the user would find it in.
- * An agent that announces `sessionCapabilities.delete` (Kimi Code 2.10) is asked
- * to delete that session once read, one that announces only `close` to close it;
- * best effort, within a short budget, never at the cost of the models read.
+ * user's `opencode` / `hermes` / `agy` session list. No prompt is sent, so
+ * nothing is spent, but the history is visible. Two measures keep it out of
+ * the way: once everything is read, the probe deletes its session
+ * (`session/delete`) when the agent announced it can (Kimi Code 2.10), or
+ * closes it (`session/close`) when the agent offers only that; and it opens the
+ * session in a disposable folder, removed afterwards, so an agent that can do
+ * neither files it under a project that no longer exists rather than under one
+ * the user would find it in. Best effort, within a short budget, never at the
+ * cost of the models read. A long cache stays, since an agent that cannot
+ * delete the session still keeps the entry.
  * The process is bounded in time and always stopped.
  *
  * The thinking levels are per model (opencode offers an `effort` option only
@@ -37,9 +41,12 @@
  * did not authorize.
  */
 
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AcpRpcError, AcpTransportError, type AcpRecord, type AcpTransport } from './transport.js';
 import { acpTransportOver, type AcpConversation } from './conversation-transport.js';
-import { RPC_AUTH_REQUIRED, currentModel, newSessionAuthenticating, thoughtLevels } from './driver.js';
+import { RPC_AUTH_REQUIRED, announcesSessionClose, currentModel, newSessionAuthenticating, thoughtLevels } from './driver.js';
 import type { DiscoveredModel } from '../types.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { modelIdsFromSessionNew, modelNamesFromSessionNew } from '../model-ids.js';
@@ -284,9 +291,10 @@ function announces(init: AcpRecord, name: 'delete' | 'close'): boolean {
  * Never throws: a refusal, a dead agent or no answer within the budget leaves the
  * session behind, as before, and costs the probe nothing.
  */
-async function endSession(transport: AcpTransport, init: AcpRecord, sessionId: string): Promise<void> {
-  const end = announces(init, 'delete') ? transport.deleteSession(sessionId)
-    : announces(init, 'close') ? transport.closeSession(sessionId)
+async function endSession(transport: AcpTransport, init: AcpRecord | null, sessionId: string | null): Promise<void> {
+  if (!sessionId || !init) return;
+  const end = announces(init, 'delete') ? transport.deleteSession(sessionId, END_SESSION_BUDGET_MS)
+    : announcesSessionClose(init) ? transport.closeSession(sessionId, END_SESSION_BUDGET_MS)
       : null;
   if (!end) return;
   try {
@@ -304,7 +312,9 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
     throw failure(opts, new AcpTransportError('spawn', 'spawn'), null);
   }
   const { transport } = channel;
-  const seen: { init: { authMethods?: unknown } | null; slugs: string[] | null } = { init: null, slugs: null };
+  // A folder of its own, so the empty session is never filed under one the user knows.
+  const scratch = await mkdtemp(join(tmpdir(), 'timon-acp-probe-')).catch(() => null);
+  const seen: { init: AcpRecord | null; slugs: string[] | null; sessionId: string | null } = { init: null, slugs: null, sessionId: null };
   const levels = new Map<string, string[]>();
   let names = new Map<string, string>();
   const listed = (slugs: readonly string[]): DiscoveredModel[] => slugs.map((slug) => {
@@ -319,24 +329,19 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   timedOut.catch(() => undefined);
   try {
     const run = (async (): Promise<DiscoveredModel[]> => {
-      const init = await transport.initialize();
-      seen.init = init;
-      const created = await newSessionAuthenticating(transport, init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
-      try {
-        const ids = modelIdsFromSessionNew(created.result);
-        if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
-        names = modelNamesFromSessionNew(created.result);
-        const current = currentModel(created.result);
-        const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
-        seen.slugs = slugs;
-        const own = current ? thoughtLevels(created.result) : null;
-        if (current && own) levels.set(current, own.levels);
-        await collectLevels(transport, created.sessionId, created.result, slugs, levels, opts.levelsBudgetMs ?? LEVELS_BUDGET_MS);
-        return listed(slugs);
-      } finally {
-        // Once everything is read, levels included: the pass selects models in this very session.
-        await endSession(transport, init, created.sessionId);
-      }
+      seen.init = await transport.initialize();
+      const created = await newSessionAuthenticating(transport, seen.init, { cwd: scratch ?? channel.cwd, mcpServers: [] }, opts.authenticateWith);
+      seen.sessionId = created.sessionId;
+      const ids = modelIdsFromSessionNew(created.result);
+      if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
+      names = modelNamesFromSessionNew(created.result);
+      const current = currentModel(created.result);
+      const slugs = selectModels(ids, [...(opts.keep ?? []), ...(current ? [current] : [])]);
+      seen.slugs = slugs;
+      const own = current ? thoughtLevels(created.result) : null;
+      if (current && own) levels.set(current, own.levels);
+      await collectLevels(transport, created.sessionId, created.result, slugs, levels, opts.levelsBudgetMs ?? LEVELS_BUDGET_MS);
+      return listed(slugs);
     })();
     // A losing `run` must not surface as an unhandled rejection.
     run.catch(() => undefined);
@@ -347,6 +352,10 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
     throw failure(opts, err, seen.init);
   } finally {
     clearTimeout(deadline);
+    // Once everything is read, levels included: the pass selects models in this very session.
+    await endSession(transport, seen.init, seen.sessionId);
     await channel.stop();
+    // After the process: a running agent may hold its working folder open (Windows refuses to remove it).
+    if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
   }
 }
