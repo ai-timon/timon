@@ -55,11 +55,25 @@ export type LiveThinker = {
   think(callId: string, turnId: string, text: string, opts?: { mustAnswer?: boolean }): Promise<ThinkResult>;
 };
 
-export type ChainParts = { listener: LiveListener; thinker: LiveThinker; speaker: LiveSpeaker };
+/**
+ * An optional fourth part: it listens for Timon's name while the call is on
+ * standby, when the dictation may write it wrong. It hears nothing else and
+ * keeps nothing: it only says "the name was said".
+ */
+export type LiveWaker = {
+  readonly part: string;
+  readonly locality: Locality;
+  /** Starts listening; `heard` may be called several times until `stop`. */
+  start(heard: () => void): void;
+  /** Synchronous: its microphone closes now. */
+  stop(): void;
+};
+
+export type ChainParts = { listener: LiveListener; thinker: LiveThinker; speaker: LiveSpeaker; waker?: LiveWaker | null };
 
 /** The worst locality of the parts: one part that may leave the machine makes the chain so. */
 export function chainLocality(parts: ChainParts): Locality {
-  const all = [parts.listener.locality, parts.thinker.locality, parts.speaker.locality];
+  const all = [parts.listener.locality, parts.thinker.locality, parts.speaker.locality, ...(parts.waker ? [parts.waker.locality] : [])];
   if (all.includes('remote')) return 'remote';
   if (all.includes('unknown')) return 'unknown';
   return 'local';
@@ -112,6 +126,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
   // The person's language: a phrase that is only noise for it is never shown, sent, nor cuts Timon.
   const noise = (text: string): boolean => opts.lang !== undefined && onlyNoise(text, opts.lang());
   const { listener, thinker, speaker } = parts;
+  const waker = parts.waker ?? null;
   chains += 1;
   const tag = `[live] chain ${chains}`;
   // A thought the thinker waited on: its words stay shown, the next words join
@@ -180,6 +195,9 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     console.info(`[live] standby ${on ? 'on' : 'off'} (${why}) · ${tag}`);
     speaker.cue?.(on ? 'standby' : 'wake');
     events?.standby?.(on);
+    // The waker listens only while Timon rests; without one, the name in the dictation still wakes it.
+    if (on) waker?.start(() => { if (events && resting) rest(false, 'name, heard by the waker'); });
+    else waker?.stop();
   }
 
   function setSpeaking(on: boolean): void {
@@ -337,6 +355,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       // Capture and sound end now; an answer still being thought about is dropped.
       console.info(`${tag} stops`);
       listener.stop();
+      waker?.stop();
       speaker.cancel();
       epoch += 1;
       if (held?.timer) clearTimeout(held.timer);

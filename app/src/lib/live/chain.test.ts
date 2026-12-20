@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callsTimon, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type ThinkResult } from './chain';
+import { callsTimon, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type LiveWaker, type ThinkResult } from './chain';
 import type { EngineEvents, EngineProposal, EngineTurn, SpeakOutcome } from './engine';
 
 function parts() {
@@ -326,6 +326,41 @@ test('a button calls Timon back from standby, with its sound', async () => {
   p.hear().final('Read the report.');
   assert.equal(p.asked.at(-1)?.text, 'Read the report.', 'spoken words reach Timon again');
   engine.stop();
+});
+
+test('a waker listens only during standby, and its "Timon" calls Timon back', async () => {
+  const p = parts();
+  const r = recorder();
+  const log: string[] = [];
+  let heard: (() => void) | null = null;
+  const waker: LiveWaker = {
+    part: 'desktop-kws', locality: 'local',
+    start: (h) => { heard = h; log.push('start'); },
+    stop: () => { heard = null; log.push('stop'); },
+  };
+  const standby: boolean[] = [];
+  const engine = chainEngine({ ...p.parts, waker }, () => 'x');
+  await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: () => {} }, { callId: 'c' });
+  assert.deepEqual(log, [], 'no waker while Timon is in the conversation');
+  p.hear().final('Between us.');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.deepEqual(log, ['start']);
+  heard!();
+  assert.deepEqual(standby, [true, false]);
+  assert.deepEqual(log, ['start', 'stop']);
+  // The dictation wrote the name wrong: Timon is already awake, the words reach it.
+  p.hear().final('Simon, read the report.');
+  assert.equal(p.asked.at(-1)?.text, 'Simon, read the report.');
+  engine.stop();
+  assert.equal(log.at(-1), 'stop', 'hanging up closes the waker too');
+});
+
+test('a waker is as local as the rest: one remote waker makes the chain remote', () => {
+  const p = parts();
+  const waker: LiveWaker = { part: 'w', locality: 'remote', start: () => {}, stop: () => {} };
+  assert.equal(chainLocality({ ...p.parts, thinker: { ...p.parts.thinker, locality: 'local' } }), 'local');
+  assert.equal(chainLocality({ ...p.parts, thinker: { ...p.parts.thinker, locality: 'local' }, waker }), 'remote');
 });
 
 test('typed words always reach Timon on standby', async () => {

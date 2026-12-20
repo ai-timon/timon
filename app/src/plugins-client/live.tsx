@@ -27,6 +27,7 @@ import { dictationListener, dictationPartOf, liveDictationRoute, serverThinker, 
 import { chooseLiveEngine, liveEngines, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
 import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession, type LiveSnapshot } from '@/lib/live/session';
 import { chooseLiveSpeaker, liveSpeakers, registerLiveSpeaker, type LiveSpeakerEntry } from '@/lib/live/speakers';
+import { desktopWaker } from '@/lib/live/waker';
 import { LiveCallCard, type EnginesView } from './live/call-card';
 import type { BundledClientPlugin } from './types';
 
@@ -114,7 +115,10 @@ function readChainParts(rule: LiveSnapshot['rule']): ChainParts | null {
   const provider = getSession().snapshot().dialogueProvider;
   if (provider && 'note' in provider && provider.note) chainNotes.push(t('live.engine.dialoguePassedOver', { reason: provider.note }));
   chainView = { dictation: listener ? listener.part : null, voice: voice.entry?.label ?? null };
-  return listener && voice.speaker ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch, { lang: () => dictationLang() }) } : null;
+  // On the desktop, a small local model listens for "Timon" during standby (once downloaded).
+  return listener && voice.speaker
+    ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch, { lang: () => dictationLang() }), waker: desktopWaker() }
+    : null;
 }
 
 /** The product's voice: the system's, through the browser. */

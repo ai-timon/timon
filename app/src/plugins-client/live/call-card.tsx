@@ -16,7 +16,45 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { formatBytes } from '@/lib/intl';
 import type { DialogueProviderView, LiveJob, LiveSession } from '@/lib/live/session';
+import { downloadWakeModel, wakeSummary, type WakeSummary } from '@/lib/live/waker';
+
+/**
+ * On the desktop, during standby: the offer to download the wake-word
+ * detector, once. Nothing shows where there is no detector to offer (the
+ * browser, an older desktop) or once it is installed.
+ */
+function WakeOffer(): ReactElement | null {
+  const [summary, setSummary] = useState<WakeSummary | null>(null);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void wakeSummary().then((next) => { if (!gone) setSummary(next); });
+    return () => { gone = true; };
+  }, []);
+  if (!summary) return null;
+  if (summary.status === 'downloading') return <span className="text-[12px] text-muted-foreground">{t('live.card.wakeDownloading')}</span>;
+  if (summary.status === 'ready') return asked ? <span className="text-[12px] text-muted-foreground">{t('live.card.wakeReady')}</span> : null;
+  if (summary.status === 'unavailable') return null;
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        title={t('live.card.wakeOfferHint')}
+        onClick={() => {
+          setAsked(true);
+          setSummary({ ...summary, status: 'downloading' });
+          void downloadWakeModel().then(setSummary);
+        }}
+      >
+        {t('live.card.wakeOffer', { size: formatBytes(summary.totalBytes) })}
+      </Button>
+      {summary.status === 'error' && asked && <span role="alert" className="text-[12px] text-destructive">{t('live.card.wakeFailed')}</span>}
+    </>
+  );
+}
 
 function useLive(session: LiveSession) {
   return useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
@@ -280,6 +318,7 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
                 {live && s.standby && (
                   <Button size="sm" variant="outline" onClick={() => session.wake()}>{t('live.card.wake')}</Button>
                 )}
+                {live && s.standby && <WakeOffer />}
               </>
             ) : (
               <>
