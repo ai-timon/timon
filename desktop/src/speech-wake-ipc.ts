@@ -129,6 +129,10 @@ export class WakeController {
       await process.ready;
     } catch (error) {
       this.kill();
+      // The listening the old process served (another language's) is over too: its window hears it.
+      const orphan = this.listening;
+      this.listening = null;
+      if (orphan) this.options.emit({ type: 'ended', listenId: orphan });
       return { ok: false, code: (error as { code?: string }).code === 'engine-crashed' ? 'engine-crashed' : 'init-failed', message: 'The wake-word detector could not start.' };
     }
     const id = randomUUID();

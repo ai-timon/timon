@@ -630,6 +630,7 @@
     "live_call_not_found": "Cet appel n'existe pas.",
     "live_close_invalid": "Un appel se raccroche ou s'abandonne.",
     "live_turn_invalid": "Un tour parlé a besoin d'un identifiant, d'un rôle et d'un texte de 4000 caractères au plus.",
+    "live_turn_id_invalid": "L'identifiant de ce tour parlé n'est pas valide.",
     "live_proposal_invalid": "Une proposition de travail a besoin de sa phrase, d'un projet et d'un à huit travaux.",
     "live_policy_invalid": "La règle d'annonce n'est pas valide.",
     "live_stop_invalid": "Indiquez les travaux à arrêter.",

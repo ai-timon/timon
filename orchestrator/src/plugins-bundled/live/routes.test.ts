@@ -225,6 +225,10 @@ test('the dialogue answers the owner only, with only what the account may launch
   const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });
   const ada = sessionCookie(login.res);
   assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: ada, body: say })).status, 403);
+  // Someone who may run a model still never reaches another account's call: 404, like a missing one.
+  createTestAccount(dbApi, { email: 'sam@example.com', name: 'Sam', passwordHash: await hashPassword('sam-secret'), isSuperadmin: true });
+  const sam = sessionCookie((await call('POST', '/api/auth/login', { body: { email: 'sam@example.com', password: 'sam-secret' } })).res);
+  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: sam, body: say })).status, 404);
   assert.equal(shown.length, before);
 
   assert.equal((await call('POST', `/api/live/calls/${callId}/close`, { cookie: admin, body: { mode: 'abandon' } })).status, 200);

@@ -632,6 +632,7 @@
     "live_call_not_found": "This call does not exist.",
     "live_close_invalid": "A call is hung up or abandoned.",
     "live_turn_invalid": "A spoken turn needs an id, a role and a text of at most 4000 characters.",
+    "live_turn_id_invalid": "This spoken turn's id is not valid.",
     "live_proposal_invalid": "A work proposal needs its turn, a project and one to eight jobs.",
     "live_policy_invalid": "The announcement rule is not valid.",
     "live_stop_invalid": "Name the work to stop.",

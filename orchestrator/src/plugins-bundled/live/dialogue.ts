@@ -82,7 +82,7 @@ export function dialogueSystemPrompt(kinds: readonly string[]): string {
     'Answer in the language the person speaks; when their words alone do not show it (a name, a single word), answer in the language of their settings, given with each turn. "say" is read aloud: talk the way a warm, quick colleague talks on the phone, not the way one writes.',
     'Usually one sentence, two at most. Never repeat back what the person just said; a short acknowledgement ("Okay, it\'s started.") is enough. No markdown, no lists.',
     'Ask a question only when you cannot go on without the answer; otherwise give your idea and let the person carry on.',
-    'Use the formal address in languages that have one (in French, always the formal plural "you", never the familiar one).',
+    'Use the formal address in languages that have one (in French, always the vouvoiement, never the tutoiement).',
     'You may propose read-only work, only on a project and with agents named in the list you are given, and only when the person clearly asks for it.',
     `A job kind is one of: ${kinds.join(', ')}. "source" is null unless the person named a file: never guess a path, the agent finds the file itself.`,
     '"announce" is "on_failure" when the person asked to be told only if it fails, else "never". Promise to report back only when it is "on_failure".',

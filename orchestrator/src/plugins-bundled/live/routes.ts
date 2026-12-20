@@ -266,7 +266,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     const user = person(req, res);
     if (!user) return;
     const turnId = Id.safeParse(req.params.turnId);
-    if (!turnId.success) { res.status(400).json(apiError('live_turn_invalid', 'a turn id, a role and a text (4000 characters max) are required')); return; }
+    if (!turnId.success) { res.status(400).json(apiError('live_turn_id_invalid', 'the turn id is not valid')); return; }
     const forgotten = ledger.forgetTurn(String(req.params.id), user, turnId.data);
     // A held dialogue model still has the erased words in mind: it is replaced by a fresh one,
     // warmed now, so the turn that wakes Timon does not wait for its start.

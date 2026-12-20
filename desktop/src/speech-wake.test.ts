@@ -336,6 +336,30 @@ test('the old process exiting late after a language switch leaves the new listen
   c.dispose();
 });
 
+test('a language switch whose new detector fails to start ends the listening it replaced', async () => {
+  const events: WakeEvent[] = [];
+  const store = (dir: string): WakeStore => ({
+    model: GIGASPEECH_KWS,
+    state: async () => ({ modelId: dir, status: 'ready', receivedBytes: 0, totalBytes: 1, error: null }),
+    ready: async () => ({ dir, model: GIGASPEECH_KWS }),
+    download: async () => { throw new Error('not used'); },
+  });
+  const c = new WakeController({
+    storeFor: (language) => store(language === 'fr' ? 'C:/m/_wake/fr' : 'C:/m/_wake/en'),
+    spawn: (init) => new FakePort(init.modelDir.endsWith('en') ? 'init-failed' : 'ready'),
+    availability: () => 'available',
+    addonDir: () => 'C:/addon',
+    emit: (event) => events.push(event),
+    log: () => undefined,
+  });
+  const a = await c.start('fr');
+  assert.ok(a.ok);
+  assert.equal((await c.start('en')).ok, false);
+  assert.deepEqual(events, [{ type: 'ended', listenId: a.listenId }]);
+  assert.equal((await c.state('en')).listening, false);
+  c.dispose();
+});
+
 test('a listening replaced by another window is told it ended, in that window', async () => {
   const { c, events } = controller();
   const a = await c.start();
