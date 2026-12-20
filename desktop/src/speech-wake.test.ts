@@ -10,7 +10,7 @@ import {
 import { wakeLanguageSchema } from './speech-wake-ipc.js';
 import { createWakeHandler, HEARD_COOLDOWN_MS, type Spotter, type WakeOutput } from './speech-wake-session.js';
 import { spotterConfig } from './speech-wake-sherpa.js';
-import { WakeController, wakeInit, type WakeEvent, type WakePort, type WakeStore } from './speech-wake-ipc.js';
+import { WakeController, WakeOwners, wakeInit, type WakeEvent, type WakePort, type WakeStore } from './speech-wake-ipc.js';
 import type { WakeInput } from './speech-wake-session.js';
 
 const sha = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -208,7 +208,8 @@ class FakePort implements WakePort {
     else this.exits.push(listener as (code: number) => void);
     return this;
   }
-  kill(): boolean { this.killed = true; return true; }
+  /** Like Electron's: a killed process still sends its `exit`, a little later. */
+  kill(): boolean { this.killed = true; setTimeout(() => this.exit(1), 0); return true; }
   say(message: unknown): void { for (const l of this.messages) l(message); }
   exit(code: number): void { for (const l of this.exits) l(code); }
 }
@@ -246,7 +247,7 @@ test('a listening starts the detector once, forwards audio, and reports the name
   assert.equal(c.feed(second.listenId, new Float32Array(1)), true);
   ports[0]!.say({ type: 'heard', listenId: first.listenId });
   ports[0]!.say({ type: 'heard', listenId: second.listenId });
-  assert.deepEqual(events, [{ type: 'heard', listenId: second.listenId }]);
+  assert.deepEqual(events, [{ type: 'ended', listenId: first.listenId }, { type: 'heard', listenId: second.listenId }]);
   c.dispose();
   assert.equal(ports[0]!.killed, true);
 });
@@ -305,6 +306,64 @@ test('a listening in another language\'s model replaces the running process', as
   assert.equal(ports.length, 2);
   assert.equal(ports[0]!.killed, true);
   c.dispose();
+});
+
+test('the old process exiting late after a language switch leaves the new listening alone', async () => {
+  const events: WakeEvent[] = [];
+  const ports: FakePort[] = [];
+  const store = (dir: string): WakeStore => ({
+    model: GIGASPEECH_KWS,
+    state: async () => ({ modelId: dir, status: 'ready', receivedBytes: 0, totalBytes: 1, error: null }),
+    ready: async () => ({ dir, model: GIGASPEECH_KWS }),
+    download: async () => { throw new Error('not used'); },
+  });
+  const c = new WakeController({
+    storeFor: (language) => store(language === 'fr' ? 'C:/m/_wake/fr' : 'C:/m/_wake/en'),
+    spawn: () => { const port = new FakePort(); ports.push(port); return port; },
+    availability: () => 'available',
+    addonDir: () => 'C:/addon',
+    emit: (event) => events.push(event),
+    log: () => undefined,
+  });
+  const a = await c.start('fr');
+  assert.ok(a.ok);
+  const b = await c.start('en');
+  assert.ok(b.ok);
+  ports[0]!.exit(1);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(c.feed(b.listenId, new Float32Array(8)), true);
+  assert.deepEqual(events.filter((e) => e.type === 'ended' && e.listenId === b.listenId), []);
+  c.dispose();
+});
+
+test('a listening replaced by another window is told it ended, in that window', async () => {
+  const { c, events } = controller();
+  const a = await c.start();
+  assert.ok(a.ok);
+  const b = await c.start();
+  assert.ok(b.ok);
+  assert.deepEqual(events, [{ type: 'ended', listenId: a.listenId }]);
+  // Each listening's events go to its own window; the model's state to the last one that asked.
+  const owners = new WakeOwners<string>();
+  owners.opened(a.listenId, 'one');
+  owners.opened(b.listenId, 'two');
+  assert.equal(owners.route({ type: 'ended', listenId: a.listenId }, 'two'), 'one');
+  assert.equal(owners.route({ type: 'ended', listenId: a.listenId }, 'two'), null);
+  assert.equal(owners.route({ type: 'heard', listenId: b.listenId }, null), 'two');
+  owners.closed(b.listenId);
+  assert.equal(owners.route({ type: 'heard', listenId: b.listenId }, 'two'), null);
+  assert.equal(owners.route({ type: 'model-state', state: { modelId: 'x', status: 'absent', receivedBytes: 0, totalBytes: 1, error: null } }, 'two'), 'two');
+  c.dispose();
+});
+
+test('a models folder that cannot be prepared is an io error, with no raw message', async () => {
+  const { model } = fakeModel();
+  const lines: string[] = [];
+  const store = new WakeModelStore({ modelsDir: async () => { throw new Error('EACCES C:/Users/someone/private'); }, fetch: async () => new Response(''), model, log: (line) => lines.push(line) });
+  const state = await store.download();
+  assert.equal(state.status, 'error');
+  assert.equal(state.error, 'io');
+  assert.ok(lines.every((line) => !line.includes('someone')));
 });
 
 test('a stopped listening ends the process after the idle delay', async () => {

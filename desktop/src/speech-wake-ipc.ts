@@ -132,7 +132,10 @@ export class WakeController {
       return { ok: false, code: (error as { code?: string }).code === 'engine-crashed' ? 'engine-crashed' : 'init-failed', message: 'The wake-word detector could not start.' };
     }
     const id = randomUUID();
+    // One listening at a time: the one replaced (another window) is told it ended.
+    const replaced = this.listening;
     this.listening = id;
+    if (replaced) this.options.emit({ type: 'ended', listenId: replaced });
     process.port.postMessage({ type: 'listen', listenId: id });
     return { ok: true, listenId: id };
   }
@@ -204,10 +207,13 @@ export class WakeController {
     });
     port.on('exit', (code) => {
       clearTimeout(timer);
+      // A process stopped on purpose (another model, idle, dispose) says nothing:
+      // the listening open now belongs to the process that replaced it.
+      const current = this.process === process && process.alive;
       process.alive = false;
       if (this.process === process) this.process = null;
       fail('engine-crashed', `The wake-word detector exited (code ${code}) while loading.`);
-      const id = this.listening;
+      const id = current ? this.listening : null;
       if (id) {
         this.log(`[speech] the wake-word detector exited with code ${code} while listening`);
         this.listening = null;
@@ -216,6 +222,31 @@ export class WakeController {
     });
     port.postMessage(init);
     return process;
+  }
+}
+
+/**
+ * Which window each listening belongs to: its `heard` and `ended` go there, not
+ * to the window that started the next one (a second window replaces the first's
+ * listening, and the first must hear that it ended).
+ */
+export class WakeOwners<T> {
+  private readonly owners = new Map<string, T>();
+
+  opened(listenId: string, owner: T | null): void {
+    if (owner) this.owners.set(listenId, owner);
+  }
+
+  closed(listenId: unknown): void {
+    if (typeof listenId === 'string') this.owners.delete(listenId);
+  }
+
+  /** The window an event goes to; the model's state goes to `fallback`, and `ended` forgets its listening. */
+  route(event: WakeEvent, fallback: T | null): T | null {
+    if (event.type === 'model-state') return fallback;
+    const owner = this.owners.get(event.listenId) ?? null;
+    if (event.type === 'ended') this.owners.delete(event.listenId);
+    return owner;
   }
 }
 

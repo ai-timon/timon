@@ -226,9 +226,11 @@ export class WakeModelStore {
       { modelId: model.id, status, receivedBytes, totalBytes: total, error }
     );
     if (await this.ready()) return state('ready', total);
-    const root = await this.folder();
-    const staging = join(root, `${model.id}.partial`);
+    let staging: string | null = null;
     try {
+      // A folder that cannot be prepared is an `io` error like any other, never a raw message with a path.
+      const root = await this.folder();
+      staging = join(root, `${model.id}.partial`);
       await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       await mkdir(staging, { recursive: true });
       let received = 0;
@@ -249,7 +251,7 @@ export class WakeModelStore {
       this.emit(done);
       return done;
     } catch (error) {
-      await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
+      if (staging) await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
       const code = error instanceof WakeDownloadError ? error.code : 'io';
       // Never the raw error text: a redirect URL can carry a signed query.
       (this.options.log ?? console.warn)(`[speech] wake model download failed (${code})`);
@@ -270,7 +272,8 @@ function markerMatches(marker: unknown, model: WakeModel): boolean {
   return JSON.stringify(marker) === JSON.stringify(markerFor(model));
 }
 
-const FETCH_TIMEOUT_MS = 120_000;
+/** Per file, body included: the largest file (12.5 MB) still arrives over a slow line (about 25 kB/s). */
+const FETCH_TIMEOUT_MS = 10 * 60_000;
 
 /** The file's bytes, refused when the size or the sha256 differ from the entry. */
 export async function fetchPinned(fetch: WakeFetch, url: string, file: WakeFile): Promise<Uint8Array> {

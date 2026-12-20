@@ -55,9 +55,9 @@ function spawnEngine(init: WorkerInit): EnginePort {
 /** The Live wake-word detector, in a process of its own (`speech-wake-worker.mts`). */
 function spawnWakeDetector(init: WakeInit): WakePort {
   const child = utilityProcess.fork(fileURLToPath(new URL('./speech-wake-worker.mjs', import.meta.url)), [], {
+    // No working directory in the model folder: its paths are absolute, and on Windows it would hold the folder.
     serviceName: 'Timon Wake Word',
     stdio: 'inherit',
-    cwd: init.modelDir,
   });
   const port: WakePort = {
     postMessage: (message: WakeInput) => child.postMessage(message),
