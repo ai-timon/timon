@@ -22,7 +22,11 @@ Click **Talk to Timon**: a call card opens and stays on screen while you move be
 - What you say a few seconds after hanging up is kept in the thread, marked as heard after the call, and never acted on.
 - Opening a call in another window or on another device ends the call here; the card says so.
 
-When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent. Say "Timon" to call it back (two rising notes), or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
+When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent. Say "Timon" to call it back (two rising notes), click **Call Timon back**, or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
+
+In the desktop app, the call card offers **Hear "Timon" better** during standby: a small detector (about 6 MB, downloaded once, checked against its published checksums) that runs on your computer and listens only for the name while Timon is on standby. It hears "Timon" even when the dictation writes it as another word. It keeps nothing and sends nothing: it only tells the call that the name was said. Without it, the name written by the dictation still calls Timon back.
+
+What you say shows in the thread as you speak, and the thread follows it unless you scrolled up to read. Timon takes its time when you think aloud: when a phrase sounds unfinished, it waits for the rest, and answers after a few seconds of silence. Sounds without words ("um", "hmm") and, if you do not speak English, a lone English word the dictation invents from a noise, are left out: they are never shown, sent, nor cut Timon off.
 
 Your thread with Timon belongs to your account. **Erase the thread** deletes it.
 
