@@ -6,7 +6,8 @@
  * or a paired machine acting for its owner). The daemon token, a mission's
  * token and a plugin's are refused: a call is a person speaking, and no agent
  * may open one, propose work through one or hear what it announces. Work
- * proposals also need `missions:spawn`, the right to start work at all.
+ * proposals also need `missions:spawn`, the right to start work at all, and
+ * so does the dialogue: it runs a model of this installation, as a chat does.
  *
  * Nothing here logs what was said, and no route returns another account's
  * call, job or thread: those answer 404 like a missing one.
@@ -14,7 +15,7 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
-import { rejectIfDenied, requireAuth } from '../../users/identity.js';
+import { rejectIfDenied, requestHasPermission, requireAuth } from '../../users/identity.js';
 import { isLiveError, type JobRow, type LiveError } from './ledger.js';
 import { engineParts, strictLocalBlockers, type LiveService } from './service.js';
 import { DialogueUnavailable, dialogueSystemPrompt, dialogueUserMessage, parseDialogueReply, type DialogueTarget } from './dialogue.js';
@@ -62,6 +63,16 @@ const ThinkBody = z.object({
   /** The person stopped talking after a turn Timon waited on: it answers now. */
   mustAnswer: z.boolean().optional(),
 }).strict();
+
+/** What kind of failure a dialogue step met, never its text: a timeout, a code, or the error's class. */
+export function dialogueFailureKind(err: unknown): string {
+  const e = (err ?? {}) as { name?: unknown; code?: unknown; message?: unknown };
+  if (typeof e.message === 'string' && /timed? ?out/i.test(e.message)) return 'timeout';
+  const word = /^[A-Za-z0-9_.-]{1,40}$/;
+  if (typeof e.code === 'string' && word.test(e.code)) return e.code;
+  if (typeof e.name === 'string' && word.test(e.name)) return e.name;
+  return 'unknown';
+}
 
 /** The account a Live request acts for, or null after answering the refusal. */
 function person(req: Request, res: Response): string | null {
@@ -185,7 +196,10 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
   router.delete('/api/live/thread', (req, res) => {
     const user = person(req, res);
     if (!user) return;
+    // The held dialogue models of the erased calls go too: they still have the words in mind.
+    const erased = ledger.openCallIds(user);
     ledger.purgeThread(user);
+    for (const id of erased) deps.endDialogue?.(id);
     res.status(204).end();
   });
 
@@ -203,8 +217,13 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       }
     }
     const engineName = engine.id === 'chain' ? `chain:${engineParts(engine).map((p) => p.part).join('+')}` : engine.id;
+    // The calls a new one supersedes (this device's, the oldest past the limit) take their held dialogue model with them.
+    const before = ledger.openCallIds(user);
     const opened = ledger.openCall(user, deviceId, engineName);
-    if (!isLiveError(opened) && engine.id === 'chain' && deps.think) deps.warmDialogue?.(opened.id, dialogueSystemPrompt(deps.kinds));
+    const still = new Set(ledger.openCallIds(user));
+    for (const id of before) if (!still.has(id)) deps.endDialogue?.(id);
+    // The model warms up only for someone allowed to run it (`/think` asks the same).
+    if (!isLiveError(opened) && engine.id === 'chain' && deps.think && requestHasPermission(req, 'missions:spawn')) deps.warmDialogue?.(opened.id, dialogueSystemPrompt(deps.kinds));
     answer(res, opened, (call) => ({ call }), 201);
   });
 
@@ -246,7 +265,16 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
   router.delete('/api/live/calls/:id/turns/:turnId', (req, res) => {
     const user = person(req, res);
     if (!user) return;
-    answer(res, ledger.forgetTurn(String(req.params.id), user, String(req.params.turnId)), (v) => v);
+    const turnId = Id.safeParse(req.params.turnId);
+    if (!turnId.success) { res.status(400).json(apiError('live_turn_invalid', 'a turn id, a role and a text (4000 characters max) are required')); return; }
+    const forgotten = ledger.forgetTurn(String(req.params.id), user, turnId.data);
+    // A held dialogue model still has the erased words in mind: it is replaced by a fresh one,
+    // warmed now, so the turn that wakes Timon does not wait for its start.
+    if (!isLiveError(forgotten) && forgotten.forgotten && deps.endDialogue) {
+      deps.endDialogue(String(req.params.id));
+      if (deps.think && requestHasPermission(req, 'missions:spawn')) deps.warmDialogue?.(String(req.params.id), dialogueSystemPrompt(deps.kinds));
+    }
+    answer(res, forgotten, (v) => v);
   });
 
   router.post('/api/live/calls/:id/proposals', (req, res) => {
@@ -297,6 +325,8 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
   router.post('/api/live/calls/:id/think', async (req, res) => {
     const user = person(req, res);
     if (!user) return;
+    // The dialogue runs a model of this installation: the same right as a chat's.
+    if (rejectIfDenied(req, res, 'missions:spawn')) return;
     const parsed = ThinkBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_think_invalid', 'a turn id and a text (4000 characters max) are required')); return; }
     if (!enabled()) { res.status(409).json(apiError('live_disabled', 'Timon Live is off')); return; }
@@ -311,16 +341,18 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       const history = ledger.messages(user, 50)
         .filter((m) => !m.journalOnly && m.turnId !== parsed.data.turnId && (m.role === 'user' || m.role === 'assistant'))
         .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
-      const raw = await deps.think(dialogueSystemPrompt(deps.kinds), dialogueUserMessage(deps.targets(user), history, parsed.data.text, { lang: parsed.data.lang, mustAnswer: parsed.data.mustAnswer }), callId);
-      const reply = parseDialogueReply(raw);
-      // Waiting while the person has stopped talking would leave them unanswered: unreadable too.
+      const system = dialogueSystemPrompt(deps.kinds);
+      const ask = (mustAnswer: boolean | undefined): Promise<string> => deps.think!(system, dialogueUserMessage(deps.targets(user), history, parsed.data.text, { lang: parsed.data.lang, mustAnswer }), callId);
+      let reply = parseDialogueReply(await ask(parsed.data.mustAnswer));
+      // Waiting while the person has stopped talking would leave them unanswered: asked once more, then unreadable.
+      if (reply?.wait && parsed.data.mustAnswer) reply = parseDialogueReply(await ask(true));
       if (!reply || (reply.wait && parsed.data.mustAnswer)) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
       res.json(reply);
     } catch (err) {
       if (err instanceof DialogueUnavailable) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
-      // Neither the turn nor the model's answer is logged: they are the person's words. The
-      // failure's first line is (a provider's refusal, a timeout), else nobody can tell why.
-      console.warn(`[live] dialogue failed: ${String((err as Error).message ?? err).split('\n')[0]!.replace(/sk-[A-Za-z0-9_-]{8,}/g, '[masked]').slice(0, 200)}`);
+      // Neither the turn nor the model's answer is logged, nor any text of the failure (it can
+      // repeat the person's words): only its kind, so that a timeout or a refusal still shows.
+      console.warn(`[live] dialogue failed (${dialogueFailureKind(err)})`);
       res.status(502).json(apiError('live_dialogue_failed', 'the dialogue model did not answer'));
     } finally {
       thinking.delete(callId);

@@ -100,6 +100,8 @@ export type LedgerDeps = {
 export const CLOSING_GRACE_MS = 15_000;
 /** A handed announcement not confirmed by then is "uncertain": never re-read. */
 export const ANNOUNCE_CONFIRM_MS = 20_000;
+/** Calls one account keeps open at once (each may hold a dialogue model). */
+export const MAX_OPEN_CALLS = 4;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS live_threads (
@@ -260,8 +262,16 @@ export class LiveLedger {
 
   // ── Call ──────────────────────────────────────────────────────────────
 
+  /** The account's calls not closed yet, oldest first. */
+  openCallIds(userId: string): string[] {
+    const rows = this.db.prepare("SELECT id FROM live_calls WHERE user_id = ? AND status != 'closed' ORDER BY opened_at, rowid").all(userId) as Array<{ id: string }>;
+    return rows.map((r) => r.id);
+  }
+
   /** A new call on this device supersedes the previous one: one capture per
-   *  account and device, whatever window asked. */
+   *  account and device, whatever window asked. A device id is the browser's
+   *  own word, so an account keeps at most `MAX_OPEN_CALLS`: past that, the
+   *  oldest is superseded too. */
   openCall(userId: string, deviceId: string, engine: string): CallRow | LiveError {
     if (!this.deps.enabled()) return fail('live_disabled', 409);
     const now = this.now();
@@ -269,6 +279,10 @@ export class LiveLedger {
       this.db.prepare(
         "UPDATE live_calls SET status = 'closed', close_mode = 'abandon', closed_at = ? WHERE user_id = ? AND device_id = ? AND status != 'closed'",
       ).run(now, userId, deviceId);
+      const others = this.openCallIds(userId);
+      for (const old of others.slice(0, Math.max(0, others.length - (MAX_OPEN_CALLS - 1)))) {
+        this.db.prepare("UPDATE live_calls SET status = 'closed', close_mode = 'abandon', closed_at = ? WHERE id = ?").run(now, old);
+      }
       this.expireAnnouncementsOfClosedCalls();
       const id = `lcall_${randomUUID()}`;
       const thread = this.threadFor(userId);

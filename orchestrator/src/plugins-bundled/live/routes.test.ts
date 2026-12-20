@@ -44,8 +44,13 @@ let launchAllowed = true;
 let modelAnswer: () => Promise<string> = async () => 'LIVE_REPLY {"say": "Hello.", "work": null}';
 const shown: string[] = [];
 let providerReady = false;
+// The held dialogue models, as the routes start and end them.
+const warmed: string[] = [];
+const ended: string[] = [];
 registerRoutes(app, service, () => settingBool(LIVE_SETTING), {
   mayLaunch: () => launchAllowed,
+  warmDialogue: (callId) => { warmed.push(callId); },
+  endDialogue: (callId) => { ended.push(callId); },
   think: async (system, user) => { shown.push(`${system}\n${user}`); return modelAnswer(); },
   dialogueReady: async () => providerReady,
   targets: () => [{ project: 'atlas', agents: ['lea', 'paul'] }],
@@ -88,6 +93,7 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['POST', '/api/live/calls/lcall_x/close', { mode: 'hangup' }],
   ['POST', '/api/live/calls/lcall_x/finish', {}],
   ['POST', '/api/live/calls/lcall_x/turns', { turnId: 'u1', role: 'user', text: 'hi' }],
+  ['DELETE', '/api/live/calls/lcall_x/turns/u1'],
   ['POST', '/api/live/calls/lcall_x/proposals', {}],
   ['POST', '/api/live/calls/lcall_x/jobs/ljob_x/policy', { policy: 'never', announceHere: false }],
   ['POST', '/api/live/jobs/stop', { jobIds: ['ljob_x'] }],
@@ -195,9 +201,31 @@ test('the dialogue answers the owner only, with only what the account may launch
   release('LIVE_REPLY {"say": "Done.", "work": null}');
   assert.equal((await first).status, 200);
 
+  // Waiting once the person has stopped talking: asked once more, then unreadable, never a silence.
+  let asks = 0;
+  modelAnswer = async () => { asks += 1; return 'LIVE_REPLY {"say": "", "wait": true, "work": null}'; };
+  const stillWaiting = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: { ...say, mustAnswer: true } });
+  assert.equal(stillWaiting.json?.code, 'live_dialogue_unreadable');
+  assert.equal(asks, 2);
+  asks = 0;
+  modelAnswer = async () => { asks += 1; return asks === 1 ? 'LIVE_REPLY {"say": "", "wait": true, "work": null}' : 'LIVE_REPLY {"say": "Go on, I am listening.", "work": null}'; };
+  const answered = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: { ...say, mustAnswer: true } });
+  assert.equal(answered.json?.say, 'Go on, I am listening.');
+  // Without mustAnswer, a wait is a silent wait.
+  modelAnswer = async () => 'LIVE_REPLY {"say": "", "wait": true, "work": null}';
+  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say })).json?.wait, true);
+  // A malformed language or flag never reaches the model.
+  const before = shown.length;
+  for (const body of [{ ...say, lang: '../../etc' }, { ...say, lang: 'f' }, { ...say, mustAnswer: 'yes' }, { ...say, extra: 1 }]) {
+    assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body })).status, 400, JSON.stringify(body));
+  }
+  assert.equal(shown.length, before);
+
+  // Someone without the right to run a model (`missions:spawn`) is refused the dialogue, as a chat would refuse them.
   const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });
   const ada = sessionCookie(login.res);
-  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: ada, body: say })).status, 404);
+  assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: ada, body: say })).status, 403);
+  assert.equal(shown.length, before);
 
   assert.equal((await call('POST', `/api/live/calls/${callId}/close`, { cookie: admin, body: { mode: 'abandon' } })).status, 200);
   assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say })).json?.code, 'live_call_not_open');
@@ -209,4 +237,45 @@ test('switching Live off refuses new work but keeps the thread readable', async 
   assert.equal(thread.status, 200);
   assert.equal((thread.json?.jobs as unknown[]).length, 1);
   assert.equal((await call('POST', '/api/live/calls', { cookie: admin, body: OPEN })).json?.code, 'live_disabled');
+});
+
+test('a superseded, erased or forgotten call takes its held dialogue model with it; an account keeps four calls at most', async () => {
+  assert.deepEqual(setSetting(LIVE_SETTING, '1'), { ok: true });
+  const CHAIN = { id: 'chain', parts: { stt: 'sherpa-local', dialogue: 'timon-dialogue', tts: 'piper' } };
+  const open = async (deviceId: string): Promise<string> => {
+    const res = await call('POST', '/api/live/calls', { cookie: admin, body: { deviceId, engine: CHAIN } });
+    assert.equal(res.status, 201);
+    return (res.json?.call as { id: string }).id;
+  };
+  const first = await open('device-a');
+  assert.ok(warmed.includes(first), 'a chain call warms its model up');
+  const second = await open('device-a');
+  assert.ok(ended.includes(first), 'the call it supersedes on the same device');
+
+  // A device id is the browser's word: past four open calls, the oldest goes.
+  const more = [await open('device-b'), await open('device-c'), await open('device-d')];
+  assert.ok(!ended.includes(second));
+  const fifth = await open('device-e');
+  assert.ok(ended.includes(second), 'the oldest of five');
+  assert.equal(((await call('GET', `/api/live/calls/${second}`, { cookie: admin })).json?.call as { status: string }).status, 'closed');
+
+  // Erasing a turn replaces the model that heard it with a fresh one.
+  assert.equal((await call('POST', `/api/live/calls/${fifth}/turns`, { cookie: admin, body: { turnId: 'u20', role: 'user', text: 'Not for you.' } })).status, 201);
+  const warmedBefore = warmed.filter((id) => id === fifth).length;
+  assert.equal((await call('DELETE', `/api/live/calls/${fifth}/turns/u20`, { cookie: admin })).status, 200);
+  assert.ok(ended.includes(fifth));
+  assert.equal(warmed.filter((id) => id === fifth).length, warmedBefore + 1);
+  assert.equal((await call('DELETE', `/api/live/calls/${fifth}/turns/..%2Fx`, { cookie: admin })).status, 400);
+
+  // Someone without the right to run a model opens a call, but no model warms up for it.
+  const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });
+  const ada = sessionCookie(login.res);
+  const hers = await call('POST', '/api/live/calls', { cookie: ada, body: { deviceId: 'device-z', engine: CHAIN } });
+  assert.equal(hers.status, 201);
+  assert.ok(!warmed.includes((hers.json?.call as { id: string }).id));
+
+  // Erasing the thread ends the models of every call still open.
+  ended.length = 0;
+  assert.equal((await call('DELETE', '/api/live/thread', { cookie: admin })).status, 204);
+  for (const id of [...more, fifth]) assert.ok(ended.includes(id), id);
 });

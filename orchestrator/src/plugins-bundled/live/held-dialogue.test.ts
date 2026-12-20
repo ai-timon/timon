@@ -41,6 +41,35 @@ test('no held model, or one that died, falls back to a one-shot per turn', async
   none.closeAll(); failing.closeAll(); dying.closeAll();
 });
 
+test('a call ended during a turn starts no one-shot, and a late turn holds nothing', async () => {
+  let rejectAsk: ((e: Error) => void) | null = null;
+  let alive = true;
+  const held: HeldModel = {
+    get alive() { return alive; },
+    ask: () => new Promise<string>((_resolve, reject) => { rejectAsk = reject; }),
+    close: () => { alive = false; rejectAsk?.(new Error('closed')); },
+  };
+  let onces = 0;
+  let holds = 0;
+  const s = dialogueSessions({ hold: async () => { holds += 1; return held; }, once: async () => { onces += 1; return 'once'; }, timeoutMs: 1000 });
+  s.warm('c1', 'sys');
+  const pending = s.think('sys', 'hello', 'c1').catch(() => 'ended');
+  await new Promise((r) => setTimeout(r, 20));
+  s.end('c1');
+  assert.equal(await pending, 'ended');
+  assert.equal(onces, 0, 'nobody waits for that answer');
+  // A turn racing the end: answered once, but no held model (and its folder) nobody would end.
+  assert.equal(await s.think('sys', 'late', 'c1'), 'once');
+  assert.equal(s.size, 0);
+  assert.equal(holds, 1);
+  // Warmed again (its erased words forgotten), the call holds a fresh model.
+  alive = true;
+  s.warm('c1', 'sys');
+  assert.equal(s.size, 1);
+  assert.equal(holds, 2);
+  s.closeAll();
+});
+
 test('a silent call gives its model back', async () => {
   const { held, state } = fakeHeld(async () => 'x');
   const s = dialogueSessions({ hold: async () => held, once: async () => 'once', timeoutMs: 1000, idleMs: 20 });

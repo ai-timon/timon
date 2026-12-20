@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIALOGUE_HISTORY, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
+import { DIALOGUE_HISTORY, MAX_SAY, clipSay, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
 
 test('the last LIVE_REPLY line wins, defaults filled, extra text ignored', () => {
   const reply = parseDialogueReply([
@@ -28,6 +28,17 @@ test('a thought not finished yet: a silent wait, never with work nor with standb
   assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "wait": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), null);
 });
 
+test('a spoken reply a little too long is cut after a whole sentence; a far too long one is refused', () => {
+  const sentence = 'This sentence is said aloud to the person. ';
+  const long = sentence.repeat(15).trim();
+  assert.ok(long.length > MAX_SAY);
+  const reply = parseDialogueReply(`LIVE_REPLY ${JSON.stringify({ say: long, work: null })}`);
+  assert.ok(reply && reply.say.length <= MAX_SAY && reply.say.endsWith('person.'));
+  assert.equal(clipSay('Short.'), 'Short.');
+  assert.ok(clipSay('word '.repeat(200)).length <= MAX_SAY);
+  assert.equal(parseDialogueReply(`LIVE_REPLY ${JSON.stringify({ say: 'x'.repeat(4_001), work: null })}`), null);
+});
+
 test('the turn says the language of the settings, and when the person has stopped talking', () => {
   const message = dialogueUserMessage([], [], 'Timon.', { lang: 'fr-FR', mustAnswer: true });
   assert.match(message, /# About this turn\nThe language of the person's settings: fr-FR\.\nThe person has stopped talking: answer now\.$/);
@@ -35,7 +46,10 @@ test('the turn says the language of the settings, and when the person has stoppe
 
 test('words not meant for Timon: a silent standby, which never proposes work', () => {
   assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": null}'), { say: '', work: null, standby: true, wait: false });
-  assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), null);
+  // A standby's few words or its work are dropped, never said nor proposed: the person is not answered aloud.
+  const silent = { say: '', work: null, standby: true, wait: false };
+  assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), silent);
+  assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "Okay.", "standby": true, "work": null}'), silent);
   assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": false, "work": null}'), null);
 });
 

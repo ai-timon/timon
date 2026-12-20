@@ -17,7 +17,7 @@ export type HeldModel = {
 };
 
 /** Asked at the call's start, so the provider is up before the first turn. */
-export const WARM_UP = 'The call just opened. Answer only: LIVE_REPLY {"say": "", "work": null}';
+export const WARM_UP = 'The call just opened. Answer only: LIVE_REPLY {"say": "", "standby": false, "wait": true, "work": null}';
 
 /** A call silent this long gives its held process back. */
 const IDLE_MS = 5 * 60_000;
@@ -31,8 +31,13 @@ export function dialogueSessions(deps: {
 }) {
   type Entry = { held: Promise<HeldModel | null>; cwd: string; idle: ReturnType<typeof setTimeout> | null };
   const calls = new Map<string, Entry>();
+  // Calls ended lately: a turn racing the end gets a one-shot, never a held model nobody would end.
+  const ended = new Set<string>();
+  const ENDED_KEPT = 200;
   const idleMs = deps.idleMs ?? IDLE_MS;
   const end = (callId: string): void => {
+    ended.add(callId);
+    if (ended.size > ENDED_KEPT) ended.delete(ended.values().next().value!);
     const entry = calls.get(callId);
     if (!entry) return;
     calls.delete(callId);
@@ -54,15 +59,19 @@ export function dialogueSessions(deps: {
     return entry;
   };
   return {
-    warm: (callId: string, system: string): void => { warm(callId, system); },
+    // A call warmed again after its erased words were forgotten starts afresh.
+    warm: (callId: string, system: string): void => { ended.delete(callId); warm(callId, system); },
     end,
     async think(system: string, user: string, callId: string): Promise<string> {
+      if (ended.has(callId)) return deps.once(system, user);
       const entry = warm(callId, system);
       touch(callId, entry);
       const held = await entry.held;
       if (held?.alive) {
         try { return await held.ask(user, deps.timeoutMs); } catch { /* the held process died: one one-shot instead */ }
       }
+      // A call that ended meanwhile (hung up, erased) gets no one-shot: nobody waits for that answer.
+      if (calls.get(callId) !== entry) throw new Error('the call ended during the turn');
       return deps.once(system, user);
     },
     closeAll(): void { for (const id of [...calls.keys()]) end(id); },
