@@ -13,16 +13,17 @@ const tick = () => new Promise<void>((r) => { setTimeout(r, 0); });
 function bridge(start: unknown = { ok: true, listenId: 'L1' }) {
   const fed: Array<[string, number]> = [];
   const stopped: string[] = [];
+  const languages: Array<string | undefined> = [];
   const listeners = new Set<(event: unknown) => void>();
   const b: WakeBridge = {
     getState: async () => ({ engine: 'available', model: { status: 'ready', totalBytes: 6_000_000 } }),
     download: async () => ({ status: 'ready', totalBytes: 6_000_000 }),
-    start: async () => start,
+    start: async (language) => { languages.push(language); return start; },
     feed: (id, samples) => { fed.push([id, samples.length]); },
     stop: async (id) => { stopped.push(id); },
     onEvent: (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
   };
-  return { b, fed, stopped, say: (event: unknown) => { for (const l of listeners) l(event); }, listeners };
+  return { b, fed, stopped, languages, say: (event: unknown) => { for (const l of listeners) l(event); }, listeners };
 }
 
 function microphone() {
@@ -39,11 +40,12 @@ function microphone() {
 test('a listening feeds the microphone and reports its own "heard" only', async () => {
   const d = bridge();
   const mic = microphone();
-  const waker = desktopWaker(d.b, mic.capture)!;
+  const waker = desktopWaker(() => 'fr-FR', d.b, mic.capture)!;
   let heard = 0;
   waker.start(() => { heard += 1; });
   await tick();
   assert.equal(mic.isOpen(), true);
+  assert.deepEqual(d.languages, ['fr-FR'], 'the person\'s language picks the model');
   mic.chunk();
   assert.deepEqual(d.fed, [['L1', 1600]]);
   d.say({ type: 'heard', listenId: 'other' });
@@ -58,7 +60,7 @@ test('a listening feeds the microphone and reports its own "heard" only', async 
 test('a stop before the start ended leaves no microphone open', async () => {
   const d = bridge();
   const mic = microphone();
-  const waker = desktopWaker(d.b, mic.capture)!;
+  const waker = desktopWaker(() => 'fr', d.b, mic.capture)!;
   waker.start(() => {});
   waker.stop();
   await tick();
@@ -69,7 +71,7 @@ test('a stop before the start ended leaves no microphone open', async () => {
 test('without a model, the waker stays quiet and opens nothing', async () => {
   const d = bridge({ ok: false, code: 'model-missing', message: 'x' });
   const mic = microphone();
-  const waker = desktopWaker(d.b, mic.capture)!;
+  const waker = desktopWaker(() => 'fr', d.b, mic.capture)!;
   waker.start(() => {});
   await tick();
   assert.equal(mic.isOpen(), false);
@@ -79,7 +81,7 @@ test('without a model, the waker stays quiet and opens nothing', async () => {
 test('a detector that stops on its own closes the microphone', async () => {
   const d = bridge();
   const mic = microphone();
-  const waker = desktopWaker(d.b, mic.capture)!;
+  const waker = desktopWaker(() => 'fr', d.b, mic.capture)!;
   waker.start(() => {});
   await tick();
   d.say({ type: 'ended', listenId: 'L1' });
@@ -87,7 +89,7 @@ test('a detector that stops on its own closes the microphone', async () => {
 });
 
 test('no bridge, no waker; a malformed bridge or answer reads as unavailable', () => {
-  assert.equal(desktopWaker(null), null);
+  assert.equal(desktopWaker(() => 'fr', null), null);
   assert.equal(wakeBridge({ timonDesktop: { speech: {} } }), null);
   assert.equal(wakeBridge({ timonDesktop: { speech: { wake: { getState: 1 } } } }), null);
   assert.deepEqual(readWakeSummary(null), { status: 'unavailable', totalBytes: 0 });

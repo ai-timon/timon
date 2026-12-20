@@ -12,12 +12,9 @@ import { modelPathProblem } from './speech-catalog/schema.js';
  * download and its own process (`speech-wake-worker.mts`). Nothing here
  * changes what the dictation downloads, lists or loads.
  *
- * The files are pinned like a dictation model's (revision, size, sha256).
- * The repository is a copy of the official sherpa-onnx release
- * (`kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`
- * on GitHub): the four files below were checked byte for byte against that
- * archive on 20/12/2026, so the hashes are the release's. The archive itself
- * cannot be read without a bzip2 decoder, which the desktop does not ship.
+ * One model per language family, chosen by the person's language
+ * (`wakeModelFor`). The files are pinned like a dictation model's
+ * (revision, size, sha256).
  */
 
 export type WakeFile = { role: 'encoder' | 'decoder' | 'joiner' | 'tokens'; path: string; sizeBytes: number; sha256: string };
@@ -37,8 +34,18 @@ export type WakeModel = {
   /** Below this score a candidate is not reported; 0.1 and 0.2 heard the same calls in the measures. */
   threshold: number;
   license: { spdx: string; attribution: string; url: string };
+  /** The languages whose speakers it serves best (ISO 639-1); empty for the fallback of every other language. */
+  languages: readonly string[];
 };
 
+/**
+ * English, and every language no other model names. The repository is a copy
+ * of the official sherpa-onnx release
+ * (`kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`
+ * on GitHub): its four files were checked byte for byte against that archive
+ * on 20/12/2026, so the hashes are the release's. The archive itself cannot be
+ * read without a bzip2 decoder, which the desktop does not ship.
+ */
 export const GIGASPEECH_KWS: WakeModel = Object.freeze({
   id: 'kws-zipformer-gigaspeech-3.3m',
   label: 'Keyword spotter (zipformer, GigaSpeech, 3.3M)',
@@ -58,7 +65,46 @@ export const GIGASPEECH_KWS: WakeModel = Object.freeze({
     attribution: 'k2-fsa, sherpa-onnx keyword spotter (zipformer, GigaSpeech)',
     url: 'https://github.com/k2-fsa/sherpa-onnx',
   },
+  languages: Object.freeze([]),
 });
+
+/**
+ * A French keyword spotter (the same icefall recipe as GigaSpeech's), pinned
+ * at its revision. On recordings of real calls it heard twice as many of the
+ * "Timon" said by a French speaker as the English model. Its full-precision
+ * files only: the addon 1.12.37 crashes natively on its int8 ones.
+ */
+export const FRENCH_KWS: WakeModel = Object.freeze({
+  id: 'kws-zipformer-fr-3m',
+  label: 'Keyword spotter (zipformer, French, 3M)',
+  repository: 'jguerrisi/sherpa-onnx-kws-zipformer-fr-3M-2026-08-08',
+  revision: '5798a46996751d1763714848039eaab7fccbb15b',
+  files: Object.freeze([
+    { role: 'encoder', path: 'encoder-epoch-20-avg-2-chunk-16-left-64.onnx', sizeBytes: 12_533_711, sha256: 'e1e6a111f66af63ef29250520fce762e9fcc08ad5545aa7c6e79c52b1bee7147' },
+    { role: 'decoder', path: 'decoder-epoch-20-avg-2-chunk-16-left-64.onnx', sizeBytes: 1_063_189, sha256: '6bc3e3b933fbd608adbf973fd0510d409e7feec9db3998e73ea02378a7df32dd' },
+    { role: 'joiner', path: 'joiner-epoch-20-avg-2-chunk-16-left-64.onnx', sizeBytes: 642_462, sha256: '83761601dc78a16a5e9545250c5a0e2935e52b150127dd066d09abbae4878cb7' },
+    { role: 'tokens', path: 'tokens.txt', sizeBytes: 4_983, sha256: '33cb53352e252b14ac96c74e5acf30b55a1ac07fcfba3422d54d52084da0ba02' },
+  ] as const),
+  keywords: Object.freeze(['▁t im on @TIMON']),
+  threshold: 0.2,
+  license: {
+    spdx: 'Apache-2.0',
+    attribution: 'TKA KWS French (zipformer transducer, sherpa-onnx)',
+    url: 'https://huggingface.co/jguerrisi/sherpa-onnx-kws-zipformer-fr-3M-2026-08-08',
+  },
+  languages: Object.freeze(['fr']),
+});
+
+/** Every wake model; the one without languages serves every language no other one names. */
+export const WAKE_MODELS: readonly WakeModel[] = Object.freeze([FRENCH_KWS, GIGASPEECH_KWS]);
+
+/** The model for a person speaking `language` (`fr`, `fr-FR`, `auto`…); the fallback when none names it. */
+export function wakeModelFor(language: string | null | undefined, models: readonly WakeModel[] = WAKE_MODELS): WakeModel {
+  const primary = (language ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return models.find((model) => model.languages.includes(primary))
+    ?? models.find((model) => model.languages.length === 0)
+    ?? GIGASPEECH_KWS;
+}
 
 export const KEYWORDS_FILE = 'keywords.txt';
 const MARKER = 'wake.json';
@@ -93,6 +139,7 @@ export function wakeModelProblem(model: WakeModel): string | null {
   }
   if (model.keywords.length === 0 || model.keywords.some((line) => !/^[^\s@]+( [^\s@]+)* @[A-Z]+$/u.test(line))) return 'keywords';
   if (!(model.threshold > 0 && model.threshold < 1)) return 'threshold';
+  if (model.languages.some((code) => !/^[a-z]{2,3}$/.test(code))) return 'languages';
   return null;
 }
 

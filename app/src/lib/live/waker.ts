@@ -11,10 +11,11 @@ import { startMicrophoneCapture, type CaptureHandlers, type MicrophoneCapture } 
 
 import type { LiveWaker } from './chain';
 
+/** `language`: the person's (`fr-FR`…): the desktop picks the model that fits it. */
 export type WakeBridge = {
-  getState(): Promise<unknown>;
-  download(): Promise<unknown>;
-  start(): Promise<unknown>;
+  getState(language?: string): Promise<unknown>;
+  download(language?: string): Promise<unknown>;
+  start(language?: string): Promise<unknown>;
   feed(listenId: string, samples: Float32Array): void;
   stop(listenId: string): Promise<void>;
   onEvent(listener: (event: unknown) => void): () => void;
@@ -47,19 +48,19 @@ export function readWakeSummary(value: unknown): WakeSummary {
   return { status, totalBytes: total };
 }
 
-export async function wakeSummary(bridge: WakeBridge | null = wakeBridge()): Promise<WakeSummary> {
+export async function wakeSummary(language: string, bridge: WakeBridge | null = wakeBridge()): Promise<WakeSummary> {
   if (!bridge) return { status: 'unavailable', totalBytes: 0 };
   try {
-    return readWakeSummary(await bridge.getState());
+    return readWakeSummary(await bridge.getState(language));
   } catch {
     return { status: 'unavailable', totalBytes: 0 };
   }
 }
 
-export async function downloadWakeModel(bridge: WakeBridge | null = wakeBridge()): Promise<WakeSummary> {
+export async function downloadWakeModel(language: string, bridge: WakeBridge | null = wakeBridge()): Promise<WakeSummary> {
   if (!bridge) return { status: 'unavailable', totalBytes: 0 };
   try {
-    return readWakeSummary(await bridge.download());
+    return readWakeSummary(await bridge.download(language));
   } catch {
     return { status: 'error', totalBytes: 0 };
   }
@@ -72,7 +73,11 @@ type Capture = (handlers: CaptureHandlers) => Promise<MicrophoneCapture>;
  * start (no model yet, engine missing, crash) leaves the call as it was: the
  * name in the dictation still wakes it.
  */
-export function desktopWaker(bridge: WakeBridge | null = wakeBridge(), capture: Capture = startMicrophoneCapture): LiveWaker | null {
+export function desktopWaker(
+  language: () => string,
+  bridge: WakeBridge | null = wakeBridge(),
+  capture: Capture = startMicrophoneCapture,
+): LiveWaker | null {
   if (!bridge) return null;
   // Each start gets a number: a stop, or a newer start, makes an older one's late answers moot.
   let run = 0;
@@ -100,7 +105,7 @@ export function desktopWaker(bridge: WakeBridge | null = wakeBridge(), capture: 
       close = end;
       void (async () => {
         let started: unknown;
-        try { started = await bridge.start(); } catch { started = null; }
+        try { started = await bridge.start(language()); } catch { started = null; }
         const ok = started && typeof started === 'object' && (started as { ok?: unknown }).ok === true
           && typeof (started as { listenId?: unknown }).listenId === 'string';
         if (!ok) {

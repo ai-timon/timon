@@ -50,11 +50,11 @@ contextBridge.exposeInMainWorld('timonDesktop', {
       return () => { ipcRenderer.removeListener('timon:speech-event', forward); };
     },
     // The Live wake-word detector: listens for "Timon" while a call is on standby.
-    // The page names only its own listening id; model and keywords are the desktop's.
+    // The page names only the person's language and its own listening id; model and keywords are the desktop's.
     wake: {
-      getState: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-state'),
-      download: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-download'),
-      start: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-start'),
+      getState: (language?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-state', language ? { language } : undefined),
+      download: (language?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-download', language ? { language } : undefined),
+      start: (language?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-start', language ? { language } : undefined),
       feed: (listenId: string, samples: Float32Array): void => ipcRenderer.send('timon:speech-wake-feed', { listenId, samples, sampleRate: 16000 }),
       stop: (listenId: string): Promise<void> => ipcRenderer.invoke('timon:speech-wake-stop', { listenId }),
       onEvent: (listener: (event: unknown) => void): (() => void) => {

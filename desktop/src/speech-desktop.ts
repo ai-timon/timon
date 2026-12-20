@@ -11,7 +11,7 @@ import { SpeechModelManager } from './speech-model-manager.js';
 import { inspectModelGraphs } from './speech-onnx-inspect.js';
 import { sherpaAddonDir, sherpaPackageName, speechModelsDirPlan } from './speech-paths.js';
 import type { WorkerInit, WorkerInput } from './speech-protocol.js';
-import { WakeModelStore } from './speech-wake.js';
+import { WakeModelStore, wakeModelFor } from './speech-wake.js';
 import { WakeController, type WakeEvent, type WakePort } from './speech-wake-ipc.js';
 import type { WakeInit, WakeInput } from './speech-wake-session.js';
 
@@ -151,13 +151,24 @@ export function createDesktopSpeech(
   });
   // The wake model sits in a "_wake" folder of the prepared models folder: an
   // ASCII path the addon can open, locked down like the dictation models.
-  const wakeStore = new WakeModelStore({
-    modelsDir: async () => (await prepareSpeechModels(home)).dir,
-    fetch: (url, init) => net.fetch(url, init),
-  });
-  wakeStore.onState((state) => sendWake({ type: 'model-state', state }));
+  // One store per model, made on first use: the person's language picks the model.
+  const wakeStores = new Map<string, WakeModelStore>();
+  const wakeStoreFor = (language: string | null): WakeModelStore => {
+    const model = wakeModelFor(language);
+    let store = wakeStores.get(model.id);
+    if (!store) {
+      store = new WakeModelStore({
+        modelsDir: async () => (await prepareSpeechModels(home)).dir,
+        fetch: (url, init) => net.fetch(url, init),
+        model,
+      });
+      store.onState((state) => sendWake({ type: 'model-state', state }));
+      wakeStores.set(model.id, store);
+    }
+    return store;
+  };
   const wake = new WakeController({
-    store: wakeStore,
+    storeFor: wakeStoreFor,
     spawn: spawnWakeDetector,
     availability,
     addonDir: addon,

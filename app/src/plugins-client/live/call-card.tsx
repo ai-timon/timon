@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { dictationLang } from '@/lib/dictation/recognition';
 import { formatBytes } from '@/lib/intl';
 import type { DialogueProviderView, LiveJob, LiveSession } from '@/lib/live/session';
 import { downloadWakeModel, wakeSummary, type WakeSummary } from '@/lib/live/waker';
@@ -30,7 +31,7 @@ function WakeOffer(): ReactElement | null {
   const [asked, setAsked] = useState(false);
   useEffect(() => {
     let gone = false;
-    void wakeSummary().then((next) => { if (!gone) setSummary(next); });
+    void wakeSummary(dictationLang()).then((next) => { if (!gone) setSummary(next); });
     return () => { gone = true; };
   }, []);
   if (!summary) return null;
@@ -46,7 +47,7 @@ function WakeOffer(): ReactElement | null {
         onClick={() => {
           setAsked(true);
           setSummary({ ...summary, status: 'downloading' });
-          void downloadWakeModel().then(setSummary);
+          void downloadWakeModel(dictationLang()).then(setSummary);
         }}
       >
         {t('live.card.wakeOffer', { size: formatBytes(summary.totalBytes) })}

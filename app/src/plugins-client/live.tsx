@@ -117,7 +117,7 @@ function readChainParts(rule: LiveSnapshot['rule']): ChainParts | null {
   chainView = { dictation: listener ? listener.part : null, voice: voice.entry?.label ?? null };
   // On the desktop, a small local model listens for "Timon" during standby (once downloaded).
   return listener && voice.speaker
-    ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch, { lang: () => dictationLang() }), waker: desktopWaker() }
+    ? { listener, speaker: voice.speaker, thinker: serverThinker(liveFetch, { lang: () => dictationLang() }), waker: desktopWaker(() => dictationLang()) }
     : null;
 }
 

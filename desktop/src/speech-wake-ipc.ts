@@ -41,6 +41,10 @@ export const wakeFeedSchema = z.object({
   sampleRate: z.literal(DICTATION_SAMPLE_RATE),
 }).strict();
 export const wakeStopSchema = z.object({ listenId }).strict();
+/** `auto` or a BCP 47 tag whose primary language is read (`fr`, `fr-FR`). */
+export const wakeLanguageSchema = z.object({
+  language: z.string().max(35).regex(/^(auto|[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*)$/),
+}).strict().optional();
 
 /** The slice of Electron's `UtilityProcess` used here; a fake in tests. */
 export interface WakePort {
@@ -59,7 +63,8 @@ export interface WakeStore {
 }
 
 export type WakeControllerOptions = {
-  store: WakeStore;
+  /** The store of the model for a person speaking `language` (`wakeModelFor`). */
+  storeFor: (language: string | null) => WakeStore;
   spawn: (init: WakeInit) => WakePort;
   availability: () => EngineAvailability;
   addonDir: () => string | null;
@@ -86,7 +91,8 @@ export function wakeInit(model: WakeModel, dir: string, addonDir: string): WakeI
   };
 }
 
-type Process = { port: WakePort; alive: boolean; ready: Promise<void> };
+/** `key`: the model folder it loaded; another model needs another process. */
+type Process = { port: WakePort; alive: boolean; ready: Promise<void>; key: string };
 
 export class WakeController {
   private readonly options: WakeControllerOptions;
@@ -102,21 +108,22 @@ export class WakeController {
     (this.options.log ?? ((line: string) => console.warn(line)))(message);
   }
 
-  async state(): Promise<WakeOverview> {
-    return { engine: this.options.availability(), model: await this.options.store.state(), listening: this.listening !== null };
+  async state(language: string | null = null): Promise<WakeOverview> {
+    return { engine: this.options.availability(), model: await this.options.storeFor(language).state(), listening: this.listening !== null };
   }
 
-  download(): Promise<WakeState> {
-    return this.options.store.download();
+  download(language: string | null = null): Promise<WakeState> {
+    return this.options.storeFor(language).download();
   }
 
-  /** Starts listening for the name; a listening still open is replaced. */
-  async start(): Promise<WakeStartResult> {
+  /** Starts listening for the name in `language`'s model; a listening still open is replaced. */
+  async start(language: string | null = null): Promise<WakeStartResult> {
     const addonDir = this.options.availability() === 'available' ? this.options.addonDir() : null;
     if (!addonDir) return { ok: false, code: 'engine-unavailable', message: UNAVAILABLE };
-    const ready = await this.options.store.ready();
+    const ready = await this.options.storeFor(language).ready();
     if (!ready) return { ok: false, code: 'model-missing', message: 'Download the wake-word detector first.' };
     clearTimeout(this.idleTimer);
+    if (this.process?.alive && this.process.key !== ready.dir) this.kill();
     const process = this.process?.alive ? this.process : this.launch(wakeInit(ready.model, ready.dir, addonDir));
     try {
       await process.ready;
@@ -165,7 +172,7 @@ export class WakeController {
     let settle: { resolve: () => void; reject: (error: Error) => void } | null = null;
     const ready = new Promise<void>((resolve, reject) => { settle = { resolve, reject }; });
     ready.catch(() => undefined);
-    const process: Process = { port, alive: true, ready };
+    const process: Process = { port, alive: true, ready, key: init.modelDir };
     this.process = process;
     const fail = (code: 'init-failed' | 'engine-crashed', message: string): void => {
       settle?.reject(Object.assign(new Error(message), { code }));
@@ -217,21 +224,19 @@ export function registerWakeIpc(ipc: IpcMainLike, isTrusted: (event: SenderEvent
   const guard = (event: SenderEvent): void => {
     if (!isTrusted(event)) throw new Error('The wake-word detector is only available to the Timon window.');
   };
-  // These three take no input: anything sent with them is refused.
+  // These three take only the person's language, which picks the model: never a path or a model id.
+  const language = (input: unknown): string | null => wakeLanguageSchema.parse(input)?.language ?? null;
   ipc.handle(WAKE_CHANNELS.state, (event, input) => {
     guard(event);
-    z.undefined().parse(input);
-    return controller().state();
+    return controller().state(language(input));
   });
   ipc.handle(WAKE_CHANNELS.download, (event, input) => {
     guard(event);
-    z.undefined().parse(input);
-    return controller().download();
+    return controller().download(language(input));
   });
   ipc.handle(WAKE_CHANNELS.start, (event, input) => {
     guard(event);
-    z.undefined().parse(input);
-    return controller().start();
+    return controller().start(language(input));
   });
   ipc.on(WAKE_CHANNELS.feed, (event, input) => {
     if (!isTrusted(event)) return;

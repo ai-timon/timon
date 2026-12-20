@@ -4,7 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GIGASPEECH_KWS, KEYWORDS_FILE, WAKE_FOLDER, WakeModelStore, wakeFileUrl, wakeModelProblem, type WakeModel } from './speech-wake.js';
+import {
+  FRENCH_KWS, GIGASPEECH_KWS, KEYWORDS_FILE, WAKE_FOLDER, WAKE_MODELS, WakeModelStore, wakeFileUrl, wakeModelFor, wakeModelProblem, type WakeModel,
+} from './speech-wake.js';
+import { wakeLanguageSchema } from './speech-wake-ipc.js';
 import { createWakeHandler, HEARD_COOLDOWN_MS, type Spotter, type WakeOutput } from './speech-wake-session.js';
 import { spotterConfig } from './speech-wake-sherpa.js';
 import { WakeController, wakeInit, type WakeEvent, type WakePort, type WakeStore } from './speech-wake-ipc.js';
@@ -39,6 +42,22 @@ function serve(bodies: Map<string, Uint8Array>, tamper?: (path: string, bytes: U
 async function tempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'timon-wake-'));
 }
+
+test('the person\'s language picks the wake model; any other language gets the fallback', () => {
+  assert.equal(wakeModelFor('fr-FR').id, FRENCH_KWS.id);
+  assert.equal(wakeModelFor('FR').id, FRENCH_KWS.id);
+  assert.equal(wakeModelFor('en-US').id, GIGASPEECH_KWS.id);
+  assert.equal(wakeModelFor('de').id, GIGASPEECH_KWS.id);
+  assert.equal(wakeModelFor('auto').id, GIGASPEECH_KWS.id);
+  assert.equal(wakeModelFor(null).id, GIGASPEECH_KWS.id);
+});
+
+test('every wake model is pinned and valid, with a distinct id', () => {
+  for (const model of WAKE_MODELS) assert.equal(wakeModelProblem(model), null, model.id);
+  assert.equal(new Set(WAKE_MODELS.map((m) => m.id)).size, WAKE_MODELS.length);
+  // The French model's int8 files crash the shipped addon: only its full-precision ones.
+  assert.ok(FRENCH_KWS.files.every((file) => !file.path.includes('int8')));
+});
 
 test('the built-in wake model is pinned and valid', () => {
   assert.equal(wakeModelProblem(GIGASPEECH_KWS), null);
@@ -204,7 +223,7 @@ function controller(opts: { ready?: boolean; port?: FakePort; available?: boolea
     download: async () => { throw new Error('not used'); },
   };
   const c = new WakeController({
-    store,
+    storeFor: () => store,
     spawn: () => { const port = opts.port ?? new FakePort(); ports.push(port); return port; },
     availability: () => (opts.available === false ? 'not-installed' : 'available'),
     addonDir: () => 'C:/addon',
@@ -253,6 +272,38 @@ test('a detector that fails to load or crashes ends the listening, and the next 
   assert.equal(c.feed(started.listenId, new Float32Array(1)), false);
   assert.ok((await c.start()).ok);
   assert.equal(ports.length, 2);
+  c.dispose();
+});
+
+test('the page may name a language, never a path or anything else', () => {
+  assert.equal(wakeLanguageSchema.parse(undefined), undefined);
+  assert.equal(wakeLanguageSchema.parse({ language: 'fr-FR' })?.language, 'fr-FR');
+  assert.throws(() => wakeLanguageSchema.parse({ language: '../fr' }));
+  assert.throws(() => wakeLanguageSchema.parse({ language: 'fr', modelDir: 'C:/x' }));
+});
+
+test('a listening in another language\'s model replaces the running process', async () => {
+  const ports: FakePort[] = [];
+  const store = (dir: string): WakeStore => ({
+    model: GIGASPEECH_KWS,
+    state: async () => ({ modelId: dir, status: 'ready', receivedBytes: 0, totalBytes: 1, error: null }),
+    ready: async () => ({ dir, model: GIGASPEECH_KWS }),
+    download: async () => { throw new Error('not used'); },
+  });
+  const c = new WakeController({
+    storeFor: (language) => store(language === 'fr' ? 'C:/m/_wake/fr' : 'C:/m/_wake/en'),
+    spawn: () => { const port = new FakePort(); ports.push(port); return port; },
+    availability: () => 'available',
+    addonDir: () => 'C:/addon',
+    emit: () => undefined,
+    log: () => undefined,
+  });
+  assert.ok((await c.start('fr')).ok);
+  assert.ok((await c.start('fr')).ok);
+  assert.equal(ports.length, 1);
+  assert.ok((await c.start('en')).ok);
+  assert.equal(ports.length, 2);
+  assert.equal(ports[0]!.killed, true);
   c.dispose();
 });
 
