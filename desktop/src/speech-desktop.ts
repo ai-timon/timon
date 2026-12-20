@@ -11,6 +11,9 @@ import { SpeechModelManager } from './speech-model-manager.js';
 import { inspectModelGraphs } from './speech-onnx-inspect.js';
 import { sherpaAddonDir, sherpaPackageName, speechModelsDirPlan } from './speech-paths.js';
 import type { WorkerInit, WorkerInput } from './speech-protocol.js';
+import { WakeModelStore } from './speech-wake.js';
+import { WakeController, type WakeEvent, type WakePort } from './speech-wake-ipc.js';
+import type { WakeInit, WakeInput } from './speech-wake-session.js';
 
 /**
  * Electron wiring of local dictation: the only speech file that imports
@@ -20,6 +23,8 @@ import type { WorkerInit, WorkerInput } from './speech-protocol.js';
 
 export type DesktopSpeech = {
   controller: SpeechController;
+  /** The Live wake-word detector: its own model folder and process. */
+  wake: WakeController;
   /** Synchronous, for `before-quit`: ends the engine and any download. */
   dispose: () => void;
 };
@@ -37,6 +42,25 @@ function spawnEngine(init: WorkerInit): EnginePort {
   });
   const port: EnginePort = {
     postMessage: (message: WorkerInput) => child.postMessage(message),
+    on(event: 'message' | 'exit', listener: ((message: unknown) => void) | ((code: number) => void)) {
+      if (event === 'message') child.on('message', listener as (message: unknown) => void);
+      else child.on('exit', listener as (code: number) => void);
+      return port;
+    },
+    kill: () => child.kill(),
+  };
+  return port;
+}
+
+/** The Live wake-word detector, in a process of its own (`speech-wake-worker.mts`). */
+function spawnWakeDetector(init: WakeInit): WakePort {
+  const child = utilityProcess.fork(fileURLToPath(new URL('./speech-wake-worker.mjs', import.meta.url)), [], {
+    serviceName: 'Timon Wake Word',
+    stdio: 'inherit',
+    cwd: init.modelDir,
+  });
+  const port: WakePort = {
+    postMessage: (message: WakeInput) => child.postMessage(message),
     on(event: 'message' | 'exit', listener: ((message: unknown) => void) | ((code: number) => void)) {
       if (event === 'message') child.on('message', listener as (message: unknown) => void);
       else child.on('exit', listener as (code: number) => void);
@@ -77,6 +101,8 @@ export function createDesktopSpeech(
   packs: PackSource,
   /** The shell's language when the box opens: it follows the app's choice. */
   locale: () => string,
+  /** Where the wake-word detector's events go (the window that started it). */
+  sendWake: (event: WakeEvent) => void = () => undefined,
 ): DesktopSpeech {
   // Set once the controller exists: the manager's trial load goes through it.
   let controller: SpeechController | null = null;
@@ -123,10 +149,26 @@ export function createDesktopSpeech(
     // A process of its own, never the live engine: an invalid model aborts it.
     probe: (init, timeoutMs) => probeModel(spawnEngine, init, timeoutMs),
   });
+  // The wake model sits in a "_wake" folder of the prepared models folder: an
+  // ASCII path the addon can open, locked down like the dictation models.
+  const wakeStore = new WakeModelStore({
+    modelsDir: async () => (await prepareSpeechModels(home)).dir,
+    fetch: (url, init) => net.fetch(url, init),
+  });
+  wakeStore.onState((state) => sendWake({ type: 'model-state', state }));
+  const wake = new WakeController({
+    store: wakeStore,
+    spawn: spawnWakeDetector,
+    availability,
+    addonDir: addon,
+    emit: sendWake,
+  });
   return {
     controller,
+    wake,
     dispose: () => {
       engine.dispose();
+      wake.dispose();
       models.cancelAll();
     },
   };

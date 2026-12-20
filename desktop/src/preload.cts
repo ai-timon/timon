@@ -49,6 +49,20 @@ contextBridge.exposeInMainWorld('timonDesktop', {
       ipcRenderer.on('timon:speech-event', forward);
       return () => { ipcRenderer.removeListener('timon:speech-event', forward); };
     },
+    // The Live wake-word detector: listens for "Timon" while a call is on standby.
+    // The page names only its own listening id; model and keywords are the desktop's.
+    wake: {
+      getState: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-state'),
+      download: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-download'),
+      start: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-start'),
+      feed: (listenId: string, samples: Float32Array): void => ipcRenderer.send('timon:speech-wake-feed', { listenId, samples, sampleRate: 16000 }),
+      stop: (listenId: string): Promise<void> => ipcRenderer.invoke('timon:speech-wake-stop', { listenId }),
+      onEvent: (listener: (event: unknown) => void): (() => void) => {
+        const forward = (_event: unknown, payload: unknown): void => listener(payload);
+        ipcRenderer.on('timon:speech-wake-event', forward);
+        return () => { ipcRenderer.removeListener('timon:speech-wake-event', forward); };
+      },
+    },
   },
   // The machine this window drives (multi-window V3): an id, and the page to open should the
   // machine have no live page in the window (V4). `shown`: the shell switched pages, nothing reloads.

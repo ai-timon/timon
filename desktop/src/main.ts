@@ -102,6 +102,7 @@ import { APP_INFO_CHANNEL, canReadAppInfo } from './app-info.js';
 import { machineForDetachedWindow, OPEN_WINDOW_CHANNEL, parseOpenWindowRequest } from './window-open.js';
 import { createDesktopSpeech, type DesktopSpeech } from './speech-desktop.js';
 import { fetchPluginPack, registerMicrophoneIpc, registerSpeechIpc, SPEECH_CHANNELS } from './speech-ipc.js';
+import { registerWakeIpc, WAKE_CHANNELS } from './speech-wake-ipc.js';
 import { installWindowPermissions, microphoneAccess } from './window-permissions.js';
 import { installDesktopLog, logDir } from './desktop-log.js';
 import { diagnosticCopy, fallbackReport, OPEN_LOGS_CHANNEL, runDiagnosticRunner, saveReport, showProblem, type ProblemBox } from './diagnostic-dialog.js';
@@ -2727,13 +2728,10 @@ function startShell(): void {
   let speechOwner: Caller | null = null;
   const speechWindow = (): Caller | null => liveCaller(speechOwner) ?? activeCaller(windows.primary());
   const SPEECH_OWNING = new Set<string>([SPEECH_CHANNELS.start, SPEECH_CHANNELS.download, SPEECH_CHANNELS.importModel, SPEECH_CHANNELS.proposePack]);
-  registerSpeechIpc({
-    handle: (channel, listener) => ipcMain.handle(channel, (event, input: unknown) => {
-      if (SPEECH_OWNING.has(channel)) speechOwner = senderPage(event) ?? speechOwner;
-      return listener(senderOf(event), input);
-    }),
-    on: (channel, listener) => { ipcMain.on(channel, (event, input: unknown) => listener(senderOf(event), input)); },
-  }, (sender) => canReadAppInfo(sender, windowOrigin), () => {
+  // The Live wake-word detector's events go to the window that started it or its download.
+  let wakeOwner: Caller | null = null;
+  const WAKE_OWNING = new Set<string>([WAKE_CHANNELS.start, WAKE_CHANNELS.download]);
+  const desktopSpeech = (): DesktopSpeech => {
     speech ??= createDesktopSpeech(desktopHome, (event) => {
       const owner = speechWindow();
       if (owner) contentsOf(owner.page).send(SPEECH_CHANNELS.event, event);
@@ -2742,9 +2740,26 @@ function startShell(): void {
       const owner = speechWindow();
       if (!owner) return Promise.resolve({ ok: false, code: 'unavailable' });
       return fetchPluginPack(pageFetch(owner), owner.record.origin, pluginId);
-    }, uiLocale);
-    return speech.controller;
-  });
+    }, uiLocale, (event) => {
+      const owner = liveCaller(wakeOwner);
+      if (owner) contentsOf(owner.page).send(WAKE_CHANNELS.event, event);
+    });
+    return speech;
+  };
+  registerSpeechIpc({
+    handle: (channel, listener) => ipcMain.handle(channel, (event, input: unknown) => {
+      if (SPEECH_OWNING.has(channel)) speechOwner = senderPage(event) ?? speechOwner;
+      return listener(senderOf(event), input);
+    }),
+    on: (channel, listener) => { ipcMain.on(channel, (event, input: unknown) => listener(senderOf(event), input)); },
+  }, (sender) => canReadAppInfo(sender, windowOrigin), () => desktopSpeech().controller);
+  registerWakeIpc({
+    handle: (channel, listener) => ipcMain.handle(channel, (event, input: unknown) => {
+      if (WAKE_OWNING.has(channel)) wakeOwner = senderPage(event) ?? wakeOwner;
+      return listener(senderOf(event), input);
+    }),
+    on: (channel, listener) => { ipcMain.on(channel, (event, input: unknown) => listener(senderOf(event), input)); },
+  }, (sender) => canReadAppInfo(sender, windowOrigin), () => desktopSpeech().wake);
   registerMicrophoneIpc({
     handle: (channel, listener) => ipcMain.handle(channel, (event, input: unknown) => listener(senderOf(event), input)),
     on: (channel, listener) => { ipcMain.on(channel, (event, input: unknown) => listener(senderOf(event), input)); },
