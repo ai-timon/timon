@@ -72,7 +72,7 @@
       "providerDefault": "{provider}, its default model",
       "unavailable": "None can answer now ({reason})",
       "none": "None available here",
-      "where": "Change them in Settings › Plugins › Timon Live.",
+      "where": "Change them in {settingsPath} → Timon Live.",
       "dictationPart": {
         "web-speech": "The browser's dictation (online)",
         "sherpa-local": "The desktop app's local dictation",

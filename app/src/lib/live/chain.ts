@@ -92,9 +92,10 @@ export function callsTimon(text: string): boolean {
 const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'hm', 'hmm', 'mm', 'mmm', 'mhm', 'oh', 'ah', 'eh', 'h', 'euh', 'heu', 'hein']); // french-ok: hesitation sounds
 /**
  * Short English words a dictation model invents on a far voice or a noise
- * when the person does not speak English: alone, they are noise too.
+ * when the person does not speak English: alone, they are noise too. Never
+ * one that is also a short answer elsewhere ("no" in Spanish or Italian).
  */
-const MISHEARD_ENGLISH = new Set(['yeah', 'yes', 'yep', 'no', 'nope', 'so', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'you', 'peace', 'interesting', 'whatever', 'sure']);
+const MISHEARD_ENGLISH = new Set(['yeah', 'yes', 'yep', 'nope', 'so', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'you', 'peace', 'interesting', 'whatever', 'sure']);
 
 /**
  * Whether a phrase is only noise for a person speaking `lang` (a BCP 47 tag):
@@ -102,10 +103,11 @@ const MISHEARD_ENGLISH = new Set(['yeah', 'yes', 'yep', 'no', 'nope', 'so', 'but
  * words. "OK" stays a word: people say it in every language.
  */
 export function onlyNoise(text: string, lang: string): boolean {
-  const words = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z]+/).filter(Boolean);
+  // Letters and digits of every script: a phrase in Japanese, Russian or Greek is words too.
+  const words = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (words.length === 0) return true;
-  // A lone letter ("S") is a cut-off sound, not a word said to Timon.
-  if (words.length === 1 && words[0]!.length === 1) return true;
+  // A lone Latin letter ("S") is a cut-off sound, not a word said to Timon (a lone ideogram can be a whole word).
+  if (words.length === 1 && /^[a-z]$/.test(words[0]!)) return true;
   const english = lang.toLowerCase().startsWith('en');
   return words.length <= 4 && words.every((w) => FILLERS.has(w) || (!english && MISHEARD_ENGLISH.has(w)));
 }
@@ -241,7 +243,15 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     thinking = true;
     const mine = events;
     try {
-      const result = await thinker.think(callId, turnId, text, mustAnswer ? { mustAnswer } : undefined);
+      let result: ThinkResult;
+      try {
+        result = await thinker.think(callId, turnId, text, mustAnswer ? { mustAnswer } : undefined);
+      } catch {
+        // A thinker that throws (a plugin's) gets the same spoken failure as one that says it failed.
+        result = { ok: false, code: 'thinker_failed' };
+      }
+      // Waiting again once the person has stopped would ask the provider forever: a failure instead.
+      if (result.ok && result.wait && mustAnswer) result = { ok: false, code: 'live_dialogue_unreadable' };
       if (!events || events !== mine) return;
       if (result.ok && result.wait) {
         // The person is laying out a thought: nothing said yet, the rest is heard first

@@ -5,6 +5,7 @@
  * answer at a time; a failed thinker is said, never guessed; the hang-up
  * closes the microphone and drops a late answer.
  */
+// french-ok-file: phrases a French-speaking person says to Timon, which the chain must hear
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callsTimon, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type LiveWaker, type ThinkResult } from './chain';
@@ -190,6 +191,64 @@ test('a thinker that fails is said as such, and nothing is proposed', async () =
   await tick();
   assert.equal(r.turns.at(-1)?.text, 'failed:live_dialogue_unreadable');
   assert.equal(r.proposals.length, 0);
+});
+
+test('a thinker that throws is said as a failure too, and the next words are answered', async () => {
+  const p = parts();
+  const r = recorder();
+  let throws = true;
+  const thinker: LiveThinker = { ...p.parts.thinker, think: (c, t, text) => (throws ? Promise.reject(new Error('plugin down')) : p.parts.thinker.think(c, t, text)) };
+  const engine = chainEngine({ ...p.parts, thinker }, (code) => `failed:${code}`);
+  await engine.start(r.events, { callId: 'c' });
+  engine.hear('Start the tests.');
+  await tick();
+  assert.equal(r.turns.at(-1)?.text, 'failed:thinker_failed');
+  throws = false;
+  engine.hear('Still there?');
+  assert.equal(p.asked.at(-1)?.text, 'Still there?');
+  engine.stop();
+});
+
+test('a thinker that waits again once the person stopped is a failure, never asked forever', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, (code) => `failed:${code}`, { patienceMs: 40 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('So the idea is');
+  p.answers[0]!({ ok: true, say: '', wait: true, work: null });
+  // The silence is looked at every 250 ms.
+  await new Promise((done) => { setTimeout(done, 400); });
+  assert.equal(p.asked.length, 2, 'asked again, told to answer');
+  p.answers[1]!({ ok: true, say: '', wait: true, work: null });
+  await new Promise((done) => { setTimeout(done, 600); });
+  assert.equal(p.asked.length, 2, 'never a third time');
+  assert.equal(r.turns.at(-1)?.text, 'failed:live_dialogue_unreadable');
+  engine.stop();
+});
+
+test('words heard while an answer puts Timon on standby are erased, unless they call it', async () => {
+  for (const [later, wakes] of [['Talk to you later.', false], ['Timon, one more thing.', true]] as const) {
+    const p = parts();
+    const r = recorder();
+    const forgotten: string[] = [];
+    const standby: boolean[] = [];
+    const engine = chainEngine(p.parts, () => 'x');
+    await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: (id) => forgotten.push(id) }, { callId: 'c' });
+    engine.hear('Did you see the game?');
+    engine.hear(later);
+    const laterTurn = r.turns.at(-1)!.turnId;
+    p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+    await tick();
+    if (wakes) {
+      assert.deepEqual(standby, [true, false], later);
+      assert.equal(p.asked.at(-1)?.text, later);
+    } else {
+      assert.deepEqual(standby, [true], later);
+      assert.ok(forgotten.includes(laterTurn), 'the words that waited are erased');
+      assert.equal(p.asked.length, 1, 'and never sent');
+    }
+    engine.stop();
+  }
 });
 
 test('hanging up closes the microphone now and drops a late answer', async () => {
@@ -386,6 +445,16 @@ test('hesitation sounds, and lone English words for someone who speaks French, a
   assert.equal(onlyNoise('Oui.', 'fr-FR'), false);
   assert.equal(onlyNoise('Timon.', 'fr-FR'), false);
   assert.equal(onlyNoise('Non merci.', 'fr-FR'), false);
+});
+
+test('words in any script are words, and a short answer of another language is not noise', () => {
+  assert.equal(onlyNoise('タイモン、テストを始めて', 'ja-JP'), false);
+  assert.equal(onlyNoise('是', 'zh-CN'), false, 'a lone ideogram can be a whole answer');
+  assert.equal(onlyNoise('Привет, Тимон, открой проект', 'ru-RU'), false);
+  assert.equal(onlyNoise('Ελάτε εδώ', 'el-GR'), false);
+  assert.equal(onlyNoise('No.', 'es-ES'), false);
+  assert.equal(onlyNoise('No.', 'it-IT'), false);
+  assert.equal(onlyNoise('…', 'ja-JP'), true);
 });
 
 test('noise is never shown, sent, nor cuts Timon', async () => {

@@ -18,6 +18,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { dictationLang } from '@/lib/dictation/recognition';
 import { formatBytes } from '@/lib/intl';
+import { settingsPath } from '@/lib/settings-path';
 import type { DialogueProviderView, LiveJob, LiveSession } from '@/lib/live/session';
 import { downloadWakeModel, wakeSummary, type WakeSummary } from '@/lib/live/waker';
 
@@ -176,7 +177,7 @@ function EnginesPanel({ view }: { view: EnginesView }): ReactElement {
       {view.dialogue && 'note' in view.dialogue && view.dialogue.note && (
         <p className="text-[11.5px] text-muted-foreground">{t('live.engine.dialoguePassedOver', { reason: view.dialogue.note })}</p>
       )}
-      <p className="text-[11.5px] text-muted-foreground">{t('live.engines.where')}</p>
+      <p className="text-[11.5px] text-muted-foreground">{t('live.engines.where', { settingsPath: settingsPath('plugins') })}</p>
     </div>
   );
 }
@@ -270,7 +271,8 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
                 {b.journalOnly && <p className="text-[10.5px] text-muted-foreground">{t('live.card.journalOnly')}</p>}
               </div>
             ))}
-            {shownPartial && <p className="ml-6 rounded-lg px-2.5 py-1.5 text-[12.5px] text-muted-foreground ring-1 ring-primary/15">{shownPartial}</p>}
+            {/* The words still being recognized change at every syllable: a screen reader hears the finished phrase instead. */}
+            {shownPartial && <p aria-hidden className="ml-6 rounded-lg px-2.5 py-1.5 text-[12.5px] text-muted-foreground ring-1 ring-primary/15">{shownPartial}</p>}
             <div ref={end} />
           </div>
 

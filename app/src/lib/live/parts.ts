@@ -455,8 +455,10 @@ export function serverThinker(fetch: LiveFetch, opts: { lang?: () => string } = 
       if (res.body.standby === true) return { ok: true, say: '', standby: true, work: null };
       if (res.body.wait === true) return { ok: true, say: '', wait: true, work: null };
       if (!say) return { ok: false, code: 'live_dialogue_unreadable' };
-      const work = res.body.work as Extract<ThinkResult, { ok: true }>['work'] | null | undefined;
-      return { ok: true, say, work: work ?? null };
+      // The daemon checked the proposal; a reply of another shape (an older daemon) proposes nothing.
+      const raw = res.body.work as { project?: unknown; jobs?: unknown } | null | undefined;
+      const work = raw && typeof raw.project === 'string' && Array.isArray(raw.jobs) ? raw as Extract<ThinkResult, { ok: true }>['work'] : null;
+      return { ok: true, say, work };
     },
   };
 }

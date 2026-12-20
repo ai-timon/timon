@@ -22,7 +22,7 @@ Click **Talk to Timon**: a call card opens and stays on screen while you move be
 - What you say a few seconds after hanging up is kept in the thread, marked as heard after the call, and never acted on.
 - Opening a call in another window or on another device ends the call here; the card says so.
 
-When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent. Say "Timon" to call it back (two rising notes), click **Call Timon back**, or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
+When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent, and Timon announces nothing: a result to tell you waits until you call it back. Say "Timon" to call it back (two rising notes), click **Call Timon back**, or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
 
 In the desktop app, the call card offers **Hear "Timon" better** during standby: a small detector (6 to 14 MB depending on your language, downloaded once, checked against its published checksums) that runs on your computer and listens only for the name while Timon is on standby. It hears "Timon" even when the dictation writes it as another word. It keeps nothing and sends nothing: it only tells the call that the name was said. Without it, the name written by the dictation still calls Timon back.
 
@@ -36,7 +36,7 @@ Timon Live does not depend on one provider. Each way of talking is an engine, an
 
 1. **Voice chain** (the default): three parts, each replaceable.
    - **Listening** uses the dictation you chose in **Settings → Interface → Voice dictation** (the desktop app's local model, a plugin's engine, or your browser's recognition), with the same consent as the chat mic.
-   - **Answering** uses the AI provider Timon runs by default, in a call with no tools at all. It sees only a short role, your last turns in this thread, and the names of the projects and agents you may start work on. When the provider can, it starts as the call opens and stays open until you hang up (or after five silent minutes), so each answer comes in a few seconds; otherwise it starts again for every answer, which is slower.
+   - **Answering** uses the AI provider Timon runs by default, in a call with no tools at all. It sees only a short role, your last turns in this thread, and the names of the projects and agents you may start work on. When the provider can, it starts as the call opens and stays open until you hang up (or after five silent minutes), so each answer comes in a few seconds; otherwise it starts again for every answer, which is slower. Answering needs the same right as a chat (starting missions): without it, Timon says it cannot answer, and only the simulated voice works.
    - **Speaking** uses your system's voices.
 2. **Simulated voice**: a scripted demonstration, with the microphone closed.
 
@@ -71,4 +71,4 @@ Work asked through Timon Live is **read-only** on your projects: the agents read
 
 ## Privacy
 
-With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. With the voice chain, your voice goes where your dictation sends it, and your words go to the AI provider that answers; the card names the engine in use. Timon Live announces a result only if your account can still see the project at the moment it speaks.
+With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. With the voice chain, your voice goes where your dictation sends it, and your words go to the AI provider that answers; the card names the engine in use. Words erased from the thread (standby, **Erase the thread**) are also forgotten by the answering provider's open session, which starts afresh; what that provider keeps on its own side follows its own rules. Timon Live announces a result only if your account can still see the project at the moment it speaks.

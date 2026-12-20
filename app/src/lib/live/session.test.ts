@@ -170,6 +170,22 @@ test('no announcement is asked for while the person speaks; at the pause it is s
   assert.equal(server.sent.filter((r) => r.path === '/calls/lcall_a/announcements/lann_x/confirm').length, 1);
 });
 
+test('on standby Timon announces nothing; called back, it says what waited', async () => {
+  let events: EngineEvents | null = null;
+  const base = simulatedEngine(SCRIPT, manualTimers());
+  const engine: LiveEngine = { ...base, start: async (e, c) => { events = e; await base.start(e, c); } };
+  const { s, server, poll } = session(fakeServer(), engine);
+  await s.start();
+  events!.standby?.(true);
+  server.announce(ANN);
+  await poll();
+  assert.equal(server.sent.filter((r) => r.path.endsWith('/announcements/next')).length, 0, 'not even asked for');
+  assert.equal(s.snapshot().speaking, false);
+  events!.standby?.(false);
+  await poll();
+  assert.ok(s.snapshot().bubbles.some((b) => b.text === 'On atlas, a test fails.'));
+});
+
 test('an announcement cut by the person is not confirmed: it stays uncertain, never repeated', async () => {
   const { s, server, poll } = session();
   await s.start();

@@ -72,7 +72,7 @@
       "providerDefault": "{provider}, son modèle par défaut",
       "unavailable": "Aucun ne peut répondre pour l'instant ({reason})",
       "none": "Aucune disponible ici",
-      "where": "Modifiez-les dans Réglages › Plugins › Timon Live.",
+      "where": "Modifiez-les dans {settingsPath} → Timon Live.",
       "dictationPart": {
         "web-speech": "La dictée du navigateur (en ligne)",
         "sherpa-local": "La dictée locale de l'appli de bureau",

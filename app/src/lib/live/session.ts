@@ -261,7 +261,8 @@ export function createLiveSession(deps: SessionDeps) {
         teardown();
         return;
       }
-      if (state.phase !== 'live' || announcing || state.userSpeaking || state.speaking) return;
+      // On standby Timon stays silent: what it has to report waits until it is called back.
+      if (state.phase !== 'live' || announcing || state.userSpeaking || state.speaking || state.standby) return;
       announcing = true;
       try {
         const next = await deps.fetch(`/calls/${callId}/announcements/next`, { method: 'POST', body: { userSpeaking: state.userSpeaking, playerBusy: state.speaking } });
