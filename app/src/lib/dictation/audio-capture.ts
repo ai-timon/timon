@@ -1,3 +1,6 @@
+import { getAudioState, setAudioError } from '@/lib/audio/audio-state';
+import { openMicrophone } from '@/lib/audio/devices';
+
 import { Chunker, Resampler } from './resample';
 
 /**
@@ -81,11 +84,16 @@ export async function startMicrophoneCapture(handlers: CaptureHandlers): Promise
   }
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
+    const opened = await openMicrophone({ channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    stream = opened.stream;
+    if (opened.fellBack) setAudioError('device-fallback');
   } catch (error) {
     throw new CaptureError(captureErrorCode(error), error instanceof Error ? error.message : 'getUserMedia failed');
+  }
+  // Cut while the device was opening: release it at once. Not an error.
+  if (getAudioState().micCut) {
+    for (const track of stream.getTracks()) track.stop();
+    return { stop: () => null };
   }
 
   const context = new AudioContext();

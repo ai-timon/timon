@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getAudioState, subscribeAudio } from '@/lib/audio/audio-state';
+import { openMicrophone } from '@/lib/audio/devices';
 import { getLocale, t } from '@/lib/i18n';
 import { settingsPath } from '@/lib/settings-path';
 import { apiErrorMessage } from '@/lib/api-error';
@@ -240,6 +242,7 @@ export function useGptLive(opts: {
       peer.current = pc;
       audio.current ??= new Audio();
       audio.current.autoplay = true;
+      audio.current.muted = getAudioState().voiceCut;
       pc.addEventListener('track', (event) => {
         if (!audio.current) return;
         const remote = new MediaStream([event.track]);
@@ -248,10 +251,12 @@ export function useGptLive(opts: {
         void audio.current.play().catch(() => { /* autoplay refused: the click that started us normally prevents it */ });
       });
       try {
-        mic.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mic.current = (await openMicrophone({})).stream;
       } catch {
         throw new Error(t('gptLive.errorMic'));
       }
+      // Cut while the device was opening: the session does not start.
+      if (getAudioState().micCut) { cleanup(); return; }
       for (const track of mic.current.getAudioTracks()) pc.addTrack(track, mic.current);
       setStreams((current) => ({ ...current, mic: mic.current }));
 
@@ -308,6 +313,18 @@ export function useGptLive(opts: {
     send({ type: 'session.close' });
     closeTimer.current = setTimeout(cleanup, CLOSE_TIMEOUT_MS);
   }, [cleanup, send]);
+
+  // The two cuts of the audio panel. The voice is only muted; a cut microphone
+  // releases the device at once and ends the session.
+  useEffect(() => subscribeAudio(() => {
+    const { micCut, voiceCut } = getAudioState();
+    if (audio.current) audio.current.muted = voiceCut;
+    if (micCut && mic.current) {
+      for (const track of mic.current.getTracks()) track.stop();
+      mic.current = null;
+      stop();
+    }
+  }), [stop]);
 
   // Leaving the chat must not leave a billed session running behind it.
   useEffect(() => () => {
