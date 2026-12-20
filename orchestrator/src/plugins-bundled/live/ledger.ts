@@ -279,7 +279,8 @@ export class LiveLedger {
       this.db.prepare(
         "UPDATE live_calls SET status = 'closed', close_mode = 'abandon', closed_at = ? WHERE user_id = ? AND device_id = ? AND status != 'closed'",
       ).run(now, userId, deviceId);
-      const others = this.openCallIds(userId);
+      // Only calls still open count: one hanging up keeps its grace for the last words and announcements.
+      const others = (this.db.prepare("SELECT id FROM live_calls WHERE user_id = ? AND status = 'open' ORDER BY opened_at, rowid").all(userId) as Array<{ id: string }>).map((r) => r.id);
       for (const old of others.slice(0, Math.max(0, others.length - (MAX_OPEN_CALLS - 1)))) {
         this.db.prepare("UPDATE live_calls SET status = 'closed', close_mode = 'abandon', closed_at = ? WHERE id = ?").run(now, old);
       }

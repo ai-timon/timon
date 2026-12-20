@@ -271,8 +271,10 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     // A held dialogue model still has the erased words in mind: it is replaced by a fresh one,
     // warmed now, so the turn that wakes Timon does not wait for its start.
     if (!isLiveError(forgotten) && forgotten.forgotten && deps.endDialogue) {
-      deps.endDialogue(String(req.params.id));
-      if (deps.think && requestHasPermission(req, 'missions:spawn')) deps.warmDialogue?.(String(req.params.id), dialogueSystemPrompt(deps.kinds));
+      const callId = String(req.params.id);
+      deps.endDialogue(callId);
+      // Only an open call warms a model again: a closed one would hold it with nobody to end it.
+      if (deps.think && ledger.call(callId)?.status === 'open' && requestHasPermission(req, 'missions:spawn')) deps.warmDialogue?.(callId, dialogueSystemPrompt(deps.kinds));
     }
     answer(res, forgotten, (v) => v);
   });

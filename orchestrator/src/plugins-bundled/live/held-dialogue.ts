@@ -29,31 +29,39 @@ export function dialogueSessions(deps: {
   timeoutMs: number;
   idleMs?: number;
 }) {
-  type Entry = { held: Promise<HeldModel | null>; cwd: string; idle: ReturnType<typeof setTimeout> | null };
+  /** `ended`: its call ended (not a mere silence), so its turn still under way gets no one-shot. */
+  type Entry = { held: Promise<HeldModel | null>; cwd: string; idle: ReturnType<typeof setTimeout> | null; ended: boolean };
   const calls = new Map<string, Entry>();
   // Calls ended lately: a turn racing the end gets a one-shot, never a held model nobody would end.
   const ended = new Set<string>();
   const ENDED_KEPT = 200;
   const idleMs = deps.idleMs ?? IDLE_MS;
-  const end = (callId: string): void => {
-    ended.add(callId);
-    if (ended.size > ENDED_KEPT) ended.delete(ended.values().next().value!);
+  /** Gives the held model back; the call itself may go on (a long silence) and hold a new one later. */
+  const release = (callId: string): void => {
     const entry = calls.get(callId);
     if (!entry) return;
     calls.delete(callId);
     if (entry.idle) clearTimeout(entry.idle);
     void entry.held.then((h) => h?.close()).finally(() => rmSync(entry.cwd, { recursive: true, force: true }));
   };
+  /** The call is over (hung up, superseded, erased): its model goes, and a late turn holds none. */
+  const end = (callId: string): void => {
+    ended.add(callId);
+    if (ended.size > ENDED_KEPT) ended.delete(ended.values().next().value!);
+    const entry = calls.get(callId);
+    if (entry) entry.ended = true;
+    release(callId);
+  };
   const touch = (callId: string, entry: Entry): void => {
     if (entry.idle) clearTimeout(entry.idle);
-    entry.idle = setTimeout(() => end(callId), idleMs);
+    entry.idle = setTimeout(() => release(callId), idleMs);
     entry.idle.unref?.();
   };
   const warm = (callId: string, system: string): Entry => {
     const known = calls.get(callId);
     if (known) return known;
     const cwd = mkdtempSync(join(tmpdir(), 'timon-live-dialogue-'));
-    const entry: Entry = { held: deps.hold(system, cwd).catch(() => null), cwd, idle: null };
+    const entry: Entry = { held: deps.hold(system, cwd).catch(() => null), cwd, idle: null, ended: false };
     calls.set(callId, entry);
     touch(callId, entry);
     return entry;
@@ -71,10 +79,10 @@ export function dialogueSessions(deps: {
         try { return await held.ask(user, deps.timeoutMs); } catch { /* the held process died: one one-shot instead */ }
       }
       // A call that ended meanwhile (hung up, erased) gets no one-shot: nobody waits for that answer.
-      if (calls.get(callId) !== entry) throw new Error('the call ended during the turn');
+      if (entry.ended || ended.has(callId)) throw new Error('the call ended during the turn');
       return deps.once(system, user);
     },
-    closeAll(): void { for (const id of [...calls.keys()]) end(id); },
+    closeAll(): void { for (const id of [...calls.keys()]) release(id); },
     /** How many calls hold a model now. */
     get size(): number { return calls.size; },
   };

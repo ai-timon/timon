@@ -274,8 +274,24 @@ test('a superseded, erased or forgotten call takes its held dialogue model with 
   assert.equal(hers.status, 201);
   assert.ok(!warmed.includes((hers.json?.call as { id: string }).id));
 
-  // Erasing the thread ends the models of every call still open.
+  // A turn erased on a closed call warms nothing: nobody would end that model.
+  const closed = await open('device-f');
+  assert.equal((await call('POST', `/api/live/calls/${closed}/turns`, { cookie: admin, body: { turnId: 'u21', role: 'user', text: 'Among us.' } })).status, 201);
+  assert.equal((await call('POST', `/api/live/calls/${closed}/close`, { cookie: admin, body: { mode: 'abandon' } })).status, 200);
+  const warmedClosed = warmed.filter((id) => id === closed).length;
+  assert.equal((await call('DELETE', `/api/live/calls/${closed}/turns/u21`, { cookie: admin })).status, 200);
+  assert.equal(warmed.filter((id) => id === closed).length, warmedClosed);
+
+  // A call hanging up keeps its grace: the limit counts only open calls.
+  const hanging = await open('device-g');
+  assert.equal((await call('POST', `/api/live/calls/${hanging}/close`, { cookie: admin, body: { mode: 'hangup' } })).status, 200);
+  const extra = [];
+  for (const device of ['device-h', 'device-i', 'device-j', 'device-k']) extra.push(await open(device));
+  assert.equal(((await call('GET', `/api/live/calls/${hanging}`, { cookie: admin })).json?.call as { status: string }).status, 'closing');
+  assert.ok(ended.includes(more[0]!) && ended.includes(fifth), 'the oldest open calls went instead');
+
+  // Erasing the thread ends the models of every call not closed yet, the one hanging up included.
   ended.length = 0;
   assert.equal((await call('DELETE', '/api/live/thread', { cookie: admin })).status, 204);
-  for (const id of [...more, fifth]) assert.ok(ended.includes(id), id);
+  for (const id of [...extra, hanging]) assert.ok(ended.includes(id), id);
 });

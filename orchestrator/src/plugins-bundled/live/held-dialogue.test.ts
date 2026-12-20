@@ -70,6 +70,25 @@ test('a call ended during a turn starts no one-shot, and a late turn holds nothi
   s.closeAll();
 });
 
+test('a call silent past the idle delay holds a model again at its next turn', async () => {
+  let holds = 0;
+  let onces = 0;
+  const s = dialogueSessions({
+    hold: async () => { holds += 1; return fakeHeld(async () => 'held').held; },
+    once: async () => { onces += 1; return 'once'; },
+    timeoutMs: 1000, idleMs: 20,
+  });
+  s.warm('c1', 'sys');
+  assert.equal(await s.think('sys', 'a', 'c1'), 'held');
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(s.size, 0, 'the silence gave the model back');
+  assert.equal(await s.think('sys', 'b', 'c1'), 'held');
+  assert.equal(await s.think('sys', 'c', 'c1'), 'held');
+  assert.equal(onces, 0);
+  assert.equal(holds, 2);
+  s.closeAll();
+});
+
 test('a silent call gives its model back', async () => {
   const { held, state } = fakeHeld(async () => 'x');
   const s = dialogueSessions({ hold: async () => held, once: async () => 'once', timeoutMs: 1000, idleMs: 20 });

@@ -60,9 +60,13 @@ const Reply = z.object({
 /** A spoken reply over `MAX_SAY`, cut after its last whole sentence that fits (else at a word). */
 export function clipSay(say: string): string {
   if (say.length <= MAX_SAY) return say;
-  const head = say.slice(0, MAX_SAY);
-  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '), head.lastIndexOf('。'));
-  if (end > MAX_SAY / 3) return head.slice(0, end + 1).trim();
+  // Never half of a character written with two code units (an emoji, a rare ideogram).
+  let head = say.slice(0, MAX_SAY);
+  if (/[\uD800-\uDBFF]$/.test(head)) head = head.slice(0, -1);
+  // A sentence ends with its mark, then a space, a line break, a closing quote or nothing (full-width marks).
+  let end = -1;
+  for (const match of head.matchAll(/[.!?\u2026]["'\u201D\u00BB)]*(?=\s|$)|[\u3002\uFF01\uFF1F]/gu)) end = match.index + match[0].length;
+  if (end > MAX_SAY / 3) return head.slice(0, end).trim();
   const space = head.lastIndexOf(' ');
   return (space > 0 ? head.slice(0, space) : head).trim();
 }

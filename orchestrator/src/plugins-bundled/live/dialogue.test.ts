@@ -39,6 +39,16 @@ test('a spoken reply a little too long is cut after a whole sentence; a far too 
   assert.equal(parseDialogueReply(`LIVE_REPLY ${JSON.stringify({ say: 'x'.repeat(4_001), work: null })}`), null);
 });
 
+test('the cut knows full-width and quoted sentence ends, and never splits a character', () => {
+  const japanese = clipSay('これは文です！'.repeat(120));
+  assert.ok(japanese.length <= MAX_SAY && japanese.endsWith('！'));
+  const quoted = clipSay('He said "go on."\n'.repeat(60));
+  assert.ok(quoted.length <= MAX_SAY && quoted.endsWith('."'));
+  const emoji = clipSay(`${'a'.repeat(599)}😀${'a'.repeat(10)}`);
+  assert.ok(emoji.isWellFormed());
+  assert.equal(clipSay('a'.repeat(900)).length, MAX_SAY);
+});
+
 test('the turn says the language of the settings, and when the person has stopped talking', () => {
   const message = dialogueUserMessage([], [], 'Timon.', { lang: 'fr-FR', mustAnswer: true });
   assert.match(message, /# About this turn\nThe language of the person's settings: fr-FR\.\nThe person has stopped talking: answer now\.$/);
