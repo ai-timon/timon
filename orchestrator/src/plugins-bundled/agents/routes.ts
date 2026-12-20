@@ -9,7 +9,7 @@ import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createRole, deleteRole, isSafeRoleIconSvg, listRoles, getRole, resetRoleDirectives, updateRole } from '../../agent-roles.js';
-import { canonicalAgentName, createEphemeralAgent, deleteAgent, getActivityBadge, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, restartAgentSparingCaller, spawnAgent, upsertAgent } from '../../agent.js';
+import { canonicalAgentName, changedConfigKeys, createEphemeralAgent, deleteAgent, getActivityBadge, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, restartAgentSparingCaller, spawnAgent, upsertAgent } from '../../agent.js';
 import { config } from '../../config/load.js';
 import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../browser-profiles.js';
 import { resolveBrowserProject } from '../../browser-project.js';
@@ -1251,6 +1251,13 @@ export function registerRoutes(app: express.IRouter): void {
         system_prompt: body.system_prompt,
         config: cfg,
       });
+      // Who saved this agent, and which keys the save moved: without this line
+      // a save that drops a field is only visible afterwards by diffing
+      // config.json by hand (#490). The keys only — never the values, which
+      // are free text a person wrote.
+      auditRequest(req, 'agent.save', `agent:${body.name}`, {
+        changed: changedConfigKeys(existing ?? {}, loadConfig(body.name)),
+      });
       journalAllAppsChange(body.name, existing, agent.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, body.name, existing, agent);
       // After an explicit Save through the agent editor, kill any
@@ -1540,6 +1547,11 @@ export function registerRoutes(app: express.IRouter): void {
         }
       }
       const next = patchAgentConfig(req.params.name, patch);
+      // Same line for a partial update: `stored` is the config before the
+      // patch, so the keys that moved are what this request really did (#490).
+      auditRequest(req, 'agent.config.update', `agent:${req.params.name}`, {
+        changed: changedConfigKeys(stored, loadConfig(req.params.name)),
+      });
       journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, req.params.name, configured, next);
       // Skills, MCP servers and allowed_tools all affect how claude is spawned
