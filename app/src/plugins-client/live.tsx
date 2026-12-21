@@ -233,6 +233,10 @@ function playDemo(step: 'request' | 'followUp' | 'ambiguousStop'): void {
 function showCard(): void {
   toast.custom(() => <LiveCallCard session={getSession()} onDemo={playDemo} describeEngines={describeEngines} />, {
     id: CARD_TOAST_ID,
+    // Its own corner of the app's single toaster: in the top-right stack, the
+    // consent cards a call's first dictation opens (the engine's, the local
+    // model's) would land on top of the card and hide the conversation.
+    position: 'bottom-right',
     duration: Number.POSITIVE_INFINITY,
     unstyled: true,
     dismissible: false,

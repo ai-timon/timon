@@ -214,7 +214,7 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
       aria-modal="false"
       aria-labelledby="timon-live-title"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); session.closeCard(); } }}
-      className="flex max-h-[min(36rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-2rem))] [@media_(pointer:coarse)]:max-h-[60dvh] flex-col gap-3 rounded-xl bg-background p-3.5 text-foreground shadow-lg ring-1 ring-foreground/5"
+      className="flex max-h-[min(36rem,calc(100dvh-6rem))] w-[min(24rem,calc(100vw-2rem))] [@media_(pointer:coarse)]:max-h-[60dvh] flex-col gap-3 rounded-xl bg-background p-3.5 text-foreground shadow-lg ring-1 ring-foreground/5"
     >
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -300,11 +300,14 @@ export function LiveCallCard({ session, onDemo, describeEngines }: {
                   <MessageSquareText aria-hidden />
                 </Button>
               </form>
-              <div className="flex flex-wrap gap-1.5">
-                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('request')}>{t('live.demo.stepRequest')}</Button>
-                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('followUp')}>{t('live.demo.stepFollowUp')}</Button>
-                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('ambiguousStop')}>{t('live.demo.stepStop')}</Button>
-              </div>
+              {/* The demonstration's sentences belong to the simulated call: in a real one they would be sent to the model as the person's own words. */}
+              {s.engine === 'simulation' && (
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('request')}>{t('live.demo.stepRequest')}</Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('followUp')}>{t('live.demo.stepFollowUp')}</Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={() => onDemo('ambiguousStop')}>{t('live.demo.stepStop')}</Button>
+                </div>
+              )}
             </div>
           )}
 
