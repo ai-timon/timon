@@ -39,6 +39,7 @@ import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js'
 import { runSessionOneShot } from './session-one-shot.js';
 import { recordOneShotProcess } from './mission-fence-state.js';
 import type { BuildSpawnOpts, SpawnResult } from './backends/types.js';
+import { ASSISTANT_DELTA, type AssistantDeltaPayload } from './backends/types.js';
 
 const SUMMARY_SYSTEM_PROMPT = `You compress a conversation transcript so \
 that another assistant can pick it up. Produce a faithful, terse summary \
@@ -673,8 +674,8 @@ const HELD_WARM_UP_MS = 60_000;
 
 /** A one-shot whose process stays open between prompts: one per conversation. */
 export type HeldOneShot = {
-  /** The next answer. One at a time: a call while another runs waits for it. */
-  ask(userMessage: string, timeoutMs: number): Promise<string>;
+  /** The next answer. One at a time: a call while another runs waits for it. `onText` gets the text so far, as it is written, where the provider says it. */
+  ask(userMessage: string, timeoutMs: number, onText?: (soFar: string) => void): Promise<string>;
   /** False once the process ended (closed, killed, failed or timed out). */
   readonly alive: boolean;
   close(): void;
@@ -695,7 +696,7 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
   const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort);
   const proc = startOneShotProcess(backend, prepared);
   let alive = true;
-  type Turn = { text: string; settle: (err: Error | null, text: string) => void };
+  type Turn = { text: string; live?: string; onText?: (soFar: string) => void; settle: (err: Error | null, text: string) => void };
   let turn: Turn | null = { text: '', settle: () => {} };
   let queue: Promise<unknown> = Promise.resolve();
   const end = (why: string): void => {
@@ -713,6 +714,10 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
       if (ev.type === 'assistant') {
         const t = extractText((ev.payload as { message?: { content?: unknown } } | undefined)?.message?.content);
         if (t) turn.text += (turn.text ? '\n' : '') + t;
+      } else if (ev.type === ASSISTANT_DELTA && turn.onText) {
+        const p = ev.payload as AssistantDeltaPayload;
+        turn.live = p.mode === 'append' ? (turn.live ?? '') + p.text : p.text;
+        turn.onText(turn.live);
       } else if (ev.type === 'result') {
         const p = ev.payload as { is_error?: boolean };
         const done = turn;
@@ -741,12 +746,13 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
   return {
     get alive() { return alive; },
     close: () => end('closed'),
-    ask(userMessage, timeoutMs) {
+    ask(userMessage, timeoutMs, onText) {
       const answer = queue.then(() => new Promise<string>((resolve, reject) => {
         if (!alive) { reject(new Error('held one-shot is closed')); return; }
         const timer = setTimeout(() => end(`held one-shot timeout after ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
         turn = {
           text: '',
+          onText,
           settle: (err, text) => {
             clearTimeout(timer);
             if (err) reject(err);

@@ -450,6 +450,18 @@ test('hesitation sounds, and lone English words for someone who speaks French, a
   assert.equal(onlyNoise('Non merci.', 'fr-FR'), false);
 });
 
+test('a few small English words and nothing else are noise for someone who speaks another language', () => {
+  for (const t of ['Who', 'As from', 'You awesome.', "You've got the", 'It is so that.', 'Should I', 'Uh-huh yeah.']) {
+    assert.equal(onlyNoise(t, 'fr-FR'), true, t);
+    if (!/uh/i.test(t)) assert.equal(onlyNoise(t, 'en-GB'), false, t);
+  }
+  // Words that say something, in any language, are never noise.
+  for (const t of ['Open the project.', 'Stop that.', 'What about Atlas?', 'Okay.', 'Tu as fini ?', 'On y va.', 'A demain.', 'Non.', 'Tu me dis.', 'Me too, Timon.']) {
+    assert.equal(onlyNoise(t, 'fr-FR'), false, t);
+  }
+  for (const [t, lang] of [['Is dat zo?', 'nl-NL'], ['Was?', 'de-DE'], ['Me da igual.', 'es-ES'], ['We gaan.', 'nl-NL'], ['A me.', 'it-IT']] as const) assert.equal(onlyNoise(t, lang), false, t);
+});
+
 test('words in any script are words, and a short answer of another language is not noise', () => {
   assert.equal(onlyNoise('タイモン、テストを始めて', 'ja-JP'), false);
   assert.equal(onlyNoise('是', 'zh-CN'), false, 'a lone ideogram can be a whole answer');
@@ -717,5 +729,65 @@ test('an answer that is ready waits while the next words are still being recogni
   p.hear().final('Et Boréal.');
   await new Promise((done) => { setTimeout(done, 120); });
   assert.equal(p.asked.at(-1)?.text, 'Ouvrez Atlas. Et Boréal.');
+  engine.stop();
+});
+
+/** The chain with a thinker that hands over its first sentence when told to. */
+function streaming() {
+  const p = parts();
+  const says: Array<(sentence: string) => void> = [];
+  const thinker: LiveThinker = { ...p.parts.thinker, think: (c, id, text, opts) => { says.push(opts!.onSay!); return p.parts.thinker.think(c, id, text); } };
+  return { p, says, r: recorder(), chain: (opts = {}) => chainEngine({ ...p.parts, thinker }, () => 'x', opts) };
+}
+
+test('the first sentence is said before the whole answer is there, then only the rest', async () => {
+  const { p, says, r, chain } = streaming();
+  const engine = chain();
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Une idée ?');
+  says[0]!('Oui, bien sûr.');
+  await tick();
+  assert.deepEqual(p.spoken, ['Oui, bien sûr.']);
+  p.answers[0]!({ ok: true, say: 'Oui, bien sûr. Un titre court.', work: null });
+  await tick();
+  assert.equal(r.turns.at(-1)?.text, 'Oui, bien sûr. Un titre court.', 'the thread keeps one answer');
+  p.endSentence();
+  await tick();
+  assert.deepEqual(p.spoken, ['Oui, bien sûr.', 'Un titre court.']);
+  engine.stop();
+});
+
+test('speaking over the first sentence drops the rest, and is a turn of its own', async () => {
+  const { p, says, r, chain } = streaming();
+  const engine = chain();
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Une idée ?');
+  says[0]!('Oui, bien sûr.');
+  await tick();
+  p.hear().final('Attendez, une autre question.');
+  p.answers[0]!({ ok: true, say: 'Oui, bien sûr. Un titre court.', work: null });
+  await tick();
+  assert.deepEqual(p.spoken, ['Oui, bien sûr.']);
+  assert.equal(p.asked.at(-1)?.text, 'Attendez, une autre question.', 'not joined to a turn already being answered');
+  engine.stop();
+});
+
+test('a first sentence is never said over the person, nor followed by another answer', async () => {
+  const { p, says, r, chain } = streaming();
+  const engine = chain();
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Le rapport');
+  p.hear().final('de Léa.');
+  says[0]!('Quel rapport donc ?');
+  await tick();
+  assert.deepEqual(p.spoken, [], 'the rest of the sentence was heard: this answer is to half of it');
+  p.answers[0]!({ ok: true, say: 'Quel rapport donc ?', work: null });
+  await tick();
+  says[1]!('Il est prêt depuis hier.');
+  await tick();
+  p.answers[1]!({ ok: false, code: 'live_dialogue_failed' });
+  await tick();
+  assert.deepEqual(p.spoken, ['Il est prêt depuis hier.'], 'no failure is said after it');
+  assert.equal(r.turns.at(-1)?.text, 'Il est prêt depuis hier.');
   engine.stop();
 });

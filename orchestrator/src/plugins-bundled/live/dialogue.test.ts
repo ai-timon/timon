@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIALOGUE_HISTORY, MAX_SAY, clipSay, dialogueSystemPrompt, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
+import { DIALOGUE_HISTORY, MAX_SAY, clipSay, dialogueSystemPrompt, earlySay, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
 
 test('the last LIVE_REPLY line wins, defaults filled, extra text ignored', () => {
   const reply = parseDialogueReply([
@@ -83,4 +83,26 @@ test('the model sees the allowed targets and only the latest turns', () => {
   assert.match(message, new RegExp(`turn ${DIALOGUE_HISTORY + 4}`));
   assert.match(message, /# The person just said\nNow what\?$/);
   assert.match(dialogueUserMessage([], [], 'hi'), /\(none: propose no work\)/);
+});
+
+test('the first whole sentence of a reply still being written is found, and nothing else', () => {
+  const head = 'LIVE_REPLY {"standby": false, "wait": false, "say": "';
+  assert.equal(earlySay(''), null);
+  assert.equal(earlySay(`${head}Bien sûr, je m'en`), null);
+  assert.equal(earlySay(`${head}Bien sûr, je m'en occupe.`), null, 'the mark may be the start of "..." or of a number');
+  assert.equal(earlySay(`${head}Bien sûr, je m'en occupe. Voulez`), "Bien sûr, je m'en occupe.");
+  assert.equal(earlySay(`${head}M. Martin a`), null, 'an abbreviation is no sentence');
+  assert.equal(earlySay(`${head}Oui.", "work": null`), 'Oui.', 'closed words are whole');
+  assert.equal(earlySay(`${head}Le titre \\"Atlas\\" me plaît. Et`), 'Le titre "Atlas" me plaît.');
+  assert.equal(earlySay(`${head}Un accent coup\\u00`), null, 'a cut escape is left out');
+  for (const silent of ['{"standby": true, "wait": false, "say": "Okay. "', '{"standby": false, "wait": true, "say": "Okay, go on. "', '{"say": "Okay, go on. "']) {
+    assert.equal(earlySay(`LIVE_REPLY ${silent}`), null, silent);
+  }
+});
+
+test('the prompt gives the fields in the order the first sentence is read from', () => {
+  const prompt = dialogueSystemPrompt(['doc-review']);
+  const examples = prompt.match(/LIVE_REPLY \{[^}]*/g) ?? [];
+  assert.equal(examples.length, 4);
+  for (const example of examples) assert.match(example, /^LIVE_REPLY \{"standby": (true|false), "wait": (true|false), "say": "/);
 });

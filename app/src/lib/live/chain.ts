@@ -53,8 +53,12 @@ export type ThinkResult =
 export type LiveThinker = {
   readonly part: string;
   readonly locality: Locality;
-  /** `mustAnswer`: the person stopped talking after a turn the thinker waited on; it answers now. */
-  think(callId: string, turnId: string, text: string, opts?: { mustAnswer?: boolean }): Promise<ThinkResult>;
+  /**
+   * `mustAnswer`: the person stopped talking after a turn the thinker waited on; it answers now.
+   * `onSay`: called at most once, with the first sentence of the answer, when a thinker has it
+   * before the rest; the whole answer then starts with that sentence.
+   */
+  think(callId: string, turnId: string, text: string, opts?: { mustAnswer?: boolean; onSay?: (sentence: string) => void }): Promise<ThinkResult>;
 };
 
 /**
@@ -182,18 +186,24 @@ export function soundsFinished(text: string): boolean {
 }
 
 /** Sounds that carry no words in any language: a phrase made only of them is noise. */
-const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'hm', 'hmm', 'mm', 'mmm', 'mhm', 'oh', 'ah', 'eh', 'h', 'euh', 'heu', 'hein']); // french-ok: hesitation sounds
+const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'huh', 'hm', 'hmm', 'mm', 'mmm', 'mhm', 'oh', 'ah', 'eh', 'h', 'euh', 'heu', 'hein']); // french-ok: hesitation sounds
 /**
- * Short English words a dictation model invents on a far voice or a noise
- * when the person does not speak English: alone, they are noise too. Never
- * one that is also a short answer elsewhere ("no" in Spanish or Italian).
+ * Small English words a dictation model invents on a far voice or a noise when
+ * the person does not speak English ("Yeah.", "As from", "You've got the").
+ * Never one that is also a short answer elsewhere ("no" in Spanish or Italian).
  */
-const MISHEARD_ENGLISH = new Set(['yeah', 'yes', 'yep', 'nope', 'so', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'you', 'peace', 'interesting', 'whatever', 'sure']);
+const MISHEARD_ENGLISH = new Set([
+  'yeah', 'yes', 'yep', 'nope', 'so', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'thanks', 'you', 'peace', 'interesting', 'whatever', 'sure', 'awesome',
+  'who', 'what', 'why', 'where', 'when', 'how', 'which', 'and', 'or', 'because', 'then', 'there', 'this', 'these', 'those', 'they', 'he', 'she', 'my', 'your', 'his', 'her', 'our', 'their',
+  'from', 'with', 'should', 'would', 'could', 'can', 'will', 'have', 'has', 'had', 'got', 'get', 'just', 'again', 'really', 'okay', 'been', 'were', 'are', 'does', 'did', 'don', 'll', 've', 're',
+]);
+/** Words English shares with other languages: they never make a phrase noise on their own ("Tu as", "Is dat zo"). */
+const SHARED_WITH_ENGLISH = new Set(['a', 'an', 'as', 'is', 'to', 'of', 'in', 'on', 'for', 'me', 'we', 'was', 'be', 'do', 'go', 'want', 's', 't', 'm', 'd', 'if', 'up', 'at', 'by']);
 
 /**
  * Whether a phrase is only noise for a person speaking `lang` (a BCP 47 tag):
- * hesitation sounds, or, when they do not speak English, a few lone English
- * words. "OK" stays a word: people say it in every language.
+ * hesitation sounds, or, when they do not speak English, a few small English
+ * words and nothing else. "OK" stays a word: people say it in every language.
  */
 export function onlyNoise(text: string, lang: string): boolean {
   // Letters and digits of every script: a phrase in Japanese, Russian or Greek is words too.
@@ -202,7 +212,9 @@ export function onlyNoise(text: string, lang: string): boolean {
   // A lone Latin letter ("S") is a cut-off sound, not a word said to Timon (a lone ideogram can be a whole word).
   if (words.length === 1 && /^[a-z]$/.test(words[0]!)) return true;
   const english = lang.toLowerCase().startsWith('en');
-  return words.length <= 4 && words.every((w) => FILLERS.has(w) || (!english && MISHEARD_ENGLISH.has(w)));
+  if (words.length > 5 || (words.length === 1 && words[0] === 'okay')) return false;
+  const empty = (w: string): boolean => FILLERS.has(w) || (!english && MISHEARD_ENGLISH.has(w));
+  return words.some(empty) && words.every((w) => empty(w) || (!english && SHARED_WITH_ENGLISH.has(w)));
 }
 
 let seq = 0;
@@ -300,6 +312,8 @@ export function chainEngine(
   let thinking = false;
   /** When the turn being thought about was sent. */
   let thinkingSince = 0;
+  /** The answer under way has begun to be said: words heard now are a new turn, no longer the rest of it. */
+  let begun = false;
   /**
    * Words heard while Timon thinks. `rest`: spoken soon after the turn being
    * thought about, so its continuation; `summons`: only a call of the name.
@@ -372,10 +386,24 @@ export function chainEngine(
     const mine = events;
     // Whether Timon said something back to this turn: a call of its name heard meanwhile is then answered.
     let said = false;
+    // The first sentence, said before the whole answer is there, and the moment it was: a cut since then drops the rest.
+    let early: { sentence: string; epoch: number } | null = null;
+    let whole = false;
+    begun = false;
+    const onSay = (sentence: string): void => {
+      void (mustAnswer ? Promise.resolve() : quiet(mine)).then(() => {
+        if (whole || early || !events || events !== mine || resting || waiting?.rest) return;
+        begun = true;
+        said = true;
+        early = { sentence, epoch };
+        void voice(sentence);
+      });
+    };
+    const spoken = (): { sentence: string; epoch: number } | null => early;
     try {
       let result: ThinkResult;
       try {
-        result = await thinker.think(callId, turnId, text, mustAnswer ? { mustAnswer } : undefined);
+        result = await thinker.think(callId, turnId, text, { onSay, ...(mustAnswer ? { mustAnswer } : {}) });
       } catch {
         // A thinker that throws (a plugin's) gets the same spoken failure as one that says it failed.
         result = { ok: false, code: 'thinker_failed' };
@@ -385,11 +413,13 @@ export function chainEngine(
       // Waiting again once the person has stopped would ask the provider forever: a failure instead.
       if (result.ok && result.wait && mustAnswer) result = { ok: false, code: 'live_dialogue_unreadable' };
       // The person went on meanwhile: Timon never starts talking over them, it hears the rest first.
-      if (!mustAnswer) await quiet(mine);
+      if (!mustAnswer && !spoken()) await quiet(mine);
+      whole = true;
+      const first = spoken();
       if (!events || events !== mine) return;
       const more = waiting;
       // (Not after a standby: words not meant for Timon are erased, never sent again.)
-      if (more?.rest && !mustAnswer && !(result.ok && result.standby)) {
+      if (more?.rest && !mustAnswer && !first && !(result.ok && result.standby)) {
         // The person went on right after a short pause: this answer is to half a sentence. Nothing
         // of it is said or proposed; the whole sentence, one turn, is answered instead.
         // Its pieces stay as they were said, none erased (an erasure would also replace the held
@@ -408,6 +438,11 @@ export function chainEngine(
         // (words already heard meanwhile are that rest: answered next, this turn in their history).
         console.info('[live] waiting for the rest of the thought');
         if (!waiting) awaitRest(turnId, text);
+        return;
+      }
+      if (first && (!result.ok || !result.say.startsWith(first.sentence))) {
+        // The rest never came, or is another answer than the one begun: what was said stands alone.
+        events.turn({ turnId: nextId('a'), role: 'assistant', text: first.sentence });
         return;
       }
       if (!result.ok) {
@@ -434,7 +469,9 @@ export function chainEngine(
         events.proposal(proposal);
       }
       said = true;
-      void voice(result.say);
+      const left = first ? result.say.slice(first.sentence.length).trim() : result.say;
+      // Cut meanwhile: the person spoke over the first sentence, the rest is not said.
+      if (left && (!first || epoch === first.epoch)) void voice(left);
     } finally {
       thinking = false;
       let next = waiting;
@@ -478,7 +515,7 @@ export function chainEngine(
       // A call of the name never takes the place of words already waiting: they get the answer.
       if (summons && waiting && !waiting.summons) return;
       // Spoken before any answer was heard, and not a stop: the person goes on with the same turn.
-      const rest = !typed && !prior && !summons && !bareStop(said);
+      const rest = !begun && !typed && !prior && !summons && !bareStop(said);
       // Two pieces of that rest: both are kept, in order.
       waiting = { turnId, text: rest && waiting?.rest ? `${waiting.text} ${said}` : said, rest, summons };
       return;

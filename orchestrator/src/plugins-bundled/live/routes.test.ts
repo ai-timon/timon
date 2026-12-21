@@ -42,6 +42,7 @@ registerUserRoutes(app, { setupPolicy: 'free' });
 let launchAllowed = true;
 // The dialogue model's stand-in: records what it was shown, answers what the test sets.
 let modelAnswer: () => Promise<string> = async () => 'LIVE_REPLY {"say": "Hello.", "work": null}';
+let writeText: ((soFar: string) => void) | null = null;
 const shown: string[] = [];
 let providerReady = false;
 // The held dialogue models, as the routes start and end them.
@@ -51,7 +52,7 @@ registerRoutes(app, service, () => settingBool(LIVE_SETTING), {
   mayLaunch: () => launchAllowed,
   warmDialogue: (callId) => { warmed.push(callId); },
   endDialogue: (callId) => { ended.push(callId); },
-  think: async (system, user) => { shown.push(`${system}\n${user}`); return modelAnswer(); },
+  think: async (system, user, _callId, onText) => { shown.push(`${system}\n${user}`); writeText = onText ?? null; return modelAnswer(); },
   dialogueReady: async () => providerReady,
   targets: () => [{ project: 'atlas', agents: ['lea', 'paul'] }],
   kinds: ['test-report', 'doc-review'],
@@ -200,6 +201,22 @@ test('the dialogue answers the owner only, with only what the account may launch
   assert.equal(busy.json?.code, 'live_dialogue_busy');
   release('LIVE_REPLY {"say": "Done.", "work": null}');
   assert.equal((await first).status, 200);
+
+  // A window that asks for it gets the first sentence, then the whole reply, on two lines.
+  const start = 'LIVE_REPLY {"standby": false, "wait": false, "say": "Lea reads it now. ';
+  const lines = async (body: object): Promise<unknown[]> => {
+    const res = await fetch(`${base}/api/live/calls/${callId}/think`, { method: 'POST', headers: { cookie: `${SESSION_COOKIE}=${encodeURIComponent(admin)}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return (await res.text()).trim().split('\n').map((l) => JSON.parse(l) as unknown);
+  };
+  modelAnswer = async () => { writeText?.(start); writeText?.(`${start}Paul`); return `${start}Paul waits.", "work": null}`; };
+  assert.deepEqual(await lines({ ...say, stream: true }), [
+    { early: 'Lea reads it now.' },
+    { reply: { say: 'Lea reads it now. Paul waits.', work: null, standby: false, wait: false } },
+  ]);
+  assert.deepEqual(await lines(say), [{ say: 'Lea reads it now. Paul waits.', work: null, standby: false, wait: false }], 'one plain reply when not asked for');
+  modelAnswer = async () => { writeText?.(start); throw new Error('provider down'); };
+  const cut = await lines({ ...say, stream: true }) as Array<{ failed?: { code: string } }>;
+  assert.equal(cut[1]?.failed?.code, 'live_dialogue_failed');
 
   // Waiting once the person has stopped talking: asked once more, then unreadable, never a silence.
   let asks = 0;

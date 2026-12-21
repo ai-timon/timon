@@ -18,7 +18,7 @@ import { apiError } from '../../api-error.js';
 import { rejectIfDenied, requestHasPermission, requireAuth } from '../../users/identity.js';
 import { isLiveError, type JobRow, type LiveError } from './ledger.js';
 import { engineParts, strictLocalBlockers, type LiveService } from './service.js';
-import { DialogueUnavailable, dialogueSystemPrompt, dialogueUserMessage, parseDialogueReply, type DialogueTarget } from './dialogue.js';
+import { DialogueUnavailable, dialogueSystemPrompt, dialogueUserMessage, earlySay, parseDialogueReply, type DialogueTarget } from './dialogue.js';
 
 export const LIVE_SETTING = 'TIMON_LIVE_ENABLED';
 
@@ -62,6 +62,8 @@ const ThinkBody = z.object({
   lang: z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/).optional(),
   /** The person stopped talking after a turn Timon waited on: it answers now. */
   mustAnswer: z.boolean().optional(),
+  /** The window reads a reply in two lines: its first sentence as soon as it is written, then the whole of it. */
+  stream: z.boolean().optional(),
 }).strict();
 
 /** What kind of failure a dialogue step met, never its text: a timeout, a code, or the error's class. */
@@ -141,7 +143,7 @@ export type RouteDeps = {
   mayLaunch: (userId: string, project: string) => boolean;
   /** The dialogue model of the chain: a system prompt and a user message in,
    *  its raw answer out. Absent when no provider can play it. */
-  think?: (system: string, user: string, callId: string) => Promise<string>;
+  think?: (system: string, user: string, callId: string, onText?: (soFar: string) => void) => Promise<string>;
   /** Starts the call's dialogue model ahead of its first turn. */
   warmDialogue?: (callId: string, system: string) => void;
   /** The call ended: its dialogue model goes. */
@@ -340,25 +342,40 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (thinking.has(callId)) { res.status(409).json(apiError('live_dialogue_busy', 'Timon is still answering the previous turn')); return; }
     thinking.add(callId);
     const began = Date.now();
+    // Once the first sentence is sent, the status is too: what follows is a last line, the reply or its failure.
+    let early = false;
+    const onText = parsed.data.stream ? (soFar: string): void => {
+      if (early || res.destroyed) return;
+      const say = earlySay(soFar);
+      if (!say) return;
+      early = true;
+      console.info(`[live] dialogue began its answer in ${Date.now() - began} ms`);
+      res.status(200).set({ 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+      res.write(`${JSON.stringify({ early: say })}\n`);
+    } : undefined;
+    const finish = (status: number, body: object): void => {
+      if (early) res.end(`${JSON.stringify(status === 200 ? { reply: body } : { failed: body })}\n`);
+      else res.status(status).json(body);
+    };
     try {
       const history = ledger.messages(user, 50)
         .filter((m) => !m.journalOnly && m.turnId !== parsed.data.turnId && (m.role === 'user' || m.role === 'assistant'))
         .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
       const system = dialogueSystemPrompt(deps.kinds);
-      const ask = (mustAnswer: boolean | undefined): Promise<string> => deps.think!(system, dialogueUserMessage(deps.targets(user), history, parsed.data.text, { lang: parsed.data.lang, mustAnswer }), callId);
+      const ask = (mustAnswer: boolean | undefined): Promise<string> => deps.think!(system, dialogueUserMessage(deps.targets(user), history, parsed.data.text, { lang: parsed.data.lang, mustAnswer }), callId, onText);
       let reply = parseDialogueReply(await ask(parsed.data.mustAnswer));
       // Waiting while the person has stopped talking would leave them unanswered: asked once more, then unreadable.
       if (reply?.wait && parsed.data.mustAnswer) reply = parseDialogueReply(await ask(true));
-      if (!reply || (reply.wait && parsed.data.mustAnswer)) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
+      if (!reply || (reply.wait && parsed.data.mustAnswer)) { finish(502, apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
       // How long the model took, never what was said: where a spoken answer's wait goes.
       console.info(`[live] dialogue answered in ${Date.now() - began} ms (${reply.standby ? 'standby' : reply.wait ? 'wait' : reply.work ? 'with work' : 'words'})`);
-      res.json(reply);
+      finish(200, reply);
     } catch (err) {
-      if (err instanceof DialogueUnavailable) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
+      if (err instanceof DialogueUnavailable) { finish(409, apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
       // Neither the turn nor the model's answer is logged, nor any text of the failure (it can
       // repeat the person's words): only its kind, so that a timeout or a refusal still shows.
       console.warn(`[live] dialogue failed (${dialogueFailureKind(err)})`);
-      res.status(502).json(apiError('live_dialogue_failed', 'the dialogue model did not answer'));
+      finish(502, apiError('live_dialogue_failed', 'the dialogue model did not answer'));
     } finally {
       thinking.delete(callId);
     }

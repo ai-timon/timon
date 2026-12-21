@@ -459,6 +459,29 @@ export function playCue(kind: 'standby' | 'wake'): void {
   }
 }
 
+/** Reads a reply sent line by line, each a JSON object; the last one is returned. */
+export async function readLines(stream: ReadableStream<Uint8Array>, onLine: (line: Record<string, unknown>) => void): Promise<Record<string, unknown>> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let last: Record<string, unknown> = {};
+  const take = (raw: string): void => {
+    if (!raw.trim()) return;
+    const line: unknown = JSON.parse(raw);
+    if (line === null || typeof line !== 'object' || Array.isArray(line)) return;
+    last = line as Record<string, unknown>;
+    onLine(last);
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) take(line);
+    if (done) { take(buffer); return last; }
+  }
+}
+
 /** The daemon's dialogue route: the provider it runs is its business. */
 export function serverThinker(fetch: LiveFetch, opts: { lang?: () => string } = {}): LiveThinker {
   return {
@@ -467,8 +490,15 @@ export function serverThinker(fetch: LiveFetch, opts: { lang?: () => string } = 
     async think(callId, turnId, text, how): Promise<ThinkResult> {
       // The language of the person's settings, for words that show none (a name said alone).
       const lang = opts.lang?.();
-      const body = { turnId, text, ...(lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(lang) ? { lang } : {}), ...(how?.mustAnswer ? { mustAnswer: true } : {}) };
-      const res = await fetch(`/calls/${callId}/think`, { method: 'POST', body });
+      const body = { turnId, text, ...(lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(lang) ? { lang } : {}), ...(how?.mustAnswer ? { mustAnswer: true } : {}), ...(how?.onSay ? { stream: true } : {}) };
+      let early = false;
+      const sent = await fetch(`/calls/${callId}/think`, {
+        method: 'POST', body,
+        ...(how?.onSay ? { onLine: (line) => { if (typeof line.early === 'string' && line.early) { early = true; how.onSay!(line.early); } } } : {}),
+      });
+      // After a first sentence, the last line carries the whole reply, or why it never came.
+      const record = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {});
+      const res = early ? { ...sent, ok: sent.ok && 'reply' in sent.body, body: record(sent.body.reply ?? sent.body.failed) } : sent;
       if (!res.ok) return { ok: false, code: typeof res.body.code === 'string' ? res.body.code : `http_${res.status}` };
       const say = typeof res.body.say === 'string' ? res.body.say : '';
       if (res.body.standby === true) return { ok: true, say: '', standby: true, work: null };

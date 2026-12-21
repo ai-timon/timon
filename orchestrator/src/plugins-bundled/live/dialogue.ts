@@ -93,7 +93,7 @@ export function dialogueSystemPrompt(kinds: readonly string[]): string {
     'A bare "stop" ("Stop.", "Stop, Timon!", with nothing said of what to stop) is never a standby: it pauses, and you ask in one short sentence whether the person wants you to step back or the work under way stopped for good. Only a clear order stops work for good.',
     'Several people may also talk with you together; answer whoever speaks to you. When people talk among themselves about something you could help with (one of the projects, the work), do not interrupt with advice: ask once, briefly, whether you may join the conversation. If they say no, go on standby.',
     'The person may think aloud and lay out an idea over several sentences, with long pauses. When their words plainly stop mid-thought (a sentence cut off, "and", "so", "because", a list just begun, an idea announced but not yet given), say nothing: "say" is "", "wait" is true and "work" is null; you will get the whole of it. Never wait on a complete question, a request or a short reply: a quick exchange stays quick. When the turn says the person has stopped talking, answer: never wait then.',
-    `End with exactly one line: ${REPLY_TAG}{"say": "...", "standby": false, "wait": false, "work": null} or ${REPLY_TAG}{"say": "...", "standby": false, "wait": false, "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": null, "announce": "never"}]}} or ${REPLY_TAG}{"say": "", "standby": true, "wait": false, "work": null} or ${REPLY_TAG}{"say": "", "standby": false, "wait": true, "work": null}`,
+    `Answer with exactly one line and nothing before it, its fields in this order: ${REPLY_TAG}{"standby": false, "wait": false, "say": "...", "work": null} or ${REPLY_TAG}{"standby": false, "wait": false, "say": "...", "work": {"project": "...", "jobs": [{"agent": "...", "kind": "...", "action": "...", "source": null, "announce": "never"}]}} or ${REPLY_TAG}{"standby": true, "wait": false, "say": "", "work": null} or ${REPLY_TAG}{"standby": false, "wait": true, "say": "", "work": null}`,
   ].join('\n');
 }
 
@@ -134,4 +134,27 @@ export function parseDialogueReply(answer: string): DialogueReply | null {
     standby: false,
     wait: parsed.data.wait === true,
   };
+}
+
+/** The start of a reply Timon says aloud: neither a standby nor a wait, its words begun. */
+const SAYING = /(?:^|\n)\s*LIVE_REPLY \{\s*"standby"\s*:\s*false\s*,\s*"wait"\s*:\s*false\s*,\s*"say"\s*:\s*"((?:[^"\\]|\\u[0-9a-fA-F]{4}|\\[^u])*)("?)/;
+/** A shorter beginning may be an abbreviation ("M. "): it waits for more words. */
+const MIN_EARLY = 12;
+
+/**
+ * The first whole sentence of a reply still being written, so that it is said
+ * without waiting for the rest; null while there is none, or when the reply
+ * says nothing aloud. Only words: the work comes with the whole reply, checked.
+ */
+export function earlySay(soFar: string): string | null {
+  const match = SAYING.exec(soFar);
+  if (!match) return null;
+  let said: string;
+  try { said = JSON.parse(`"${match[1]!}"`) as string; } catch { return null; }
+  if (match[2] === '"') return clipSay(said.trim()) || null;
+  for (const end of said.matchAll(/[.!?\u2026]["'\u201D\u00BB)]*(?=\s)|[\u3002\uFF01\uFF1F]/gu)) {
+    const sentence = said.slice(0, end.index + end[0].length).trim();
+    if (sentence.length >= MIN_EARLY && sentence.length <= MAX_SAY) return sentence;
+  }
+  return null;
 }

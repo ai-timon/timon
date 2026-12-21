@@ -87,7 +87,8 @@ export type LiveSnapshot = {
   error: string;
 };
 
-export type LiveFetch = (path: string, init?: { method?: string; body?: unknown }) => Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+/** `onLine` gets each line of a reply sent in several (NDJSON) as it arrives; `body` is then the last one. */
+export type LiveFetch = (path: string, init?: { method?: string; body?: unknown; onLine?: (line: Record<string, unknown>) => void }) => Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
 
 export type SessionDeps = {
   fetch: LiveFetch;

@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterRecognizerError, bargeIn, listeningPart, liveDictationChoice, pickVoice, readResults, retryDelay, voiceActivity, voiceGate } from './parts';
+import { afterRecognizerError, bargeIn, listeningPart, liveDictationChoice, pickVoice, readLines, readResults, retryDelay, serverThinker, voiceActivity, voiceGate } from './parts';
 
 const result = (transcript: string, isFinal: boolean) => ({ 0: { transcript }, isFinal });
 
@@ -138,4 +138,25 @@ test('the voice is the most natural one of the language, never another language'
   assert.equal(pickVoice(voices.slice(0, 2), 'fr-FR'), 1);
   assert.equal(pickVoice([voice('Sylvie', 'fr-CA')], 'fr-FR'), 0, 'the same language from another country beats none');
   assert.equal(pickVoice([voice('Zira', 'en-US', true)], 'fr-FR'), -1, 'no voice of the language: the browser picks');
+});
+
+test('a reply sent line by line is read as it comes, whatever the pieces', async () => {
+  const bytes = new TextEncoder().encode('{"early":"Déjà prêt."}\n{"reply":{"say":"Déjà prêt. Voilà."}}\n');
+  const stream = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); } });
+  const seen: unknown[] = [];
+  const last = await readLines(stream, (line) => seen.push(line));
+  assert.deepEqual(seen, [{ early: 'Déjà prêt.' }, { reply: { say: 'Déjà prêt. Voilà.' } }]);
+  assert.deepEqual(last, seen[1]);
+});
+
+test('the thinker hands over the first sentence, then the whole reply or its failure', async () => {
+  const answer = async (lines: Array<Record<string, unknown>>) => {
+    const said: string[] = [];
+    const thinker = serverThinker(async (_path, init) => { for (const l of lines) init?.onLine?.(l); return { ok: true, status: 200, body: lines.at(-1)! }; });
+    return { result: await thinker.think('c', 'u1', 'x', { onSay: (s) => said.push(s) }), said };
+  };
+  assert.deepEqual(await answer([{ early: 'One.' }, { reply: { say: 'One. Two.', work: null } }]), { result: { ok: true, say: 'One. Two.', work: null }, said: ['One.'] });
+  assert.deepEqual((await answer([{ early: 'One.' }, { failed: { code: 'live_dialogue_failed' } }])).result, { ok: false, code: 'live_dialogue_failed' });
+  assert.equal((await answer([{ early: 'One.' }])).result.ok, false, 'a reply cut after its first sentence');
+  assert.deepEqual(await answer([{ say: 'Plain.', work: null }]), { result: { ok: true, say: 'Plain.', work: null }, said: [] });
 });

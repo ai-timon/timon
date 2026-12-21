@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 /** What a held model offers: the shape of `summary.ts`'s `HeldOneShot`. */
 export type HeldModel = {
-  ask(userMessage: string, timeoutMs: number): Promise<string>;
+  ask(userMessage: string, timeoutMs: number, onText?: (soFar: string) => void): Promise<string>;
   readonly alive: boolean;
   close(): void;
 };
@@ -70,13 +70,13 @@ export function dialogueSessions(deps: {
     // A call warmed again after its erased words were forgotten starts afresh.
     warm: (callId: string, system: string): void => { ended.delete(callId); warm(callId, system); },
     end,
-    async think(system: string, user: string, callId: string): Promise<string> {
+    async think(system: string, user: string, callId: string, onText?: (soFar: string) => void): Promise<string> {
       if (ended.has(callId)) return deps.once(system, user);
       const entry = warm(callId, system);
       touch(callId, entry);
       const held = await entry.held;
       if (held?.alive) {
-        try { return await held.ask(user, deps.timeoutMs); } catch { /* the held process died: one one-shot instead */ }
+        try { return await held.ask(user, deps.timeoutMs, onText); } catch { /* the held process died: one one-shot instead */ }
       }
       // A call that ended meanwhile (hung up, erased) gets no one-shot: nobody waits for that answer.
       if (entry.ended || ended.has(callId)) throw new Error('the call ended during the turn');

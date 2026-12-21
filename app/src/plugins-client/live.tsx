@@ -23,7 +23,7 @@ import { presentEngineConsent } from '@/components/dictation/engine-consent-card
 import { dictationLang } from '@/lib/dictation/recognition';
 import { chainDeclaration, chainEngine, chainLocality, type ChainParts } from '@/lib/live/chain';
 import { simulatedEngine, type DemoScript } from '@/lib/live/engine';
-import { dictationListener, dictationPartOf, liveDictationRoute, serverThinker, systemSpeaker } from '@/lib/live/parts';
+import { dictationListener, dictationPartOf, liveDictationRoute, readLines, serverThinker, systemSpeaker } from '@/lib/live/parts';
 import { chooseLiveEngine, liveEngines, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
 import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession, type LiveSnapshot } from '@/lib/live/session';
 import { chooseLiveSpeaker, liveSpeakers, registerLiveSpeaker, type LiveSpeakerEntry } from '@/lib/live/speakers';
@@ -44,6 +44,9 @@ const liveFetch: LiveFetch = async (path, init) => {
       cache: 'no-store',
       ...(init?.body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) }),
     });
+    if (init?.onLine && res.body && res.headers.get('content-type')?.includes('ndjson')) {
+      return { ok: res.ok, status: res.status, body: await readLines(res.body, init.onLine) };
+    }
     const body = res.status === 204 ? {} : ((await res.json().catch(() => ({}))) as Record<string, unknown>);
     return { ok: res.ok, status: res.status, body };
   } catch {
