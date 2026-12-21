@@ -58,6 +58,16 @@ export function readResults(results: RecognitionResultList, consumed: string): {
 type LevelSample = { at: number; level: number };
 
 /**
+ * The room's usual level among `levels` (sorted, low first): a low quarter, not
+ * the middle. In a conversation the person's own voice fills half of the last
+ * seconds or more; the middle level then becomes their voice, and their next
+ * phrase no longer stands above "the room".
+ */
+function roomLevel(sorted: readonly number[]): number {
+  return sorted[Math.floor(sorted.length / 4)] ?? 0;
+}
+
+/**
  * "Only a voice near the microphone": a phrase counts when its loudest moment
  * stands well above the room's usual level, measured over the seconds before
  * it. People talking further away, a television, reach the microphone weaker
@@ -84,8 +94,7 @@ export function voiceGate(opts: { ratio?: number; floor?: number; roomMs?: numbe
       if (phrase.length === 0) return true;
       const peak = Math.max(...phrase);
       if (room.length < 20) return peak >= floor;
-      const usual = room[Math.floor(room.length / 2)]!;
-      return peak >= floor && peak >= usual * ratio;
+      return peak >= floor && peak >= roomLevel(room) * ratio;
     },
   };
 }
@@ -151,8 +160,7 @@ export function voiceActivity(opts: { ratio?: number; floor?: number; roomMs?: n
       while (samples.length > 0 && samples[0]!.at < at - roomMs) samples.shift();
       if (timon) return;
       const sorted = samples.map((s) => s.level).sort((a, b) => a - b);
-      const usual = sorted[Math.floor(sorted.length / 2)] ?? 0;
-      if (level >= floor && level >= usual * ratio) lastVoice = at;
+      if (level >= floor && level >= roomLevel(sorted) * ratio) lastVoice = at;
     },
     active(at: number): boolean { return at - lastVoice < recentMs; },
   };
@@ -184,6 +192,9 @@ async function micLevels(onLevel: (at: number, level: number) => void): Promise<
     return null;
   }
 }
+
+/** How long before its final words a phrase handed over in one piece may have begun. */
+const FINAL_ONLY_SPAN_MS = 8_000;
 
 /** Recognizer errors worth a new try rather than the end of listening. */
 const PASSING_ERRORS = new Set(['no-speech', 'aborted', 'network', 'audio-capture']);
@@ -258,6 +269,7 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
   let stopLevels: (() => void) | null = null;
   // When the phrase being heard began: its first words, or the end of the last phrase.
   let phraseStart: number | null = null;
+  let lastPhraseEnd = 0;
 
   function open(handlers: ListenerHandlers): void {
     const rec = createRecognition(route, present);
@@ -271,11 +283,15 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
       retries = 0;
       const read = readResults(event.results, consumed);
       consumed = read.consumed;
-      phraseStart ??= Date.now();
+      // An engine that gives no partial words hands the phrase over only once it is said: it
+      // began after the last phrase ended, up to a few seconds before (the gate looks at all of it).
+      phraseStart ??= read.final ? Math.max(lastPhraseEnd, Date.now() - FINAL_ONLY_SPAN_MS) : Date.now();
       const near = !gate || gate.near(phraseStart);
       if (read.final) {
         phraseStart = null;
+        lastPhraseEnd = Date.now();
         if (near) handlers.final(read.final);
+        else console.info('[live] a phrase said far from the microphone was left out');
       } else if (near) handlers.partial(read.partial);
     };
     rec.onerror = (event) => {
@@ -307,6 +323,7 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
       running = true;
       retries = 0;
       phraseStart = null;
+      lastPhraseEnd = 0;
       current = handlers;
       void micLevels((at, level) => {
         gate?.sample(at, level);

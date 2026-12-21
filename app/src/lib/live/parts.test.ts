@@ -106,6 +106,21 @@ test('only a phrase said clearly louder than the room counts as the person at th
   assert.equal(gate.near(12_600), true);
 });
 
+test('the person\'s own talking never becomes "the room": their next phrase still counts, even said a little lower', () => {
+  const gate = voiceGate();
+  const v = voiceActivity();
+  // Twenty seconds of a conversation: the person speaks 60 % of the time (0.12), the room is at 0.01.
+  for (let at = 0; at < 20_000; at += 50) {
+    const level = at % 1_000 < 600 ? 0.12 : 0.01;
+    gate.sample(at, level);
+    v.sample(at, level);
+  }
+  // The rest of the sentence, a little lower than the start.
+  for (let at = 20_000; at < 21_500; at += 50) { gate.sample(at, 0.06); v.sample(at, 0.06); }
+  assert.equal(gate.near(21_000), true);
+  assert.equal(v.active(21_500), true, 'still talking: the phrase waits for its end');
+});
+
 test('before the room has been heard, a phrase counts unless it is near silence', () => {
   const gate = voiceGate();
   gate.sample(0, 0.05);
