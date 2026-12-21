@@ -20,6 +20,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Request } from 'express';
 import { config } from '../config/load.js';
 import { dbApi } from '../db.js';
+import { encodeAuditDetail, type AuditValues } from './audit-detail.js';
 
 /** What the caller was, when it is not a plain user session. */
 export type AuditActor = 'daemon' | 'api-token' | `device:${string}` | null;
@@ -82,14 +83,23 @@ export function auditActor(req: Request): AuditActor {
   return null;
 }
 
-/** The one way to write an audit row from an HTTP request. */
-export function auditRequest(req: Request, action: string, target: string | null): void {
+/**
+ * The one way to write an audit row from an HTTP request.
+ *
+ * `detail` says WHAT the write changed — the keys of a config, the state a
+ * switch moved to — and goes through `encodeAuditDetail`, so it is names and
+ * short values only: the audit log is read by every superadmin and copied into
+ * backups, and a value of it must never be a secret. It is the caller's duty
+ * to hand in something that small.
+ */
+export function auditRequest(req: Request, action: string, target: string | null, detail?: AuditValues): void {
   dbApi.insertAuditLog({
     userId: auditUserId(req),
     actor: auditActor(req),
     action,
     target,
     ip: auditIp(req),
+    ...(detail ? { detail: encodeAuditDetail(undefined, detail) } : {}),
   });
 }
 

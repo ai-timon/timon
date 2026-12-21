@@ -6338,8 +6338,10 @@ function agentEventSnapshot(name: string): AgentEventSnapshot | null {
   });
 }
 
-/** Config keys whose value differs between two configs, sorted. */
-function changedConfigKeys(before: AgentConfig, after: AgentConfig): string[] {
+/** Config keys whose value differs between two configs, sorted. The
+ *  `changed` of a write's event and the `detail` of the route's audit line
+ *  come from here, so both say the same thing about the same write. */
+export function changedConfigKeys(before: AgentConfig, after: AgentConfig): string[] {
   const record = (cfg: AgentConfig) => cfg as Record<string, unknown>;
   return [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter((key) => JSON.stringify(record(before)[key]) !== JSON.stringify(record(after)[key]))
