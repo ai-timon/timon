@@ -339,6 +339,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     if (!deps.think) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }
     if (thinking.has(callId)) { res.status(409).json(apiError('live_dialogue_busy', 'Timon is still answering the previous turn')); return; }
     thinking.add(callId);
+    const began = Date.now();
     try {
       const history = ledger.messages(user, 50)
         .filter((m) => !m.journalOnly && m.turnId !== parsed.data.turnId && (m.role === 'user' || m.role === 'assistant'))
@@ -349,6 +350,8 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       // Waiting while the person has stopped talking would leave them unanswered: asked once more, then unreadable.
       if (reply?.wait && parsed.data.mustAnswer) reply = parseDialogueReply(await ask(true));
       if (!reply || (reply.wait && parsed.data.mustAnswer)) { res.status(502).json(apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
+      // How long the model took, never what was said: where a spoken answer's wait goes.
+      console.info(`[live] dialogue answered in ${Date.now() - began} ms (${reply.standby ? 'standby' : reply.wait ? 'wait' : reply.work ? 'with work' : 'words'})`);
       res.json(reply);
     } catch (err) {
       if (err instanceof DialogueUnavailable) { res.status(409).json(apiError('live_dialogue_unavailable', 'no provider can hold the dialogue')); return; }

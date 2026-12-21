@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIALOGUE_HISTORY, MAX_SAY, clipSay, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
+import { DIALOGUE_HISTORY, MAX_SAY, clipSay, dialogueSystemPrompt, dialogueUserMessage, parseDialogueReply } from './dialogue.js';
 
 test('the last LIVE_REPLY line wins, defaults filled, extra text ignored', () => {
   const reply = parseDialogueReply([
@@ -61,6 +61,10 @@ test('words not meant for Timon: a silent standby, which never proposes work', (
   assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "", "standby": true, "work": {"project": "atlas", "jobs": [{"agent": "lea", "kind": "test-report", "action": "Read."}]}}'), silent);
   assert.deepEqual(parseDialogueReply('LIVE_REPLY {"say": "Okay.", "standby": true, "work": null}'), silent);
   assert.equal(parseDialogueReply('LIVE_REPLY {"say": "", "standby": false, "work": null}'), null);
+});
+
+test('the model is told a bare "stop" pauses and asks, never goes on standby', () => {
+  assert.match(dialogueSystemPrompt(['test-report']), /bare "stop".*never a standby.*ask/);
 });
 
 test('no tag, broken JSON, an empty say or a job without action is no answer', () => {
