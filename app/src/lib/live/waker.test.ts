@@ -88,6 +88,29 @@ test('a detector that stops on its own closes the microphone', async () => {
   assert.equal(mic.isOpen(), false);
 });
 
+test('the waker says it listens only while its detector hears the microphone', async () => {
+  const d = bridge();
+  const mic = microphone();
+  const waker = desktopWaker(() => 'fr', d.b, mic.capture)!;
+  assert.equal(waker.listening?.(), false, 'not started');
+  waker.start(() => {});
+  await tick();
+  assert.equal(waker.listening?.(), true);
+  d.say({ type: 'ended', listenId: 'L1' });
+  assert.equal(waker.listening?.(), false, 'the detector stopped on its own');
+  waker.start(() => {});
+  await tick();
+  waker.stop();
+  assert.equal(waker.listening?.(), false, 'stopped');
+
+  const missing = bridge({ ok: false, code: 'model-missing', message: 'x' });
+  const none = desktopWaker(() => 'fr', missing.b, microphone().capture)!;
+  none.start(() => {});
+  await tick();
+  assert.equal(none.listening?.(), false, 'no model: the dictation wakes the call alone');
+  none.stop();
+});
+
 test('no bridge, no waker; a malformed bridge or answer reads as unavailable', () => {
   assert.equal(desktopWaker(() => 'fr', null), null);
   assert.equal(wakeBridge({ timonDesktop: { speech: {} } }), null);

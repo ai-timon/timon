@@ -7,7 +7,9 @@
  *
  * Barge-in: words heard while Timon speaks cut its voice at once. One answer
  * is thought about at a time; words heard meanwhile wait, and only the latest
- * waiting ones are answered.
+ * waiting ones are answered. Words spoken right after the turn being thought
+ * about are the rest of its sentence: the sentence is answered whole. A call
+ * of the name heard meanwhile is answered by the answer under way.
  */
 import type { EngineEvents, EngineProposal, LiveEngine, SpeakOutcome } from './engine';
 import type { EngineDeclaration, Locality } from './registry';
@@ -67,6 +69,12 @@ export type LiveWaker = {
   start(heard: () => void): void;
   /** Synchronous: its microphone closes now. */
   stop(): void;
+  /**
+   * Whether it hears the microphone right now (its model was there, its
+   * microphone opened). While it does not, the dictation alone wakes Timon,
+   * and then accepts the names it writes for "Timon" ("Simon", "Timothy").
+   */
+  listening?(): boolean;
 };
 
 export type ChainParts = { listener: LiveListener; thinker: LiveThinker; speaker: LiveSpeaker; waker?: LiveWaker | null };
@@ -86,6 +94,68 @@ export function chainDeclaration(parts: ChainParts): EngineDeclaration {
 /** Whether the words call Timon by its name, whatever the case and accents. Only its own name: no look-alike. */
 export function callsTimon(text: string): boolean {
   return /\btimon\b/.test(text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
+}
+
+/** The words of a phrase, lower case, without accents, split at anything that is not a letter or a digit. */
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+/**
+ * What a dictation writes for "Timon" said in a call (heard in real calls:
+ * "Simon", "Timothy", "Jimon", "Tim on"). One word, or two in a row.
+ */
+const LOOK_ALIKES = new Set(['simon', 'jimon', 'dimon', 'gimon', 'thimon', 'timmon', 'tymon', 'timone', 'timan', 'timen', 'timothy']);
+const LOOK_ALIKE_PAIRS = new Set(['tim on', 'tim mon', 'ti mon', 'team on']);
+/** Words said before a name to call someone ("Hey Timon", "Oui Timon"). */
+const GREETINGS = new Set(['hey', 'hi', 'hello', 'ok', 'okay', 'oui', 'bonjour', 'salut', 'coucou', 'allo', 'dis', 'bon', 'alors', 'he', 'eh', 'ah', 'oh']); // french-ok: words said before a name
+
+/** How many words, from `i`, are a look-alike of the name (0 when none). */
+function lookAlikeAt(words: readonly string[], i: number): number {
+  if (i < 0 || i >= words.length) return 0;
+  if (LOOK_ALIKES.has(words[i]!)) return 1;
+  return i + 1 < words.length && LOOK_ALIKE_PAIRS.has(`${words[i]} ${words[i + 1]}`) ? 2 : 0;
+}
+
+/**
+ * Whether the words call Timon when no wake-word detector listens: its name
+ * anywhere, or a look-alike where a name is said to call someone: first (after
+ * a greeting) and set apart ("Simon, are you there?", "Simon."), or last.
+ * "Simon came by this morning" and "I saw Simon at lunch" do not.
+ */
+export function callsTimonLoosely(text: string): boolean {
+  if (callsTimon(text)) return true;
+  const plain = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const tokens = [...plain.matchAll(/([\p{L}\p{N}]+)([^\p{L}\p{N}]*)/gu)].map((m) => ({ word: m[1]!, after: m[2]! }));
+  const words = tokens.map((t) => t.word);
+  const n = words.length;
+  if (n === 0) return false;
+  const first = GREETINGS.has(words[0]!) ? 1 : 0;
+  const head = lookAlikeAt(words, first);
+  // Set apart: a mark after it, or nothing more.
+  if (head > 0 && (first + head === n || /[,.!?…]/.test(tokens[first + head - 1]!.after))) return true;
+  return lookAlikeAt(words, n - 1) === 1 || lookAlikeAt(words, n - 2) === 2;
+}
+
+/** Whether the phrase is only a call of the name ("Timon?", "Hey Timon", "Simon."), with nothing asked. */
+export function onlyCallsTimon(text: string): boolean {
+  const words = wordsOf(text).filter((w) => !GREETINGS.has(w) && !FILLERS.has(w));
+  if (words.length === 1) return words[0] === 'timon' || LOOK_ALIKES.has(words[0]!);
+  return words.length === 2 && lookAlikeAt(words, 0) === 2;
+}
+
+/** Words that stop, alone or with the name and a "please" ("Stop.", "Stop, Timon!"). */
+const STOPS = new Set(['stop', 'stoppe', 'stoppez', 'arrete', 'arretez', 'halte', 'pause']); // french-ok: what a person says to stop
+const STOP_COMPANIONS = new Set(['timon', 'tout', 'please', 's', 'il', 'te', 'vous', 'plait', 'maintenant', 'now']); // french-ok: words said with a stop
+
+/**
+ * Whether the phrase is a bare "stop": it says neither what to stop nor what
+ * to do next. Timon never takes it for words not meant for it: it asks.
+ */
+export function bareStop(text: string): boolean {
+  const words = wordsOf(text).filter((w) => !GREETINGS.has(w) && !FILLERS.has(w));
+  if (words.length === 0 || words.length > 6) return false;
+  return words.some((w) => STOPS.has(w)) && words.every((w) => STOPS.has(w) || STOP_COMPANIONS.has(w) || LOOK_ALIKES.has(w));
 }
 
 /** Sounds that carry no words in any language: a phrase made only of them is noise. */
@@ -124,11 +194,20 @@ function nextId(prefix: string): string {
  * `failLine` phrases, in the interface's language, what Timon says when the
  * thinker gives no answer: the call goes on, nothing was started.
  */
-export function chainEngine(parts: ChainParts, failLine: (code: string) => string, opts: { holdMs?: number; patienceMs?: number; lang?: () => string } = {}): LiveEngine {
+export function chainEngine(
+  parts: ChainParts,
+  failLine: (code: string) => string,
+  opts: { holdMs?: number; patienceMs?: number; mergeMs?: number; lang?: () => string; askStop?: () => string } = {},
+): LiveEngine {
   // The person's language: a phrase that is only noise for it is never shown, sent, nor cuts Timon.
   const noise = (text: string): boolean => opts.lang !== undefined && onlyNoise(text, opts.lang());
   const { listener, thinker, speaker } = parts;
   const waker = parts.waker ?? null;
+  // Whether spoken words call Timon back: with a detector listening, only its exact name in the
+  // dictation (the detector hears the rest); without one, the names the dictation writes for it too.
+  const calls = (text: string): boolean => (waker && (waker.listening?.() ?? true) ? callsTimon(text) : callsTimonLoosely(text));
+  // Words that come this soon after the turn being thought about, before its answer, are the rest of it.
+  const mergeMs = opts.mergeMs ?? 4_000;
   chains += 1;
   const tag = `[live] chain ${chains}`;
   // A thought the thinker waited on: its words stay shown, the next words join
@@ -186,7 +265,13 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
   let callId = '';
   let speaking = false;
   let thinking = false;
-  let waiting: { turnId: string; text: string } | null = null;
+  /** When the turn being thought about was sent. */
+  let thinkingSince = 0;
+  /**
+   * Words heard while Timon thinks. `rest`: spoken soon after the turn being
+   * thought about, so its continuation; `summons`: only a call of the name.
+   */
+  let waiting: { turnId: string; text: string; rest: boolean; summons: boolean } | null = null;
   // On standby, what the microphone hears is neither shown, kept nor sent until Timon's name is said.
   let resting = false;
 
@@ -241,7 +326,10 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
 
   async function answer(turnId: string, text: string, mustAnswer = false): Promise<void> {
     thinking = true;
+    thinkingSince = Date.now();
     const mine = events;
+    // Whether Timon said something back to this turn: a call of its name heard meanwhile is then answered.
+    let said = false;
     try {
       let result: ThinkResult;
       try {
@@ -250,9 +338,27 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
         // A thinker that throws (a plugin's) gets the same spoken failure as one that says it failed.
         result = { ok: false, code: 'thinker_failed' };
       }
+      // Never the words: how long the answer took, where a spoken answer's wait goes.
+      console.info(`${tag}: thought about in ${Date.now() - thinkingSince} ms`);
       // Waiting again once the person has stopped would ask the provider forever: a failure instead.
       if (result.ok && result.wait && mustAnswer) result = { ok: false, code: 'live_dialogue_unreadable' };
       if (!events || events !== mine) return;
+      const more = waiting;
+      // (Not after a standby: words not meant for Timon are erased, never sent again.)
+      if (more?.rest && !mustAnswer && !(result.ok && result.standby)) {
+        // The person went on right after a short pause: this answer is to half a sentence. Nothing
+        // of it is said or proposed; the whole sentence, one turn, is answered instead.
+        // Its pieces stay as they were said, none erased (an erasure would also replace the held
+        // dialogue model in the middle of the next answer): the last one carries the whole.
+        console.info('[live] the rest of the sentence came while thinking: answered whole');
+        waiting = { turnId: more.turnId, text: `${text} ${more.text}`, rest: false, summons: false };
+        return;
+      }
+      if (result.ok && result.standby && opts.askStop && bareStop(text)) {
+        // "Stop" alone pauses, and only a clear order stops for good: never a silent standby, whatever the model.
+        console.info('[live] a bare stop is asked about, not taken for a standby');
+        result = { ok: true, say: opts.askStop(), work: null };
+      }
       if (result.ok && result.wait) {
         // The person is laying out a thought: nothing said yet, the rest is heard first
         // (words already heard meanwhile are that rest: answered next, this turn in their history).
@@ -263,6 +369,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
       if (!result.ok) {
         const line = failLine(result.code);
         events.turn({ turnId: nextId('a'), role: 'assistant', text: line });
+        said = true;
         void voice(line);
         return;
       }
@@ -282,14 +389,21 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
         };
         events.proposal(proposal);
       }
+      said = true;
       void voice(result.say);
     } finally {
       thinking = false;
-      const next = waiting;
+      let next = waiting;
       waiting = null;
+      // Its name called again while Timon was answering ("Timon?… Timon!"): the answer just given
+      // answers that call too, never a second "Yes, I'm here".
+      if (next?.summons && said && events === mine && !resting) {
+        console.info('[live] a call of the name while answering: answered by that answer');
+        next = null;
+      }
       // Words that waited while Timon went on standby are answered only if they call it.
       if (next && events === mine && resting) {
-        if (callsTimon(next.text)) rest(false, 'name, while answering');
+        if (calls(next.text)) rest(false, 'name, while answering');
         else mine?.forget?.(next.turnId);
       }
       if (next && events === mine && !resting) void answer(next.turnId, next.text);
@@ -302,8 +416,8 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     if (!words) return;
     if (resting) {
       // Typed words are always for Timon; spoken ones only with its name.
-      if (!typed && !callsTimon(words)) { console.info(`[live] standby: a phrase was left out · ${tag}`); return; }
-      rest(false, typed ? 'typed' : 'name');
+      if (!typed && !calls(words)) { console.info(`[live] standby: a phrase was left out · ${tag}`); return; }
+      rest(false, typed ? 'typed' : callsTimon(words) ? 'name' : 'a look-alike of the name, no detector');
     }
     // Speaking over Timon cuts it.
     cut();
@@ -315,7 +429,16 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
     // Never the words: how they came in, and the state they found.
     console.info(`${tag}: a phrase is answered (${typed ? 'typed' : 'spoken'}, ${said.length} characters${prior ? ', joined to a waited thought' : ''})`);
     events.turn({ turnId, role: 'user', text: said });
-    if (thinking) { waiting = { turnId, text: said }; return; }
+    if (thinking) {
+      const summons = onlyCallsTimon(said);
+      // A call of the name never takes the place of words already waiting: they get the answer.
+      if (summons && waiting && !waiting.summons) return;
+      // Spoken right after the turn being thought about, and not a stop: the rest of that sentence.
+      const rest = !typed && !prior && !summons && !bareStop(said) && Date.now() - thinkingSince < mergeMs;
+      // Two pieces of that rest: both are kept, in order.
+      waiting = { turnId, text: rest && waiting?.rest ? `${waiting.text} ${said}` : said, rest, summons };
+      return;
+    }
     void answer(turnId, said);
   }
 
@@ -334,7 +457,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           // (a recognizer that never closes the phrase still lets it through).
           if (held && text.trim()) hold(held.text, Math.max(holdMs * 4, 3_000));
           if (unfinished && text.trim()) unfinished.quietSince = Date.now();
-          if (resting && !callsTimon(text) && !(held && callsTimon(held.text))) return;
+          if (resting && !calls(text) && !(held && calls(held.text))) return;
           if (text.trim()) cut();
           // The words held for their end stay shown before the new ones.
           events.userSpeaking(text.trim() !== '', held && text.trim() ? `${held.text} ${text.trim()}` : text);
@@ -351,7 +474,7 @@ export function chainEngine(parts: ChainParts, failLine: (code: string) => strin
           // Still the person's turn while the phrase waits for its end: it stays on screen
           // (on standby only when it calls Timon, other words are never shown).
           const shown = held?.text ?? '';
-          if (!resting || callsTimon(shown)) events?.userSpeaking(true, shown);
+          if (!resting || calls(shown)) events?.userSpeaking(true, shown);
           else events?.userSpeaking(false, '');
         },
         voice: () => { if (!resting) cut(); },

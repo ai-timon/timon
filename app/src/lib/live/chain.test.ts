@@ -8,7 +8,7 @@
 // french-ok-file: phrases a French-speaking person says to Timon, which the chain must hear
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callsTimon, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type LiveWaker, type ThinkResult } from './chain';
+import { bareStop, callsTimon, callsTimonLoosely, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type LiveWaker, type ThinkResult } from './chain';
 import type { EngineEvents, EngineProposal, EngineTurn, SpeakOutcome } from './engine';
 
 function parts() {
@@ -304,11 +304,14 @@ test('words not meant for Timon: a sound, then only its name calls it back', asy
   assert.equal(p.asked.at(-1)?.text, 'Timon, start the tests on Atlas.');
 });
 
-test('on standby, a look-alike name said after a pause is left out too', async () => {
+/** A wake-word detector that hears the microphone: the dictation then wakes Timon on its exact name only. */
+const listeningWaker: LiveWaker = { part: 'desktop-kws', locality: 'local', start: () => {}, stop: () => {}, listening: () => true };
+
+test('on standby, with a detector listening, a look-alike name said after a pause is left out too', async () => {
   const p = parts();
   const r = recorder();
   let talking = false;
-  const engine = chainEngine({ ...p.parts, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { holdMs: 20 });
+  const engine = chainEngine({ ...p.parts, waker: listeningWaker, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { holdMs: 20 });
   await engine.start({ ...r.events, standby: () => {}, forget: () => {} }, { callId: 'c' });
   p.hear().final('By the way the sound is on.');
   await new Promise((done) => { setTimeout(done, 40); });
@@ -481,6 +484,187 @@ test('the name is found whatever the case and accents, and only as a word', () =
   assert.equal(callsTimon('Hé Tîmon'), true);
   assert.equal(callsTimon('Timonerie'), false);
   assert.equal(callsTimon('Simon.'), false, 'a look-alike name never calls Timon');
+});
+
+test('without a detector, the names the dictation writes for Timon call it, where a name calls someone', () => {
+  for (const words of ['Simon.', 'Timothy.', 'Jimon.', 'Tim on.', 'Simon, vous êtes là ?', 'Oui Simon, on reprend.', 'Bon, tu reconnais toujours pas bien Simon.', 'Timon, on reprend.']) {
+    assert.equal(callsTimonLoosely(words), true, words);
+  }
+  for (const words of ["J'ai vu Simon hier au marché.", 'Simon est passé ce matin.', 'Le timonier a pris la barre.', 'Il faut relire la doc avec Timothy demain matin.', 'On a mangé du citron.', 'Attendez, je parle à quelqu’un.', 'Il est parti tôt.']) {
+    assert.equal(callsTimonLoosely(words), false, words);
+  }
+});
+
+test('on standby without a detector, a look-alike of the name calls Timon back; any other phrase stays out', async () => {
+  const p = parts();
+  const r = recorder();
+  const standby: boolean[] = [];
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: () => {} }, { callId: 'c' });
+  p.hear().final('Attendez, je parle à ma collègue.');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  p.hear().final("Simon est passé ce matin, c'était bien.");
+  p.hear().final("J'ai vu Simon hier.");
+  assert.equal(p.asked.length, 1, 'neither phrase woke Timon');
+  p.hear().final('Timothy.');
+  assert.deepEqual(standby, [true, false]);
+  assert.equal(p.asked.at(-1)?.text, 'Timothy.');
+  engine.stop();
+});
+
+test('a detector that cannot listen (no model) leaves the look-alikes to the dictation', async () => {
+  const p = parts();
+  const r = recorder();
+  let hearing = false;
+  const waker: LiveWaker = { part: 'desktop-kws', locality: 'local', start: () => {}, stop: () => {}, listening: () => hearing };
+  const standby: boolean[] = [];
+  const engine = chainEngine({ ...p.parts, waker }, () => 'x');
+  await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: () => {} }, { callId: 'c' });
+  p.hear().final('Entre nous.');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  hearing = true;
+  p.hear().final('Simon.');
+  assert.deepEqual(standby, [true], 'the detector listens: it hears the name, the dictation does not guess');
+  hearing = false;
+  p.hear().final('Jimon.');
+  assert.deepEqual(standby, [true, false], 'the detector is not there: the dictation\'s look-alike wakes Timon');
+  engine.stop();
+});
+
+test('its name called again while it answers gets one answer, not two', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Simon');
+  p.hear().final('Timothy.');
+  assert.equal(r.turns.at(-1)?.text, 'Timothy.', 'the second call is shown');
+  p.answers[0]!({ ok: true, say: 'Oui, je vous écoute.', work: null });
+  await tick();
+  assert.equal(p.asked.length, 1, 'the second call is not answered again');
+  assert.deepEqual(p.spoken, ['Oui, je vous écoute.']);
+  p.hear().final('Timon.');
+  assert.equal(p.asked.length, 2, 'a call after the answer is a new turn');
+  engine.stop();
+});
+
+test('a call of the name never takes the place of words already waiting, and after a standby it is answered', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x', { mergeMs: 0 });
+  await engine.start({ ...r.events, standby: () => {}, forget: () => {} }, { callId: 'c' });
+  p.hear().final('Bonjour.');
+  p.hear().final('Et le rapport de Léa ?');
+  p.hear().final('Timon ?');
+  p.answers[0]!({ ok: true, say: 'Bonjour !', work: null });
+  await tick();
+  assert.equal(p.asked.at(-1)?.text, 'Et le rapport de Léa ?');
+  p.answers[1]!({ ok: true, say: 'Il est prêt.', work: null });
+  await tick();
+  // The name said while Timon decides to step back: nothing was answered, so the call is.
+  p.hear().final('Une question entre nous.');
+  p.hear().final('Timon ?');
+  p.answers[2]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.equal(p.asked.length, 4);
+  assert.equal(p.asked.at(-1)?.text, 'Timon ?');
+  engine.stop();
+});
+
+test('a bare "stop" is never a silent standby: Timon asks, whatever the model said', async () => {
+  for (const words of ['Stop.', 'Arrête !', 'Stop, Timon.', 'Arrêtez tout, s’il vous plaît.']) {
+    assert.equal(bareStop(words), true, words);
+  }
+  for (const words of ['Arrête le travail de Léa.', 'Stop the tests on Atlas.', 'Attendez, je parle à ma collègue.', 'Timon.']) {
+    assert.equal(bareStop(words), false, words);
+  }
+  const p = parts();
+  const r = recorder();
+  const standby: boolean[] = [];
+  const engine = chainEngine(p.parts, () => 'x', { askStop: () => 'Pause. Step back, or stop the work?' });
+  await engine.start({ ...r.events, standby: (on) => standby.push(on), forget: () => {} }, { callId: 'c' });
+  p.hear().final('Stop.');
+  p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.deepEqual(standby, [], 'no standby');
+  assert.deepEqual(p.spoken, ['Pause. Step back, or stop the work?']);
+  // A model that asks by itself is left to say it.
+  p.hear().final('Stop.');
+  p.answers[1]!({ ok: true, say: 'Do you want me to step back, or stop the work of Lea?', work: null });
+  await tick();
+  assert.equal(p.spoken.at(-1), 'Do you want me to step back, or stop the work of Lea?');
+  // Words not meant for Timon still put it on standby.
+  p.hear().final('Attendez, je parle à ma collègue.');
+  p.answers[2]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.deepEqual(standby, [true]);
+  engine.stop();
+});
+
+test('the rest of a sentence spoken while Timon thinks about its beginning: the sentence is answered whole', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Sur Atlas, demandez à Léa de regarder le dernier rapport de test,');
+  p.hear().final('et à Paul de relire la doc.');
+  const last = r.turns.at(-1)!.turnId;
+  p.answers[0]!({ ok: true, say: 'D’accord, je le demande à Léa.', work: { project: 'atlas', jobs: [{ agent: 'lea', kind: 'test-report', action: 'Lire.', source: null, announce: 'never' }] } });
+  await tick();
+  assert.deepEqual(p.spoken, [], 'the answer to half the sentence is never said');
+  assert.equal(r.proposals.length, 0, 'nor its work proposed');
+  assert.deepEqual(p.asked.at(-1), { callId: 'c', turnId: last, text: 'Sur Atlas, demandez à Léa de regarder le dernier rapport de test, et à Paul de relire la doc.' });
+  p.answers[1]!({ ok: true, say: 'D’accord, Léa et Paul s’en occupent.', work: { project: 'atlas', jobs: [{ agent: 'lea', kind: 'test-report', action: 'Lire.', source: null, announce: 'never' }, { agent: 'paul', kind: 'docs-review', action: 'Relire.', source: null, announce: 'never' }] } });
+  await tick();
+  assert.deepEqual(p.spoken, ['D’accord, Léa et Paul s’en occupent.']);
+  assert.equal(r.proposals[0]?.turnId, last);
+  assert.equal(r.proposals[0]?.jobs.length, 2);
+  engine.stop();
+});
+
+test('words heard long after the turn being thought about, typed words and a standby are never joined to it', async () => {
+  const p = parts();
+  const r = recorder();
+  const forgotten: string[] = [];
+  const engine = chainEngine(p.parts, () => 'x', { mergeMs: 0 });
+  await engine.start({ ...r.events, standby: () => {}, forget: (id) => forgotten.push(id) }, { callId: 'c' });
+  p.hear().final('Bonjour Timon.');
+  p.hear().final('Comment ça va ?');
+  p.answers[0]!({ ok: true, say: 'Bonjour !', work: null });
+  await tick();
+  assert.deepEqual(p.spoken, ['Bonjour !'], 'past the window: answered one after the other');
+  assert.equal(p.asked.at(-1)?.text, 'Comment ça va ?');
+  p.answers[1]!({ ok: true, say: 'Bien.', work: null });
+  await tick();
+
+  const q = parts();
+  const s = recorder();
+  const forgot: string[] = [];
+  const quick = chainEngine(q.parts, () => 'x');
+  await quick.start({ ...s.events, standby: () => {}, forget: (id) => forgot.push(id) }, { callId: 'c' });
+  q.hear().final('Attendez, je parle à ma collègue.');
+  q.hear().final('Entre nous, on déjeune où ?');
+  const second = s.turns.at(-1)!.turnId;
+  q.answers[0]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.equal(q.asked.length, 1, 'words not meant for Timon are never sent again');
+  assert.ok(forgot.includes(second), 'and they are erased');
+  quick.stop();
+
+  const t = parts();
+  const u = recorder();
+  const typed = chainEngine(t.parts, () => 'x');
+  await typed.start(u.events, { callId: 'c' });
+  typed.hear('one');
+  typed.hear('two');
+  t.answers[0]!({ ok: true, say: 'Answer one.', work: null });
+  await tick();
+  assert.deepEqual(t.spoken, ['Answer one.'], 'typed words wait their turn');
+  assert.equal(t.asked.at(-1)?.text, 'two');
+  typed.stop();
+  engine.stop();
 });
 
 test('the chain is as local as its least local part', () => {

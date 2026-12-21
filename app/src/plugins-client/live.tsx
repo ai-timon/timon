@@ -165,7 +165,7 @@ function productEngines(): LiveEngineEntry[] {
       return { ok: true };
     },
     // shortcut: one fixed wait after a phrase for every voice; adapt it to each speaker's pace if testers find it slow.
-    create: () => chainEngine(chainParts as ChainParts, failLine, { holdMs: 700, lang: () => dictationLang() }),
+    create: () => chainEngine(chainParts as ChainParts, failLine, { holdMs: 700, lang: () => dictationLang(), askStop: () => t('live.chain.askStop') }),
   };
   const simulation: LiveEngineEntry = {
     id: 'simulation',

@@ -82,10 +82,13 @@ export function desktopWaker(
   // Each start gets a number: a stop, or a newer start, makes an older one's late answers moot.
   let run = 0;
   let close: (() => void) | null = null;
+  // True only while a detector hears the microphone: until then, the dictation alone wakes the call.
+  let hearing = false;
 
   return {
     part: 'desktop-kws',
     locality: 'local',
+    listening: () => hearing,
     start(heard) {
       close?.();
       run += 1;
@@ -94,6 +97,7 @@ export function desktopWaker(
       let mic: MicrophoneCapture | null = null;
       let unsubscribe: (() => void) | null = null;
       const end = (): void => {
+        if (close === end) hearing = false;
         unsubscribe?.();
         unsubscribe = null;
         mic?.stop();
@@ -129,12 +133,14 @@ export function desktopWaker(
           end();
           return;
         }
-        if (close !== end) { mic.stop(); mic = null; }
+        if (close !== end) { mic.stop(); mic = null; return; }
+        hearing = true;
       })();
     },
     stop() {
       run += 1;
       close?.();
+      hearing = false;
     },
   };
 }
