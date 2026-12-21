@@ -279,6 +279,8 @@ export function dictationListener(present: (request: ConsentRequest) => boolean,
     rec.continuous = true;
     rec.interimResults = true;
     rec.lang = dictationLang();
+    // Someone waits for the answer: a phrase ends after a shorter silence than in a written text.
+    rec.pace = 'conversation';
     rec.onresult = (event) => {
       retries = 0;
       const read = readResults(event.results, consumed);

@@ -8,7 +8,7 @@
 // french-ok-file: phrases a French-speaking person says to Timon, which the chain must hear
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bareStop, callsTimon, callsTimonLoosely, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type LiveWaker, type ThinkResult } from './chain';
+import { bareStop, callsTimon, callsTimonLoosely, chainEngine, chainLocality, onlyNoise, type ListenerHandlers, type LiveListener, type LiveSpeaker, type LiveThinker, type LiveWaker, type ThinkResult, soundsFinished } from './chain';
 import type { EngineEvents, EngineProposal, EngineTurn, SpeakOutcome } from './engine';
 
 function parts() {
@@ -307,11 +307,11 @@ test('words not meant for Timon: a sound, then only its name calls it back', asy
 /** A wake-word detector that hears the microphone: the dictation then wakes Timon on its exact name only. */
 const listeningWaker: LiveWaker = { part: 'desktop-kws', locality: 'local', start: () => {}, stop: () => {}, listening: () => true };
 
-test('on standby, with a detector listening, a look-alike name said after a pause is left out too', async () => {
+test('on standby, with a detector listening, other words stay out and a look-alike name still wakes Timon', async () => {
   const p = parts();
   const r = recorder();
   let talking = false;
-  const engine = chainEngine({ ...p.parts, waker: listeningWaker, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { holdMs: 20 });
+  const engine = chainEngine({ ...p.parts, waker: listeningWaker, listener: { ...p.parts.listener, hearsVoice: () => talking } }, () => 'x', { holdMs: 20, lang: () => 'fr-FR' });
   await engine.start({ ...r.events, standby: () => {}, forget: () => {} }, { callId: 'c' });
   p.hear().final('By the way the sound is on.');
   await new Promise((done) => { setTimeout(done, 40); });
@@ -328,7 +328,7 @@ test('on standby, with a detector listening, a look-alike name said after a paus
   p.hear().final('Simon.');
   p.hear().final('S');
   await new Promise((done) => { setTimeout(done, 60); });
-  assert.equal(p.asked.length, 1, 'only the first phrase was ever sent');
+  assert.deepEqual(p.asked.map((a) => a.text), ['By the way the sound is on.', 'Simon.'], 'the words said between are never sent');
   engine.stop();
 });
 
@@ -513,7 +513,7 @@ test('on standby without a detector, a look-alike of the name calls Timon back; 
   engine.stop();
 });
 
-test('a detector that cannot listen (no model) leaves the look-alikes to the dictation', async () => {
+test('the dictation wakes Timon on a look-alike whether the detector listens or not', async () => {
   const p = parts();
   const r = recorder();
   let hearing = false;
@@ -525,11 +525,15 @@ test('a detector that cannot listen (no model) leaves the look-alikes to the dic
   p.answers[0]!({ ok: true, say: '', standby: true, work: null });
   await tick();
   hearing = true;
+  p.hear().final('Simon passera demain matin.');
+  assert.deepEqual(standby, [true], 'someone else\'s name is not a call');
   p.hear().final('Simon.');
-  assert.deepEqual(standby, [true], 'the detector listens: it hears the name, the dictation does not guess');
+  assert.deepEqual(standby, [true, false], 'the detector may miss a call the dictation heard');
+  p.answers[1]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
   hearing = false;
   p.hear().final('Jimon.');
-  assert.deepEqual(standby, [true, false], 'the detector is not there: the dictation\'s look-alike wakes Timon');
+  assert.deepEqual(standby, [true, false, true, false], 'and without the detector too');
   engine.stop();
 });
 
@@ -553,14 +557,14 @@ test('its name called again while it answers gets one answer, not two', async ()
 test('a call of the name never takes the place of words already waiting, and after a standby it is answered', async () => {
   const p = parts();
   const r = recorder();
-  const engine = chainEngine(p.parts, () => 'x', { mergeMs: 0 });
+  const engine = chainEngine(p.parts, () => 'x');
   await engine.start({ ...r.events, standby: () => {}, forget: () => {} }, { callId: 'c' });
   p.hear().final('Bonjour.');
   p.hear().final('Et le rapport de Léa ?');
   p.hear().final('Timon ?');
   p.answers[0]!({ ok: true, say: 'Bonjour !', work: null });
   await tick();
-  assert.equal(p.asked.at(-1)?.text, 'Et le rapport de Léa ?');
+  assert.equal(p.asked.at(-1)?.text, 'Bonjour. Et le rapport de Léa ?', 'one answer, to the whole turn');
   p.answers[1]!({ ok: true, say: 'Il est prêt.', work: null });
   await tick();
   // The name said while Timon decides to step back: nothing was answered, so the call is.
@@ -624,18 +628,18 @@ test('the rest of a sentence spoken while Timon thinks about its beginning: the 
   engine.stop();
 });
 
-test('words heard long after the turn being thought about, typed words and a standby are never joined to it', async () => {
+test('words said before any answer are one turn, however late; typed words and a standby are never joined to it', async () => {
   const p = parts();
   const r = recorder();
   const forgotten: string[] = [];
-  const engine = chainEngine(p.parts, () => 'x', { mergeMs: 0 });
+  const engine = chainEngine(p.parts, () => 'x');
   await engine.start({ ...r.events, standby: () => {}, forget: (id) => forgotten.push(id) }, { callId: 'c' });
   p.hear().final('Bonjour Timon.');
   p.hear().final('Comment ça va ?');
   p.answers[0]!({ ok: true, say: 'Bonjour !', work: null });
   await tick();
-  assert.deepEqual(p.spoken, ['Bonjour !'], 'past the window: answered one after the other');
-  assert.equal(p.asked.at(-1)?.text, 'Comment ça va ?');
+  assert.deepEqual(p.spoken, [], 'nothing is said to half a turn');
+  assert.equal(p.asked.at(-1)?.text, 'Bonjour Timon. Comment ça va ?');
   p.answers[1]!({ ok: true, say: 'Bien.', work: null });
   await tick();
 
@@ -672,4 +676,46 @@ test('the chain is as local as its least local part', () => {
   assert.equal(chainLocality(p.parts), 'unknown');
   assert.equal(chainLocality({ ...p.parts, thinker: { ...p.parts.thinker, locality: 'local' } }), 'local');
   assert.equal(chainLocality({ ...p.parts, speaker: { ...p.parts.speaker, locality: 'remote' } }), 'remote');
+});
+
+test('a phrase sounds finished by its closing mark and its last word', () => {
+  for (const t of ['Regardez le rapport.', 'Vous m’entendez ?', '"Done!"', '終わりました。']) assert.equal(soundsFinished(t), true, t);
+  for (const t of ['', 'Regardez le rapport', 'Je voudrais…', 'Je voudrais...', 'Le rapport de Léa et.', 'I looked at the.']) assert.equal(soundsFinished(t), false, t);
+});
+
+test('an unfinished phrase is thought about at once, and nothing is said before its silence ends', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x', { holdMs: 200, settledMs: 5 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('À chaque fois je suis obligé de');
+  await new Promise((done) => { setTimeout(done, 40); });
+  assert.equal(p.asked.length, 1, 'already thinking');
+  p.answers[0]!({ ok: true, say: 'De quoi ?', work: null });
+  await new Promise((done) => { setTimeout(done, 60); });
+  assert.deepEqual(p.spoken, [], 'the person may go on');
+  p.hear().final('cliquer.');
+  await new Promise((done) => { setTimeout(done, 120); });
+  assert.equal(p.asked.at(-1)?.text, 'À chaque fois je suis obligé de cliquer.');
+  p.answers[1]!({ ok: true, say: 'Je comprends.', work: null });
+  await new Promise((done) => { setTimeout(done, 80); });
+  assert.deepEqual(p.spoken, ['Je comprends.'], 'one answer, to the whole sentence');
+  engine.stop();
+});
+
+test('an answer that is ready waits while the next words are still being recognized', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x', { holdMs: 40, settledMs: 5 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Ouvrez Atlas.');
+  await new Promise((done) => { setTimeout(done, 30); });
+  p.hear().partial('et');
+  p.answers[0]!({ ok: true, say: 'C’est ouvert.', work: null });
+  await new Promise((done) => { setTimeout(done, 120); });
+  assert.deepEqual(p.spoken, []);
+  p.hear().final('Et Boréal.');
+  await new Promise((done) => { setTimeout(done, 120); });
+  assert.equal(p.asked.at(-1)?.text, 'Ouvrez Atlas. Et Boréal.');
+  engine.stop();
 });

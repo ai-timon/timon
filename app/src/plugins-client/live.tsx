@@ -97,6 +97,16 @@ function failLine(code: string): string {
 const windowTimers = { setTimeout: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clearTimeout: (h: unknown) => window.clearTimeout(h as number) };
 
 // The chain's parts are read once per choice, so the engine created is the one that was judged.
+/**
+ * The wait after a phrase before Timon thinks about it: hardly any when the
+ * phrase sounds finished, longer when it stops in the middle ("and to Paul…").
+ * Measured on recorded French conversations: people answer each other 0.4 s
+ * after a turn (median), while a third of the pauses inside a turn last over 0.8 s,
+ * so no single wait is right for both.
+ */
+const FINISHED_HOLD_MS = 100;
+const UNFINISHED_HOLD_MS = 1_300;
+
 let dialogueReady = false;
 let chainParts: ChainParts | null = null;
 let chainNotes: string[] = [];
@@ -164,8 +174,7 @@ function productEngines(): LiveEngineEntry[] {
       if (!chainParts) return { ok: false, reason: chainView.voice ? 'no-dictation' : 'no-voice' };
       return { ok: true };
     },
-    // shortcut: one fixed wait after a phrase for every voice; adapt it to each speaker's pace if testers find it slow.
-    create: () => chainEngine(chainParts as ChainParts, failLine, { holdMs: 700, lang: () => dictationLang(), askStop: () => t('live.chain.askStop') }),
+    create: () => chainEngine(chainParts as ChainParts, failLine, { holdMs: UNFINISHED_HOLD_MS, settledMs: FINISHED_HOLD_MS, lang: () => dictationLang(), askStop: () => t('live.chain.askStop') }),
   };
   const simulation: LiveEngineEntry = {
     id: 'simulation',

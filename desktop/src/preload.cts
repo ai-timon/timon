@@ -27,10 +27,11 @@ contextBridge.exposeInMainWorld('timonDesktop', {
     deleteModel: (modelId?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-delete-model', modelId ? { modelId } : undefined),
     // `language`: 'auto' or a tag ('fr', 'fr-FR'); the main process picks the model that fits.
     // `interim`: 'auto' | 'live' | 'delayed' | 'final-only'; it can only make the model's own mode stricter.
-    startDictation: (modelId?: string, language?: string, interim?: string): Promise<unknown> => ipcRenderer.invoke(
+    // `pace`: 'conversation' ends an utterance after a shorter silence (a Live call); anything else is dropped.
+    startDictation: (modelId?: string, language?: string, interim?: string, pace?: string): Promise<unknown> => ipcRenderer.invoke(
       'timon:speech-start',
-      modelId || language || interim
-        ? { ...(modelId ? { modelId } : {}), ...(language ? { language } : {}), ...(interim ? { interim } : {}) }
+      modelId || language || interim || pace === 'conversation'
+        ? { ...(modelId ? { modelId } : {}), ...(language ? { language } : {}), ...(interim ? { interim } : {}), ...(pace === 'conversation' ? { pace } : {}) }
         : undefined,
     ),
     // The live catalog (TODO #484): built-in models, confirmed packs, local imports.

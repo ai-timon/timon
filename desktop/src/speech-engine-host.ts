@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { InterimPolicy } from './speech-segmenter.js';
+import type { DictationPace, InterimPolicy } from './speech-segmenter.js';
 import { workerOutputSchema, type DictationEvent, type WorkerInit, type WorkerInput } from './speech-protocol.js';
 
 /**
@@ -89,14 +89,14 @@ export class SpeechEngineHost {
    * session is cancelled. The interim policy is per session: changing it never
    * reloads the model.
    */
-  start(init: WorkerInit, interim?: InterimPolicy): Promise<string> {
+  start(init: WorkerInit, interim?: InterimPolicy, pace?: DictationPace): Promise<string> {
     return this.serial(async () => {
       clearTimeout(this.idleTimer);
       if (this.session) await this.endSession(this.session, 'cancel');
       const worker = await this.ensureWorker(init);
       const sessionId = randomUUID();
       this.session = sessionId;
-      worker.port.postMessage(interim ? { type: 'start', sessionId, interim } : { type: 'start', sessionId });
+      worker.port.postMessage({ type: 'start', sessionId, ...(interim ? { interim } : {}), ...(pace ? { pace } : {}) });
       return sessionId;
     });
   }

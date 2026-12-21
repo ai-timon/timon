@@ -3,7 +3,7 @@ import { composeDictation } from '@/lib/stt-dictation';
 import { CaptureError, type CaptureHandlers, type MicrophoneCapture } from './audio-capture';
 import {
   DICTATION_SAMPLE_RATE, readDictationEvent,
-  type DictationAvailability, type DictationEngine, type DictationErrorCode, type DictationSession,
+  type DictationAvailability, type DictationEngine, type DictationErrorCode, type DictationSession, type DictationStartOptions,
 } from './contract';
 import { readAvailability } from './engines';
 import type { LocalFatalError } from './errors';
@@ -48,6 +48,8 @@ export type RecognitionLike = {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  /** Read by the product's own engine; Web Speech has no such setting. */
+  pace?: 'conversation';
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -63,6 +65,12 @@ export type RecognitionLike = {
 const MAX_BUFFERED_SAMPLES = DICTATION_SAMPLE_RATE * 30;
 /** An engine whose `stop` never resolves is cancelled after this: the surface must not stay "listening". */
 export const STOP_DEADLINE_MS = 30_000;
+
+/**
+ * What the product hands an engine: the public options, and `pace`, which only
+ * its own local engine reads (a plugin's engine ignores it, and is promised nothing).
+ */
+export type HostStartOptions = DictationStartOptions & { pace?: 'conversation' };
 
 export type EngineRecognitionDeps = {
   engine: DictationEngine;
@@ -128,6 +136,9 @@ export class EngineRecognition implements RecognitionLike {
   onend: (() => void) | null = null;
   onerror: ((event: RecognitionErrorEvent) => void) | null = null;
   onstart: (() => void) | null = null;
+
+  /** `conversation`: an answer is waited for, a phrase ends after a shorter silence (engines that know it). */
+  pace?: 'conversation';
 
   private phase: Phase = 'idle';
   private run = 0;
@@ -213,11 +224,13 @@ export class EngineRecognition implements RecognitionLike {
     if (microphoneFirst && !(await this.openMicrophone(run))) return;
     let session: DictationSession;
     try {
-      session = await engine.start({
+      const options: HostStartOptions = {
         language: engineLanguage(this.lang, engine),
         signal: controller.signal,
         onEvent: (event) => this.onEvent(run, event),
-      });
+        ...(this.pace ? { pace: this.pace } : {}),
+      };
+      session = await engine.start(options);
     } catch {
       if (this.booting(run)) this.fail(run, 'init-failed');
       return;

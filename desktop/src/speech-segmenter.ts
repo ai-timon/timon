@@ -77,8 +77,21 @@ export function interimPolicy(
   return { mode, minUtteranceMs };
 }
 
+/**
+ * How long a silence ends an utterance. `dictation`: a text is being written,
+ * and pauses are part of it. `conversation`: someone waits for the answer.
+ * On recorded French conversations, cutting at 450 ms instead of 800 ms made
+ * no more recognition errors; the caller joins the pieces of a sentence.
+ */
+export const DICTATION_PACES = ['dictation', 'conversation'] as const;
+export type DictationPace = typeof DICTATION_PACES[number];
+export const CONVERSATION_END_SILENCE_MS = 450;
+/** In a conversation, the utterance is read once at this much silence: words that end a sentence end it there. */
+export const CONVERSATION_PAUSE_MS = 240;
+
 export type Segment = { audio: Float32Array; stats: SegmentStats };
-export type SegmentEvent = { type: 'partial' | 'final' } & Segment;
+/** `pause`: a short silence in a conversation; the reader of its text may end the utterance there (`endAtPause`). */
+export type SegmentEvent = { type: 'partial' | 'pause' | 'final' } & Segment;
 
 function concat(chunks: readonly Float32Array[], length: number): Float32Array {
   const out = new Float32Array(length);
@@ -104,7 +117,11 @@ export class SpeechSegmenter {
   private readonly frameMs: number;
   private readonly minSpeechRms: number;
   private readonly noiseRatio: number;
-  private readonly endSilenceFrames: number;
+  private readonly dictationEndFrames: number;
+  private endSilenceFrames: number;
+  /** Silence read once before the end, 0 when the pace has none. */
+  private pauseFrames = 0;
+  private pauseRead = false;
   private readonly maxFrames: number;
   private readonly preRollFrames: number;
   private readonly minVoicedFrames: number;
@@ -129,7 +146,8 @@ export class SpeechSegmenter {
     this.minSpeechRms = options.minSpeechRms ?? 0.01;
     this.noiseRatio = options.noiseRatio ?? 3;
     const frames = (ms: number): number => Math.max(1, Math.round(ms / this.frameMs));
-    this.endSilenceFrames = frames(options.endSilenceMs ?? 800);
+    this.dictationEndFrames = frames(options.endSilenceMs ?? 800);
+    this.endSilenceFrames = this.dictationEndFrames;
     this.maxFrames = frames(options.maxUtteranceMs ?? 20_000);
     this.preRollFrames = frames(options.preRollMs ?? 300);
     this.minVoicedFrames = frames(options.minVoicedMs ?? 240);
@@ -158,8 +176,21 @@ export class SpeechSegmenter {
       }
     }
     this.pending = joined.slice(offset);
+    if (this.pauseFrames > 0 && this.inSpeech && !this.pauseRead && this.silenceRun >= this.pauseFrames && this.voicedFrames >= this.minVoicedFrames) {
+      this.pauseRead = true;
+      this.lastPartialFrames = this.utterance.length;
+      partial = { type: 'pause', ...this.snapshot() };
+    }
     if (partial) events.push(partial);
     return events;
+  }
+
+  /** The words read at the pause end a sentence: the next voice opens a new utterance. */
+  endAtPause(): void {
+    if (!this.pauseRead || this.silenceRun < this.pauseFrames) return;
+    const pending = this.pending;
+    this.reset();
+    this.pending = pending;
   }
 
   /** Ends the stream: the utterance in progress, if it holds speech. */
@@ -176,11 +207,20 @@ export class SpeechSegmenter {
     this.interim = policy;
   }
 
+  /** Per session, like the interim policy: a chat dictation keeps its own silence. */
+  setPace(pace: DictationPace): void {
+    this.endSilenceFrames = pace === 'conversation'
+      ? Math.min(this.dictationEndFrames, Math.max(1, Math.round(CONVERSATION_END_SILENCE_MS / this.frameMs)))
+      : this.dictationEndFrames;
+    this.pauseFrames = pace === 'conversation' ? Math.max(1, Math.round(CONVERSATION_PAUSE_MS / this.frameMs)) : 0;
+  }
+
   reset(): void {
     this.pending = new Float32Array(0);
     this.preRoll = [];
     this.utterance = [];
     this.inSpeech = false;
+    this.pauseRead = false;
     this.voicedFrames = 0;
     this.silenceRun = 0;
     this.lastPartialFrames = 0;
@@ -242,6 +282,7 @@ export class SpeechSegmenter {
     if (voiced) {
       this.voicedFrames += 1;
       this.silenceRun = 0;
+      this.pauseRead = false;
       this.lastVoiced = this.utterance.length - 1;
     } else {
       this.silenceRun += 1;

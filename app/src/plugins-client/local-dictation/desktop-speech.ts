@@ -54,6 +54,8 @@ export type StartRequest = {
   /** `auto` or a BCP 47 tag (`fr`, `fr-FR`). */
   language?: string;
   interim?: InterimChoice;
+  /** A Live call: an utterance ends after a shorter silence. */
+  pace?: 'conversation';
 };
 
 /**
@@ -127,7 +129,8 @@ export type RawSpeechBridge = {
   downloadModel: (modelId?: string) => Promise<unknown>;
   cancelDownload: (modelId?: string) => Promise<boolean>;
   deleteModel: (modelId?: string) => Promise<unknown>;
-  startDictation: (modelId?: string, language?: string, interim?: string) => Promise<unknown>;
+  /** `pace` is dropped by a desktop older than Live calls: it then keeps the dictation's silence. */
+  startDictation: (modelId?: string, language?: string, interim?: string, pace?: 'conversation') => Promise<unknown>;
   /** Absent from a desktop older than the multi-model catalog (TODO #484). */
   listModels?: () => Promise<unknown>;
   /** The main process opens the folder picker; absent from a desktop older than A3 (TODO #484). */
@@ -393,7 +396,7 @@ export function wrapSpeechBridge(raw: RawSpeechBridge): SpeechBridge {
     downloadModel: async (modelId) => readModelState(await raw.downloadModel(modelId)),
     cancelDownload: async (modelId) => (await raw.cancelDownload(modelId)) === true,
     deleteModel: async (modelId) => readModelState(await raw.deleteModel(modelId)),
-    startDictation: async (request = {}) => readStartResult(await raw.startDictation(request.modelId, request.language, request.interim)),
+    startDictation: async (request = {}) => readStartResult(await raw.startDictation(request.modelId, request.language, request.interim, ...(request.pace ? [request.pace] as const : []))),
     listModels: async () => (raw.listModels ? readModelListings(await raw.listModels().catch(() => null)) : null),
     importModel: async (request) => {
       if (!raw.importModel) return null;
