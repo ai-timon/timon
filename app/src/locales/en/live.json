@@ -48,6 +48,7 @@
         "no-voice": "this browser has no voice",
         "no-dialogue": "no AI provider can hold the conversation"
       },
+      "desktopVoice": "Local voice (this computer)",
       "systemVoice": "System voices",
       "part": {
         "dictation": "Dictation",

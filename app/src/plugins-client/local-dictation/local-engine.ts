@@ -22,6 +22,7 @@ type SessionListener = (event: Exclude<SpeechEvent, { type: 'model-state' }>) =>
 export class LocalEngineStore {
   private state: SpeechState | null = null;
   private listing: ModelListing[] | null = null;
+  private voiceList: ModelListing[] = [];
   private listeners = new Set<Listener>();
   private sessionListeners = new Set<SessionListener>();
   private unsubscribe: (() => void) | null = null;
@@ -45,6 +46,11 @@ export class LocalEngineStore {
   /** Every model of the desktop's catalog; null before the first answer, or from a desktop that cannot list. */
   models(): readonly ModelListing[] | null {
     return this.listing;
+  }
+
+  /** The voices Timon Live can speak with here; never a dictation model. */
+  voices(): readonly ModelListing[] {
+    return this.voiceList;
   }
 
   /**
@@ -115,9 +121,11 @@ export class LocalEngineStore {
     this.loading ??= Promise.all([
       this.bridge.getState().catch(() => null),
       this.bridge.listModels().catch(() => null),
-    ]).then(([state, listing]) => {
+      this.bridge.listVoices?.().catch(() => null) ?? null,
+    ]).then(([state, listing, voices]) => {
       this.loading = null;
       if (listing) this.listing = listing;
+      if (voices) this.voiceList = voices;
       if (state) this.publish(state);
       else if (listing) this.notify();
       return state;
@@ -188,6 +196,11 @@ export class LocalEngineStore {
   }
 
   private publishModel(model: ModelState): void {
+    if (this.voiceList.some((entry) => entry.id === model.modelId)) {
+      this.voiceList = this.voiceList.map((entry) => (entry.id === model.modelId ? { ...entry, state: model } : entry));
+      this.notify();
+      return;
+    }
     const listed = this.listing?.findIndex((entry) => entry.id === model.modelId) ?? -1;
     if (this.listing && listed >= 0) {
       this.listing = this.listing.map((entry, index) => (index === listed ? { ...entry, state: model } : entry));

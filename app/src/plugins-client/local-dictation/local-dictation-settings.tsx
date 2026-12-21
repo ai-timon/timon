@@ -5,9 +5,9 @@ import { useState, type ReactElement } from 'react';
 import { Button, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t } from '@timon/ui';
 import type { InterimChoice, ModelListing, SpeechState } from './desktop-speech';
 import { localEngine } from './local-engine';
-import { ModelCatalog } from './model-catalog';
+import { ModelCatalog, VoiceCatalog } from './model-catalog';
 import {
-  ModelActions, ModelStatusLine, modelSize, useLastSession, useLocalEngineState, useLocalModels, useLocalPackOffers, useVoiceSettings,
+  ModelActions, ModelStatusLine, modelSize, useLastSession, useLocalEngineState, useLocalModels, useLocalPackOffers, useLocalVoices, useVoiceSettings,
 } from './model-controls';
 import { ModelImport } from './model-import';
 import {
@@ -27,6 +27,7 @@ import { updateVoiceSettings, type VoiceSettings } from './voice-settings';
 export function LocalDictationSettings(): ReactElement {
   const state = useLocalEngineState();
   const models = useLocalModels();
+  const voices = useLocalVoices();
   return (
     <section className="mt-8 max-w-2xl space-y-4">
       <div>
@@ -34,6 +35,7 @@ export function LocalDictationSettings(): ReactElement {
         <p className="mt-1 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('dictation.voice.intro')}</p>
       </div>
       {models ? <VoicePane state={state} models={models} /> : <SingleModelPane state={state} />}
+      {voices.length > 0 && state?.engine === 'available' ? <VoiceCatalog voices={voices} engine={state.engine} /> : null}
     </section>
   );
 }

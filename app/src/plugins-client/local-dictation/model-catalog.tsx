@@ -173,6 +173,21 @@ function PackOfferCard({ entry }: { entry: ModelListing }): ReactElement {
   );
 }
 
+/** The voices Timon Live speaks with, apart from the dictation's models: same cards, another purpose. */
+export function VoiceCatalog({ voices, engine }: { voices: readonly ModelListing[]; engine: EngineAvailability }): ReactElement {
+  return (
+    <div className="space-y-3">
+      <div>
+        <h4 className="text-[13px] font-semibold">{t('dictation.liveVoice.title')}</h4>
+        <p className="mt-1 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('dictation.liveVoice.hint')}</p>
+      </div>
+      <ul className="space-y-2 rounded-lg bg-muted/40 p-3">
+        {voices.map((entry) => <ModelCard key={entry.id} entry={entry} engine={engine} usedFor={[]} />)}
+      </ul>
+    </div>
+  );
+}
+
 type Group = { key: 'installed' | 'available' | 'plugins' | 'local'; entries: ModelListing[]; offers: readonly ModelListing[] };
 
 export function catalogGroups(models: readonly ModelListing[], offers: readonly ModelListing[] = []): Group[] {

@@ -22,11 +22,12 @@ import { cn } from '@/lib/utils';
 import { presentEngineConsent } from '@/components/dictation/engine-consent-card';
 import { dictationLang } from '@/lib/dictation/recognition';
 import { chainDeclaration, chainEngine, chainLocality, type ChainParts } from '@/lib/live/chain';
+import { desktopSpeaker, installedVoices, voiceBridge } from '@/lib/live/desktop-speaker';
 import { simulatedEngine, type DemoScript } from '@/lib/live/engine';
-import { dictationListener, dictationPartOf, liveDictationRoute, serverThinker, systemSpeaker } from '@/lib/live/parts';
+import { dictationListener, dictationPartOf, liveDictationRoute, playCue, serverThinker, systemSpeaker } from '@/lib/live/parts';
 import { chooseLiveEngine, liveEngines, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
 import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession, type LiveSnapshot } from '@/lib/live/session';
-import { chooseLiveSpeaker, liveSpeakers, registerLiveSpeaker, type LiveSpeakerEntry } from '@/lib/live/speakers';
+import { chooseLiveSpeaker, expectedLiveSpeaker, liveSpeakers, registerLiveSpeaker, type LiveSpeakerEntry } from '@/lib/live/speakers';
 import { desktopWaker } from '@/lib/live/waker';
 import { LiveCallCard, type EnginesView } from './live/call-card';
 import type { BundledClientPlugin } from './types';
@@ -121,9 +122,30 @@ function readChainParts(rule: LiveSnapshot['rule']): ChainParts | null {
     : null;
 }
 
-/** The product's voice: the system's, through the browser. */
-function productSpeakers(): LiveSpeakerEntry[] {
+/**
+ * The product's voices: the desktop's local one once it is downloaded, then
+ * the system's, through the browser.
+ */
+function productSpeakers(installed: ReturnType<typeof installedVoices>): LiveSpeakerEntry[] {
   return [{
+    id: 'desktop',
+    get label() { return t('live.engine.desktopVoice'); },
+    locality: 'local',
+    available: ({ voiceName }) => installed.fitting(dictationLang(), voiceName) !== null,
+    create: ({ voiceName }) => {
+      const bridge = voiceBridge();
+      const fit = installed.fitting(dictationLang(), voiceName);
+      if (!bridge || !fit) return null;
+      return desktopSpeaker({
+        bridge,
+        language: () => dictationLang(),
+        ...fit,
+        // "Everything on this machine" holds to the end: a broken voice is then a silent one.
+        fallback: () => (getSession().snapshot().rule.localOnly ? null : systemSpeaker({ voiceName })),
+        cue: playCue,
+      });
+    },
+  }, {
     id: 'system',
     get label() { return t('live.engine.systemVoice'); },
     // A browser may route its voices to an online service: Timon cannot tell.
@@ -146,7 +168,7 @@ function describeEngines(): EnginesView {
     nearVoice: snap.rule.nearVoice,
     dictation: inCall ? chainView.dictation : preview,
     voices: liveSpeakers().map((v) => ({ id: v.id, label: v.label })),
-    voice: inCall ? chainView.voice : (liveSpeakers().find((v) => v.id === snap.rule.parts.voice) ?? liveSpeakers()[0])?.label ?? null,
+    voice: inCall ? chainView.voice : expectedLiveSpeaker(snap.rule.parts.voice, snap.rule.parts.voiceName)?.label ?? null,
     voiceName: snap.rule.parts.voiceName,
     dialogue: snap.dialogueProvider,
   };
@@ -275,7 +297,10 @@ export const liveClient: BundledClientPlugin = {
     void s.refreshStatus();
     ctx.register({ slot: 'nav.footer' }, TalkToTimon);
     for (const entry of productEngines()) ctx.onDispose(registerLiveEngine(entry));
-    for (const entry of productSpeakers()) ctx.onDispose(registerLiveSpeaker(entry));
+    const installed = installedVoices();
+    void installed.refresh();
+    ctx.onDispose(installed.watch());
+    for (const entry of productSpeakers(installed)) ctx.onDispose(registerLiveSpeaker(entry));
 
     // The card follows the session, not a component: open, it stays open
     // across pages until the person closes it.
@@ -291,7 +316,7 @@ export const liveClient: BundledClientPlugin = {
       e.preventDefault();
       if (s.snapshot().cardOpen) s.closeCard(); else s.openCard();
     };
-    const onFocus = () => { void s.refreshStatus(); };
+    const onFocus = () => { void s.refreshStatus(); void installed.refresh(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('focus', onFocus);
     ctx.onDispose(() => {

@@ -48,6 +48,7 @@
         "no-voice": "ce navigateur n'a pas de voix",
         "no-dialogue": "aucun fournisseur d'IA ne peut tenir la conversation"
       },
+      "desktopVoice": "Voix locale (cet ordinateur)",
       "systemVoice": "Voix du système",
       "part": {
         "dictation": "Dictée",
