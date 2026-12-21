@@ -1,6 +1,6 @@
 /**
  * A held one-shot: the launch of `oneShotPrompt` (no built-in tool, no Timon
- * server, plan mode), kept open so a conversation pays the provider's start
+ * server), kept open so a conversation pays the provider's start
  * once. Each prompt gets its own answer, in order; the process and its launch
  * folder go with `close`.
  */
@@ -51,6 +51,7 @@ async function withConversingCli<T>(fn: (cli: Cli) => Promise<T>, silent: (promp
         cli.prompts.push(prompt);
         if (silent(prompt)) continue;
         setImmediate(() => {
+          for (const text of ['echo:', prompt]) child.stdout.write(`${JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } })}\n`);
           child.stdout.write(`${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: `echo:${prompt}` }] } })}\n`);
           child.stdout.write(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: false })}\n`);
         });
@@ -72,7 +73,7 @@ test('one process answers every prompt in turn, with no tool, and goes with clos
     assert.deepEqual([a, b], ['echo:first', 'echo:second']);
     assert.deepEqual(cli.prompts, ['warm up', 'first', 'second'], 'the warm-up goes first, its answer is dropped');
     assert.ok(cli.args.includes('--tools=') && cli.args.includes('--strict-mcp-config'));
-    assert.equal(cli.args[cli.args.indexOf('--permission-mode') + 1], 'plan');
+    assert.equal(cli.args[cli.args.indexOf('--permission-mode') + 1], 'default', 'plan mode would answer with another model than the one named');
     const folder = scratch(cli.args);
     held.close();
     await new Promise((r) => setImmediate(r));
@@ -91,4 +92,18 @@ test('a prompt with no answer in time ends the process instead of hanging the ca
     assert.equal(held.alive, false);
     assert.equal(cli.killed, true);
   }, (p) => p === 'stuck');
+});
+
+test('the text so far is handed over while an answer is written, for that prompt only', async () => {
+  await withConversingCli(async (cli) => {
+    const held = await holdOneShot('live-dialogue', cfg, 'Be brief.', 'warm up');
+    assert.ok(held);
+    const seen: string[] = [];
+    assert.equal(await held.ask('first', 5000, (soFar) => seen.push(soFar)), 'echo:first');
+    assert.deepEqual(seen, ['echo:', 'echo:first']);
+    await held.ask('second', 5000);
+    assert.equal(seen.length, 2);
+    held.close();
+    assert.equal(cli.killed, true);
+  });
 });

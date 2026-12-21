@@ -488,7 +488,9 @@ async function prepareOneShot(
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
   reasoningEffort?: string,
+  held = false,
 ): Promise<PreparedOneShot> {
+  const noTools = !extraAllowedTools?.length && backendRunsReadOnlyTools(backend.name);
   const minimalCfg: AgentConfig = {
     backend: backend.name as AgentConfig['backend'],
     model,
@@ -500,7 +502,9 @@ async function prepareOneShot(
     ...(agentCfg.project ? { project: agentCfg.project } : {}),
     // Force the most restrictive sandbox we can — the summarizer mustn't
     // touch the workspace.
-    permission_mode: 'plan',
+    // A held dialogue with no tool at all has nothing to plan or to refuse, and in plan mode Claude Code
+    // answers with Sonnet when Haiku was chosen: the model named must be the one that speaks.
+    permission_mode: held && noTools ? 'default' : 'plan',
     // Read-only tools the caller wants to allow explicitly (e.g.
     // WebSearch/WebFetch for Dreaming). Without it, an unlisted tool is
     // deferred to a permission card nobody validates at night.
@@ -525,7 +529,7 @@ async function prepareOneShot(
     // Nothing to run, read or write when the whole input is in the prompt: on a
     // dialect that can honour it, no built-in tool at all. A caller that asked
     // for a tool (the Dreaming's WebSearch) keeps the restricted plan mode.
-    ...(!extraAllowedTools?.length && backendRunsReadOnlyTools(backend.name) ? { readOnlyTools: true } : {}),
+    ...(noTools ? { readOnlyTools: true } : {}),
   };
   // A provider plugin keeps per-launch state (`ctx.provider.scratch`) and asks for
   // Timon's MCP plan from its `buildSpawn`: both need the launch to be sealed, as a
@@ -682,8 +686,8 @@ export type HeldOneShot = {
 };
 
 /**
- * Same launch as `oneShotPrompt` (no Timon tool, plan mode, no built-in tool
- * when the provider can do without), kept open so a conversation does not pay
+ * Same launch as `oneShotPrompt` (no Timon tool, no built-in tool when the
+ * provider can do without, plan mode otherwise), kept open so a conversation does not pay
  * the provider's start at every turn. `firstMessage` is sent at once: it warms
  * the process up and its answer is dropped. Null when the provider keeps no
  * process between turns, or runs through a session driver: the caller then
@@ -693,7 +697,7 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
   const target = oneShotTarget(agentCfg.backend, agentCfg.model);
   const backend = target.backend;
   if (!backend.persistentProcess || backend.openSession) return null;
-  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort);
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort, true);
   const proc = startOneShotProcess(backend, prepared);
   let alive = true;
   type Turn = { text: string; live?: string; onText?: (soFar: string) => void; settle: (err: Error | null, text: string) => void };
