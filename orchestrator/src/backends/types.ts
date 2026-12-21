@@ -234,6 +234,11 @@ export type BuildSpawnOpts = {
    *  confines it here (ACP `AcpAgentSpec.oneShotEnv`): the daemon's refusal of
    *  every permission request never reaches such an agent. Absent = a mission. */
   oneShot?: boolean;
+  /** Someone waits aloud for each answer (a held dialogue, `summary.ts`): the
+   *  dialect gives its CLI this system prompt alone, in place of the CLI's own,
+   *  and no thinking before the answer unless `cfg` names a level. A dialect
+   *  whose CLI cannot ignores it. Absent = the CLI's usual launch. */
+  quickReply?: boolean;
   /** This launch runs inside a fence that refuses Unix sockets: a store the
    *  CLI reaches over one (a keychain behind the D-Bus session bus, an
    *  ssh-agent) is out of its reach, and a provider may point it at another

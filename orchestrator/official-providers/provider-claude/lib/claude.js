@@ -316,9 +316,10 @@ function answerHostRequest(io, requestId, answer) {
 async function buildArgs(opts, thinkingArgs) {
  const cfg = opts.cfg;
  const scratch = await services.scratch.mission(opts);
- scratch.writeFile('system-prompt.md', appendedSystemPrompt(opts));
+ // Someone waits aloud: the prompt alone, without the CLI's own (thousands of words on coding) nor the file rules.
+ scratch.writeFile('system-prompt.md', opts.quickReply ? opts.systemPrompt : appendedSystemPrompt(opts));
  const args = ['--input-format', 'stream-json', '--output-format', 'stream-json',
-   '--append-system-prompt-file', scratch.resolve('system-prompt.md'), '--verbose', '--include-partial-messages'];
+   opts.quickReply ? '--system-prompt-file' : '--append-system-prompt-file', scratch.resolve('system-prompt.md'), '--verbose', '--include-partial-messages'];
  if (cfg.model) args.push('--model', cfg.model);
  args.push(...thinkingArgs);
  if (cfg.permission_mode) args.push('--permission-mode', cfg.permission_mode);
@@ -437,6 +438,8 @@ const legacy = {
     },
     async buildSpawn(opts, profile) {
         const thinking = claudeThinking(opts.cfg.reasoningEffort, await services.modelReasoning(profile, opts.cfg.model));
+        // A spoken answer thinks first only when a level was asked for: on a short dialogue it doubled the wait.
+        if (opts.quickReply && !opts.cfg.reasoningEffort) thinking.env = { ...thinking.env, MAX_THINKING_TOKENS: '0' };
         const args = await buildArgs(opts, thinking.args);
         if (opts.resumeSession)
             args.push('--resume', opts.resumeSession);

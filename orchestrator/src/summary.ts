@@ -488,6 +488,7 @@ async function prepareOneShot(
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
   reasoningEffort?: string,
+  quickReply = false,
 ): Promise<PreparedOneShot> {
   const minimalCfg: AgentConfig = {
     backend: backend.name as AgentConfig['backend'],
@@ -522,6 +523,7 @@ async function prepareOneShot(
     // The transcript it summarises may carry a prompt injection: an agent that decides its tool
     // uses alone is confined by its provider (`AcpAgentSpec.oneShotEnv`), never asked.
     oneShot: true,
+    ...(quickReply ? { quickReply: true } : {}),
     // Nothing to run, read or write when the whole input is in the prompt: on a
     // dialect that can honour it, no built-in tool at all. A caller that asked
     // for a tool (the Dreaming's WebSearch) keeps the restricted plan mode.
@@ -693,7 +695,7 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
   const target = oneShotTarget(agentCfg.backend, agentCfg.model);
   const backend = target.backend;
   if (!backend.persistentProcess || backend.openSession) return null;
-  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort);
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort, true);
   const proc = startOneShotProcess(backend, prepared);
   let alive = true;
   type Turn = { text: string; live?: string; onText?: (soFar: string) => void; settle: (err: Error | null, text: string) => void };
