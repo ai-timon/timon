@@ -7,10 +7,14 @@ import { SpeechEngineHost, type EnginePort } from './speech-engine-host.js';
 import { importDialogOptions, packConfirmDialog, probeModel } from './speech-import.js';
 import { SpeechController, type EngineAvailability, type PackSource, type SpeechDialogs, type SpeechEvent } from './speech-ipc.js';
 import { prepareSpeechModels } from './speech-dir-guard.js';
+import { BUILTIN_VOICE_MODELS } from './speech-catalog/voices.js';
 import { SpeechModelManager } from './speech-model-manager.js';
 import { inspectModelGraphs } from './speech-onnx-inspect.js';
 import { sherpaAddonDir, sherpaPackageName, speechModelsDirPlan } from './speech-paths.js';
 import type { WorkerInit, WorkerInput } from './speech-protocol.js';
+import { TtsHost, type TtsPort } from './speech-tts-host.js';
+import { VoiceController } from './speech-tts-ipc.js';
+import type { TtsInput } from './speech-tts-protocol.js';
 import { WakeModelStore, wakeModelFor } from './speech-wake.js';
 import { WakeController, type WakeEvent, type WakePort } from './speech-wake-ipc.js';
 import type { WakeInit, WakeInput } from './speech-wake-session.js';
@@ -25,6 +29,8 @@ export type DesktopSpeech = {
   controller: SpeechController;
   /** The Live wake-word detector: its own model folder and process. */
   wake: WakeController;
+  /** The voice Timon Live speaks with, in a process of its own. */
+  voice: VoiceController;
   /** Synchronous, for `before-quit`: ends the engine and any download. */
   dispose: () => void;
 };
@@ -61,6 +67,25 @@ function spawnWakeDetector(init: WakeInit): WakePort {
   });
   const port: WakePort = {
     postMessage: (message: WakeInput) => child.postMessage(message),
+    on(event: 'message' | 'exit', listener: ((message: unknown) => void) | ((code: number) => void)) {
+      if (event === 'message') child.on('message', listener as (message: unknown) => void);
+      else child.on('exit', listener as (code: number) => void);
+      return port;
+    },
+    kill: () => child.kill(),
+  };
+  return port;
+}
+
+/** The local voice, in a process of its own (`speech-tts-worker.mts`). */
+function spawnVoice(): TtsPort {
+  const child = utilityProcess.fork(fileURLToPath(new URL('./speech-tts-worker.mjs', import.meta.url)), [], {
+    // Absolute paths and no external data: no need to sit in the model folder, which Windows would then hold.
+    serviceName: 'Timon Voice',
+    stdio: 'inherit',
+  });
+  const port: TtsPort = {
+    postMessage: (message: TtsInput) => child.postMessage(message),
     on(event: 'message' | 'exit', listener: ((message: unknown) => void) | ((code: number) => void)) {
       if (event === 'message') child.on('message', listener as (message: unknown) => void);
       else child.on('exit', listener as (code: number) => void);
@@ -112,6 +137,7 @@ export function createDesktopSpeech(
   const models = new SpeechModelManager({
     modelsDir: async () => (await prepareSpeechModels(home)).dir,
     verifyOnLoad: shared,
+    voices: BUILTIN_VOICE_MODELS,
     // Chromium's network stack: the system proxy and certificates apply, as in the window.
     fetch: (url, init) => net.fetch(url, init),
     // A pack: its graphs read, then one load in a disposable process, before ready.
@@ -137,13 +163,16 @@ export function createDesktopSpeech(
     if (!sherpaPackageName(process.platform, process.arch)) return 'unsupported-platform';
     return addon() ? 'available' : 'not-installed';
   };
+  // Half the cores, at most 4: dictation and voice share the machine with agents and builds.
+  const numThreads = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
+  const voice = new VoiceController({ models, engine: new TtsHost({ spawn: spawnVoice }), availability, addonDir: addon, numThreads });
   controller = new SpeechController({
     models,
     engine,
     availability,
     addonDir: addon,
-    // Half the cores, at most 4: dictation shares the machine with agents and builds.
-    numThreads: Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))),
+    numThreads,
+    voice,
     dialogs: nativeDialogs(window, locale),
     packs,
     // A process of its own, never the live engine: an invalid model aborts it.
@@ -177,9 +206,11 @@ export function createDesktopSpeech(
   return {
     controller,
     wake,
+    voice,
     dispose: () => {
       engine.dispose();
       wake.dispose();
+      voice.shutdown();
       models.cancelAll();
     },
   };

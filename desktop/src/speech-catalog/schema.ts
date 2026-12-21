@@ -187,17 +187,23 @@ export function parseSpeechModel(input: unknown): ParsedModel {
   };
 }
 
-export function modelSize(model: SpeechModel): number {
+/** What a download needs of a catalog entry, whatever the entry is for (a dictation model, a voice). */
+export type Downloadable = {
+  source: { kind: 'huggingface'; repository: string; revision: string } | { kind: 'local' };
+  files: readonly { path: string; sizeBytes: number }[];
+};
+
+export function modelSize(model: Pick<Downloadable, 'files'>): number {
   return model.files.reduce((total, file) => total + file.sizeBytes, 0);
 }
 
 /** The path's segments, for `join(dir, ...segments)`: never a "/" handed to the OS. */
-export function pathSegments(file: SpeechModelFile): string[] {
+export function pathSegments(file: Pick<SpeechModelFile, 'path'>): string[] {
   return file.path.split('/');
 }
 
 /** Public, unauthenticated download URL: nothing secret ever goes in it. Null for a local import. */
-export function modelFileUrl(model: SpeechModel, file: SpeechModelFile): string | null {
+export function modelFileUrl(model: Pick<Downloadable, 'source'>, file: Pick<SpeechModelFile, 'path'>): string | null {
   if (model.source.kind !== 'huggingface') return null;
   const path = pathSegments(file).map(encodeURIComponent).join('/');
   // portability: URL, not a filesystem path

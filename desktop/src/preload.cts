@@ -49,6 +49,19 @@ contextBridge.exposeInMainWorld('timonDesktop', {
       ipcRenderer.on('timon:speech-event', forward);
       return () => { ipcRenderer.removeListener('timon:speech-event', forward); };
     },
+    // The local voice Timon Live speaks with: the page sends words, and gets their audio back piece by piece.
+    // Its download and its deletion are `downloadModel` and `deleteModel`, by model id.
+    voice: {
+      list: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-list'),
+      warm: (language: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-warm', { language }),
+      say: (request: { utteranceId: string; text: string; language: string; speaker?: string }): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-say', request),
+      cancel: (utteranceId: string): Promise<void> => ipcRenderer.invoke('timon:speech-voice-cancel', { utteranceId }),
+      onEvent: (listener: (event: unknown) => void): (() => void) => {
+        const forward = (_event: unknown, payload: unknown): void => listener(payload);
+        ipcRenderer.on('timon:speech-voice-event', forward);
+        return () => { ipcRenderer.removeListener('timon:speech-voice-event', forward); };
+      },
+    },
     // The Live wake-word detector: listens for "Timon" while a call is on standby.
     // The page names only the person's language and its own listening id; model and keywords are the desktop's.
     wake: {

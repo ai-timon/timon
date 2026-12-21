@@ -209,6 +209,8 @@ export type SpeechControllerOptions = {
   packs?: PackSource;
   /** Loads `init` once in a disposable process (`probeModel`). */
   probe?: (init: WorkerInit, timeoutMs: number) => Promise<VetResult>;
+  /** The local voice, whose files the same manager keeps: its process lets go of them before a deletion. */
+  voice?: { owns(modelId: string): boolean; shutdown(): void };
   log?: (message: string) => void;
 };
 
@@ -307,7 +309,9 @@ export class SpeechController {
   /** The engine holds the model files open (Windows refuses to delete them): end it first. */
   async deleteModel(modelId: string = DEFAULT_SPEECH_MODEL_ID): Promise<ModelState> {
     const id = await this.known(modelId);
-    await this.options.engine.shutdown();
+    // Deleting a voice never ends a dictation, nor the other way round.
+    if (this.options.voice?.owns(id)) this.options.voice.shutdown();
+    else await this.options.engine.shutdown();
     return this.options.models.remove(id);
   }
 

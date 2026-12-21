@@ -102,6 +102,7 @@ import { APP_INFO_CHANNEL, canReadAppInfo } from './app-info.js';
 import { machineForDetachedWindow, OPEN_WINDOW_CHANNEL, parseOpenWindowRequest } from './window-open.js';
 import { createDesktopSpeech, type DesktopSpeech } from './speech-desktop.js';
 import { fetchPluginPack, registerMicrophoneIpc, registerSpeechIpc, SPEECH_CHANNELS } from './speech-ipc.js';
+import { registerVoiceIpc, VOICE_CHANNELS } from './speech-tts-ipc.js';
 import { registerWakeIpc, WAKE_CHANNELS, WakeOwners } from './speech-wake-ipc.js';
 import { installWindowPermissions, microphoneAccess } from './window-permissions.js';
 import { installDesktopLog, logDir } from './desktop-log.js';
@@ -2766,6 +2767,16 @@ function startShell(): void {
     }),
     on: (channel, listener) => { ipcMain.on(channel, (event, input: unknown) => listener(senderOf(event), input)); },
   }, (sender) => canReadAppInfo(sender, windowOrigin), () => desktopSpeech().wake);
+  registerVoiceIpc({
+    handle: (channel, listener) => ipcMain.handle(channel, (event, input: unknown) => {
+      // Its audio goes back to the page that asked, and to no other.
+      const page = senderPage(event);
+      return listener(senderOf(event), input, (payload) => {
+        const owner = liveCaller(page);
+        if (owner) contentsOf(owner.page).send(VOICE_CHANNELS.event, payload);
+      });
+    }),
+  }, (sender) => canReadAppInfo(sender, windowOrigin), () => desktopSpeech().voice);
   registerMicrophoneIpc({
     handle: (channel, listener) => ipcMain.handle(channel, (event, input: unknown) => listener(senderOf(event), input)),
     on: (channel, listener) => { ipcMain.on(channel, (event, input: unknown) => listener(senderOf(event), input)); },
