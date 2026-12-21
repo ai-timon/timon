@@ -441,13 +441,16 @@ export async function oneShotPrompt(
   systemPrompt: string = SUMMARY_SYSTEM_PROMPT,
   extraAllowedTools?: string[],
   timeoutMs?: number,
+  /** A thinking level for this launch only (`low`…); none: the model's default. */
+  reasoningEffort?: string,
 ): Promise<string> {
   const target = oneShotTarget(agentCfg.backend, agentCfg.model);
   if (target.movedFrom) {
     console.warn(`[summary] ${agentName}: ${target.movedFrom} is remote, one-shot prompt runs on ${target.backend.name}`);
   }
   try {
-    return await runOneShot(agentName, agentCfg, target.backend, target.model, userMessage, systemPrompt, extraAllowedTools, timeoutMs);
+    // A level belongs to the provider asked for: on another one it would mean nothing.
+    return await runOneShot(agentName, agentCfg, target.backend, target.model, userMessage, systemPrompt, extraAllowedTools, timeoutMs, target.movedFrom ? undefined : reasoningEffort);
   } catch (err) {
     // A model slug the CLI does not know (a copilot-style `claude-haiku-4.5`
     // handed to claude, a setting typed by hand) failed every memory capture
@@ -483,11 +486,14 @@ async function prepareOneShot(
   userMessage: string,
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
+  reasoningEffort?: string,
 ): Promise<PreparedOneShot> {
   const minimalCfg: AgentConfig = {
     backend: backend.name as AgentConfig['backend'],
     model,
     cwd: agentCfg.cwd,
+    // Only a level the caller names (Live's quick dialogue): never the agent's own, which may be the slowest.
+    ...(reasoningEffort ? { reasoningEffort } : {}),
     // The agent's project, so the vault answers this launch as it answers the
     // agent's missions: a backend key granted to one project stays there.
     ...(agentCfg.project ? { project: agentCfg.project } : {}),
@@ -577,8 +583,9 @@ async function runOneShot(
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
   timeoutMs: number | undefined,
+  reasoningEffort?: string,
 ): Promise<string> {
-  const prepared = await prepareOneShot(agentName, agentCfg, backend, model, userMessage, systemPrompt, extraAllowedTools);
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, model, userMessage, systemPrompt, extraAllowedTools, reasoningEffort);
   const { spawnOpts, spec, release } = prepared;
   // A session-driven agent (ACP) answers nothing until a client writes the handshake: read as lines, it
   // waited for one until the timeout (TIM-0129). Its own driver runs the one-shot instead.
@@ -681,11 +688,11 @@ export type HeldOneShot = {
  * process between turns, or runs through a session driver: the caller then
  * uses `oneShotPrompt`.
  */
-export async function holdOneShot(agentName: string, agentCfg: AgentConfig, systemPrompt: string, firstMessage: string): Promise<HeldOneShot | null> {
+export async function holdOneShot(agentName: string, agentCfg: AgentConfig, systemPrompt: string, firstMessage: string, reasoningEffort?: string): Promise<HeldOneShot | null> {
   const target = oneShotTarget(agentCfg.backend, agentCfg.model);
   const backend = target.backend;
   if (!backend.persistentProcess || backend.openSession) return null;
-  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined);
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort);
   const proc = startOneShotProcess(backend, prepared);
   let alive = true;
   type Turn = { text: string; settle: (err: Error | null, text: string) => void };

@@ -24,7 +24,7 @@ import { readAgentDisplayName } from '../../agent-display-name.js';
 import { isValidAgentName } from '../../agent-name.js';
 import { AGENTS_DIR } from '../../paths.js';
 import type { DialogueTarget } from './dialogue.js';
-import { chooseDialogueProvider, type DialogueProvider } from './dialogue-provider.js';
+import { chooseDialogueProvider, readDialogueEffort, type DialogueProvider } from './dialogue-provider.js';
 import { WARM_UP, dialogueSessions, type HeldModel } from './held-dialogue.js';
 import { turnReply } from '../../agent-request-replies.js';
 import { bus, type BusEvent } from '../../bus.js';
@@ -42,6 +42,7 @@ import { LiveService } from './service.js';
 export const LIVE_EXECUTOR_SETTING = 'TIMON_LIVE_EXECUTOR';
 export const LIVE_DIALOGUE_PROVIDER_SETTING = 'TIMON_LIVE_DIALOGUE_PROVIDER';
 export const LIVE_DIALOGUE_MODEL_SETTING = 'TIMON_LIVE_DIALOGUE_MODEL';
+export const LIVE_DIALOGUE_EFFORT_SETTING = 'TIMON_LIVE_DIALOGUE_EFFORT';
 
 export const manifest: ModuleManifest = {
   name: '@timon/live',
@@ -219,7 +220,7 @@ async function toollessThink(system: string, user: string): Promise<string> {
   const cwd = mkdtempSync(join(tmpdir(), 'timon-live-dialogue-'));
   try {
     const cfg: AgentConfig = { backend: backend as AgentConfig['backend'], model, cwd };
-    return await oneShotPrompt('live-dialogue', cfg, user, system, undefined, DIALOGUE_TIMEOUT_MS);
+    return await oneShotPrompt('live-dialogue', cfg, user, system, undefined, DIALOGUE_TIMEOUT_MS, dialogueEffort());
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -228,7 +229,11 @@ async function toollessThink(system: string, user: string): Promise<string> {
 async function holdDialogue(system: string, cwd: string): Promise<HeldModel | null> {
   const { backend, model } = await dialogueBackend();
   const { holdOneShot } = await import('../../summary.js');
-  return holdOneShot('live-dialogue', { backend: backend as AgentConfig['backend'], model, cwd }, system, WARM_UP);
+  return holdOneShot('live-dialogue', { backend: backend as AgentConfig['backend'], model, cwd }, system, WARM_UP, dialogueEffort());
+}
+
+function dialogueEffort(): string | undefined {
+  return readDialogueEffort(settingStr(LIVE_DIALOGUE_EFFORT_SETTING));
 }
 
 /** A spoken answer that takes longer than this is no longer a conversation. */

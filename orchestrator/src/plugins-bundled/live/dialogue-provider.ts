@@ -25,6 +25,15 @@ export type ProviderChoice = {
   refusal: (backend: string) => string | null;
 };
 
+/**
+ * The thinking level the settings name for the dialogue, or none (the model's
+ * own). A plain word only: it reaches a CLI argument.
+ */
+export function readDialogueEffort(raw: string): string | undefined {
+  const level = raw.trim().toLowerCase();
+  return /^[a-z]{1,20}$/.test(level) ? level : undefined;
+}
+
 export function chooseDialogueProvider(choice: ProviderChoice): DialogueProvider {
   const preferred = choice.preferred.trim();
   const model = choice.model.trim() || undefined;

@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseDialogueProvider } from './dialogue-provider.js';
+import { chooseDialogueProvider, readDialogueEffort } from './dialogue-provider.js';
 import { DialogueUnavailable } from './dialogue.js';
 
 const refusals: Record<string, string> = { codex: 'is not installed', remote: 'cannot run without tools' };
@@ -27,4 +27,11 @@ test('no provider able to run: unavailable, with every reason', () => {
   assert.throws(() => chooseDialogueProvider({ ...base, defaultBackend: () => 'remote', preferred: 'codex', model: '' }),
     (err: unknown) => err instanceof DialogueUnavailable && /codex: is not installed; remote: cannot run without tools/.test((err as Error).message));
   assert.throws(() => chooseDialogueProvider({ ...base, defaultBackend: () => null, preferred: '', model: '' }), DialogueUnavailable);
+});
+
+test('the dialogue\'s thinking level: a plain word, else none (the model\'s own)', () => {
+  assert.equal(readDialogueEffort(''), undefined);
+  assert.equal(readDialogueEffort(' Low '), 'low');
+  assert.equal(readDialogueEffort('low --model x'), undefined, 'never more than one word on the command line');
+  assert.equal(readDialogueEffort('high"'), undefined);
 });
