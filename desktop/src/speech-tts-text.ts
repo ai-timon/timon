@@ -32,7 +32,7 @@ export function spokenText(text: string): string {
     .replace(/[*_`~#|<>\\]+/g, ' ')
     .replace(/[\p{Extended_Pictographic}\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0f\ufeff]/gu, '')
     .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[«»“”„]/g, ' ')
+    .replace(/[\u00ab\u00bb\u201c\u201d\u201e]/g, ' ')
     .replace(/\s*[\u2013\u2014]\s*/g, ', ')
     .replace(/…/g, '...')
     // A line break ends what came before it, as a full stop would.
