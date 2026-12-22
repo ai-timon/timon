@@ -70,7 +70,7 @@ export const voiceModelSchema = z.strictObject({
     const files = model.files.filter((file) => file.role === role);
     if (files.length !== 1 || !voiceFileName.safeParse(files[0]?.path).success) issue(`expected one plain "${role}" file`);
   }
-  if (model.files.some((file) => file.role === 'data' && !file.path.startsWith(`${VOICE_DATA_DIR}/`))) issue(`a "data" file sits under ${VOICE_DATA_DIR}`);
+  if (model.files.some((file) => file.role === 'data' && !file.path.startsWith(`${VOICE_DATA_DIR}/`))) issue(`a "data" file sits under ${VOICE_DATA_DIR}`); // portability: a catalogue path, always written with "/"
 });
 
 export type VoiceModel = z.infer<typeof voiceModelSchema>;
