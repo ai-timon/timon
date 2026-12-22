@@ -176,6 +176,10 @@
       "title": "Plugin `{pluginId}` wants to give agent `{agent}` the MCP server {server}",
       "body": "The agent would load the tools of {host} at its next mission. A signed-in superadmin can review the request."
     },
+    "plugin_account_link_requested": {
+      "title": "Plugin `{pluginId}` asks to act for your account",
+      "body": "Review what it would do and for how long, then allow or refuse it."
+    },
     "plugin_spawn_quota": {
       "title": "Plugin `{pluginId}` hit its spawn quota",
       "body": "{count} missions in {minutes} min{extra, plural, =0 {} other {, and `{via}` asked for # more}}. Raise `pluginPolicy.spawn.max` if this is expected."
@@ -206,6 +210,14 @@
     "triggers_check_after_rename": {
       "title": "{count, plural, one {Check a trigger} other {Check # triggers}}: agent {oldName} is now {newName}",
       "body": "The filter of these event triggers matches the agent’s name by pattern or substring and no longer reads it the same way. They were left unchanged: review each one on the Triggers page.\n{list}"
+    },
+    "secret_expiry_soon": {
+      "title": "{days, plural, one {Secret {name} ends in # day} other {Secret {name} ends in # days}}",
+      "body": "After {at, date, long}, nobody receives {name}. Open **Secrets** to extend it, or replace it if its provider gave you a new one."
+    },
+    "secret_expiry_ended": {
+      "title": "Secret {name} has ended",
+      "body": "Since {at, date, long}, no mission, plugin or call made by Timon receives {name}. Open **Secrets** to extend it, or delete it if it is no longer needed."
     },
     "main_seat_empty": {
       "title": "No main orchestrator",
@@ -382,7 +394,7 @@
     },
     "mcp_server_left_out": {
       "title": "MCP server `{serverId}` left out",
-      "body": "Timon could not start the MCP server `{serverId}` for this mission ({cause, select, vault {its variables cannot be read from the secrets vault} mission_limit {this mission already runs {max} bridged MCP servers} daemon_limit {the daemon already runs {max} bridged MCP servers} restarts {it restarted too often} stopped {its bridge was stopped} other {{detail}}}), so the agent runs without it. Its variables were not handed to the agent."
+      "body": "Timon could not start the MCP server `{serverId}` for this mission ({cause, select, vault {its variables cannot be read from the secrets vault} mission_limit {this mission already runs {max} bridged MCP servers} daemon_limit {the daemon already runs {max} bridged MCP servers, its limit (raise it in Settings, “Bridged MCP servers”)} restarts {it restarted too often} stopped {its bridge was stopped} other {{detail}}}), so the agent runs without it. Its variables were not handed to the agent."
     }
   }
 }

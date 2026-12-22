@@ -176,6 +176,10 @@
       "title": "Le plugin `{pluginId}` veut donner à l’agent `{agent}` le serveur MCP {server}",
       "body": "L’agent chargerait les outils de {host} à sa prochaine mission. Un superadmin connecté peut examiner la demande."
     },
+    "plugin_account_link_requested": {
+      "title": "Le plugin `{pluginId}` demande à agir pour votre compte",
+      "body": "Examinez ce qu’il ferait et pour combien de temps, puis autorisez-le ou refusez."
+    },
     "plugin_spawn_quota": {
       "title": "Le plugin `{pluginId}` a atteint son quota de lancements",
       "body": "{count} missions en {minutes} min{extra, plural, =0 {} other {, et `{via}` en a demandé # de plus}}. Relevez `pluginPolicy.spawn.max` si c’est attendu."
@@ -206,6 +210,14 @@
     "triggers_check_after_rename": {
       "title": "{count, plural, one {Vérifiez un déclencheur} other {Vérifiez # déclencheurs}} : l’agent {oldName} s’appelle désormais {newName}",
       "body": "Le filtre de ces déclencheurs d’événement reconnaît le nom de l’agent par motif ou par sous-chaîne, et ne le lit plus de la même façon. Ils n’ont pas été modifiés : examinez-les un par un sur la page Déclencheurs.\n{list}"
+    },
+    "secret_expiry_soon": {
+      "title": "{days, plural, one {Le secret {name} expire dans # jour} other {Le secret {name} expire dans # jours}}",
+      "body": "Après le {at, date, long}, plus personne ne reçoit {name}. Ouvrez **Secrets** pour le prolonger, ou remplacez-le si son fournisseur vous en a donné un nouveau."
+    },
+    "secret_expiry_ended": {
+      "title": "Le secret {name} a expiré",
+      "body": "Depuis le {at, date, long}, aucune mission, aucun plugin ni aucun appel fait par Timon ne reçoit {name}. Ouvrez **Secrets** pour le prolonger, ou supprimez-le s’il ne sert plus."
     },
     "main_seat_empty": {
       "title": "Aucun orchestrateur principal",
@@ -382,7 +394,7 @@
     },
     "mcp_server_left_out": {
       "title": "Serveur MCP `{serverId}` laissé de côté",
-      "body": "Timon n’a pas pu démarrer le serveur MCP `{serverId}` pour cette mission ({cause, select, vault {ses variables sont illisibles dans le coffre de secrets} mission_limit {cette mission fait déjà tourner {max} serveurs MCP relayés} daemon_limit {le daemon fait déjà tourner {max} serveurs MCP relayés} restarts {il a redémarré trop souvent} stopped {son pont a été arrêté} other {{detail}}}) : l’agent tourne sans lui. Ses variables n’ont pas été transmises à l’agent."
+      "body": "Timon n’a pas pu démarrer le serveur MCP `{serverId}` pour cette mission ({cause, select, vault {ses variables sont illisibles dans le coffre de secrets} mission_limit {cette mission fait déjà tourner {max} serveurs MCP relayés} daemon_limit {le daemon fait déjà tourner {max} serveurs MCP relayés, sa limite (à relever dans les réglages, « Serveurs MCP relayés »)} restarts {il a redémarré trop souvent} stopped {son pont a été arrêté} other {{detail}}}) : l’agent tourne sans lui. Ses variables n’ont pas été transmises à l’agent."
     }
   }
 }

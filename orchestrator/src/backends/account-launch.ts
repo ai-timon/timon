@@ -128,7 +128,7 @@ function systemRefusal(launcher: Launcher & { kind: 'system' }): string {
   if (launcher.unresolved === 'nobody') {
     return 'a plugin\'s missions run on the subscription of the person who allowed it to start missions, '
       + 'and this instance cannot tell who that is: allow the plugin from its sheet in Plugins, '
-      + 'or with `timon plugin add <spec> --approve-spawn --approver <email>`';
+      + 'or with `timon plugin add <spec> --approver <email>` (plus `--approve-spawn` for an unsigned plugin)';
   }
   return 'a mission without an owner only runs on an instance account';
 }
@@ -292,6 +292,11 @@ export function launchForMission(missionId: string, name: string, ownerUserId: s
     });
   }
   return launch;
+}
+
+/** Auxiliary work can inherit a live launch but must never choose or replace its account. */
+export function missionLaunchBackend(missionId: string): string | null {
+  return frozenLaunch(missionId)?.backend ?? null;
 }
 
 /** The account a mission was frozen on, if any. */

@@ -39,6 +39,9 @@
  * makes the contract testable without spawning an agent and later allows a
  * plugin to run outside the daemon process without rewriting its surface.
  */
+import { createAccountLinksFacade } from './account-links-facade.js';
+import { isPluginAccountLinkEventKind, PLUGIN_ACCOUNT_LINK_EVENT_KINDS, subscribePluginAccountLinkEvent } from './account-link-events.js';
+import type { PluginAccountLinkEventKind, PluginAccountLinkEventMap } from './sdk-contract/account-links.js';
 import { createAccountProviderFacade } from './account-provider-facade.js';
 import { createPermissionSourceFacade } from './permission-source-facade.js';
 import { createProjectMembershipFacade } from './project-membership-facade.js';
@@ -153,8 +156,8 @@ import {
   agentsFor, type AgentCallerScope, type PluginAgent, type PluginAgentAvatar, type PluginAgentDeleteOptions, type PluginAgentInput, type PluginAgentPatch, type PluginTeam, type PluginTeamInput, type ScopedAgents,
 } from './agents-facade.js';
 import {
-  assertMayLaunchOn, assertMaySpawn, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, PluginMissionError,
-  type MissionControlCallerScope, type PluginMissionForkInput,
+  assertMayLaunchOn, assertMaySpawn, assertReadOnlySpawn, assertRemoteSpawn, assertSpawnOverrides, missionControlFor, parseSpawnImages,
+  PluginMissionError, type MissionControlCallerScope, type PluginMissionForkInput,
   type PluginMissionSearchFilter, type PluginStopScope, type PluginTraceOptions, type ScopedMissionControl,
 } from './missions-facade.js';
 import {
@@ -703,6 +706,8 @@ export type PluginSpec = {
   builtin?: boolean;
   /** The package loaded under this id (`webhookPublisherOf`); its webhook secrets are bound to it. */
   publisher?: PluginWebhookPublisher;
+  /** Local admission of unsigned host code. Its publisher stays unsigned for webhook secrets and spawn approval. */
+  developer?: boolean;
   /** The plugin's own database, opened and migrated by the loader before `apply` (API 15). */
   sqlDb?: PluginSqlDatabase;
 };
@@ -1170,6 +1175,13 @@ export function createPluginContext(
     if (!host.integrations) throw new Error('Integration host unavailable');
     return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
   };
+  const ownConnections = () => {
+    const session = userConnections('connections:users:write');
+    if (!spec.builtin && !spec.developer && spec.publisher?.trust !== 'signed' && spec.publisher?.trust !== 'builtin') {
+      throw new PluginCallerError(id, 'connections:users:write');
+    }
+    return session;
+  };
   const integrationOwner = (): string => {
     const owner = currentPluginOwnerUserId(id);
     if (!owner) throw new Error('Integration requires an authenticated owner');
@@ -1292,6 +1304,9 @@ export function createPluginContext(
       },
       // A type is a declaration, not data: no caller grant, like a transport.
       registerType(definition) { return userConnections('connections:register').registerConnectionType(definition); },
+      async createOwn(type, input) { return ownConnections().createOwn(type, input); },
+      async updateOwn(connectionId, patch) { return ownConnections().updateOwn(connectionId, patch); },
+      async removeOwn(connectionId) { return ownConnections().removeOwn(connectionId); },
       async forUser(ownerUserId) { return userConnections('connections:users:read').listUserConnections(scopedIntegrationOwner(ownerUserId, 'connections:users:read')); },
       async userSecret(ownerUserId, connectionId, name) {
         return userConnections('connections:users:read').userConnectionSecret(scopedIntegrationOwner(ownerUserId, 'connections:users:read'), connectionId, name);
@@ -1320,6 +1335,12 @@ export function createPluginContext(
         try { composition(); }
         catch { res.status(403).json({ error: 'plugin_composition_fixed' }); return; }
         const identity = identityFromRequest(req);
+        // A timer scheduled by the handler inherits ALS even after the response.
+        if (identity.session) {
+          const endSession = () => { delete identity.session; };
+          res.once('finish', endSession);
+          res.once('close', endSession);
+        }
         runPluginRequest(identity, () => {
           // Same curtain as gallery / client.js (M.4): a hidden plugin
           // does not confirm its API exists. 404, not 403.
@@ -1394,6 +1415,12 @@ export function createPluginContext(
       assertPermission: () => assert('projects:membership-source'),
       trusted: spec.builtin === true || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin',
       onUnload: (fn) => { ctx.effect(() => fn); },
+    }),
+    accountLinks: createAccountLinksFacade({
+      pluginId: id,
+      trusted: spec.builtin === true || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin',
+      assert,
+      host,
     }),
     sql: {
       // Checked at the call, like `storage.kv`: the facade itself is always there.
@@ -1528,14 +1555,16 @@ export function createPluginContext(
       async spawn(input: PluginMissionInput): Promise<string> {
         assert('missions:spawn');
         assertMaySpawn(id, currentPluginViewer(id));
+        const { images: rawImages, ...mission } = input;
+        const images = parseSpawnImages(rawImages);
         // Declaring `missions:spawn` says the plugin MAY spawn; the policy
         // says how often, and whether the operator ever agreed (audit #5). A
         // spawn burns the machine's AI subscription, so it is the one façade
         // where an unbounded loop costs real money.
-        await assertReadOnlySpawn(input.agent, input);
-        assertMayLaunchOn(input.agent, currentPluginViewer(id));
-        assertSpawnOverrides(input.agent, input, currentPluginViewer(id));
-        const remote = await assertRemoteSpawn(input);
+        await assertReadOnlySpawn(mission.agent, mission);
+        assertMayLaunchOn(mission.agent, currentPluginViewer(id));
+        assertSpawnOverrides(mission.agent, mission, currentPluginViewer(id));
+        const remote = await assertRemoteSpawn(mission);
         assertSpawnAllowed(id);
         // `channel` is ENFORCED and never taken from the caller: this makes a
         // mission triggered by a plugin traceable back to it. Owner follows
@@ -1544,10 +1573,11 @@ export function createPluginContext(
         // after `input`: a plugin cannot file its mission under a mission that
         // did not call it.
         // `remote` is the parsed origin or nothing: never the caller's object as given.
-        const { remote: _given, ...rest } = input;
+        const { remote: _given, ...rest } = mission;
         try {
           return await host.missions.spawn({
             ...rest,
+            ...(images ? { images } : {}),
             ...(remote ? { remote } : {}),
             channel: `plugin:${id}`,
             ownerUserId: currentPluginOwnerUserId(id),
@@ -1883,8 +1913,13 @@ export function createPluginContext(
       },
     },
     events: {
-      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginGoogleEventKind, handler: (ev: never) => void | Promise<void>): () => void {
+      on(kind: PluginEventKind | PluginTaskEventKind | PluginTodoEventKind | PluginUiDocumentEventKind | PluginQuestionEventKind | PluginMissionEventKind | PluginMemoryEventKind | PluginProjectEventKind | PluginAgentEventKind | PluginAutomationEventKind | PluginBrowserRecordingEventKind | PluginBrowserAnnotationEventKind | PluginGoogleEventKind | PluginAccountLinkEventKind, handler: (ev: never) => void | Promise<void>): () => void {
         assert('events:subscribe');
+        if (isPluginAccountLinkEventKind(kind)) {
+          // The event names one of this plugin's links: receiving it is holding links.
+          assert('accounts:act-for');
+          return ctx.effect(() => subscribePluginAccountLinkEvent(id, kind, handler as (ev: PluginAccountLinkEventMap[PluginAccountLinkEventKind]) => void | Promise<void>));
+        }
         if (isPluginGoogleEventKind(kind)) {
           // The event names an account granted to the plugin: receiving it is using Google.
           assert('google:use');
@@ -1974,7 +2009,7 @@ export function createPluginContext(
         if (!(PLUGIN_EVENT_KINDS as readonly string[]).includes(kind)) {
           throw new Error(
             `plugin \`${id}\`: event \`${kind}\` is not exposed to plugins `
-            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_GOOGLE_EVENT_KINDS].join(', ')})`,
+            + `(allowed: ${[...PLUGIN_EVENT_KINDS, ...PLUGIN_TASK_EVENT_KINDS, ...PLUGIN_TODO_EVENT_KINDS, ...PLUGIN_UI_DOCUMENT_EVENT_KINDS, ...PLUGIN_QUESTION_EVENT_KINDS, ...PLUGIN_MISSION_EVENT_KINDS, ...PLUGIN_MEMORY_EVENT_KINDS, ...PLUGIN_PROJECT_EVENT_KINDS, ...PLUGIN_AGENT_EVENT_KINDS, ...PLUGIN_AUTOMATION_EVENT_KINDS, ...PLUGIN_BROWSER_RECORDING_EVENT_KINDS, ...PLUGIN_BROWSER_ANNOTATION_EVENT_KINDS, ...PLUGIN_GOOGLE_EVENT_KINDS, ...PLUGIN_ACCOUNT_LINK_EVENT_KINDS].join(', ')})`,
           );
         }
         // Use `effect` rather than returning a bare `off`: a plugin that forgets
@@ -2304,20 +2339,31 @@ export function daemonHost(ctx: Context): PluginHost {
       async spawn(input) {
         const { spawnAgent } = await import('../agent.js');
         // The read-only mark rides in the source, read again at every turn (`read-only-mission.ts`).
-        const { readOnlySourceMeta } = await import('../read-only-mission.js');
-        const meta = input.readOnly === true ? readOnlySourceMeta(input.meta) : input.meta;
+        const { readOnlySourceMeta, READ_ONLY_META_KEY } = await import('../read-only-mission.js');
+        const meta = input.readOnly ? readOnlySourceMeta(input.meta, input.readOnly) : input.meta;
+        // A plugin's free metadata cannot grant a read-only exception on its own.
+        if (!input.readOnly && meta && typeof meta === 'object' && Object.hasOwn(meta, READ_ONLY_META_KEY)) {
+          throw new PluginMissionError('invalid', 'Use the readOnly spawn option to set read-only permissions');
+        }
+        // Checked by the facade (`assertRemoteSpawn`); `spawnAgent` drops any mark `meta` carries.
+        // A plugin called by a remote mission starts remote work: the parent is filed after the launch.
+        const remoteOrigin = input.remote ?? (input.parentMissionId ? dbApi.missionRemoteOrigin(input.parentMissionId) : null);
+        // Remote work may only read and notify: it never holds the operator's GitHub account to write issues.
+        if (remoteOrigin && typeof input.readOnly === 'object') {
+          throw new PluginMissionError('invalid', 'a mission another machine causes takes no GitHub issue operations');
+        }
         const missionId = await spawnAgent(input.agent, input.mission, { channel: input.channel, meta }, {
           ownerUserId: input.ownerUserId,
-          // Checked by the facade (`assertRemoteSpawn`); `spawnAgent` drops any mark `meta` carries.
-          // A plugin called by a remote mission starts remote work: the parent is filed after the launch.
-          remoteOrigin: input.remote ?? (input.parentMissionId ? dbApi.missionRemoteOrigin(input.parentMissionId) : null),
+          remoteOrigin,
           // A fresh conversation: off a request, every job of the plugin shares the owner `plugin:<id>`.
-          ...(input.readOnly === true ? { permissionModeOverride: 'plan', explicitResume: null } : {}),
+          // Either form of `readOnly`: a scoped one is no less read-only.
+          ...(input.readOnly ? { permissionModeOverride: 'plan', explicitResume: null } : {}),
           modelOverride: input.model ?? null,
           backendOverride: input.backend ?? null,
           extraSkills: input.extraSkills,
           extraMcpServers: input.extraMcp,
           extraAllowedTools: input.allow,
+          images: input.images ? [...input.images] : undefined,
           traceId: typeof (input.meta as { trace_id?: unknown } | null)?.trace_id === 'string'
             ? (input.meta as { trace_id: string }).trace_id
             : null,

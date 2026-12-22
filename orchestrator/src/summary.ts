@@ -35,6 +35,8 @@ import { createLineSplitter } from './backends/engine/line-splitter.js';
 import { closeLaunchSeal, openLaunchSeal } from './backends/launch-seal.js';
 import { disposeProviderScratch } from './backends/provider-scratch.js';
 import { backendRunsReadOnlyTools, backendTrust } from './backends/registry.js';
+import { supportedPermissionModesOf } from './backends/catalog.js';
+import { resolveSupportedPermissionMode } from './backends/permission-models.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
 import { runSessionOneShot } from './session-one-shot.js';
 import { recordOneShotProcess } from './mission-fence-state.js';
@@ -478,6 +480,20 @@ export function unknownModelFallback(backend: string, model: string | undefined,
 
 type PreparedOneShot = { minimalCfg: AgentConfig; spawnOpts: BuildSpawnOpts; spec: SpawnResult; release: () => void; missionId: string };
 
+/**
+ * The permission mode a one-shot launches in. `plan` everywhere, except on a CLI
+ * that asks for approvals through Timon's bridge and honours `dontAsk` (Claude
+ * Code): there plan mode answers with Sonnet whatever `--model` says (2.1.340),
+ * so a Haiku summary cost about 29 times its price. `dontAsk` refuses every tool
+ * nobody allowed and keeps the requested model; the one-shot is handed no tool
+ * (or only the read-only ones its caller listed) and no Timon server. A sandbox
+ * or protocol backend keeps `plan`: for it `dontAsk` would not mean read-only.
+ */
+function oneShotPermissionMode(backend: Backend): string {
+  if (backend.permissionModel !== 'mcp-bridge') return 'plan';
+  return resolveSupportedPermissionMode('dontAsk', supportedPermissionModesOf(backend.name)) === 'dontAsk' ? 'dontAsk' : 'plan';
+}
+
 /** The launch of a one-shot, built and sealed, not started yet. */
 async function prepareOneShot(
   agentName: string,
@@ -488,7 +504,6 @@ async function prepareOneShot(
   systemPrompt: string,
   extraAllowedTools: string[] | undefined,
   reasoningEffort?: string,
-  held = false,
 ): Promise<PreparedOneShot> {
   const noTools = !extraAllowedTools?.length && backendRunsReadOnlyTools(backend.name);
   const minimalCfg: AgentConfig = {
@@ -502,9 +517,7 @@ async function prepareOneShot(
     ...(agentCfg.project ? { project: agentCfg.project } : {}),
     // Force the most restrictive sandbox we can — the summarizer mustn't
     // touch the workspace.
-    // A held dialogue with no tool at all has nothing to plan or to refuse, and in plan mode Claude Code
-    // answers with Sonnet when Haiku was chosen: the model named must be the one that speaks.
-    permission_mode: held && noTools ? 'default' : 'plan',
+    permission_mode: oneShotPermissionMode(backend),
     // Read-only tools the caller wants to allow explicitly (e.g.
     // WebSearch/WebFetch for Dreaming). Without it, an unlisted tool is
     // deferred to a permission card nobody validates at night.
@@ -697,7 +710,7 @@ export async function holdOneShot(agentName: string, agentCfg: AgentConfig, syst
   const target = oneShotTarget(agentCfg.backend, agentCfg.model);
   const backend = target.backend;
   if (!backend.persistentProcess || backend.openSession) return null;
-  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort, true);
+  const prepared = await prepareOneShot(agentName, agentCfg, backend, target.model, firstMessage, systemPrompt, undefined, target.movedFrom ? undefined : reasoningEffort);
   const proc = startOneShotProcess(backend, prepared);
   let alive = true;
   type Turn = { text: string; live?: string; onText?: (soFar: string) => void; settle: (err: Error | null, text: string) => void };
@@ -806,7 +819,7 @@ export async function summarizeMission(
     return { summary: mission.summary, cached: true, eventId: lastEventId };
   }
 
-  const events = dbApi.listEvents(missionId);
+  const events = dbApi.listTranscriptEvents(missionId);
   const transcript = renderTranscript(events);
   if (!transcript.trim()) {
     throw new Error('mission has no conversational events to summarize');

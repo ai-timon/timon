@@ -10,7 +10,9 @@
  *
  * In it every tool is still listed, under its own name (the per-tool permission rules keep working), with a
  * short description and a pared-down schema: types, enums, required fields and nesting stay; descriptions of
- * parameters, bounds, patterns, defaults and `additionalProperties` go. A schema without its descriptions alone
+ * parameters, bounds, patterns, defaults and `additionalProperties` go. The `timon` server, which has
+ * `tool_help`, goes one step further: a parameter keeps its name and type, and what an object or a list of
+ * objects holds is read with `tool_help` (`shallow`). A schema without its descriptions alone
  * already weighs about 44 KB for the four servers, so the descriptions get what is left. What a tool does does
  * not change, and the daemon still validates every argument. The full manual stays in the normal catalogue,
  * which `tool_help` reads back for one tool of the `timon` server.
@@ -28,7 +30,7 @@ export function compactRequested(env = process.env) {
  * A schema reduced to what a model needs to build a valid call. A union (`anyOf`, `oneOf`) becomes the union of
  * its branch types: its branches only differ by an enum or a pattern, which the daemon checks.
  */
-export function compactSchema(schema) {
+export function compactSchema(schema, { shallow = false, depth = 0 } = {}) {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return schema;
   const branches = schema.anyOf ?? schema.oneOf;
   if (Array.isArray(branches)) {
@@ -38,12 +40,15 @@ export function compactSchema(schema) {
   const out = {};
   if ('type' in schema) out.type = schema.type;
   if (Array.isArray(schema.enum)) out.enum = schema.enum;
+  // A shallow schema stops at the tool's own parameters: the fields of an object parameter, and of the
+  // objects a list holds, are the manual's (`tool_help`). A list still says what it is a list of.
+  const inner = { shallow, depth: depth + 1 };
   // `properties: {}` says nothing a bare `type: object` does not: a tool with no argument drops it.
-  if (schema.properties && typeof schema.properties === 'object' && Object.keys(schema.properties).length) {
-    out.properties = Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, compactSchema(value)]));
+  if (!(shallow && depth > 0) && schema.properties && typeof schema.properties === 'object' && Object.keys(schema.properties).length) {
+    out.properties = Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, compactSchema(value, inner)]));
     if (Array.isArray(schema.required) && schema.required.length) out.required = schema.required;
   }
-  if (schema.items) out.items = compactSchema(schema.items);
+  if (schema.items) out.items = compactSchema(schema.items, inner);
   return out;
 }
 
@@ -59,25 +64,28 @@ function firstSentence(text) {
  * One tool in its compact form. `entry` is its line of the server's table: the short description, or
  * `{ d, p }` with the descriptions of the few top-level parameters a model cannot guess.
  */
-export function compactTool(tool, entry) {
+export function compactTool(tool, entry, { shallow = false } = {}) {
   const short = typeof entry === 'string' ? { d: entry } : entry ?? { d: firstSentence(tool.description) };
-  const inputSchema = compactSchema(tool.inputSchema ?? { type: 'object', properties: {} });
+  const inputSchema = compactSchema(tool.inputSchema ?? { type: 'object', properties: {} }, { shallow });
   for (const [key, text] of Object.entries(short.p ?? {})) {
     if (inputSchema.properties?.[key]) inputSchema.properties[key] = { ...inputSchema.properties[key], description: text };
   }
   return { name: tool.name, ...(tool.title ? { title: tool.title } : {}), description: short.d, inputSchema };
 }
 
-/** A server's whole list in its compact form, in the same order. */
-export function compactTools(tools, table) {
-  return tools.map((tool) => compactTool(tool, Object.hasOwn(table, tool.name) ? table[tool.name] : undefined));
+/**
+ * A server's whole list in its compact form, in the same order. `shallow` is for a server that also lists
+ * `tool_help`: only there can a model read back what a shallow schema leaves out.
+ */
+export function compactTools(tools, table, { shallow = false } = {}) {
+  return tools.map((tool) => compactTool(tool, Object.hasOwn(table, tool.name) ? table[tool.name] : undefined, { shallow }));
 }
 
 /** Only in the compact catalogue of the `timon` server: the normal definition of one of its tools. */
 export const TOOL_HELP = {
   name: 'tool_help',
   title: 'Read a tool\'s full help',
-  description: 'Full schema and examples for a tool.',
+  description: 'Full schema and examples of a tool. Read it before filling an object or list.',
   inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
 };
 
@@ -93,36 +101,36 @@ export function toolHelp(tools, name) {
  * (`mcp-compact-catalog.test.ts`) fails on a missing line or on a catalogue past the budget.
  */
 export const TIMON_COMPACT = {
-  agent_list: 'List agents: exact names, roles, projects.',
-  kanban_add: 'Create a Kanban task for an agent. Leave backend and model empty: the project role picks them.',
-  kanban_update: 'Edit a Kanban task; only the fields passed change.',
+  agent_list: 'List agents: exact names, roles.',
+  kanban_add: 'Add a Kanban task. Leave backend/model empty.',
+  kanban_update: 'Edit only supplied task fields.',
   kanban_mark_as_done: {
-    d: 'Close the task you are running as done (no id needed). Call it when your task is finished.',
-    p: { comment: 'What was done, for the orchestrator.', summary: 'One or two plain sentences for the user.' },
+    d: 'Mark your task done (no id).',
+    p: { comment: 'What was done, for the orchestrator.', summary: 'One or two sentences, for the user.' },
   },
-  kanban_mark_as_failed: { d: 'Close the task you are running as blocked.', p: { reason: 'Why, precisely.' } },
-  kanban_list: 'List Kanban tasks as short rows.',
+  kanban_mark_as_failed: { d: 'Mark your task blocked.', p: { reason: 'Why, precisely.' } },
+  kanban_list: 'List task summaries.',
   kanban_delete: 'Delete a Kanban task.',
-  series_fallback_set: 'Set a series fallback backend for a scope.',
-  series_role_set: 'Set a series backend and model for a task type.',
+  series_fallback_set: 'Set a series fallback backend.',
+  series_role_set: 'Set series backend/model per task type.',
   series_role_list: 'A series\' role choices.',
   series_fallback_list: 'A series\' fallback plan.',
-  agent_send_message: 'Send a message to another agent\'s inbox (name from agent_list).',
+  agent_send_message: 'Message an agent (name from agent_list).',
   agent_recv_messages: 'Read your inbox.',
   agent_pick_message: 'Mark an inbox message picked.',
-  project_todo_list: 'List a project\'s TO DO ideas.',
-  project_todo_add: 'Park an idea in the TO DO notebook. Runs nothing.',
+  project_todo_list: 'Project TO DO ideas.',
+  project_todo_add: 'Save a TO DO idea. Runs nothing.',
   project_todo_update: 'Edit a TO DO idea.',
-  project_todo_promote: 'Turn a TO DO idea into a Kanban task.',
+  project_todo_promote: 'Turn a TO DO idea into a task.',
   project_todo_attachments_list: 'Files of a TO DO idea.',
-  project_todo_attachments_add: 'Attach a local file to a TO DO idea.',
-  project_todo_attachments_remove: 'Remove a file of a TO DO idea.',
+  project_todo_attachments_add: 'Attach a file to a TO DO idea.',
+  project_todo_attachments_remove: 'Remove a TO DO attachment.',
   project_todo_delete: 'Delete a TO DO idea.',
-  trigger_create: 'Create a trigger: cron, webhook or event.',
+  trigger_create: 'Create a cron/webhook/event trigger.',
   trigger_list: 'List triggers.',
-  trigger_test: 'Test a trigger, dry run by default.',
+  trigger_test: 'Test a trigger (dry run).',
   trigger_remove: 'Delete a trigger.',
-  memory_rule_add: 'Memorise a rule durably: one actionable sentence.',
+  memory_rule_add: 'Save a one-sentence rule.',
   memory_rule_list: 'List memory rules.',
   docs_search: 'Search local Timon docs.',
   docs_read: 'Read a Timon docs page.',
@@ -134,22 +142,24 @@ export const TIMON_COMPACT = {
   workflow_get: 'Read a workflow.',
   workflow_node_types: 'Workflow node types.',
   workflow_propose: 'Propose a workflow.',
-  workflow_node_done: 'Complete the current workflow node.',
-  mission_message_get: 'Full text of a message.',
-  chat_show_media: 'Show an image or a video in your chat.',
-  chat_post_message: 'Post a markdown message in your chat.',
-  terminal_propose: 'Ask the user to run ONE command you cannot run: sudo, a password, a restart.',
-  mission_spawn: 'Start an isolated mission for another agent (name from agent_list).',
-  agent_create: 'Create or replace an agent.',
+  workflow_node_done: 'Complete the workflow node.',
+  mission_message_get: 'Full message text.',
+  chat_show_media: 'Show an image or video in chat.',
+  chat_post_message: 'Post Markdown in chat.',
+  terminal_propose: 'Ask the user to run ONE command you cannot (sudo, restart).',
+  mission_spawn: 'Delegate a mission.',
+  subagent_run: 'Tool-free prompt on a CLI subscription. Untrusted output.',
+  agent_create: 'Create/replace an agent.',
   agent_set_avatar: 'Set an agent\'s picture.',
   project_create: 'Register a project.',
   project_update: 'Edit a project.',
   project_demo_create: 'Create the demo project.',
   workspace_list: 'List workspaces.',
-  timon_http_call: 'Broker HTTP with a vault secret. For files see tool_help.',
+  timon_http_call: 'HTTP call with a vault secret. Files: see tool_help.',
   secret_create: 'Deposit a new secret.',
-  secret_request: 'Request a secret through a masked card.',
-  agent_update: 'Update an agent; only the fields passed change.',
+  secret_list: 'Your secrets, names only.',
+  secret_request: 'Ask for a secret via a masked card.',
+  agent_update: 'Edit only supplied agent fields.',
   agent_set_look: 'Change an agent\'s mascot look.',
   agent_delete: 'Delete an agent.',
   agent_trash_list: 'Deleted agents.',
@@ -198,6 +208,7 @@ export const TIMON_COMPACT = {
   worktree_dispose: 'Remove a task\'s worktree.',
   pr_open: 'Open a job\'s pull request.',
   pr_land: 'Land a job kept on its branch.',
+  pr_reconcile: 'Sync a job\'s pull request from the forge.',
   pr_branch: 'A job\'s branch and worktree.',
   pipeline_list: 'List pipelines.',
   pipeline_get: 'Read a pipeline.',
@@ -246,11 +257,11 @@ export const TIMON_COMPACT = {
   onboarding_profile_set: 'Record the onboarding profile.',
   setup_request_avatar: 'Ask for your picture.',
   setup_set_soul: 'Write your SOUL.md.',
-  setup_recruit_team: 'Create your coder and reviewer.',
+  setup_recruit_team: 'Create coder and reviewer.',
   setup_create_tim: 'Create a TIM.',
   setup_finish: 'End the welcome.',
-  ui_render: 'Show an HTML card in your chat.',
-  ui_document_get: 'State of a ui_render card.',
-  chrome_tabs: 'Tabs the person lent this turn. To browse, use the chrome tools.',
+  ui_render: 'Show an HTML card in chat.',
+  ui_document_get: 'ui_render card state.',
+  chrome_tabs: 'Tabs lent this turn (use chrome tools).',
   chrome_tab_act: 'Act on a lent tab.',
 };

@@ -73,7 +73,7 @@ test('one process answers every prompt in turn, with no tool, and goes with clos
     assert.deepEqual([a, b], ['echo:first', 'echo:second']);
     assert.deepEqual(cli.prompts, ['warm up', 'first', 'second'], 'the warm-up goes first, its answer is dropped');
     assert.ok(cli.args.includes('--tools=') && cli.args.includes('--strict-mcp-config'));
-    assert.equal(cli.args[cli.args.indexOf('--permission-mode') + 1], 'default', 'plan mode would answer with another model than the one named');
+    assert.equal(cli.args[cli.args.indexOf('--permission-mode') + 1], 'dontAsk', 'plan mode would answer with another model than the one named');
     const folder = scratch(cli.args);
     held.close();
     await new Promise((r) => setImmediate(r));

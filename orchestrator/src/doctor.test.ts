@@ -11,7 +11,7 @@ import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { whichBin, diagnose, formatDoctor, BINARIES, refreshPinnedIdentities } = await import('./doctor.js');
+const { whichBin, diagnose, formatDoctor, BINARIES, refreshPinnedIdentities, dockerInfoVerdict } = await import('./doctor.js');
 const { TimonConfigSchema } = await import('./config/schema.js');
 const { setConfig, resetConfig } = await import('./config/load.js');
 
@@ -28,6 +28,23 @@ test('a pinned binary short-circuits PATH, and a dead pin is not caught', () => 
   assert.deepEqual(whichBin('node', { node: '/nowhere/node' }), { path: null, pinned: true });
 });
 
+// GH #124: Docker 26 exits 0 with an empty ServerVersion when its daemon is unreachable.
+test('docker is usable only when `docker info` names a server version', () => {
+  const empty = dockerInfoVerdict({ code: 0, stdout: '\n', stderr: '' });
+  assert.equal(empty.usable, false);
+  assert.match(empty.detail, /unreachable/);
+
+  const refused = dockerInfoVerdict({ code: 0, stdout: '', stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock' });
+  assert.equal(refused.usable, false);
+  assert.match(refused.detail, /Cannot connect/);
+
+  assert.deepEqual(dockerInfoVerdict({ code: 0, stdout: '26.1.0\n', stderr: '' }), { usable: true, detail: 'server 26.1.0' });
+
+  const failed = dockerInfoVerdict({ code: 1, stdout: '', stderr: 'error during connect: boom\nmore' });
+  assert.deepEqual(failed, { usable: false, detail: 'error during connect: boom' });
+  assert.equal(dockerInfoVerdict({ code: 1, stdout: '', stderr: '' }).detail, 'daemon unreachable');
+});
+
 /**
  * The wording of this blocker is a CONTRACT with the first-run screen.
  *
@@ -40,7 +57,7 @@ test('a pinned binary short-circuits PATH, and a dead pin is not caught', () => 
  */
 test('the no-backend blocker keeps the wording the first-run screen matches', () => {
   const backends = BINARIES.filter((b) => 'backend' in b && b.backend).map((b) => b.name);
-  assert.deepEqual(backends, ['claude', 'codex', 'grok', 'copilot', 'opencode', 'hermes-acp', 'qwen', 'pi', 'agy']);
+  assert.deepEqual(backends, ['claude', 'codex', 'grok', 'copilot', 'opencode', 'hermes-acp', 'qwen', 'pi', 'agy', 'kimi']);
   const blocker = `no LLM backend installed (${backends.join(', ')})`;
   assert.ok(blocker.startsWith('no LLM backend installed'),
     'app/src/lib/setup-plan.ts matches this prefix');
