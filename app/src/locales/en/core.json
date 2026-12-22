@@ -3385,6 +3385,10 @@
       "automatic": "Automatic",
       "automaticModel": "Automatic ({model})"
     },
+    "liveVoice": {
+      "title": "Timon Live's voice",
+      "hint": "Once downloaded, Timon Live speaks with this voice, computed on this computer. In another language, or without it, your system's voices speak."
+    },
     "catalog": {
       "title": "Speech models",
       "tiers": {

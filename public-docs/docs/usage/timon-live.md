@@ -39,7 +39,7 @@ Timon Live does not depend on one provider. Each way of talking is an engine, an
 1. **Voice chain** (the default): three parts, each replaceable.
    - **Listening** uses the dictation you chose in **Settings → Interface → Voice dictation** (the desktop app's local model, a plugin's engine, or your browser's recognition), with the same consent as the chat mic.
    - **Answering** uses the AI provider Timon runs by default, in a call with no tools at all. It sees only a short role, your last turns in this thread, and the names of the projects and agents you may start work on. When the provider can, it starts as the call opens and stays open until you hang up (or after five silent minutes), so each answer comes in a few seconds; otherwise it starts again for every answer, which is slower. Answering needs the same right as a chat (starting missions): without it, Timon says it cannot answer, and only the simulated voice works.
-   - **Speaking** uses your system's voices.
+   - **Speaking** uses the desktop app's local voice once you have downloaded it, and your system's voices otherwise (see [The local voice](#the-local-voice)).
 2. **Simulated voice**: a scripted demonstration, with the microphone closed.
 
 A plugin can add its own engine, such as another provider's live voice; it is chosen by the same rule.
@@ -50,9 +50,15 @@ Two settings in **Settings → Plugins → Timon Live** set the rule:
 
 - **Preferred Timon Live voice engine**: `auto`, or the id of an engine to try first. When it cannot run, the next one is used and the call says which one and why.
 - **Timon Live: everything on this machine**: only engines whose every part runs on your computer, and work that stays on it. A call that cannot meet it does not open. Your browser's recognition and its voices, and the AI provider, count as leaving the machine unless Timon can tell otherwise.
-- **Timon Live: dictation**, **AI provider of the dialogue**, **model of the dialogue**, **voice** and **system voice's name**: each part of the voice chain, chosen on its own. Empty means the default: the chat's dictation, Timon's default provider and its default model, the most natural system voice of your language. A small fast model makes the answers quicker. A part named that cannot run here is replaced by the default one, and the call says so.
+- **Timon Live: dictation**, **AI provider of the dialogue**, **model of the dialogue**, **voice** and **system voice's name**: each part of the voice chain, chosen on its own. Empty means the default: the chat's dictation, Timon's default provider and its default model, the desktop app's local voice or the most natural system voice of your language. Naming a system voice makes it speak in place of the local one. A small fast model makes the answers quicker. A part named that cannot run here is replaced by the default one, and the call says so.
 - **Timon Live: thinking level of the dialogue**: empty for the model's own level, or a level the model accepts (for example `low`): a lower level makes spoken answers quicker. A level the model does not know makes it fail to answer.
 - **Timon Live: only the voice near the microphone** (on by default): a phrase counts only when it is said clearly louder than the room around it, so people talking further away or a television are not taken for you. Your dictation still hears them; Timon simply does not act on what they say. Turn it off if Timon Live misses what you say from a distance.
+
+## The local voice
+
+The desktop app can speak with a neural voice computed on your computer: nothing Timon says is sent anywhere to be read aloud. It is not part of the app: open **Settings → Interface → Voice dictation**, and under **Timon Live's voice** click **Download** (about 64 MB). The same card shows its licence, pauses the download and deletes the voice. The next call uses it, with nothing else to set.
+
+The first voice speaks French. When Timon runs in another language, in a browser or on a phone, or before the download, your system's voices speak as they always did. If the local voice breaks during a call, the system's take over until you hang up, unless **everything on this machine** is on: Timon then goes on without a voice, and its answers stay readable in the card.
 
 ## Asking for work
 

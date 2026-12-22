@@ -708,10 +708,10 @@ export const SETTINGS: SettingDef[] = [
     description: "Empty: the model's own level. Otherwise a level the model accepts (for example low): a lower one makes the spoken answers quicker. A level the model does not know makes it fail to answer." },
   { key: 'TIMON_LIVE_VOICE', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
     label: 'Timon Live: voice',
-    description: "Empty: the first voice that can speak (your system's voices by default). Otherwise the id of a voice part (system, or one a plugin registers)." },
+    description: "Empty: the first voice that can speak (the desktop app's local voice once downloaded, else your system's voices). Otherwise the id of a voice part (desktop, system, or one a plugin registers)." },
   { key: 'TIMON_LIVE_VOICE_NAME', type: 'string', default: '', group: 'Voice', owner: '@timon/live',
     label: "Timon Live: system voice's name",
-    description: "Empty: the most natural voice of your language. Otherwise part of a system voice's name (for example Denise or Henri): the first one that matches speaks." },
+    description: "Empty: the most natural voice of your language. Otherwise part of a system voice's name (for example Denise or Henri): the first one that matches speaks, in place of the desktop app's local voice." },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((d) => [d.key, d]));

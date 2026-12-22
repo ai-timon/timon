@@ -42,6 +42,16 @@ export function useLocalModels(): readonly ModelListing[] | null {
   );
 }
 
+/** Timon Live's local voices; empty outside a desktop that has them. */
+export function useLocalVoices(): readonly ModelListing[] {
+  const engine = localEngine();
+  return useSyncExternalStore(
+    engine ? (listener) => engine.subscribe(listener) : noSubscription,
+    engine ? () => engine.voices() : noOffers,
+    noOffers,
+  );
+}
+
 /** The models the installed plugins offer, read again each time the pane opens. */
 export function useLocalPackOffers(): readonly ModelListing[] {
   const engine = localEngine();

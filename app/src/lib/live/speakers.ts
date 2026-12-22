@@ -1,8 +1,8 @@
 /**
  * The voices the chain may speak with, chosen like the engines: the one the
  * settings name when it can speak here, else the others in registration
- * order, said so. The product registers the system's voices; any other voice
- * (a local synthesis, a provider's) registers the same way.
+ * order, said so. The product registers the desktop's local voice, then the
+ * system's; any other voice (a provider's) registers the same way.
  */
 import type { LiveSpeaker } from './chain';
 import type { Locality } from './registry';
@@ -12,8 +12,10 @@ export type LiveSpeakerEntry = {
   /** Read by a person: an interface string already translated. */
   label: string;
   locality: Locality;
-  /** A speaker ready to talk, or null when this voice cannot speak here. `voiceName` narrows a system voice. */
+  /** A speaker ready to talk, or null when this voice cannot speak here. `voiceName` narrows it to one voice or speaker. */
   create(opts: { voiceName: string }): LiveSpeaker | null;
+  /** Whether `create` would give a voice now, without starting anything; absent: yes. */
+  available?(opts: { voiceName: string }): boolean;
 };
 
 export type SpeakerChoice = {
@@ -42,12 +44,21 @@ export function liveSpeakers(): readonly LiveSpeakerEntry[] {
   return [...entries];
 }
 
+function ordered(id: string, candidates: readonly LiveSpeakerEntry[]): { wanted: LiveSpeakerEntry | undefined; order: LiveSpeakerEntry[] } {
+  const wanted = candidates.find((e) => e.id === id);
+  return { wanted, order: wanted ? [wanted, ...candidates.filter((e) => e !== wanted)] : [...candidates] };
+}
+
+/** The voice a call would speak with now, for display: nothing is opened to tell. */
+export function expectedLiveSpeaker(preferred: string, voiceName: string, candidates: readonly LiveSpeakerEntry[] = entries): LiveSpeakerEntry | null {
+  return ordered(preferred.trim(), candidates).order.find((e) => e.available?.({ voiceName }) ?? true) ?? null;
+}
+
 /** The voice a call speaks with: `preferred` (an id, empty for none) first, then the others in order. */
 export function chooseLiveSpeaker(preferred: string, voiceName: string, candidates: readonly LiveSpeakerEntry[] = entries): SpeakerChoice {
   const id = preferred.trim();
-  const wanted = candidates.find((e) => e.id === id);
+  const { wanted, order } = ordered(id, candidates);
   const unknown = id && !wanted ? id : null;
-  const order = wanted ? [wanted, ...candidates.filter((e) => e !== wanted)] : [...candidates];
   const skipped: SpeakerChoice['skipped'] = [];
   for (const entry of order) {
     const speaker = entry.create({ voiceName });

@@ -16,6 +16,8 @@ export const ENGINE_PARTS: Readonly<Record<string, Locality>> = {
   // The desktop app's sherpa dictation and Piper synthesis run on this machine.
   'sherpa-local': 'local',
   piper: 'local',
+  // The desktop app's neural voice, whichever model it runs.
+  'desktop-voice': 'local',
   // A dictation plugin that declared its audio stays in the page or goes to the daemon.
   'dictation-window': 'local',
   'dictation-daemon': 'local',

@@ -111,3 +111,19 @@ test('a model of the catalog is downloaded, paused and deleted by its id; a dele
   assert.deepEqual(calls, ['download:canary', 'cancel:custom-old', 'delete:custom-old', 'list', 'import', 'list']);
   assert.deepEqual(store.models()?.map((entry) => entry.id), ['custom-x']);
 });
+
+test("Timon Live's voices are a list of their own, repainted by their download", async () => {
+  const fake = fakeBridge({ engine: 'available', model: model('absent'), sessionId: null });
+  const voice = { id: 'voice', languages: { codes: ['fr'], mode: 'forced' as const }, state: { ...model('absent'), modelId: 'voice' } };
+  Object.assign(fake.bridge, { listModels: async () => [], listVoices: async () => [voice] });
+  const store = new LocalEngineStore(fake.bridge);
+  store.subscribe(() => {});
+  await tick();
+  assert.deepEqual(store.models(), []);
+  assert.equal(store.voices()[0]?.state.status, 'absent');
+  fake.emit({ type: 'model-state', state: { ...model('ready'), modelId: 'voice' } });
+  assert.equal(store.voices()[0]?.state.status, 'ready');
+  assert.equal(store.snapshot()?.model.status, 'absent');
+  // A voice never makes the dictation think it has a model.
+  assert.equal(store.hasReadyModel(), false);
+});

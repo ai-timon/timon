@@ -6,6 +6,7 @@ import { BUILTIN_SPEECH_MODELS, speechModel } from './speech-catalog/builtin.js'
 import {
   modelFileUrl, modelSize, pathSegments, speechCatalogSchema, speechModelSchema, type SpeechModel, type SpeechModelFile,
 } from './speech-catalog/schema.js';
+import { voiceCatalogSchema, type VoiceModel } from './speech-catalog/voices.js';
 
 /**
  * Downloads, verifies and removes the dictation models (TODO #443).
@@ -35,6 +36,10 @@ import {
  * its graphs are inspected and a disposable process loads it once before it
  * becomes ready, and the graphs are inspected again the first time a session
  * loads it.
+ *
+ * The voices Timon speaks with are files of the same kind: downloaded,
+ * resumed, checked and removed here too, by id. They are a list of their own
+ * (`voices()`): `list()` and `ready()` only ever answer dictation models.
  */
 
 export type ModelStatus = 'absent' | 'partial' | 'downloading' | 'verifying' | 'ready' | 'error';
@@ -50,6 +55,16 @@ export type ModelState = {
 };
 
 export type ReadyModel = { model: SpeechModel; dir: string };
+export type ReadyVoice = { model: VoiceModel; dir: string };
+
+/** Anything this manager keeps on disk. */
+type StoredModel = SpeechModel | VoiceModel;
+/** A file of either kind: its role means nothing here. */
+type StoredFile = Omit<SpeechModelFile, 'role'> & { role: string };
+
+function isVoice(model: StoredModel): model is VoiceModel {
+  return 'purpose' in model;
+}
 
 /** Where an entry of the live catalog comes from. */
 export type ModelOrigin = { kind: 'builtin' } | { kind: 'pack'; pluginId: string } | { kind: 'local' };
@@ -88,6 +103,8 @@ export type ModelManagerOptions = {
   freeBytes?: (dir: string) => Promise<number | null>;
   /** The built-in entries, parsed again here: a bad entry fails the constructor, not a download. */
   catalog?: readonly SpeechModel[];
+  /** The built-in voices (`speech-catalog/voices.ts`); none by default. */
+  voices?: readonly VoiceModel[];
   /** Without it, no pack or import ever becomes ready: the checks fail closed. */
   vetting?: ModelVetting;
   /** A download with no byte for this long is aborted (`stalled`). */
@@ -104,7 +121,7 @@ const MARKER_VERSION = 2;
 type MarkerMatch = 1 | typeof MARKER_VERSION;
 
 /** Where `file` lives in `dir`: segments joined by the OS, never a "/" handed to it. */
-function filePath(dir: string, file: SpeechModelFile): string {
+function filePath(dir: string, file: StoredFile): string {
   return join(dir, ...pathSegments(file));
 }
 
@@ -137,7 +154,7 @@ function installedEntry(marker: Record<string, unknown>, dirName: string): Catal
   return null;
 }
 
-function revisionOf(model: SpeechModel): string | null {
+function revisionOf(model: StoredModel): string | null {
   return model.source.kind === 'huggingface' ? model.source.revision : null;
 }
 
@@ -206,6 +223,7 @@ export class SpeechModelManager {
   private readonly fetchImpl: FetchLike;
   private readonly freeBytes: (dir: string) => Promise<number | null>;
   private readonly catalog: readonly SpeechModel[];
+  private readonly voiceCatalog: readonly VoiceModel[];
   /** Packs and imports, by id; never a built-in id. */
   private readonly extras = new Map<string, CatalogModel>();
   private installed: Promise<void> | null = null;
@@ -226,6 +244,9 @@ export class SpeechModelManager {
     this.fetchImpl = options.fetch;
     this.freeBytes = options.freeBytes ?? defaultFreeBytes;
     this.catalog = speechCatalogSchema.parse(options.catalog ?? BUILTIN_SPEECH_MODELS);
+    this.voiceCatalog = voiceCatalogSchema.parse(options.voices ?? []);
+    const ids = [...this.catalog, ...this.voiceCatalog].map((model) => model.id);
+    if (new Set(ids).size !== ids.length) throw new Error('A voice and a speech model share an id.');
     this.vetting = options.vetting ?? null;
     this.stallMs = options.stallMs ?? 60_000;
     this.progressIntervalMs = options.progressIntervalMs ?? 250;
@@ -250,14 +271,18 @@ export class SpeechModelManager {
     return this.extras.get(modelId) ?? null;
   }
 
-  private model(modelId: string): SpeechModel {
-    const found = this.entry(modelId);
+  private voice(modelId: string): VoiceModel | null {
+    return this.voiceCatalog.find((model) => model.id === modelId) ?? null;
+  }
+
+  private model(modelId: string): StoredModel {
+    const found = this.entry(modelId)?.model ?? this.voice(modelId);
     if (!found) throw new Error('Unknown speech model.');
-    return found.model;
+    return found;
   }
 
   private isBuiltin(modelId: string): boolean {
-    return speechModel(modelId, this.catalog) !== null;
+    return speechModel(modelId, this.catalog) !== null || this.voice(modelId) !== null;
   }
 
   /** Finds the packs and imports installed by an earlier session, once (again after a failure). */
@@ -291,7 +316,12 @@ export class SpeechModelManager {
     }
   }
 
-  /** Every model of the live catalog: built-in first, in catalog order, then packs and imports. */
+  /** The built-in voices, never part of `list()`. */
+  voices(): readonly VoiceModel[] {
+    return this.voiceCatalog;
+  }
+
+  /** Every dictation model of the live catalog: built-in first, in catalog order, then packs and imports. */
   async list(): Promise<CatalogModel[]> {
     await this.loadInstalled();
     return [
@@ -302,7 +332,7 @@ export class SpeechModelManager {
 
   async has(modelId: string): Promise<boolean> {
     await this.loadInstalled();
-    return this.entry(modelId) !== null;
+    return this.entry(modelId) !== null || this.voice(modelId) !== null;
   }
 
   /**
@@ -380,11 +410,11 @@ export class SpeechModelManager {
     return this.modelsDir();
   }
 
-  private async finalDir(model: SpeechModel): Promise<string> { return join(await this.modelsDir(), model.id); }
-  private async stagingDir(model: SpeechModel): Promise<string> { return join(await this.modelsDir(), `${model.id}.partial`); }
+  private async finalDir(model: StoredModel): Promise<string> { return join(await this.modelsDir(), model.id); }
+  private async stagingDir(model: StoredModel): Promise<string> { return join(await this.modelsDir(), `${model.id}.partial`); }
 
   /** The marker version that makes the model ready, or null when it is not. */
-  private async isComplete(model: SpeechModel): Promise<MarkerMatch | null> {
+  private async isComplete(model: StoredModel): Promise<MarkerMatch | null> {
     const dir = await this.finalDir(model);
     let marker: unknown;
     try {
@@ -418,7 +448,7 @@ export class SpeechModelManager {
     return match;
   }
 
-  private markerFor(model: SpeechModel, installedAt: string, origin: ModelOrigin): string {
+  private markerFor(model: StoredModel, installedAt: string, origin: ModelOrigin): string {
     // An entry not built in is found again only through its own marker.
     const extra = origin.kind === 'builtin' ? {} : { origin, entry: model };
     return `${JSON.stringify({
@@ -440,7 +470,7 @@ export class SpeechModelManager {
    * rename so a crash never leaves half a marker. Best effort: the model is
    * ready either way, the next call tries again.
    */
-  private async upgradeMarker(model: SpeechModel, dir: string): Promise<void> {
+  private async upgradeMarker(model: StoredModel, dir: string): Promise<void> {
     try {
       const previous = JSON.parse(await readFile(join(dir, MARKER), 'utf8')) as { verifiedAt?: unknown };
       const installedAt = typeof previous.verifiedAt === 'string' ? previous.verifiedAt : new Date().toISOString();
@@ -452,7 +482,7 @@ export class SpeechModelManager {
     }
   }
 
-  private async stagedBytes(model: SpeechModel): Promise<{ bytes: number; any: boolean }> {
+  private async stagedBytes(model: StoredModel): Promise<{ bytes: number; any: boolean }> {
     const dir = await this.stagingDir(model);
     let bytes = 0;
     let any = false;
@@ -497,8 +527,19 @@ export class SpeechModelManager {
     };
   }
 
-  /** The verified model directory, or null when the model is not ready. */
+  /** The verified directory of a dictation model, or null when it is not ready (or is a voice). */
   async ready(modelId: string): Promise<ReadyModel | null> {
+    const found = await this.verifiedDir(modelId);
+    return found && !isVoice(found.model) ? { model: found.model, dir: found.dir } : null;
+  }
+
+  /** The verified directory of a voice, or null when it is not ready (or is no voice). */
+  async readyVoice(modelId: string): Promise<ReadyVoice | null> {
+    const found = await this.verifiedDir(modelId);
+    return found && isVoice(found.model) ? { model: found.model, dir: found.dir } : null;
+  }
+
+  private async verifiedDir(modelId: string): Promise<{ model: StoredModel; dir: string } | null> {
     try {
       await this.modelsDir();
     } catch {
@@ -521,7 +562,7 @@ export class SpeechModelManager {
       this.verified.add(model.id);
     }
     // The folder may have changed since the last session: the graphs are read again before the addon sees them.
-    if (!this.isBuiltin(model.id) && !this.inspected.has(model.id)) {
+    if (!isVoice(model) && !this.isBuiltin(model.id) && !this.inspected.has(model.id)) {
       const verdict = this.vetting ? await this.vetting.inspect(model, dir) : { ok: false as const, message: 'no vetting' };
       if (!verdict.ok) {
         this.log(`[speech] ${model.id} was refused at load: ${verdict.message}`);
@@ -607,7 +648,7 @@ export class SpeechModelManager {
     return state;
   }
 
-  private async run(model: SpeechModel, entry: Active): Promise<ModelState> {
+  private async run(model: StoredModel, entry: Active): Promise<ModelState> {
     const { signal } = entry.controller;
     let lastEmit = 0;
     const progress = (receivedBytes: number, force = false): void => {
@@ -651,7 +692,7 @@ export class SpeechModelManager {
       }
 
       const origin = this.entry(model.id)?.origin ?? { kind: 'builtin' };
-      if (origin.kind !== 'builtin') {
+      if (origin.kind !== 'builtin' && !isVoice(model)) {
         // The pinned sha256 proves the bytes are the author's, not that they are safe.
         setStatus('verifying');
         const verdict = await this.vet(model, staging);
@@ -694,8 +735,8 @@ export class SpeechModelManager {
    * different revision or a truncated write, the new ones decide.
    */
   private async fetchFile(
-    model: SpeechModel,
-    file: SpeechModelFile,
+    model: StoredModel,
+    file: StoredFile,
     staging: string,
     signal: AbortSignal,
     onBytes: (bytes: number) => void,
@@ -733,8 +774,8 @@ export class SpeechModelManager {
 
   /** Returns the number of bytes now in `part`. */
   private async transfer(
-    model: SpeechModel,
-    file: SpeechModelFile,
+    model: StoredModel,
+    file: StoredFile,
     part: string,
     offset: number,
     signal: AbortSignal,

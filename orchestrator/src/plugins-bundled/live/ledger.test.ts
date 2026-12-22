@@ -317,6 +317,7 @@ test('V14 muted just before the pause: both results kept, nothing said, no new w
 test('V15 strict local mode names what would leave the machine', () => {
   const local = { id: 'inspect', local: true };
   assert.deepEqual(strictLocalBlockers({ id: 'simulation' }, local), []);
+  assert.deepEqual(strictLocalBlockers({ id: 'chain', parts: { stt: 'sherpa-local', dialogue: 'simulation', tts: 'desktop-voice' } }, local), []);
   assert.deepEqual(strictLocalBlockers({ id: 'gpt-live' }, local), ['gpt-live']);
   assert.deepEqual(strictLocalBlockers({ id: 'chain', parts: { stt: 'sherpa-local', dialogue: 'some-cloud-llm', tts: 'piper' } }, local), ['some-cloud-llm']);
   assert.deepEqual(strictLocalBlockers({ id: 'chain', parts: { stt: 'sherpa-local', tts: 'piper' } }, local), ['missing']);
