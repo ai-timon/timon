@@ -40,6 +40,7 @@
     },
     "errors": {
       "denied": "Permission micro refusée. Autorisez-la dans les réglages du système ou du navigateur.",
+      "service": "Le service vocal de ce navigateur est inaccessible ou désactivé. Essayez un autre navigateur, ou l'application de bureau Timon.",
       "capture": "Impossible d'ouvrir le micro.",
       "deviceFallback": "Le micro choisi a disparu : le défaut du système est utilisé.",
       "deviceLost": "Le micro a été débranché.",

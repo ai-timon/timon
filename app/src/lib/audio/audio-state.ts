@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 export const LATENCY_KEYS = ['micReady', 'firstTranscript', 'finalTranscript', 'firstResponse', 'playbackStart'] as const;
 export type LatencyKey = typeof LATENCY_KEYS[number];
 
-export type AudioErrorCode = 'denied' | 'capture' | 'device-fallback' | 'device-lost' | 'dictation' | 'output';
+export type AudioErrorCode = 'denied' | 'service' | 'capture' | 'device-fallback' | 'device-lost' | 'dictation' | 'output';
 
 export type AudioState = {
   /** The user cut their microphone: nothing may capture. */

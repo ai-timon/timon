@@ -40,6 +40,7 @@
     },
     "errors": {
       "denied": "Microphone permission refused. Allow it in your system or browser settings.",
+      "service": "This browser's speech service is unreachable or turned off. Try another browser, or the Timon desktop app.",
       "capture": "The microphone could not be opened.",
       "deviceFallback": "The chosen microphone is gone: the system default is used.",
       "deviceLost": "The microphone was disconnected.",

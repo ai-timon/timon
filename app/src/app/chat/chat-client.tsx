@@ -240,6 +240,7 @@ import {
   cancelLatency, endLatency, getAudioState, setAudioError, setMicCut, setTranscribing, startLatency, useAudioState,
 } from '@/lib/audio/audio-state';
 import { openMicrophone } from '@/lib/audio/devices';
+import { isWebSpeechRefusal, webSpeechRefusal } from '@/lib/dictation/web-speech-refusal';
 import { draftTurn } from '@/lib/send-preview';
 import { useComposerFiles, useComposerImages } from '@/lib/composer-attachments';
 import { chatOpening, chatSendReady } from '@/lib/chat-send-ready';
@@ -5873,8 +5874,33 @@ export function ChatClient({
       texteSessionRef.current = text;
       setInput(next);
     };
+    const closeDictation = () => {
+      manualStopRef.current = false;
+      clearDictationTimers();
+      recognitionRef.current = null;
+      setRecording(false);
+      setTranscribing(false);
+      // Nothing was heard: there is no transcription to have waited for.
+      if (sttOkRef.current) endLatency('finalTranscript', draftOwner);
+      else cancelLatency('finalTranscript', draftOwner);
+      cancelLatency('micReady', draftOwner);
+      cancelLatency('firstTranscript', draftOwner);
+      stopAudioVisualiser();
+    };
     recognition.onerror = (event) => {
-      if (manualStopRef.current) return;
+      if (manualStopRef.current || recognitionRef.current !== recognition) return;
+      if (webSpeech && isWebSpeechRefusal(event.error)) {
+        // Closed here, not on `onend`: Edge only sends it once stopped, and the
+        // button stayed on "Listening…" with the visualizer's microphone open.
+        closeDictation();
+        recognition.abort();
+        void webSpeechRefusal(event.error).then((refusal) => {
+          if (recognitionRef.current) return;
+          setAudioError(refusal);
+          toast.error(i18n(refusal === 'service' ? 'audioPanel.errors.service' : 'audioPanel.errors.denied'));
+        });
+        return;
+      }
       // A pause and an abort of ours are how sessions end, not failures.
       if (event.error !== 'no-speech' && event.error !== 'aborted') {
         setAudioError(event.error === 'not-allowed' || event.error === 'microphone-denied' ? 'denied'
@@ -5941,15 +5967,7 @@ export function ChatClient({
         }, DICTATION_RESTART_DELAY_MS);
         return;
       }
-      manualStopRef.current = false;
-      clearDictationTimers();
-      recognitionRef.current = null;
-      setRecording(false);
-      setTranscribing(false);
-      endLatency('finalTranscript', draftOwner);
-      cancelLatency('micReady', draftOwner);
-      cancelLatency('firstTranscript', draftOwner);
-      stopAudioVisualiser();
+      closeDictation();
       if (relanceApresConflitRef.current) {
         relanceApresConflitRef.current = false;
         // Let the system engine reclaim the mic before requesting it again.

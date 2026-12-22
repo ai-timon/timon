@@ -8,7 +8,7 @@ Dictate instead of typing: the mic in the chat composer writes what you say into
 How it works depends on where you open Timon:
 
 - **In the desktop app**, dictation runs **on your computer**. Timon uses a speech model that it downloads once, with your agreement. After that, dictation works offline and your voice never leaves your machine.
-- **In a browser**, Timon uses the browser's own speech recognition when it has one (Chrome, Edge, Safari, most mobile browsers). The browser usually sends the audio to its vendor's speech service, and dictation follows the language of Timon's interface. In a browser without speech recognition, such as Firefox, the mic says dictation is not available.
+- **In a browser**, Timon uses the browser's own speech recognition when it has one (Chrome, Edge, Safari, most mobile browsers). The browser usually sends the audio to its vendor's speech service, and dictation follows the language of Timon's interface. In a browser without speech recognition, such as Firefox, the mic says dictation is not available. When the browser blocks its speech service or has it turned off, Timon says so: try another browser, or the desktop app.
 
 The rest of this page is about the desktop app.
 

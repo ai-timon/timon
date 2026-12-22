@@ -10,6 +10,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { toast } from 'sonner';
 import { forgetAllChatMissions } from './chat-mission-cache';
 
 afterEach(() => forgetAllChatMissions());
@@ -651,7 +652,7 @@ test('an agent with no conversation yet shows the new-conversation state', async
 /** The browser's speech recognition: `say` plays what it heard. */
 function fakeSpeech() {
   type Handler = ((event: unknown) => void) | null;
-  const heard: { instance: { onresult: Handler; onend: Handler } | null } = { instance: null };
+  const heard: { instance: { onresult: Handler; onerror: Handler; onend: Handler } | null } = { instance: null };
   class FakeRecognition {
     lang = '';
     continuous = false;
@@ -663,7 +664,7 @@ function fakeSpeech() {
     constructor() { heard.instance = this; }
     start() { this.onstart?.({}); }
     stop() { this.onend?.({}); }
-    abort() { this.onend?.({}); }
+    abort() { this.onerror?.({ error: 'aborted' }); this.onend?.({}); }
   }
   return {
     Recognition: FakeRecognition,
@@ -671,6 +672,8 @@ function fakeSpeech() {
       const result = Object.assign([{ transcript: text, confidence: 1 }], { isFinal: true });
       heard.instance?.onresult?.({ resultIndex: 0, results: [result] });
     },
+    /** The browser gives up without closing the session: Edge sends no `end` until it is stopped. */
+    fail(error: string) { heard.instance?.onerror?.({ error }); },
   };
 }
 
@@ -693,6 +696,65 @@ test('dictation writes what was heard into the field', async () => {
     await chat.close();
   }
 });
+
+/** Starts a dictation the browser refuses with `error`, the site's microphone permission being `microphone`. */
+async function refusedDictation(error: string, microphone: PermissionState) {
+  const { getAudioState, resetAudioStateForTests } = await import('./audio/audio-state');
+  const speech = fakeSpeech();
+  const chat = await chatDom({ speech: speech.Recognition });
+  try {
+    Object.defineProperty(window.navigator, 'permissions', { value: { query: async () => ({ state: microphone }) }, configurable: true });
+    const before = toast.getHistory().length;
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('button[aria-label="Dictate a message"]')!.click(); });
+    await chat.React.act(async () => { speech.fail(error); });
+    await chat.settle();
+    return {
+      listening: document.querySelector('button[aria-label="Stop dictation"]') !== null,
+      error: getAudioState().error,
+      said: toast.getHistory().slice(before).map((entry) => String((entry as { title?: unknown }).title)),
+    };
+  } finally {
+    await chat.close();
+    resetAudioStateForTests();
+  }
+}
+
+test('a refused dictation stops listening at once, without waiting for the browser to close it', async () => {
+  assert.equal((await refusedDictation('not-allowed', 'granted')).listening, false);
+});
+
+for (const [error, microphone] of [['network', 'granted'], ['service-not-allowed', 'granted'], ['not-allowed', 'granted']] as const) {
+  test(`${error} with the microphone allowed is said as the browser's speech service, once`, async () => {
+    const refused = await refusedDictation(error, microphone);
+    assert.equal(refused.error, 'service');
+    assert.equal(refused.said.length, 1);
+    assert.match(refused.said[0]!, /speech service/);
+  });
+}
+
+test('not-allowed with the microphone refused is still said as a refused permission', async () => {
+  const refused = await refusedDictation('not-allowed', 'denied');
+  assert.equal(refused.error, 'denied');
+  assert.equal(refused.said.length, 1);
+  assert.match(refused.said[0]!, /permission refused/i);
+});
+
+for (const words of ['', 'Ask Indigo']) {
+  test(`the final transcription is ${words ? 'measured once words were heard' : 'not measured when nothing was heard'}`, async () => {
+    const { getAudioState, resetAudioStateForTests } = await import('./audio/audio-state');
+    const speech = fakeSpeech();
+    const chat = await chatDom({ speech: speech.Recognition });
+    try {
+      await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('button[aria-label="Dictate a message"]')!.click(); });
+      if (words) await chat.React.act(async () => { speech.say(words); });
+      await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('button[aria-label="Stop dictation"]')!.click(); });
+      assert.equal(getAudioState().latencies.finalTranscript !== null, words !== '');
+    } finally {
+      await chat.close();
+      resetAudioStateForTests();
+    }
+  });
+}
 
 /** A file event the browser would fire on the field, carrying `file`. */
 function fileEvent(type: 'paste' | 'drop', file: File) {
