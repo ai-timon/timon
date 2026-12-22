@@ -92,6 +92,8 @@ import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/te
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
 import { useSlashMenu } from './use-slash-menu';
+import { AudioPanel } from '@/components/audio/audio-panel';
+import { SendReview } from './send-review';
 import type {
   Agent,
   LiveStats,
@@ -260,7 +262,7 @@ export function mountComposerSlot(): () => void {
       { slot: CHAT_COMPOSER_SLOT, pluginId: '@timon/missions', fallback: true },
       ChatComposer,
     ));
-    undoers.push(register({ slot: CHAT_COMPOSER_ACTION_SLOT, pluginId: '@timon/missions' }, QuoteSelectionAction));
+    undoers.push(register({ slot: CHAT_COMPOSER_ACTION_SLOT, pluginId: '@timon/missions' }, ProductComposerActions));
   }
   return () => {
     if (--mountedChats === 0) {
@@ -323,6 +325,64 @@ function QuoteSelectionAction() {
   }, [setQuotes]);
   if (!c) return null;
   return <QuoteSelection key={c.currentMissionId} threadRef={c.threadRef} composerRef={c.taRef} onQuote={onQuote} />;
+}
+
+/** The product's one occupant of the action slot: what it adds beside send. */
+function ProductComposerActions() {
+  return (
+    <>
+      <QuoteSelectionAction />
+      <SendReviewAction />
+      <AudioPanelAction />
+    </>
+  );
+}
+
+function AudioPanelAction() {
+  const c = useContext(ChatComposerContext);
+  if (!c) return null;
+  return (
+    <AudioPanel
+      agentName={c.agent.name}
+      cwd={c.missionCwd ?? c.agent.cwd ?? null}
+      recording={c.recording}
+      responding={c.thinking}
+      gptLive={c.gptLive !== null}
+    />
+  );
+}
+
+/** Only with something to review, and never over a running dictation, which
+ *  writes into the same draft. */
+function SendReviewAction() {
+  const c = useContext(ChatComposerContext);
+  const boxed = usePendingAttachments(c?.attachmentBox ?? null);
+  const promptHistory = usePromptHistory(c?.agent.name || null);
+  const appearance = useChatAppearance();
+  if (!c || c.recording) return null;
+  const attachments = [
+    ...c.pendingImages.map((_, index) => i18n('audioPanel.review.image', { number: String(index + 1) })),
+    ...boxed.filter((item) => item.kind === 'image').map((item) => item.label),
+    ...c.pendingFiles.map((file) => file.name),
+  ];
+  if (!c.input.trim() && c.quotes.length === 0 && attachments.length === 0 && boxed.length === 0) return null;
+  return (
+    <SendReview
+      key={c.currentMissionId}
+      draft={c.input}
+      quotes={c.quotes}
+      boxed={boxed}
+      attachments={attachments}
+      canSend={c.sendReady !== false}
+      onKeep={(draft) => c.setInput(draft)}
+      onSend={(draft) => {
+        // `send` reads the store, which this write updates at once.
+        c.setInput(draft);
+        promptHistory.record(textWithQuotes(draft, c.quotes));
+        c.send(workingSendMode(appearance.enterWhileWorking, false));
+      }}
+    />
+  );
 }
 
 /** The chat input. Without a context (outside the chat) it paints nothing. */

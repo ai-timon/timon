@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { t as i18n } from '@/lib/i18n';
 import { copyToClipboard } from '@/lib/clipboard';
-import { regionalTag } from '@/lib/intl';
+import { speak } from '@/lib/audio/speech';
 import { Slot } from '@/lib/plugin-host/render';
 import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
 import { Button } from '@/components/ui/button';
@@ -292,7 +292,7 @@ function ReplyAction() {
 function ReadAloudAction() {
   const message = useChatMessage();
   const [speaking, setSpeaking] = useState(false);
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  const utterance = useRef<symbol | null>(null);
   useEffect(() => () => {
     if (utterance.current) window.speechSynthesis?.cancel();
   }, []);
@@ -306,19 +306,19 @@ function ReadAloudAction() {
     }
     const text = plainTextOf(message.html).replace(/\s+/g, ' ');
     if (!text) return;
-    const next = new SpeechSynthesisUtterance(text);
-    // A voice is picked by language and region: `fr` alone may get any French voice.
-    next.lang = regionalTag();
-    const done = () => {
-      if (utterance.current === next) utterance.current = null;
+    const turn = Symbol('read');
+    utterance.current = turn;
+    const outcome = speak(text, () => {
+      if (utterance.current !== turn) return;
+      utterance.current = null;
       setSpeaking(false);
-    };
-    next.onend = done;
-    next.onerror = done;
-    synth.cancel();
-    utterance.current = next;
-    setSpeaking(true);
-    synth.speak(next);
+    });
+    if (outcome === 'started') {
+      setSpeaking(true);
+      return;
+    }
+    utterance.current = null;
+    toast.error(i18n(outcome === 'cut' ? 'audioPanel.voiceIsCut' : 'audioPanel.outputUnavailable'));
   };
   return (
     <MessageActionButton

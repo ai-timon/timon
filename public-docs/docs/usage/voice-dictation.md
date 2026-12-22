@@ -8,7 +8,7 @@ Dictate instead of typing: the mic in the chat composer writes what you say into
 How it works depends on where you open Timon:
 
 - **In the desktop app**, dictation runs **on your computer**. Timon uses a speech model that it downloads once, with your agreement. After that, dictation works offline and your voice never leaves your machine.
-- **In a browser**, Timon uses the browser's own speech recognition when it has one (Chrome, Edge, Safari, most mobile browsers). The browser usually sends the audio to its vendor's speech service, and dictation follows the language of Timon's interface. In a browser without speech recognition, such as Firefox, the mic says dictation is not available.
+- **In a browser**, Timon uses the browser's own speech recognition when it has one (Chrome, Edge, Safari, most mobile browsers). The browser usually sends the audio to its vendor's speech service, and dictation follows the language of Timon's interface. In a browser without speech recognition, such as Firefox, the mic says dictation is not available. When the browser blocks its speech service or has it turned off, Timon says so: try another browser, or the desktop app.
 
 The rest of this page is about the desktop app.
 
@@ -166,6 +166,21 @@ limitations under the License.
 ```
 
 A model you add from a local folder keeps whatever licence its author gave it: Timon does not know it.
+
+## The audio panel
+
+The audio button in a conversation's composer opens one panel for what sound is doing. Its **Audio** tab shows the current state (listening, transcribing, waiting for a reply, playing, muted or error), the microphone and output in use, a level meter and a measure of each stage in milliseconds, or **Unavailable** when Timon cannot measure it. These measures stay in memory and are sent nowhere.
+
+- **Test microphone** shows the input level for up to 15 seconds and releases the microphone when it ends. Nothing is recorded or stored.
+- **Test sound output** plays a short sample through the system output. Timon offers no output selector.
+- **Cut my microphone** stops dictation and any live voice session and releases the device. **Cut Timon's voice** stops playback only: you can still dictate.
+- Under the advanced settings, you can choose the input device. The choice is kept on this computer. Dictation in a web browser uses the browser's own device.
+
+The **Preferences** tab sets the voice, its speed and volume, and the font and size of the audio and review windows. It also shows the agent's working folder. Changes apply at once and **Restore defaults** brings the initial values back.
+
+## Review before sending
+
+The eye button next to the composer opens your draft in a resizable editor, with a preview of the exact text that will be sent, quotes and attachments included. **Cancel** drops your edits, **Keep as draft** puts them in the composer, and **Send** sends them. It never changes the agent's saved instructions, and nothing is sent on its own.
 
 ## Microphone permission
 

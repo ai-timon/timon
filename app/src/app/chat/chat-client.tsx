@@ -237,6 +237,12 @@ import { regionalTag } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { formatMsgTime } from '@/lib/message-time';
 import { loadDraft, saveDraft, textWithQuotes, useChatDraft, useComposerQuotes } from '@/lib/composer-draft';
+import {
+  cancelLatency, endLatency, getAudioState, setAudioError, setMicCut, setTranscribing, startLatency, useAudioState,
+} from '@/lib/audio/audio-state';
+import { openMicrophone } from '@/lib/audio/devices';
+import { isWebSpeechRefusal, webSpeechRefusal } from '@/lib/dictation/web-speech-refusal';
+import { draftTurn } from '@/lib/send-preview';
 import { useComposerFiles, useComposerImages } from '@/lib/composer-attachments';
 import { chatOpening, chatSendReady } from '@/lib/chat-send-ready';
 import {
@@ -1619,15 +1625,15 @@ export function ChatClient({
     // A mic-exclusivity conflict has already been observed on this
     // device: the visualizer costs it the entire dictation there (cf.
     // lib/stt-mic-exclusif).
-    if (visualiseurInterdit()) return;
+    if (visualiseurInterdit() || getAudioState().micCut) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) return;
     visualiseurDemandeRef.current = true;
     const session = audioSessionRef.current + 1;
     audioSessionRef.current = session;
     let stream: MediaStream | null = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (audioSessionRef.current !== session) {
+      stream = (await openMicrophone({})).stream;
+      if (audioSessionRef.current !== session || getAudioState().micCut) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -4561,6 +4567,7 @@ export function ChatClient({
     // (TODO #714), which the daemon reads the same way, a sub-agent's words
     // included. A replay moves nothing: the bind takes this from the daemon's turn
     // state, an older page keeps it as it is.
+    if (payload.type === 'assistant' && !replaying.current) endLatency('firstResponse', draftOwnerRef.current);
     if (payload.type === 'assistant' && !replaying.current && !thinkingNow.current) setThinking(true);
 
     // Sub-agent internal traffic: when the parent invokes the Task / Agent
@@ -5376,8 +5383,9 @@ export function ChatClient({
     // draft (TODO #468): its text after the user's words, its images with
     // theirs.
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
-    const draftText = keepDraft ? (replay ?? spoken ?? '') : textWithQuotes(composerDraft.get(), quotes);
-    const fromBox = attachmentsForTurn(draftText.trim(), boxed);
+    const fromBox = keepDraft
+      ? attachmentsForTurn((replay ?? spoken ?? '').trim(), boxed)
+      : draftTurn(composerDraft.get(), quotes, boxed);
     const txt = fromBox.text;
     const imgs: PendingImage[] = edited ? edited.images.map((image) => ({
       id: crypto.randomUUID(),
@@ -5473,6 +5481,7 @@ export function ChatClient({
     }
     setThinking(true);
     setThinkingHint(null);
+    startLatency('firstResponse', draftOwner);
     // No optimistic append: the orchestrator logs each user input as a `user`
     // event on the bus, and the SSE delivers it back to us → ingest() renders
     // the bubble. That keeps reload-from-history and live in lockstep.
@@ -5765,8 +5774,16 @@ export function ChatClient({
     if (recording) {
       manualStopRef.current = true;
       clearDictationTimers();
+      startLatency('finalTranscript', draftOwner);
+      setTranscribing(true);
       recognitionRef.current?.stop();
       stopAudioVisualiser();
+      return;
+    }
+    if (getAudioState().micCut) {
+      toast.error(i18n('audioPanel.micIsCut'), {
+        action: { label: i18n('audioPanel.restoreMic'), onClick: () => setMicCut(false) },
+      });
       return;
     }
     if (dictationUnavailable) {
@@ -5813,6 +5830,8 @@ export function ChatClient({
       silenceTimerRef.current = window.setTimeout(() => {
         silenceTimerRef.current = null;
         manualStopRef.current = true;
+        startLatency('finalTranscript', draftOwner);
+        setTranscribing(true);
         recognition.stop();
       }, DICTATION_GRACE_MS);
     };
@@ -5821,6 +5840,7 @@ export function ChatClient({
     // local engine loads its model for ~2 s on a first start, and a timer
     // armed at the click would end the dictation before its first words.
     recognition.onstart = () => {
+      endLatency('micReady', draftOwner);
       derniereActiviteRef.current = Date.now();
       armSilenceTimer();
       // Local engine: the visualizer's microphone opens once the engine
@@ -5854,14 +5874,45 @@ export function ChatClient({
         return;
       }
       dictationDraftRef.current = written;
+      endLatency('firstTranscript', draftOwner);
       sttOkRef.current = true;
       derniereActiviteRef.current = Date.now();
       armSilenceTimer();
       texteSessionRef.current = text;
       setInput(next);
     };
+    const closeDictation = () => {
+      manualStopRef.current = false;
+      clearDictationTimers();
+      recognitionRef.current = null;
+      setRecording(false);
+      setTranscribing(false);
+      // Nothing was heard: there is no transcription to have waited for.
+      if (sttOkRef.current) endLatency('finalTranscript', draftOwner);
+      else cancelLatency('finalTranscript', draftOwner);
+      cancelLatency('micReady', draftOwner);
+      cancelLatency('firstTranscript', draftOwner);
+      stopAudioVisualiser();
+    };
     recognition.onerror = (event) => {
-      if (manualStopRef.current) return;
+      if (manualStopRef.current || recognitionRef.current !== recognition) return;
+      if (webSpeech && isWebSpeechRefusal(event.error)) {
+        // Closed here, not on `onend`: Edge only sends it once stopped, and the
+        // button stayed on "Listening…" with the visualizer's microphone open.
+        closeDictation();
+        recognition.abort();
+        void webSpeechRefusal(event.error).then((refusal) => {
+          if (recognitionRef.current) return;
+          setAudioError(refusal);
+          toast.error(i18n(refusal === 'service' ? 'audioPanel.errors.service' : 'audioPanel.errors.denied'));
+        });
+        return;
+      }
+      // A pause and an abort of ours are how sessions end, not failures.
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setAudioError(event.error === 'not-allowed' || event.error === 'microphone-denied' ? 'denied'
+          : event.error === 'microphone-lost' ? 'device-lost' : 'dictation');
+      }
       if (isLocalDictationError(event.error)) {
         dicteeFataleRef.current = true;
         const message = localDictationErrorMessage(event.error);
@@ -5923,11 +5974,7 @@ export function ChatClient({
         }, DICTATION_RESTART_DELAY_MS);
         return;
       }
-      manualStopRef.current = false;
-      clearDictationTimers();
-      recognitionRef.current = null;
-      setRecording(false);
-      stopAudioVisualiser();
+      closeDictation();
       if (relanceApresConflitRef.current) {
         relanceApresConflitRef.current = false;
         // Let the system engine reclaim the mic before requesting it again.
@@ -5936,6 +5983,9 @@ export function ChatClient({
     };
     recognitionRef.current = recognition;
     setRecording(true);
+    setAudioError(null);
+    startLatency('micReady', draftOwner);
+    startLatency('firstTranscript', draftOwner);
     recognition.start();
     // The visualizer opens a second mic stream, dismissed where the
     // recognition engine requires exclusive access to the mic (cf.
@@ -5946,6 +5996,15 @@ export function ChatClient({
    *  which can't capture a fresh `toggleDictation` closure. */
   const toggleDictationRef = useRef(toggleDictation);
   toggleDictationRef.current = toggleDictation;
+
+  /** "Cut my microphone" ends this chat's dictation the way its button does,
+   *  so the words already heard stay in the draft. */
+  const { micCut } = useAudioState();
+  useEffect(() => {
+    if (!micCut) return;
+    if (recognitionRef.current) toggleDictationRef.current?.();
+    stopAudioVisualiser();
+  }, [micCut, stopAudioVisualiser]);
 
   /** Push-to-talk: dictation is open while the configured key is held down.
    *  Read from the device (cf. lib/push-to-talk), re-read on every change so a
@@ -6008,6 +6067,7 @@ export function ChatClient({
       clearDictationTimers();
       recognition.abort();
       stopAudioVisualiser();
+      setTranscribing(false);
       const draft = dictationDraftRef.current;
       dictationDraftRef.current = null;
       const restored = draft ? cancelDictationDraft(draft, { owner: draftOwnerRef.current, text: composerDraft.get() }) : null;
@@ -6195,6 +6255,12 @@ export function ChatClient({
 
   const toggleGptLive = useCallback(() => {
     if (gptLiveState !== 'idle') { gptLiveStop(); return; }
+    if (getAudioState().micCut) {
+      toast.error(i18n('audioPanel.micIsCut'), {
+        action: { label: i18n('audioPanel.restoreMic'), onClick: () => setMicCut(false) },
+      });
+      return;
+    }
     liveDelegations.current = [];
     undelegatedTurn.current = null;
     liveThread.current = { id: activeMissionId.current };
