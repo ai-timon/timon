@@ -68,12 +68,13 @@ export function providersListHref(): string {
 /**
  * Opens the dialog on `target` from where no router is at hand (a toast, a
  * surface rendered outside the app router): Next keeps `useSearchParams` in
- * step with `history.pushState`, which is what the dialog reads.
+ * step with `history.pushState`, which is what the dialog reads. The state must
+ * not be Next's own (`__NA`): Next would take the entry for its own and ignore it.
  */
 export function openSettingsFromAnywhere(target: SettingsTarget = DEFAULT_TARGET): void {
   if (typeof window === 'undefined') return;
   void loadSettingsDialog().catch(() => undefined);
-  window.history.pushState(window.history.state, '', settingsHref(target));
+  window.history.pushState(null, '', settingsHref(target));
 }
 
 /**
@@ -91,7 +92,7 @@ export function captureSettingsReturn(): () => void {
     if (typeof window === 'undefined' || kept.length === 0) return;
     const url = currentUrl();
     for (const [key, value] of kept) url.searchParams.set(key, value);
-    window.history.pushState(window.history.state, '', relative(url));
+    window.history.pushState(null, '', relative(url));
   };
 }
 
