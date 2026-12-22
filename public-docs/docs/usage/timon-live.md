@@ -22,7 +22,7 @@ Click **Talk to Timon**: a call card opens and stays on screen while you move be
 - What you say a few seconds after hanging up is kept in the thread, marked as heard after the call, and never acted on.
 - Opening a call in another window or on another device ends the call here; the card says so.
 
-When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent, and Timon announces nothing: a result to tell you waits until you call it back. Say "Timon" to call it back (two rising notes), click **Call Timon back**, or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
+When what it hears is plainly not for it (people talking among themselves, you speaking to someone else, or asking it to step back), Timon says nothing: it plays two short falling notes and goes on standby, and the words that were not for it are erased from the thread. On standby, what the microphone hears is neither shown, kept nor sent (the ChatGPT voice is the exception, see [Voice engines](#voice-engines)), and Timon announces nothing: a result to tell you waits until you call it back. Say "Timon" to call it back (two rising notes), click **Call Timon back**, or type a message. When several people talk with Timon, it answers whoever speaks to it; when they talk among themselves about something it could help with, it asks once whether it may join in.
 
 In the desktop app, the call card offers **Hear "Timon" better** during standby: a small detector (6 to 14 MB depending on your language, downloaded once, checked against its published checksums) that runs on your computer and listens only for the name while Timon is on standby. It hears "Timon" even when the dictation writes it as another word. It keeps nothing and sends nothing: it only tells the call that the name was said. Without it, the name written by the dictation still calls Timon back, and so do the names the dictation often writes in its place ("Simon", "Timothy", "Jimon", "Tim on") when they are said the way one calls someone: alone, at the start of a phrase and set apart ("Simon, are you there?"), or at its end. "I saw Simon at lunch" does not.
 
@@ -42,6 +42,12 @@ Timon Live does not depend on one provider. Each way of talking is an engine, an
    - **Speaking** uses the desktop app's local voice once you have downloaded it, and your system's voices otherwise (see [The local voice](#the-local-voice)).
 2. **Simulated voice**: a scripted demonstration, with the microphone closed.
 
+A third engine is never used unless you name it: **ChatGPT voice** (experimental). Set **Preferred Timon Live voice engine** to `chatgpt-voice`. OpenAI's real-time voice then hears you and answers with its own voice, on the ChatGPT plan signed in to Codex on the computer Timon runs on: every account of this Timon uses that plan.
+
+- **Your voice goes to OpenAI** for the whole call, including on standby, and with it the names of the projects and agents you may start work on. It does not run when **everything on this machine** is on.
+- It has no access to your files, to the tools of Codex or to the services connected to your ChatGPT account. The work you ask for goes through Timon, with the same rights and the same record as with the voice chain. If the session tries to use anything else, Timon ends it.
+- It relies on a feature Codex still marks as experimental: a Codex update can break it. When it cannot open, the next engine takes the call and the card says so.
+
 A plugin can add its own engine, such as another provider's live voice; it is chosen by the same rule.
 
 The **Engines** button of the call card shows what a call uses: the engines in their order, the dictation, the provider and model of the dialogue (and why the one you named was passed over), the voice, and the rule.
@@ -56,9 +62,9 @@ Two settings in **Settings → Plugins → Timon Live** set the rule:
 
 ## The local voice
 
-The desktop app can speak with a neural voice computed on your computer: nothing Timon says is sent anywhere to be read aloud. It is not part of the app: open **Settings → Interface → Voice dictation**, and under **Timon Live's voice** click **Download** (about 64 MB). The same card shows its licence, pauses the download and deletes the voice. The next call uses it, with nothing else to set.
+The desktop app can speak with a neural voice computed on your computer: nothing Timon says is sent anywhere to be read aloud. It is not part of the app: open **Settings → Interface → Voice dictation**, and under **Timon Live's voice** click **Download**. The same card shows its licence, pauses the download and deletes the voice. The next call uses it, with nothing else to set.
 
-The first voice speaks French. When Timon runs in another language, in a browser or on a phone, or before the download, your system's voices speak as they always did. If the local voice breaks during a call, the system's take over until you hang up, unless **everything on this machine** is on: Timon then goes on without a voice, and its answers stay readable in the card.
+Three voices speak French, in two downloads: **Siwis** (about 64 MB), and **Jessica and Pierre** together (about 77 MB). To choose who speaks, write `siwis`, `jessica` or `pierre` in **Timon Live: the voice's name**; empty means the first one installed. When Timon runs in another language, in a browser or on a phone, or before the download, your system's voices speak as they always did. If the local voice breaks during a call, the system's take over until you hang up, unless **everything on this machine** is on: Timon then goes on without a voice, and its answers stay readable in the card.
 
 ## Asking for work
 
@@ -80,4 +86,4 @@ Work asked through Timon Live is **read-only** on your projects: the agents read
 
 ## Privacy
 
-With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. With the voice chain, your voice goes where your dictation sends it, and your words go to the AI provider that answers; the card names the engine in use. Words erased from the thread (standby, **Erase the thread**) are also forgotten by the answering provider's open session, which starts afresh; what that provider keeps on its own side follows its own rules. Timon Live announces a result only if your account can still see the project at the moment it speaks.
+With the simulated voice, nothing you say leaves your computer: the microphone stays closed and you type instead. With the voice chain, your voice goes where your dictation sends it, and your words go to the AI provider that answers; the card names the engine in use. With the ChatGPT voice, everything the microphone hears during the call goes to OpenAI. Words erased from the thread (standby, **Erase the thread**) are also forgotten by the answering provider's open session, which starts afresh; what that provider keeps on its own side follows its own rules. Timon Live announces a result only if your account can still see the project at the moment it speaks.
