@@ -21,6 +21,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerRoutes, LIVE_SETTING } = await import('./routes.js');
+const { RealtimeFailure } = await import('./realtime.js');
 const { LiveLedger } = await import('./ledger.js');
 const { LiveService } = await import('./service.js');
 const { inspectExecutor } = await import('./executor.js');
@@ -48,12 +49,19 @@ let providerReady = false;
 // The held dialogue models, as the routes start and end them.
 const warmed: string[] = [];
 const ended: string[] = [];
+const voice = { ready: true, fail: false, opened: [] as string[], ended: [] as string[] };
 registerRoutes(app, service, () => settingBool(LIVE_SETTING), {
   mayLaunch: () => launchAllowed,
   warmDialogue: (callId) => { warmed.push(callId); },
   endDialogue: (callId) => { ended.push(callId); },
   think: async (system, user, _callId, onText) => { shown.push(`${system}\n${user}`); writeText = onText ?? null; return modelAnswer(); },
   dialogueReady: async () => providerReady,
+  endVoice: (id) => { voice.ended.push(id); },
+  realtime: {
+    ready: () => voice.ready,
+    open: async (id) => { if (voice.fail) throw new RealtimeFailure('sign-in'); voice.opened.push(id); return 'ANSWER'; },
+    say: async (id) => voice.opened.includes(id),
+  },
   targets: () => [{ project: 'atlas', agents: ['lea', 'paul'] }],
   kinds: ['test-report', 'doc-review'],
 });
@@ -101,6 +109,8 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['POST', '/api/live/calls/lcall_x/announcements/next', { userSpeaking: false, playerBusy: false }],
   ['POST', '/api/live/calls/lcall_x/announcements/lann_x/confirm', {}],
   ['POST', '/api/live/calls/lcall_x/think', { turnId: 'u1', text: 'hi' }],
+  ['POST', '/api/live/calls/lcall_x/realtime', { sdp: 'v=0' }],
+  ['POST', '/api/live/calls/lcall_x/realtime/say', { kind: 'speech', text: 'hi' }],
 ];
 
 test('an anonymous caller is refused on every route', async () => {
@@ -228,6 +238,19 @@ test('the dialogue answers the owner only, with only what the account may launch
   modelAnswer = async () => { asks += 1; return asks === 1 ? 'LIVE_REPLY {"say": "", "wait": true, "work": null}' : 'LIVE_REPLY {"say": "Go on, I am listening.", "work": null}'; };
   const answered = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: { ...say, mustAnswer: true } });
   assert.equal(answered.json?.say, 'Go on, I am listening.');
+  // An empty answer that says neither "wait" nor "standby": asked once more, told to answer.
+  asks = 0;
+  modelAnswer = async () => { asks += 1; return `LIVE_REPLY {"standby": false, "wait": false, "say": "${asks === 1 ? '' : 'All right, I am pausing.'}", "work": null}`; };
+  const refilled = await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say });
+  assert.equal(refilled.json?.say, 'All right, I am pausing.');
+  assert.equal(asks, 2);
+  assert.match(shown.at(-1) ?? '', /has stopped talking: answer now/);
+  // Never once its first sentence is out: a second answer could contradict it.
+  asks = 0;
+  modelAnswer = async () => { asks += 1; writeText?.(start); return 'not a reply'; };
+  const broken = await lines({ ...say, stream: true }) as Array<{ failed?: { code: string } }>;
+  assert.equal(broken[1]?.failed?.code, 'live_dialogue_unreadable');
+  assert.equal(asks, 1);
   // Without mustAnswer, a wait is a silent wait.
   modelAnswer = async () => 'LIVE_REPLY {"say": "", "wait": true, "work": null}';
   assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say })).json?.wait, true);
@@ -250,6 +273,34 @@ test('the dialogue answers the owner only, with only what the account may launch
 
   assert.equal((await call('POST', `/api/live/calls/${callId}/close`, { cookie: admin, body: { mode: 'abandon' } })).status, 200);
   assert.equal((await call('POST', `/api/live/calls/${callId}/think`, { cookie: admin, body: say })).json?.code, 'live_call_not_open');
+});
+
+test('the real-time voice opens only for its own engine, its owner, and while the call is on', async () => {
+  const path = (id: string, end = '') => `/api/live/calls/${id}/realtime${end}`;
+  const open = async (id: string) => ((await call('POST', '/api/live/calls', { cookie: admin, body: { deviceId: 'device-rt', engine: { id } } })).json?.call as { id: string }).id;
+  const other = await open('simulation');
+  assert.equal((await call('POST', path(other), { cookie: admin, body: { sdp: 'v=0' } })).status, 409);
+  assert.deepEqual(voice.opened, [], 'a call opened with another engine never reaches the provider');
+  const callId = await open('chatgpt-voice');
+  assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: '' } })).status, 400);
+  voice.ready = false;
+  assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0' } })).json?.code, 'live_realtime_unavailable');
+  voice.ready = true;
+  const ada = sessionCookie((await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } })).res);
+  assert.equal((await call('POST', path(callId), { cookie: ada, body: { sdp: 'v=0' } })).status, 403);
+  const sam = sessionCookie((await call('POST', '/api/auth/login', { body: { email: 'sam@example.com', password: 'sam-secret' } })).res);
+  assert.equal((await call('POST', path(callId), { cookie: sam, body: { sdp: 'v=0' } })).status, 404);
+  assert.deepEqual((await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0', lang: 'fr-FR' } })).json, { sdp: 'ANSWER' });
+  assert.deepEqual(voice.opened, [callId]);
+  assert.equal((await call('POST', path(callId, '/say'), { cookie: admin, body: { kind: 'speech', text: 'Hello.' } })).status, 204);
+  voice.fail = true;
+  const failed = await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0' } });
+  assert.equal(failed.status, 502);
+  assert.deepEqual(failed.json?.params, { reason: 'sign-in' });
+  voice.ended.length = 0;
+  await call('POST', `/api/live/calls/${callId}/close`, { cookie: admin, body: { mode: 'hangup' } });
+  assert.ok(voice.ended.includes(callId), 'the voice goes with the call');
+  assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0' } })).json?.code, 'live_call_not_open');
 });
 
 test('switching Live off refuses new work but keeps the thread readable', async () => {

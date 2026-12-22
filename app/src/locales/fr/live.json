@@ -39,6 +39,7 @@
     "engine": {
       "chain": "Chaîne vocale",
       "simulation": "Voix simulée",
+      "realtime": "Voix de ChatGPT (expérimental)",
       "passedOver": "{engine} n'est pas utilisée : {reason}.",
       "why": {
         "not-local": "une de ses pièces peut quitter cet ordinateur",
@@ -46,7 +47,9 @@
         "failed": "elle n'a pas pu démarrer",
         "no-dictation": "aucune dictée n'est disponible ici",
         "no-voice": "ce navigateur n'a pas de voix",
-        "no-dialogue": "aucun fournisseur d'IA ne peut tenir la conversation"
+        "no-dialogue": "aucun fournisseur d'IA ne peut tenir la conversation",
+        "not-chosen": "il ne sert que si les réglages le nomment",
+        "no-codex": "le CLI Codex n’est pas installé"
       },
       "desktopVoice": "Voix locale (cet ordinateur)",
       "systemVoice": "Voix du système",
@@ -148,6 +151,10 @@
       "replyUnknown": "(Simulation) Je vous entends. Dans cette démonstration, je ne comprends que les phrases du scénario.",
       "actionTests": "Lire le dernier rapport de tests et donner un verdict.",
       "actionDocs": "Relire la documentation et signaler les consignes contradictoires."
+    },
+    "realtime": {
+      "failed": "La voix de ChatGPT n’a pas démarré : vérifiez que Codex est connecté avec ChatGPT. Vous pouvez continuer par écrit.",
+      "lost": "La voix de ChatGPT s’est arrêtée. Vous pouvez continuer par écrit, ou raccrocher et rappeler."
     }
   }
 }

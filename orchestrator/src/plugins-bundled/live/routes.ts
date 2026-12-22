@@ -16,13 +16,17 @@ import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
 import { rejectIfDenied, requestHasPermission, requireAuth } from '../../users/identity.js';
+import { RealtimeFailure, realtimePrompt, type RealtimeSessions } from './realtime.js';
 import { isLiveError, type JobRow, type LiveError } from './ledger.js';
 import { engineParts, strictLocalBlockers, type LiveService } from './service.js';
 import { DialogueUnavailable, dialogueSystemPrompt, dialogueUserMessage, earlySay, parseDialogueReply, type DialogueTarget } from './dialogue.js';
 
 export const LIVE_SETTING = 'TIMON_LIVE_ENABLED';
+/** The engine id of the real-time voice, as the window declares it. */
+export const REALTIME_ENGINE = 'chatgpt-voice';
 
 const Id = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+const Lang = z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/);
 const PartName = z.string().regex(/^[a-z0-9-]{1,40}$/);
 
 const OpenBody = z.object({
@@ -59,12 +63,15 @@ const ThinkBody = z.object({
   turnId: Id,
   text: z.string().trim().min(1).max(4_000),
   /** The person's language setting (a BCP 47 tag), for words that do not show one. */
-  lang: z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/).optional(),
+  lang: Lang.optional(),
   /** The person stopped talking after a turn Timon waited on: it answers now. */
   mustAnswer: z.boolean().optional(),
   /** The window reads a reply in two lines: its first sentence as soon as it is written, then the whole of it. */
   stream: z.boolean().optional(),
 }).strict();
+
+const RealtimeBody = z.object({ sdp: z.string().min(1).max(64_000), lang: Lang.optional() }).strict();
+const RealtimeSayBody = z.object({ kind: z.enum(['speech', 'user']), text: z.string().trim().min(1).max(4_000) }).strict();
 
 /** What kind of failure a dialogue step met, never its text: a timeout, a code, or the error's class. */
 export function dialogueFailureKind(err: unknown): string {
@@ -148,11 +155,15 @@ export type RouteDeps = {
   warmDialogue?: (callId: string, system: string) => void;
   /** The call ended: its dialogue model goes. */
   endDialogue?: (callId: string) => void;
+  /** The call ended: its real-time voice goes. */
+  endVoice?: (callId: string) => void;
   /** Whether `think` can answer right now (a provider able to run without
    *  tools is active). Wired is not ready: without it, `think` counts as absent. */
   dialogueReady?: () => Promise<boolean>;
   /** Which provider and model would hold the dialogue now (names only, for the engines screen). */
   dialogueChoice?: () => Promise<{ backend: string; model: string | undefined; note: string | null } | { unavailable: string }>;
+  /** The real-time voice's sessions, and whether one can be opened here. Absent: that engine is not offered. */
+  realtime?: Pick<RealtimeSessions, 'open' | 'say'> & { ready: () => boolean };
   /** The projects, with their agents, the account may start work on. */
   targets: (userId: string) => DialogueTarget[];
   /** The job kinds the executor accepts. */
@@ -166,6 +177,8 @@ export type RouteDeps = {
 
 export function registerRoutes(router: Router, service: LiveService, enabled: () => boolean, deps: RouteDeps): void {
   const { ledger } = service;
+  /** A call that ended takes its held dialogue model and its real-time voice with it. */
+  const endOf = (callId: string): void => { deps.endDialogue?.(callId); deps.endVoice?.(callId); };
   const names = deps.names ?? { project: (slug: string) => slug, agent: (name: string) => name };
   const view = (job: JobRow, callId: string | null) => ({ ...publicJob(job, callId), projectName: names.project(job.project), agentName: names.agent(job.agent) });
 
@@ -185,6 +198,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       executor: { id: service.executor.id, local: service.executor.local, simulated: service.executor.id === 'inspect' },
       dialogue,
       dialogueProvider,
+      realtime: deps.realtime?.ready() ?? false,
       engine: deps.engineRule?.() ?? { preferred: 'auto', localOnly: false, nearVoice: true },
     });
   });
@@ -201,7 +215,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     // The held dialogue models of the erased calls go too: they still have the words in mind.
     const erased = ledger.openCallIds(user);
     ledger.purgeThread(user);
-    for (const id of erased) deps.endDialogue?.(id);
+    for (const id of erased) endOf(id);
     res.status(204).end();
   });
 
@@ -223,7 +237,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     const before = ledger.openCallIds(user);
     const opened = ledger.openCall(user, deviceId, engineName);
     const still = new Set(ledger.openCallIds(user));
-    for (const id of before) if (!still.has(id)) deps.endDialogue?.(id);
+    for (const id of before) if (!still.has(id)) endOf(id);
     // The model warms up only for someone allowed to run it (`/think` asks the same).
     if (!isLiveError(opened) && engine.id === 'chain' && deps.think && requestHasPermission(req, 'missions:spawn')) deps.warmDialogue?.(opened.id, dialogueSystemPrompt(deps.kinds));
     answer(res, opened, (call) => ({ call }), 201);
@@ -243,7 +257,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     const parsed = CloseBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_close_invalid', 'mode is hangup or abandon')); return; }
     const closed = ledger.closeCall(String(req.params.id), user, parsed.data.mode);
-    if (!isLiveError(closed)) deps.endDialogue?.(closed.id);
+    if (!isLiveError(closed)) endOf(closed.id);
     answer(res, closed, (call) => ({ call }));
   });
 
@@ -251,7 +265,7 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     const user = person(req, res);
     if (!user) return;
     const finished = ledger.finishCall(String(req.params.id), user);
-    if (!isLiveError(finished)) deps.endDialogue?.(finished.id);
+    if (!isLiveError(finished)) endOf(finished.id);
     answer(res, finished, (call) => ({ call }));
   });
 
@@ -322,6 +336,49 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     answer(res, ledger.nextAnnouncement(String(req.params.id), user, parsed.data), (announcement) => ({ announcement: announcement && { ...announcement, projectName: names.project(announcement.project), agentName: names.agent(announcement.agent) } }));
   });
 
+  /** The person's own open call, or null after answering the refusal. */
+  const ownOpenCall = (req: Request, res: Response): { id: string; user: string } | null => {
+    const user = person(req, res);
+    if (!user) return null;
+    // It uses a provider of this installation: the same right as a chat's.
+    if (rejectIfDenied(req, res, 'missions:spawn')) return null;
+    if (!enabled()) { res.status(409).json(apiError('live_disabled', 'Timon Live is off')); return null; }
+    const id = String(req.params.id);
+    const call = ledger.call(id);
+    if (!call || call.user_id !== user) { res.status(404).json(apiError('live_call_not_found', 'call not found')); return null; }
+    if (call.status !== 'open') { res.status(409).json(apiError('live_call_not_open', 'this call no longer accepts work')); return null; }
+    return { id, user };
+  };
+
+  // The real-time voice: the window's session offer in, the provider's answer out. The sound never passes here.
+  router.post('/api/live/calls/:id/realtime', async (req, res) => {
+    const own = ownOpenCall(req, res);
+    if (!own) return;
+    const parsed = RealtimeBody.safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json(apiError('live_realtime_invalid', 'a session offer is required')); return; }
+    if (!deps.realtime?.ready()) { res.status(409).json(apiError('live_realtime_unavailable', 'no real-time voice is available here')); return; }
+    // The call was opened for another engine (one that may have promised to stay on this machine): it does not change on the way.
+    if (ledger.call(own.id)?.engine !== REALTIME_ENGINE) { res.status(409).json(apiError('live_realtime_unavailable', 'this call was opened with another engine')); return; }
+    try {
+      res.json({ sdp: await deps.realtime.open(own.id, parsed.data.sdp, realtimePrompt(deps.targets(own.user), parsed.data.lang)) });
+    } catch (err) {
+      const kind = err instanceof RealtimeFailure ? err.kind : 'refused';
+      console.warn(`[live] real-time voice failed (${kind})`);
+      res.status(502).json(apiError('live_realtime_failed', 'the real-time voice did not start', { reason: kind }));
+    }
+  });
+
+  router.post('/api/live/calls/:id/realtime/say', async (req, res) => {
+    const own = ownOpenCall(req, res);
+    if (!own) return;
+    const parsed = RealtimeSayBody.safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json(apiError('live_realtime_say_invalid', 'a kind and a text (4000 characters max) are required')); return; }
+    let said = false;
+    try { said = await deps.realtime?.say(own.id, parsed.data.kind, parsed.data.text) ?? false; } catch { said = false; }
+    if (!said) { res.status(409).json(apiError('live_realtime_unavailable', 'this call has no real-time voice')); return; }
+    res.status(204).end();
+  });
+
   // The chain's dialogue step: Timon's spoken answer to a finalized turn, and
   // the work it proposes. Nothing is started here: the browser posts the
   // proposal like any other, and the ledger checks it.
@@ -364,9 +421,18 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
       const system = dialogueSystemPrompt(deps.kinds);
       const ask = (mustAnswer: boolean | undefined): Promise<string> => deps.think!(system, dialogueUserMessage(deps.targets(user), history, parsed.data.text, { lang: parsed.data.lang, mustAnswer }), callId, onText);
       let reply = parseDialogueReply(await ask(parsed.data.mustAnswer));
-      // Waiting while the person has stopped talking would leave them unanswered: asked once more, then unreadable.
-      if (reply?.wait && parsed.data.mustAnswer) reply = parseDialogueReply(await ask(true));
-      if (!reply || (reply.wait && parsed.data.mustAnswer)) { finish(502, apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer')); return; }
+      // An unreadable answer (often an empty one that says neither "wait" nor "standby"), or a wait while the
+      // person has stopped talking, would leave them unanswered: asked once more, told to answer. Never once
+      // its first sentence is out, which a second answer would contradict.
+      if (!early && (!reply || (reply.wait && parsed.data.mustAnswer))) {
+        console.info(`[live] dialogue asked again (${reply ? 'wait' : 'unreadable'})`);
+        reply = parseDialogueReply(await ask(true));
+      }
+      if (!reply || (reply.wait && parsed.data.mustAnswer)) {
+        console.warn('[live] dialogue failed (unreadable)');
+        finish(502, apiError('live_dialogue_unreadable', 'the dialogue model gave no readable answer'));
+        return;
+      }
       // How long the model took, never what was said: where a spoken answer's wait goes.
       console.info(`[live] dialogue answered in ${Date.now() - began} ms (${reply.standby ? 'standby' : reply.wait ? 'wait' : reply.work ? 'with work' : 'words'})`);
       finish(200, reply);

@@ -74,6 +74,8 @@ export type LiveSnapshot = {
   realMicrophone: boolean;
   /** Whether the daemon has a provider for the chain's dialogue. */
   dialogue: boolean;
+  /** Whether the daemon can open the real-time voice. */
+  realtime: boolean;
   /** The rule the daemon sets: an engine id or `auto`, "local only", and "only the voice near the microphone". */
   rule: { preferred: string; localOnly: boolean; nearVoice: boolean; parts: PartsRule };
   dialogueProvider: DialogueProviderView;
@@ -106,7 +108,7 @@ export type SessionDeps = {
 
 const INITIAL: LiveSnapshot = {
   enabled: null, simulatedExecutor: false, cardOpen: false, phase: 'idle', callId: null, engine: null,
-  engineLabel: '', realMicrophone: false, dialogue: false, dialogueProvider: null,
+  engineLabel: '', realMicrophone: false, dialogue: false, dialogueProvider: null, realtime: false,
   rule: { preferred: 'auto', localOnly: false, nearVoice: true, parts: { dictation: '', voice: '', voiceName: '' } },
   bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, standby: false, error: '',
 };
@@ -176,6 +178,7 @@ export function createLiveSession(deps: SessionDeps) {
       enabled: res.body.enabled === true,
       simulatedExecutor: executor?.simulated === true,
       dialogue: res.body.dialogue === true,
+      realtime: res.body.realtime === true,
       dialogueProvider: readProvider(res.body.dialogueProvider),
       rule: {
         preferred: typeof rule?.preferred === 'string' && rule.preferred ? rule.preferred : 'auto',

@@ -24,7 +24,8 @@ import { dictationLang } from '@/lib/dictation/recognition';
 import { chainDeclaration, chainEngine, chainLocality, type ChainParts } from '@/lib/live/chain';
 import { desktopSpeaker, installedVoices, voiceBridge } from '@/lib/live/desktop-speaker';
 import { simulatedEngine, type DemoScript } from '@/lib/live/engine';
-import { dictationListener, dictationPartOf, liveDictationRoute, playCue, readLines, serverThinker, systemSpeaker } from '@/lib/live/parts';
+import { dictationListener, dictationPartOf, liveDictationRoute, playCue, readLines, serverThinker, streamLevels, systemSpeaker } from '@/lib/live/parts';
+import { REALTIME_ENGINE_ID, realtimeEngine, webrtcWire } from '@/lib/live/realtime';
 import { chooseLiveEngine, liveEngines, registerLiveEngine, type LiveEngineEntry } from '@/lib/live/registry';
 import { createLiveSession, type ChosenEngine, type LiveAnnouncement, type LiveFetch, type LiveSession, type LiveSnapshot } from '@/lib/live/session';
 import { chooseLiveSpeaker, expectedLiveSpeaker, liveSpeakers, registerLiveSpeaker, type LiveSpeakerEntry } from '@/lib/live/speakers';
@@ -176,7 +177,8 @@ function describeEngines(): EnginesView {
   const route = liveDictationRoute(snap.rule.parts.dictation).route;
   const preview = route.startsWith('unavailable') ? null : dictationPartOf(route);
   return {
-    engines: liveEngines().map((e) => ({ id: e.id, label: e.label })),
+    // The order a call follows: an engine used only when named is not in it otherwise.
+    engines: liveEngines().filter((e) => e.id !== REALTIME_ENGINE_ID || snap.rule.preferred === e.id).map((e) => ({ id: e.id, label: e.label })),
     preferred: snap.rule.preferred,
     localOnly: snap.rule.localOnly,
     nearVoice: snap.rule.nearVoice,
@@ -210,7 +212,25 @@ function productEngines(): LiveEngineEntry[] {
     availability: async () => ({ ok: true }),
     create: () => simulatedEngine(demoScript(), windowTimers),
   };
-  return [chain, simulation];
+  // One speech model at the provider. The person's voice leaves this computer and it draws on their
+  // plan: only when the settings name it, never picked by `auto`.
+  const realtime: LiveEngineEntry = {
+    id: REALTIME_ENGINE_ID,
+    get label() { return t('live.engine.realtime'); },
+    locality: () => 'remote',
+    declaration: () => ({ id: REALTIME_ENGINE_ID }),
+    async availability() {
+      const snap = getSession().snapshot();
+      if (snap.rule.preferred !== REALTIME_ENGINE_ID) return { ok: false, reason: 'not-chosen' };
+      return snap.realtime ? { ok: true } : { ok: false, reason: 'no-codex' };
+    },
+    create: () => realtimeEngine({
+      wire: webrtcWire(liveFetch, { lang: () => dictationLang(), levels: streamLevels }),
+      thinker: dialogueReady ? serverThinker(liveFetch, { lang: () => dictationLang() }) : null,
+      notice: (why) => t(why === 'no-dialogue' ? 'live.chain.noDialogue' : `live.realtime.${why}`),
+    }),
+  };
+  return [chain, simulation, realtime];
 }
 
 async function chooseEngine(rule: LiveSnapshot['rule'], dialogue: boolean): Promise<ChosenEngine | null> {

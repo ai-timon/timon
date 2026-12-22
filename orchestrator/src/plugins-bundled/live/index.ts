@@ -29,6 +29,9 @@ import { WARM_UP, dialogueSessions, type HeldModel } from './held-dialogue.js';
 import { turnReply } from '../../agent-request-replies.js';
 import { bus, type BusEvent } from '../../bus.js';
 import { db, dbApi } from '../../db.js';
+import { backendBinaryAvailable } from '../../backends/binary-check.js';
+import { getHost } from '../../host/index.js';
+import { systemEnv } from '../../secrets/env.js';
 import { readOnlyBackendRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
 import { settingBool, settingStr } from '../../settings.js';
 import { agentRegisteredProject } from '../../users/agent-access.js';
@@ -36,6 +39,7 @@ import { projectAccess, projectAllows } from '../../users/project-access.js';
 import { INSPECT_KINDS, inspectExecutor, type LiveExecutor } from './executor.js';
 import { LiveLedger, type JobRow } from './ledger.js';
 import { LIVE_JOB_META_KEY, missionsExecutor } from './missions.js';
+import { realtimeSessions, type AppServerProcess } from './realtime.js';
 import { LIVE_SETTING, registerRoutes } from './routes.js';
 import { LiveService } from './service.js';
 
@@ -136,11 +140,15 @@ export function apply(ctx: Context): void {
   const mayLaunch = (userId: string, project: string) => projectAllows({ id: userId, isSuperadmin: false }, project, 'launch');
   const dialogue = dialogueSessions({ hold: holdDialogue, once: toollessThink, timeoutMs: DIALOGUE_TIMEOUT_MS });
   ctx.effect(() => () => dialogue.closeAll());
+  const realtime = realtimeSessions({ spawn: startAppServer });
+  ctx.effect(() => () => realtime.closeAll());
   registerRoutes(ctx.http.router(), service, enabled, {
     mayLaunch,
     think: dialogue.think,
     warmDialogue: dialogue.warm,
     endDialogue: dialogue.end,
+    endVoice: realtime.end,
+    realtime: { open: realtime.open, say: realtime.say, ready: () => backendBinaryAvailable('codex') },
     dialogueReady,
     dialogueChoice,
     targets: (userId) => launchTargets(userId, mayLaunch),
@@ -158,6 +166,11 @@ export function apply(ctx: Context): void {
       parts: { dictation: settingStr('TIMON_LIVE_DICTATION'), voice: settingStr('TIMON_LIVE_VOICE'), voiceName: settingStr('TIMON_LIVE_VOICE_NAME') },
     }),
   });
+}
+
+/** The Codex CLI's app server, with none of the person's MCP servers: this session has no use for a tool. */
+function startAppServer(cwd: string): AppServerProcess {
+  return getHost().spawn('codex', ['app-server', '-c', 'mcp_servers={}'], { cwd, env: systemEnv(), stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as AppServerProcess;
 }
 
 /** The projects the account may start work on, each with its agents. Names only. */

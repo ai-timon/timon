@@ -13,6 +13,8 @@ export type Locality = 'local' | 'remote' | 'unknown';
 export const ENGINE_PARTS: Readonly<Record<string, Locality>> = {
   simulation: 'local',
   'gpt-live': 'remote',
+  // One speech model at the provider hears and speaks.
+  'chatgpt-voice': 'remote',
   // The desktop app's sherpa dictation and Piper synthesis run on this machine.
   'sherpa-local': 'local',
   piper: 'local',

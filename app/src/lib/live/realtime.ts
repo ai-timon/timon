@@ -1,0 +1,273 @@
+/**
+ * The real-time engine: one speech model at a provider hears the person and
+ * answers with its own voice. The sound goes straight between this window and
+ * the provider; the daemon only trades the session offer.
+ *
+ * Timon keeps three things to itself. Work: what the model hands over goes
+ * through the dialogue step, and the server decides. Silence: the person
+ * speaking over Timon mutes it here at once, without waiting for the provider
+ * to notice. And the thread: both sides' words are recorded turn by turn.
+ */
+import type { EngineEvents, LiveEngine, SpeakOutcome } from './engine';
+import type { LiveThinker } from './chain';
+import { bargeIn } from './parts';
+import type { LiveFetch } from './session';
+
+export const REALTIME_ENGINE_ID = 'chatgpt-voice';
+
+export type WireHandlers = {
+  event: (event: Record<string, unknown>) => void;
+  /** The microphone's level. */
+  level: (at: number, level: number) => void;
+  /** The connection ended without being asked to. */
+  lost: () => void;
+};
+
+/** What carries the call's sound and events. */
+export type RealtimeWire = {
+  open(callId: string, handlers: WireHandlers): Promise<void>;
+  /** Silences the provider's voice here, or lets it be heard again. */
+  mute(on: boolean): void;
+  send(callId: string, kind: 'speech' | 'user', text: string): Promise<boolean>;
+  close(): void;
+};
+
+/** A text handed to the voice that it never says: not waited for longer. */
+const SPEAK_DEADLINE_MS = 30_000;
+/** How long the end of a turn may follow the hand-over it asked for. */
+const TURN_END_MS = 2_500;
+
+const record = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {});
+const turnIdOf = (v: unknown, fallback: string): string => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(v) ? v : fallback);
+
+export function realtimeEngine(deps: {
+  wire: RealtimeWire;
+  thinker: Pick<LiveThinker, 'think'> | null;
+  /** What Timon writes when the voice is not there (`failed`, `lost`), or when nobody can record the work (`no-dialogue`). */
+  notice: (why: 'failed' | 'lost' | 'no-dialogue') => string;
+  now?: () => number;
+}): LiveEngine {
+  const now = deps.now ?? (() => Date.now());
+  const barge = bargeIn();
+  let events: EngineEvents | null = null;
+  let callId = '';
+  let seq = 0;
+  let stopped = false;
+  let heard = '';
+  let talking = false;
+  /** The turn whose voice the person cut: silent to its end. */
+  let muted = false;
+  let saying: { resolve: (o: SpeakOutcome) => void; timer: ReturnType<typeof setTimeout>; begun: boolean } | null = null;
+  /** The last request handed over for each turn, until the turn ends (the model may refine it). */
+  const handed = new Map<string, { text: string; timer: ReturnType<typeof setTimeout> }>();
+  const done = new Set<string>();
+  const id = (prefix: string): string => { seq += 1; return `${prefix}${now().toString(36)}${seq.toString(36)}`; };
+
+  function settle(outcome: SpeakOutcome): void {
+    if (!saying) return;
+    clearTimeout(saying.timer);
+    const { resolve } = saying;
+    saying = null;
+    resolve(outcome);
+  }
+
+  function voice(on: boolean): void {
+    if (talking === on) return;
+    talking = on;
+    barge.timonSpeaking(on, now());
+    events?.speaking(on);
+  }
+
+  function cut(): void {
+    if (!talking || muted) return;
+    muted = true;
+    deps.wire.mute(true);
+    voice(false);
+    if (saying?.begun) settle('interrupted');
+  }
+
+  async function handOver(turnId: string, text: string): Promise<void> {
+    if (!deps.thinker) { void speak(deps.notice('no-dialogue')); return; }
+    const reply = await deps.thinker.think(callId, turnId, text, { mustAnswer: true });
+    if (stopped) return;
+    if (!reply.ok) { void speak(deps.notice('no-dialogue')); return; }
+    // The session says itself whether the work was recorded.
+    if (reply.work) events?.proposal({ proposalKey: id('p'), turnId, project: reply.work.project, jobs: reply.work.jobs.map((job, at) => ({ ...job, key: `J${at + 1}` })) });
+    else if (reply.say) void speak(reply.say);
+  }
+
+  /** The person's turn is whole: recorded first, then what it asked for. */
+  function endOfTurn(turnId: string, text: string): void {
+    if (done.has(turnId)) return;
+    done.add(turnId);
+    heard = '';
+    events?.userSpeaking(false, '');
+    const asked = handed.get(turnId);
+    if (asked) { clearTimeout(asked.timer); handed.delete(turnId); }
+    const words = text.trim() || asked?.text || '';
+    if (!words) return;
+    events?.turn({ turnId, role: 'user', text: words });
+    if (asked) void handOver(turnId, words);
+  }
+
+  function onEvent(event: Record<string, unknown>): void {
+    if (stopped) return;
+    const turn = record(event.turn);
+    switch (event.type) {
+      case 'input_transcript.added': {
+        const text = record(event.item).text;
+        if (typeof text !== 'string') return;
+        heard += text;
+        events?.userSpeaking(true, heard.trim());
+        return;
+      }
+      case 'turn.created':
+        if (turn.role !== 'assistant') return;
+        if (muted) { muted = false; deps.wire.mute(false); }
+        if (saying) saying.begun = true;
+        voice(true);
+        return;
+      case 'turn.done': {
+        const text = typeof turn.transcript === 'string' ? turn.transcript.trim() : '';
+        if (turn.role === 'user') { endOfTurn(turnIdOf(turn.id, id('u')), text); return; }
+        if (turn.role !== 'assistant') return;
+        voice(false);
+        // A text the session gave is already in the thread, in its own words.
+        if (saying?.begun) settle('done');
+        else if (text) events?.turn({ turnId: turnIdOf(turn.id, id('a')), role: 'assistant', text });
+        return;
+      }
+      case 'delegation.created': {
+        const item = record(event.item);
+        const text = Array.isArray(item.content) ? item.content.map((c) => record(c).text).filter((t) => typeof t === 'string').join(' ').trim() : '';
+        const turnId = turnIdOf(item.user_bidi_turn_id, id('u'));
+        if (!text) return;
+        const before = handed.get(turnId);
+        if (before) clearTimeout(before.timer);
+        if (done.has(turnId)) { void handOver(turnId, text); return; }
+        handed.set(turnId, { text, timer: setTimeout(() => endOfTurn(turnId, text), TURN_END_MS) });
+        return;
+      }
+      default:
+    }
+  }
+
+  function lose(why: 'failed' | 'lost'): void {
+    if (stopped) return;
+    voice(false);
+    settle('stopped');
+    deps.wire.close();
+    events?.microphoneLost?.();
+    events?.turn({ turnId: id('a'), role: 'assistant', text: deps.notice(why) });
+  }
+
+  function speak(text: string): Promise<SpeakOutcome> {
+    if (stopped) return Promise.resolve('stopped');
+    settle('interrupted');
+    return new Promise((resolve) => {
+      const mine = { resolve, begun: false, timer: setTimeout(() => { if (saying === mine) settle('interrupted'); }, SPEAK_DEADLINE_MS) };
+      saying = mine;
+      void deps.wire.send(callId, 'speech', text).catch(() => false).then((sent) => { if (!sent && saying === mine) settle('stopped'); });
+    });
+  }
+
+  return {
+    id: REALTIME_ENGINE_ID,
+    capabilities: { realMicrophone: true, bargeIn: true, local: false },
+    async start(handlers, call) {
+      events = handlers;
+      callId = call.callId;
+      try {
+        await deps.wire.open(callId, {
+          event: onEvent,
+          level: (at, level) => { if (barge.sample(at, level)) cut(); },
+          lost: () => lose('lost'),
+        });
+      } catch { lose('failed'); }
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      for (const { timer } of handed.values()) clearTimeout(timer);
+      handed.clear();
+      settle('stopped');
+      deps.wire.close();
+    },
+    hear(text) {
+      if (stopped) return;
+      cut();
+      const turnId = id('u');
+      events?.turn({ turnId, role: 'user', text });
+      void deps.wire.send(callId, 'user', text).catch(() => false);
+    },
+    speak,
+    interrupt: cut,
+  };
+}
+
+const ICE_TIMEOUT_MS = 5_000;
+
+/** The browser's wire: WebRTC to the provider, the offer traded by the daemon. */
+export function webrtcWire(fetch: LiveFetch, opts: { lang?: () => string; levels: (stream: MediaStream, onLevel: (at: number, level: number) => void) => () => void }): RealtimeWire {
+  let peer: RTCPeerConnection | null = null;
+  let mic: MediaStream | null = null;
+  let stopLevels: (() => void) | null = null;
+  let closed = false;
+  const audio = typeof Audio === 'undefined' ? null : new Audio();
+
+  function close(): void {
+    closed = true;
+    stopLevels?.();
+    stopLevels = null;
+    for (const track of mic?.getTracks() ?? []) track.stop();
+    mic = null;
+    peer?.close();
+    peer = null;
+    if (audio) audio.srcObject = null;
+  }
+
+  return {
+    async open(callId, handlers) {
+      const pc = new RTCPeerConnection();
+      peer = pc;
+      pc.addEventListener('track', (event) => {
+        if (!audio || closed) return;
+        audio.srcObject = new MediaStream([event.track]);
+        void audio.play().catch(() => { /* the click that opened the call allows it */ });
+      });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      // Hung up while the microphone was being granted: it closes at once.
+      if (closed) { for (const track of stream.getTracks()) track.stop(); return; }
+      mic = stream;
+      for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
+      stopLevels = opts.levels(stream, handlers.level);
+      const channel = pc.createDataChannel('oai-events');
+      channel.addEventListener('message', ({ data }) => {
+        if (closed || typeof data !== 'string') return;
+        let event: unknown;
+        try { event = JSON.parse(data); } catch { return; }
+        handlers.event(record(event));
+      });
+      channel.addEventListener('close', () => { if (!closed) handlers.lost(); });
+      pc.addEventListener('connectionstatechange', () => { if (!closed && pc.connectionState === 'failed') handlers.lost(); });
+      await pc.setLocalDescription(await pc.createOffer());
+      if (pc.iceGatheringState !== 'complete') {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ICE_TIMEOUT_MS);
+          pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); } });
+        });
+      }
+      if (closed) return;
+      const lang = opts.lang?.();
+      const res = await fetch(`/calls/${callId}/realtime`, { method: 'POST', body: { sdp: pc.localDescription?.sdp ?? '', ...(lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(lang) ? { lang } : {}) } });
+      if (closed) return;
+      if (!res.ok || typeof res.body.sdp !== 'string') throw new Error(typeof res.body.code === 'string' ? res.body.code : `http_${res.status}`);
+      await pc.setRemoteDescription({ type: 'answer', sdp: res.body.sdp });
+    },
+    mute(on) { if (audio) audio.muted = on; },
+    async send(callId, kind, text) {
+      return (await fetch(`/calls/${callId}/realtime/say`, { method: 'POST', body: { kind, text: text.slice(0, 4_000) } })).ok;
+    },
+    close,
+  };
+}

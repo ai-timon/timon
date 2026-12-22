@@ -39,6 +39,7 @@
     "engine": {
       "chain": "Voice chain",
       "simulation": "Simulated voice",
+      "realtime": "ChatGPT voice (experimental)",
       "passedOver": "{engine} is not used: {reason}.",
       "why": {
         "not-local": "one of its parts may leave this computer",
@@ -46,7 +47,9 @@
         "failed": "it could not start",
         "no-dictation": "no dictation is available here",
         "no-voice": "this browser has no voice",
-        "no-dialogue": "no AI provider can hold the conversation"
+        "no-dialogue": "no AI provider can hold the conversation",
+        "not-chosen": "it is used only when the settings name it",
+        "no-codex": "the Codex CLI is not installed"
       },
       "desktopVoice": "Local voice (this computer)",
       "systemVoice": "System voices",
@@ -148,6 +151,10 @@
       "replyUnknown": "(Simulation) I hear you. In this demonstration I only understand the scenario's sentences.",
       "actionTests": "Read the latest test report and give a verdict.",
       "actionDocs": "Review the documentation and point out contradicting instructions."
+    },
+    "realtime": {
+      "failed": "The ChatGPT voice did not start: check that Codex is signed in with ChatGPT. You can carry on in writing.",
+      "lost": "The ChatGPT voice stopped. You can carry on in writing, or hang up and call again."
     }
   }
 }
