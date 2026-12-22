@@ -17,7 +17,7 @@ export type HeldModel = {
 };
 
 /** Asked at the call's start, so the provider is up before the first turn. */
-export const WARM_UP = 'The call just opened. Answer only: LIVE_REPLY {"say": "", "standby": false, "wait": true, "work": null}';
+export const WARM_UP = 'The call just opened. Answer only: LIVE_REPLY {"standby": false, "wait": true, "say": "", "work": null}';
 
 /** A call silent this long gives its held process back. */
 const IDLE_MS = 5 * 60_000;

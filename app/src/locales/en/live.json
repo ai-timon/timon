@@ -85,6 +85,7 @@
     "chain": {
       "micLost": "I can no longer hear you: the microphone stopped. You can carry on in writing.",
       "noDialogue": "No AI provider can make me answer right now. Nothing was started.",
+      "cutBeforeWork": "You spoke before I had finished: nothing was started.",
       "noAnswer": "I have no answer to give you this time. Nothing was started.",
       "askStop": "Okay, I'm pausing. Shall I step back, or stop the work under way for good?"
     },

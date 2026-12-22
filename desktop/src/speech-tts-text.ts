@@ -28,7 +28,9 @@ export function spokenText(text: string): string {
     .replace(/```[\s\S]*?(```|$)/g, ' ')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/^\s{0,3}(#{1,6}|[-*+>]|\d+[.)])\s+/gm, '')
+    .replace(/^\s{0,3}(#{1,6}|[-*+>](?!\s*\d+(?:[.,]\d+)?\s))\s+/gm, '')
+    // The numbers of a list are not said; a number alone at the start ("12. Shall I…") is the answer itself.
+    .replace(/(?:^\s{0,3}\d+[.)]\s+.*(?:\r?\n|$)){2,}/gm, (list) => list.replace(/^\s{0,3}\d+[.)]\s+/gm, ''))
     .replace(/[*_`~#|<>\\]+/g, ' ')
     .replace(/[\p{Extended_Pictographic}\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0f\ufeff]/gu, '')
     .replace(/[\u2018\u2019]/g, "'")

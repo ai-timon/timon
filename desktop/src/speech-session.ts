@@ -95,7 +95,7 @@ export class DictationSession {
         this.lastPartial = '';
         this.segmenter.endAtPause();
         this.emit({ type: 'final', sessionId, text });
-      } else if (text && text !== this.lastPartial) {
+      } else if (text && text !== this.lastPartial && (event.type !== 'pause' || this.segmenter.mayShowInterim())) {
         this.lastPartial = text;
         this.emit({ type: 'partial', sessionId, text });
       }

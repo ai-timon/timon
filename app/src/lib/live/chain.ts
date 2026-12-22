@@ -162,13 +162,18 @@ export function bareStop(text: string): boolean {
   return words.some((w) => STOPS.has(w)) && words.every((w) => STOPS.has(w) || STOP_COMPANIONS.has(w) || LOOK_ALIKES.has(w));
 }
 
+/** The same with their accents: "sûr" is not "sur", "là" is not "la". */
+function accentedWordsOf(text: string): string[] {
+  return text.toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
 /** Words a sentence does not end on: heard last, the person was cut by a pause, not done. */
 const DANGLING = new Set([
   // french-ok-start: the words a French sentence stops on in the middle
   'et', 'ou', 'mais', 'donc', 'car', 'puis', 'ensuite', 'alors', 'parce', 'que', 'qu', 'qui', 'quand', 'si', 'comme', 'dont', 'lorsque', 'puisque',
-  'de', 'du', 'des', 'd', 'le', 'la', 'l', 'les', 'un', 'une', 'a', 'au', 'aux', 'en', 'dans', 'sur', 'sous', 'pour', 'par', 'avec', 'sans', 'chez', 'vers', 'entre',
+  'de', 'du', 'des', 'd', 'le', 'la', 'l', 'les', 'un', 'une', 'a', 'à', 'au', 'aux', 'en', 'dans', 'sur', 'sous', 'pour', 'par', 'avec', 'sans', 'chez', 'vers', 'entre',
   'je', 'j', 'tu', 'il', 'on', 'nous', 'ils', 'elles', 'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'notre', 'votre', 'vos', 'nos', 'leur', 'leurs',
-  'ne', 'n', 'tres', 'est', 'sont', 'c', 's', 'm', 't', 'euh', 'heu',
+  'ne', 'n', 'très', 'est', 'sont', 'c', 's', 'm', 't', 'euh', 'heu',
   // french-ok-end
   'and', 'or', 'but', 'because', 'the', 'an', 'to', 'of', 'for', 'with', 'from', 'my', 'your', 'his', 'her', 'their', 'our', 'i', 'we', 'they', 'when', 'if', 'then', 'um', 'uh',
 ]);
@@ -181,7 +186,7 @@ const DANGLING = new Set([
 export function soundsFinished(text: string): boolean {
   const said = text.trim();
   if (/(\.\.|…)["'”»)]*$/u.test(said) || !/[.!?。！？]["'”»)]*$/u.test(said)) return false;
-  const last = wordsOf(said).at(-1);
+  const last = accentedWordsOf(said).at(-1);
   return last !== undefined && !DANGLING.has(last);
 }
 
@@ -193,12 +198,12 @@ const FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'huh', 'hm', 'hmm', 'mm', 'mm
  * Never one that is also a short answer elsewhere ("no" in Spanish or Italian).
  */
 const MISHEARD_ENGLISH = new Set([
-  'yeah', 'yes', 'yep', 'nope', 'so', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'thanks', 'you', 'peace', 'interesting', 'whatever', 'sure', 'awesome',
+  'yeah', 'yes', 'yep', 'nope', 'but', 'right', 'wait', 'hey', 'well', 'mine', 'him', 'i', 'it', 'that', 'the', 'now', 'like', 'thank', 'thanks', 'you', 'peace', 'interesting', 'whatever', 'sure', 'awesome',
   'who', 'what', 'why', 'where', 'when', 'how', 'which', 'and', 'or', 'because', 'then', 'there', 'this', 'these', 'those', 'they', 'he', 'she', 'my', 'your', 'his', 'her', 'our', 'their',
   'from', 'with', 'should', 'would', 'could', 'can', 'will', 'have', 'has', 'had', 'got', 'get', 'just', 'again', 'really', 'okay', 'been', 'were', 'are', 'does', 'did', 'don', 'll', 've', 're',
 ]);
 /** Words English shares with other languages: they never make a phrase noise on their own ("Tu as", "Is dat zo"). */
-const SHARED_WITH_ENGLISH = new Set(['a', 'an', 'as', 'is', 'to', 'of', 'in', 'on', 'for', 'me', 'we', 'was', 'be', 'do', 'go', 'want', 's', 't', 'm', 'd', 'if', 'up', 'at', 'by']);
+const SHARED_WITH_ENGLISH = new Set(['so', 'a', 'an', 'as', 'is', 'to', 'of', 'in', 'on', 'for', 'me', 'we', 'was', 'be', 'do', 'go', 'want', 's', 't', 'm', 'd', 'if', 'up', 'at', 'by']);
 
 /**
  * Whether a phrase is only noise for a person speaking `lang` (a BCP 47 tag):
@@ -213,6 +218,8 @@ export function onlyNoise(text: string, lang: string): boolean {
   if (words.length === 1 && /^[a-z]$/.test(words[0]!)) return true;
   const english = lang.toLowerCase().startsWith('en');
   if (words.length > 5 || (words.length === 1 && words[0] === 'okay')) return false;
+  // A whole short question is asked by someone ("How are you?"), whatever language the interface is in.
+  if (words.length >= 3 && /[?？]\s*$/.test(text)) return false;
   const empty = (w: string): boolean => FILLERS.has(w) || (!english && MISHEARD_ENGLISH.has(w));
   return words.some(empty) && words.every((w) => empty(w) || (!english && SHARED_WITH_ENGLISH.has(w)));
 }
@@ -246,26 +253,26 @@ export function chainEngine(
   // A thought the thinker waited on: its words stay shown, the next words join
   // them, and after this much silence Timon answers what it has.
   const patienceMs = opts.patienceMs ?? 6_000;
-  let unfinished: { turnId: string; text: string; quietSince: number; timer: ReturnType<typeof setInterval> } | null = null;
+  let unfinished: { pieces: string[]; turnId: string; text: string; quietSince: number; timer: ReturnType<typeof setInterval> } | null = null;
 
-  function dropUnfinished(): { turnId: string; text: string } | null {
+  function dropUnfinished(): { pieces: string[]; text: string } | null {
     const u = unfinished;
     if (!u) return null;
     clearInterval(u.timer);
     unfinished = null;
-    return { turnId: u.turnId, text: u.text };
+    return { pieces: u.pieces, text: u.text };
   }
 
-  function awaitRest(turnId: string, text: string): void {
+  function awaitRest(turnId: string, text: string, pieces: string[]): void {
     dropUnfinished();
-    const u = { turnId, text, quietSince: Date.now(), timer: setInterval(() => {
+    const u = { pieces, turnId, text, quietSince: Date.now(), timer: setInterval(() => {
       if (unfinished !== u) return;
       // Still talking, or a phrase held for its end: the silence starts again.
       if (listener.hearsVoice?.() || held) { u.quietSince = Date.now(); return; }
       if (Date.now() - u.quietSince < patienceMs) return;
       dropUnfinished();
       if (thinking) return;
-      void answer(u.turnId, u.text, true);
+      void answer(u.turnId, u.text, true, u.pieces);
     }, 250) };
     unfinished = u;
   }
@@ -285,7 +292,7 @@ export function chainEngine(
   let held: { text: string; since: number; timer: ReturnType<typeof setTimeout> | null } | null = null;
   /** However long the person keeps sounding, a phrase is answered after this. */
   const HOLD_CAP_MS = 6_000;
-  /** However long the room keeps sounding, an answer that is ready is said after this. */
+  /** However long the room keeps sounding without a word, an answer that is ready is said after this. */
   const QUIET_CAP_MS = 8_000;
 
   function release(): void {
@@ -316,9 +323,10 @@ export function chainEngine(
   let begun = false;
   /**
    * Words heard while Timon thinks. `rest`: spoken soon after the turn being
-   * thought about, so its continuation; `summons`: only a call of the name.
+   * thought about, so its continuation; `summons`: only a call of the name; `pieces`: every turn
+   * they were shown as, so that a standby erases them all.
    */
-  let waiting: { turnId: string; text: string; rest: boolean; summons: boolean } | null = null;
+  let waiting: { pieces: string[]; turnId: string; text: string; rest: boolean; summons: boolean } | null = null;
   // On standby, what the microphone hears is neither shown, kept nor sent until Timon's name is said.
   let resting = false;
 
@@ -373,14 +381,16 @@ export function chainEngine(
 
   /** Resolves once the person is silent and no phrase is held, or after a while (a noisy room never blocks Timon). */
   async function quiet(mine: EngineEvents | null): Promise<void> {
-    const until = Date.now() + QUIET_CAP_MS;
+    let until = Date.now() + QUIET_CAP_MS;
     const busy = (): boolean => held !== null || Date.now() < mayGoOnUntil || Date.now() - hearingSince < HEARING_CAP_MS || (listener.hearsVoice?.() ?? false);
     while (events === mine && mine && busy() && Date.now() < until) {
+      // Words keep coming: that is a person, not the room.
+      if (held || Date.now() - hearingSince < HEARING_CAP_MS) until = Date.now() + QUIET_CAP_MS;
       await new Promise<void>((resolve) => { setTimeout(resolve, 50); });
     }
   }
 
-  async function answer(turnId: string, text: string, mustAnswer = false): Promise<void> {
+  async function answer(turnId: string, text: string, mustAnswer = false, pieces: string[] = [turnId]): Promise<void> {
     thinking = true;
     thinkingSince = Date.now();
     const mine = events;
@@ -391,7 +401,7 @@ export function chainEngine(
     let whole = false;
     begun = false;
     const onSay = (sentence: string): void => {
-      void (mustAnswer ? Promise.resolve() : quiet(mine)).then(() => {
+      void quiet(mine).then(() => {
         if (whole || early || !events || events !== mine || resting || waiting?.rest) return;
         begun = true;
         said = true;
@@ -413,19 +423,19 @@ export function chainEngine(
       // Waiting again once the person has stopped would ask the provider forever: a failure instead.
       if (result.ok && result.wait && mustAnswer) result = { ok: false, code: 'live_dialogue_unreadable' };
       // The person went on meanwhile: Timon never starts talking over them, it hears the rest first.
-      if (!mustAnswer && !spoken()) await quiet(mine);
+      if (!spoken()) await quiet(mine);
       whole = true;
       const first = spoken();
       if (!events || events !== mine) return;
       const more = waiting;
       // (Not after a standby: words not meant for Timon are erased, never sent again.)
-      if (more?.rest && !mustAnswer && !first && !(result.ok && result.standby)) {
+      if (more?.rest && !first && !(result.ok && result.standby)) {
         // The person went on right after a short pause: this answer is to half a sentence. Nothing
         // of it is said or proposed; the whole sentence, one turn, is answered instead.
         // Its pieces stay as they were said, none erased (an erasure would also replace the held
         // dialogue model in the middle of the next answer): the last one carries the whole.
         console.info('[live] the rest of the sentence came while thinking: answered whole');
-        waiting = { turnId: more.turnId, text: `${text} ${more.text}`, rest: false, summons: false };
+        waiting = { pieces: [...pieces, ...more.pieces], turnId: more.turnId, text: `${text} ${more.text}`, rest: false, summons: false };
         return;
       }
       if (result.ok && result.standby && opts.askStop && bareStop(text)) {
@@ -437,12 +447,18 @@ export function chainEngine(
         // The person is laying out a thought: nothing said yet, the rest is heard first
         // (words already heard meanwhile are that rest: answered next, this turn in their history).
         console.info('[live] waiting for the rest of the thought');
-        if (!waiting) awaitRest(turnId, text);
+        if (!waiting) awaitRest(turnId, text, pieces);
         return;
       }
-      if (first && (!result.ok || !result.say.startsWith(first.sentence))) {
-        // The rest never came, or is another answer than the one begun: what was said stands alone.
+      if (first && (!result.ok || result.standby || result.wait || epoch !== first.epoch)) {
+        // Only the first sentence was heard. The rest never came, or the person spoke over it: they may be
+        // refusing what it announced, so nothing is started, and the thread says so.
         events.turn({ turnId: nextId('a'), role: 'assistant', text: first.sentence });
+        const cutOff = epoch !== first.epoch;
+        if (cutOff && !(result.ok && result.work)) return;
+        const line = failLine(cutOff ? 'cut_before_work' : result.ok ? 'live_dialogue_unreadable' : result.code);
+        events.turn({ turnId: nextId('a'), role: 'assistant', text: line });
+        if (!cutOff) void voice(line);
         return;
       }
       if (!result.ok) {
@@ -455,10 +471,12 @@ export function chainEngine(
       if (result.standby) {
         // Words not meant for Timon: no words back, no work, a short sound, and they are erased.
         rest(true, 'not for Timon');
-        events.forget?.(turnId);
+        for (const id of pieces) events.forget?.(id);
         return;
       }
-      events.turn({ turnId: nextId('a'), role: 'assistant', text: result.say });
+      // Another answer than the one begun (the provider started over): both are said, and its work counts.
+      const follows = first !== null && result.say.startsWith(first.sentence);
+      events.turn({ turnId: nextId('a'), role: 'assistant', text: first && !follows ? `${first.sentence} ${result.say}` : result.say });
       if (result.work) {
         const proposal: EngineProposal = {
           proposalKey: `p${turnId}`,
@@ -469,9 +487,8 @@ export function chainEngine(
         events.proposal(proposal);
       }
       said = true;
-      const left = first ? result.say.slice(first.sentence.length).trim() : result.say;
-      // Cut meanwhile: the person spoke over the first sentence, the rest is not said.
-      if (left && (!first || epoch === first.epoch)) void voice(left);
+      const left = first && follows ? result.say.slice(first.sentence.length).trim() : result.say;
+      if (left) void voice(left);
     } finally {
       thinking = false;
       let next = waiting;
@@ -485,9 +502,9 @@ export function chainEngine(
       // Words that waited while Timon went on standby are answered only if they call it.
       if (next && events === mine && resting) {
         if (calls(next.text)) rest(false, 'name, while answering');
-        else mine?.forget?.(next.turnId);
+        else for (const id of next.pieces) mine?.forget?.(id);
       }
-      if (next && events === mine && !resting) void answer(next.turnId, next.text);
+      if (next && events === mine && !resting) void answer(next.turnId, next.text, false, next.pieces);
     }
   }
 
@@ -504,7 +521,7 @@ export function chainEngine(
     cut();
     // The rest of a thought Timon waited on: one turn, shown whole, in place of its beginning.
     const prior = dropUnfinished();
-    if (prior) events.forget?.(prior.turnId);
+    if (prior) for (const id of prior.pieces) events.forget?.(id);
     const said = prior ? `${prior.text} ${words}` : words;
     const turnId = nextId('u');
     // Never the words: how they came in, and the state they found.
@@ -513,11 +530,11 @@ export function chainEngine(
     if (thinking) {
       const summons = onlyCallsTimon(said);
       // A call of the name never takes the place of words already waiting: they get the answer.
-      if (summons && waiting && !waiting.summons) return;
+      if (summons && waiting && !waiting.summons) { waiting.pieces.push(turnId); return; }
       // Spoken before any answer was heard, and not a stop: the person goes on with the same turn.
       const rest = !begun && !typed && !prior && !summons && !bareStop(said);
       // Two pieces of that rest: both are kept, in order.
-      waiting = { turnId, text: rest && waiting?.rest ? `${waiting.text} ${said}` : said, rest, summons };
+      waiting = { pieces: [...(waiting?.pieces ?? []), turnId], turnId, text: rest && waiting?.rest ? `${waiting.text} ${said}` : said, rest, summons };
       return;
     }
     void answer(turnId, said);

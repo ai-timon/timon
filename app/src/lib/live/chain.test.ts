@@ -456,10 +456,10 @@ test('a few small English words and nothing else are noise for someone who speak
     if (!/uh/i.test(t)) assert.equal(onlyNoise(t, 'en-GB'), false, t);
   }
   // Words that say something, in any language, are never noise.
-  for (const t of ['Open the project.', 'Stop that.', 'What about Atlas?', 'Okay.', 'Tu as fini ?', 'On y va.', 'A demain.', 'Non.', 'Tu me dis.', 'Me too, Timon.']) {
+  for (const t of ['Can you do that?', 'How are you?', 'Open the project.', 'Stop that.', 'What about Atlas?', 'Okay.', 'Tu as fini ?', 'On y va.', 'A demain.', 'Non.', 'Tu me dis.', 'Me too, Timon.']) {
     assert.equal(onlyNoise(t, 'fr-FR'), false, t);
   }
-  for (const [t, lang] of [['Is dat zo?', 'nl-NL'], ['Was?', 'de-DE'], ['Me da igual.', 'es-ES'], ['We gaan.', 'nl-NL'], ['A me.', 'it-IT']] as const) assert.equal(onlyNoise(t, lang), false, t);
+  for (const [t, lang] of [['Is dat zo?', 'nl-NL'], ['Was?', 'de-DE'], ['So was!', 'de-DE'], ['Me da igual.', 'es-ES'], ['We gaan.', 'nl-NL'], ['A me.', 'it-IT']] as const) assert.equal(onlyNoise(t, lang), false, t);
 });
 
 test('words in any script are words, and a short answer of another language is not noise', () => {
@@ -692,6 +692,8 @@ test('the chain is as local as its least local part', () => {
 
 test('a phrase sounds finished by its closing mark and its last word', () => {
   for (const t of ['Regardez le rapport.', 'Vous m’entendez ?', '"Done!"', '終わりました。']) assert.equal(soundsFinished(t), true, t);
+  // An accent makes another word: "sûr" is not "sur".
+  for (const t of ['Bien sûr.', 'Je suis là.', 'Il est où ?']) assert.equal(soundsFinished(t), true, t);
   for (const t of ['', 'Regardez le rapport', 'Je voudrais…', 'Je voudrais...', 'Le rapport de Léa et.', 'I looked at the.']) assert.equal(soundsFinished(t), false, t);
 });
 
@@ -772,7 +774,7 @@ test('speaking over the first sentence drops the rest, and is a turn of its own'
   engine.stop();
 });
 
-test('a first sentence is never said over the person, nor followed by another answer', async () => {
+test('a first sentence is never said over the person, and an answer that breaks off says so', async () => {
   const { p, says, r, chain } = streaming();
   const engine = chain();
   await engine.start(r.events, { callId: 'c' });
@@ -787,7 +789,114 @@ test('a first sentence is never said over the person, nor followed by another an
   await tick();
   p.answers[1]!({ ok: false, code: 'live_dialogue_failed' });
   await tick();
-  assert.deepEqual(p.spoken, ['Il est prêt depuis hier.'], 'no failure is said after it');
-  assert.equal(r.turns.at(-1)?.text, 'Il est prêt depuis hier.');
+  assert.deepEqual(r.turns.slice(-2).map((t) => t.text), ['Il est prêt depuis hier.', 'x'], 'an answer that broke off is never silent');
+  engine.stop();
+});
+
+const later = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
+const job = { project: 'atlas', jobs: [{ agent: 'lea', kind: 'test-report', action: 'Read it.', source: null, announce: 'never' as const }] };
+
+test('a standby erases every piece of what was said, joined or heard meanwhile', async () => {
+  for (const typed of [false, true]) {
+    const p = parts();
+    const r = recorder();
+    const forgotten: string[] = [];
+    const engine = chainEngine(p.parts, () => 'x');
+    await engine.start({ ...r.events, standby: () => {}, forget: (id) => forgotten.push(id) }, { callId: 'c' });
+    p.hear().final('Paroles privées un.');
+    p.hear().final('Paroles privées deux.');
+    if (typed) {
+      // Joined into one turn, which is then judged not for Timon.
+      p.answers[0]!({ ok: true, say: 'Quoi ?', work: null });
+      await tick();
+      p.answers[1]!({ ok: true, say: '', standby: true, work: null });
+    } else {
+      // Three phrases, the last two while it decides to step back.
+      p.hear().final('Paroles privées trois.');
+      p.answers[0]!({ ok: true, say: '', standby: true, work: null });
+    }
+    await tick();
+    assert.deepEqual([...forgotten].sort(), r.turns.filter((t) => t.role === 'user').map((t) => t.turnId).sort());
+    engine.stop();
+  }
+});
+
+test('a standby after a waited thought erases it whole', async () => {
+  const p = parts();
+  const r = recorder();
+  const forgotten = new Set<string>();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start({ ...r.events, standby: () => {}, forget: (id) => forgotten.add(id) }, { callId: 'c' });
+  p.hear().final('Alors, entre nous.');
+  p.hear().final('Je disais que');
+  p.answers[0]!({ ok: true, say: '', wait: true, work: null });
+  await tick();
+  p.answers[1]!({ ok: true, say: '', wait: true, work: null });
+  await tick();
+  p.hear().final('on déjeune où ?');
+  p.answers[2]!({ ok: true, say: '', standby: true, work: null });
+  await tick();
+  assert.deepEqual([...forgotten].sort(), r.turns.filter((t) => t.role === 'user').map((t) => t.turnId).sort());
+  engine.stop();
+});
+
+test('after a waited thought too, Timon does not talk over the person who goes on', async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x', { patienceMs: 20 });
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('J’ai une idée, et');
+  p.answers[0]!({ ok: true, say: '', wait: true, work: null });
+  await later(320);
+  assert.equal(p.asked.length, 2, 'asked for an answer after the silence');
+  p.hear().partial('c’est de');
+  p.answers[1]!({ ok: true, say: 'Dites-moi.', work: null });
+  await later(80);
+  assert.deepEqual(p.spoken, []);
+  p.hear().final('c’est de refaire l’accueil.');
+  await later(80);
+  assert.equal(p.asked.at(-1)?.text, 'J’ai une idée, et c’est de refaire l’accueil.');
+  engine.stop();
+});
+
+test('someone who talks for long without a pause is never cut off', { timeout: 20_000 }, async () => {
+  const p = parts();
+  const r = recorder();
+  const engine = chainEngine(p.parts, () => 'x');
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Voilà mon idée.');
+  p.answers[0]!({ ok: true, say: 'Je vous écoute.', work: null });
+  for (let i = 0; i < 9; i += 1) { p.hear().partial(`mot ${i}`); await later(1_000); }
+  assert.deepEqual(p.spoken, []);
+  engine.stop();
+});
+
+test('speaking over an announced job starts nothing, and the thread says so', async () => {
+  const { p, says, r, chain } = streaming();
+  const engine = chain();
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Demandez à Léa.');
+  says[0]!('Je lance la relecture.');
+  await tick();
+  p.hear().final('Non, annulez.');
+  p.answers[0]!({ ok: true, say: 'Je lance la relecture. Autre chose ?', work: job });
+  await tick();
+  assert.deepEqual(r.proposals, []);
+  assert.deepEqual(r.turns.filter((t) => t.role === 'assistant').map((t) => t.text), ['Je lance la relecture.', 'x']);
+  assert.equal(p.asked.at(-1)?.text, 'Non, annulez.');
+  engine.stop();
+});
+
+test('an answer started over by the provider keeps its work', async () => {
+  const { p, says, r, chain } = streaming();
+  const engine = chain();
+  await engine.start(r.events, { callId: 'c' });
+  p.hear().final('Demandez à Léa.');
+  says[0]!('Je lance la relecture.');
+  await tick();
+  p.answers[0]!({ ok: true, say: 'C’est demandé à Léa.', work: job });
+  await tick();
+  assert.equal(r.proposals.length, 1);
+  assert.equal(r.turns.at(-1)?.text, 'Je lance la relecture. C’est demandé à Léa.');
   engine.stop();
 });

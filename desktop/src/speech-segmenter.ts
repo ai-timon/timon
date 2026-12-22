@@ -185,6 +185,11 @@ export class SpeechSegmenter {
     return events;
   }
 
+  /** Whether the utterance in progress may show provisional text at all: the mode, and the shortest speech it asks for. */
+  mayShowInterim(): boolean {
+    return this.interim.mode !== 'final-only' && (this.lastVoiced - this.speechStart + 1) * this.frameMs >= this.interim.minUtteranceMs;
+  }
+
   /** The words read at the pause end a sentence: the next voice opens a new utterance. */
   endAtPause(): void {
     if (!this.pauseRead || this.silenceRun < this.pauseFrames) return;
@@ -235,8 +240,7 @@ export class SpeechSegmenter {
    * "2 s" fragment, which is exactly what flips Parakeet to English.
    */
   private dueForPartial(): boolean {
-    if (this.interim.mode === 'final-only') return false;
-    if ((this.lastVoiced - this.speechStart + 1) * this.frameMs < this.interim.minUtteranceMs) return false;
+    if (!this.mayShowInterim()) return false;
     const length = this.utterance.length * this.frameMs;
     const every = this.interim.mode === 'delayed' ? Math.max(this.partialEveryMs, DELAYED_INTERIM_MS) : this.partialEveryMs;
     const since = (this.utterance.length - this.lastPartialFrames) * this.frameMs;

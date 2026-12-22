@@ -120,7 +120,14 @@ export type VoiceOutput = {
 /** Short enough to feel immediate, long enough that the ear hears no click. */
 const FADE_S = 0.025;
 
-export function webAudioOutput(open: () => AudioContext = () => new AudioContext()): VoiceOutput {
+/** One audio output for the page, whatever the number of calls: each one left open would hold the sound card. */
+let shared: AudioContext | null = null;
+function pageAudio(): AudioContext {
+  if (!shared || shared.state === 'closed') shared = new AudioContext();
+  return shared;
+}
+
+export function webAudioOutput(open: () => AudioContext = pageAudio): VoiceOutput {
   let audio: AudioContext | null = null;
   let gain: GainNode | null = null;
   let playing: AudioBufferSourceNode[] = [];

@@ -95,6 +95,7 @@ function phrase(a: LiveAnnouncement): string {
 function failLine(code: string): string {
   if (code.startsWith('listener:')) return t('live.chain.micLost');
   if (code === 'live_dialogue_unavailable') return t('live.chain.noDialogue');
+  if (code === 'cut_before_work') return t('live.chain.cutBeforeWork');
   return t('live.chain.noAnswer');
 }
 

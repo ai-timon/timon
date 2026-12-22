@@ -326,3 +326,13 @@ test('a new session does not inherit the pace of a conversation', () => {
   for (const chunk of chunks(concatAudio(tone(900), hush(600)))) s.feed(id, chunk);
   assert.ok(!out.some((m) => m.type === 'final'));
 });
+
+test('a pause shows no provisional text where the mode or the language forbids it', () => {
+  for (const interim of [{ mode: 'final-only', minUtteranceMs: 0 }, { mode: 'live', minUtteranceMs: 2000 }] as const) {
+    const { s, out } = session({ decode: () => 'ouvre le' });
+    const id = randomUUID();
+    s.start(id, interim, 'conversation');
+    for (const chunk of chunks(concatAudio(tone(900), hush(330)))) s.feed(id, chunk);
+    assert.deepEqual(out, [], interim.mode);
+  }
+});

@@ -85,6 +85,7 @@
     "chain": {
       "micLost": "Je ne vous entends plus : le micro s'est arrêté. Vous pouvez continuer par écrit.",
       "noDialogue": "Aucun fournisseur d'IA ne peut me faire répondre pour l'instant. Rien n'a été lancé.",
+      "cutBeforeWork": "Vous avez parlé avant la fin de ma phrase : rien n'a été lancé.",
       "noAnswer": "Je n'ai pas de réponse à vous donner cette fois. Rien n'a été lancé.",
       "askStop": "D'accord, je marque une pause. Voulez-vous que je me mette en retrait, ou que j'arrête pour de bon le travail en cours ?"
     },

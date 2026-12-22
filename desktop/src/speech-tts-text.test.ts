@@ -50,3 +50,10 @@ test('what is written for the eye is not said', () => {
   assert.deepEqual(texts('🎉 ... ```code```'), []);
   assert.deepEqual(texts(''), []);
 });
+
+test('a number that is the answer is said; the numbers and dashes of a list are not', () => {
+  assert.equal(spokenText('12. Voulez-vous la liste ?'), '12. Voulez-vous la liste ?');
+  assert.equal(spokenText('- 5 degrés dehors.'), '- 5 degrés dehors.');
+  assert.equal(spokenText('1. Atlas\n2. Boréal'), 'Atlas. Boréal');
+  assert.equal(spokenText('- Atlas\n- Boréal'), 'Atlas. Boréal');
+});

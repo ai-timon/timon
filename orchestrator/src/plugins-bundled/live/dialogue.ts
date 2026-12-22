@@ -153,6 +153,8 @@ export function earlySay(soFar: string): string | null {
   try { said = JSON.parse(`"${match[1]!}"`) as string; } catch { return null; }
   if (match[2] === '"') return clipSay(said.trim()) || null;
   for (const end of said.matchAll(/[.!?\u2026]["'\u201D\u00BB)]*(?=\s)|[\u3002\uFF01\uFF1F]/gu)) {
+    // "M. Martin", an initial, "p. 3": the full stop ends no sentence.
+    if (end[0] === '.' && /(?:^|[^\p{L}])(?:\p{L}|mr|mrs|ms|mm|dr|st|etc|cf|vs|ex|no|art)$/iu.test(said.slice(0, end.index))) continue;
     const sentence = said.slice(0, end.index + end[0].length).trim();
     if (sentence.length >= MIN_EARLY && sentence.length <= MAX_SAY) return sentence;
   }
