@@ -89,7 +89,7 @@ export function createLocalDictationEngine(store: Store, settings: () => VoiceSe
       return readyFor(languageFor(getLocale())) ? { state: 'ready' } : { state: 'needs-setup' };
     },
 
-    async start({ language, signal, onEvent }: DictationStartOptions): Promise<DictationSession> {
+    async start({ language, signal, onEvent, pace }: DictationStartOptions & { pace?: 'conversation' }): Promise<DictationSession> {
       const failure = (error: { code: DictationErrorCode; message: string }): LocalStartError => {
         onEvent({ type: 'error', code: error.code, message: error.message, fatal: true });
         onEvent({ type: 'stopped' });
@@ -142,6 +142,7 @@ export function createLocalDictationEngine(store: Store, settings: () => VoiceSe
         // Unset, the desktop picks the model that fits; a model it cannot use falls back the same way.
         ...(chosen ? { modelId: chosen.id } : {}),
         ...(interim !== 'auto' ? { interim } : {}),
+        ...(pace ? { pace } : {}),
       }).catch(() => ({ ok: false as const, code: 'init-failed' as const, message: '' }));
       if (!started.ok) {
         unsubscribe();

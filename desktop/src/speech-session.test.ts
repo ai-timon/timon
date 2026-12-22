@@ -291,3 +291,48 @@ test('each session sets its own interim policy on the same engine', () => {
   assert.deepEqual(run({ mode: 'final-only', minUtteranceMs: 0 }), ['final', 'stopped']);
   assert.deepEqual(run(), ['partial', 'final', 'stopped'], 'a start without a policy is live again');
 });
+
+/** Feeds one second of voice, then `silenceMs` of silence, in a conversation or a dictation. */
+function phrase(text: string, silenceMs: number, pace: 'dictation' | 'conversation'): string[] {
+  const { s, out } = session({ decode: () => text });
+  const id = randomUUID();
+  s.start(id, { mode: 'live', minUtteranceMs: 0 }, pace);
+  for (const chunk of chunks(concatAudio(tone(900), hush(silenceMs)))) s.feed(id, chunk);
+  return out.map((m) => m.type);
+}
+
+test('in a conversation, a finished sentence is handed over at the first short pause, once', () => {
+  assert.deepEqual(phrase('Ouvre le fichier.', 330, 'conversation').filter((t) => t === 'final'), ['final']);
+  assert.deepEqual(phrase('Ouvre le fichier.', 1500, 'conversation').filter((t) => t === 'final'), ['final']);
+});
+
+test('in a conversation, words that may go on wait for a longer silence', () => {
+  assert.ok(!phrase('ouvre le', 330, 'conversation').includes('final'));
+  assert.ok(!phrase('ouvre le...', 330, 'conversation').includes('final'));
+  assert.ok(phrase('ouvre le', 600, 'conversation').includes('final'));
+});
+
+test('a dictation keeps its own silence, whatever the sentence', () => {
+  assert.ok(!phrase('Ouvre le fichier.', 600, 'dictation').includes('final'));
+  assert.ok(phrase('Ouvre le fichier.', 1000, 'dictation').includes('final'));
+});
+
+test('a new session does not inherit the pace of a conversation', () => {
+  const { s, out } = session({ decode: () => 'Ouvre le fichier.' });
+  s.start(randomUUID(), { mode: 'live', minUtteranceMs: 0 }, 'conversation');
+  const id = randomUUID();
+  s.start(id);
+  out.length = 0;
+  for (const chunk of chunks(concatAudio(tone(900), hush(600)))) s.feed(id, chunk);
+  assert.ok(!out.some((m) => m.type === 'final'));
+});
+
+test('a pause shows no provisional text where the mode or the language forbids it', () => {
+  for (const interim of [{ mode: 'final-only', minUtteranceMs: 0 }, { mode: 'live', minUtteranceMs: 2000 }] as const) {
+    const { s, out } = session({ decode: () => 'ouvre le' });
+    const id = randomUUID();
+    s.start(id, interim, 'conversation');
+    for (const chunk of chunks(concatAudio(tone(900), hush(330)))) s.feed(id, chunk);
+    assert.deepEqual(out, [], interim.mode);
+  }
+});

@@ -1,5 +1,5 @@
 import { cleanTranscript, type HallucinationProfile } from './speech-hallucinations.js';
-import { interimPolicy, SpeechSegmenter, type InterimPolicy, type SegmenterOptions } from './speech-segmenter.js';
+import { interimPolicy, SpeechSegmenter, type DictationPace, type InterimPolicy, type SegmenterOptions } from './speech-segmenter.js';
 import { workerInputSchema, type WorkerInit, type WorkerOutput } from './speech-protocol.js';
 
 /**
@@ -42,6 +42,12 @@ export function sanitizeSamples(samples: Float32Array): Float32Array {
   return clean ?? samples;
 }
 
+/** Whether the text closes a sentence: a full stop, a question or an exclamation mark, not a trailing "…". */
+export function endsSentence(text: string): boolean {
+  const said = text.trim();
+  return /[.!?。！？]["'”»)]*$/u.test(said) && !/(\.\.|…)["'”»)]*$/u.test(said); // french-ok: French speech is what this reads
+}
+
 export class DictationSession {
   private readonly recognizer: Recognizer;
   private readonly emit: (message: WorkerOutput) => void;
@@ -67,11 +73,12 @@ export class DictationSession {
    * choice); the floor of a detected language is applied here again, so no
    * caller can bring back the early partials that flip Parakeet to English.
    */
-  start(sessionId: string, interim: InterimPolicy = { mode: 'live', minUtteranceMs: 0 }): void {
+  start(sessionId: string, interim: InterimPolicy = { mode: 'live', minUtteranceMs: 0 }, pace: DictationPace = 'dictation'): void {
     if (this.current && this.current !== sessionId) this.emit({ type: 'stopped', sessionId: this.current });
     this.current = sessionId;
     this.lastPartial = '';
     this.segmenter.reset();
+    this.segmenter.setPace(pace);
     this.segmenter.setInterim(interimPolicy(interim, { languageDetected: this.languageDetected }));
   }
 
@@ -83,7 +90,12 @@ export class DictationSession {
       if (event.type === 'final') {
         this.lastPartial = '';
         if (text) this.emit({ type: 'final', sessionId, text });
-      } else if (text && text !== this.lastPartial) {
+      } else if (event.type === 'pause' && endsSentence(text)) {
+        // In a conversation, a finished sentence is handed over at once, without the rest of the silence.
+        this.lastPartial = '';
+        this.segmenter.endAtPause();
+        this.emit({ type: 'final', sessionId, text });
+      } else if (text && text !== this.lastPartial && (event.type !== 'pause' || this.segmenter.mayShowInterim())) {
         this.lastPartial = text;
         this.emit({ type: 'partial', sessionId, text });
       }
@@ -168,7 +180,7 @@ export function createWorkerHandler(options: WorkerHandlerOptions): (raw: unknow
         }
         return;
       case 'start':
-        session?.start(message.sessionId, message.interim);
+        session?.start(message.sessionId, message.interim, message.pace);
         return;
       case 'feed':
         session?.feed(message.sessionId, message.samples);

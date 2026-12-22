@@ -5,7 +5,7 @@ import { parseSpeechModel, type SpeechModel } from './speech-catalog/schema.js';
 import { EngineError } from './speech-engine-host.js';
 import { importModelFolder, ImportRefused, importRequestSchema, probeTimeoutMs, type ImportErrorCode, type ImportRequest } from './speech-import.js';
 import { PLUGIN_ID, type CatalogModel, type ModelOrigin, type ModelState, type VetResult } from './speech-model-manager.js';
-import { INTERIM_MODES, interimPolicy, type InterimMode, type InterimPolicy } from './speech-segmenter.js';
+import { DICTATION_PACES, INTERIM_MODES, interimPolicy, type DictationPace, type InterimMode, type InterimPolicy } from './speech-segmenter.js';
 import type { MicrophoneAccess, MicrophoneStatus } from './window-permissions.js';
 import {
   DICTATION_SAMPLE_RATE, MAX_FEED_SAMPLES, WORKER_FILE_ROLES, workerInitSchema,
@@ -64,6 +64,7 @@ export const startRequestSchema = z.object({
   modelId: modelId.optional(),
   language: languageTag.optional(),
   interim: z.enum(INTERIM_CHOICES).optional(),
+  pace: z.enum(DICTATION_PACES).optional(),
 }).strict().optional();
 export const modelRequestSchema = z.object({ modelId: modelId.optional() }).strict().optional();
 /** Names an entry, never carries one: the entry is read from the daemon (TODO #584). */
@@ -189,7 +190,7 @@ export interface SpeechDialogs {
 /** The slice of `SpeechEngineHost` the controller uses. */
 export interface DictationEngine {
   readonly activeSession: string | null;
-  start(init: WorkerInit, interim?: InterimPolicy): Promise<string>;
+  start(init: WorkerInit, interim?: InterimPolicy, pace?: DictationPace): Promise<string>;
   feed(sessionId: string, samples: Float32Array): boolean;
   stop(sessionId: string): Promise<void>;
   cancel(sessionId: string): Promise<void>;
@@ -209,6 +210,8 @@ export type SpeechControllerOptions = {
   packs?: PackSource;
   /** Loads `init` once in a disposable process (`probeModel`). */
   probe?: (init: WorkerInit, timeoutMs: number) => Promise<VetResult>;
+  /** The local voice, whose files the same manager keeps: its process lets go of them before a deletion. */
+  voice?: { owns(modelId: string): boolean; shutdown(): void };
   log?: (message: string) => void;
 };
 
@@ -307,7 +310,9 @@ export class SpeechController {
   /** The engine holds the model files open (Windows refuses to delete them): end it first. */
   async deleteModel(modelId: string = DEFAULT_SPEECH_MODEL_ID): Promise<ModelState> {
     const id = await this.known(modelId);
-    await this.options.engine.shutdown();
+    // Deleting a voice never ends a dictation, nor the other way round.
+    if (this.options.voice?.owns(id)) this.options.voice.shutdown();
+    else await this.options.engine.shutdown();
     return this.options.models.remove(id);
   }
 
@@ -415,7 +420,7 @@ export class SpeechController {
     return resolveModel(code, { catalog, usable: (model) => installed.has(model.id) });
   }
 
-  async start(modelId?: string, language?: string, interim?: InterimChoice): Promise<StartResult> {
+  async start(modelId?: string, language?: string, interim?: InterimChoice, pace?: DictationPace): Promise<StartResult> {
     const addonDir = this.addonDir();
     if (!addonDir) return { ok: false, code: 'engine-unavailable', message: UNAVAILABLE };
     if (modelId) await this.known(modelId);
@@ -430,7 +435,7 @@ export class SpeechController {
     }
     const policy = interimPolicy(ready.model.interim, { user: interim, languageDetected: resolved.language === null });
     try {
-      const sessionId = await this.options.engine.start(init, policy);
+      const sessionId = await this.options.engine.start(init, policy, pace);
       return { ok: true, sessionId, modelId: ready.model.id, language: resolved.language, interim: policy.mode };
     } catch (error) {
       const code = error instanceof EngineError ? error.code : 'init-failed';
@@ -483,7 +488,7 @@ export function registerSpeechIpc(ipc: IpcMainLike, isTrusted: (event: SenderEve
   ipc.handle(SPEECH_CHANNELS.start, (event, input) => {
     guard(event);
     const request = startRequestSchema.parse(input);
-    return controller().start(request?.modelId, request?.language, request?.interim);
+    return controller().start(request?.modelId, request?.language, request?.interim, request?.pace);
   });
   ipc.handle(SPEECH_CHANNELS.listModels, (event, input) => {
     guard(event);

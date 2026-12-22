@@ -26,6 +26,7 @@ const DEVICE_STATE: Record<string, string> = {
   'plugins-client/local-dictation/voice-settings.ts': 'language and models of the desktop\'s local dictation: the models are on this computer',
   'components/theme-provider.tsx': 'drops the pre-paint theme cache of this browser',
   'lib/agent-editor-diagnostic.ts': 'a local debug switch',
+  'plugins-client/live.tsx': 'the id of this browser profile: one Live call per device, whatever machine it talks to',
   'lib/dev-logo.ts': 'the development copy\'s product-logo switch, kept per browser for screenshots',
   'lib/first-run-gate.ts': 'the light/dark picked on the onboarding\'s switch, before any account exists to hold it',
   'app/layout.tsx': 'the pre-paint script reads that onboarding pick before any module can run',

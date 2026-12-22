@@ -377,6 +377,10 @@
         "label": "Voix GPT-Live",
         "description": "Conversation vocale en direct avec une mission, propulsée par OpenAI GPT-Live."
       },
+      "@timon/live": {
+        "label": "Timon Live",
+        "description": "Parlez à Timon depuis n'importe quel écran pendant que vos agents travaillent ; leurs résultats restent écrits."
+      },
       "@timon/video-factory": {
         "label": "Usine vidéo",
         "description": "Rend une vidéo à partir d'une image et d'un prompt."

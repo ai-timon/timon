@@ -66,8 +66,9 @@ function transientFailure(p: Record<string, unknown>): TransientFailureFields['t
     ? f as TransientFailureFields['transient_failure'] : null;
 }
 
-/** Only committed root-agent output; tools, reasoning and child streams stay private. */
-function turnReply(events: EventRow[], terminal?: string): string | null {
+/** Only committed root-agent output; tools, reasoning and child streams stay private.
+ *  Exported for Timon Live, which reads the answer of the read-only missions it starts. */
+export function turnReply(events: EventRow[], terminal?: string): string | null {
   let lastText = '';
   // The last transient failure Timon decided to replay (TODO #459): the turn
   // goes on, and what it ends on is the answer.

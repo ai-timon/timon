@@ -54,6 +54,8 @@ export type StartRequest = {
   /** `auto` or a BCP 47 tag (`fr`, `fr-FR`). */
   language?: string;
   interim?: InterimChoice;
+  /** A Live call: an utterance ends after a shorter silence. */
+  pace?: 'conversation';
 };
 
 /**
@@ -127,9 +129,12 @@ export type RawSpeechBridge = {
   downloadModel: (modelId?: string) => Promise<unknown>;
   cancelDownload: (modelId?: string) => Promise<boolean>;
   deleteModel: (modelId?: string) => Promise<unknown>;
-  startDictation: (modelId?: string, language?: string, interim?: string) => Promise<unknown>;
+  /** `pace` is dropped by a desktop older than Live calls: it then keeps the dictation's silence. */
+  startDictation: (modelId?: string, language?: string, interim?: string, pace?: 'conversation') => Promise<unknown>;
   /** Absent from a desktop older than the multi-model catalog (TODO #484). */
   listModels?: () => Promise<unknown>;
+  /** Timon Live's local voice; absent from a desktop older than it. Its models download and delete like the others. */
+  voice?: { list?: () => Promise<unknown> };
   /** The main process opens the folder picker; absent from a desktop older than A3 (TODO #484). */
   importModel?: (request?: ImportRequest) => Promise<unknown>;
   /** Absent from a desktop older than packs (TODO #484); an older one also takes another request shape (TODO #584). */
@@ -151,6 +156,8 @@ export type SpeechBridge = {
   startDictation(request?: StartRequest): Promise<StartResult>;
   /** The live catalog; null when the desktop cannot list it (older, or an answer this build does not read). */
   listModels(): Promise<ModelListing[] | null>;
+  /** The voices Timon Live can speak with on this machine; none from an older desktop. */
+  listVoices?(): Promise<ModelListing[] | null>;
   /** Null when this desktop cannot import. */
   importModel(request?: ImportRequest): Promise<ImportResult | null>;
   /** Null when this desktop cannot take a plugin's model. */
@@ -393,8 +400,12 @@ export function wrapSpeechBridge(raw: RawSpeechBridge): SpeechBridge {
     downloadModel: async (modelId) => readModelState(await raw.downloadModel(modelId)),
     cancelDownload: async (modelId) => (await raw.cancelDownload(modelId)) === true,
     deleteModel: async (modelId) => readModelState(await raw.deleteModel(modelId)),
-    startDictation: async (request = {}) => readStartResult(await raw.startDictation(request.modelId, request.language, request.interim)),
+    startDictation: async (request = {}) => readStartResult(await raw.startDictation(request.modelId, request.language, request.interim, ...(request.pace ? [request.pace] as const : []))),
     listModels: async () => (raw.listModels ? readModelListings(await raw.listModels().catch(() => null)) : null),
+    listVoices: async () => {
+      if (!raw.voice?.list) return null;
+      return readModelListings(record(await raw.voice.list().catch(() => null))?.voices);
+    },
     importModel: async (request) => {
       if (!raw.importModel) return null;
       // Only what the IPC schema takes, nothing else of the caller's object.

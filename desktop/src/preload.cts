@@ -29,10 +29,11 @@ contextBridge.exposeInMainWorld('timonDesktop', {
     deleteModel: (modelId?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-delete-model', modelId ? { modelId } : undefined),
     // `language`: 'auto' or a tag ('fr', 'fr-FR'); the main process picks the model that fits.
     // `interim`: 'auto' | 'live' | 'delayed' | 'final-only'; it can only make the model's own mode stricter.
-    startDictation: (modelId?: string, language?: string, interim?: string): Promise<unknown> => ipcRenderer.invoke(
+    // `pace`: 'conversation' ends an utterance after a shorter silence (a Live call); anything else is dropped.
+    startDictation: (modelId?: string, language?: string, interim?: string, pace?: string): Promise<unknown> => ipcRenderer.invoke(
       'timon:speech-start',
-      modelId || language || interim
-        ? { ...(modelId ? { modelId } : {}), ...(language ? { language } : {}), ...(interim ? { interim } : {}) }
+      modelId || language || interim || pace === 'conversation'
+        ? { ...(modelId ? { modelId } : {}), ...(language ? { language } : {}), ...(interim ? { interim } : {}), ...(pace === 'conversation' ? { pace } : {}) }
         : undefined,
     ),
     // The live catalog (TODO #484): built-in models, confirmed packs, local imports.
@@ -50,6 +51,33 @@ contextBridge.exposeInMainWorld('timonDesktop', {
       const forward = (_event: unknown, payload: unknown): void => listener(payload);
       ipcRenderer.on('timon:speech-event', forward);
       return () => { ipcRenderer.removeListener('timon:speech-event', forward); };
+    },
+    // The local voice Timon Live speaks with: the page sends words, and gets their audio back piece by piece.
+    // Its download and its deletion are `downloadModel` and `deleteModel`, by model id.
+    voice: {
+      list: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-list'),
+      warm: (language: string, speaker?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-warm', { language, ...(speaker ? { speaker } : {}) }),
+      say: (request: { utteranceId: string; text: string; language: string; speaker?: string }): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-say', request),
+      cancel: (utteranceId: string): Promise<void> => ipcRenderer.invoke('timon:speech-voice-cancel', { utteranceId }),
+      onEvent: (listener: (event: unknown) => void): (() => void) => {
+        const forward = (_event: unknown, payload: unknown): void => listener(payload);
+        ipcRenderer.on('timon:speech-voice-event', forward);
+        return () => { ipcRenderer.removeListener('timon:speech-voice-event', forward); };
+      },
+    },
+    // The Live wake-word detector: listens for "Timon" while a call is on standby.
+    // The page names only the person's language and its own listening id; model and keywords are the desktop's.
+    wake: {
+      getState: (language?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-state', language ? { language } : undefined),
+      download: (language?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-download', language ? { language } : undefined),
+      start: (language?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-wake-start', language ? { language } : undefined),
+      feed: (listenId: string, samples: Float32Array): void => ipcRenderer.send('timon:speech-wake-feed', { listenId, samples, sampleRate: 16000 }),
+      stop: (listenId: string): Promise<void> => ipcRenderer.invoke('timon:speech-wake-stop', { listenId }),
+      onEvent: (listener: (event: unknown) => void): (() => void) => {
+        const forward = (_event: unknown, payload: unknown): void => listener(payload);
+        ipcRenderer.on('timon:speech-wake-event', forward);
+        return () => { ipcRenderer.removeListener('timon:speech-wake-event', forward); };
+      },
     },
   },
   // The machine this window drives (multi-window V3): an id, and the page to open should the

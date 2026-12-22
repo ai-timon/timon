@@ -81,14 +81,15 @@ function webSpeechCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function currentDictationRoute(): DictationRoute {
+/** The route of the person's dictation choice, or of another choice (Timon Live may name its own). */
+export function currentDictationRoute(choice: DictationChoice = dictationChoice()): DictationRoute {
   if (typeof window === 'undefined') return 'web-speech';
   return dictationRoute({
     userAgent: navigator.userAgent,
     desktopBridge: desktopBridge() !== null,
     engines: dictationEngines().map(({ pluginId, engine }) => ({ id: engine.id, pluginId, availability: knownAvailability(engine)?.state ?? null })),
     webSpeech: webSpeechCtor() !== null,
-    choice: dictationChoice(),
+    choice,
   });
 }
 

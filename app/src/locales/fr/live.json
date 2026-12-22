@@ -1,0 +1,161 @@
+{
+  "live": {
+    "nav": {
+      "talk": "Parler à Timon",
+      "inCall": "En appel avec Timon",
+      "shortcut": "Parler à Timon (Alt+Maj+T)"
+    },
+    "card": {
+      "title": "Timon Live",
+      "opening": "Ouverture de l'appel…",
+      "listening": "À l'écoute",
+      "standby": "En veille : dites « Timon » pour le rappeler",
+      "wake": "Rappeler Timon",
+      "wakeOffer": "Mieux entendre « Timon » ({size})",
+      "wakeOfferHint": "Télécharge un petit détecteur qui fonctionne sur cet ordinateur et n'écoute que « Timon » pendant la veille.",
+      "wakeDownloading": "Téléchargement du détecteur…",
+      "wakeReady": "Le détecteur écoutera dès la prochaine veille.",
+      "wakeFailed": "Le détecteur n'a pas pu être téléchargé.",
+      "youSpeak": "Vous parlez…",
+      "timonSpeaks": "Timon parle…",
+      "micClosed": "Micro fermé",
+      "close": "Fermer la carte (l'appel continue)",
+      "simulatedVoice": "Voix simulée : le micro reste fermé",
+      "simulatedAgents": "Agents simulés : lecture seule, sans IA",
+      "disabled": "Timon Live est désactivé. Activez-le dans Réglages, Plugins, Timon Live.",
+      "empty": "Votre fil avec Timon est vide. Parlez, ou écrivez.",
+      "spoken": "Dit à voix haute",
+      "journalOnly": "Entendu après le raccrochage : gardé dans le fil, jamais exécuté",
+      "jobs": "Travaux",
+      "inputLabel": "Parler à Timon par écrit",
+      "inputPlaceholder": "Écrivez ce que vous diriez…",
+      "send": "Envoyer",
+      "start": "Parler",
+      "hangUp": "Raccrocher",
+      "interrupt": "Interrompre",
+      "erase": "Effacer le fil",
+      "micOpen": "Micro ouvert"
+    },
+    "engine": {
+      "chain": "Chaîne vocale",
+      "simulation": "Voix simulée",
+      "realtime": "Voix de ChatGPT (expérimental)",
+      "passedOver": "{engine} n'est pas utilisée : {reason}.",
+      "why": {
+        "not-local": "une de ses pièces peut quitter cet ordinateur",
+        "no-answer": "elle n'a pas répondu à temps",
+        "failed": "elle n'a pas pu démarrer",
+        "no-dictation": "aucune dictée n'est disponible ici",
+        "no-voice": "ce navigateur n'a pas de voix",
+        "no-dialogue": "aucun fournisseur d'IA ne peut tenir la conversation",
+        "not-chosen": "il ne sert que si les réglages le nomment",
+        "no-codex": "le CLI Codex n’est pas installé"
+      },
+      "desktopVoice": "Voix locale (cet ordinateur)",
+      "systemVoice": "Voix du système",
+      "part": {
+        "dictation": "Dictée",
+        "dialogue": "Dialogue",
+        "voice": "Voix"
+      },
+      "partPassedOver": "La pièce « {part} » choisie dans les réglages ({name}) ne peut pas servir ici : celle par défaut est utilisée.",
+      "dialoguePassedOver": "Le fournisseur d'IA choisi dans les réglages n'est pas utilisé ({reason}) : le fournisseur par défaut de Timon répond."
+    },
+    "engines": {
+      "toggle": "Moteurs de Timon Live",
+      "title": "Moteurs",
+      "engine": "Moteur",
+      "auto": "Le premier qui peut fonctionner : {order}",
+      "preferred": "{engine} d'abord, dans l'ordre : {order}",
+      "rule": "Règle",
+      "localOnly": "Tout sur cet ordinateur",
+      "anywhere": "Des pièces peuvent quitter cet ordinateur",
+      "nearVoice": "Seulement la voix proche du micro",
+      "anyVoice": "Toutes les voix entendues",
+      "providerModel": "{provider}, modèle {model}",
+      "providerDefault": "{provider}, son modèle par défaut",
+      "unavailable": "Aucun ne peut répondre pour l'instant ({reason})",
+      "none": "Aucune disponible ici",
+      "where": "Modifiez-les dans {settingsPath} → Timon Live.",
+      "dictationPart": {
+        "web-speech": "La dictée du navigateur (en ligne)",
+        "sherpa-local": "La dictée locale de l'appli de bureau",
+        "dictation-window": "Une dictée qui tourne dans cette fenêtre",
+        "dictation-daemon": "Une dictée qui tourne sur le serveur de Timon",
+        "dictation-remote": "Une dictée sur une autre machine"
+      }
+    },
+    "chain": {
+      "micLost": "Je ne vous entends plus : le micro s'est arrêté. Vous pouvez continuer par écrit.",
+      "noDialogue": "Aucun fournisseur d'IA ne peut me faire répondre pour l'instant. Rien n'a été lancé.",
+      "cutBeforeWork": "Vous avez parlé avant la fin de ma phrase : rien n'a été lancé.",
+      "noAnswer": "Je n'ai pas de réponse à vous donner cette fois. Rien n'a été lancé.",
+      "askStop": "D'accord, je marque une pause. Voulez-vous que je me mette en retrait, ou que j'arrête pour de bon le travail en cours ?"
+    },
+    "job": {
+      "title": "{agent} sur {project}",
+      "state": {
+        "reserved": "Enregistré",
+        "dispatching": "Démarrage",
+        "running": "En cours",
+        "uncertain": "État à vérifier",
+        "done": "Terminé",
+        "stopped": "Arrêté",
+        "frozen": "Non démarré"
+      },
+      "verdict": {
+        "success": "Tests réussis",
+        "failure": "Échec de test confirmé",
+        "blocked": "Vérification bloquée",
+        "refused": "Refusé",
+        "reviewed": "Relecture écrite",
+        "to_verify": "À vérifier"
+      },
+      "uncertain": "Ce travail a pu démarrer avant une interruption. Timon ne le relancera pas tout seul : vérifiez-le avant de le redemander.",
+      "toVerify": "Deux résultats se contredisent pour la même exécution : rien ne sera annoncé avant le rapprochement avec la source.",
+      "blocked": {
+        "missing": "Aucun rapport à lire : aucun verdict n'a été donné.",
+        "unreadable": "Le rapport est illisible : aucun verdict n'a été donné.",
+        "incomplete": "L'exécution n'est pas terminée : aucun verdict n'a été donné."
+      },
+      "counts": "{failed, plural, =0 {Aucun test en échec sur {total}} one {# test en échec sur {total}} other {# tests en échec sur {total}}}",
+      "failure": "{id} : {title} (attendu {expected}, obtenu {actual})",
+      "noFinding": "Rien à signaler.",
+      "contradiction": "« {first} » contredit « {second} »",
+      "announceHere": "Me prévenir ici en cas d'échec",
+      "mute": "Ne pas annoncer",
+      "stop": "Arrêter"
+    },
+    "say": {
+      "testFailure": "Sur {project}, {failed} test sur {total} échoue : {title}.",
+      "failure": "Sur {project}, la vérification de {agent} a échoué. Le détail est à l'écrit."
+    },
+    "notice": {
+      "accepted": "Demande enregistrée : {count, plural, one {# travail} other {# travaux}} sur {project}. Continuons, je vous préviens comme convenu.",
+      "refused": "Je n'ai pas pu enregistrer cette demande ({reason}). Rien n'a été lancé.",
+      "closedElsewhere": "Cet appel a continué dans une autre fenêtre.",
+      "disabled": "Timon Live a été désactivé : l'appel est terminé. Les travaux acceptés continuent et leurs résultats restent écrits.",
+      "openFailed": "L'appel n'a pas pu démarrer ({reason}).",
+      "noEngine": "Aucun moteur vocal ne peut fonctionner ici avec les réglages actuels.",
+      "fallback": "{skipped} Timon utilise : {engine}.",
+      "unreachable": "Timon ne répond plus : l’appel est fermé et le micro coupé."
+    },
+    "demo": {
+      "stepRequest": "Démo 1 : la demande",
+      "stepFollowUp": "Démo 2 : parler de Boréal",
+      "stepStop": "Démo : un arrêt ambigu",
+      "request": "Sur Atlas, demande à Léa de consulter le dernier rapport de tests et à Paul de relire la documentation. Préviens-moi seulement si un test échoue. En attendant, réfléchissons à la page d'accueil de Boréal.",
+      "followUp": "Pour Boréal, j'aimerais une page pensée pour les indépendants. Propose deux accroches.",
+      "ambiguousStop": "Arrête celle-là.",
+      "replyFollowUp": "Deux pistes : « Votre activité, sans la paperasse. » ou « Travaillez à votre rythme, Boréal s'occupe du reste. »",
+      "replyAmbiguousStop": "Laquelle : la lecture du rapport de tests, ou la relecture de la documentation ?",
+      "replyUnknown": "(Simulation) Je vous entends. Dans cette démonstration, je ne comprends que les phrases du scénario.",
+      "actionTests": "Lire le dernier rapport de tests et donner un verdict.",
+      "actionDocs": "Relire la documentation et signaler les consignes contradictoires."
+    },
+    "realtime": {
+      "failed": "La voix de ChatGPT n’a pas démarré : vérifiez que Codex est connecté avec ChatGPT. Vous pouvez continuer par écrit.",
+      "lost": "La voix de ChatGPT s’est arrêtée. Vous pouvez continuer par écrit, ou raccrocher et rappeler."
+    }
+  }
+}

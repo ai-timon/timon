@@ -243,6 +243,8 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/telegram': identity('behavior'),
   '@timon/tts': identity('behavior'),
   '@timon/gpt-live': identity('behavior'),
+  // Its client half paints the "Talk to Timon" control at the foot of the navigation.
+  '@timon/live': identity('behavior', { slots: ['nav.footer'] }),
   '@timon/video-factory': widget(['chat.right.widget']),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.

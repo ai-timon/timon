@@ -1,0 +1,161 @@
+{
+  "live": {
+    "nav": {
+      "talk": "Talk to Timon",
+      "inCall": "In a call with Timon",
+      "shortcut": "Talk to Timon (Alt+Shift+T)"
+    },
+    "card": {
+      "title": "Timon Live",
+      "opening": "Opening the call…",
+      "listening": "Listening",
+      "standby": "On standby: say “Timon” to call it back",
+      "wake": "Call Timon back",
+      "wakeOffer": "Hear “Timon” better ({size})",
+      "wakeOfferHint": "Downloads a small detector that runs on this computer and listens only for “Timon” while Timon is on standby.",
+      "wakeDownloading": "Downloading the detector…",
+      "wakeReady": "The detector will listen from the next standby.",
+      "wakeFailed": "The detector could not be downloaded.",
+      "youSpeak": "You are speaking…",
+      "timonSpeaks": "Timon is speaking…",
+      "micClosed": "Microphone closed",
+      "close": "Close the card (the call goes on)",
+      "simulatedVoice": "Simulated voice: the microphone stays closed",
+      "simulatedAgents": "Simulated agents: a read-only reading, no AI",
+      "disabled": "Timon Live is turned off. Turn it on in Settings, Plugins, Timon Live.",
+      "empty": "Your thread with Timon is empty. Start talking, or type.",
+      "spoken": "Said aloud",
+      "journalOnly": "Heard after you hung up: kept in the thread, never acted on",
+      "jobs": "Work",
+      "inputLabel": "Talk to Timon in writing",
+      "inputPlaceholder": "Type what you would say…",
+      "send": "Send",
+      "start": "Start talking",
+      "hangUp": "Hang up",
+      "interrupt": "Interrupt",
+      "erase": "Erase the thread",
+      "micOpen": "Microphone open"
+    },
+    "engine": {
+      "chain": "Voice chain",
+      "simulation": "Simulated voice",
+      "realtime": "ChatGPT voice (experimental)",
+      "passedOver": "{engine} is not used: {reason}.",
+      "why": {
+        "not-local": "one of its parts may leave this computer",
+        "no-answer": "it did not answer in time",
+        "failed": "it could not start",
+        "no-dictation": "no dictation is available here",
+        "no-voice": "this browser has no voice",
+        "no-dialogue": "no AI provider can hold the conversation",
+        "not-chosen": "it is used only when the settings name it",
+        "no-codex": "the Codex CLI is not installed"
+      },
+      "desktopVoice": "Local voice (this computer)",
+      "systemVoice": "System voices",
+      "part": {
+        "dictation": "Dictation",
+        "dialogue": "Dialogue",
+        "voice": "Voice"
+      },
+      "partPassedOver": "The {part} named in the settings ({name}) cannot be used here: the default one is used.",
+      "dialoguePassedOver": "The AI provider named in the settings is not used ({reason}): Timon's default provider answers."
+    },
+    "engines": {
+      "toggle": "Engines of Timon Live",
+      "title": "Engines",
+      "engine": "Engine",
+      "auto": "The first that can run: {order}",
+      "preferred": "{engine} first, in order: {order}",
+      "rule": "Rule",
+      "localOnly": "Everything on this computer",
+      "anywhere": "Parts may leave this computer",
+      "nearVoice": "Only the voice near the microphone",
+      "anyVoice": "Every voice heard",
+      "providerModel": "{provider}, model {model}",
+      "providerDefault": "{provider}, its default model",
+      "unavailable": "None can answer now ({reason})",
+      "none": "None available here",
+      "where": "Change them in {settingsPath} → Timon Live.",
+      "dictationPart": {
+        "web-speech": "The browser's dictation (online)",
+        "sherpa-local": "The desktop app's local dictation",
+        "dictation-window": "A dictation running in this window",
+        "dictation-daemon": "A dictation running on Timon's server",
+        "dictation-remote": "A dictation on another machine"
+      }
+    },
+    "chain": {
+      "micLost": "I can no longer hear you: the microphone stopped. You can carry on in writing.",
+      "noDialogue": "No AI provider can make me answer right now. Nothing was started.",
+      "cutBeforeWork": "You spoke before I had finished: nothing was started.",
+      "noAnswer": "I have no answer to give you this time. Nothing was started.",
+      "askStop": "Okay, I'm pausing. Shall I step back, or stop the work under way for good?"
+    },
+    "job": {
+      "title": "{agent} on {project}",
+      "state": {
+        "reserved": "Recorded",
+        "dispatching": "Starting",
+        "running": "In progress",
+        "uncertain": "State to verify",
+        "done": "Done",
+        "stopped": "Stopped",
+        "frozen": "Not started"
+      },
+      "verdict": {
+        "success": "Tests passed",
+        "failure": "Test failure confirmed",
+        "blocked": "Check blocked",
+        "refused": "Refused",
+        "reviewed": "Review written",
+        "to_verify": "To verify"
+      },
+      "uncertain": "This work may have started before an interruption. Timon will not start it again by itself: check it before asking again.",
+      "toVerify": "Two results disagree for the same run: nothing will be said until the source settles it.",
+      "blocked": {
+        "missing": "No report to read: no verdict was given.",
+        "unreadable": "The report cannot be read: no verdict was given.",
+        "incomplete": "The run did not finish: no verdict was given."
+      },
+      "counts": "{failed, plural, =0 {No test fails out of {total}} one {# test fails out of {total}} other {# tests fail out of {total}}}",
+      "failure": "{id}: {title} (expected {expected}, got {actual})",
+      "noFinding": "Nothing to point out.",
+      "contradiction": "“{first}” contradicts “{second}”",
+      "announceHere": "Tell me here if it fails",
+      "mute": "Do not announce",
+      "stop": "Stop"
+    },
+    "say": {
+      "testFailure": "On {project}, {failed} test out of {total} fails: {title}.",
+      "failure": "On {project}, the check by {agent} failed. The details are in writing."
+    },
+    "notice": {
+      "accepted": "Request recorded: {count, plural, one {# job} other {# jobs}} on {project}. Carry on, I will keep you posted as agreed.",
+      "refused": "I could not record this request ({reason}). Nothing was started.",
+      "closedElsewhere": "This call carried on in another window.",
+      "disabled": "Timon Live was turned off: the call is over. Accepted work goes on, and its results stay in writing.",
+      "openFailed": "The call could not start ({reason}).",
+      "noEngine": "No voice engine can run here with the current settings.",
+      "fallback": "{skipped} Timon uses: {engine}.",
+      "unreachable": "Timon no longer answers: the call was closed and the microphone turned off."
+    },
+    "demo": {
+      "stepRequest": "Demo 1: the request",
+      "stepFollowUp": "Demo 2: talk about Boreal",
+      "stepStop": "Demo: an unclear stop",
+      "request": "On Atlas, ask Lea to look at the latest test report and Paul to review the documentation. Only tell me if a test fails. Meanwhile, let's think about the Boreal home page.",
+      "followUp": "For Boreal, I'd like a page designed for freelancers. Suggest two headlines.",
+      "ambiguousStop": "Stop that one.",
+      "replyFollowUp": "Two ideas: “Your business, without the paperwork.” or “Work at your pace, Boreal handles the rest.”",
+      "replyAmbiguousStop": "Which one: reading the test report, or reviewing the documentation?",
+      "replyUnknown": "(Simulation) I hear you. In this demonstration I only understand the scenario's sentences.",
+      "actionTests": "Read the latest test report and give a verdict.",
+      "actionDocs": "Review the documentation and point out contradicting instructions."
+    },
+    "realtime": {
+      "failed": "The ChatGPT voice did not start: check that Codex is signed in with ChatGPT. You can carry on in writing.",
+      "lost": "The ChatGPT voice stopped. You can carry on in writing, or hang up and call again."
+    }
+  }
+}

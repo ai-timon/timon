@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { FAMILIES, MODEL_FAMILIES, needsLanguage, SPEECH_LANGUAGES } from './speech-catalog/families.js';
 import { modelPathProblem } from './speech-catalog/schema.js';
 import { HALLUCINATION_PROFILES } from './speech-hallucinations.js';
-import { INTERIM_MODES } from './speech-segmenter.js';
+import { DICTATION_PACES, INTERIM_MODES } from './speech-segmenter.js';
 
 /**
  * Messages between the main process and the dictation utility process
@@ -81,7 +81,7 @@ export const interimSchema = z.strictObject({
 
 export const workerInputSchema = z.discriminatedUnion('type', [
   workerInitSchema,
-  z.object({ type: z.literal('start'), sessionId, interim: interimSchema.optional() }),
+  z.object({ type: z.literal('start'), sessionId, interim: interimSchema.optional(), pace: z.enum(DICTATION_PACES).optional() }),
   z.object({ type: z.literal('feed'), sessionId, samples }),
   z.object({ type: z.literal('stop'), sessionId }),
   z.object({ type: z.literal('cancel'), sessionId }),
