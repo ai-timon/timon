@@ -96,6 +96,7 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
     let answered: { resolve: (sdp: string) => void; reject: (e: Error) => void } | null = null;
     let life: ReturnType<typeof setTimeout> | null = null;
     let thread: string | null = null;
+    const ended = new Set<unknown>();
 
     const close = (why: RealtimeFailure = new RealtimeFailure('closed')): void => {
       if (closed) return;
@@ -107,7 +108,8 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
       answered?.reject(why);
       answered = null;
       const kill = (): void => { try { proc.kill(); } catch { /* already gone */ } };
-      if (!thread) { kill(); return; }
+      // Nothing may act a moment longer.
+      if (!thread || why.kind === 'tool') { kill(); return; }
       // The provider is told first: the sound does not pass here, ending the process alone might leave it open.
       seq += 1;
       try { proc.stdin.write(`${JSON.stringify({ id: seq, method: 'thread/realtime/stop', params: { threadId: thread } })}\n`); } catch { /* already gone */ }
@@ -141,7 +143,15 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
       else if (m.method === 'thread/realtime/closed') close();
       else if (m.method === 'turn/started') {
         const turnId = (m.params?.turn as { id?: unknown } | undefined)?.id;
-        call('turn/interrupt', { threadId: m.params?.threadId, turnId }).catch(() => undefined);
+        call('turn/interrupt', { threadId: m.params?.threadId, turnId }).catch(() => {
+          // Refused because the turn was already over is fine; a turn that cannot be stopped is not.
+          if (!ended.has(turnId)) close(new RealtimeFailure('tool'));
+        });
+      } else if (m.method === 'turn/completed') {
+        ended.add((m.params?.turn as { id?: unknown } | undefined)?.id);
+      } else if (m.method === 'mcpServer/startupStatus/updated') {
+        // None should start: a feature renamed by a Codex update would show here first.
+        if (m.params?.status === 'starting' || m.params?.status === 'ready') { console.warn('[live] real-time voice ended: its provider started a tool server'); close(new RealtimeFailure('tool')); }
       } else if (m.method === 'item/started') {
         const type = (m.params?.item as { type?: unknown } | undefined)?.type;
         if (typeof type === 'string' && !HARMLESS_ITEMS.has(type)) { console.warn('[live] real-time voice ended: its provider used a tool'); close(new RealtimeFailure('tool')); }

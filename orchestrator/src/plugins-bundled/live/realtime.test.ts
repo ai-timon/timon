@@ -85,6 +85,23 @@ test('Codex does no work of its own: no tool, no server, no turn', async () => {
   s.push({ method: 'item/started', params: { item: { type: 'mcpToolCall' } } });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(await live.say('c1', 'speech', 'Gone.'), false, 'a tool used anyway ends the session');
+  assert.equal(s.seen.killed, 1, 'at once');
+  const early = server(good);
+  const opened = realtimeSessions({ spawn: early.spawn });
+  await opened.open('c1', 'O', 'P');
+  early.push({ method: 'mcpServer/startupStatus/updated', params: { name: 'x', status: 'starting' } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(early.seen.killed, 1, 'a server that starts ends the session');
+  const deaf = server((m, send) => (m.method === 'turn/interrupt' ? { error: { message: 'no' } } : good(m, send)));
+  const held = realtimeSessions({ spawn: deaf.spawn });
+  await held.open('c1', 'O', 'P');
+  deaf.push({ method: 'turn/started', params: { threadId: 't1', turn: { id: 'n2' } } });
+  deaf.push({ method: 'turn/completed', params: { threadId: 't1', turn: { id: 'n2' } } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(deaf.seen.killed, 0, 'already over');
+  deaf.push({ method: 'turn/started', params: { threadId: 't1', turn: { id: 'n3' } } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(deaf.seen.killed, 1, 'a turn that cannot be stopped ends the session');
   // A configuration that cannot be read opens nothing.
   const blind = server((m, send) => (m.method === 'config/read' ? { error: { message: 'no' } } : good(m, send)));
   await assert.rejects(realtimeSessions({ spawn: blind.spawn }).open('c1', 'O', 'P'), kind('refused'));
