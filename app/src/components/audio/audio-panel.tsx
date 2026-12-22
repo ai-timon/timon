@@ -78,7 +78,7 @@ export function AudioPanel(props: AudioPanelProps) {
             <TabsTrigger value="preferences">{t('audioPanel.tabPreferences')}</TabsTrigger>
           </TabsList>
           {/* Unmounted when closed or hidden: a running test releases its microphone. */}
-          <TabsContent value="audio"><AudioPane {...props} /></TabsContent>
+          <TabsContent value="audio"><AudioPane {...props} onLeave={() => setOpen(false)} /></TabsContent>
           <TabsContent value="preferences">
             <PreferencesPane agentName={props.agentName} cwd={props.cwd} gptLive={props.gptLive} onLeave={() => setOpen(false)} />
           </TabsContent>
@@ -97,7 +97,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function AudioPane({ recording, responding, gptLive, onLeave }: AudioPanelProps & { onLeave?: () => void }) {
+function AudioPane({ recording, responding, gptLive, onLeave }: AudioPanelProps & { onLeave: () => void }) {
   const state = useAudioState();
   const route = useDictationRoute();
   // Web Speech opens its own microphone: no device of ours reaches it.
@@ -280,7 +280,8 @@ function AudioPane({ recording, responding, gptLive, onLeave }: AudioPanelProps 
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => { onLeave?.(); openSettingsFromAnywhere({ category: 'interface', tab: 'voice' }); }}
+            data-dictation-settings=""
+            onClick={() => { onLeave(); openSettingsFromAnywhere({ category: 'interface', tab: 'voice' }); }}
           >
             {t('audioPanel.dictationSettings')}
           </Button>

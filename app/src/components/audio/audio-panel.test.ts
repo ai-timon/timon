@@ -99,6 +99,18 @@ test('permission, device choice and the two cuts', async () => {
   state.resetAudioStateForTests();
 });
 
+test('the dictation settings button closes the panel, which would cover them', async () => {
+  const view = await mount(async (React) => {
+    const { AudioPanel } = await import('./audio-panel');
+    return React.createElement(AudioPanel, { agentName: 'a', cwd: null, recording: false, responding: false, gptLive: false });
+  });
+  await view.click('[data-audio-panel-trigger]');
+  assert.ok($('[role="dialog"]'), 'the panel is open');
+  await view.click('[data-dictation-settings]');
+  assert.equal($('[role="dialog"]') === null, true, 'the panel is closed');
+  await view.unmount();
+});
+
 test('the review dialog shows what leaves, and only Send sends', async () => {
   const sent: string[] = [];
   const kept: string[] = [];
