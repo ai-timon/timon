@@ -88,14 +88,14 @@ test('the model sees the allowed targets and only the latest turns', () => {
 test('the first whole sentence of a reply still being written is found, and nothing else', () => {
   const head = 'LIVE_REPLY {"standby": false, "wait": false, "say": "';
   assert.equal(earlySay(''), null);
-  assert.equal(earlySay(`${head}Bien sûr, je m'en`), null);
-  assert.equal(earlySay(`${head}Bien sûr, je m'en occupe.`), null, 'the mark may be the start of "..." or of a number');
-  assert.equal(earlySay(`${head}Bien sûr, je m'en occupe. Voulez`), "Bien sûr, je m'en occupe.");
+  assert.equal(earlySay(`${head}Bien sûr, je m'en`), null); // french-ok: French speech is what this reads
+  assert.equal(earlySay(`${head}Bien sûr, je m'en occupe.`), null, 'the mark may be the start of "..." or of a number'); // french-ok: French speech is what this reads
+  assert.equal(earlySay(`${head}Bien sûr, je m'en occupe. Voulez`), "Bien sûr, je m'en occupe."); // french-ok: French speech is what this reads
   assert.equal(earlySay(`${head}M. Martin a`), null, 'an abbreviation is no sentence');
   assert.equal(earlySay(`${head}Le rapport de M. Martin est`), null);
-  assert.equal(earlySay(`${head}Le rapport de M. Martin est prêt. Je`), 'Le rapport de M. Martin est prêt.');
+  assert.equal(earlySay(`${head}Le rapport de M. Martin est prêt. Je`), 'Le rapport de M. Martin est prêt.'); // french-ok: French speech is what this reads
   assert.equal(earlySay(`${head}Oui.", "work": null`), 'Oui.', 'closed words are whole');
-  assert.equal(earlySay(`${head}Le titre \\"Atlas\\" me plaît. Et`), 'Le titre "Atlas" me plaît.');
+  assert.equal(earlySay(`${head}Le titre \\"Atlas\\" me plaît. Et`), 'Le titre "Atlas" me plaît.'); // french-ok: French speech is what this reads
   assert.equal(earlySay(`${head}Un accent coup\\u00`), null, 'a cut escape is left out');
   for (const silent of ['{"standby": true, "wait": false, "say": "Okay. "', '{"standby": false, "wait": true, "say": "Okay, go on. "', '{"say": "Okay, go on. "']) {
     assert.equal(earlySay(`LIVE_REPLY ${silent}`), null, silent);

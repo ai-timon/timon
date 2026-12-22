@@ -162,7 +162,7 @@ export function bareStop(text: string): boolean {
   return words.some((w) => STOPS.has(w)) && words.every((w) => STOPS.has(w) || STOP_COMPANIONS.has(w) || LOOK_ALIKES.has(w));
 }
 
-/** The same with their accents: "sûr" is not "sur", "là" is not "la". */
+/** The same with their accents: "sûr" is not "sur", "là" is not "la". french-ok: the pairs it tells apart */
 function accentedWordsOf(text: string): string[] {
   return text.toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
@@ -171,9 +171,9 @@ function accentedWordsOf(text: string): string[] {
 const DANGLING = new Set([
   // french-ok-start: the words a French sentence stops on in the middle
   'et', 'ou', 'mais', 'donc', 'car', 'puis', 'ensuite', 'alors', 'parce', 'que', 'qu', 'qui', 'quand', 'si', 'comme', 'dont', 'lorsque', 'puisque',
-  'de', 'du', 'des', 'd', 'le', 'la', 'l', 'les', 'un', 'une', 'a', 'à', 'au', 'aux', 'en', 'dans', 'sur', 'sous', 'pour', 'par', 'avec', 'sans', 'chez', 'vers', 'entre',
+  'de', 'du', 'des', 'd', 'le', 'la', 'l', 'les', 'un', 'une', 'a', 'à', 'au', 'aux', 'en', 'dans', 'sur', 'sous', 'pour', 'par', 'avec', 'sans', 'chez', 'vers', 'entre', // french-ok: French speech is what this reads
   'je', 'j', 'tu', 'il', 'on', 'nous', 'ils', 'elles', 'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'notre', 'votre', 'vos', 'nos', 'leur', 'leurs',
-  'ne', 'n', 'très', 'est', 'sont', 'c', 's', 'm', 't', 'euh', 'heu',
+  'ne', 'n', 'très', 'est', 'sont', 'c', 's', 'm', 't', 'euh', 'heu', // french-ok: French speech is what this reads
   // french-ok-end
   'and', 'or', 'but', 'because', 'the', 'an', 'to', 'of', 'for', 'with', 'from', 'my', 'your', 'his', 'her', 'their', 'our', 'i', 'we', 'they', 'when', 'if', 'then', 'um', 'uh',
 ]);
@@ -185,7 +185,7 @@ const DANGLING = new Set([
  */
 export function soundsFinished(text: string): boolean {
   const said = text.trim();
-  if (/(\.\.|…)["'”»)]*$/u.test(said) || !/[.!?。！？]["'”»)]*$/u.test(said)) return false;
+  if (/(\.\.|…)["'”»)]*$/u.test(said) || !/[.!?。！？]["'”»)]*$/u.test(said)) return false; // french-ok: French speech is what this reads
   const last = accentedWordsOf(said).at(-1);
   return last !== undefined && !DANGLING.has(last);
 }

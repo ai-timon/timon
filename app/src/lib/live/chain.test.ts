@@ -692,7 +692,7 @@ test('the chain is as local as its least local part', () => {
 
 test('a phrase sounds finished by its closing mark and its last word', () => {
   for (const t of ['Regardez le rapport.', 'Vous m’entendez ?', '"Done!"', '終わりました。']) assert.equal(soundsFinished(t), true, t);
-  // An accent makes another word: "sûr" is not "sur".
+  // An accent makes another word: "sûr" is not "sur". french-ok: the words it tells apart
   for (const t of ['Bien sûr.', 'Je suis là.', 'Il est où ?']) assert.equal(soundsFinished(t), true, t);
   for (const t of ['', 'Regardez le rapport', 'Je voudrais…', 'Je voudrais...', 'Le rapport de Léa et.', 'I looked at the.']) assert.equal(soundsFinished(t), false, t);
 });

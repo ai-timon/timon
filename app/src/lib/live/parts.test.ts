@@ -149,11 +149,11 @@ test('the voice is the most natural one of the language, never another language'
 });
 
 test('a reply sent line by line is read as it comes, whatever the pieces', async () => {
-  const bytes = new TextEncoder().encode('{"early":"Déjà prêt."}\n{"reply":{"say":"Déjà prêt. Voilà."}}\n');
+  const bytes = new TextEncoder().encode('{"early":"Déjà prêt."}\n{"reply":{"say":"Déjà prêt. Voilà."}}\n'); // french-ok: French speech is what this reads
   const stream = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); } });
   const seen: unknown[] = [];
   const last = await readLines(stream, (line) => seen.push(line));
-  assert.deepEqual(seen, [{ early: 'Déjà prêt.' }, { reply: { say: 'Déjà prêt. Voilà.' } }]);
+  assert.deepEqual(seen, [{ early: 'Déjà prêt.' }, { reply: { say: 'Déjà prêt. Voilà.' } }]); // french-ok: French speech is what this reads
   assert.deepEqual(last, seen[1]);
 });
 

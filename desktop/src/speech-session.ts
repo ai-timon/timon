@@ -45,7 +45,7 @@ export function sanitizeSamples(samples: Float32Array): Float32Array {
 /** Whether the text closes a sentence: a full stop, a question or an exclamation mark, not a trailing "…". */
 export function endsSentence(text: string): boolean {
   const said = text.trim();
-  return /[.!?。！？]["'”»)]*$/u.test(said) && !/(\.\.|…)["'”»)]*$/u.test(said);
+  return /[.!?。！？]["'”»)]*$/u.test(said) && !/(\.\.|…)["'”»)]*$/u.test(said); // french-ok: French speech is what this reads
 }
 
 export class DictationSession {
