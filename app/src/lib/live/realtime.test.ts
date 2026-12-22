@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { EngineEvents, EngineProposal, EngineTurn } from './engine';
-import { realtimeEngine, type RealtimeWire, type WireHandlers } from './realtime';
+import { realtimeEngine, sameWords, type RealtimeWire, type WireHandlers } from './realtime';
 
 type Thinker = NonNullable<Parameters<typeof realtimeEngine>[0]['thinker']>;
 
@@ -20,7 +20,7 @@ function setup(opts: { think?: Thinker['think'] | null; fail?: boolean } = {}) {
     seen.asked.push(text);
     return { ok: true, say: 'Lea reads it.', work: { project: 'atlas', jobs: [{ agent: 'lea', kind: 'review', action: 'Read the report.', source: null, announce: 'never' as const }] } };
   });
-  const engine = realtimeEngine({ wire: fake, thinker: opts.think === null ? null : { think }, notice: (why) => `[${why}]`, now: () => at, turnEndMs: 40 });
+  const engine = realtimeEngine({ wire: fake, thinker: opts.think === null ? null : { think }, notice: (why) => `[${why}]`, askStop: () => 'Step back, or stop the work?', now: () => at, turnEndMs: 40 });
   const events: EngineEvents = {
     turn: (t) => { seen.turns.push(t); },
     proposal: (p) => { seen.proposals.push(p); },
@@ -121,9 +121,40 @@ test('speaking over Timon silences it here at once, until its next turn', async 
   s.event(timon('turn_1b', 'and furthermore'));
   assert.deepEqual(s.seen.mutes, [true]);
   assert.equal(s.seen.turns.length, written);
+  // A bare stop: the model's next turn still finishes its old idea. Then Timon asks, once.
   s.event(user('turn_u', 'Stop.'));
+  s.event(begins('turn_1c'));
+  s.event(timon('turn_1c', 'and to finish'));
+  assert.deepEqual(s.seen.mutes, [true]);
+  assert.deepEqual(s.seen.sent, ['speech:Step back, or stop the work?']);
   s.event(begins('turn_2'));
   assert.deepEqual(s.seen.mutes, [true, false]);
+  s.event(timon('turn_2', 'Step back, or stop the work?'));
+  await settled();
+  assert.equal(s.seen.turns.filter((t) => t.text === 'Step back, or stop the work?').length, 1);
+});
+
+test('after a cut, any other words are answered aloud, and so is what Timon has to say', async () => {
+  const s = setup();
+  await s.start();
+  s.event(begins('turn_1'));
+  s.engine.interrupt();
+  s.event(user('turn_u', 'What about Atlas?'));
+  s.event(begins('turn_2'));
+  assert.deepEqual(s.seen.mutes, [true, false]);
+  // Interrupted, then nobody says a word: a result to tell is still heard.
+  s.engine.interrupt();
+  const said = s.engine.speak('One test failed on Atlas.');
+  s.event(begins('turn_3'));
+  assert.deepEqual(s.seen.mutes, [true, false, true, false]);
+  s.event(timon('turn_3', 'One test failed on Atlas.'));
+  assert.equal(await said, 'done');
+});
+
+test('a rephrased text is recognized, in scripts without spaces too', () => {
+  assert.equal(sameWords('\u8a66\u9a13\u304c\u5931\u6557\u3057\u307e\u3057\u305f', '\u8a66\u9a13\u304c\u5931\u6557\u3057\u305f'), true);
+  assert.equal(sameWords('\u8a66\u9a13\u304c\u5931\u6557\u3057\u307e\u3057\u305f', '\u306f\u3044'), false);
+  assert.equal(sameWords('One test failed on Atlas.', 'Yes, of course.'), false);
 });
 
 test('a text the session gives is said once, and not written a second time', async () => {

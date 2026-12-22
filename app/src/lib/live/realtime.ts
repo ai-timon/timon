@@ -9,7 +9,7 @@
  * to notice. And the thread: both sides' words are recorded turn by turn.
  */
 import type { EngineEvents, LiveEngine, SpeakOutcome } from './engine';
-import type { LiveThinker } from './chain';
+import { bareStop, type LiveThinker } from './chain';
 import { bargeIn } from './parts';
 import type { LiveFetch } from './session';
 
@@ -40,9 +40,13 @@ const TURN_END_MS = 2_500;
 const record = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {});
 const turnIdOf = (v: unknown, fallback: string): string => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(v) ? v : fallback);
 
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+
 /** Whether the voice said this text: it may rephrase a little, so half of its longer words are enough. */
 export function sameWords(asked: string, said: string): boolean {
-  const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+  // Scripts written without spaces are compared by pairs of characters.
+  const words = (s: string): string[] => (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).flatMap((run) => (
+    UNSPACED.test(run) ? Array.from(run).slice(1).map((c, at) => `${Array.from(run)[at]}${c}`) : run.length >= 4 ? [run] : []));
   const wanted = new Set(words(asked));
   if (wanted.size === 0) return said.trim().length > 0;
   const heard = new Set(words(said));
@@ -54,6 +58,8 @@ export function realtimeEngine(deps: {
   thinker: Pick<LiveThinker, 'think'> | null;
   /** What Timon writes when the voice is not there (`failed`, `lost`), or when nobody can record the work (`no-dialogue`). */
   notice: (why: 'failed' | 'lost' | 'no-dialogue' | 'no-answer') => string;
+  /** What Timon asks after a bare "stop". */
+  askStop?: () => string;
   now?: () => number;
   turnEndMs?: number;
 }): LiveEngine {
@@ -68,6 +74,8 @@ export function realtimeEngine(deps: {
   /** The person cut the voice: silent until Timon answers what they said. */
   let muted = false;
   let answeredSince = false;
+  /** The person only said "stop": the model's next turn goes on with its old idea, then Timon asks. */
+  let stopAsked = false;
   /** The turn under way began while silenced: nobody hears it. */
   let unheard = false;
   /** The voice is gone: the call goes on in writing. */
@@ -106,7 +114,7 @@ export function realtimeEngine(deps: {
   /** Says a text aloud, or writes it once the voice is gone. */
   function tell(text: string): void {
     if (written) events?.turn({ turnId: id('a'), role: 'assistant', text });
-    else void speak(text);
+    else void speak(text).then((outcome) => { if (outcome !== 'interrupted' && !stopped) events?.turn({ turnId: id('a'), role: 'assistant', text }); });
   }
 
   async function handOver(turnId: string, text: string): Promise<void> {
@@ -123,15 +131,16 @@ export function realtimeEngine(deps: {
   function endOfTurn(turnId: string, text: string): void {
     heard = '';
     events?.userSpeaking(false, '');
-    answeredSince = true;
     if (done.has(turnId)) return;
     done.add(turnId);
     const request = handed.get(turnId);
     if (request) { clearTimeout(request.timer); handed.delete(turnId); asked.add(turnId); }
     const words = text.trim() || request?.text || '';
+    stopAsked = muted && bareStop(words);
+    answeredSince = !stopAsked;
     if (!words) return;
     events?.turn({ turnId, role: 'user', text: words });
-    if (request) void handOver(turnId, words);
+    if (request && !stopAsked) void handOver(turnId, words);
   }
 
   function wait(turnId: string, text: string): void {
@@ -165,7 +174,11 @@ export function realtimeEngine(deps: {
         const text = typeof turn.transcript === 'string' ? turn.transcript.trim() : '';
         if (turn.role === 'user') { endOfTurn(turnIdOf(turn.id, id('u')), text); return; }
         if (turn.role !== 'assistant') return;
-        if (unheard) { unheard = false; return; }
+        if (unheard) {
+          unheard = false;
+          if (stopAsked) { stopAsked = false; if (deps.askStop) tell(deps.askStop()); }
+          return;
+        }
         voice(false);
         // A text the session gave is already in the thread, in its own words.
         // Any other turn is the model's own: the text is still to be said.
@@ -202,6 +215,8 @@ export function realtimeEngine(deps: {
     // Written in the thread by the session: with no voice left, that is all there is.
     if (stopped || written) return Promise.resolve('stopped');
     settle('interrupted');
+    // Timon has something to say: a voice cut earlier is heard again, even if the person said nothing since.
+    answeredSince = true;
     return new Promise((resolve) => {
       const mine = { resolve, text, begun: false, timer: setTimeout(() => { if (saying === mine) settle('interrupted'); }, SPEAK_DEADLINE_MS) };
       saying = mine;
@@ -237,6 +252,7 @@ export function realtimeEngine(deps: {
       const turnId = id('u');
       events?.turn({ turnId, role: 'user', text });
       if (written) { void handOver(turnId, text); return; }
+      stopAsked = false;
       answeredSince = true;
       void deps.wire.send(callId, 'user', text).catch(() => false);
     },

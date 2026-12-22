@@ -115,6 +115,7 @@ const INITIAL: LiveSnapshot = {
 
 /** Unanswered polls (one a second) after which a call whose sound leaves this window is closed. */
 const SILENT_POLLS = 10;
+const POLL_TIMEOUT_MS = 5_000;
 
 export type LiveSession = ReturnType<typeof createLiveSession>;
 
@@ -254,7 +255,12 @@ export function createLiveSession(deps: SessionDeps) {
     if (polling) return;
     polling = true;
     try {
-      const res = await deps.fetch(`/calls/${callId}`);
+      // A daemon that hangs counts as one that does not answer.
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const res = await Promise.race([
+        deps.fetch(`/calls/${callId}`),
+        new Promise<Awaited<ReturnType<LiveFetch>>>((resolve) => { late = setTimeout(() => resolve({ ok: false, status: 0, body: {} }), POLL_TIMEOUT_MS); }),
+      ]).finally(() => clearTimeout(late));
       if (gen !== generation) return;
       if (!res.ok) {
         // A sound that goes straight to a provider would go on without the daemon: the call closes here once it is
