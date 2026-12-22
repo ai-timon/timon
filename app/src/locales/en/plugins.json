@@ -786,6 +786,8 @@
     "models": {
       "title": "Models",
       "search": "Search models",
+      "onlyVisible": "Only models in the selector",
+      "noVisible": "No model in the selector matches these filters.",
       "count": "{shown} of {total, plural, one {# model appears} other {# models appear}} in the selector",
       "saved": "Models saved.",
       "hideAll": "Hide all",
