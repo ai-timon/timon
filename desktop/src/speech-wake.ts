@@ -85,10 +85,10 @@ export const FRENCH_KWS: WakeModel = Object.freeze({
     { role: 'joiner', path: 'joiner-epoch-20-avg-2-chunk-16-left-64.onnx', sizeBytes: 642_462, sha256: '83761601dc78a16a5e9545250c5a0e2935e52b150127dd066d09abbae4878cb7' },
     { role: 'tokens', path: 'tokens.txt', sizeBytes: 4_983, sha256: '33cb53352e252b14ac96c74e5acf30b55a1ac07fcfba3422d54d52084da0ba02' },
   ] as const),
-  // What the model writes for "Timon" said quickly or softly in real calls ("Timo", "Simon", "Jimon").
-  // On nine recorded calls and an hour and a half of other people's conversations, these spellings heard
-  // calls the first one alone missed, with no false alarm in those conversations.
-  keywords: Object.freeze(['▁t im on @TIMON', '▁t im o @TIMON', '▁s im on @TIMON', '▁j im on @TIMON']),
+  // What the model writes for "Timon" said quickly or softly in real calls ("Timo", "Jimon"). Not "Simon":
+  // talking about someone of that name would wake Timon, and the dictation already hears the calls it writes so.
+  // On recorded calls these spellings heard more of them, with no false alarm in an hour and a half of other talk.
+  keywords: Object.freeze(['▁t im on @TIMON', '▁t im o @TIMON', '▁j im on @TIMON']),
   threshold: 0.1,
   license: {
     spdx: 'Apache-2.0',

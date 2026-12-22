@@ -103,15 +103,20 @@ export function voiceGate(opts: { ratio?: number; floor?: number; roomMs?: numbe
  * Cutting Timon by speaking over it, from the microphone's level rather than
  * recognized words (which come a second later). While Timon speaks, what the
  * microphone hears of it (its echo, often removed by the system) sets the
- * level to beat; a voice clearly above it for a moment cuts Timon.
+ * level to beat; a voice clearly above it for a moment cuts Timon. A strong
+ * voice, far above that level, cuts sooner: a curt "stop" lasts under 250 ms.
  */
-export function bargeIn(opts: { ratio?: number; floor?: number; settleMs?: number; holdMs?: number } = {}) {
+export function bargeIn(opts: { ratio?: number; floor?: number; settleMs?: number; holdMs?: number; strongFloor?: number; strongRatio?: number; strongHoldMs?: number } = {}) {
   const ratio = opts.ratio ?? 3;
   const floor = opts.floor ?? 0.02;
   const settleMs = opts.settleMs ?? 400;
   const holdMs = opts.holdMs ?? 250;
+  const strongFloor = opts.strongFloor ?? 0.08;
+  const strongRatio = opts.strongRatio ?? 6;
+  const strongHoldMs = opts.strongHoldMs ?? 150;
   let since: number | null = null;
   let loudFrom: number | null = null;
+  let peak = 0;
   let fired = false;
   const heard: number[] = [];
   return {
@@ -128,8 +133,10 @@ export function bargeIn(opts: { ratio?: number; floor?: number; settleMs?: numbe
       const sorted = [...heard].sort((a, b) => a - b);
       const usual = sorted[Math.floor(sorted.length / 2)]!;
       if (level >= floor && level >= usual * ratio) {
-        loudFrom ??= at;
-        if (at - loudFrom >= holdMs) { fired = true; return true; }
+        if (loudFrom === null) { loudFrom = at; peak = 0; }
+        peak = Math.max(peak, level);
+        const strong = peak >= strongFloor && peak >= usual * strongRatio;
+        if (at - loudFrom >= (strong ? strongHoldMs : holdMs)) { fired = true; return true; }
       } else {
         loudFrom = null;
         heard.push(level);
@@ -172,25 +179,33 @@ async function micLevels(onLevel: (at: number, level: number) => void): Promise<
   try {
     // No automatic gain: it would bring a far voice up to the level of a near one.
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
-    const audio = new AudioContext();
-    const analyser = audio.createAnalyser();
-    analyser.fftSize = 1024;
-    audio.createMediaStreamSource(stream).connect(analyser);
-    const buffer = new Float32Array(analyser.fftSize);
-    const timer = window.setInterval(() => {
-      analyser.getFloatTimeDomainData(buffer);
-      let sum = 0;
-      for (const v of buffer) sum += v * v;
-      onLevel(Date.now(), Math.sqrt(sum / buffer.length));
-    }, 50);
+    const stop = streamLevels(stream, onLevel);
     return () => {
-      window.clearInterval(timer);
+      stop();
       for (const track of stream.getTracks()) track.stop();
-      void audio.close();
     };
   } catch {
     return null;
   }
+}
+
+/** The level of an open microphone, every 50 ms; the returned function stops reading, not the microphone. */
+export function streamLevels(stream: MediaStream, onLevel: (at: number, level: number) => void): () => void {
+  const audio = new AudioContext();
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 1024;
+  audio.createMediaStreamSource(stream).connect(analyser);
+  const buffer = new Float32Array(analyser.fftSize);
+  const timer = window.setInterval(() => {
+    analyser.getFloatTimeDomainData(buffer);
+    let sum = 0;
+    for (const v of buffer) sum += v * v;
+    onLevel(Date.now(), Math.sqrt(sum / buffer.length));
+  }, 50);
+  return () => {
+    window.clearInterval(timer);
+    void audio.close();
+  };
 }
 
 /** How long before its final words a phrase handed over in one piece may have begun. */

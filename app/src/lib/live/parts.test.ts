@@ -43,6 +43,14 @@ test('a voice clearly over Timon\'s echo cuts it, once; its own echo never does'
   b.timonSpeaking(true, 3_000);
   for (let at = 3_000; at <= 4_000; at += 50) b.sample(at, 0.03);
   assert.equal(b.sample(4_050, 0.3) || b.sample(4_100, 0.3) || b.sample(4_150, 0.03), false);
+  // A curt "stop", strong but under 250 ms, does; as short but faint, it may be Timon's echo.
+  const says = (level: number): boolean => {
+    b.timonSpeaking(true, 0);
+    for (let at = 0; at <= 1_000; at += 50) b.sample(at, 0.005);
+    return [1_050, 1_100, 1_150, 1_200].map((at) => b.sample(at, level)).includes(true);
+  };
+  assert.equal(says(0.25), true);
+  assert.equal(says(0.05), false);
   // Nothing is watched while Timon is silent.
   b.timonSpeaking(false, 5_000);
   assert.equal(b.sample(5_500, 0.5), false);
