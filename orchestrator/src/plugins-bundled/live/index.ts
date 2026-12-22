@@ -14,6 +14,7 @@
  *  - `missions`: one read-only mission per job on the agent the proposal
  *    named, for the account that asked (`missions.ts`).
  */
+import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +31,9 @@ import { turnReply } from '../../agent-request-replies.js';
 import { bus, type BusEvent } from '../../bus.js';
 import { db, dbApi } from '../../db.js';
 import { backendBinaryAvailable } from '../../backends/binary-check.js';
+import { activeProfiles } from '../../backends/registry.js';
 import { getHost } from '../../host/index.js';
+import { killProcessTree } from '../../host/kill-tree.js';
 import { systemEnv } from '../../secrets/env.js';
 import { readOnlyBackendRefusal, readOnlySourceMeta } from '../../read-only-mission.js';
 import { settingBool, settingStr } from '../../settings.js';
@@ -39,7 +42,7 @@ import { projectAccess, projectAllows } from '../../users/project-access.js';
 import { INSPECT_KINDS, inspectExecutor, type LiveExecutor } from './executor.js';
 import { LiveLedger, type JobRow } from './ledger.js';
 import { LIVE_JOB_META_KEY, missionsExecutor } from './missions.js';
-import { realtimeSessions, type AppServerProcess } from './realtime.js';
+import { APP_SERVER_ARGS, realtimeSessions, type AppServerProcess } from './realtime.js';
 import { LIVE_SETTING, registerRoutes } from './routes.js';
 import { LiveService } from './service.js';
 
@@ -148,7 +151,7 @@ export function apply(ctx: Context): void {
     warmDialogue: dialogue.warm,
     endDialogue: dialogue.end,
     endVoice: realtime.end,
-    realtime: { open: realtime.open, say: realtime.say, ready: () => backendBinaryAvailable('codex') },
+    realtime: { open: realtime.open, say: realtime.say, ready: codexReady },
     dialogueReady,
     dialogueChoice,
     targets: (userId) => launchTargets(userId, mayLaunch),
@@ -168,9 +171,15 @@ export function apply(ctx: Context): void {
   });
 }
 
-/** The Codex CLI's app server, with none of the person's MCP servers: this session has no use for a tool. */
+/** Codex is set up in Timon and its CLI is installed; whether it is signed in shows when the voice opens. */
+function codexReady(): boolean {
+  return activeProfiles().some(({ profile }) => profile.id === 'codex') && backendBinaryAvailable('codex');
+}
+
+/** The Codex CLI's app server, on the sign-in of this computer. */
 function startAppServer(cwd: string): AppServerProcess {
-  return getHost().spawn('codex', ['app-server', '-c', 'mcp_servers={}'], { cwd, env: systemEnv(), stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as AppServerProcess;
+  const child = getHost().spawn('codex', [...APP_SERVER_ARGS], { cwd, env: systemEnv(), stdio: ['pipe', 'pipe', 'pipe'] }) as ChildProcessWithoutNullStreams;
+  return { stdin: child.stdin, stdout: child.stdout, stderr: child.stderr, on: (event, listener) => child.on(event, listener), kill: () => killProcessTree(child) };
 }
 
 /** The projects the account may start work on, each with its agents. Names only. */

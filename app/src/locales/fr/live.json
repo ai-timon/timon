@@ -137,7 +137,8 @@
       "disabled": "Timon Live a été désactivé : l'appel est terminé. Les travaux acceptés continuent et leurs résultats restent écrits.",
       "openFailed": "L'appel n'a pas pu démarrer ({reason}).",
       "noEngine": "Aucun moteur vocal ne peut fonctionner ici avec les réglages actuels.",
-      "fallback": "{skipped} Timon utilise : {engine}."
+      "fallback": "{skipped} Timon utilise : {engine}.",
+      "unreachable": "Timon ne répond plus : l’appel est fermé et le micro coupé."
     },
     "demo": {
       "stepRequest": "Démo 1 : la demande",

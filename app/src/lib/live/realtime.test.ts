@@ -20,7 +20,7 @@ function setup(opts: { think?: Thinker['think'] | null; fail?: boolean } = {}) {
     seen.asked.push(text);
     return { ok: true, say: 'Lea reads it.', work: { project: 'atlas', jobs: [{ agent: 'lea', kind: 'review', action: 'Read the report.', source: null, announce: 'never' as const }] } };
   });
-  const engine = realtimeEngine({ wire: fake, thinker: opts.think === null ? null : { think }, notice: (why) => `[${why}]`, now: () => at });
+  const engine = realtimeEngine({ wire: fake, thinker: opts.think === null ? null : { think }, notice: (why) => `[${why}]`, now: () => at, turnEndMs: 40 });
   const events: EngineEvents = {
     turn: (t) => { seen.turns.push(t); },
     proposal: (p) => { seen.proposals.push(p); },
@@ -72,6 +72,28 @@ test('a request handed over becomes one proposal, after its turn, however often 
   assert.equal(s.seen.turns[0]!.turnId, 'turn_1');
 });
 
+test('a request is not cut short while the person still talks, nor asked for twice', async () => {
+  const s = setup();
+  await s.start();
+  s.event(handsOver('turn_1', 'Ask Lea to read the report'));
+  for (let i = 0; i < 4; i += 1) {
+    await new Promise((r) => setTimeout(r, 25));
+    s.event({ type: 'input_transcript.added', item: { text: ' but not the guide' } });
+  }
+  assert.equal(s.seen.turns.length, 0, 'still talking');
+  s.event(user('turn_1', 'Ask Lea to read the report but not the guide.'));
+  s.event(handsOver('turn_1', 'Ask Lea to read the report'));
+  await settled();
+  assert.deepEqual(s.seen.asked, ['Ask Lea to read the report but not the guide.']);
+  assert.equal(s.seen.partial, '');
+  // A turn whose end never comes is closed after a while, and shows nobody talking.
+  s.event({ type: 'input_transcript.added', item: { text: ' Ask Paul' } });
+  s.event(handsOver('turn_3', 'Ask Paul'));
+  await new Promise((r) => setTimeout(r, 70));
+  assert.equal(s.seen.asked.length, 2);
+  assert.equal(s.seen.partial, '');
+});
+
 test('nothing is proposed without the dialogue step, and Timon says so', async () => {
   const s = setup({ think: null });
   await s.start();
@@ -93,6 +115,13 @@ test('speaking over Timon silences it here at once, until its next turn', async 
   assert.deepEqual(s.seen.speaking, [true, false]);
   s.event(timon('turn_1', 'As I was saying'));
   assert.deepEqual(s.seen.mutes, [true], 'the cut turn stays silent to its end');
+  // It goes on with its own idea before it has heard the person out: nobody hears it, nothing is written.
+  const written = s.seen.turns.length;
+  s.event(begins('turn_1b'));
+  s.event(timon('turn_1b', 'and furthermore'));
+  assert.deepEqual(s.seen.mutes, [true]);
+  assert.equal(s.seen.turns.length, written);
+  s.event(user('turn_u', 'Stop.'));
   s.event(begins('turn_2'));
   assert.deepEqual(s.seen.mutes, [true, false]);
 });
@@ -105,6 +134,14 @@ test('a text the session gives is said once, and not written a second time', asy
   s.event(timon('turn_1', 'One test has failed on Atlas.'));
   assert.equal(await said, 'done');
   assert.equal(s.seen.turns.length, 0);
+  // The model answers something else first: that turn is its own, and the text is still to be said.
+  const later = s.engine.speak('The review of Boreal is blocked.');
+  s.event(begins('turn_x'));
+  s.event(timon('turn_x', 'Yes, of course.'));
+  assert.equal(s.seen.turns.at(-1)!.text, 'Yes, of course.');
+  s.event(begins('turn_y'));
+  s.event(timon('turn_y', 'The Boreal review is blocked.'));
+  assert.equal(await later, 'done');
   const cut = s.engine.speak('Another one.');
   s.event(begins('turn_2'));
   s.engine.interrupt();
@@ -124,6 +161,11 @@ test('a voice that never starts or goes away leaves the call open in writing', a
   await lost.start();
   lost.lose();
   assert.equal(lost.seen.turns[0]!.text, '[lost]');
+  lost.engine.hear('Ask Lea to read the report.');
+  await settled();
+  assert.deepEqual(lost.seen.turns.slice(1).map((t) => t.text), ['Ask Lea to read the report.', 'Lea reads it.'], 'what is typed is answered in writing');
+  assert.equal(lost.seen.proposals.length, 1);
+  assert.equal(lost.seen.sent.length, 0);
   const over = setup();
   await over.start();
   over.engine.stop();

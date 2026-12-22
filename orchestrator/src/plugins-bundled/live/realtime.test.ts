@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
-import { RealtimeFailure, realtimePrompt, realtimeSessions, type AppServerProcess } from './realtime.js';
+import { APP_SERVER_ARGS, RealtimeFailure, realtimePrompt, realtimeSessions, type AppServerProcess } from './realtime.js';
 
 type Sent = { id?: number; method?: string; params?: Record<string, unknown>; error?: { code: number } };
 
@@ -34,6 +34,7 @@ function server(on: (m: Sent, send: (o: object) => void) => object | null | unde
   return { seen, spawn, push: (o: object) => send(o) };
 }
 const good = (m: Sent, send: (o: object) => void): object | null => {
+  if (m.method === 'config/read') return { result: { config: { mcp_servers: { mail: { command: 'mail' } } } } };
   if (m.method === 'thread/start') return { result: { thread: { id: 't1' } } };
   if (m.method === 'thread/realtime/start') setImmediate(() => send({ method: 'thread/realtime/sdp', params: { threadId: 't1', sdp: 'ANSWER' } }));
   return { result: {} };
@@ -60,10 +61,34 @@ test('the offer is traded, texts pass, and the process goes with the call', asyn
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.seen.sent.at(-1)!.error?.code, -32601);
   live.end('c1');
-  await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(s.seen.sent.at(-1)!.method, 'thread/realtime/stop', 'the provider is told before the process ends');
   assert.equal(s.seen.killed, 1);
   assert.equal(existsSync(s.seen.cwd), false);
   assert.equal(await live.say('c1', 'speech', 'Hello.'), false);
+});
+
+test('Codex does no work of its own: no tool, no server, no turn', async () => {
+  for (const name of ['apps', 'plugins', 'shell_tool', 'unified_exec', 'hooks']) assert.ok(APP_SERVER_ARGS.includes(`features.${name}=false`), name);
+  const s = server(good);
+  const live = realtimeSessions({ spawn: s.spawn });
+  await live.open('c1', 'O', 'P');
+  const thread = s.seen.sent.find((m) => m.method === 'thread/start')!.params!;
+  assert.deepEqual(thread.config, { mcp_servers: { mail: { enabled: false } } }, 'a server of the person is switched off by name');
+  assert.deepEqual(thread.environments, []);
+  s.push({ method: 'turn/started', params: { threadId: 't1', turn: { id: 'n1' } } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual([s.seen.sent.at(-1)!.method, s.seen.sent.at(-1)!.params], ['turn/interrupt', { threadId: 't1', turnId: 'n1' }]);
+  s.push({ method: 'item/started', params: { item: { type: 'agentMessage' } } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(await live.say('c1', 'speech', 'Still here.'), true);
+  s.push({ method: 'item/started', params: { item: { type: 'mcpToolCall' } } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(await live.say('c1', 'speech', 'Gone.'), false, 'a tool used anyway ends the session');
+  // A configuration that cannot be read opens nothing.
+  const blind = server((m, send) => (m.method === 'config/read' ? { error: { message: 'no' } } : good(m, send)));
+  await assert.rejects(realtimeSessions({ spawn: blind.spawn }).open('c1', 'O', 'P'), kind('refused'));
+  assert.ok(!blind.seen.sent.some((m) => m.method === 'thread/start'));
 });
 
 test('a failure is told by its kind, and leaves no process', async () => {
@@ -73,6 +98,7 @@ test('a failure is told by its kind, and leaves no process', async () => {
     return { result: {} };
   });
   await assert.rejects(realtimeSessions({ spawn: signIn.spawn }).open('c1', 'O', 'P'), kind('sign-in'));
+  await new Promise((r) => setTimeout(r, 500));
   assert.equal(signIn.seen.killed, 1);
   const refused = server((m, send) => (m.method === 'thread/realtime/start' ? { error: { message: 'secret words' } } : good(m, send)));
   await assert.rejects(realtimeSessions({ spawn: refused.spawn }).open('c1', 'O', 'P'), (e) => kind('refused')(e) && !(e as Error).message.includes('secret'));
@@ -89,6 +115,7 @@ test('a call hung up while its voice opens gets none', async () => {
   await new Promise((r) => setTimeout(r, 10));
   live.end('c1');
   await assert.rejects(opening, kind('closed'));
+  await new Promise((r) => setTimeout(r, 500));
   assert.equal(s.seen.killed, 1);
 });
 

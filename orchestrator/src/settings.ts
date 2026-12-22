@@ -686,7 +686,7 @@ export const SETTINGS: SettingDef[] = [
   // Free text, not a list: a plugin's live engine registers its own id.
   { key: 'TIMON_LIVE_ENGINE', type: 'string', default: 'auto', group: 'Voice', owner: '@timon/live',
     label: 'Preferred Timon Live voice engine',
-    description: "auto: the first engine that can run, in order (the chain of dictation, dialogue model and speech, then the simulation). An engine id (chain, simulation, chatgpt-voice, or a plugin's) is tried first; chatgpt-voice (experimental) sends your voice to OpenAI through the Codex CLI, on its ChatGPT sign-in, and is never picked by auto; when it cannot run, the next one is used and the call says so." },
+    description: "auto: the first engine that can run, in order (the chain of dictation, dialogue model and speech, then the simulation). An engine id (chain, simulation, chatgpt-voice, or a plugin's) is tried first; chatgpt-voice (experimental) sends your voice to OpenAI through the Codex CLI, on the ChatGPT sign-in of the computer Timon runs on (every account of this Timon uses that plan), and is never picked by auto; when it cannot run, the next one is used and the call says so." },
   { key: 'TIMON_LIVE_LOCAL_ONLY', type: 'bool', default: false, group: 'Voice', owner: '@timon/live',
     label: 'Timon Live: everything on this machine',
     description: "Only engines whose every part runs on this machine, and work that stays on it. A call that cannot meet it does not open, and says which part would leave." },

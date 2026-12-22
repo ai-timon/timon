@@ -137,7 +137,8 @@
       "disabled": "Timon Live was turned off: the call is over. Accepted work goes on, and its results stay in writing.",
       "openFailed": "The call could not start ({reason}).",
       "noEngine": "No voice engine can run here with the current settings.",
-      "fallback": "{skipped} Timon uses: {engine}."
+      "fallback": "{skipped} Timon uses: {engine}.",
+      "unreachable": "Timon no longer answers: the call was closed and the microphone turned off."
     },
     "demo": {
       "stepRequest": "Demo 1: the request",

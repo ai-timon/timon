@@ -40,12 +40,22 @@ const TURN_END_MS = 2_500;
 const record = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {});
 const turnIdOf = (v: unknown, fallback: string): string => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(v) ? v : fallback);
 
+/** Whether the voice said this text: it may rephrase a little, so half of its longer words are enough. */
+export function sameWords(asked: string, said: string): boolean {
+  const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+  const wanted = new Set(words(asked));
+  if (wanted.size === 0) return said.trim().length > 0;
+  const heard = new Set(words(said));
+  return [...wanted].filter((w) => heard.has(w)).length * 2 >= wanted.size;
+}
+
 export function realtimeEngine(deps: {
   wire: RealtimeWire;
   thinker: Pick<LiveThinker, 'think'> | null;
   /** What Timon writes when the voice is not there (`failed`, `lost`), or when nobody can record the work (`no-dialogue`). */
-  notice: (why: 'failed' | 'lost' | 'no-dialogue') => string;
+  notice: (why: 'failed' | 'lost' | 'no-dialogue' | 'no-answer') => string;
   now?: () => number;
+  turnEndMs?: number;
 }): LiveEngine {
   const now = deps.now ?? (() => Date.now());
   const barge = bargeIn();
@@ -55,12 +65,18 @@ export function realtimeEngine(deps: {
   let stopped = false;
   let heard = '';
   let talking = false;
-  /** The turn whose voice the person cut: silent to its end. */
+  /** The person cut the voice: silent until Timon answers what they said. */
   let muted = false;
-  let saying: { resolve: (o: SpeakOutcome) => void; timer: ReturnType<typeof setTimeout>; begun: boolean } | null = null;
+  let answeredSince = false;
+  /** The turn under way began while silenced: nobody hears it. */
+  let unheard = false;
+  /** The voice is gone: the call goes on in writing. */
+  let written = false;
+  let saying: { text: string; resolve: (o: SpeakOutcome) => void; timer: ReturnType<typeof setTimeout>; begun: boolean } | null = null;
   /** The last request handed over for each turn, until the turn ends (the model may refine it). */
   const handed = new Map<string, { text: string; timer: ReturnType<typeof setTimeout> }>();
   const done = new Set<string>();
+  const asked = new Set<string>();
   const id = (prefix: string): string => { seq += 1; return `${prefix}${now().toString(36)}${seq.toString(36)}`; };
 
   function settle(outcome: SpeakOutcome): void {
@@ -81,37 +97,51 @@ export function realtimeEngine(deps: {
   function cut(): void {
     if (!talking || muted) return;
     muted = true;
+    answeredSince = false;
     deps.wire.mute(true);
     voice(false);
     if (saying?.begun) settle('interrupted');
   }
 
+  /** Says a text aloud, or writes it once the voice is gone. */
+  function tell(text: string): void {
+    if (written) events?.turn({ turnId: id('a'), role: 'assistant', text });
+    else void speak(text);
+  }
+
   async function handOver(turnId: string, text: string): Promise<void> {
-    if (!deps.thinker) { void speak(deps.notice('no-dialogue')); return; }
+    if (!deps.thinker) { tell(deps.notice('no-dialogue')); return; }
     const reply = await deps.thinker.think(callId, turnId, text, { mustAnswer: true });
     if (stopped) return;
-    if (!reply.ok) { void speak(deps.notice('no-dialogue')); return; }
+    if (!reply.ok) { tell(deps.notice(reply.code === 'live_dialogue_unavailable' ? 'no-dialogue' : 'no-answer')); return; }
     // The session says itself whether the work was recorded.
     if (reply.work) events?.proposal({ proposalKey: id('p'), turnId, project: reply.work.project, jobs: reply.work.jobs.map((job, at) => ({ ...job, key: `J${at + 1}` })) });
-    else if (reply.say) void speak(reply.say);
+    if (reply.say && (written || !reply.work)) tell(reply.say);
   }
 
   /** The person's turn is whole: recorded first, then what it asked for. */
   function endOfTurn(turnId: string, text: string): void {
-    if (done.has(turnId)) return;
-    done.add(turnId);
     heard = '';
     events?.userSpeaking(false, '');
-    const asked = handed.get(turnId);
-    if (asked) { clearTimeout(asked.timer); handed.delete(turnId); }
-    const words = text.trim() || asked?.text || '';
+    answeredSince = true;
+    if (done.has(turnId)) return;
+    done.add(turnId);
+    const request = handed.get(turnId);
+    if (request) { clearTimeout(request.timer); handed.delete(turnId); asked.add(turnId); }
+    const words = text.trim() || request?.text || '';
     if (!words) return;
     events?.turn({ turnId, role: 'user', text: words });
-    if (asked) void handOver(turnId, words);
+    if (request) void handOver(turnId, words);
+  }
+
+  function wait(turnId: string, text: string): void {
+    const before = handed.get(turnId);
+    if (before) clearTimeout(before.timer);
+    handed.set(turnId, { text, timer: setTimeout(() => endOfTurn(turnId, text), deps.turnEndMs ?? TURN_END_MS) });
   }
 
   function onEvent(event: Record<string, unknown>): void {
-    if (stopped) return;
+    if (stopped || written) return;
     const turn = record(event.turn);
     switch (event.type) {
       case 'input_transcript.added': {
@@ -119,10 +149,14 @@ export function realtimeEngine(deps: {
         if (typeof text !== 'string') return;
         heard += text;
         events?.userSpeaking(true, heard.trim());
+        // Still talking: a request already handed over may not be whole.
+        for (const [turnId, asked] of handed) wait(turnId, asked.text);
         return;
       }
       case 'turn.created':
         if (turn.role !== 'assistant') return;
+        // What it goes on saying after a cut, before it has heard the person out, stays silent.
+        if (muted && !answeredSince) { unheard = true; return; }
         if (muted) { muted = false; deps.wire.mute(false); }
         if (saying) saying.begun = true;
         voice(true);
@@ -131,10 +165,13 @@ export function realtimeEngine(deps: {
         const text = typeof turn.transcript === 'string' ? turn.transcript.trim() : '';
         if (turn.role === 'user') { endOfTurn(turnIdOf(turn.id, id('u')), text); return; }
         if (turn.role !== 'assistant') return;
+        if (unheard) { unheard = false; return; }
         voice(false);
         // A text the session gave is already in the thread, in its own words.
-        if (saying?.begun) settle('done');
-        else if (text) events?.turn({ turnId: turnIdOf(turn.id, id('a')), role: 'assistant', text });
+        // Any other turn is the model's own: the text is still to be said.
+        if (saying?.begun && sameWords(saying.text, text)) { settle('done'); return; }
+        if (saying) saying.begun = false;
+        if (text) events?.turn({ turnId: turnIdOf(turn.id, id('a')), role: 'assistant', text });
         return;
       }
       case 'delegation.created': {
@@ -142,10 +179,9 @@ export function realtimeEngine(deps: {
         const text = Array.isArray(item.content) ? item.content.map((c) => record(c).text).filter((t) => typeof t === 'string').join(' ').trim() : '';
         const turnId = turnIdOf(item.user_bidi_turn_id, id('u'));
         if (!text) return;
-        const before = handed.get(turnId);
-        if (before) clearTimeout(before.timer);
-        if (done.has(turnId)) { void handOver(turnId, text); return; }
-        handed.set(turnId, { text, timer: setTimeout(() => endOfTurn(turnId, text), TURN_END_MS) });
+        // Handed over again after its turn: already asked for. A turn that ended without a request may still get one.
+        if (done.has(turnId)) { if (!asked.has(turnId)) { asked.add(turnId); void handOver(turnId, text); } return; }
+        wait(turnId, text);
         return;
       }
       default:
@@ -153,7 +189,8 @@ export function realtimeEngine(deps: {
   }
 
   function lose(why: 'failed' | 'lost'): void {
-    if (stopped) return;
+    if (stopped || written) return;
+    written = true;
     voice(false);
     settle('stopped');
     deps.wire.close();
@@ -162,10 +199,11 @@ export function realtimeEngine(deps: {
   }
 
   function speak(text: string): Promise<SpeakOutcome> {
-    if (stopped) return Promise.resolve('stopped');
+    // Written in the thread by the session: with no voice left, that is all there is.
+    if (stopped || written) return Promise.resolve('stopped');
     settle('interrupted');
     return new Promise((resolve) => {
-      const mine = { resolve, begun: false, timer: setTimeout(() => { if (saying === mine) settle('interrupted'); }, SPEAK_DEADLINE_MS) };
+      const mine = { resolve, text, begun: false, timer: setTimeout(() => { if (saying === mine) settle('interrupted'); }, SPEAK_DEADLINE_MS) };
       saying = mine;
       void deps.wire.send(callId, 'speech', text).catch(() => false).then((sent) => { if (!sent && saying === mine) settle('stopped'); });
     });
@@ -173,7 +211,7 @@ export function realtimeEngine(deps: {
 
   return {
     id: REALTIME_ENGINE_ID,
-    capabilities: { realMicrophone: true, bargeIn: true, local: false },
+    capabilities: { realMicrophone: true, bargeIn: true, local: false, direct: true },
     async start(handlers, call) {
       events = handlers;
       callId = call.callId;
@@ -198,6 +236,8 @@ export function realtimeEngine(deps: {
       cut();
       const turnId = id('u');
       events?.turn({ turnId, role: 'user', text });
+      if (written) { void handOver(turnId, text); return; }
+      answeredSince = true;
       void deps.wire.send(callId, 'user', text).catch(() => false);
     },
     speak,

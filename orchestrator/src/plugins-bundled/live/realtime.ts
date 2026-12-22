@@ -5,9 +5,13 @@
  *
  * The sound goes straight between the window and the provider (WebRTC); the
  * daemon only trades the session offer, passes texts, and ends the session
- * with the call. The model starts nothing: what it hands over comes back to
- * the window, goes through the dialogue step and the ledger's checks, like
- * any other proposal.
+ * with the call. What the model hands over comes back to the window, goes
+ * through the dialogue step and the ledger's checks, like any other proposal.
+ *
+ * Codex would also start a turn of its own for each hand-over, with the
+ * person's connectors and MCP servers. That work would escape Timon, so the
+ * thread has no tool, no server and no folder to work in, a turn is
+ * interrupted as it starts, and the session ends if one uses a tool anyway.
  *
  * The app server marks this protocol experimental: every failure is reported
  * by kind, and the call goes on in writing.
@@ -24,13 +28,26 @@ export type AppServerProcess = {
   stdout: Readable;
   stderr: Readable;
   on(event: 'exit' | 'error', listener: () => void): unknown;
+  /** Ends the process and what it started. */
   kill(): unknown;
 };
 
 /** `kind` is a fixed word, safe to log and to show: never the provider's text, which may repeat what was said. */
 export class RealtimeFailure extends Error {
-  constructor(readonly kind: 'closed' | 'refused' | 'sign-in' | 'start' | 'timeout') { super(`real-time voice: ${kind}`); }
+  constructor(readonly kind: 'closed' | 'refused' | 'sign-in' | 'start' | 'timeout' | 'tool') { super(`real-time voice: ${kind}`); }
 }
+
+/** Codex features this session has no use for: each one is a way to act, to read, or to run something. */
+const OFF = [
+  'apps', 'browser_use', 'browser_use_external', 'computer_use', 'goals', 'hooks', 'image_generation', 'memories', 'multi_agent',
+  'plugins', 'remote_plugin', 'shell_tool', 'skill_mcp_dependency_install', 'tool_suggest', 'unified_exec', 'view_image',
+];
+/** The app server's launch, before any thread: nothing switched on by the person's own configuration. */
+export const APP_SERVER_ARGS: readonly string[] = ['app-server', ...OFF.flatMap((name) => ['-c', `features.${name}=false`]), '-c', 'web_search="disabled"', '-c', 'notify=[]'];
+/** What a turn may show without having acted. */
+const HARMLESS_ITEMS = new Set(['userMessage', 'agentMessage', 'reasoning', 'plan']);
+/** Time left to the provider to close its side before the process ends. */
+const FAREWELL_MS = 400;
 
 const ANSWER_MS = 25_000;
 /** A session forgotten open would keep using the person's plan. */
@@ -78,6 +95,7 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
     let buffer = '';
     let answered: { resolve: (sdp: string) => void; reject: (e: Error) => void } | null = null;
     let life: ReturnType<typeof setTimeout> | null = null;
+    let thread: string | null = null;
 
     const close = (why: RealtimeFailure = new RealtimeFailure('closed')): void => {
       if (closed) return;
@@ -88,7 +106,12 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
       waiting.clear();
       answered?.reject(why);
       answered = null;
-      try { proc.kill(); } catch { /* already gone */ }
+      const kill = (): void => { try { proc.kill(); } catch { /* already gone */ } };
+      if (!thread) { kill(); return; }
+      // The provider is told first: the sound does not pass here, ending the process alone might leave it open.
+      seq += 1;
+      try { proc.stdin.write(`${JSON.stringify({ id: seq, method: 'thread/realtime/stop', params: { threadId: thread } })}\n`); } catch { /* already gone */ }
+      setTimeout(kill, FAREWELL_MS);
     };
     const closeSession = (): void => close();
     const write = (message: object): void => { if (!closed) proc.stdin.write(`${JSON.stringify(message)}\n`); };
@@ -116,6 +139,13 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
       if (m.method === 'thread/realtime/sdp' && typeof m.params?.sdp === 'string') { answered?.resolve(m.params.sdp); answered = null; }
       else if (m.method === 'thread/realtime/error') { answered?.reject(failureOf(m.params?.message)); answered = null; }
       else if (m.method === 'thread/realtime/closed') close();
+      else if (m.method === 'turn/started') {
+        const turnId = (m.params?.turn as { id?: unknown } | undefined)?.id;
+        call('turn/interrupt', { threadId: m.params?.threadId, turnId }).catch(() => undefined);
+      } else if (m.method === 'item/started') {
+        const type = (m.params?.item as { type?: unknown } | undefined)?.type;
+        if (typeof type === 'string' && !HARMLESS_ITEMS.has(type)) { console.warn('[live] real-time voice ended: its provider used a tool'); close(new RealtimeFailure('tool')); }
+      }
     };
 
     proc.stdout.setEncoding('utf8');
@@ -140,9 +170,17 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
     try {
       await call('initialize', { clientInfo: { name: 'timon', title: 'Timon', version: '1' }, capabilities: { experimentalApi: true } });
       write({ method: 'initialized' });
-      const started = await call('thread/start', { ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never', cwd });
+      // The person's MCP servers start with a thread: each one is switched off by its name, or there is no thread.
+      const { config } = await call('config/read', { includeLayers: false }) as { config?: { mcp_servers?: unknown } };
+      if (!config || typeof config !== 'object') throw new RealtimeFailure('refused');
+      const servers = config.mcp_servers && typeof config.mcp_servers === 'object' ? Object.keys(config.mcp_servers) : [];
+      const started = await call('thread/start', {
+        ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never', cwd, environments: [], dynamicTools: [],
+        config: servers.length > 0 ? { mcp_servers: Object.fromEntries(servers.map((name) => [name, { enabled: false }])) } : {},
+      });
       const threadId = (started.thread as { id?: unknown } | undefined)?.id;
       if (typeof threadId !== 'string') throw new RealtimeFailure('refused');
+      thread = threadId;
       const answer = new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => { answered = null; reject(new RealtimeFailure('timeout')); }, answerMs);
         answered = {
@@ -153,7 +191,7 @@ export function realtimeSessions(deps: { spawn: (cwd: string) => AppServerProces
       answer.catch(() => undefined);
       await call('thread/realtime/start', {
         threadId, outputModality: 'audio', version: 'v3', transport: { type: 'webrtc', sdp }, prompt,
-        // The person's Codex context stays out of the call, and the work goes through Timon, never through this thread.
+        // The person's Codex context stays out of the call, and Codex's own answers out of the voice.
         includeStartupContext: false, clientManagedHandoffs: true,
       });
       const remote = await answer;

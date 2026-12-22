@@ -227,7 +227,7 @@ function productEngines(): LiveEngineEntry[] {
     create: () => realtimeEngine({
       wire: webrtcWire(liveFetch, { lang: () => dictationLang(), levels: streamLevels }),
       thinker: dialogueReady ? serverThinker(liveFetch, { lang: () => dictationLang() }) : null,
-      notice: (why) => t(why === 'no-dialogue' ? 'live.chain.noDialogue' : `live.realtime.${why}`),
+      notice: (why) => t(why === 'no-dialogue' ? 'live.chain.noDialogue' : why === 'no-answer' ? 'live.chain.noAnswer' : `live.realtime.${why}`),
     }),
   };
   return [chain, simulation, realtime];

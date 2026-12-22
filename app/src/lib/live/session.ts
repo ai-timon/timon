@@ -100,7 +100,7 @@ export type SessionDeps = {
   /** Phrases a server announcement in the interface's language. */
   phrase: (announcement: LiveAnnouncement) => string;
   /** Phrases a refusal or a fixed notice. */
-  notice: (key: 'accepted' | 'refused' | 'closedElsewhere' | 'disabled' | 'openFailed' | 'noEngine' | 'fallback', vars?: Record<string, string | number>) => string;
+  notice: (key: 'accepted' | 'refused' | 'closedElsewhere' | 'disabled' | 'openFailed' | 'noEngine' | 'fallback' | 'unreachable', vars?: Record<string, string | number>) => string;
   setInterval: (fn: () => void, ms: number) => unknown;
   clearInterval: (handle: unknown) => void;
   pollMs?: number;
@@ -112,6 +112,9 @@ const INITIAL: LiveSnapshot = {
   rule: { preferred: 'auto', localOnly: false, nearVoice: true, parts: { dictation: '', voice: '', voiceName: '' } },
   bubbles: [], jobs: [], partial: '', userSpeaking: false, speaking: false, standby: false, error: '',
 };
+
+/** Unanswered polls (one a second) after which a call whose sound leaves this window is closed. */
+const SILENT_POLLS = 10;
 
 export type LiveSession = ReturnType<typeof createLiveSession>;
 
@@ -133,6 +136,8 @@ export function createLiveSession(deps: SessionDeps) {
   let seenProposals = new Set<string>();
   let announcing = false;
   let polling = false;
+  /** Polls in a row the daemon did not answer. */
+  let silent = 0;
 
   function set(patch: Partial<LiveSnapshot>): void {
     state = { ...state, ...patch };
@@ -251,7 +256,17 @@ export function createLiveSession(deps: SessionDeps) {
     try {
       const res = await deps.fetch(`/calls/${callId}`);
       if (gen !== generation) return;
-      if (!res.ok) return;
+      if (!res.ok) {
+        // A sound that goes straight to a provider would go on without the daemon: the call closes here once it is
+        // gone for this account, or once the daemon has not answered for a while.
+        silent += 1;
+        if (engine?.capabilities.direct && ([401, 403, 404].includes(res.status) || silent >= SILENT_POLLS)) {
+          bubble({ role: 'notice', text: deps.notice('unreachable') });
+          teardown();
+        }
+        return;
+      }
+      silent = 0;
       mergeJobs((res.body.jobs as LiveJob[]) ?? []);
       const call = res.body.call as { status: string } | undefined;
       if (res.body.enabled === false) {
@@ -332,6 +347,9 @@ export function createLiveSession(deps: SessionDeps) {
         void inOrder(gen, async () => { await deps.fetch(`/calls/${callId}/turns/${turnId}`, { method: 'DELETE' }); });
       },
     }, { callId });
+    // Hung up while the engine was opening: nothing is left to watch.
+    if (gen !== generation) return;
+    silent = 0;
     poll = deps.setInterval(() => { void tick(gen, callId); }, deps.pollMs ?? 1000);
   }
 

@@ -49,13 +49,14 @@ let providerReady = false;
 // The held dialogue models, as the routes start and end them.
 const warmed: string[] = [];
 const ended: string[] = [];
-const voice = { ready: true, fail: false, opened: [] as string[], ended: [] as string[] };
+const voice = { preferred: 'chatgpt-voice', localOnly: false, ready: true, fail: false, opened: [] as string[], ended: [] as string[] };
 registerRoutes(app, service, () => settingBool(LIVE_SETTING), {
   mayLaunch: () => launchAllowed,
   warmDialogue: (callId) => { warmed.push(callId); },
   endDialogue: (callId) => { ended.push(callId); },
   think: async (system, user, _callId, onText) => { shown.push(`${system}\n${user}`); writeText = onText ?? null; return modelAnswer(); },
   dialogueReady: async () => providerReady,
+  engineRule: () => ({ preferred: voice.preferred, localOnly: voice.localOnly, nearVoice: true }),
   endVoice: (id) => { voice.ended.push(id); },
   realtime: {
     ready: () => voice.ready,
@@ -283,6 +284,12 @@ test('the real-time voice opens only for its own engine, its owner, and while th
   assert.deepEqual(voice.opened, [], 'a call opened with another engine never reaches the provider');
   const callId = await open('chatgpt-voice');
   assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: '' } })).status, 400);
+  voice.localOnly = true;
+  assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0' } })).json?.code, 'live_not_local');
+  voice.localOnly = false;
+  voice.preferred = 'auto';
+  assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0' } })).json?.code, 'live_realtime_unavailable', 'the settings must name it');
+  voice.preferred = 'chatgpt-voice';
   voice.ready = false;
   assert.equal((await call('POST', path(callId), { cookie: admin, body: { sdp: 'v=0' } })).json?.code, 'live_realtime_unavailable');
   voice.ready = true;

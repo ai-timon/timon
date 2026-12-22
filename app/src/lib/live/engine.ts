@@ -48,6 +48,8 @@ export type EngineCapabilities = {
   bargeIn: boolean;
   /** Every part runs on this machine. */
   local: boolean;
+  /** The sound goes from this window to a provider without passing by the daemon: a call the daemon no longer knows must close here. */
+  direct?: boolean;
 };
 
 export type SpeakOutcome = 'done' | 'interrupted' | 'stopped';

@@ -357,6 +357,10 @@ export function registerRoutes(router: Router, service: LiveService, enabled: ()
     const parsed = RealtimeBody.safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('live_realtime_invalid', 'a session offer is required')); return; }
     if (!deps.realtime?.ready()) { res.status(409).json(apiError('live_realtime_unavailable', 'no real-time voice is available here')); return; }
+    // Read again here: the window's word is not enough to let a voice leave this computer.
+    const rule = deps.engineRule?.();
+    if (rule?.localOnly) { res.status(409).json(apiError('live_not_local', 'strict local mode: a part would leave this machine', { blockers: REALTIME_ENGINE })); return; }
+    if (rule?.preferred !== REALTIME_ENGINE) { res.status(409).json(apiError('live_realtime_unavailable', 'the settings do not name this voice')); return; }
     // The call was opened for another engine (one that may have promised to stay on this machine): it does not change on the way.
     if (ledger.call(own.id)?.engine !== REALTIME_ENGINE) { res.status(409).json(apiError('live_realtime_unavailable', 'this call was opened with another engine')); return; }
     try {
