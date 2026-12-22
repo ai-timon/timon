@@ -30,12 +30,13 @@ export const MAX_SAY_CHARS = 8_000;
 
 const language = z.string().max(35).regex(/^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/, 'expected a language tag');
 const utteranceId = z.string().uuid();
-export const voiceWarmSchema = z.strictObject({ language });
+const speaker = z.string().regex(/^[A-Za-z0-9]{1,24}$/).optional();
+export const voiceWarmSchema = z.strictObject({ language, speaker });
 export const voiceSaySchema = z.strictObject({
   utteranceId,
   text: z.string().min(1).max(MAX_SAY_CHARS),
   language,
-  speaker: z.string().regex(/^[A-Za-z0-9]{1,24}$/).optional(),
+  speaker,
 });
 export const voiceCancelSchema = z.strictObject({ utteranceId });
 export type VoiceSayRequest = z.infer<typeof voiceSaySchema>;
@@ -91,21 +92,24 @@ export class VoiceController {
     return { engine: this.options.availability(), voices };
   }
 
-  /** The first installed voice that speaks `tag`, ready to load. */
-  private async voiceFor(tag: string): Promise<{ ok: true; model: VoiceModel; init: TtsInit; language: string } | { ok: false; code: VoiceFailure }> {
+  /** The first installed voice that speaks `tag` and holds the speaker named, ready to load. */
+  private async voiceFor(tag: string, speaker?: string): Promise<{ ok: true; model: VoiceModel; init: TtsInit; language: string } | { ok: false; code: VoiceFailure }> {
     const addonDir = this.options.availability() === 'available' ? this.options.addonDir() : null;
     if (!addonDir) return { ok: false, code: 'engine-unavailable' };
     const code = primaryLanguage(tag);
+    let other = false;
     for (const model of this.options.models.voices()) {
       if (!speaks(model, code)) continue;
       const ready = await this.options.models.readyVoice(model.id);
-      if (ready) return { ok: true, model, init: ttsInit(model, { addonDir, modelDir: ready.dir, numThreads: this.options.numThreads }), language: code };
+      if (!ready) continue;
+      if (speakerId(model, speaker) === null) { other = true; continue; }
+      return { ok: true, model, init: ttsInit(model, { addonDir, modelDir: ready.dir, numThreads: this.options.numThreads }), language: code };
     }
-    return { ok: false, code: 'model-missing' };
+    return { ok: false, code: other ? 'unknown-speaker' : 'model-missing' };
   }
 
-  async warm(tag: string): Promise<VoiceResult> {
-    const voice = await this.voiceFor(tag);
+  async warm(tag: string, speaker?: string): Promise<VoiceResult> {
+    const voice = await this.voiceFor(tag, speaker);
     if (!voice.ok) return voice;
     return (await this.options.engine.warm(voice.init)) ? { ok: true } : { ok: false, code: 'init-failed' };
   }
@@ -117,7 +121,7 @@ export class VoiceController {
     const turn = this.turn;
     this.pending.set(request.utteranceId, turn);
     try {
-      const voice = await this.voiceFor(request.language);
+      const voice = await this.voiceFor(request.language, request.speaker);
       if (!voice.ok) return voice;
       const speaker = speakerId(voice.model, request.speaker);
       if (speaker === null) return { ok: false, code: 'unknown-speaker' };
@@ -160,7 +164,8 @@ export function registerVoiceIpc(ipc: VoiceIpc, isTrusted: (event: SenderEvent) 
   });
   ipc.handle(VOICE_CHANNELS.warm, (event, input) => {
     guard(event);
-    return controller().warm(voiceWarmSchema.parse(input).language);
+    const { language: tag, speaker: name } = voiceWarmSchema.parse(input);
+    return controller().warm(tag, name);
   });
   ipc.handle(VOICE_CHANNELS.say, (event, input, reply) => {
     guard(event);

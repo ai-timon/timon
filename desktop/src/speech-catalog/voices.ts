@@ -76,6 +76,18 @@ export const voiceModelSchema = z.strictObject({
 export type VoiceModel = z.infer<typeof voiceModelSchema>;
 export const voiceCatalogSchema = z.array(voiceModelSchema);
 
+/** eSpeak NG's tables a French voice reads, the same files in every Piper export pinned here. */
+const FRENCH_PRONUNCIATION = [
+  { role: 'data' as const, path: 'espeak-ng-data/phondata', sizeBytes: 550_424, sha256: '4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3' },
+  { role: 'data' as const, path: 'espeak-ng-data/phonindex', sizeBytes: 39_074, sha256: '3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4' },
+  { role: 'data' as const, path: 'espeak-ng-data/phontab', sizeBytes: 55_796, sha256: '886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6' },
+  { role: 'data' as const, path: 'espeak-ng-data/intonations', sizeBytes: 2_040, sha256: '3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc' },
+  { role: 'data' as const, path: 'espeak-ng-data/fr_dict', sizeBytes: 63_727, sha256: 'e399ab924c4d10beef1fc310b30ea56e4ddfd8b4b64b8ed978e9c65394d49b2d' },
+  { role: 'data' as const, path: 'espeak-ng-data/lang/roa/fr', sizeBytes: 79, sha256: '95f44834b48c075dad13eace54d2c98ff79b81aa0074dd67eebaf66c2909eef8' },
+  { role: 'data' as const, path: 'espeak-ng-data/en_dict', sizeBytes: 166_944, sha256: '71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35' },
+  { role: 'data' as const, path: 'espeak-ng-data/lang/gmw/en', sizeBytes: 140, sha256: '4605d5330801de3641c6e366d15f129ea1f5ffbce8722642aba01ace07ab9c83' },
+];
+
 /**
  * Piper's French voice "siwis", exported for sherpa-onnx. Sizes and sha256
  * read on 22/12/2026 from the Hugging Face tree API at the pinned revision
@@ -98,14 +110,7 @@ export const PIPER_SIWIS: VoiceModel = voiceModelSchema.parse({
   files: [
     { role: 'model', path: 'fr_FR-siwis-medium.onnx', sizeBytes: 63_201_421, sha256: '830f55d861ce7c8a442fd5593890ff5ee50c9d5efd4c4f42d24d537fe46d2d52' },
     { role: 'tokens', path: 'tokens.txt', sizeBytes: 921, sha256: '87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9' },
-    { role: 'data', path: 'espeak-ng-data/phondata', sizeBytes: 550_424, sha256: '4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3' },
-    { role: 'data', path: 'espeak-ng-data/phonindex', sizeBytes: 39_074, sha256: '3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4' },
-    { role: 'data', path: 'espeak-ng-data/phontab', sizeBytes: 55_796, sha256: '886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6' },
-    { role: 'data', path: 'espeak-ng-data/intonations', sizeBytes: 2_040, sha256: '3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc' },
-    { role: 'data', path: 'espeak-ng-data/fr_dict', sizeBytes: 63_727, sha256: 'e399ab924c4d10beef1fc310b30ea56e4ddfd8b4b64b8ed978e9c65394d49b2d' },
-    { role: 'data', path: 'espeak-ng-data/lang/roa/fr', sizeBytes: 79, sha256: '95f44834b48c075dad13eace54d2c98ff79b81aa0074dd67eebaf66c2909eef8' },
-    { role: 'data', path: 'espeak-ng-data/en_dict', sizeBytes: 166_944, sha256: '71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35' },
-    { role: 'data', path: 'espeak-ng-data/lang/gmw/en', sizeBytes: 140, sha256: '4605d5330801de3641c6e366d15f129ea1f5ffbce8722642aba01ace07ab9c83' },
+    ...FRENCH_PRONUNCIATION,
   ],
   memory: { ramBytes: 320_000_000, peakRamBytes: 410_000_000 },
   languages: { codes: ['fr'], mode: 'forced' },
@@ -119,7 +124,37 @@ export const PIPER_SIWIS: VoiceModel = voiceModelSchema.parse({
   },
 });
 
-export const BUILTIN_VOICE_MODELS: readonly VoiceModel[] = Object.freeze([PIPER_SIWIS]);
+/** Piper's two French speakers "jessica" and "pierre", in one file. Read and checked the same way, on 22/12/2026. */
+export const PIPER_UPMC: VoiceModel = voiceModelSchema.parse({
+  schema: 1,
+  purpose: 'synthesis',
+  id: 'piper-fr-upmc-medium',
+  label: 'Jessica and Pierre (French)',
+  family: 'piper',
+  source: {
+    kind: 'huggingface',
+    repository: 'csukuangfj/vits-piper-fr_FR-upmc-medium',
+    revision: '282bacef30b429ca30676bdd0eec155ea8d1b402',
+  },
+  files: [
+    { role: 'model', path: 'fr_FR-upmc-medium.onnx', sizeBytes: 76_733_742, sha256: 'a2c792f2be60d403f5d2e379b97eff26a32299435e75f9d65c8f59421957fff0' },
+    { role: 'tokens', path: 'tokens.txt', sizeBytes: 940, sha256: 'ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d' },
+    ...FRENCH_PRONUNCIATION,
+  ],
+  memory: { ramBytes: 340_000_000, peakRamBytes: 430_000_000 },
+  languages: { codes: ['fr'], mode: 'forced' },
+  speakers: ['jessica', 'pierre'],
+  options: { speed: 1 },
+  license: {
+    spdx: 'CC-BY-SA-4.0',
+    attribution: 'UPMC Jessica and Pierre recordings (MaryTTS), voice trained by Piper (sherpa-onnx export)',
+    url: 'https://github.com/marytts/upmc-pierre-data',
+    redistribution: 'ok',
+  },
+});
+
+/** In order: without a name set, the first one installed speaks. */
+export const BUILTIN_VOICE_MODELS: readonly VoiceModel[] = Object.freeze([PIPER_SIWIS, PIPER_UPMC]);
 
 /** Whether `model` speaks `language` (a primary code). */
 export function speaks(model: VoiceModel, language: string | null): language is string {

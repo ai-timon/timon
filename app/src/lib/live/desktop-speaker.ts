@@ -17,7 +17,7 @@ import type { SpeakOutcome } from './engine';
 
 export type VoiceBridge = {
   list(): Promise<unknown>;
-  warm(language: string): Promise<unknown>;
+  warm(language: string, speaker?: string): Promise<unknown>;
   say(request: { utteranceId: string; text: string; language: string; speaker?: string }): Promise<unknown>;
   cancel(utteranceId: string): Promise<void>;
   onEvent(listener: (event: unknown) => void): () => void;
@@ -64,12 +64,12 @@ export function readInstalledVoices(value: unknown): InstalledVoice[] {
  */
 export function fittingSpeaker(voices: readonly InstalledVoice[], language: string, voiceName: string): { speaker?: string } | null {
   const code = language.toLowerCase().split(/[-_]/)[0] ?? '';
-  // The desktop speaks with the first installed voice of the language: only its names count.
-  const voice = voices.find((v) => v.languages.includes(code));
-  if (!voice) return null;
+  // The desktop speaks with the first installed voice of the language that holds the name.
+  const fitting = voices.filter((v) => v.languages.includes(code));
+  if (fitting.length === 0) return null;
   const wanted = voiceName.trim().toLowerCase();
   if (!wanted) return {};
-  const speaker = voice.speakers.find((s) => s.toLowerCase() === wanted);
+  const speaker = fitting.flatMap((v) => v.speakers).find((s) => s.toLowerCase() === wanted);
   return speaker ? { speaker } : null;
 }
 
@@ -204,7 +204,7 @@ export function desktopSpeaker(opts: DesktopSpeakerOptions): LiveSpeaker {
   let playUntil = 0;
 
   // The engine loads while the call opens, so the first answer does not wait for it.
-  void bridge.warm(opts.language()).catch(() => undefined);
+  void bridge.warm(opts.language(), opts.speaker).catch(() => undefined);
 
   function settle(u: Utterance, outcome: SpeakOutcome | 'broken'): void {
     if (current !== u) return;

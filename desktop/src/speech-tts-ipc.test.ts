@@ -22,11 +22,11 @@ const TINY: VoiceModel = {
   files: PIPER_SIWIS.files.map((file) => ({ ...file, sizeBytes: body.length, sha256: createHash('sha256').update(body).digest('hex') })),
 };
 
-function fixture(opts: { available?: boolean } = {}) {
+function fixture(opts: { available?: boolean; voices?: VoiceModel[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'speech-voices-'));
   const urls: string[] = [];
   const models = new SpeechModelManager({
-    modelsDir: dir, voices: [TINY], freeBytes: async () => null, log: () => undefined,
+    modelsDir: dir, voices: opts.voices ?? [TINY], freeBytes: async () => null, log: () => undefined,
     fetch: async (url) => { urls.push(url); return new Response(new Uint8Array(body)); },
   });
   const calls: string[] = [];
@@ -108,6 +108,17 @@ test('the words reach the engine in pieces, with the language and the speaker as
   assert.equal(said[0]!.speaker, 0);
   await call(VOICE_CHANNELS.cancel, { utteranceId: said[0]!.utteranceId });
   assert.deepEqual(calls, ['warm', 'cancel']);
+});
+
+test('a speaker named is found in whichever installed voice holds it', async () => {
+  const second: VoiceModel = { ...TINY, id: 'piper-second', speakers: ['jessica', 'pierre'] };
+  const { call, models, said } = fixture({ voices: [TINY, second] });
+  await models.download(VOICE);
+  assert.deepEqual(await call(VOICE_CHANNELS.warm, { language: 'fr', speaker: 'Pierre' }), { ok: false, code: 'unknown-speaker' });
+  await models.download(second.id);
+  assert.deepEqual(await call(VOICE_CHANNELS.warm, { language: 'fr', speaker: 'Pierre' }), { ok: true });
+  assert.deepEqual(await call(VOICE_CHANNELS.say, say({ speaker: 'Pierre' })), { ok: true });
+  assert.equal(said[0]!.speaker, 1);
 });
 
 test('a sentence cancelled or overtaken while the model is looked up is never said', async () => {

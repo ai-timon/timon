@@ -56,3 +56,12 @@ The voice Timon Live speaks with, downloaded the same way
 - Files: sherpa-onnx export `csukuangfj/vits-piper-fr_FR-siwis-medium`, with the French and English pronunciation tables of eSpeak NG (<https://github.com/espeak-ng/espeak-ng>, GPL-3.0-or-later)
 - Recordings: SIWIS French Speech Synthesis Database — <https://datashare.ed.ac.uk/handle/10283/2353>
 - Licence of the recordings: Creative Commons Attribution 4.0 International (CC-BY-4.0) — <https://creativecommons.org/licenses/by/4.0/>
+
+## Piper "upmc", French voices Jessica and Pierre (medium)
+
+Two more voices for Timon Live, in one file, downloaded the same way.
+
+- Upstream: Piper voice `fr_FR-upmc-medium` — <https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium>. Its model card says it was fine-tuned from the same "lessac" voice.
+- Files: sherpa-onnx export `csukuangfj/vits-piper-fr_FR-upmc-medium`, with the same eSpeak NG tables
+- Recordings: UPMC Jessica and Pierre data, MaryTTS project — <https://github.com/marytts/upmc-pierre-data>
+- Licence of the recordings: Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0) — <https://creativecommons.org/licenses/by-sa/4.0/>

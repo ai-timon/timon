@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('timonDesktop', {
     // Its download and its deletion are `downloadModel` and `deleteModel`, by model id.
     voice: {
       list: (): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-list'),
-      warm: (language: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-warm', { language }),
+      warm: (language: string, speaker?: string): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-warm', { language, ...(speaker ? { speaker } : {}) }),
       say: (request: { utteranceId: string; text: string; language: string; speaker?: string }): Promise<unknown> => ipcRenderer.invoke('timon:speech-voice-say', request),
       cancel: (utteranceId: string): Promise<void> => ipcRenderer.invoke('timon:speech-voice-cancel', { utteranceId }),
       onEvent: (listener: (event: unknown) => void): (() => void) => {

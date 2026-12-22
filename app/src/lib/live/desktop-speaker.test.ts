@@ -65,6 +65,8 @@ test('the local voice speaks its languages, and leaves a system voice named in t
   assert.equal(fittingSpeaker(voices, 'fr-FR', 'Denise'), null);
   assert.equal(fittingSpeaker(voices, 'en-US', ''), null);
   assert.equal(fittingSpeaker([], 'fr-FR', ''), null);
+  const several = [...voices, { languages: ['fr'], speakers: ['jessica', 'pierre'] }];
+  assert.deepEqual(fittingSpeaker(several, 'fr-FR', 'Pierre'), { speaker: 'pierre' }, 'any installed voice of the language counts');
 });
 
 test('a finished download makes the voice available without a reload', async () => {
