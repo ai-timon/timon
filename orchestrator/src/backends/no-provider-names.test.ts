@@ -44,6 +44,7 @@ const EXEMPT: Record<string, Exemption> = {
   'orchestrator/src/plugins/policy.ts': { reason: 'E13 — EXEC_DENIED / isSubscriptionCli: a plugin may not run the subscription CLIs for its own account; a denylist read from manifests would shrink when one is missing or altered, so it is written here, fail-closed', until: 'stays (security policy, lists names on purpose)' },
   'app/src/components/brand-mark.tsx': { reason: 'the logo registry: keys are logo names (a brand can outlive or precede a provider), not providers', until: 'stays (logo assets)' },
   'orchestrator/src/read-only-mission.ts': { reason: 'a read-only mission scoped to a few commands is built from one CLI\'s own launch flags and MCP allowlist, so it is offered on that backend only and refused on the others, fail-closed', until: 'a provider capability declares scoped read-only launches' },
+  'orchestrator/src/plugins-bundled/live/codex-app-server.ts': { reason: 'the ChatGPT voice of Timon Live is this CLI\'s own app-server protocol: no other provider can serve it, and it is offered only when named in the settings', until: 'a provider capability declares a real-time voice' },
   'app/src/components/agent-editor/local-llm-default.ts': { reason: 'a new agent on the lean CLI built for local models starts in Local LLM mode', until: 'a provider capability declares itself local' },
 };
 

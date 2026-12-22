@@ -171,8 +171,10 @@ function accentedWordsOf(text: string): string[] {
 const DANGLING = new Set([
   // french-ok-start: the words a French sentence stops on in the middle
   'et', 'ou', 'mais', 'donc', 'car', 'puis', 'ensuite', 'alors', 'parce', 'que', 'qu', 'qui', 'quand', 'si', 'comme', 'dont', 'lorsque', 'puisque',
+  // i18n-exempt: French speech this reads, never shown
   'de', 'du', 'des', 'd', 'le', 'la', 'l', 'les', 'un', 'une', 'a', 'à', 'au', 'aux', 'en', 'dans', 'sur', 'sous', 'pour', 'par', 'avec', 'sans', 'chez', 'vers', 'entre', // french-ok: French speech is what this reads
   'je', 'j', 'tu', 'il', 'on', 'nous', 'ils', 'elles', 'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'notre', 'votre', 'vos', 'nos', 'leur', 'leurs',
+  // i18n-exempt: French speech this reads, never shown
   'ne', 'n', 'très', 'est', 'sont', 'c', 's', 'm', 't', 'euh', 'heu', // french-ok: French speech is what this reads
   // french-ok-end
   'and', 'or', 'but', 'because', 'the', 'an', 'to', 'of', 'for', 'with', 'from', 'my', 'your', 'his', 'her', 'their', 'our', 'i', 'we', 'they', 'when', 'if', 'then', 'um', 'uh',

@@ -1,9 +1,8 @@
 import { getLocale, t } from '@timon/ui';
 
 import type {
-  DictationAvailability, DictationEngine, DictationErrorCode, DictationEvent, DictationSession,
+  DictationAvailability, DictationEngine, DictationErrorCode, DictationEvent, DictationSession, DictationStartOptions,
 } from '@/lib/dictation/contract';
-import type { HostStartOptions } from '@/lib/dictation/engine-recognition';
 import type { EngineErrorCode, SpeechBridge, SpeechEvent } from './desktop-speech';
 import type { LocalEngineStore } from './local-engine';
 import { activeModel, chosenModel, effectiveLanguage } from './model-view';
@@ -90,7 +89,7 @@ export function createLocalDictationEngine(store: Store, settings: () => VoiceSe
       return readyFor(languageFor(getLocale())) ? { state: 'ready' } : { state: 'needs-setup' };
     },
 
-    async start({ language, signal, onEvent, pace }: HostStartOptions): Promise<DictationSession> {
+    async start({ language, signal, onEvent, pace }: DictationStartOptions & { pace?: 'conversation' }): Promise<DictationSession> {
       const failure = (error: { code: DictationErrorCode; message: string }): LocalStartError => {
         onEvent({ type: 'error', code: error.code, message: error.message, fatal: true });
         onEvent({ type: 'stopped' });
