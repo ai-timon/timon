@@ -25,7 +25,7 @@ import { z } from 'zod';
 import { bundleRouter } from '../../plugins/bundles.js';
 import { registerInstallRoutes } from './install-routes.js';
 import { registerDeveloperModeRoutes } from './developer-routes.js';
-import { registerUninstallRoutes } from './uninstall-routes.js';
+import { registerUninstallRoutes, reinstallable } from './uninstall-routes.js';
 import { registerProviderRoutes } from './provider-routes.js';
 import { registerAcpRegistryRoutes } from './acp-registry-routes.js';
 import { registerPluginPermissionRoutes } from './permission-routes.js';
@@ -108,7 +108,8 @@ export function registerRoutes(router: Router): void {
 
   router.get('/api/plugins', (req, res) => {
     const viewer = viewerFromRequest(req);
-    res.json({ plugins: filterGallery(galleryPlugins(loaderFromApp(req.app)), viewer) });
+    // `removed`: apart from the list, since a removed plugin is not a switched-off one.
+    res.json({ plugins: filterGallery(galleryPlugins(loaderFromApp(req.app)), viewer), removed: reinstallable(req) });
   });
 
   router.get('/api/plugins/:id', (req, res) => {

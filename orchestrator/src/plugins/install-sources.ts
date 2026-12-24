@@ -48,7 +48,7 @@ import { CONFIG_FILE, config } from '../config/load.js';
 import { getHost } from '../host/index.js';
 import { assertCompositionMutable, mutationLicenseState } from '../license/index.js';
 import { PLUGINS_DIR, TIMON_HOME } from '../paths.js';
-import { resolveBuiltins } from './builtin.js';
+import { presentBuiltins } from './removed-builtins.js';
 import { resolveCoverFile } from './covers.js';
 import { checkProviderBinaries, ExecGrantError, grantProviderBinaries, providerBinaryRequests, removeAllowEntries, type ProviderBinaryRequest } from './exec-grants.js';
 import { addPlugin, isLocalSpec, PluginEngineError, registryPackageName, type AddResult, type InstallOptions } from './install.js';
@@ -728,7 +728,7 @@ export class PluginInstallSources {
    * built-in always stays.
    */
   private takesOver(id: string, pkg: string, dir: string): boolean {
-    const holder = discoverPlugins(this.pluginsRoot, this.opts.install?.builtins ?? resolveBuiltins())
+    const holder = discoverPlugins(this.pluginsRoot, presentBuiltins({ config: this.opts.install?.config, builtins: this.opts.install?.builtins }))
       .find((d) => !('refusal' in d) && d.manifest.id === id);
     if (holder && (holder.builtin || holder.pkg !== pkg)) return false;
     return pluginPackageChanged(id, this.packageOf(pkg, dir));

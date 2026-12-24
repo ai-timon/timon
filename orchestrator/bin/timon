@@ -1383,7 +1383,8 @@ Third-party plugins (hot-loaded, no daemon restart):
                                              it to start missions (never implied by --yes), on the
                                              subscription of the only superadmin or of --approver's
                                              (a signed plugin takes --approver alone)
-  timon plugin remove <id>                   npm uninstall (data kept)
+  timon plugin remove <id>                   npm uninstall (data kept); a plugin shipped with Timon leaves the app
+  timon plugin restore <id>                  puts back a removed plugin shipped with Timon, without a network
   timon plugin enable <id> | disable <id>    toggles in timon.config.json
   timon plugin check <dir> [--json] [--strict] [--deny <word>]…
                                              pre-ship check of a plugin folder: manifest, engines.node,
@@ -6193,6 +6194,17 @@ async function cmdPlugin(argv) {
       if (agents?.length) process.stdout.write(`agents it created, kept: ${agents.join(', ')} (delete them from the Agents page if unwanted)\n`);
       if (automations?.routines?.length || automations?.triggers?.length) process.stdout.write(`routines and triggers it owned, switched off: ${[...automations.routines, ...automations.triggers].join(', ')} (delete or re-enable them from the Routines and Triggers pages)\n`);
       if (automations?.pipelines?.length) process.stdout.write(`pipelines it defined, kept: ${automations.pipelines.join(', ')}\n`);
+      return;
+    }
+
+    case 'restore': {
+      const id = rest.find((a) => !a.startsWith('--'));
+      if (!id) {
+        process.stderr.write('usage: timon plugin restore <id>\n');
+        process.exit(64);
+      }
+      const { restoreBuiltin } = await loadDist('plugins/restore-builtin');
+      process.stdout.write(`${restoreBuiltin(id)} is back, with its data and settings\n`);
       return;
     }
 

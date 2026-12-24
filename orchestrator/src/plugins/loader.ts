@@ -420,7 +420,8 @@ export function configuredPlugins(file: string = CONFIG_FILE): Record<string, Mo
  * `timon plugin add` of a bundle (§10.12), not an option of the child plugin.
  * Leaving it in would hand a plugin a key it never declared AND make the
  * marker part of `signature()` below — writing or clearing provenance would
- * then remount a perfectly running plugin.
+ * then remount a perfectly running plugin. `removed` (`removed-builtins.ts`) is
+ * the same kind of note.
  */
 /**
  * Does this plugin replace the whole interface? Read on both fields: the
@@ -449,7 +450,7 @@ export function licenseFeaturesRefusal(id: string, missing: readonly string[]): 
 function settingOf(v: ModuleSetting | undefined, offByDefault = false): { enabled: boolean; config: Record<string, unknown> } {
   if (v === undefined || v === 'auto') return { enabled: !offByDefault, config: {} };
   if (typeof v === 'boolean') return { enabled: v, config: {} };
-  const { enabled, installedBy: _installedBy, ...rest } = v as Record<string, unknown>;
+  const { enabled, installedBy: _installedBy, removed: _removed, ...rest } = v as Record<string, unknown>;
   return { enabled: offByDefault ? enabled === true : enabled !== false, config: rest };
 }
 
@@ -574,7 +575,7 @@ export type PluginLoaderOptions = {
   /**
    * Plugins shipped with the product, re-resolved on every update so a file
    * altered while the daemon runs loses its trust. The daemon passes
-   * `resolveBuiltins`; none by default, so a test tree sees only its fixtures.
+   * `presentBuiltins`; none by default, so a test tree sees only its fixtures.
    */
   builtins?: () => readonly ResolvedBuiltin[];
   /**

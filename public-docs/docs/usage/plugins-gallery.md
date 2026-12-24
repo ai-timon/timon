@@ -47,11 +47,12 @@ A row shows the plugin's name, description and version, with one action. A disab
 
 ### Installed
 
-**Installed** lists your plugins in four groups; an empty group is not shown.
+**Installed** lists your plugins in groups; an empty group is not shown.
 
 - **To check**: what should run and does not (not loaded, altered files, revoked, refused for another reason, or waiting for your approval), each with the reason. **View** opens its page.
 - **To update**: the installed and the new version, with the first line of what changed. **Update** shows what the version asks for before installing it. **Update all** applies, one after the other, only the updates that ask for nothing new. The others stay listed with **Needs your approval**: give it one by one. An update that fails says why on its row and does not stop the following ones.
 - **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**.
+- **Removed**: the plugins shipped with Timon that you uninstalled, each with **Reinstall**. Only a superadmin sees this group.
 
 Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest.
 
@@ -118,7 +119,7 @@ A team pack brings a whole team of agents. A pack is listed in the category its 
 
 ## Built-in plugins
 
-Some plugins ship with Timon itself and are already there, marked **Official** — for example the LLM quota monitor, **GitHub issues** (an issue of a project's repository imported as a TO DO idea, see [GitHub issues](git.md#github-issues)), and the **Codex (OpenAI)**, **Ollama Cloud**, **LLMTR**, **Grok Build**, **GitHub Copilot**, **ACP agents (opencode, Hermes)** and **Pi** providers. They are active after installation, work offline and with every licence, and need no `timon plugin add`. **Hermes Gateway** is the exception to the first point: it ships switched off, since it only serves people who run a Hermes gateway; turn it on with its switch or with `timon plugin enable hermes-gateway`. You can disable them with their switch or with `timon plugin disable <id>`, but not uninstall them: `timon plugin remove` refuses and suggests disabling instead. If you had installed your own copy of a built-in plugin earlier, that copy is ignored and can be removed with `timon plugin remove <npm name>`.
+Some plugins ship with Timon itself and are already there, marked **Official** — for example the LLM quota monitor, **GitHub issues** (an issue of a project's repository imported as a TO DO idea, see [GitHub issues](git.md#github-issues)), and the **Codex (OpenAI)**, **Ollama Cloud**, **LLMTR**, **Grok Build**, **GitHub Copilot**, **ACP agents (opencode, Hermes)** and **Pi** providers. They are active after installation, work offline and with every licence, and need no `timon plugin add`. **Hermes Gateway** is the exception to the first point: it ships switched off, since it only serves people who run a Hermes gateway; turn it on with its switch or with `timon plugin enable hermes-gateway`. You can disable them with their switch or with `timon plugin disable <id>`, or uninstall them like any other plugin: an uninstalled one leaves the app and an update of Timon does not bring it back. Its data and settings are kept. To have it again, use **Reinstall** under **Removed** in **Installed**, or `timon plugin restore <id>`: it comes back from the copy shipped with Timon, without a network. If you had installed your own copy of a built-in plugin earlier, that copy is ignored and can be removed with `timon plugin remove <npm name>`.
 
 ## Install a plugin from your computer
 

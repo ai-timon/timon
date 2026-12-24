@@ -24,6 +24,7 @@ import { getHost } from '../host/index.js';
 import { PLUGINS_DIR, TIMON_HOME } from '../paths.js';
 import { marketplaceCacheDir } from './marketplace/store.js';
 import { UpdateStore } from './marketplace/update-store.js';
+import { markBuiltinRemoved, presentBuiltins } from './removed-builtins.js';
 import { builtinNamed } from './builtin-names.js';
 import { readJson, writeJson, type Json } from './config-json.js';
 import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
@@ -57,7 +58,7 @@ export type InventoryEntry = {
   refused: string | null;
   message: string | null;
   permissions: readonly PluginPermission[];
-  /** Shipped with the product: disable-only. */
+  /** Shipped with the product: removed through a mark, not through npm. */
   builtin?: true;
 };
 
@@ -266,6 +267,8 @@ export type InstallOptions = {
   publicKeys?: readonly PluginPublicKey[];
   /** Plugins shipped with the product; the running layout unless a test injects its own. */
   builtins?: readonly ResolvedBuiltin[];
+  /** Removes the plugin shipped with Timon under this id, even when an installed copy bears the same name. */
+  shipped?: boolean;
   /**
    * The Node the daemon runs plugins on. This process's own by default — the
    * daemon's when the gallery installs. The CLI runs on another Node and
@@ -293,14 +296,6 @@ export class PluginAlreadyInstalledError extends Error {
   constructor(readonly pkg: string, readonly version: string) {
     super(`${pkg}@${version} is already installed — remove it first (timon plugin remove ${pkg}) to install the same release again`);
     this.name = 'PluginAlreadyInstalledError';
-  }
-}
-
-/** `timon plugin remove` on a plugin shipped with the product. */
-export class BuiltinPluginError extends Error {
-  constructor(readonly id: string) {
-    super(`\`${id}\` is built into Timon and cannot be removed — disable it instead: timon plugin disable ${id}`);
-    this.name = 'BuiltinPluginError';
   }
 }
 
@@ -893,16 +888,16 @@ async function removePluginAdmitted(
   assertCompositionMutable(mutationLicenseState());
   const run = opts.npm ?? npm;
   const configFile = opts.config ?? CONFIG_FILE;
-  const pkg = resolvePackage(idOrPkg, root);
-  // A user copy of a built-in is removable (the daemon already ignores it);
-  // the built-in itself is not — the installer owns its files.
-  if (!pkg) {
-    const builtin = builtinNamed(idOrPkg, opts.builtins ?? resolveBuiltins());
-    if (builtin) throw new BuiltinPluginError(builtin);
-    throw new Error(`plugin \`${idOrPkg}\` not found in ${root}`);
-  }
+  const installedPkg = opts.shipped ? null : resolvePackage(idOrPkg, root);
+  const present = () => presentBuiltins({ config: configFile, builtins: opts.builtins });
+  // A user copy goes first (the daemon already ignores it). The files of a shipped
+  // plugin belong to the installer: removing one writes a mark (`removed-builtins.ts`).
+  const shipped = opts.shipped || !installedPkg ? present().find((b) => builtinNamed(idOrPkg, [b]) !== null) : undefined;
+  const shippedId = shipped ? builtinNamed(shipped.pkg, [shipped]) : null;
+  const pkg = shipped?.pkg ?? installedPkg;
+  if (!pkg) throw new Error(`plugin \`${idOrPkg}\` not found in ${root}`);
 
-  const found = discoverPlugins(root).find((d) => d.pkg === pkg);
+  const found = shipped ? undefined : discoverPlugins(root).find((d) => d.pkg === pkg);
   const manifest = found && !('refusal' in found) ? found.manifest : null;
 
   const children: string[] = [];
@@ -960,7 +955,7 @@ async function removePluginAdmitted(
   };
   // A user copy of a built-in: the built-in keeps the id, serves what was granted
   // to it, and no other package can load under it. Nothing to withdraw.
-  const heldByBuiltin = (id: string) => builtinNamed(id, opts.builtins ?? resolveBuiltins()) !== null;
+  const heldByBuiltin = (id: string) => builtinNamed(id, present()) !== null;
   const withdraw = async (id: string) => {
     if (heldByBuiltin(id)) return;
     forgetWebhooks(id);
@@ -983,8 +978,10 @@ async function removePluginAdmitted(
     children.push(id);
   }
 
-  await run(['uninstall', '--prefix', root, '--no-audit', '--no-fund', pkg], root);
-  const ownId = manifest && !heldByBuiltin(manifest.id) ? manifest.id : null;
+  if (shippedId) markBuiltinRemoved(shippedId, configFile);
+  else await run(['uninstall', '--prefix', root, '--no-audit', '--no-fund', pkg], root);
+  const leavingId = shippedId ?? manifest?.id;
+  const ownId = leavingId && !heldByBuiltin(leavingId) ? leavingId : null;
   if (ownId) await withdraw(ownId);
   return {
     pkg, children, webhooks, httpHosts, secretGrants, spawnApprovals, kanbanProjects, connections, connectionsFailed, mcpServers,
@@ -1136,7 +1133,7 @@ export function narrowLiveDeveloperMode(file: string = CONFIG_FILE): void {
 export function inventory(
   root: string = PLUGINS_DIR,
   file: string = CONFIG_FILE,
-  builtins: readonly ResolvedBuiltin[] = resolveBuiltins(),
+  builtins: readonly ResolvedBuiltin[] = presentBuiltins({ config: file }),
   runtime: NodeRuntimeFacts = currentNodeRuntime(),
   whiteLabel: () => boolean = storedWhiteLabel,
   entitled: (feature: string) => boolean = storedEntitled,

@@ -109,7 +109,7 @@ import { narrowLiveDeveloperMode } from './plugins/install.js';
 import { settlePluginPackage } from './plugins/package-binding.js';
 import { closePluginLaunchCard } from './backends/launch-card.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed } from './plugins/pubkey.js';
-import { resolveBuiltins } from './plugins/builtin.js';
+import { presentBuiltins } from './plugins/removed-builtins.js';
 import { daemonHost } from './plugins/context.js';
 import { attachPluginLoader, galleryPlugins, loaderFromApp, publicPlugins, setGallerySource } from './plugins/runtime.js';
 import { mascotPartsOf } from './plugins/mascot-packs.js';
@@ -312,7 +312,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       entitled: (feature) => entitledTo(licenseState(), feature),
       // Shipped with the product: re-resolved (and, packaged, re-checked
       // against the verified release manifest) on every recomposition.
-      builtins: () => resolveBuiltins(),
+      builtins: () => presentBuiltins(),
       // Modules ship with the product: their version is Timon's.
       modules: () => new Map((activeModuleIds() ?? []).map((id) => [id, timonVersion()])),
       // A provider's update waits until no mission is running on its backends.
