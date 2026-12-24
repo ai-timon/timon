@@ -32,7 +32,10 @@ const { registerRoutes: registerMissions } = await import('../missions/routes.js
 const { registerRoutes: registerProjects } = await import('../projects/routes.js');
 const { registerRoutes: registerAgents } = await import('../agents/routes.js');
 const { registerRoutes: registerSecrets } = await import('../secrets-vault/routes.js');
-const { registerRoutes: registerRoutines } = await import('../routines/routes.js');
+const { registerRoutes: registerRoutines } = await import('../../../../plugins/routines/src/routes.js');
+const { useTimon } = await import('../../../../plugins/routines/src/timon.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+useTimon(await systemApi('routines'));
 const { dbApi } = await import('../../db.js');
 const { hashApiToken, issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { SETUP_ROLE_PRESETS } = await import('../../../tests/helpers/presets.js');

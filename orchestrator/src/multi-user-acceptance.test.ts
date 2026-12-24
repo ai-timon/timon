@@ -61,7 +61,10 @@ const { registerRoutes: registerTodoRoutes } = await import('./plugins-bundled/k
 const { registerRoutes: registerMissionRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { registerMissionShareRoutes } = await import('./plugins-bundled/missions/share-routes.js');
 const { registerRoutes: registerNotificationRoutes } = await import('./plugins-bundled/notifications/routes.js');
-const { registerRoutes: registerMemoryRoutes } = await import('./plugins-bundled/memory/routes.js');
+const { registerRoutes: registerMemoryRoutes } = await import('../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 import type { ProjectRole } from './users/project-access.js';
 
 // ── The installation ───────────────────────────────────────────────────────

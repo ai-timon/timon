@@ -11,6 +11,7 @@ sidebar_position: 2
 |---|---|
 | **Canvas** | The map of your workspaces, projects and agents. The page opens on it. |
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
+| **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
 The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
 
@@ -307,6 +308,8 @@ An agent that drifts is often following an instruction you forgot it had. Add th
 3. `SOUL.md`, the other identity docs, the role, then the agent's custom directives;
 4. `system-prompt.md`, then the skills — imported ones whole, then the catalogue, one line per skill (each entry is badged **imported** or **catalogue**, with where it comes from);
 5. the memory: the global digest, the curated rules that apply to the project, the role and the agent, then the recent pitfalls.
+
+The memory is a plugin that ships with Timon. While it is off or uninstalled, prompts carry no memory, the Memory tab of Activity disappears and nothing new is learned; the rules already recorded are kept, and come back with it.
 
 The stable text comes first and what is recalled for each mission comes last, so a memory that differs from one mission to the next never breaks the identical start of the prompt.
 

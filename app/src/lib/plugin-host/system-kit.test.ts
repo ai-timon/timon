@@ -8,12 +8,17 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel',
-  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
-  'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen',
-  'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useIslandBus',
-  'whileZoneVisible',
+  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'Badge', 'ChatLink', 'ConnectorCards',
+  'DuplicateAgentDialog', 'FaceAgent', 'FileContextMenu', 'FramedFace', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'RenameAgentDialog',
+  'TERMINAL_SHOWN_EVENT', 'Textarea', 'UiDocumentNote', 'activateIslandTab', 'agentFace', 'agentLabel', 'annotationElementLabel',
+  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'chatHref', 'connectorCategories', 'copyToClipboard',
+  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame', 'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText',
+  'humanAge', 'installPackageStyles', 'islandTabOf', 'loadLayout', 'machineScopedStorage', 'mainAgentOf', 'mdToSafeHtml', 'newestBrowserAnnotation',
+  'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor', 'openChat', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment',
+  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'resolveHierarchy', 'responseErrorMessage',
+  'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState',
+  'useAgentLabels', 'useAgents', 'useCan', 'useChatMcp', 'useChatProject', 'useChatSkills', 'useColorScheme', 'useIslandBus', 'useProjects',
+  'useSearchParams', 'useSettingsNavigation', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

@@ -1,7 +1,7 @@
 /**
  * Read side and rule removal of Timon's memory, shared by the HTTP routes, the
  * CLI / MCP tools that call them, and `ctx.memory` (`plugins/memory-facade.ts`).
- * Extracted verbatim from `plugins-bundled/memory/routes.ts`.
+ * Shared by the routes of the `memory` package and by what the daemon itself reads.
  */
 import { dbApi, type DbViewer, type MemoryRuleRow } from './db.js';
 import { emitMemoryRuleEvent, type PluginMemoryActor } from './memory-rule-events.js';

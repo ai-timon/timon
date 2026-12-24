@@ -7,7 +7,7 @@
  * sources, only one placed: that was the gap of §10.12.
  *
  * The slot registry is now the only source of placement: the cockpit tiles are
- * the registrations of the client halves of `dreams` and `vault`, and
+ * the registrations of the client halves, bundled or installed, and
  * the native table no longer exists.
  * The `natives` parameter stays the entry point for entries that would not come
  * from the registry; it is empty in the product.

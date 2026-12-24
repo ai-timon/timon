@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "De connectors konden niet worden geladen. Controleer of Timon draait en herlaad de pagina.",
-    "footer": "Elke connector is een externe MCP-server van de uitgever, die ontvangt wat je agents ernaar sturen. Alleen de agents die je kiest, krijgen hem. Agents op een backend die alleen lokale MCP-servers laadt, slaan externe connectors over.",
     "status": {
       "connected": "Gekoppeld",
       "blocked": "Naam bezet"
@@ -233,7 +231,6 @@
   "agentsMobile": {"all": "Alle", "menu": "Opties", "help": "Help", "workspace": "Werkruimte: {name}. Een andere kiezen", "close": "Sluiten", "expandWorkspaces": "Pagina Werkruimtes openen", "collapseWorkspaces": "Terug naar het werkruimtewiel", "carousel": "carrousel", "slide": "kaart", "slidePosition": "{index} van {count}"},
   "agentsSearch": {"label": "Een agent zoeken", "placeholder": "Naam, project of workspace", "results": "Overeenkomende agents", "empty": "Geen agent komt overeen", "working": "Aan het werk", "needsYou": "Wacht op jou", "resting": "In rust"},
   "agentsHelp": {"searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).", "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).", "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.", "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.", "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.", "label": "Hulp bij de Agents-pagina", "title": "Zo werkt deze pagina", "workspace": "Een werkruimte groepeert projecten.", "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.", "project": "Een project heeft één of meer agents.", "projectLead": "De orchestrator van een project coördineert de agents.", "free": "Een agent kan vrij zijn, zonder project.", "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.", "drag": "Sleep een agent op een andere node om hem te koppelen.", "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.", "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.", "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.", "diagramWorkspace": "Werkruimte", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Vrije agent"},
-  "vaultNotConfigured": "Kies je vault in Instellingen om je notities te tonen.",
   "bots": {
     "back": "Terug",
     "botMenu": "Menu van {name}",
@@ -294,7 +291,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -305,7 +301,6 @@
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Geheugen",
-    "dreams": "Dromen",
     "settings": "Instellingen",
     "stats": "Statistieken",
     "missions": "Missies",
@@ -1669,45 +1664,6 @@
     "clear": "Verwijderen",
     "saveFailed": "Het reservemodel kon niet worden opgeslagen"
   },
-  "dreamsPage": {
-    "improve": "verbetering",
-    "opportunity": "kans",
-    "loadInstrError": "instructies konden niet worden geladen",
-    "instrSaved": "instructies opgeslagen — toegepast bij de volgende droom",
-    "loadError": "dromen konden niet worden geladen",
-    "kept": "bewaard",
-    "rejected": "afgewezen",
-    "snoozed": "uitgesteld",
-    "dreamStatus": "droom {label}",
-    "dreamingToast": "Dromen… (tot enkele min.)",
-    "failed": "mislukt",
-    "dreamDone": "Droom klaar: {improve, plural, one {# verbetering} other {# verbeteringen}} + {opportunity, plural, one {# kans} other {# kansen}}",
-    "dreamingEnabled": "Dromen ingeschakeld — vannacht loopt er een ronde",
-    "dreamingDisabled": "Dromen uitgeschakeld (bijv. vakantie) — geen nachtelijke ronde",
-    "tabActive": "Na te kijken",
-    "tabAccepted": "Bewaard",
-    "tabSnoozed": "Uitgesteld",
-    "tabRejected": "Afgewezen",
-    "toggleOnTitle": "Dromen actief — klik om uit te schakelen (bijv. vakantie)",
-    "toggleOffTitle": "Dromen uitgeschakeld — klik om weer in te schakelen",
-    "dreamingOn": "Dromen AAN",
-    "dreamingOff": "Dromen UIT",
-    "instructions": "Instructies",
-    "dreaming": "Dromen…",
-    "dreamNow": "Nu dromen",
-    "instrHelp1": "Elke nacht gelezen instructies — ze sturen de inhoud van de dromen (huidige focus, invalshoeken, wat te vermijden). Secties",
-    "instrHelp2": "Het uitvoerformaat blijft vast.",
-    "saving": "Opslaan…",
-    "activeHelp": "Elke nacht gedroomde ideeën. Bewaren = zelf omzetten in een taak (niets draait vanzelf). Uitstellen = komt over 14 d terug. Afwijzen = wordt niet opnieuw voorgesteld.",
-    "noneActive": "Geen idee om na te kijken. Het dromen loopt vannacht (of klik op ‘Nu dromen’).",
-    "nothingHere": "Hier staat niets.",
-    "effort": "inspanning",
-    "conviction": "overtuiging",
-    "source": "bron",
-    "keep": "Bewaren",
-    "snooze": "Uitstellen",
-    "reject": "Afwijzen"
-  },
   "llmDialog": {
     "missingModel": "Model ontbreekt",
     "switchFailed": "Kan het LLM niet wisselen",
@@ -2185,10 +2141,6 @@
       "pathCopied": "Pad gekopieerd",
       "pathCopyFailed": "Kan het pad niet kopiëren (klembord geweigerd door de browser)"
     },
-    "less": "minder",
-    "attachedClickToDetach": "Gekoppeld — klik om los te koppelen",
-    "clickToAttach": "Klik om aan de agent te koppelen",
-    "availableNatively": "Alleen native geladen door Claude Code-agents, niet door andere backends zoals Codex (niet te koppelen)",
     "stepIndex": "stap {n}",
     "editAgent": "{name} bewerken",
     "thinkingLabel": "Redeneren",
@@ -2518,14 +2470,6 @@
       "title": "Klok",
       "description": "De tijd en de datum."
     },
-    "dreams": {
-      "title": "Dromen",
-      "description": "Wat de agents 's nachts hebben bedacht: verbeteringen en kansen die op je beoordeling wachten."
-    },
-    "vault": {
-      "title": "Vaultgraaf",
-      "description": "De notities van je kennisvault en de links ertussen, als graaf."
-    },
     "recentMissions": {
       "title": "Recente missies",
       "description": "De nieuwste missies van al je agents; een klik opent het gesprek."
@@ -2574,21 +2518,9 @@
       "title": "Meldingenbel",
       "description": "Een bel met het aantal actieve meldingen; de lijst opent bij een klik."
     },
-    "newAgentChat": {
-      "title": "Nieuwe agentchat",
-      "description": "Een lege kaart om een chatkaart voor nog een agent te beginnen."
-    },
-    "agentChat": {
-      "title": "Agentchat",
-      "description": "Chat met {agent} vanuit de cockpit; voeg bovenaan avatars van andere agents toe om tussen hen te wisselen."
-    },
     "missionsList": {
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."
-    },
-    "files": {
-      "title": "Bestanden",
-      "description": "De bestanden van de werkmap van het project doorbladeren en bewerken."
     },
     "gitBranches": {
       "title": "Branches",
@@ -2609,14 +2541,6 @@
     "missionDetails": {
       "title": "Missiedetails",
       "description": "De missie die in de chat open is: haar toestand, model en kosten."
-    },
-    "agentSkills": {
-      "title": "Agentskills",
-      "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
-    },
-    "mcpServers": {
-      "title": "MCP-servers",
-      "description": "De MCP-servers van de agent die in de chat open is, om aan of uit te zetten."
     },
     "trace": {
       "title": "Missietrace",
@@ -2678,7 +2602,6 @@
     "transparent": "Transparante achtergrond",
     "untitled": "Titel verbergen",
     "detach": "Tabblad losmaken",
-    "manage": "Beheren",
     "tabs": "Widgets",
     "insert": "Hier invoegen",
     "append": "Eronder toevoegen",
@@ -3168,28 +3091,6 @@
     "deactivated": "Machine gedeactiveerd. De plek blijft bezet tot het laatste token van deze machine verloopt; wie eerder een andere machine activeert, krijgt het exacte tijdstip om het opnieuw te proberen.",
     "transfer_pending": "Het token van de vorige machine is nog niet verlopen. Wacht voordat je deze machine activeert.",
     "transfer_pending_until": "Het token van de vorige machine is nog niet verlopen: deze machine kan worden geactiveerd vanaf {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "uitkomst",
-    "resolutionHint": "Elke wijziging wordt de auteur in zijn kanaal gemeld, met de openbare notitie. Klik op de actieve uitkomst om haar te wissen.",
-    "resolutionClosesHint": "Deze uitkomst sluit ook het idee. Ze wordt de auteur in zijn kanaal gemeld, met de openbare notitie.",
-    "fieldDuplicateOf": "duplicaat van",
-    "duplicateOfInvalid": "Verwacht: TIM-0001 of SUG-0001.",
-    "fieldPublicNote": "openbare notitie",
-    "publicNotePlaceholder": "Een kort woord voor de auteur: wat er is veranderd, wat ontbreekt…",
-    "publicNoteWarning": "Zichtbaar voor de auteur, waar het idee ook vandaan kwam. Houd privédetails in de beschrijving.",
-    "noteOnlyWarning": "De notitie wordt opgeslagen maar niet aan de auteur gemeld — stel tegelijk de uitkomst in om hem te verwittigen.",
-    "resolution": {
-      "fixed": "Opgelost",
-      "declined": "Afgewezen",
-      "duplicate": "Duplicaat",
-      "needs_info": "Info nodig",
-      "in_progress": "Bezig",
-      "planned": "Gepland"
-    },
-    "save": "Uitkomst opslaan",
-    "saved": "Uitkomst opgeslagen",
-    "saveError": "De uitkomst kon niet worden opgeslagen"
   },
   "projectTodo": {
     "detail": {
@@ -3993,12 +3894,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector uit je claude.ai-account — alleen-lezen",
         "hint": "Door claude geladen uit je claude.ai-account — per agent aan/uit te zetten in de zijbalk van de chat"
       },
       "claudeCli": {
-        "badge": "claude (lokale config)",
         "readOnly": "Server uit je lokale claude-configuratie — alleen-lezen",
         "hint": "Door claude geladen uit zijn eigen configuratie op deze machine (~/.claude.json, de .mcp.json van een project, een plug-in) — per agent aan/uit te zetten in de zijbalk van de chat"
       }
@@ -4342,22 +4241,6 @@
     "nudgeTitle": "Contextvenster op {pct}%",
     "nudgeBody": "Comprimeer nu om verder te gaan met een kortere context.",
     "nudgeAction": "Comprimeren"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
-    "disabled": "Push is niet ingesteld op de server: de VAPID-sleutels ontbreken (TIMON_VAPID_PUBLIC_KEY, en TIMON_VAPID_PRIVATE_KEY in de kluis). Herstart de dienst zodra ze zijn ingesteld.",
-    "denied": "Meldingen zijn geblokkeerd voor deze site. Sta ze opnieuw toe in de browserinstellingen en herlaad de pagina.",
-    "serverRefused": "De server weigerde het abonnement.",
-    "enabled": "Meldingen ingeschakeld voor dit apparaat.",
-    "disabledHere": "Meldingen uitgeschakeld voor dit apparaat.",
-    "sent": "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
-    "failed": "mislukt",
-    "on": "Meldingen staan aan voor dit apparaat",
-    "off": "Meldingen staan uit voor dit apparaat",
-    "test": "Testen",
-    "turnOff": "Uitschakelen",
-    "turnOn": "Meldingen inschakelen voor dit apparaat"
   },
   "telemetrySettings": {
     "tab": "Privacy",

@@ -545,7 +545,7 @@ async function tickBackup(occurrence: number): Promise<void> {
   }
 }
 
-/** What a routine's save checks (`plugins-bundled/routines/routes.ts`): it opens tasks. */
+/** What a routine's save checks (`plugins/routines/src/routes.ts`): it opens tasks. */
 const ROUTINE_TASK_PERMISSION = 'kanban:write';
 
 /**

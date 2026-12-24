@@ -102,7 +102,7 @@ test('TODO #551: ui_render is promised only while the ui-documents module runs',
   const { setActiveModules, resetActiveModules } = await import('./kernel/module-state.js');
   try {
     assert.match(preambleFor('claude'), /ui_render/, 'every module on (no kernel has spoken)');
-    setActiveModules(['@timon/memory', '@timon/kanban']);
+    setActiveModules(['@timon/kanban']);
     const text = preambleFor('claude');
     assert.doesNotMatch(text, /ui_render|ui_document_get/);
     assert.match(text, /chat_show_media/, 'the other bullets stay');

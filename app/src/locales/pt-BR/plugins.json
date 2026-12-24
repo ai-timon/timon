@@ -182,14 +182,6 @@
         "label": "Notificações",
         "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notificações do sistema no seu celular, via Web Push. Exige a central de notificações e chaves VAPID."
-      },
-      "@timon/memory": {
-        "label": "Memória",
-        "description": "Regras de memória de longo prazo e a auditoria do que é injetado nas missões."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Quadro de tarefas: código, revisão, merge e o restante do pipeline. A coluna « TO DO » guarda as ideias que você deixa de lado — o orquestrador nunca pega trabalho ali."
@@ -202,14 +194,6 @@
         "label": "Git",
         "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
       },
-      "@timon/todo-outcomes": {
-        "label": "Desfechos de TODO",
-        "description": "Dá a uma ideia de TO DO um desfecho e uma nota pública para seu autor, anunciados pelo evento todo_resolved ao canal de onde a ideia veio. Ative Desfechos de ideias em Configurações para usá-lo."
-      },
-      "@timon/routines": {
-        "label": "Rotinas",
-        "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
-      },
       "@timon/triggers": {
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
@@ -218,33 +202,13 @@
         "label": "Workflows",
         "description": "Fluxos de automação visuais, execuções e seu rastro completo."
       },
-      "@timon/dreams": {
-        "label": "Sonhos",
-        "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat do agente",
-        "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
       },
-      "@timon/browser-recording": {
-        "label": "Gravação do navegador",
-        "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
-      },
       "@timon/web-app": {
         "label": "Aplicativo web",
         "description": "Inicia a UI em Next.js como processo filho do daemon, em vez do Compose."
-      },
-      "@timon/gpt-live": {
-        "label": "Voz GPT-Live",
-        "description": "Conversa por voz ao vivo com uma missão, com tecnologia OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
@@ -258,10 +222,6 @@
         "label": "Máquinas",
         "description": "Pareie outras máquinas Timon com esta e guarde o acesso a elas no cofre, para alternar a interface de uma máquina para outra. Desligado até você ativá-lo."
       },
-      "@timon/company": {
-        "label": "Empresa",
-        "description": "Organize seus agentes em um organograma editável."
-      },
       "@timon/agents-projects": {
         "label": "Agentes · Projetos",
         "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
@@ -269,22 +229,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Seus TIMs e os agentes dos seus projetos, agrupados por equipe e por projeto, com o chat do que você escolher."
-      },
-      "@timon/files-widget": {
-        "label": "Arquivos",
-        "description": "O cartão Arquivos do chat: navegue e edite os arquivos da pasta de trabalho do agente."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "O cartão Skills do chat: ative e desative as skills do agente."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "O cartão MCP do chat: ative e desative os servidores MCP do agente."
-      },
-      "@timon/mcp-apps": {
-        "label": "Conectores oficiais",
-        "description": "Os conectores oficiais da aba MCP: conecte com um clique os servidores MCP remotos do GitHub, Linear, Notion e de outros editores."
       }
     },
     "install": {
@@ -610,6 +554,62 @@
       "resources-guard": {
         "label": "Guarda de recursos",
         "description": "Evita que os cgroups das missões se acumulem. Exige o systemd; sem ele, dois daemons na mesma máquina se encerram mutuamente."
+      },
+      "browser-recording": {
+        "label": "Gravação do navegador",
+        "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
+      },
+      "todo-outcomes": {
+        "label": "Desfechos de TODO",
+        "description": "Dá a uma ideia de TO DO um desfecho e uma nota pública para seu autor, anunciados pelo evento todo_resolved ao canal de onde a ideia veio. Ative Desfechos de ideias em Configurações para usá-lo."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificações do sistema no seu celular, via Web Push. Exige a central de notificações e chaves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiais",
+        "description": "Os conectores oficiais da aba MCP: conecte com um clique os servidores MCP remotos do GitHub, Linear, Notion e de outros editores."
+      },
+      "routines": {
+        "label": "Rotinas",
+        "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
+      },
+      "gpt-live": {
+        "label": "Voz GPT-Live",
+        "description": "Conversa por voz ao vivo com uma missão, com tecnologia OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sonhos",
+        "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
+      },
+      "memory": {
+        "label": "Memória",
+        "description": "Regras de memória de longo prazo e a auditoria do que é injetado nas missões."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "O cartão MCP do chat: ative e desative os servidores MCP do agente."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "O cartão Skills do chat: ative e desative as skills do agente."
+      },
+      "files-widget": {
+        "label": "Arquivos",
+        "description": "O cartão Arquivos do chat: navegue e edite os arquivos da pasta de trabalho do agente."
+      },
+      "agent-chat": {
+        "label": "Chat do agente",
+        "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
+      },
+      "company": {
+        "label": "Empresa",
+        "description": "Organize seus agentes em um organograma editável."
       }
     }
   },

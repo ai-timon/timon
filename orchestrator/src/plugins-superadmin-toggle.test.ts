@@ -35,7 +35,7 @@ const { registerRoutes } = await import('./plugins-bundled/plugins/routes.js');
 const { CONFIG_FILE } = await import('./config/load.js');
 
 /** An optional bundled module: the kind of switch the gallery must honour. */
-const OPTIONAL = '@timon/memory';
+const OPTIONAL = '@timon/triggers';
 /** Licensed, `dev` tier — the toggle writes the wish whatever the licence says. */
 const LICENSED = '@timon/kanban-code';
 

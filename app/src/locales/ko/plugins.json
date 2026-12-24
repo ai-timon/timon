@@ -182,14 +182,6 @@
         "label": "알림",
         "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       },
-      "@timon/web-push": {
-        "label": "웹 푸시",
-        "description": "Web Push를 통한 휴대폰 시스템 알림. 알림 센터와 VAPID 키가 필요합니다."
-      },
-      "@timon/memory": {
-        "label": "메모리",
-        "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "작업 보드: code, review, merge 및 나머지 파이프라인. « TO DO » 열에는 보류한 아이디어가 있으며, 오케스트레이터는 거기서 작업을 가져가지 않습니다."
@@ -202,14 +194,6 @@
         "label": "Git",
         "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
       },
-      "@timon/todo-outcomes": {
-        "label": "TODO 결과",
-        "description": "TO DO 아이디어에 결과와 작성자용 공개 메모를 붙이고, todo_resolved 이벤트로 아이디어가 온 채널에 알립니다. 사용하려면 설정에서 아이디어 결과를 켜세요."
-      },
-      "@timon/routines": {
-        "label": "루틴",
-        "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
-      },
       "@timon/triggers": {
         "label": "트리거",
         "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
@@ -218,33 +202,13 @@
         "label": "워크플로",
         "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
       },
-      "@timon/dreams": {
-        "label": "드림",
-        "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
-      },
-      "@timon/agent-chat": {
-        "label": "에이전트 채팅",
-        "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
-      },
-      "@timon/vault": {
-        "label": "볼트",
-        "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
-      },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
       },
-      "@timon/browser-recording": {
-        "label": "브라우저 녹화",
-        "description": "내장 브라우저에서 흐름을 녹화하고 검토한 뒤 에이전트가 스킬로 바꾸게 합니다."
-      },
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live 음성",
-        "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
       },
       "@timon/marketplace": {
         "label": "플러그인 카탈로그",
@@ -258,10 +222,6 @@
         "label": "머신",
         "description": "다른 Timon 머신을 이 머신과 페어링하고 접근 권한을 볼트에 보관해, 인터페이스를 머신 간에 전환합니다. 켤 때까지 꺼져 있습니다."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
-      },
       "@timon/agents-projects": {
         "label": "에이전트 · 프로젝트",
         "description": "프로젝트별로 묶은 에이전트. 캔버스와 별도로 끌 수 있습니다."
@@ -269,22 +229,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
-      },
-      "@timon/files-widget": {
-        "label": "파일",
-        "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
-      },
-      "@timon/skills-widget": {
-        "label": "스킬",
-        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
-      },
-      "@timon/mcp-apps": {
-        "label": "공식 커넥터",
-        "description": "MCP 탭의 공식 커넥터: GitHub, Linear, Notion 등 게시자의 원격 MCP 서버를 한 번에 연결합니다."
       }
     },
     "install": {
@@ -610,6 +554,62 @@
       "resources-guard": {
         "label": "리소스 가드",
         "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
+      },
+      "browser-recording": {
+        "label": "브라우저 녹화",
+        "description": "내장 브라우저에서 흐름을 녹화하고 검토한 뒤 에이전트가 스킬로 바꾸게 합니다."
+      },
+      "todo-outcomes": {
+        "label": "TODO 결과",
+        "description": "TO DO 아이디어에 결과와 작성자용 공개 메모를 붙이고, todo_resolved 이벤트로 아이디어가 온 채널에 알립니다. 사용하려면 설정에서 아이디어 결과를 켜세요."
+      },
+      "web-push": {
+        "label": "웹 푸시",
+        "description": "Web Push를 통한 휴대폰 시스템 알림. 알림 센터와 VAPID 키가 필요합니다."
+      },
+      "mcp-apps": {
+        "label": "공식 커넥터",
+        "description": "MCP 탭의 공식 커넥터: GitHub, Linear, Notion 등 게시자의 원격 MCP 서버를 한 번에 연결합니다."
+      },
+      "routines": {
+        "label": "루틴",
+        "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
+      },
+      "vault": {
+        "label": "볼트",
+        "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
+      },
+      "gpt-live": {
+        "label": "GPT-Live 음성",
+        "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
+      },
+      "dreams": {
+        "label": "드림",
+        "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
+      },
+      "memory": {
+        "label": "메모리",
+        "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
+      },
+      "skills-widget": {
+        "label": "스킬",
+        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
+      },
+      "files-widget": {
+        "label": "파일",
+        "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
+      },
+      "agent-chat": {
+        "label": "에이전트 채팅",
+        "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
+      },
+      "company": {
+        "label": "Company",
+        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
       }
     }
   },
