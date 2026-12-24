@@ -242,10 +242,6 @@
         "label": "埋め込みブラウザー",
         "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
       },
-      "@timon/browser-recording": {
-        "label": "ブラウザーの記録",
-        "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
-      },
       "@timon/terminal-native": {
         "label": "ホストのターミナル",
         "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
+      },
+      "browser-recording": {
+        "label": "ブラウザーの記録",
+        "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
       }
     }
   },

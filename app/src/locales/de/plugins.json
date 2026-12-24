@@ -242,10 +242,6 @@
         "label": "Eingebetteter Browser",
         "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
       },
-      "@timon/browser-recording": {
-        "label": "Browser-Aufnahme",
-        "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
-      },
       "@timon/terminal-native": {
         "label": "Host-Terminal",
         "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
+      },
+      "browser-recording": {
+        "label": "Browser-Aufnahme",
+        "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
       }
     }
   },

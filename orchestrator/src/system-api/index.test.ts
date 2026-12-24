@@ -22,7 +22,7 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
-  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName'],
+  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName', 'projectAccess'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -30,6 +30,12 @@ const SURFACE: Record<string, string[]> = {
     'missionAnnotationView', 'missionMayReachAnnotation', 'ownerAnnotationView', 'picksOf', 'purgeBrowserAnnotations',
     'readBrowserAnnotation', 'readBrowserAnnotationThumbnail', 'resolveBrowserAnnotation', 'saveBrowserAnnotations',
     'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
+  ],
+  'browser-recordings': [
+    'BrowserRecordingPatch', 'conversionAgentRefusal', 'deleteBrowserRecording', 'dropStepsOfLearnMission', 'forgetCollectedBrowserRecording',
+    'getBrowserRecording', 'learnRefusal', 'listBrowserRecordings', 'markBrowserRecordingLearning', 'patchBrowserRecording',
+    'publishBrowserRecordingLearned', 'publishBrowserRecordingStarted', 'purgeBrowserRecordings', 'readBrowserRecordingSteps',
+    'revertBrowserRecordingLearning', 'stopBrowserRecording',
   ],
   database: ['openReadOnly'],
   events: ['on'],

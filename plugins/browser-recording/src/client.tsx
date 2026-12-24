@@ -1,32 +1,26 @@
-'use client';
-
-import dynamic from 'next/dynamic';
 /**
- * Client half of `@timon/browser-recording` (TODO #461): the record button and
- * its pill in the browser's address bar (`browser.toolbar`), and the review
- * drawer (`browser.drawer`). Both are slot occupants like a third-party
- * plugin's, built on `useBrowserRecording()`.
+ * Browser half of the recordings: the record button and its pill in the
+ * browser's address bar (`browser.toolbar`), and the review drawer
+ * (`browser.drawer`), both built on `useBrowserRecording()`.
  */
-
+import { createElement } from 'react';
 import { AlertTriangle, Circle, ListVideo, Loader2, Square } from 'lucide-react';
-import { BROWSER_DRAWER_SLOT, BROWSER_TOOLBAR_SLOT } from '@/components/browser-chrome';
-import { BROWSER_RECORDING_REVIEW_DRAWER, useBrowserRecording } from '@/hooks/use-browser-recording';
-import { stepCount } from '@/lib/browser-recording';
-import { BROWSER_CONTROL_PERMISSION } from '@/lib/plugin-host/plugin-permissions';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import type { BundledClientPlugin } from './types';
+import { cn, useBrowserRecording } from '@timon/ui';
+import { installPackageStyles, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
+import { BrowserRecordingReview } from './review.js';
+import { stepCount } from './steps.js';
+import { t } from './strings.js';
 
-// The review drawer opens on demand inside the browser: fetched then (docs/BUNDLE-SIZE.md).
-const BrowserRecordingReview = dynamic(() => import('@/components/browser-recording-review').then((m) => m.BrowserRecordingReview), { ssr: false });
-
-export const BROWSER_RECORDING_MODULE = '@timon/browser-recording';
+const PLUGIN = 'browser-recording';
+/** The drawer's key: `openReview()` of the product asks for it by this name. */
+const DRAWER = 'recording-review';
 
 const iconButton = 'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40';
 const pillButton = 'rounded-full px-1.5 py-0.5 font-medium hover:bg-background/60 disabled:opacity-40';
 
 /** `●` when idle; a pill while recording, or once a recording ended on its own and waits to be collected. */
-export function BrowserRecordControl() {
+function BrowserRecordControl() {
   const recording = useBrowserRecording();
   if (!recording?.profileId) return null;
   const { live, owner } = recording;
@@ -39,11 +33,11 @@ export function BrowserRecordControl() {
     return (
       <div role="status" data-browser-recording={ended ? 'ended' : 'active'} className="flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 py-0.5 pl-2 pr-0.5 text-[11px] text-destructive">
         <span aria-hidden className={cn('size-2 rounded-full bg-destructive', !ended && 'animate-pulse')} />
-        <span className="tabular-nums">{ended ? t('browserPanel.recording.ended') : t('browserPanel.recording.recording')} · {stepCount(live.steps)}</span>
+        <span className="tabular-nums">{ended ? t('ended') : t('recording')} · {stepCount(live.steps)}</span>
         {owner === true && (
-          <button type="button" className={cn(pillButton, 'flex items-center gap-1')} disabled={recording.busy} onClick={stop} title={ended ? t('browserPanel.recording.reviewTitle') : t('browserPanel.recording.stopTitle')}>
+          <button type="button" className={cn(pillButton, 'flex items-center gap-1')} disabled={recording.busy} onClick={stop} title={ended ? t('reviewTitle') : t('stopTitle')}>
             {recording.busy ? <Loader2 className="size-3 animate-spin" /> : !ended && <Square className="size-2.5 fill-current" />}
-            {ended ? t('browserPanel.recording.review') : t('browserPanel.recording.stop')}
+            {ended ? t('review') : t('stop')}
           </button>
         )}
         {failure}
@@ -51,14 +45,14 @@ export function BrowserRecordControl() {
     );
   }
   if (owner !== true) return null;
-  const why = !recording.controlled ? t('browserPanel.recording.needsControl') : t('browserPanel.recording.recordTitle');
+  const why = !recording.controlled ? t('needsControl') : t('recordTitle');
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <button type="button" className={iconButton} disabled={!recording.canStart} aria-label={t('browserPanel.recording.record')} title={why} onClick={() => { void recording.start().catch(() => {}); }}>
+      <button type="button" className={iconButton} disabled={!recording.canStart} aria-label={t('record')} title={why} onClick={() => { void recording.start().catch(() => {}); }}>
         {recording.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Circle className="size-3.5 fill-destructive text-destructive" />}
       </button>
       {recording.recordings.length > 0 && (
-        <button type="button" className={cn(iconButton, 'flex items-center gap-0.5 text-[10px] tabular-nums')} aria-label={t('browserPanel.recording.recordings')} title={t('browserPanel.recording.recordings')} onClick={() => recording.openReview(null)}>
+        <button type="button" className={cn(iconButton, 'flex items-center gap-0.5 text-[10px] tabular-nums')} aria-label={t('recordings')} title={t('recordings')} onClick={() => recording.openReview(null)}>
           <ListVideo className="size-3.5" />{recording.recordings.length}
         </button>
       )}
@@ -67,12 +61,9 @@ export function BrowserRecordControl() {
   );
 }
 
-export const browserRecordingClient: BundledClientPlugin = {
-  module: BROWSER_RECORDING_MODULE,
-  // `useBrowserRecording()` acts only for a plugin that holds it, like `command()`.
-  permissions: [BROWSER_CONTROL_PERMISSION],
-  apply(ctx) {
-    ctx.register({ slot: BROWSER_TOOLBAR_SLOT }, BrowserRecordControl);
-    ctx.register({ slot: BROWSER_DRAWER_SLOT, key: BROWSER_RECORDING_REVIEW_DRAWER }, BrowserRecordingReview);
-  },
-};
+/** `browser:control` in the manifest: `useBrowserRecording()` acts only for a plugin that holds it, like `command()`. */
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  ctx.slots.register({ slot: 'browser.toolbar' }, scopedToPackage(PLUGIN, BrowserRecordControl));
+  ctx.slots.register({ slot: 'browser.drawer', key: DRAWER }, scopedToPackage(PLUGIN, BrowserRecordingReview));
+}

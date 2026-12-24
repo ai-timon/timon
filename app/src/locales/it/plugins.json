@@ -242,10 +242,6 @@
         "label": "Browser integrato",
         "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
       },
-      "@timon/browser-recording": {
-        "label": "Registrazione del browser",
-        "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
-      },
       "@timon/terminal-native": {
         "label": "Terminale dell’host",
         "description": "Apre il terminale o il file manager della macchina in una finestra desktop. Richiede una sessione grafica."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Riavvia e ricostruisci l’orchestratore dall’interfaccia. Richiede systemd."
+      },
+      "browser-recording": {
+        "label": "Registrazione del browser",
+        "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
       }
     }
   },

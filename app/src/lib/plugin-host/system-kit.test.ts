@@ -9,8 +9,8 @@ import * as system from './system-kit';
 
 const NAMES = [
   'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState',
-  'useChatProject', 'whileZoneVisible',
+  'newestBrowserAnnotation', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'replaceBrowserRecording', 'scopedToPackage', 'sseOn',
+  'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'whileZoneVisible',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
+      },
+      "browser-recording": {
+        "label": "Enregistrement du navigateur",
+        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
       }
     },
     "modules": {
@@ -355,10 +359,6 @@
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
         "description": "Un navigateur propre à chaque projet, dans Timon."
-      },
-      "@timon/browser-recording": {
-        "label": "Enregistrement du navigateur",
-        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
       },
       "@timon/computer-use": {
         "label": "Contrôle de l'ordinateur",

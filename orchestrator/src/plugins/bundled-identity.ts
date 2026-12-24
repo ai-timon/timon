@@ -231,8 +231,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // Also paints its line on a project's card and panel (`project.signal`).
   '@timon/grepai': widget(['project.signal']),
   '@timon/browser-embedded': identity('behavior'),
-  // The record button and its pill in the browser's address bar, the review drawer over the page.
-  '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),
   '@timon/computer-use': identity('behavior'),
   '@timon/terminal-native': identity('behavior'),
   '@timon/terminal-web': identity('behavior'),

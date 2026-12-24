@@ -242,10 +242,6 @@
         "label": "Ingebouwde browser",
         "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
       },
-      "@timon/browser-recording": {
-        "label": "Browseropname",
-        "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
-      },
       "@timon/terminal-native": {
         "label": "Hostterminal",
         "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
+      },
+      "browser-recording": {
+        "label": "Browseropname",
+        "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
       }
     }
   },

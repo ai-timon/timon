@@ -1,6 +1,6 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,17 +9,19 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { createBrowserProfile } from '../../browser-profiles.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerBrowserRecordingRoutes } from './routes.js';
-import { getBrowserRecording } from '../../browser-recordings.js';
-import { agentDir } from '../../paths.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { createProject } from '../../projects.js';
-import { registerProjectMembershipSource } from '../../users/project-access.js';
+import { dbApi } from '../db.js';
+import { createBrowserProfile } from '../browser-profiles.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerBrowserRecordingRoutes } from '../../../plugins/browser-recording/src/routes.js';
+import { useTimon } from '../../../plugins/browser-recording/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { getBrowserRecording } from '../browser-recordings.js';
+import { agentDir } from '../paths.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { createProject } from '../projects.js';
+import { registerProjectMembershipSource } from '../users/project-access.js';
 
 resolveMasterKey({ keyring: null });
 mkdirSync(agentDir('rec-learner'), { recursive: true });
@@ -49,6 +51,7 @@ let spawnFails = false;
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'rr-daemon' }));
 app.use(express.json());
+useTimon(await systemApi('browser-recording'));
 registerBrowserRecordingRoutes(app, {
   call: async (_id, command) => {
     reached.push(command);

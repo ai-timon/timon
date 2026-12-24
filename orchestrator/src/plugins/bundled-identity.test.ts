@@ -60,9 +60,9 @@ test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
   assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);
   assert.equal(bundledIdentity('@timon/projects').route, '/projects');
   assert.equal(bundledIdentity('@timon/agents-projects').route, '/agents?view=projects');
-  // A host module that also occupies the browser's chrome (TODO #461): still `behavior`, its slots named.
-  assert.deepEqual(bundledIdentity('@timon/browser-recording').kind, ['behavior']);
-  assert.deepEqual(bundledIdentity('@timon/browser-recording').slots, ['browser.toolbar', 'browser.drawer']);
+  // A host module that also paints in a screen of the product: still `behavior`, its slots named.
+  assert.deepEqual(bundledIdentity('@timon/ui-documents').kind, ['behavior']);
+  assert.deepEqual(bundledIdentity('@timon/ui-documents').slots, ['chat.document']);
 });
 
 test('toPublicBundled sets the real kind, plus Timon as the author', () => {

@@ -1,5 +1,5 @@
 /**
- * The record button and its pill (`@timon/browser-recording`, TODO #461):
+ * The record button and its pill (package `browser-recording`, TODO #461):
  * start and stop go through the plugin's daemon routes, never a raw
  * `command()`; the pill shows to every viewer, Stop to the owner only; and the
  * half acts only because it declares `browser:control`.
@@ -96,7 +96,7 @@ test('without browser:control in its declaration, the half cannot record: nothin
     await ui.browse({ status: status({ active: true, steps: 1 }) });
     await ui.click(ui.button('Stop'));
     await ui.until(() => !!document.querySelector('[role="alert"]'), 'the refusal');
-    assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /plugin `@timon\/browser-recording`: .*`browser:control`/);
+    assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /plugin `browser-recording`: .*`browser:control`/);
     assert.equal(ui.calls.some((call) => call.method !== 'GET'), false, 'a refused action never reaches the daemon');
   } finally { await ui.cleanup(); }
 });

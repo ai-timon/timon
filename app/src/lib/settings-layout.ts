@@ -217,7 +217,7 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
 /** Bundled plugins whose settings belong to a functional category. */
 const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
   '@timon/browser-embedded': { category: 'network', tab: 'browser' },
-  '@timon/browser-recording': { category: 'network', tab: 'browser' },
+  'browser-recording': { category: 'network', tab: 'browser' },
   'browser-annotations': { category: 'network', tab: 'browser' },
   '@timon/web-push': { category: 'network', tab: 'urls' },
   '@timon/terminal-native': { category: 'interface', tab: 'terminal' },

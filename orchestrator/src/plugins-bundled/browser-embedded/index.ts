@@ -17,7 +17,7 @@ import { leftoverLegacyNetwork, removeLegacyBrowserContainers } from '../../lega
 declare module '@deepseek-ai/cordis' {
   interface Context {
     browserNavigationExecutor: BrowserNavigationExecutor;
-    /** Order token: the native browser routes are mounted (`@timon/browser-recording` waits for it). */
+    /** Order token: the native browser routes are mounted (what a package requiring this module waits for). */
     '@timon/browser-embedded': Record<string, never>;
   }
 }

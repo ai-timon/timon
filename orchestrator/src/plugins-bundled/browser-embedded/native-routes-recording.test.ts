@@ -19,7 +19,9 @@ import { issueMissionApiToken } from '../../users/api-tokens.js';
 import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
 import { createDaemonAuthMiddleware } from '../http/auth.js';
 import { NATIVE_COMMAND_SETS, registerNativeBrowserRoutes } from './native-routes.js';
-import { registerBrowserRecordingRoutes } from '../browser-recording/routes.js';
+import { registerBrowserRecordingRoutes } from '../../../../plugins/browser-recording/src/routes.js';
+import { useTimon } from '../../../../plugins/browser-recording/src/timon.js';
+import { systemApi } from '../../../tests/helpers/system-api.js';
 import { upsertBrowserCredential } from '../../browser-credentials.js';
 import { getBrowserRecording, listBrowserRecordings, readBrowserRecordingSteps } from '../../browser-recordings.js';
 import { NativeBrowserError } from '../../native-browser-provider.js';
@@ -78,6 +80,7 @@ app.use(express.json());
 // `shared`: the agent drives the main lane, where the user's recording lives (in its own lane, the desktop never holds it off).
 registerNativeBrowserRoutes(app, { laneMode: () => 'shared', capabilities: async () => ({ available: true }), call: fakeDesktop });
 // The user's Stop goes through the recording plugin's route, on the same desktop.
+useTimon(await systemApi('browser-recording'));
 registerBrowserRecordingRoutes(app, { call: fakeDesktop });
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

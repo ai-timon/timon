@@ -12,8 +12,8 @@
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
   'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'scopedToPackage', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useChatProject', 'whileZoneVisible',
+  'newestBrowserAnnotation', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'replaceBrowserRecording', 'scopedToPackage', 'sseOn',
+  'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'whileZoneVisible',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

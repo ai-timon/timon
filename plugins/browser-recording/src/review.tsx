@@ -1,8 +1,6 @@
-'use client';
-
 /**
- * Review drawer of a browser recording (TODO #461), the `browser.drawer`
- * entry of `@timon/browser-recording`. The owner settles every step before
+ * Review drawer of a browser recording, the `browser.drawer`
+ * entry of this package. The owner settles every step before
  * anything reaches a model: mask a value, mark it as a parameter, rename,
  * delete. Steps the detector flagged come first in attention and block Learn
  * until each is masked, kept or deleted. Edits are destructive on the daemon
@@ -13,22 +11,15 @@
  * this browser profile. Attaching is the operator's gesture, never automatic.
  */
 
-import { useAgentLabels } from '@/lib/agent-label';
-import { useCallback, useEffect, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Check, EyeOff, GraduationCap, Hand, Loader2, MessageSquare, Pencil, Puzzle, RotateCw, ShieldAlert, Trash2, Variable, X } from 'lucide-react';
-import { useBrowserChrome } from '@/components/browser-chrome';
-import { useBrowserRecording } from '@/hooks/use-browser-recording';
+import { apiErrorMessage, cn, formatDateTime, useBrowserChrome, useBrowserRecording } from '@timon/ui';
+import { openChat, replaceBrowserRecording, useAgentLabels } from '@timon/system';
 import {
-  browserRecordingApi, maskableValue, PARAMETER_NAME, replaceBrowserRecording, stepCount,
+  maskableValue, PARAMETER_NAME, stepCount,
   type BrowserRecordingDetail, type BrowserRecordingLearnAgent, type BrowserRecordingMeta, type BrowserRecordingOp, type RecordedStep,
-} from '@/lib/browser-recording';
-import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
-import { openInIsland } from '@/lib/island-bus';
-import { requestNavigation } from '@/lib/navigate-proposals';
-import { t } from '@/lib/i18n';
-import { formatDateTime } from '@/lib/intl';
-import { cn } from '@/lib/utils';
-import { apiErrorMessage } from '@/lib/api-error';
+} from './steps.js';
+import { t } from './strings.js';
 
 const iconButton = 'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40';
 const action = 'inline-flex items-center gap-1 rounded-md bg-background px-2 py-1 text-xs hover:bg-muted disabled:opacity-40';
@@ -43,15 +34,15 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return value as T;
 }
 
+const recordingUrl = (id: string) => `/api/ui/native-browser/recordings/${encodeURIComponent(id)}`;
+
 type MissionStatus = { agent_name?: string; status?: string; turn_complete?: boolean };
 
 /** The conversion mission in the chat: a floating island when the workspace can host one, the chat page otherwise. */
-export async function openLearnMission(missionId: string): Promise<void> {
+async function openLearnMission(missionId: string): Promise<void> {
   const mission = await getJson<MissionStatus>(`/api/ui/missions/${encodeURIComponent(missionId)}?view=status`);
-  if (typeof mission.agent_name !== 'string') throw new Error(t('browserPanel.recording.missionUnavailable'));
-  if (!openInIsland(chatIslandContent(mission.agent_name, missionId), { edge: 'float', pinned: true })) {
-    requestNavigation(chatHref(mission.agent_name, missionId));
-  }
+  if (typeof mission.agent_name !== 'string') throw new Error(t('missionUnavailable'));
+  openChat(mission.agent_name, missionId);
 }
 
 function formatDate(ms: number): string {
@@ -59,7 +50,7 @@ function formatDate(ms: number): string {
 }
 
 function statusLabel(meta: BrowserRecordingMeta): string {
-  return t(`browserPanel.recording.status.${meta.status}`);
+  return t(`status.${meta.status}`);
 }
 
 export function BrowserRecordingReview() {
@@ -70,11 +61,11 @@ export function BrowserRecordingReview() {
   return (
     <div data-browser-recording-review="" className="flex min-h-full flex-col gap-3 p-3">
       <header className="flex items-center gap-2">
-        {selected && <button type="button" className={iconButton} aria-label={t('browserPanel.recording.allRecordings')} onClick={() => recording.openReview(null)}><ArrowLeft className="size-4" /></button>}
-        <h2 className="flex-1 text-sm font-medium">{t('browserPanel.recording.reviewHeading')}</h2>
-        <button type="button" className={iconButton} aria-label={t('browserPanel.native.close')} onClick={chrome.closeDrawer}><X className="size-4" /></button>
+        {selected && <button type="button" className={iconButton} aria-label={t('allRecordings')} onClick={() => recording.openReview(null)}><ArrowLeft className="size-4" /></button>}
+        <h2 className="flex-1 text-sm font-medium">{t('reviewHeading')}</h2>
+        <button type="button" className={iconButton} aria-label={t('close')} onClick={chrome.closeDrawer}><X className="size-4" /></button>
       </header>
-      {recording.owner === false ? <p className="text-xs text-muted-foreground">{t('browserPanel.recording.notOwner')}</p>
+      {recording.owner === false ? <p className="text-xs text-muted-foreground">{t('notOwner')}</p>
         : selected ? <RecordingDetail key={selected} id={selected} />
           : <RecordingList />}
     </div>
@@ -84,7 +75,7 @@ export function BrowserRecordingReview() {
 function RecordingList() {
   const recording = useBrowserRecording();
   if (!recording) return null;
-  if (recording.recordings.length === 0) return <p className="text-xs text-muted-foreground">{t('browserPanel.recording.empty')}</p>;
+  if (recording.recordings.length === 0) return <p className="text-xs text-muted-foreground">{t('empty')}</p>;
   return (
     <ul className="space-y-2">
       {recording.recordings.map((meta) => (
@@ -92,7 +83,7 @@ function RecordingList() {
           <button type="button" className="flex w-full flex-col gap-0.5 rounded-lg bg-muted/40 p-2 text-left hover:bg-muted" onClick={() => recording.openReview(meta.id)}>
             <span className="truncate text-xs font-medium">{meta.title}</span>
             <span className="text-[11px] text-muted-foreground tabular-nums">{formatDate(meta.createdAt)} · {stepCount(meta.steps)} · {statusLabel(meta)}</span>
-            {meta.flagged > 0 && <span className="text-[11px] text-amber-700 dark:text-amber-400">{t('browserPanel.recording.flaggedCount', { count: meta.flagged })}</span>}
+            {meta.flagged > 0 && <span className="text-[11px] text-amber-700 dark:text-amber-400">{t('flaggedCount', { count: meta.flagged })}</span>}
           </button>
         </li>
       ))}
@@ -112,7 +103,7 @@ function RecordingDetail({ id }: { id: string }) {
   const [title, setTitle] = useState('');
   const [confirmLearn, setConfirmLearn] = useState(false);
   const [autoSubmit, setAutoSubmit] = useState(false);
-  // The agents the daemon lets this conversion run on (#469); null while it answers.
+  // The agents the daemon lets this conversion run on; null while it answers.
   const [learnAgents, setLearnAgents] = useState<BrowserRecordingLearnAgent[] | null>(null);
   const [learnAgent, setLearnAgent] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -121,7 +112,7 @@ function RecordingDetail({ id }: { id: string }) {
     if (!confirmLearn) return;
     let live = true;
     setLearnAgents(null);
-    browserRecordingApi.learnAgents(id).then(({ agents }) => {
+    getJson<{ agents: BrowserRecordingLearnAgent[] }>(`${recordingUrl(id)}/learn-agents`).then(({ agents }) => {
       if (!live) return;
       setLearnAgents(agents);
       setLearnAgent(agents[0]?.name ?? '');
@@ -150,8 +141,8 @@ function RecordingDetail({ id }: { id: string }) {
   if (!detail) return error ? <p role="alert" className="text-xs text-destructive">{error}</p> : <Loader2 className="size-4 animate-spin text-muted-foreground" />;
   const meta = detail.recording;
   const editable = meta.status !== 'learned' && !!detail.steps;
-  const learnBlocked = meta.flagged > 0 ? t('browserPanel.recording.learnBlockedFlagged', { count: meta.flagged })
-    : meta.steps === 0 ? t('browserPanel.recording.learnBlockedEmpty') : null;
+  const learnBlocked = meta.flagged > 0 ? t('learnBlockedFlagged', { count: meta.flagged })
+    : meta.steps === 0 ? t('learnBlockedEmpty') : null;
 
   const learn = async () => {
     setWorking(true); setError(null);
@@ -176,18 +167,18 @@ function RecordingDetail({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="space-y-1">
-        <input className={cn(field, 'w-full text-sm font-medium')} aria-label={t('browserPanel.recording.titleLabel')} value={title} disabled={!editable || working} maxLength={120}
+        <input className={cn(field, 'w-full text-sm font-medium')} aria-label={t('titleLabel')} value={title} disabled={!editable || working} maxLength={120}
           onChange={(event) => setTitle(event.target.value)} onBlur={saveTitle} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); saveTitle(); } }} />
         <p className="truncate text-[11px] text-muted-foreground tabular-nums" title={meta.startUrl}>{formatDate(meta.createdAt)} · {stepCount(meta.steps)} · {statusLabel(meta)}{meta.startUrl ? ` · ${meta.startUrl}` : ''}</p>
-        {meta.truncated && <p className="text-[11px] text-muted-foreground">{t('browserPanel.recording.truncated')}</p>}
+        {meta.truncated && <p className="text-[11px] text-muted-foreground">{t('truncated')}</p>}
       </div>
       {recording.alreadySaved && recording.selectedId === id && (
-        <p role="status" data-already-saved="" className="rounded-md bg-muted/60 p-2 text-xs text-muted-foreground">{t('browserPanel.recording.alreadySaved')}</p>
+        <p role="status" data-already-saved="" className="rounded-md bg-muted/60 p-2 text-xs text-muted-foreground">{t('alreadySaved')}</p>
       )}
       {error && <p role="alert" className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{error}</p>}
       {meta.flagged > 0 && editable && (
         <p data-flagged-notice="" className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0" />{t('browserPanel.recording.flaggedNotice', { count: meta.flagged })}
+          <ShieldAlert className="mt-0.5 size-4 shrink-0" />{t('flaggedNotice', { count: meta.flagged })}
         </p>
       )}
       {detail.steps ? (
@@ -197,41 +188,41 @@ function RecordingDetail({ id }: { id: string }) {
               setEditing={setEditing} apply={apply} />
           ))}
         </ol>
-      ) : <p className="text-xs text-muted-foreground">{t('browserPanel.recording.stepsGone')}</p>}
+      ) : <p className="text-xs text-muted-foreground">{t('stepsGone')}</p>}
 
       {meta.status === 'learned'
         ? <LearnedCard meta={meta} />
         : editable && (
-          <section aria-label={t('browserPanel.recording.learn')} className="space-y-2 rounded-lg bg-muted/40 p-2">
+          <section aria-label={t('learn')} className="space-y-2 rounded-lg bg-muted/40 p-2">
             {!confirmLearn ? (
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className={primary} disabled={!!learnBlocked || working} onClick={() => setConfirmLearn(true)}><GraduationCap className="size-3.5" />{t('browserPanel.recording.learn')}</button>
-                <span className="text-[11px] text-muted-foreground">{learnBlocked ?? t('browserPanel.recording.learnHint')}</span>
+                <button type="button" className={primary} disabled={!!learnBlocked || working} onClick={() => setConfirmLearn(true)}><GraduationCap className="size-3.5" />{t('learn')}</button>
+                <span className="text-[11px] text-muted-foreground">{learnBlocked ?? t('learnHint')}</span>
               </div>
             ) : (
               <>
                 <label className="flex items-start gap-2 text-xs">
                   <input type="checkbox" className="mt-0.5" checked={autoSubmit} onChange={(event) => setAutoSubmit(event.target.checked)} />
-                  <span><span className="font-medium">{t('browserPanel.recording.autoSubmit')}</span><span className="block text-[11px] text-muted-foreground">{t('browserPanel.recording.autoSubmitHint')}</span></span>
+                  <span><span className="font-medium">{t('autoSubmit')}</span><span className="block text-[11px] text-muted-foreground">{t('autoSubmitHint')}</span></span>
                 </label>
                 {learnAgents === null
-                  ? <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />{t('browserPanel.recording.learnAgentsLoading')}</p>
+                  ? <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />{t('learnAgentsLoading')}</p>
                   : learnAgents.length === 0
-                    ? <p role="status" data-no-safe-agent="" className="rounded-md bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{t('browserPanel.recording.noSafeAgent')}</p>
+                    ? <p role="status" data-no-safe-agent="" className="rounded-md bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{t('noSafeAgent')}</p>
                     : (
                       <label className="flex flex-col gap-1 text-xs">
-                        <span className="font-medium">{t('browserPanel.recording.learnAgent')}</span>
+                        <span className="font-medium">{t('learnAgent')}</span>
                         <select className={field} value={learnAgent} disabled={working} onChange={(event) => setLearnAgent(event.target.value)}>
                           {learnAgents.map((agent) => <option key={agent.name} value={agent.name}>{labelOf(agent.name)}</option>)}
                         </select>
-                        <span className="text-[11px] text-muted-foreground">{t('browserPanel.recording.learnAgentHint')}</span>
+                        <span className="text-[11px] text-muted-foreground">{t('learnAgentHint')}</span>
                       </label>
                     )}
                 <div className="flex gap-2">
                   <button type="button" className={primary} disabled={!!learnBlocked || working || !learnAgent} onClick={() => void learn()}>
-                    {working ? <Loader2 className="size-3.5 animate-spin" /> : <GraduationCap className="size-3.5" />}{t('browserPanel.recording.startLearning')}
+                    {working ? <Loader2 className="size-3.5 animate-spin" /> : <GraduationCap className="size-3.5" />}{t('startLearning')}
                   </button>
-                  <button type="button" className={action} disabled={working} onClick={() => setConfirmLearn(false)}>{t('browserPanel.native.cancel')}</button>
+                  <button type="button" className={action} disabled={working} onClick={() => setConfirmLearn(false)}>{t('cancel')}</button>
                 </div>
               </>
             )}
@@ -240,8 +231,8 @@ function RecordingDetail({ id }: { id: string }) {
 
       <div className="flex justify-end">
         {!confirmDelete
-          ? <button type="button" className={cn(action, 'text-destructive')} disabled={working} onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" />{t('browserPanel.recording.deleteRecording')}</button>
-          : <button type="button" className={cn(action, 'bg-destructive/10 text-destructive')} disabled={working} onClick={() => void remove()}><Trash2 className="size-3.5" />{t('browserPanel.recording.confirmDelete')}</button>}
+          ? <button type="button" className={cn(action, 'text-destructive')} disabled={working} onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" />{t('deleteRecording')}</button>
+          : <button type="button" className={cn(action, 'bg-destructive/10 text-destructive')} disabled={working} onClick={() => void remove()}><Trash2 className="size-3.5" />{t('confirmDelete')}</button>}
       </div>
     </div>
   );
@@ -251,16 +242,16 @@ function stepDetail(step: RecordedStep): string | null {
   if (step.type === 'input') return step.value ?? null;
   if (step.type === 'navigate' || step.type === 'newTab') return step.url ?? null;
   if (step.type === 'credential') return step.origin ?? null;
-  if (step.type === 'secret') return step.secret ? t(`browserPanel.recording.secretKind.${step.secret}`) : null;
+  if (step.type === 'secret') return step.secret ? t(`secretKind.${step.secret}`) : null;
   return null;
 }
 
-/** The heading of a step; a manual frame step names the frame's site (#944). */
+/** The heading of a step; a manual frame step names the frame's site. */
 function stepTitle(step: RecordedStep): string {
   if (step.type === 'frame') {
-    return step.origin ? t('browserPanel.recording.step.frame', { origin: step.origin }) : t('browserPanel.recording.frameUnknownOrigin');
+    return step.origin ? t('step.frame', { origin: step.origin }) : t('frameUnknownOrigin');
   }
-  return t(`browserPanel.recording.step.${step.type}`);
+  return t(`step.${step.type}`);
 }
 
 function StepCard({ step, editable, working, editing, setEditing, apply }: {
@@ -285,19 +276,19 @@ function StepCard({ step, editable, working, editing, setEditing, apply }: {
         <span className="text-[11px] text-muted-foreground tabular-nums">{step.n}</span>
         {manual && <Hand className="size-3.5 text-amber-700 dark:text-amber-400" />}
         <span className="break-all font-medium">{stepTitle(step)}</span>
-        {step.param && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{t('browserPanel.recording.paramBadge', { name: step.param })}</span>}
-        {flagged && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-800 dark:text-amber-300"><ShieldAlert className="size-3" />{t('browserPanel.recording.flagged')}</span>}
+        {step.param && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{t('paramBadge', { name: step.param })}</span>}
+        {flagged && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-800 dark:text-amber-300"><ShieldAlert className="size-3" />{t('flagged')}</span>}
       </div>
       {label && <p className="break-words">{label}</p>}
-      {manual && <p role="note" className="text-amber-800 dark:text-amber-300">{t('browserPanel.recording.frameNotice')}</p>}
+      {manual && <p role="note" className="text-amber-800 dark:text-amber-300">{t('frameNotice')}</p>}
       {detail && <p className="break-all text-muted-foreground">{detail}</p>}
       {editing && (
         <form className="flex flex-wrap items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); save(); }}>
-          <input autoFocus className={cn(field, 'flex-1')} aria-label={editing.kind === 'param' ? t('browserPanel.recording.paramName') : t('browserPanel.recording.stepName')}
+          <input autoFocus className={cn(field, 'flex-1')} aria-label={editing.kind === 'param' ? t('paramName') : t('stepName')}
             value={editing.value} maxLength={editing.kind === 'param' ? 64 : 120} onChange={(event) => setEditing({ ...editing, value: event.target.value })} />
-          <button type="submit" className={primary} disabled={working || !nameValid}><Check className="size-3.5" />{t('browserPanel.recording.save')}</button>
-          <button type="button" className={action} onClick={() => setEditing(null)}>{t('browserPanel.native.cancel')}</button>
-          {!nameValid && <span className="w-full text-[11px] text-destructive">{t('browserPanel.recording.paramNameRule')}</span>}
+          <button type="submit" className={primary} disabled={working || !nameValid}><Check className="size-3.5" />{t('save')}</button>
+          <button type="button" className={action} onClick={() => setEditing(null)}>{t('cancel')}</button>
+          {!nameValid && <span className="w-full text-[11px] text-destructive">{t('paramNameRule')}</span>}
         </form>
       )}
       {editable && !editing && (
@@ -305,18 +296,18 @@ function StepCard({ step, editable, working, editing, setEditing, apply }: {
           {flagged ? (
             <>
               {/* A flagged value may be a secret: masking it is the proposed answer. */}
-              <button type="button" className={primary} disabled={working} onClick={() => void apply([{ op: 'mask', step: step.n }])}><EyeOff className="size-3.5" />{t('browserPanel.recording.mask')}</button>
-              <button type="button" className={action} disabled={working} onClick={() => void apply([{ op: 'unmask', step: step.n }])}>{t('browserPanel.recording.keep')}</button>
-              {step.type === 'input' && <button type="button" className={action} disabled={working} onClick={() => setEditing({ step: step.n, kind: 'param', value: '' })}><Variable className="size-3.5" />{t('browserPanel.recording.param')}</button>}
+              <button type="button" className={primary} disabled={working} onClick={() => void apply([{ op: 'mask', step: step.n }])}><EyeOff className="size-3.5" />{t('mask')}</button>
+              <button type="button" className={action} disabled={working} onClick={() => void apply([{ op: 'unmask', step: step.n }])}>{t('keep')}</button>
+              {step.type === 'input' && <button type="button" className={action} disabled={working} onClick={() => setEditing({ step: step.n, kind: 'param', value: '' })}><Variable className="size-3.5" />{t('param')}</button>}
             </>
           ) : (
             <>
-              {maskable && <button type="button" className={action} disabled={working} onClick={() => void apply([{ op: 'mask', step: step.n }])}><EyeOff className="size-3.5" />{t('browserPanel.recording.mask')}</button>}
-              {step.type === 'input' && !step.param && <button type="button" className={action} disabled={working} onClick={() => setEditing({ step: step.n, kind: 'param', value: '' })}><Variable className="size-3.5" />{t('browserPanel.recording.param')}</button>}
-              <button type="button" className={action} disabled={working} onClick={() => setEditing({ step: step.n, kind: 'rename', value: step.name ?? '' })}><Pencil className="size-3.5" />{t('browserPanel.recording.rename')}</button>
+              {maskable && <button type="button" className={action} disabled={working} onClick={() => void apply([{ op: 'mask', step: step.n }])}><EyeOff className="size-3.5" />{t('mask')}</button>}
+              {step.type === 'input' && !step.param && <button type="button" className={action} disabled={working} onClick={() => setEditing({ step: step.n, kind: 'param', value: '' })}><Variable className="size-3.5" />{t('param')}</button>}
+              <button type="button" className={action} disabled={working} onClick={() => setEditing({ step: step.n, kind: 'rename', value: step.name ?? '' })}><Pencil className="size-3.5" />{t('rename')}</button>
             </>
           )}
-          <button type="button" className={cn(action, 'text-destructive')} disabled={working} aria-label={t('browserPanel.recording.deleteStepLabel', { n: step.n })} onClick={() => void apply([{ op: 'drop', step: step.n }])}><Trash2 className="size-3.5" />{t('browserPanel.recording.deleteStep')}</button>
+          <button type="button" className={cn(action, 'text-destructive')} disabled={working} aria-label={t('deleteStepLabel', { n: step.n })} onClick={() => void apply([{ op: 'drop', step: step.n }])}><Trash2 className="size-3.5" />{t('deleteStep')}</button>
         </div>
       )}
     </li>
@@ -363,7 +354,7 @@ function LearnedCard({ meta }: { meta: BrowserRecordingMeta }) {
   useEffect(() => {
     if (!finished || skillId) return;
     let live = true;
-    browserRecordingApi.get(meta.id).then(({ recording }) => {
+    getJson<BrowserRecordingDetail>(recordingUrl(meta.id)).then(({ recording }) => {
       if (!live) return;
       replaceBrowserRecording(recording.profileId, recording);
       setSkillId(recording.learnedSkillId ?? null);
@@ -397,25 +388,25 @@ function LearnedCard({ meta }: { meta: BrowserRecordingMeta }) {
   };
 
   return (
-    <section aria-label={t('browserPanel.recording.learnedHeading')} data-learned-card="" className="space-y-2 rounded-lg bg-muted/40 p-2 text-xs">
+    <section aria-label={t('learnedHeading')} data-learned-card="" className="space-y-2 rounded-lg bg-muted/40 p-2 text-xs">
       <div className="flex items-center gap-2">
         <GraduationCap className="size-4 text-muted-foreground" />
-        <p className="flex-1">{finished ? t('browserPanel.recording.learnedDone') : t('browserPanel.recording.learning')}</p>
+        <p className="flex-1">{finished ? t('learnedDone') : t('learning')}</p>
         {!finished && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-        {missionId && <button type="button" className={action} onClick={() => { void openLearnMission(missionId).catch((err: Error) => setError(err.message)); }}><MessageSquare className="size-3.5" />{t('browserPanel.recording.openMission')}</button>}
+        {missionId && <button type="button" className={action} onClick={() => { void openLearnMission(missionId).catch((err: Error) => setError(err.message)); }}><MessageSquare className="size-3.5" />{t('openMission')}</button>}
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {noSkill && !skillId && (
         <div className="flex items-center gap-2 text-muted-foreground">
-          <p className="flex-1">{t('browserPanel.recording.noSkillYet')}</p>
-          <button type="button" className={action} onClick={() => setRound((value) => value + 1)}><RotateCw className="size-3.5" />{t('browserPanel.recording.refresh')}</button>
+          <p className="flex-1">{t('noSkillYet')}</p>
+          <button type="button" className={action} onClick={() => setRound((value) => value + 1)}><RotateCw className="size-3.5" />{t('refresh')}</button>
         </div>
       )}
       {skill && (
         <div data-skill={skill.id} className="space-y-1.5 rounded-md bg-background p-2">
           <p className="flex items-center gap-1.5 font-medium"><Puzzle className="size-3.5 text-muted-foreground" />{skill.title}<span className="font-normal text-muted-foreground">{skill.id}</span></p>
           {agents.length === 0
-            ? <p className="text-muted-foreground">{t('browserPanel.recording.noAgentWithProfile')}</p>
+            ? <p className="text-muted-foreground">{t('noAgentWithProfile')}</p>
             : (
               <div className="flex flex-wrap gap-1.5">
                 {agents.map((agent) => {
@@ -423,7 +414,7 @@ function LearnedCard({ meta }: { meta: BrowserRecordingMeta }) {
                   return (
                     <button key={agent.name} type="button" className={attached ? action : primary} disabled={attached || attaching !== null} onClick={() => void attach(skill.id, agent)}>
                       {attached ? <Check className="size-3.5" /> : attaching === `${skill.id}:${agent.name}` && <Loader2 className="size-3.5 animate-spin" />}
-                      {attached ? t('browserPanel.recording.attached', { agent: labelOf(agent.name) }) : t('browserPanel.recording.attach', { agent: labelOf(agent.name) })}
+                      {attached ? t('attached', { agent: labelOf(agent.name) }) : t('attach', { agent: labelOf(agent.name) })}
                     </button>
                   );
                 })}

@@ -40,6 +40,7 @@ const AREAS = {
   agents: () => import('./agents.js'),
   browser: () => import('./browser.js'),
   'browser-annotations': () => import('./browser-annotations.js'),
+  'browser-recordings': () => import('./browser-recordings.js'),
   database: () => import('./database.js'),
   events: () => import('./events.js'),
   host: () => import('./host.js'),

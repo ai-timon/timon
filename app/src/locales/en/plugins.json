@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Restart and rebuild Timon from the interface."
+      },
+      "browser-recording": {
+        "label": "Browser recording",
+        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
       }
     },
     "modules": {
@@ -355,10 +359,6 @@
       "@timon/browser-embedded": {
         "label": "Embedded browser",
         "description": "A browser of its own for each project, inside Timon."
-      },
-      "@timon/browser-recording": {
-        "label": "Browser recording",
-        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
       },
       "@timon/computer-use": {
         "label": "Computer use",

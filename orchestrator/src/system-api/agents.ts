@@ -1,8 +1,11 @@
-/** System area `agents`: the names and configurations of the agents. */
+/** System area `agents`: the names and configurations of the agents, and which of them a caller may use. */
 import { existsSync } from 'node:fs';
+import { listAgents } from '../agent.js';
 import { canonicalAgentName, loadConfig } from '../agent-config.js';
 import { isValidAgentName, normalizeAgentName } from '../agent-name.js';
+import { mainAgentName } from '../main-agent.js';
 import { agentDir } from '../paths.js';
+import { agentProjectAccess } from '../users/agent-access.js';
 
 export function open() {
   return {
@@ -11,5 +14,10 @@ export function open() {
     normalizeAgentName,
     loadConfig,
     exists: (name: string): boolean => existsSync(agentDir(name)),
+    names: (): string[] => listAgents().map((agent) => agent.name),
+    /** The cross-project orchestrator, whatever the person called it. */
+    mainAgentName,
+    /** What project sharing leaves a caller on an agent; `null` when nothing restricts it. */
+    projectAccess: agentProjectAccess,
   };
 }

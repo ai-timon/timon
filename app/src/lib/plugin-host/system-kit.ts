@@ -16,10 +16,15 @@
 import { createElement, type ComponentType } from 'react';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { isZoneVisible, onCapabilities } from '@/lib/capabilities';
+import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
+import { openInIsland } from '@/lib/island-bus';
 import { useAfterConversation } from '@/lib/load-priority';
+import { requestNavigation } from '@/lib/navigate-proposals';
 
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
+export { replaceBrowserRecording } from '@/lib/browser-recording';
+export { useAgentLabels } from '@/lib/agent-label';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
@@ -61,6 +66,11 @@ export function useChatProject(): { agentId: string; slug: string | null } | nul
   const chat = useChatRail();
   const later = useAfterConversation();
   return chat && later ? { agentId: chat.agentId, slug: chat.slug } : null;
+}
+
+/** A conversation in the chat: a floating island where the workspace can host one, the chat page otherwise. */
+export function openChat(agent: string, missionId: string): void {
+  if (!openInIsland(chatIslandContent(agent, missionId), { edge: 'float', pinned: true })) requestNavigation(chatHref(agent, missionId));
 }
 
 /**

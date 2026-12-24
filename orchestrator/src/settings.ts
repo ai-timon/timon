@@ -717,7 +717,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_PUBLIC_APP_URL', type: 'string', default: 'http://timon.localhost', group: 'Infra', advanced: true,
     label: 'Public app URL',
     description: "Where the user returns after an OAuth dance." },
-  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-recording', unit: 'days',
+  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-recording', unit: 'days',
     label: 'Keep unlearned browser recordings',
     description: 'Recordings not turned into a skill are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
   { key: 'TIMON_BROWSER_ANNOTATION_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-annotations', unit: 'days',

@@ -242,10 +242,6 @@
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
       },
-      "@timon/browser-recording": {
-        "label": "Nagrywanie przeglądarki",
-        "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
-      },
       "@timon/terminal-native": {
         "label": "Terminal hosta",
         "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
+      },
+      "browser-recording": {
+        "label": "Nagrywanie przeglądarki",
+        "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
       }
     }
   },

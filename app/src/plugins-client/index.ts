@@ -42,7 +42,6 @@ import { terminalWebClient } from './terminal-web';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
-import { browserRecordingClient } from './browser-recording';
 import { uiDocumentsClient } from './ui-documents';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
@@ -85,7 +84,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   terminalWebClient,
   filesWidgetClient,
   browserEmbeddedClient,
-  browserRecordingClient,
   widgetCardIslandClient,
   uiDocumentsClient,
   machinesClient,

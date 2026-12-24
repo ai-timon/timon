@@ -37,6 +37,7 @@ const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
+const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -68,6 +69,20 @@ const PACKAGES: Package[] = [
         outerHtml: '<button id="pay">Pay</button>', outerHtmlTruncated: false, source: { detected: false },
       }], { kind: 'user', id: owner.id });
       return () => assert.equal(getBrowserAnnotation(saved!.id)?.profileId, profile.id, 'the annotation is still there');
+    },
+  },
+  {
+    module: '@timon/browser-recording',
+    route: '/api/native-browser/recordings/cycle',
+    seed() {
+      resolveMasterKey({ keyring: null });
+      const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+      const profile = createBrowserProfile({ name: 'Cycle', owner_user_id: owner.id });
+      const saved = saveBrowserRecording(profile, {
+        version: 1, startedAt: new Date().toISOString(), url: 'https://shop.example/', truncated: false, stoppedReason: 'user',
+        steps: [{ t: 0, type: 'navigate', tabId: 't', url: 'https://shop.example/' }],
+      }, { kind: 'user', id: owner.id });
+      return () => assert.equal(getBrowserRecording(saved.id)?.profileId, profile.id, 'the recording is still there');
     },
   },
   {

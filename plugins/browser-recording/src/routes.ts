@@ -1,5 +1,5 @@
 /**
- * Routes of the browser recordings (TODO #461). Every route says who it admits:
+ * Routes of the browser recordings. Every route says who it admits:
  *  - the profile's OWNER, on a person's session (cookie or paired device), for everything
  *    a person does: start, stop, list, read, review, delete, learn (and the agents it may learn on);
  *  - the conversion mission, on its own mission token, for one read only: the recording whose
@@ -7,46 +7,21 @@
  * Nobody else, the daemon token included: it belongs to the CLI and the agents, not to a browser,
  * and no agent lists or reads a user's recordings.
  */
-import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { getBrowserProfile, type BrowserProfile } from '../../browser-profiles.js';
-import { isPersonAuth, requireAuth, viewerFromRequest } from '../../users/identity.js';
-import { browserErrorBody, callNativeBrowser, NativeBrowserError } from '../../native-browser-provider.js';
-import {
-  BrowserRecordingPatch, deleteBrowserRecording, getBrowserRecording, learnRefusal, listBrowserRecordings,
-  markBrowserRecordingLearning, patchBrowserRecording, publishBrowserRecordingLearned, publishBrowserRecordingStarted,
-  forgetCollectedBrowserRecording, readBrowserRecordingSteps, revertBrowserRecordingLearning, stopBrowserRecording,
-  type BrowserRecordingMetadata, type BrowserRecordingOrigin, type RecordedStep,
-} from '../../browser-recordings.js';
-import { listAgents, spawnAgent } from '../../agent.js';
-import { conversionAgentRefusal } from '../../users/conversion-mission.js';
-import { agentProjectAccess } from '../../users/agent-access.js';
-import { canonicalAgentName } from '../../agent-config.js';
-import { isValidAgentName, normalizeAgentName } from '../../agent-name.js';
-import { agentDir } from '../../paths.js';
-import { mainAgentName } from '../../main-agent.js';
-import { apiError } from '../../api-error.js';
+import type { BrowserProfile } from '../../../orchestrator/src/browser-profiles.js';
+import type { BrowserRecordingMetadata, BrowserRecordingOrigin, RecordedStep } from '../../../orchestrator/src/browser-recordings.js';
+import { timon, type Timon } from './timon.js';
 
-/** The bundled skill the conversion mission applies (task 5 of #461 ships it). */
+/** The bundled skill the conversion mission applies; it stays with the skills of the daemon. */
 export const LEARN_BROWSER_RECORDING_SKILL = 'learn-browser-recording';
-
-const ProfileParam = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
-const RecordingParam = z.string().regex(/^br-[0-9a-f-]{36}$/);
-const ControlBody = z.object({ clientId: z.string().regex(/^[a-zA-Z0-9_-]{8,128}$/).optional() }).strict();
-const LearnBody = z.object({
-  agent: z.string().max(128).transform(normalizeAgentName).refine(isValidAgentName).optional(),
-  // The final submission of the learned flow is an external action: confirmed unless chosen here.
-  autoSubmit: z.boolean().optional(),
-}).strict();
 
 type SpawnFn = (agent: string, brief: string, source: { channel: string; meta?: unknown }, opts: {
   missionId: string; ownerUserId: string | null; browserProfileId: string; extraSkills: string[]; title: string;
 }) => Promise<string>;
 
 export type BrowserRecordingRouteDeps = {
-  call?: typeof callNativeBrowser;
+  call?: Timon['browser']['callNativeBrowser'];
   spawn?: SpawnFn;
   /** The skill handed to the conversion mission. */
   learnSkillId?: string;
@@ -55,31 +30,6 @@ export type BrowserRecordingRouteDeps = {
   /** Every agent name, for the ones Learn may offer. */
   agentNames?: () => string[];
 };
-
-const notFound = () => new NativeBrowserError(apiError('browser_recording_not_found', 'Browser recording not found.'), 404);
-
-function personOf(req: Request): string {
-  if (!isPersonAuth(req.auth) || !req.auth.user) throw new NativeBrowserError(apiError('browser_sign_in_required', 'This operation requires a signed-in user.'), 403);
-  return req.auth.user.id;
-}
-
-function ownedProfile(req: Request): BrowserProfile {
-  const userId = personOf(req);
-  const id = ProfileParam.safeParse(req.params.profileId);
-  const profile = id.success ? getBrowserProfile(id.data, viewerFromRequest(req)) : null;
-  if (!profile || profile.owner_user_id !== userId) throw new NativeBrowserError(apiError('browser_profile_not_found', 'Browser profile not found.'), 404);
-  return profile;
-}
-
-/** The recording of the signed-in owner; another's answers exactly like a missing one. */
-function ownedRecording(req: Request): { meta: BrowserRecordingMetadata; profile: BrowserProfile } {
-  const userId = personOf(req);
-  const id = RecordingParam.safeParse(req.params.id);
-  const meta = id.success ? getBrowserRecording(id.data) : undefined;
-  const profile = meta ? getBrowserProfile(meta.profileId) : null;
-  if (!meta || !profile || meta.ownerUserId !== userId || profile.owner_user_id !== userId) throw notFound();
-  return { meta, profile };
-}
 
 const userOrigin = (userId: string): BrowserRecordingOrigin => ({ kind: 'user', id: userId });
 
@@ -96,12 +46,58 @@ function learnBrief(meta: BrowserRecordingMetadata, skillId: string, autoSubmit:
   ].join('\n');
 }
 
+/** Everything of the daemon comes through `timon`, so what the routes check is built here, once per load. */
 export function registerBrowserRecordingRoutes(app: Router, deps: BrowserRecordingRouteDeps = {}): void {
+  const { agents, missions } = timon;
+  const { z, apiError } = timon.kit;
+  const { isPersonAuth, requireAuth, viewerFromRequest } = timon.identity;
+  const { browserErrorBody, callNativeBrowser, getBrowserProfile, NativeBrowserError } = timon.browser;
+  const { canonicalAgentName, isValidAgentName, normalizeAgentName, projectAccess: agentProjectAccess, mainAgentName } = agents;
+  const {
+    BrowserRecordingPatch, conversionAgentRefusal, deleteBrowserRecording, forgetCollectedBrowserRecording, getBrowserRecording, learnRefusal,
+    listBrowserRecordings, markBrowserRecordingLearning, patchBrowserRecording, publishBrowserRecordingLearned, publishBrowserRecordingStarted,
+    readBrowserRecordingSteps, revertBrowserRecordingLearning, stopBrowserRecording,
+  } = timon['browser-recordings'];
+
+  const ProfileParam = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
+  const RecordingParam = z.string().regex(/^br-[0-9a-f-]{36}$/);
+  const ControlBody = z.object({ clientId: z.string().regex(/^[a-zA-Z0-9_-]{8,128}$/).optional() }).strict();
+  const LearnBody = z.object({
+    agent: z.string().max(128).transform(normalizeAgentName).refine(isValidAgentName).optional(),
+    // The final submission of the learned flow is an external action: confirmed unless chosen here.
+    autoSubmit: z.boolean().optional(),
+  }).strict();
+
+  const notFound = () => new NativeBrowserError(apiError('browser_recording_not_found', 'Browser recording not found.'), 404);
+
+  function personOf(req: Request): string {
+    if (!isPersonAuth(req.auth) || !req.auth.user) throw new NativeBrowserError(apiError('browser_sign_in_required', 'This operation requires a signed-in user.'), 403);
+    return req.auth.user.id;
+  }
+
+  function ownedProfile(req: Request): BrowserProfile {
+    const userId = personOf(req);
+    const id = ProfileParam.safeParse(req.params.profileId);
+    const profile = id.success ? getBrowserProfile(id.data, viewerFromRequest(req)) : null;
+    if (!profile || profile.owner_user_id !== userId) throw new NativeBrowserError(apiError('browser_profile_not_found', 'Browser profile not found.'), 404);
+    return profile;
+  }
+
+  /** The recording of the signed-in owner; another's answers exactly like a missing one. */
+  function ownedRecording(req: Request): { meta: BrowserRecordingMetadata; profile: BrowserProfile } {
+    const userId = personOf(req);
+    const id = RecordingParam.safeParse(req.params.id);
+    const meta = id.success ? getBrowserRecording(id.data) : undefined;
+    const profile = meta ? getBrowserProfile(meta.profileId) : null;
+    if (!meta || !profile || meta.ownerUserId !== userId || profile.owner_user_id !== userId) throw notFound();
+    return { meta, profile };
+  }
+
   const call = deps.call ?? callNativeBrowser;
-  const spawn: SpawnFn = deps.spawn ?? ((agent, brief, source, opts) => spawnAgent(agent, brief, source, { ...opts, explicitResume: null }));
+  const spawn: SpawnFn = deps.spawn ?? ((agent, brief, source, opts) => missions.spawn(agent, brief, source, { ...opts, explicitResume: null }));
   const skillId = deps.learnSkillId ?? LEARN_BROWSER_RECORDING_SKILL;
   const conversionRefusal = deps.conversionRefusal ?? conversionAgentRefusal;
-  const agentNames = deps.agentNames ?? (() => listAgents().map((agent) => agent.name));
+  const agentNames = deps.agentNames ?? (() => agents.names());
   const handle = (operation: (req: Request) => unknown | Promise<unknown>) => async (req: Request, res: Response) => {
     if (!requireAuth(req, res)) return;
     res.setHeader('Cache-Control', 'no-store');
@@ -170,10 +166,10 @@ export function registerBrowserRecordingRoutes(app: Router, deps: BrowserRecordi
     // Project sharing: only agents of projects the person may launch in.
     const viewer = viewerFromRequest(req);
     const launchable = (name: string) => agentProjectAccess(viewer, name)?.access.actions.includes('launch') ?? true;
-    const agents = agentNames().filter((name) => existsSync(agentDir(name)) && launchable(name) && conversionRefusal(name) === null)
+    const offered = agentNames().filter((name) => agents.exists(name) && launchable(name) && conversionRefusal(name) === null)
       .sort((a, b) => Number(b === main) - Number(a === main) || a.localeCompare(b))
       .map((name) => ({ name, main: name === main }));
-    return { agents };
+    return { agents: offered };
   }));
 
   app.post('/api/native-browser/recordings/:id/learn', handle(async (req) => {
@@ -185,7 +181,7 @@ export function registerBrowserRecordingRoutes(app: Router, deps: BrowserRecordi
     const agent = body.agent ? canonicalAgentName(body.agent) : mainAgentName();
     const reach = agent ? agentProjectAccess(viewerFromRequest(req), agent) : null;
     // An agent of a project the person may not launch in answers like a missing one.
-    if (!agent || !existsSync(agentDir(agent)) || (reach && !reach.access.actions.includes('launch'))) {
+    if (!agent || !agents.exists(agent) || (reach && !reach.access.actions.includes('launch'))) {
       throw new NativeBrowserError(apiError('browser_conversion_no_agent', 'No agent can run the conversion.'), 404);
     }
     // Checked again at every turn of the mission (`spawnTurn`): this answer only spares a spawn bound to fail.
