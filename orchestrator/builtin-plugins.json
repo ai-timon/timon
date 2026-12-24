@@ -96,6 +96,10 @@
     {
       "pkg": "@timon-ai/plugin-tts",
       "source": "../plugins/tts"
+    },
+    {
+      "pkg": "@timon-ai/plugin-gpt-live",
+      "source": "../plugins/gpt-live"
     }
   ]
 }

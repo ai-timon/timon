@@ -3,7 +3,12 @@
  * each so the webview's translations are checked against this file
  * (`app/src/lib/api-error-codes.test.ts`).
  */
-import { apiError, type ApiErrorBody } from '../../../api-error.js';
+import { timon, type Timon } from '../timon.js';
+
+export type ApiErrorBody = ReturnType<Timon['kit']['apiError']>;
+
+/** Looked up at each refusal: the kit arrives with `apply`. */
+const apiError: Timon['kit']['apiError'] = (...args) => timon.kit.apiError(...args);
 
 export class VoiceError extends Error {
   constructor(readonly status: number, readonly body: ApiErrorBody) {

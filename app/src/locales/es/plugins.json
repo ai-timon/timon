@@ -258,10 +258,6 @@
         "label": "Telegram",
         "description": "Canal entrante de Telegram: habla con un agente desde un chat."
       },
-      "@timon/gpt-live": {
-        "label": "Voz GPT-Live",
-        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
-      },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
         "description": "Explora el catálogo en línea de plugins en timon-ai.com, firmado por Timon, y lo conserva para usarlo sin conexión. Desactivado, nada contacta el sitio y Marketplace solo muestra los plugins instalados."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voz",
         "description": "Síntesis de voz para la salida de las misiones."
+      },
+      "gpt-live": {
+        "label": "Voz GPT-Live",
+        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
       }
     }
   },

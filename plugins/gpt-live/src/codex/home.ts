@@ -18,22 +18,18 @@ import {
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { z } from 'zod';
-import { accountConfigDir } from '../../../backends/accounts.js';
-import { resolveLaunchBackend } from '../../../backends/account-launch.js';
-import { getHostSignIn, hostSignInDir } from '../../../backends/host-sign-in.js';
-import { ensurePrivateDir } from '../../../host/private-dir.js';
+import { schema, timon } from '../timon.js';
 
 const AUTH_FILE = 'auth.json';
 /** Where the sign-in came from, so a folder left by a crash can give it back. */
 const SOURCE_MARKER = '.timon-auth-source';
 const MAX_AUTH_BYTES = 1024 * 1024;
 
-const AuthJson = z.object({
+const AuthJson = schema((z) => z.object({
   auth_mode: z.string().nullable().optional(),
   tokens: z.object({ access_token: z.string().min(1) }).passthrough().nullable().optional(),
   last_refresh: z.string().nullable().optional(),
-}).passthrough();
+}).passthrough());
 
 /**
  * The `auth.json` of the subscription the caller's Codex missions run on: their
@@ -41,18 +37,16 @@ const AuthJson = z.object({
  * account's refusal (`BackendAccountError`), never falls back on another one.
  */
 export function codexAuthFile(userId: string | null): string {
-  const launch = resolveLaunchBackend('codex', userId);
-  const dir = launch.account ? accountConfigDir(launch.account.id)
-    : getHostSignIn('codex') ? hostSignInDir('codex')
-      : resolve(process.env.CODEX_AUTH_DIR || join(homedir(), '.codex'));
+  const dir = timon.backends.signInFolder('codex', userId)
+    ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), '.codex'));
   return join(dir, AUTH_FILE);
 }
 
-function readAuth(path: string): { bytes: Buffer; json: z.infer<typeof AuthJson> } | null {
+function readAuth(path: string): { bytes: Buffer; json: ReturnType<ReturnType<typeof AuthJson>['parse']> } | null {
   try {
     const bytes = readFileSync(path);
     if (bytes.length === 0 || bytes.length > MAX_AUTH_BYTES) return null;
-    const parsed = AuthJson.safeParse(JSON.parse(bytes.toString('utf8')));
+    const parsed = AuthJson().safeParse(JSON.parse(bytes.toString('utf8')));
     return parsed.success ? { bytes, json: parsed.data } : null;
   } catch {
     return null;
@@ -99,6 +93,7 @@ const CONFIG_TOML = [
 export type VoiceHome = { dir: string; work: string };
 
 export function createVoiceHome(root: string, authFile: string): VoiceHome {
+  const { ensurePrivateDir } = timon.host;
   ensurePrivateDir(root);
   const dir = ensurePrivateDir(join(root, randomUUID()));
   const work = join(dir, 'work');

@@ -23,6 +23,7 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
   agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName'],
+  backends: ['BackendAccountError', 'signInFolder'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -33,17 +34,17 @@ const SURFACE: Record<string, string[]> = {
   ],
   database: ['openReadOnly'],
   events: ['on'],
-  host: ['getHost'],
+  host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'stopProcessGroup', 'systemEnv'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [
-    'auditRequest', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
+    'auditRequest', 'forbidden', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
     'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
-  missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
+  missions: ['BackendExhaustedError', 'events', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   service: ['rebuild', 'restart', 'status'],
-  settings: ['settingInt', 'settingStr'],
+  settings: ['settingBool', 'settingInt', 'settingStr'],
   speech: ['service'],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus',

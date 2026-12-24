@@ -7,12 +7,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { EventRow } from '../../../db.js';
+import type { EventRow } from '../db.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-answer-'));
 
-const { followTurnEnds, spokenMarkdown, turnAnswer } = await import('./answer.js');
-const { bus } = await import('../../../bus.js');
+const { followTurnEnds, spokenMarkdown, turnAnswer } = await import('../../../plugins/gpt-live/src/codex/answer.js');
+const { bus } = await import('../bus.js');
+const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { Context } = await import('@deepseek-ai/cordis');
+const ctx = new Context();
+useTimon(await systemApi('gpt-live', ctx));
 
 test('markdown is said as it reads on screen', () => {
   assert.equal(spokenMarkdown('## Done\n\n**Two** files changed, see [the diff](https://example.com/d_1).\n\n- `user_id` is *now* typed\n- ~~nothing~~ else'),
@@ -64,13 +69,13 @@ test('words the mission does not hold yet, or held long before, answer nothing',
   assert.deepEqual(turnAnswer(events, 'continue', 2_000), { text: '', over: false });
 });
 
-test('a turn that ends is told to the calls, a cancelled one is not', () => {
+test('a turn that ends is told to the calls until the package unloads, a cancelled one is not', async () => {
   const told: string[] = [];
-  const undo = followTurnEnds({ turnEnded: (missionId) => { told.push(missionId); } });
+  followTurnEnds({ turnEnded: (missionId) => { told.push(missionId); } });
   bus.publish({ kind: 'turn_complete', missionId: 'a' });
   bus.publish({ kind: 'turn_complete', missionId: 'b', outcome: 'cancelled' });
   bus.publish({ kind: 'turn_complete', missionId: 'c', outcome: 'failed' });
-  undo();
+  await ctx.fiber.dispose();
   bus.publish({ kind: 'turn_complete', missionId: 'd' });
   assert.deepEqual(told.join(), 'a,c');
 });

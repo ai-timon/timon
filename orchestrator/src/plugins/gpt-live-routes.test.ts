@@ -4,7 +4,7 @@
  * playback report carries no speech. Isolated TIMON_HOME, witness on
  * 127.0.0.1:0.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,16 +15,19 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-gpt-live-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerRoutes, GPT_LIVE_SETTING, DEFAULT_INSTRUCTIONS, voicePrompt } = await import('./routes.js');
-const { setSetting } = await import('../../settings.js');
-const { SESSION_COOKIE } = await import('../../users/session.js');
-const { dbApi } = await import('../../db.js');
-const { hashPassword } = await import('../../users/password.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { registerRoutes, GPT_LIVE_SETTING, DEFAULT_INSTRUCTIONS, voicePrompt } = await import('../../../plugins/gpt-live/src/routes.js');
+const { setSetting } = await import('../settings.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('gpt-live'));
 
 const TOKEN = 'witness-daemon-token';
 

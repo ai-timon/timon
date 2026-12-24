@@ -18,11 +18,14 @@ process.env.CODEX_HOME = '/nowhere';
 
 const {
   APP_SERVER_ARGS, createCodexVoice, olderThan, parseCodexVersion, toInitialItems,
-} = await import('./calls.js');
-const { VoiceError } = await import('./errors.js');
-const { BackendAccountError } = await import('../../../backends/account-launch.js');
+} = await import('../../../plugins/gpt-live/src/codex/calls.js');
+const { VoiceError } = await import('../../../plugins/gpt-live/src/codex/errors.js');
+const { BackendAccountError } = await import('../backends/account-launch.js');
+const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('gpt-live'));
 
-const FAKE = fileURLToPath(new URL('./__fixtures__/fake-app-server.mjs', import.meta.url));
+const FAKE = fileURLToPath(new URL('../../tests/fixtures/fake-app-server.mjs', import.meta.url));
 const FAST = { pollWaitMs: 200, rpcMs: 3_000, answerMs: 400, sweepMs: 20, retainMs: 5_000 };
 
 type Entry = {

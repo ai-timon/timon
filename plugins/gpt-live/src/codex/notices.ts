@@ -6,21 +6,21 @@
  * forwarded as `thread/realtime/itemAdded`, and the `turnInputAccepted` item of
  * the thread's realtime history.
  */
-import { z } from 'zod';
+import { schema } from '../timon.js';
 
 const MAX_SDP_CHARS = 64_000;
 const MAX_REQUEST_CHARS = 4_000;
 
-const ThreadId = z.string().min(1).max(200);
-const Id = z.string().min(1).max(200);
+const ThreadId = schema((z) => z.string().min(1).max(200));
+const Id = schema((z) => z.string().min(1).max(200));
 
-const Sdp = z.object({ threadId: ThreadId, sdp: z.string().min(1).max(MAX_SDP_CHARS) });
-const Turn = z.object({ threadId: ThreadId, turn: z.object({ id: Id }) });
-const Failure = z.object({ threadId: ThreadId, message: z.string() });
-const Closed = z.object({ threadId: ThreadId, reason: z.string().nullable().optional() });
-const Item = z.object({ threadId: ThreadId, item: z.object({ type: z.string().max(100) }).passthrough() });
-const HandoffRequest = z.object({ handoff_id: Id, input_transcript: z.string().optional() });
-const AcceptedInput = z.object({ handoffId: Id, input: z.string().optional() });
+const Sdp = schema((z) => z.object({ threadId: ThreadId(), sdp: z.string().min(1).max(MAX_SDP_CHARS) }));
+const Turn = schema((z) => z.object({ threadId: ThreadId(), turn: z.object({ id: Id() }) }));
+const Failure = schema((z) => z.object({ threadId: ThreadId(), message: z.string() }));
+const Closed = schema((z) => z.object({ threadId: ThreadId(), reason: z.string().nullable().optional() }));
+const Item = schema((z) => z.object({ threadId: ThreadId(), item: z.object({ type: z.string().max(100) }).passthrough() }));
+const HandoffRequest = schema((z) => z.object({ handoff_id: Id(), input_transcript: z.string().optional() }));
+const AcceptedInput = schema((z) => z.object({ handoffId: Id(), input: z.string().optional() }));
 
 export type CodexNotice =
   | { kind: 'sdp'; threadId: string; sdp: string }
@@ -51,17 +51,17 @@ export function requestText(input: string): string {
 }
 
 function itemNotice(method: string, params: unknown): CodexNotice | null {
-  const parsed = Item.safeParse(params);
+  const parsed = Item().safeParse(params);
   if (!parsed.success) return { kind: 'unknown', type: safeType(method) };
   const { threadId, item } = parsed.data;
   if (item.type === 'handoff_request') {
-    const handoff = HandoffRequest.safeParse(item);
+    const handoff = HandoffRequest().safeParse(item);
     return handoff.success
       ? { kind: 'delegation', threadId, id: handoff.data.handoff_id, request: requestText(handoff.data.input_transcript ?? '') }
       : { kind: 'unknown', type: safeType(item.type) };
   }
   if (item.type === 'turnInputAccepted') {
-    const accepted = AcceptedInput.safeParse(item);
+    const accepted = AcceptedInput().safeParse(item);
     return accepted.success
       ? { kind: 'delegation', threadId, id: accepted.data.handoffId, request: requestText(accepted.data.input ?? '') }
       : { kind: 'unknown', type: safeType(item.type) };
@@ -73,21 +73,21 @@ function itemNotice(method: string, params: unknown): CodexNotice | null {
 export function readNotice(method: string, params: unknown): CodexNotice | null {
   switch (method) {
     case 'thread/realtime/sdp': {
-      const parsed = Sdp.safeParse(params);
+      const parsed = Sdp().safeParse(params);
       return parsed.success ? { kind: 'sdp', ...parsed.data } : { kind: 'unknown', type: safeType(method) };
     }
     case 'turn/started': {
-      const parsed = Turn.safeParse(params);
+      const parsed = Turn().safeParse(params);
       return parsed.success
         ? { kind: 'turn', threadId: parsed.data.threadId, turnId: parsed.data.turn.id }
         : { kind: 'unknown', type: safeType(method) };
     }
     case 'thread/realtime/error': {
-      const parsed = Failure.safeParse(params);
+      const parsed = Failure().safeParse(params);
       return parsed.success ? { kind: 'failed', ...parsed.data } : { kind: 'unknown', type: safeType(method) };
     }
     case 'thread/realtime/closed': {
-      const parsed = Closed.safeParse(params);
+      const parsed = Closed().safeParse(params);
       return parsed.success
         ? { kind: 'closed', threadId: parsed.data.threadId, reason: parsed.data.reason ?? null }
         : { kind: 'unknown', type: safeType(method) };

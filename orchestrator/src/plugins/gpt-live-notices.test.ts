@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyFailure, readNotice, requestText } from './notices.js';
+import '../test-home.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { classifyFailure, readNotice, requestText } from '../../../plugins/gpt-live/src/codex/notices.js';
+import { useTimon } from '../../../plugins/gpt-live/src/timon.js';
+
+useTimon(await systemApi('gpt-live'));
 
 test('the SDP answer is read, a shape that is not one only names its type', () => {
   assert.deepEqual(readNotice('thread/realtime/sdp', { threadId: 't', sdp: 'v=0' }), { kind: 'sdp', threadId: 't', sdp: 'v=0' });

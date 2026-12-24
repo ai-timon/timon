@@ -3,11 +3,13 @@
  * frozen by its phone cannot hand it over, so the daemon reads it from the
  * mission itself, the same words the page would have sent.
  */
-import { bus, type BusEvent } from '../../../bus.js';
-import type { EventRow } from '../../../db.js';
+import { timon, type Timon } from '../timon.js';
 
-/** Tells the voice calls a turn ended, so one waiting for its answer gets it. Returns the undo. */
-export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }): () => void {
+type BusEvent = Parameters<Parameters<Timon['events']['on']>[0]>[0];
+type EventRow = NonNullable<ReturnType<Timon['missions']['events']>>[number];
+
+/** Tells the voice calls a turn ended, so one waiting for its answer gets it, until the package unloads. */
+export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }): void {
   const onEvent = (event: BusEvent): void => {
     // A cancelled turn was steered or stopped: it is not the answer.
     if (event.kind !== 'turn_complete' || event.outcome === 'cancelled') return;
@@ -18,8 +20,7 @@ export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }
       console.warn('[gpt-live] an answer could not be read for the voice');
     }
   };
-  bus.on('event', onEvent);
-  return () => { bus.off('event', onEvent); };
+  timon.events.on(onEvent);
 }
 
 /** Both as the page has them (`app/src/lib/gpt-live/bridge.ts`, `spokenAnswer`). */

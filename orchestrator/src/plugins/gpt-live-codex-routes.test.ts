@@ -2,7 +2,7 @@
  * `/api/gpt-live/codex/*`: only a signed-in person holding `missions:spawn`,
  * and only the owner of a call drives it. Temporary home, a fake app-server.
  */
-import { createTestAccount, grantTestPermissions } from '../../../../tests/helpers/accounts.js';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,21 +15,24 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-routes-'));
-await import('../../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { createDaemonAuthMiddleware } = await import('../../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../../users/routes.js');
-const { registerCodexRoutes } = await import('./routes.js');
-const { createCodexVoice } = await import('./calls.js');
-const { codexAuthFile } = await import('./home.js');
-const { invalidateSettingsCache, resolve, retiredSettingsInUse, setSetting } = await import('../../../settings.js');
-const { SESSION_COOKIE } = await import('../../../users/session.js');
-const { dbApi } = await import('../../../db.js');
-const { hashPassword } = await import('../../../users/password.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { registerCodexRoutes } = await import('../../../plugins/gpt-live/src/codex/routes.js');
+const { createCodexVoice } = await import('../../../plugins/gpt-live/src/codex/calls.js');
+const { codexAuthFile } = await import('../../../plugins/gpt-live/src/codex/home.js');
+const { invalidateSettingsCache, resolve, retiredSettingsInUse, setSetting } = await import('../settings.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('gpt-live'));
 
 const TOKEN = 'witness-daemon-token';
-const FAKE = fileURLToPath(new URL('./__fixtures__/fake-app-server.mjs', import.meta.url));
+const FAKE = fileURLToPath(new URL('../../tests/fixtures/fake-app-server.mjs', import.meta.url));
 
 const dir = mkdtempSync(join(tmpdir(), 'voice-routes-'));
 // The CLI's own sign-in, as the product resolves it: never the real `~/.codex`.

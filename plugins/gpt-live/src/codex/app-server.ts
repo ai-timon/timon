@@ -5,16 +5,15 @@
  * (an approval, a tool call, a question): this client does no work.
  */
 import type { ChildProcess } from 'node:child_process';
-import { z } from 'zod';
-import { stopProcessGroup } from '../../../host/kill-tree.js';
+import { schema, timon } from '../timon.js';
 
-const Message = z.object({
+const Message = schema((z) => z.object({
   id: z.union([z.number(), z.string()]).optional(),
   method: z.string().max(200).optional(),
   params: z.unknown().optional(),
   result: z.unknown().optional(),
   error: z.object({ code: z.number(), message: z.string() }).optional(),
-});
+}));
 
 /** An SDP answer is a few kilobytes: a line past this is not a message we want. */
 const MAX_LINE_CHARS = 4 * 1024 * 1024;
@@ -88,8 +87,8 @@ export class AppServer {
     this.closing = true;
     this.failPending();
     this.child.stdin?.end();
-    stopProcessGroup(this.child, 'SIGTERM');
-    this.killTimer = setTimeout(() => stopProcessGroup(this.child, 'SIGKILL'), KILL_AFTER_MS);
+    timon.host.stopProcessGroup(this.child, 'SIGTERM');
+    this.killTimer = setTimeout(() => timon.host.stopProcessGroup(this.child, 'SIGKILL'), KILL_AFTER_MS);
     this.killTimer.unref();
   }
 
@@ -115,7 +114,7 @@ export class AppServer {
   private receive(line: string): void {
     let raw: unknown;
     try { raw = JSON.parse(line); } catch { return; }
-    const parsed = Message.safeParse(raw);
+    const parsed = Message().safeParse(raw);
     if (!parsed.success) return;
     const { id, method, params, result, error } = parsed.data;
     if (method !== undefined) {

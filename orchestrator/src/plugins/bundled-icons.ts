@@ -99,8 +99,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><path d="M10 8l-2.3 2.3 2.3 2.3M14 8l2.3 2.3-2.3 2.3"/>',
   '@timon/telegram':
     '<path d="M20.5 3.5L3.5 10.3l6.4 2.6 2.6 6.6z"/><path d="M9.9 12.9l10.6-9.4"/>',
-  '@timon/gpt-live':
-    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
   // An arrow rising out of a tray: a newer version to fetch.
   '@timon/updates':
     '<path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/>',

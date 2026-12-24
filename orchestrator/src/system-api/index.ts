@@ -38,6 +38,7 @@ type SystemArea = { open(scope: SystemScope): object };
 
 const AREAS = {
   agents: () => import('./agents.js'),
+  backends: () => import('./backends.js'),
   browser: () => import('./browser.js'),
   'browser-annotations': () => import('./browser-annotations.js'),
   database: () => import('./database.js'),

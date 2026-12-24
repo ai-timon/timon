@@ -89,6 +89,7 @@ const PACKAGES: Package[] = [
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
+  { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
 ];
 

@@ -238,7 +238,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/ui-documents': identity('behavior', { slots: ['chat.document'] }),
   '@timon/web-app': identity('behavior'),
   '@timon/telegram': identity('behavior'),
-  '@timon/gpt-live': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.
   '@timon/updates': identity('behavior', { slots: ['notices', 'updates.dialog'] }),

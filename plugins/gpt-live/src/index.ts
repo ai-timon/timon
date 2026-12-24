@@ -1,5 +1,5 @@
 /**
- * Module `@timon/gpt-live` — the OpenAI GPT-Live voice layer of the chat.
+ * The `gpt-live` package: the OpenAI GPT-Live voice layer of the chat.
  *
  * GPT-Live only carries the spoken conversation. It runs in CLIENT delegation
  * mode: every time it needs an answer it hands the turn back to the browser,
@@ -14,36 +14,25 @@
  *
  * Experimental and off by default (`TIMON_GPT_LIVE_ENABLED`).
  */
-import type { Context } from '@deepseek-ai/cordis';
-import { join } from 'node:path';
-import type { ModuleManifest } from '../../kernel/registry.js';
-import { TIMON_HOME } from '../../paths.js';
 import { followTurnEnds } from './codex/answer.js';
 import { createCodexVoice, hostCodexLauncher } from './codex/calls.js';
 import { codexAuthFile } from './codex/home.js';
 import { registerCodexRoutes } from './codex/routes.js';
 import { registerRoutes } from './routes.js';
+import { useTimon, type Timon } from './timon.js';
 
-export const manifest: ModuleManifest = {
-  name: '@timon/gpt-live',
-  tier: 'opt',
-  inject: ['http'],
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
-  const router = ctx.http.router();
+export function apply(ctx: { timon: Timon; effect(run: () => () => void): unknown }): void {
+  useTimon(ctx.timon);
+  const router = ctx.timon.http.router();
   registerRoutes(router);
   const voice = createCodexVoice({
     launcher: hostCodexLauncher(),
     authFile: codexAuthFile,
-    homeRoot: join(TIMON_HOME, 'voice-runs'),
+    homeRoot: ctx.timon.host.homeFolder('voice-runs'),
   });
   registerCodexRoutes(router, voice);
-  // Module turned off or daemon stopping: no call keeps its process.
+  // Package turned off or removed, daemon stopping: no call keeps its process.
   ctx.effect(() => () => voice.dispose());
   // The end of a turn takes its answer to a voice call that waits for it.
-  ctx.effect(() => followTurnEnds(voice));
+  followTurnEnds(voice);
 }

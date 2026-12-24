@@ -7,15 +7,11 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
-import type { ApiErrorBody } from '../../../api-error.js';
-import { BackendAccountError } from '../../../backends/account-launch.js';
-import { getHost } from '../../../host/index.js';
-import { systemEnv } from '../../../secrets/env.js';
+import { schema, timon } from '../timon.js';
 import { AppServer, RpcError } from './app-server.js';
 import {
   callNotFound, cliMissing, cliOutdated, expired, failed, incompatible, maxDuration, noAccount, refused, signedOut,
-  stopped, usageLimit, VoiceError,
+  stopped, usageLimit, VoiceError, type ApiErrorBody,
 } from './errors.js';
 import { createVoiceHome, isChatGptSignIn, removeVoiceHome, returnRefreshedAuth, sweepVoiceHomes, type VoiceHome } from './home.js';
 import { classifyFailure, readNotice } from './notices.js';
@@ -83,7 +79,7 @@ export type CodexLauncher = {
 
 /** The system variables alone: no token, no key, no Codex setting of the daemon's. */
 export function voiceEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const env = systemEnv(source);
+  const env = timon.host.systemEnv(source);
   for (const key of Object.keys(env)) if (/^(TIMON|OPENAI|ANTHROPIC|CODEX)_/i.test(key)) delete env[key];
   return env;
 }
@@ -92,14 +88,14 @@ export function hostCodexLauncher(): CodexLauncher {
   return {
     async version() {
       try {
-        const answer = await getHost().execAsync('codex', ['--version'], { env: voiceEnv(), timeout: 5_000 });
+        const answer = await timon.host.getHost().execAsync('codex', ['--version'], { env: voiceEnv(), timeout: 5_000 });
         return answer.code === 0 ? answer.stdout : null;
       } catch {
         return null;
       }
     },
     // A group of its own on POSIX, so ending a call ends what the CLI started.
-    spawn: (args, options) => getHost().spawn('codex', args, {
+    spawn: (args, options) => timon.host.getHost().spawn('codex', args, {
       ...options, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32',
     }),
   };
@@ -145,8 +141,8 @@ export function olderThan(version: string, floor: string): boolean {
   return false;
 }
 
-const AccountAnswer = z.object({ account: z.object({ type: z.string() }).nullable() });
-const ThreadAnswer = z.object({ thread: z.object({ id: z.string().min(1).max(200) }) });
+const AccountAnswer = schema((z) => z.object({ account: z.object({ type: z.string() }).nullable() }));
+const ThreadAnswer = schema((z) => z.object({ thread: z.object({ id: z.string().min(1).max(200) }) }));
 
 type Call = {
   id: string;
@@ -214,7 +210,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     try {
       authFile = deps.authFile(userId);
     } catch (error) {
-      if (error instanceof BackendAccountError) return { state: 'no_account' };
+      if (error instanceof timon.backends.BackendAccountError) return { state: 'no_account' };
       throw error;
     }
     return isChatGptSignIn(authFile) ? { state: 'ready', version } : { state: 'signed_out' };
@@ -326,10 +322,10 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       capabilities: { experimentalApi: true },
     });
     server.notify('initialized');
-    const account = AccountAnswer.safeParse(await rpc('account/read', {}));
+    const account = AccountAnswer().safeParse(await rpc('account/read', {}));
     if (!account.success) throw new RpcError(-32602, 'account/read answered an unknown shape');
     if (account.data.account?.type !== 'chatgpt') throw signedOut();
-    const thread = ThreadAnswer.safeParse(await rpc('thread/start', {
+    const thread = ThreadAnswer().safeParse(await rpc('thread/start', {
       cwd: call.home.work,
       ephemeral: true,
       sandbox: 'read-only',

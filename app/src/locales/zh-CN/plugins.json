@@ -161,6 +161,10 @@
       "tts": {
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
+      },
+      "gpt-live": {
+        "label": "GPT-Live 语音",
+        "description": "由 OpenAI GPT-Live 提供支持，可在任务会话中进行实时语音对话。"
       }
     },
     "modules": {
@@ -291,10 +295,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live 语音",
-        "description": "由 OpenAI GPT-Live 提供支持，可在任务会话中进行实时语音对话。"
       },
       "@timon/updates": {
         "label": "Timon 更新",

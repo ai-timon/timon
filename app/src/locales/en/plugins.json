@@ -249,6 +249,10 @@
       "tts": {
         "label": "Speech",
         "description": "Reads answers aloud."
+      },
+      "gpt-live": {
+        "label": "GPT-Live voice",
+        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
       }
     },
     "modules": {
@@ -387,10 +391,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Talk to an agent from Telegram."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live voice",
-        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
       },
       "@timon/updates": {
         "label": "Timon updates",

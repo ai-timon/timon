@@ -14,14 +14,17 @@ type Viewer = Parameters<typeof scopedDb>[0];
 export function open() {
   return {
     get: (viewer: Viewer, id: string) => scopedDb(viewer).getMission(id) ?? null,
+    /** Its history, or `null` for a mission this viewer may not read. */
+    events: (viewer: Viewer, id: string) => (scopedDb(viewer).getMission(id) ? dbApi.listEvents(id) : null),
     exists: (id: string): boolean => !!dbApi.getMission(id),
     sendTurn: sendMissionTurn,
     spawn: spawnAgent,
     BackendExhaustedError,
     /** Keeps an event in the mission's thread and shows it live. */
-    record(missionId: string, type: string, payload: Record<string, unknown>): void {
+    record(missionId: string, type: string, payload: Record<string, unknown>): { id: number; timestamp: number } {
       const row = dbApi.insertEvent(missionId, type, payload);
       bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload });
+      return { id: row.id, timestamp: row.timestamp };
     },
   };
 }

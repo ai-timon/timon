@@ -7,13 +7,7 @@
  * rest of the API is still open.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { bus } from '../../bus.js';
-import { dbApi } from '../../db.js';
-import { settingBool, settingStr } from '../../settings.js';
-import { forbidden, isPersonAuth, rejectIfDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
-import { scopedDb } from '../../users/scoped-db.js';
-import { apiError } from '../../api-error.js';
+import { schema, timon } from './timon.js';
 
 export const GPT_LIVE_SETTING = 'TIMON_GPT_LIVE_ENABLED';
 /** `calm`, `normal` or `fast`: how quickly the voice talks. */
@@ -82,7 +76,7 @@ export const PACE_INSTRUCTIONS: Record<VoicePace, string> = {
 const PACE_HOLDS = 'Hold this pace for everything you say, all the way through, including when you read out or sum up the backend agent\'s answers.';
 
 export function voicePace(): VoicePace {
-  const value = settingStr(GPT_LIVE_PACE_SETTING);
+  const value = timon.settings.settingStr(GPT_LIVE_PACE_SETTING);
   return value === 'calm' || value === 'fast' ? value : 'normal';
 }
 
@@ -94,39 +88,39 @@ export function voicePrompt(extra?: string): string {
 
 const MAX_HISTORY_MESSAGES = 40;
 
-const HistoryMessage = z.object({
+const HistoryMessage = schema((z) => z.object({
   role: z.enum(['user', 'assistant']),
   text: z.string().trim().min(1).max(4_000),
-});
+}));
 
-export const SessionBody = z.object({
+export const SessionBody = schema((z) => z.object({
   sdp: z.string().min(1).max(64_000),
   /** Optional extra context from the chat (agent name, language). */
   instructions: z.string().max(4_000).optional(),
   /** Latest text messages of the chat, oldest first, so the voice picks up
    *  the thread instead of starting blank. */
-  history: z.array(HistoryMessage).max(MAX_HISTORY_MESSAGES).optional(),
-});
+  history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional(),
+}));
 
-const TimelineMs = z.number().int().min(0).max(24 * 3_600_000);
+const TimelineMs = schema((z) => z.number().int().min(0).max(24 * 3_600_000));
 
-const VoiceTranscriptBody = z.object({
+const VoiceTranscriptBody = schema((z) => z.object({
   /** `voice` is what GPT-Live actually said aloud (its output transcript). */
   role: z.enum(['user', 'voice']),
   text: z.string().trim().min(1).max(4_000),
-  startMs: TimelineMs.optional(),
-  endMs: TimelineMs.optional(),
+  startMs: TimelineMs().optional(),
+  endMs: TimelineMs().optional(),
   /** Browser-minted id of the bubble already on screen, so the echo coming
    *  back through the stream does not paint it a second time. */
   clientId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
   /** GPT-Live reading out an answer the agent already wrote in the thread:
    *  kept for the record, hidden from the thread so it is not shown twice. */
   relay: z.boolean().optional(),
-});
+}));
 
-const AudioRoute = z.enum(['default', 'speakerphone', 'earpiece', 'wired', 'bluetooth', 'usb', 'other']);
+const AudioRoute = schema((z) => z.enum(['default', 'speakerphone', 'earpiece', 'wired', 'bluetooth', 'usb', 'other']));
 /** How the voice sphere ran on that device: a slow phone is only seen from here. */
-const SphereReport = z.object({
+const SphereReport = schema((z) => z.object({
   images: z.number().int().min(0).max(1e8),
   fps: z.number().min(0).max(1_000),
   worstMs: z.number().min(0).max(86_400_000),
@@ -136,10 +130,10 @@ const SphereReport = z.object({
   drawMs: z.number().min(0).max(86_400_000),
   longTasks: z.number().int().min(0).max(1e8).nullable(),
   longTaskMs: z.number().min(0).max(86_400_000).nullable(),
-}).strict();
+}).strict());
 /** What a page tells about playing the voice. Numbers and fixed words only,
  *  unknown keys refused: nothing said in a call can reach the log this way. */
-const PlaybackReport = z.object({
+const PlaybackReport = schema((z) => z.object({
   when: z.enum(['anomaly', 'end']),
   /** Sent by a page still open from an older version: accepted, never required. */
   source: z.enum(['api_key', 'codex']).optional(),
@@ -157,12 +151,12 @@ const PlaybackReport = z.object({
   spoke: z.boolean(),
   blocked: z.boolean(),
   seconds: z.number().int().min(0).max(86_400),
-  mic: AudioRoute,
-  inputs: z.array(AudioRoute).max(12),
+  mic: AudioRoute(),
+  inputs: z.array(AudioRoute()).max(12),
   sink: z.enum(['default', 'chosen']),
   visibility: z.enum(['visible', 'hidden']),
   /** Null when the sphere never drew; absent from a page older than it. */
-  sphere: SphereReport.nullable().optional(),
+  sphere: SphereReport().nullable().optional(),
   /** What went on while the page was off screen, over all such periods. */
   hidden: z.object({
     periods: z.number().int().min(1).max(10_000),
@@ -175,12 +169,15 @@ const PlaybackReport = z.object({
     playedSeconds: z.number().int().min(0).max(86_400),
     micMuted: z.boolean(),
   }).strict().optional(),
-}).strict();
+}).strict());
 
 /** A call sends two reports; the rest of a minute's allowance is for retries. */
 const REPORTS_PER_MINUTE = 10;
 
 export function registerRoutes(router: Router): void {
+  const { apiError } = timon.kit;
+  const { settingBool } = timon.settings;
+  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth, viewerFromRequest } = timon.identity;
   router.get('/api/gpt-live/status', (req: Request, res: Response) => {
     if (!requireAuth(req, res)) return;
     res.json({ enabled: settingBool(GPT_LIVE_SETTING), pace: voicePace() });
@@ -194,7 +191,7 @@ export function registerRoutes(router: Router): void {
       return;
     }
     if (rejectIfDenied(req, res, 'missions:spawn')) return;
-    const parsed = PlaybackReport.safeParse(req.body);
+    const parsed = PlaybackReport().safeParse(req.body);
     if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'not a playback report')); return; }
     const now = Date.now();
     const seen = reports.get(req.auth.user.id);
@@ -212,10 +209,10 @@ export function registerRoutes(router: Router): void {
   router.post('/api/missions/:id/voice-transcript', (req: Request, res: Response) => {
     if (!requireAuth(req, res)) return;
     if (rejectIfDenied(req, res, 'missions:spawn')) return;
-    const mission = scopedDb(viewerFromRequest(req)).getMission(req.params.id as string);
+    const mission = timon.missions.get(viewerFromRequest(req), req.params.id as string);
     // Someone else's mission and a missing one get the same answer.
     if (!mission) { res.status(404).json(apiError('mission_not_found', 'mission not found')); return; }
-    const parsed = VoiceTranscriptBody.safeParse(req.body ?? {});
+    const parsed = VoiceTranscriptBody().safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('gpt_live_transcript_invalid', 'a role and a non-empty text (4000 characters max) are required')); return; }
     if (!settingBool(GPT_LIVE_SETTING)) { res.status(409).json(apiError('gpt_live_disabled', 'GPT-Live is disabled')); return; }
     const { role, text, startMs, endMs, clientId, relay } = parsed.data;
@@ -228,8 +225,6 @@ export function registerRoutes(router: Router): void {
       client_id: clientId ?? null,
       ...(relay && role === 'voice' ? { relay: true } : {}),
     };
-    const row = dbApi.insertEvent(mission.id, VOICE_TRANSCRIPT_EVENT, payload);
-    bus.publish({ kind: 'event', missionId: mission.id, type: VOICE_TRANSCRIPT_EVENT, timestamp: row.timestamp, payload });
-    res.status(201).json({ id: row.id, timestamp: row.timestamp });
+    res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload));
   });
 }

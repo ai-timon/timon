@@ -258,10 +258,6 @@
         "label": "Telegram",
         "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
       },
-      "@timon/gpt-live": {
-        "label": "Głos GPT-Live",
-        "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
-      },
       "@timon/marketplace": {
         "label": "Katalog wtyczek",
         "description": "Przegląda podpisany przez Timon katalog wtyczek online na timon-ai.com i przechowuje go do użytku offline. Po wyłączeniu nic nie łączy się ze stroną, a Marketplace pokazuje tylko zainstalowane wtyczki."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
+      },
+      "gpt-live": {
+        "label": "Głos GPT-Live",
+        "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
       }
     }
   },

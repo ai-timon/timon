@@ -258,10 +258,6 @@
         "label": "Telegram",
         "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
       },
-      "@timon/gpt-live": {
-        "label": "GPT-Live-Stimme",
-        "description": "Live-Sprachunterhaltung mit einer Mission, angetrieben von OpenAI GPT-Live."
-      },
       "@timon/marketplace": {
         "label": "Plugin-Katalog",
         "description": "Durchsucht den von Timon signierten Online-Katalog der Plugins auf timon-ai.com und hält ihn offline bereit. Ausgeschaltet kontaktiert nichts die Website, und der Marketplace zeigt nur die installierten Plugins."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Sprachausgabe",
         "description": "Text-to-Speech für die Ausgabe von Missionen."
+      },
+      "gpt-live": {
+        "label": "GPT-Live-Stimme",
+        "description": "Live-Sprachunterhaltung mit einer Mission, angetrieben von OpenAI GPT-Live."
       }
     }
   },
