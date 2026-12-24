@@ -25,6 +25,12 @@ export type PluginClientInfo = {
   slots: string[];
   /** Manifest permissions: the browser half gates the kinds that need one (`missions:transcript`). */
   permissions?: string[];
+  /**
+   * A running package that holds the system API, so one Timon vouches for
+   * (`systemAccess`): its browser half may take back the route and the widget
+   * places a module had before it became a package.
+   */
+  system?: true;
 };
 
 export type PluginPublic = {
@@ -202,7 +208,7 @@ export function toPublicPlugin(
       : null,
     mascot: manifest?.mascot ? copyMascot(manifest.mascot) : null,
     client: bundle
-      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])] }
+      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])], ...(manifest?.system ? { system: true as const } : {}) }
       : null,
   };
 }
