@@ -129,7 +129,6 @@
       "app/notifications/page.tsx -> plugins-client/notifications/notification-feed-settings.tsx",
       "app/notifications/page.tsx -> plugins-client/notifications/notification-icon.tsx",
       "components/agent-editor/agent-editor.tsx -> plugins-client/secrets-vault/sheets/agent-secrets-tab.tsx",
-      "components/agent-editor/agent-menu.tsx -> plugins-client/bots/bots-islands.ts",
       "components/chat/chat-rails.tsx -> plugins-client/git/git-panel.tsx",
       "components/chat/chat-rails.tsx -> plugins-client/workflows/chat-trace-widget.tsx",
       "components/chat/composer.tsx -> plugins-client/git/git-branch-picker.tsx",

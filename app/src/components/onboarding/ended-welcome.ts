@@ -22,7 +22,7 @@ export type EndedWelcome = { agent: string; missionId: string };
  * looked up (`ended` undefined), the main TIM's chat waits rather than flash
  * the wrong conversation first.
  */
-export function botsChatMode(input: {
+export function mainAgentChatMode(input: {
   selected: string | null;
   main: string | null;
   caps: { firstRun?: boolean; mainAgentOnboarding?: boolean } | null;

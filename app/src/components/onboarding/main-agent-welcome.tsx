@@ -87,7 +87,7 @@ export function EndedWelcomeView({ Conversation, welcome }: {
   );
 }
 
-export function BotsEndedWelcome({ welcome }: { welcome: EndedWelcome }): ReactElement {
+export function EndedMainAgentWelcome({ welcome }: { welcome: EndedWelcome }): ReactElement {
   return <EndedWelcomeView Conversation={ProductConversation} welcome={welcome} />;
 }
 
@@ -158,7 +158,7 @@ function WelcomeEscape({ chat }: { chat: SetupChat }): ReactElement {
   );
 }
 
-export function BotsWelcomeView({ Conversation, chat, onMission, onClosed, onUnnamed }: {
+export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, onUnnamed }: {
   Conversation: ComponentType<WelcomeConversationProps>;
   chat: SetupChat;
   /** The conversation is on screen: the page keeps showing it once the welcome has ended. */
@@ -238,7 +238,7 @@ export function useShownOnce(ref: RefObject<HTMLElement | null>): boolean {
   return shown;
 }
 
-export function BotsWelcome({ onMission, onClosed }: {
+export function MainAgentWelcome({ onMission, onClosed }: {
   onMission: (agent: string, missionId: string) => void;
   onClosed: () => void;
 }): ReactElement {
@@ -247,7 +247,7 @@ export function BotsWelcome({ onMission, onClosed }: {
   const chat = useSetupChat({ shown });
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col">
-      <BotsWelcomeView
+      <MainAgentWelcomeView
         Conversation={ProductConversation}
         chat={chat}
         onMission={onMission}

@@ -14,23 +14,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ComponentType } from 'react';
 import { chatStepEntry } from '@/components/onboarding/setup-chat';
-import { botsChatMode, fetchEndedWelcome } from './ended-welcome';
+import { mainAgentChatMode, fetchEndedWelcome } from './ended-welcome';
 import type { WelcomeConversationProps } from './main-agent-welcome';
 
 test('the main TIM shows its welcome while the daemon holds it, and for the rest of the visit once it was on screen', () => {
   const pending = { firstRun: false, mainAgentOnboarding: true };
   const done = { firstRun: false, mainAgentOnboarding: false };
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: pending, welcomeAgent: null }), 'welcome');
-  assert.equal(botsChatMode({ selected: 'ada', main: 'nova', caps: pending, welcomeAgent: null }), 'chat', 'another TIM keeps its plain chat');
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: null, ended: null }), 'chat', 'a later visit, the welcome not the latest: the plain chat');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: pending, welcomeAgent: null }), 'welcome');
+  assert.equal(mainAgentChatMode({ selected: 'ada', main: 'nova', caps: pending, welcomeAgent: null }), 'chat', 'another TIM keeps its plain chat');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: null, ended: null }), 'chat', 'a later visit, the welcome not the latest: the plain chat');
   const ended = { agent: 'nova', missionId: 'm1' };
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: null, ended }), 'ended', 'a later visit: the welcome as it ended');
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: null }), 'hold', 'no flash of the plain chat while it is looked up');
-  assert.equal(botsChatMode({ selected: 'ada', main: 'nova', caps: done, welcomeAgent: null }), 'chat', 'another TIM never waits for it');
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: 'nova' }), 'welcome', 'ended in front of the reader: the same conversation stays');
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: null, welcomeAgent: null }), 'hold', 'no flash of the plain chat before the welcome');
-  assert.equal(botsChatMode({ selected: 'ada', main: 'nova', caps: null, welcomeAgent: null }), 'chat');
-  assert.equal(botsChatMode({ selected: 'nova', main: 'nova', caps: { firstRun: true, mainAgentOnboarding: true }, welcomeAgent: null }), 'chat');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: null, ended }), 'ended', 'a later visit: the welcome as it ended');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: null }), 'hold', 'no flash of the plain chat while it is looked up');
+  assert.equal(mainAgentChatMode({ selected: 'ada', main: 'nova', caps: done, welcomeAgent: null }), 'chat', 'another TIM never waits for it');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: done, welcomeAgent: 'nova' }), 'welcome', 'ended in front of the reader: the same conversation stays');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: null, welcomeAgent: null }), 'hold', 'no flash of the plain chat before the welcome');
+  assert.equal(mainAgentChatMode({ selected: 'ada', main: 'nova', caps: null, welcomeAgent: null }), 'chat');
+  assert.equal(mainAgentChatMode({ selected: 'nova', main: 'nova', caps: { firstRun: true, mainAgentOnboarding: true }, welcomeAgent: null }), 'chat');
 });
 
 test('the welcome resumes the open conversation, starts it for a named agent, sends an unnamed one back', () => {
@@ -104,7 +104,7 @@ type Rendered = {
 async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<void>, opts: { mounts?: number } = {}): Promise<void> {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { BotsWelcomeView } = await import('./main-agent-welcome');
+    const { MainAgentWelcomeView } = await import('./main-agent-welcome');
     const { useSetupChat } = await import('@/components/onboarding/setup-chat');
     const fake = daemon(state);
     const savedFetch = globalThis.fetch;
@@ -120,7 +120,7 @@ async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<v
     let closed = 0;
     function Harness(): ReturnType<typeof React.createElement> {
       const chat = useSetupChat({ fetcher: fake.fetcher, leave: () => { released += 1; } });
-      return React.createElement(BotsWelcomeView, {
+      return React.createElement(MainAgentWelcomeView, {
         Conversation, chat,
         onMission: (_agent: string, id: string) => { missions.push(id); },
         onClosed: () => { closed += 1; },

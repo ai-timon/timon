@@ -19,25 +19,22 @@
  * visit reopens it as it ended, as long as it is the main TIM's latest
  * conversation (`useEndedWelcome`).
  */
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Bot as BotIcon, PanelLeft, Plus } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { useIslandContentTypes } from '@/components/islands/island-content';
-import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { useStoredLayout } from '@/hooks/use-stored-layout';
+import { useSeededIslands } from '@/hooks/use-seeded-islands';
 import { t } from '@/lib/i18n';
-import { islandsScope, recallArrangement } from '@/lib/island-arrangements-io';
 import { openInIsland, useIslandBus } from '@/lib/island-bus';
 import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 import { useCapabilities } from '@/lib/capabilities';
 import { BOTS_ROUTE, botsRailContent, botsSeedTree, isBotsRailTab } from './bots-islands';
 import { BotsRail } from './bots-rail';
 import { useBotPick, useBotStates } from './bots-rail-widget';
-import { botsChatMode, useEndedWelcome } from '@/components/onboarding/ended-welcome';
-import { BotsEndedWelcome, BotsWelcome } from '@/components/onboarding/main-agent-welcome';
+import { mainAgentChatMode, useEndedWelcome } from '@/components/onboarding/ended-welcome';
+import { EndedMainAgentWelcome, MainAgentWelcome } from '@/components/onboarding/main-agent-welcome';
 import { CloisonnementStrip } from './cloisonnement';
 import { mainBotOf } from './types';
 import { linkedBot, useBots } from './use-bots';
@@ -46,29 +43,7 @@ import { agentLabel } from '@/lib/agent-label';
 // Loaded on demand: the page paints before the chat is fetched.
 const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
 
-/**
- * Lays the two islands out once per visit when the view's row is empty: the
- * first visit, or after the user brought the view down to its page alone —
- * that gesture holds until they leave, the next visit shows the rail again.
- */
-function useSeedBotsIslands(): void {
-  const pathname = usePathname();
-  const { key, view } = useWorkspaceLayout();
-  // The provider follows the route one render late: seeding before it names
-  // this view would lay the rail on the page just left.
-  const here = key && view === pathname ? key : null;
-  const row = useStoredLayout(here ? islandsScope(here) : null);
-  const registered = useIslandContentTypes();
-  const types = useMemo(() => new Map([...registered].map(([typeId, type]) => [typeId, type.options])), [registered]);
-  const seeded = useRef(new Set<string>());
-  useEffect(() => {
-    if (!here || !row.ready || row.raw !== null) return;
-    const scope = islandsScope(here);
-    if (seeded.current.has(scope)) return;
-    seeded.current.add(scope);
-    void recallArrangement(here, { id: 'bots', name: t('nav.bots'), createdAt: 0, tree: botsSeedTree(), menu: false }, types);
-  }, [here, row.ready, row.raw, types]);
-}
+const ISLANDS = { id: 'bots', name: () => t('nav.bots'), tree: botsSeedTree };
 
 export function BotsPage(): React.ReactElement {
   const params = useSearchParams();
@@ -78,7 +53,7 @@ export function BotsPage(): React.ReactElement {
   const [drawer, setDrawer] = useState(false);
   const states = useBotStates();
   const bus = useIslandBus();
-  useSeedBotsIslands();
+  useSeededIslands(ISLANDS);
 
   // The landing page after onboarding: with no bot named, the main one is
   // open, ready to talk to. `replace`: there is nothing to go back to.
@@ -92,7 +67,7 @@ export function BotsPage(): React.ReactElement {
   const selectedBot = useMemo(() => linkedBot(bots, asked), [bots, asked]);
   const selected = selectedBot?.name ?? null;
 
-  // The welcome, or the plain chat (`botsChatMode`).
+  // The welcome, or the plain chat (`mainAgentChatMode`).
   const caps = useCapabilities();
   const [welcomeMission, setWelcomeMission] = useState<{ agent: string; missionId: string } | null>(null);
   const onWelcomeMission = useCallback((agent: string, missionId: string) => setWelcomeMission({ agent, missionId }), []);
@@ -101,7 +76,7 @@ export function BotsPage(): React.ReactElement {
   // Looked up only where it can matter: the main TIM, the welcome over and not on screen in this visit.
   const welcomeOver = caps !== null && caps.firstRun === false && caps.mainAgentOnboarding !== true;
   const ended = useEndedWelcome(selected && selected === main && welcomeOver && welcomeAgent !== selected ? selected : null);
-  const chatMode = botsChatMode({ selected, main, caps, welcomeAgent, ended });
+  const chatMode = mainAgentChatMode({ selected, main, caps, welcomeAgent, ended });
 
   // The rail's own island is the usual way to pick. Without it — a phone,
   // where islands become tabs, or the island closed — a drawer stands in.
@@ -150,9 +125,9 @@ export function BotsPage(): React.ReactElement {
              canonicalising the URL back to `/chat`. */
           <Suspense fallback={null}>
             {chatMode === 'welcome'
-              ? <BotsWelcome key={`welcome:${selected}`} onMission={onWelcomeMission} onClosed={onWelcomeClosed} />
+              ? <MainAgentWelcome key={`welcome:${selected}`} onMission={onWelcomeMission} onClosed={onWelcomeClosed} />
               : chatMode === 'ended' && ended
-                ? <BotsEndedWelcome key={`ended:${ended.missionId}`} welcome={ended} />
+                ? <EndedMainAgentWelcome key={`ended:${ended.missionId}`} welcome={ended} />
                 : chatMode === 'chat' && <ChatClient key={selected} forcedAgent={selected} compact chromeComplet />}
           </Suspense>
         ) : loading ? (
