@@ -249,6 +249,10 @@
       "tts": {
         "label": "Speech",
         "description": "Reads answers aloud."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "The chat's Skills card: switch the agent's skills on and off."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/files-widget": {
         "label": "Files",
         "description": "The chat's Files card: browse and edit the files of the agent's working folder."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "The chat's Skills card: switch the agent's skills on and off."
       },
       "@timon/mcp-apps": {
         "label": "Official connectors",

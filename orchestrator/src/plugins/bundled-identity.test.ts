@@ -44,17 +44,12 @@ test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
   assert.deepEqual(bundledIdentity('@timon/kanban').kind, ['page', 'widget']);
   assert.deepEqual(bundledIdentity('@timon/kanban').slots, ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings']);
   // TODO #311: the code pipeline paints nothing any more. TODO #356, #357:
-  // the chat's Files, Skills and MCP cards are widgets of their own, so the
-  // agents module leaves both chat rails.
+  // the chat's Files, Skills and MCP cards are widgets of their own (the last
+  // two are packages), so the agents module leaves both chat rails.
   assert.deepEqual(bundledIdentity('@timon/kanban-code').kind, ['behavior']);
   assert.deepEqual(bundledIdentity('@timon/files-widget').kind, ['widget']);
   assert.deepEqual(bundledIdentity('@timon/files-widget').slots, ['chat.left.widget']);
   assert.equal(bundledIdentity('@timon/files-widget').route, null);
-  for (const id of ['@timon/skills-widget']) {
-    assert.deepEqual(bundledIdentity(id).kind, ['widget'], id);
-    assert.deepEqual(bundledIdentity(id).slots, ['chat.right.widget'], id);
-    assert.equal(bundledIdentity(id).route, null, id);
-  }
   assert.deepEqual(bundledIdentity('@timon/agents').slots, ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access']);
   // One menu entry for agents and projects: the grid is a view of `/agents`.
   assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);

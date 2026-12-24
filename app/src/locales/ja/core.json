@@ -2185,10 +2185,6 @@
       "pathCopied": "パスをコピーしました",
       "pathCopyFailed": "パスをコピーできませんでした (ブラウザーがクリップボードへのアクセスを拒否しました)"
     },
-    "less": "閉じる",
-    "attachedClickToDetach": "割り当て済み — クリックで解除",
-    "clickToAttach": "クリックしてエージェントに割り当て",
-    "availableNatively": "Claude Code エージェントだけがネイティブに読み込み、Codex など他のバックエンドは読み込みません (割り当て不可)",
     "stepIndex": "ステップ {n}",
     "editAgent": "{name} を編集",
     "thinkingLabel": "推論",
@@ -2610,10 +2606,6 @@
       "title": "ミッションの詳細",
       "description": "チャットで開いているミッション: 状態、モデル、コスト。"
     },
-    "agentSkills": {
-      "title": "エージェントのスキル",
-      "description": "チャットで開いているエージェントのスキル。オン・オフを切り替えられます。"
-    },
     "trace": {
       "title": "ミッションのトレース",
       "description": "チャットで開いているミッションの詳細なトレース: ターンとツール呼び出し。"
@@ -2674,7 +2666,6 @@
     "transparent": "透明な背景",
     "untitled": "タイトルを隠す",
     "detach": "タブを切り離す",
-    "manage": "管理",
     "tabs": "ウィジェット",
     "insert": "ここに挿入",
     "append": "下に追加",

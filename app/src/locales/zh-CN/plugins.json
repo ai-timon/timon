@@ -161,6 +161,10 @@
       "tts": {
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
+      },
+      "skills-widget": {
+        "label": "技能",
+        "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
       }
     },
     "modules": {
@@ -331,10 +335,6 @@
       "@timon/files-widget": {
         "label": "文件",
         "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
-      },
-      "@timon/skills-widget": {
-        "label": "技能",
-        "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
       },
       "@timon/mcp-apps": {
         "label": "官方连接器",

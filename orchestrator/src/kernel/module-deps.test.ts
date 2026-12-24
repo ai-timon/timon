@@ -186,21 +186,3 @@ test('@timon/files-widget depends on @timon/agents and switches off alone', () =
   assert.equal(byId.get('@timon/files-widget')?.disabled, true);
   assert.equal(byId.get('@timon/agents')?.disabled, false);
 });
-
-/**
- * TODO #357: the Skills card reads the skills routes of the core agents
- * module, like Files, and switches off on its own.
- */
-test('@timon/skills-widget depends on @timon/agents and switches off alone', () => {
-  const entry = CATALOG.find((m) => m.id === '@timon/skills-widget');
-  assert.deepEqual(entry?.dependsOn, ['@timon/agents']);
-  assert.equal(entry?.clientOnly, true, 'the routes stay in the core, no host half');
-  const base = config();
-  const byId = new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, '@timon/skills-widget': false } }, capabilities: ['git'] })
-      .map((d) => [d.id, d]),
-  );
-  assert.equal(byId.get('@timon/skills-widget')?.disabled, true);
-  assert.equal(byId.get('@timon/files-widget')?.disabled, false);
-  assert.equal(byId.get('@timon/agents')?.disabled, false);
-});

@@ -2185,10 +2185,6 @@
       "pathCopied": "Percorso copiato",
       "pathCopyFailed": "Impossibile copiare il percorso (appunti negati dal browser)"
     },
-    "less": "meno",
-    "attachedClickToDetach": "Collegata — clicca per scollegare",
-    "clickToAttach": "Clicca per collegarla all’agente",
-    "availableNatively": "Caricata in modo nativo solo dagli agenti Claude Code, non da altri backend come Codex (non collegabile)",
     "stepIndex": "passo {n}",
     "editAgent": "Modifica {name}",
     "thinkingLabel": "Ragionamento",
@@ -2610,10 +2606,6 @@
       "title": "Dettagli della missione",
       "description": "La missione aperta nella chat: il suo stato, modello e costo."
     },
-    "agentSkills": {
-      "title": "Skill dell’agente",
-      "description": "Le skill dell’agente aperto nella chat, da attivare o disattivare."
-    },
     "trace": {
       "title": "Traccia della missione",
       "description": "La traccia passo per passo della missione aperta nella chat: i suoi turni e le chiamate agli strumenti."
@@ -2674,7 +2666,6 @@
     "transparent": "Sfondo trasparente",
     "untitled": "Nascondi il titolo",
     "detach": "Scollega la scheda",
-    "manage": "Gestisci",
     "tabs": "Widget",
     "insert": "Inserisci qui",
     "append": "Aggiungi sotto",

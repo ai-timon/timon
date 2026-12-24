@@ -2185,10 +2185,6 @@
       "pathCopied": "Skopiowano ścieżkę",
       "pathCopyFailed": "Nie udało się skopiować ścieżki (przeglądarka odmówiła dostępu do schowka)"
     },
-    "less": "mniej",
-    "attachedClickToDetach": "Dołączona — kliknij, aby odłączyć",
-    "clickToAttach": "Kliknij, aby dołączyć do agenta",
-    "availableNatively": "Wczytywana natywnie tylko przez agentów Claude Code, nie przez inne backendy, jak Codex (nie można dołączyć)",
     "stepIndex": "krok {n}",
     "editAgent": "Edytuj {name}",
     "thinkingLabel": "Rozumowanie",
@@ -2610,10 +2606,6 @@
       "title": "Szczegóły misji",
       "description": "Misja otwarta w czacie: jej stan, model i koszt."
     },
-    "agentSkills": {
-      "title": "Umiejętności agenta",
-      "description": "Umiejętności agenta otwartego w czacie, do włączania i wyłączania."
-    },
     "trace": {
       "title": "Ślad misji",
       "description": "Ślad krok po kroku misji otwartej w czacie: jej tury i wywołania narzędzi."
@@ -2674,7 +2666,6 @@
     "transparent": "Przezroczyste tło",
     "untitled": "Ukryj tytuł",
     "detach": "Odłącz kartę",
-    "manage": "Zarządzaj",
     "tabs": "Widżety",
     "insert": "Wstaw tutaj",
     "append": "Dodaj poniżej",

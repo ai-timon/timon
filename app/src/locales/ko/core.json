@@ -2185,10 +2185,6 @@
       "pathCopied": "경로가 복사되었습니다",
       "pathCopyFailed": "경로를 복사할 수 없습니다 (브라우저가 클립보드 액세스를 거부함)"
     },
-    "less": "접기",
-    "attachedClickToDetach": "연결됨 — 클릭하면 해제",
-    "clickToAttach": "클릭해 에이전트에 연결",
-    "availableNatively": "Claude Code 에이전트만 기본으로 불러오며, Codex 등 다른 백엔드는 불러오지 않습니다 (연결 불가)",
     "stepIndex": "{n}단계",
     "editAgent": "{name} 편집",
     "thinkingLabel": "추론",
@@ -2610,10 +2606,6 @@
       "title": "미션 세부 정보",
       "description": "채팅에 열린 미션: 상태, 모델, 비용."
     },
-    "agentSkills": {
-      "title": "에이전트 스킬",
-      "description": "채팅에 열린 에이전트의 스킬. 켜거나 끌 수 있습니다."
-    },
     "trace": {
       "title": "미션 추적",
       "description": "채팅에 열린 미션의 단계별 추적: 턴과 도구 호출."
@@ -2674,7 +2666,6 @@
     "transparent": "투명한 배경",
     "untitled": "제목 숨기기",
     "detach": "탭 분리",
-    "manage": "관리",
     "tabs": "위젯",
     "insert": "여기에 삽입",
     "append": "아래에 추가",

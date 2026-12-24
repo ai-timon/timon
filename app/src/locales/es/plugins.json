@@ -294,10 +294,6 @@
         "label": "Archivos",
         "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
       },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
-      },
       "@timon/mcp-apps": {
         "label": "Conectores oficiales",
         "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voz",
         "description": "Síntesis de voz para la salida de las misiones."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
       }
     }
   },

@@ -2102,10 +2102,6 @@
       "pathCopied": "Path copied",
       "pathCopyFailed": "Could not copy the path (clipboard denied by the browser)"
     },
-    "less": "less",
-    "attachedClickToDetach": "Attached — click to detach",
-    "clickToAttach": "Click to attach to the agent",
-    "availableNatively": "Loaded natively by Claude Code agents only, not by other backends such as Codex (not attachable)",
     "stepIndex": "step {n}",
     "editAgent": "Edit {name}",
     "thinkingLabel": "Reasoning",
@@ -2596,10 +2592,6 @@
       "title": "Mission details",
       "description": "The mission open in the chat: its state, model and cost."
     },
-    "agentSkills": {
-      "title": "Agent skills",
-      "description": "The skills of the agent open in the chat, to switch on or off."
-    },
     "trace": {
       "title": "Mission trace",
       "description": "The step-by-step trace of the mission open in the chat: its turns and tool calls."
@@ -2653,7 +2645,6 @@
     "transparent": "Transparent background",
     "untitled": "Hide title",
     "detach": "Detach tab",
-    "manage": "Manage",
     "tabs": "Widgets",
     "insert": "Insert here",
     "append": "Add below",

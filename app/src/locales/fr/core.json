@@ -2102,10 +2102,6 @@
       "pathCopied": "Chemin copié",
       "pathCopyFailed": "Copie du chemin impossible (presse-papiers refusé par le navigateur)"
     },
-    "less": "moins",
-    "attachedClickToDetach": "Attaché — clic pour détacher",
-    "clickToAttach": "Clic pour attacher à l'agent",
-    "availableNatively": "Chargé nativement par les agents Claude Code seulement, pas par les autres backends comme Codex (non attachable)",
     "stepIndex": "étape {n}",
     "editAgent": "Modifier {name}",
     "thinkingLabel": "Réflexion",
@@ -2596,10 +2592,6 @@
       "title": "Détails de la mission",
       "description": "La mission ouverte dans le chat : son état, son modèle et son coût."
     },
-    "agentSkills": {
-      "title": "Skills de l'agent",
-      "description": "Les skills de l'agent ouvert dans le chat, à activer ou désactiver."
-    },
     "trace": {
       "title": "Trace de la mission",
       "description": "La trace pas à pas de la mission ouverte dans le chat : ses tours et appels d'outils."
@@ -2653,7 +2645,6 @@
     "transparent": "Fond transparent",
     "untitled": "Masquer le titre",
     "detach": "Détacher l’onglet",
-    "manage": "Gérer",
     "tabs": "Widgets",
     "insert": "Insérer ici",
     "append": "Ajouter en dessous",

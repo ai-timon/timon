@@ -166,7 +166,7 @@ test('widget:files-widget opens the Files card; widget:agents no longer does', a
 test('widget:skills-widget and widget:mcp-widget open their card only; widget:agents opens neither', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const skills = toPublicBundled(row('@timon/skills-widget'));
+  const skills = packagedPlugin('skills-widget');
   const mcp = packagedPlugin('mcp-widget');
   const agents = toPublicBundled({ ...row('@timon/agents'), tier: 'core' });
   const gallery = [agents, skills, mcp];
@@ -182,7 +182,7 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
   const withSkills = seen(['widget:skills-widget']);
   assert.ok('widgets' in withSkills);
   assert.deepEqual(withSkills.widgets, ['skills-widget']);
-  assert.deepEqual(withSkills.plugins, ['@timon/skills-widget']);
+  assert.deepEqual(withSkills.plugins, ['@timon/skills-widget', 'skills-widget']);
 
   const withMcp = seen(['widget:mcp-widget']);
   assert.ok('widgets' in withMcp);

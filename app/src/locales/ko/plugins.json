@@ -294,10 +294,6 @@
         "label": "파일",
         "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
       },
-      "@timon/skills-widget": {
-        "label": "스킬",
-        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
-      },
       "@timon/mcp-apps": {
         "label": "공식 커넥터",
         "description": "MCP 탭의 공식 커넥터: GitHub, Linear, Notion 등 게시자의 원격 MCP 서버를 한 번에 연결합니다."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "음성",
         "description": "미션 출력을 음성으로 읽어 줍니다."
+      },
+      "skills-widget": {
+        "label": "스킬",
+        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
       }
     }
   },

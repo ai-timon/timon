@@ -133,9 +133,8 @@ test('the Files card has its own checkbox, owned by @timon/files-widget (TODO #3
 });
 
 test('the Skills and MCP cards have their own checkboxes, owned by their -widget plugins (TODO #357)', async () => {
-  const { toPublicBundled } = await import('./plugins/public.js');
-  const skills = toPublicBundled({ id: '@timon/skills-widget', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' });
-  for (const [short, card] of [['skills-widget', skills], ['mcp-widget', packagedPlugin('mcp-widget')]] as const) {
+  for (const short of ['skills-widget', 'mcp-widget']) {
+    const card = packagedPlugin(short);
     const byPerm = new Map(permissionCatalog([card]).actions.map((a) => [a.permission, a]));
     assert.equal(byPerm.get(`widget:${short}`)?.pluginId, card.id);
     const off = permissionCatalog([{ ...card, state: 'disabled' }]).actions.map((a) => a.permission);

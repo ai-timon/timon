@@ -59,7 +59,6 @@ import {
 } from './chat-columns';
 import { MissionRail } from './mission-rail';
 import { MissionCard } from './mission-card';
-import { SkillsCard } from './skills-card';
 import { AgentTodosCard } from './agent-todos-card';
 import type { Agent, AgentTodo, McpItem, MissionSummary, SkillItem } from './chat-types';
 import { accountConnectorsBlocked, type AccountConnectorsPolicy, type AccountConnectorsState } from '@/lib/account-connectors';
@@ -192,6 +191,32 @@ export function useChatRail(): ChatRailValue | null {
   return useContext(ChatRailContext);
 }
 
+export type ChatSkills = {
+  /** The skills the agent can see; `attached`: a skill of Timon it was given. */
+  skills: (SkillItem & { attached: boolean })[];
+  /** Read at least once: before, an empty list says nothing about the skills. */
+  read: boolean;
+  toggle: (id: string) => void;
+};
+
+/**
+ * The skills of the agent open in the chat, for a card that attaches them;
+ * `null` outside a chat. Using it is what makes the chat read them.
+ */
+export function useChatSkills(): ChatSkills | null {
+  const chat = useContext(ChatRailContext);
+  const info = useContext(ChatInfoContext);
+  const shown = info?.onSkillsShown;
+  useEffect(() => { shown?.(); }, [shown]);
+  if (!chat || !info) return null;
+  const attached = new Set(chat.agent.skills ?? []);
+  return {
+    skills: info.allSkills.map((skill) => ({ ...skill, attached: skill.source === 'timon' && attached.has(skill.id) })),
+    read: info.skillsRead,
+    toggle: info.onToggleSkill,
+  };
+}
+
 export type ChatMcp = {
   /** The servers the agent may be given; `given`: the ones it is. */
   servers: (McpItem & { given: boolean })[];
@@ -294,18 +319,6 @@ function MissionCardWidget() {
       onNew={chat.onNew}
       newMission={chat.newMission}
     />
-  );
-}
-
-/** The agent's skills: the client half of `@timon/agents`. */
-function SkillsWidget() {
-  const chat = useContext(ChatRailContext);
-  const info = useContext(ChatInfoContext);
-  const shown = info?.onSkillsShown;
-  useEffect(() => { shown?.(); }, [shown]);
-  if (!chat || !info) return null;
-  return (
-    <SkillsCard agent={chat.agent} allSkills={info.allSkills} read={info.skillsRead} onToggleSkill={info.onToggleSkill} />
   );
 }
 
@@ -445,17 +458,6 @@ const REGISTRATIONS: Registration[] = [
     key: 'mission',
     widget: card('missionDetails', { height: 260, minHeight: 150 }),
     Component: MissionCardWidget,
-  },
-  // Its own plugin (TODO #357), like Files: the skills routes stay in the core
-  // `@timon/agents`, which it depends on. `formerIds` keeps the place a user
-  // gave the card under `agents`.
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/skills-widget',
-    key: 'skills',
-    widget: card('agentSkills', { height: 260, minHeight: 140, formerIds: ['plugin:@timon/agents:skills'] }),
-    Component: SkillsWidget,
-    uiZone: 'chat.panel.skills',
   },
   {
     zone: CHAT_RIGHT_ZONE,

@@ -1,21 +1,20 @@
-'use client';
-
-import { useState } from 'react';
-import Link from 'next/link';
+/** The skills an agent can use, by where they come from; those of Timon are attached and detached with a click. */
+import { createElement, Fragment, useState } from 'react';
 import { ChevronDown, ChevronRight, Settings2 } from 'lucide-react';
+import { cn } from '@timon/ui';
+import { Link, useChatSkills, widgetButtonClass } from '@timon/system';
+import { t } from './strings.js';
 
-import { cn } from '@/lib/utils';
-import { widgetButtonClass } from '@/components/widget-toolbar';
-import { t as i18n } from '@/lib/i18n';
-import { BRAND } from '@/lib/brand';
-import type { Agent, SkillItem, SkillSource } from './chat-types';
+type SkillSource = NonNullable<ReturnType<typeof useChatSkills>>['skills'][number]['source'];
+
+const CATALOG = '/plugins/skills';
 
 /** Skill display sections (panel + popup), in order. */
 // Project first, like the composer's slash popup: the rail and the popup
 // disagreeing on what comes first is how one learns to trust neither.
 const SKILL_SECTIONS: { source: SkillSource; label: string }[] = [
   { source: 'project', label: 'Project' },
-  { source: 'timon', label: BRAND.displayName },
+  { source: 'timon', label: 'Timon' },
   { source: 'claude-user', label: 'Global' },
   { source: 'plugin', label: 'Plugins' },
 ];
@@ -24,56 +23,39 @@ const SKILL_SECTIONS: { source: SkillSource; label: string }[] = [
  *  arrow (≈ 2 lines in the right panel's narrow column). */
 const SKILL_COLLAPSED = 6;
 
-/**
- * The agent's skills — extracted verbatim from `MissionInfoPanel`.
- *
- * The "manage" link was the action of the section header; a card's header
- * belongs to the host (handle, close cross), so it moves back into the body.
- */
-export function SkillsCard({
-  agent,
-  allSkills,
-  read,
-  onToggleSkill,
-}: {
-  agent: Agent;
-  allSkills: SkillItem[];
-  /** The skills are read on first need: until that read is done, an empty
-   *  list says nothing about the skills. */
-  read: boolean;
-  onToggleSkill: (id: string) => void;
-}) {
+export function SkillsCard() {
+  const chat = useChatSkills();
   const [expandedSkills, setExpandedSkills] = useState<Set<SkillSource>>(new Set());
-  const activeSkills = new Set(agent.skills || []);
+  if (!chat) return null;
+  const { skills } = chat;
 
   return (
     <div className="px-3 pb-3">
       <div className="flex h-9 items-center justify-end">
         <Link
           prefetch={false}
-          href="/plugins/skills"
-          title={i18n('widgets.manage')}
-          aria-label={i18n('widgets.manage')}
+          href={CATALOG}
+          title={t('panel.manage')}
+          aria-label={t('panel.manage')}
           className={widgetButtonClass({ iconOnly: true })}
         >
           <Settings2 className="size-3.5" />
         </Link>
       </div>
-      {allSkills.length === 0 && !read ? (
-        <p role="status" className="text-[11.5px] text-muted-foreground/70">{i18n('common.loading')}</p>
-      ) : allSkills.length === 0 ? (
+      {skills.length === 0 && !chat.read ? (
+        <p role="status" className="text-[11.5px] text-muted-foreground/70">{t('panel.loading')}</p>
+      ) : skills.length === 0 ? (
         <p className="text-[11.5px] text-muted-foreground/70">
-          {i18n('chatCards.skillsEmpty')}{' '}
-          <Link prefetch={false} href="/plugins/skills" className="text-primary">
-            {/* i18n-exempt: route path */}
-            /plugins/skills
+          {t('panel.empty')}{' '}
+          <Link prefetch={false} href={CATALOG} className="text-primary">
+            {CATALOG}
           </Link>
           .
         </p>
       ) : (
         <div className="space-y-2.5">
           {SKILL_SECTIONS.map((sec) => {
-            const items = allSkills.filter((s) => s.source === sec.source && !s.shadowed);
+            const items = skills.filter((s) => s.source === sec.source && !s.shadowed);
             if (items.length === 0) return null;
             const expanded = expandedSkills.has(sec.source);
             const collapsible = items.length > SKILL_COLLAPSED;
@@ -99,7 +81,7 @@ export function SkillsCard({
                     >
                       {expanded ? (
                         <>
-                          {i18n('chatPage.less')} <ChevronDown className="size-3" />
+                          {t('panel.less')} <ChevronDown className="size-3" />
                         </>
                       ) : (
                         <>
@@ -112,17 +94,17 @@ export function SkillsCard({
                 <div className="flex flex-wrap gap-1.5">
                   {shown.map((s) => {
                     const timon = s.source === 'timon';
-                    const on = timon && activeSkills.has(s.id);
+                    const on = timon && s.attached;
                     return (
                       <button
                         key={s.source + ':' + s.id}
                         type="button"
-                        onClick={() => onToggleSkill(s.id)}
+                        onClick={() => chat.toggle(s.id)}
                         title={timon
-                          ? (on ? i18n('chatPage.attachedClickToDetach') : i18n('chatPage.clickToAttach'))
+                          ? (on ? t('panel.attached') : t('panel.attach'))
                           : s.source === 'project'
-                            ? i18n('chatPage.availableNatively')
-                            : i18n('skillMission.notAttachable', { brand: BRAND.displayName })}
+                            ? t('panel.native')
+                            : t('panel.notAttachable')}
                         className={cn(
                           'rounded-md border px-2 py-0.5 text-[11px] transition-colors',
                           on

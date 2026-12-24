@@ -2185,10 +2185,6 @@
       "pathCopied": "Pfad kopiert",
       "pathCopyFailed": "Der Pfad konnte nicht kopiert werden (Zwischenablage vom Browser verweigert)"
     },
-    "less": "weniger",
-    "attachedClickToDetach": "Zugeordnet — klicken zum Lösen",
-    "clickToAttach": "Klicken, um dem Agenten zuzuordnen",
-    "availableNatively": "Nur von Claude-Code-Agenten nativ geladen, nicht von anderen Backends wie Codex (nicht zuordenbar)",
     "stepIndex": "Schritt {n}",
     "editAgent": "{name} bearbeiten",
     "thinkingLabel": "Reasoning",
@@ -2610,10 +2606,6 @@
       "title": "Missionsdetails",
       "description": "Die im Chat geöffnete Mission: Zustand, Modell und Kosten."
     },
-    "agentSkills": {
-      "title": "Agenten-Skills",
-      "description": "Die Skills des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
-    },
     "trace": {
       "title": "Missions-Trace",
       "description": "Der Schritt-für-Schritt-Trace der im Chat geöffneten Mission: ihre Turns und Tool-Aufrufe."
@@ -2674,7 +2666,6 @@
     "transparent": "Transparenter Hintergrund",
     "untitled": "Titel ausblenden",
     "detach": "Tab lösen",
-    "manage": "Verwalten",
     "tabs": "Widgets",
     "insert": "Hier einfügen",
     "append": "Darunter hinzufügen",

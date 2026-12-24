@@ -294,10 +294,6 @@
         "label": "File",
         "description": "La scheda File della chat: sfoglia e modifica i file della cartella di lavoro dell’agente."
       },
-      "@timon/skills-widget": {
-        "label": "Skill",
-        "description": "La scheda Skill della chat: attiva e disattiva le skill dell’agente."
-      },
       "@timon/mcp-apps": {
         "label": "Connettori ufficiali",
         "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voce",
         "description": "Sintesi vocale per l’output delle missioni."
+      },
+      "skills-widget": {
+        "label": "Skill",
+        "description": "La scheda Skill della chat: attiva e disattiva le skill dell’agente."
       }
     }
   },

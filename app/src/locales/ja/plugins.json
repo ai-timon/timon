@@ -294,10 +294,6 @@
         "label": "ファイル",
         "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
       },
-      "@timon/skills-widget": {
-        "label": "スキル",
-        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
-      },
       "@timon/mcp-apps": {
         "label": "公式コネクタ",
         "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
@@ -610,6 +606,10 @@
       "tts": {
         "label": "読み上げ",
         "description": "ミッションの出力のテキスト読み上げ。"
+      },
+      "skills-widget": {
+        "label": "スキル",
+        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
       }
     }
   },

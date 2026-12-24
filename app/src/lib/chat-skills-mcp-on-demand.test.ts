@@ -38,17 +38,11 @@ type ChatOptions = {
   card?: 'skills' | 'mcp';
 };
 
-/** The card as it ships: in the chat, or in the package it became. */
+/** The card, from the package that ships it. */
 async function cardOf(key?: 'skills' | 'mcp'): Promise<{ Component?: React.ComponentType; dispose: () => void }> {
   if (!key) return { dispose: () => {} };
-  if (key === 'mcp') {
-    const { surfaces, dispose } = await packageSurfaces('mcp-widget');
-    return { Component: surfaces.find((s) => s.key === key)!.Component, dispose };
-  }
-  const { visibleRegistrations } = await import('../components/chat/chat-rails');
-  const entry = visibleRegistrations(null).find((i) => i.key === key);
-  assert.ok(entry, `the ${key} card registers`);
-  return { Component: entry.Component as React.ComponentType, dispose: () => {} };
+  const { surfaces, dispose } = await packageSurfaces(`${key}-widget`);
+  return { Component: surfaces.find((s) => s.key === key)!.Component, dispose };
 }
 
 async function chatDom(skills: () => Reply = () => Response.json({ skills: SKILLS }), options: ChatOptions = {}) {

@@ -2212,10 +2212,6 @@
       "pathCopied": "路径已复制",
       "pathCopyFailed": "无法复制路径（浏览器拒绝访问剪贴板）"
     },
-    "less": "收起",
-    "attachedClickToDetach": "已添加，点击移除",
-    "clickToAttach": "点击添加到智能体",
-    "availableNatively": "仅由 Claude Code 智能体原生加载，Codex 等其他后端不加载（无法手动添加）",
     "stepIndex": "第 {n} 步",
     "editAgent": "编辑 {name}",
     "thinkingLabel": "推理",
@@ -2669,10 +2665,6 @@
       "title": "任务会话详情",
       "description": "查看当前聊天中任务会话的状态、模型和费用。"
     },
-    "agentSkills": {
-      "title": "智能体技能",
-      "description": "查看并启用或停用当前聊天中智能体的技能。"
-    },
     "trace": {
       "title": "任务会话追踪",
       "description": "逐步查看当前聊天中任务会话的对话轮次和工具调用。"
@@ -2733,7 +2725,6 @@
     "transparent": "透明背景",
     "untitled": "隐藏标题",
     "detach": "拆分标签页",
-    "manage": "管理",
     "tabs": "小组件",
     "insert": "插入到此处",
     "append": "添加到下方",

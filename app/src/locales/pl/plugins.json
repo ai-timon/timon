@@ -294,10 +294,6 @@
         "label": "Pliki",
         "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
       },
-      "@timon/skills-widget": {
-        "label": "Umiejętności",
-        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
-      },
       "@timon/mcp-apps": {
         "label": "Oficjalne konektory",
         "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
+      },
+      "skills-widget": {
+        "label": "Umiejętności",
+        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
       }
     }
   },

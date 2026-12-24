@@ -1,6 +1,5 @@
 {
   "chatCards": {
-    "skillsEmpty": "No skills installed. Create one from",
     "toolError": "error",
     "toolInterrupted": "interrupted",
     "toolInterruptedLabel": "{label} (interrupted)",

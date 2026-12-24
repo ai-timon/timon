@@ -10,6 +10,7 @@ import type { Agent } from '@/components/chat/chat-types';
 import { packageSurfaces } from '@/lib/package-client-test-dom';
 
 const CARDS = [
+  { pkg: 'skills-widget', key: 'skills', slot: 'chat.right.widget', zone: 'chat.panel.skills', title: 'Agent skills', formerIds: ['plugin:@timon/skills-widget:skills', 'plugin:@timon/agents:skills'] },
   { pkg: 'mcp-widget', key: 'mcp', slot: 'chat.right.widget', zone: 'chat.panel.mcp', title: 'MCP servers', formerIds: ['plugin:@timon/mcp-widget:mcp', 'plugin:@timon/agents:mcp'] },
 ] as const;
 
@@ -120,4 +121,27 @@ test('mcp-widget: account connectors blocked for everyone are off, and their swi
   const held = host.querySelector<HTMLButtonElement>('[role=switch]')!;
   assert.deepEqual([held.disabled, held.getAttribute('aria-checked')], [true, 'true']);
   assert.match(host.textContent ?? '', /blocked for every agent/);
+});
+
+test('skills-widget: the skills by source, a click attaches one, and what the agent has is marked', async (t) => {
+  const toggled: string[] = [];
+  const skill = (id: string, source: string, over = {}) => ({ id, title: id, source, ...over });
+  const { host, button, click } = await paint(t, 'skills-widget', { skills: ['brew-0', 'sweep'] }, {
+    allSkills: [
+      ...Array.from({ length: 8 }, (_, i) => skill(`brew-${i}`, 'timon')),
+      skill('sweep', 'project'), skill('hidden', 'project', { shadowed: true }), skill('nap', 'claude-user'),
+    ] as ChatInfoValue['allSkills'],
+    skillsRead: true, onToggleSkill: (id) => { toggled.push(id); },
+  });
+  const on = (name: string) => button(name).className.includes('text-primary');
+  assert.deepEqual([on('/brew-0'), on('/brew-1'), on('/sweep')], [true, false, false], 'only a skill of Timon is attached');
+  assert.equal(host.textContent!.includes('/hidden'), false);
+  assert.match(button('/sweep').title, /Claude Code/);
+  assert.match(button('/nap').title, /import it into Timon/);
+  assert.equal(host.textContent!.includes('/brew-7'), false);
+  await click('+2');
+  assert.ok(button('/brew-7'));
+  await click('/brew-1');
+  assert.deepEqual(toggled, ['brew-1']);
+  assert.equal(host.querySelector('a')?.getAttribute('href'), '/plugins/skills');
 });

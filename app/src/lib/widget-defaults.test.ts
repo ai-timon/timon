@@ -15,7 +15,7 @@ const ids = [
   'plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish',
   'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
-  'plugin:docker-supervision:docker', 'plugin:@timon/skills-widget:skills', 'plugin:mcp-widget:mcp',
+  'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
   'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
@@ -172,7 +172,7 @@ test('/chat keeps its own rule: a stored row is not re-seeded', () => {
 });
 
 test('the Skills and MCP cards take over their places and their tab stack under @timon/agents (TODO #357)', () => {
-  const skills = 'plugin:@timon/skills-widget:skills';
+  const skills = 'plugin:skills-widget:skills';
   const mcp = 'plugin:mcp-widget:mcp';
   const stack = 'stack:chat.right.skills:1';
   const stored = [
@@ -180,7 +180,7 @@ test('the Skills and MCP cards take over their places and their tab stack under 
     { id: 'plugin:@timon/agents:mcp', rail: 'chat.right.widget', rang: 2, hauteur: 300, group: stack, activeTab: true },
   ];
   const renamed: WidgetConstraints[] = [
-    { id: skills, defaultHeight: 260, minHeight: 140, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/agents:skills'] },
+    { id: skills, defaultHeight: 260, minHeight: 140, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/skills-widget:skills', 'plugin:@timon/agents:skills'] },
     { id: mcp, defaultHeight: 220, minHeight: 120, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/mcp-widget:mcp', 'plugin:@timon/agents:mcp'] },
   ];
   const merged = mergeWorkspaceWidgets(stored, renamed, '/chat', true);

@@ -158,9 +158,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/ui-layout': identity(['layout', 'widget'], { slots: ['root', 'cockpit.widget'], declares: LAYOUT_DECLARES }),
   '@timon/ui-theme': identity('theme', { slots: ['theme', 'settings.section'] }),
   '@timon/backends': identity('behavior', { slots: ['settings.section', 'settings.provider.section', 'model.picker', 'providers.cli', 'providers.row'] }),
-  // No chat card left: Files and Skills are `@timon/files-widget` and
-  // `@timon/skills-widget`, MCP the package `mcp-widget` (TODO #356, #357),
-  // which still read the routes served here.
+  // No chat card left: Files is `@timon/files-widget`, Skills and MCP the
+  // packages `skills-widget` and `mcp-widget` (TODO #356, #357), which still
+  // read the routes served here.
   '@timon/agents': identity(['page', 'widget'], {
     route: '/agents',
     // `agent.mascot`: the meerkat, default occupant of the boot slot.
@@ -182,8 +182,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // it and nothing else does (TODO #356). `-widget`: a plugin that is only the
   // card of a rail, not the system it shows (`docs/PLUGINS.md`).
   '@timon/files-widget': widget(['chat.left.widget']),
-  // The chat's Skills card, same reasoning (TODO #357).
-  '@timon/skills-widget': widget(['chat.right.widget']),
   // The official connectors: a section at the head of the MCP tab, and the
   // `apps.card` slot its cards are painted by. `/apps` is gone (it redirects).
   '@timon/mcp-apps': identity('behavior', { slots: ['mcp.featured', 'apps.card'] }),

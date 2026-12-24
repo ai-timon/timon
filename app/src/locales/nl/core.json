@@ -2185,10 +2185,6 @@
       "pathCopied": "Pad gekopieerd",
       "pathCopyFailed": "Kan het pad niet kopiëren (klembord geweigerd door de browser)"
     },
-    "less": "minder",
-    "attachedClickToDetach": "Gekoppeld — klik om los te koppelen",
-    "clickToAttach": "Klik om aan de agent te koppelen",
-    "availableNatively": "Alleen native geladen door Claude Code-agents, niet door andere backends zoals Codex (niet te koppelen)",
     "stepIndex": "stap {n}",
     "editAgent": "{name} bewerken",
     "thinkingLabel": "Redeneren",
@@ -2610,10 +2606,6 @@
       "title": "Missiedetails",
       "description": "De missie die in de chat open is: haar toestand, model en kosten."
     },
-    "agentSkills": {
-      "title": "Agentskills",
-      "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
-    },
     "trace": {
       "title": "Missietrace",
       "description": "De stapsgewijze trace van de missie die in de chat open is: haar beurten en toolaanroepen."
@@ -2674,7 +2666,6 @@
     "transparent": "Transparante achtergrond",
     "untitled": "Titel verbergen",
     "detach": "Tabblad losmaken",
-    "manage": "Beheren",
     "tabs": "Widgets",
     "insert": "Hier invoegen",
     "append": "Eronder toevoegen",

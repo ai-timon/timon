@@ -331,14 +331,9 @@ test('the Files card plugin carries the widget badge in the gallery (TODO #356)'
   assert.equal(kindLabel('widget'), kindLabel(card.kinds[0]!));
 });
 
-test('the Skills card plugin carries the widget badge in the gallery (TODO #357)', () => {
-  for (const id of ['@timon/skills-widget']) {
-    const card = toCardData(plugin({
-      id, pkg: id, source: 'bundled', tier: 'std', signed: null,
-      kind: ['widget'], slots: ['chat.right.widget'], label: null, author: 'Timon',
-    }));
-    assert.deepEqual(card.kinds, ['widget'], id);
-  }
+test('a card of the chat shipped as a package carries the widget badge in the gallery (TODO #357)', () => {
+  const card = toCardData(plugin({ id: 'skills-widget', kind: ['widget'], slots: ['chat.right.widget'], label: 'Skills', author: 'Timon' }));
+  assert.deepEqual(card.kinds, ['widget']);
 });
 
 test('a dictation plugin\'s card says where its voice goes, from the manifest the daemon read', () => {

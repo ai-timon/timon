@@ -35,7 +35,6 @@ export const WIDGET_PICTOS: Readonly<Record<string, string>> = Object.freeze({
   gitPublish: '<path d="M7 18.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 10"/><path d="M12 19.5v-8M9 14l3-3 3 3"/>',
   agentTasks: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.3"/><path d="M5.2 6.9l1.4 1.4 2-2.6"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.3"/><path d="M13.5 6.8h7M13.5 17.3h7"/>',
   missionDetails: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M12 10.8v5.2"/><path d="M12 7.7h.01" stroke-width="2.6"/>',
-  agentSkills: '<path d="M11 3.5l2.2 5.3 5.3 2.2-5.3 2.2L11 18.5l-2.2-5.3L3.5 11l5.3-2.2z"/><path d="M18.5 15.5v5M16 18h5"/>',
   trace: '<path d="M3 12h4l2.5-6.5 5 13 2.5-6.5h4"/>',
   botsRail: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16"/><circle cx="6.25" cy="8" r=".9"/><circle cx="6.25" cy="12" r=".9"/><circle cx="6.25" cy="16" r=".9"/><path d="M12 9h5.5M12 12.5h4"/>',
 });

@@ -294,10 +294,6 @@
         "label": "Bestanden",
         "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
       },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
-      },
       "@timon/mcp-apps": {
         "label": "Officiële connectors",
         "description": "De officiële connectors van het tabblad MCP: de externe MCP-servers van GitHub, Linear, Notion en andere uitgevers met één klik koppelen."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Spraak",
         "description": "Tekst-naar-spraak voor de uitvoer van missies."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
       }
     }
   },

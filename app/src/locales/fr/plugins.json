@@ -249,6 +249,10 @@
       "tts": {
         "label": "Voix",
         "description": "Lit les réponses à voix haute."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/files-widget": {
         "label": "Fichiers",
         "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
       },
       "@timon/mcp-apps": {
         "label": "Connecteurs officiels",

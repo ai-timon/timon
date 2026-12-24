@@ -13,7 +13,7 @@
 const SYSTEM_NAMES = [
   'Link', 'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'createProjectStatusStore', 'installPackageStyles',
   'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'scopedToPackage', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useChatMcp', 'useChatProject', 'whileZoneVisible', 'widgetButtonClass',
+  'updateBrowserAnnotationState', 'useChatMcp', 'useChatProject', 'useChatSkills', 'whileZoneVisible', 'widgetButtonClass',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

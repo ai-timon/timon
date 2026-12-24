@@ -10,7 +10,7 @@ import * as system from './system-kit';
 const NAMES = [
   'Link', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'installPackageStyles',
   'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState',
-  'useChatMcp', 'useChatProject', 'whileZoneVisible', 'widgetButtonClass',
+  'useChatMcp', 'useChatProject', 'useChatSkills', 'whileZoneVisible', 'widgetButtonClass',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {
