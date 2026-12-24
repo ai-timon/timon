@@ -44,7 +44,7 @@ export const FIRST_RUN_PATH = '/onboarding?step=llm';
 /**
  * Where a configured install whose main agent has not welcomed its person yet
  * is sent: the TIMs page, where the main agent speaks first (its welcome,
- * `plugins-client/bots/bots-welcome.tsx`). The page sends an agent not named
+ * `components/onboarding/main-agent-welcome.tsx`). The page sends an agent not named
  * yet back to the onboarding's agent step. The same address as
  * `SETUP_LANDING` (`app/setup/agent/setup-landing.ts`, held by the test).
  */

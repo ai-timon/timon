@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { useTodoItem } from '@/plugins-client/kanban/todo-badge-slot';
 import { useTodoDetail } from '@/plugins-client/kanban/todo-detail-slot';
 import { useMissionItem } from '@/plugins-client/missions/mission-badge-slot';
-import { useAgentMenuItem } from '@/plugins-client/bots/agent-menu-slot';
+import { useAgentMenuItem } from '@/components/agent-editor/agent-menu-slot';
 import { useAgentsView } from '@/lib/agents-views';
 import { useAgentsCanvasStyle } from '@/lib/agents-canvas-style';
 import { useAgentsActionMenu } from '@/lib/agents-actions';

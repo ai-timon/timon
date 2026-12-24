@@ -12,7 +12,7 @@
  * only showed after a reload.
  */
 import { useSyncExternalStore } from 'react';
-import { isGlobalAgent } from '@/app/agents-grid/agents-grid-client';
+import { isGlobalAgent } from '@/lib/global-agents';
 import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
 import { mainBotOf, type Bot, type BotProject, type Team } from './types';
 import { sharedGet } from '@/lib/shared-read';

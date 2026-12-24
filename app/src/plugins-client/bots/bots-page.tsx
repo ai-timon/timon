@@ -13,7 +13,7 @@
  * opens the view with nothing selected, never a chat with a stranger.
  *
  * Right after the onboarding the page is also where the main TIM welcomes its
- * person (`bots-welcome.tsx`): while the daemon says the welcome has not ended
+ * person (`components/onboarding/main-agent-welcome.tsx`): while the daemon says the welcome has not ended
  * (`capabilities.mainAgentOnboarding`), the main TIM's chat is that
  * conversation, and it stays on screen for the rest of the visit. A later
  * visit reopens it as it ended, as long as it is the main TIM's latest
@@ -36,7 +36,8 @@ import { useCapabilities } from '@/lib/capabilities';
 import { BOTS_ROUTE, botsRailContent, botsSeedTree, isBotsRailTab } from './bots-islands';
 import { BotsRail } from './bots-rail';
 import { useBotPick, useBotStates } from './bots-rail-widget';
-import { BotsEndedWelcome, BotsWelcome, botsChatMode, useEndedWelcome } from './bots-welcome';
+import { botsChatMode, useEndedWelcome } from '@/components/onboarding/ended-welcome';
+import { BotsEndedWelcome, BotsWelcome } from '@/components/onboarding/main-agent-welcome';
 import { CloisonnementStrip } from './cloisonnement';
 import { mainBotOf } from './types';
 import { linkedBot, useBots } from './use-bots';

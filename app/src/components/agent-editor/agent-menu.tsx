@@ -7,7 +7,7 @@ import { Bot, Pencil } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCan } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
-import { AgentMenuSlot, type AgentMenuItem } from '@/plugins-client/bots/agent-menu-slot';
+import { AgentMenuSlot, type AgentMenuItem } from './agent-menu-slot';
 import { BOTS_ROUTE } from '@/plugins-client/bots/bots-islands';
 
 /** A right-click or a keyboard menu button supplies the anchor in window coordinates. */

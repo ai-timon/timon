@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import { MENU_DIMMED } from '@/lib/menu-colours';
 import { accentVars } from '@/lib/accent-color';
 import { autoColor, isIconUrl } from '@/lib/project-visual';
-import { AGENT_MENU_SLOT, AgentMenuSlot } from './agent-menu-slot';
+import { AGENT_MENU_SLOT, AgentMenuSlot } from '@/components/agent-editor/agent-menu-slot';
 import { addMember, removeMember } from './teams-api';
 import { TeamDialog, removeTeam, type TeamEditing } from './teams-menu';
 import { NO_TEAM, mainBotOf, type Bot, type BotProject, type Team } from './types';

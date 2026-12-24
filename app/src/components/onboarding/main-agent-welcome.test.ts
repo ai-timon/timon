@@ -14,7 +14,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ComponentType } from 'react';
 import { chatStepEntry } from '@/components/onboarding/setup-chat';
-import { botsChatMode, fetchEndedWelcome, type WelcomeConversationProps } from './bots-welcome';
+import { botsChatMode, fetchEndedWelcome } from './ended-welcome';
+import type { WelcomeConversationProps } from './main-agent-welcome';
 
 test('the main TIM shows its welcome while the daemon holds it, and for the rest of the visit once it was on screen', () => {
   const pending = { firstRun: false, mainAgentOnboarding: true };
@@ -103,7 +104,7 @@ type Rendered = {
 async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<void>, opts: { mounts?: number } = {}): Promise<void> {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { BotsWelcomeView } = await import('./bots-welcome');
+    const { BotsWelcomeView } = await import('./main-agent-welcome');
     const { useSetupChat } = await import('@/components/onboarding/setup-chat');
     const fake = daemon(state);
     const savedFetch = globalThis.fetch;
@@ -231,7 +232,7 @@ test('skipping the welcome answers the step and hands the page back to the plain
 test('the welcome waits until it is on screen: a hidden island tab or a background window spends no mission', async () => {
   await withDom(async (dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useShownOnce } = await import('./bots-welcome');
+    const { useShownOnce } = await import('./main-agent-welcome');
     let notify: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null;
     class FakeObserver {
       constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) { notify = callback; }
@@ -271,7 +272,7 @@ test('the welcome waits until it is on screen: a hidden island tab or a backgrou
 test('without IntersectionObserver there is nothing to wait for', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useShownOnce } = await import('./bots-welcome');
+    const { useShownOnce } = await import('./main-agent-welcome');
     assert.equal(typeof (globalThis as Record<string, unknown>).IntersectionObserver, 'undefined');
     let shown = false;
     function Probe(): ReturnType<typeof React.createElement> {
@@ -324,7 +325,7 @@ test('a later visit reopens the welcome while it is the TIM\'s latest conversati
 test('the reopened welcome is the same conversation, with nothing above it left to skip', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { EndedWelcomeView } = await import('./bots-welcome');
+    const { EndedWelcomeView } = await import('./main-agent-welcome');
     let seen: WelcomeConversationProps | null = null;
     const Conversation: ComponentType<WelcomeConversationProps> = (props) => {
       seen = props;
@@ -348,7 +349,7 @@ test('the reopened welcome is the same conversation, with nothing above it left 
 test('the ended welcome is looked up afresh at each visit of the main TIM', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useEndedWelcome } = await import('./bots-welcome');
+    const { useEndedWelcome } = await import('./ended-welcome');
     const list = missionList([row('welcome', 'setup', 20)]);
     const seen: Array<unknown> = [];
     let visit: (agent: string | null) => void = () => {};
