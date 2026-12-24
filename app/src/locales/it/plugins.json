@@ -262,10 +262,6 @@
         "label": "Telegram",
         "description": "Canale Telegram in ingresso: parla con un agente da una chat."
       },
-      "@timon/tts": {
-        "label": "Voce",
-        "description": "Sintesi vocale per l’output delle missioni."
-      },
       "@timon/gpt-live": {
         "label": "Voce GPT-Live",
         "description": "Conversazione vocale dal vivo con una missione, basata su OpenAI GPT-Live."
@@ -610,6 +606,10 @@
       "terminal-web": {
         "label": "Terminale integrato",
         "description": "Un terminale dentro Timon — desktop, browser o telefono — che esegue una shell su questa macchina. Riservato agli account autorizzati ad aprirne uno."
+      },
+      "tts": {
+        "label": "Voce",
+        "description": "Sintesi vocale per l’output delle missioni."
       }
     }
   },

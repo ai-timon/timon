@@ -153,6 +153,10 @@
       "terminal-web": {
         "label": "内置终端",
         "description": "在 Timon 的桌面端、浏览器或手机端使用终端，在此设备上运行 shell。仅限有权打开终端的账户使用。"
+      },
+      "tts": {
+        "label": "语音朗读",
+        "description": "将任务会话的文本输出转为语音。"
       }
     },
     "modules": {
@@ -287,10 +291,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
-      },
-      "@timon/tts": {
-        "label": "语音朗读",
-        "description": "将任务会话的文本输出转为语音。"
       },
       "@timon/gpt-live": {
         "label": "GPT-Live 语音",

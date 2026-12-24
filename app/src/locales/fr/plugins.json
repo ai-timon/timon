@@ -241,6 +241,10 @@
       "terminal-web": {
         "label": "Terminal intégré",
         "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
+      },
+      "tts": {
+        "label": "Voix",
+        "description": "Lit les réponses à voix haute."
       }
     },
     "modules": {
@@ -383,10 +387,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Parlez à un agent depuis Telegram."
-      },
-      "@timon/tts": {
-        "label": "Voix",
-        "description": "Lit les réponses à voix haute."
       },
       "@timon/gpt-live": {
         "label": "Voix GPT-Live",

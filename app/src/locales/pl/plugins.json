@@ -262,10 +262,6 @@
         "label": "Telegram",
         "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
       },
-      "@timon/tts": {
-        "label": "Mowa",
-        "description": "Zamiana tekstu na mowę dla wyników misji."
-      },
       "@timon/gpt-live": {
         "label": "Głos GPT-Live",
         "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
@@ -610,6 +606,10 @@
       "terminal-web": {
         "label": "Wbudowany terminal",
         "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
+      },
+      "tts": {
+        "label": "Mowa",
+        "description": "Zamiana tekstu na mowę dla wyników misji."
       }
     }
   },

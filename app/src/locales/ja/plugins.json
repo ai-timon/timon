@@ -262,10 +262,6 @@
         "label": "Telegram",
         "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
       },
-      "@timon/tts": {
-        "label": "読み上げ",
-        "description": "ミッションの出力のテキスト読み上げ。"
-      },
       "@timon/gpt-live": {
         "label": "GPT-Live 音声",
         "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
@@ -610,6 +606,10 @@
       "terminal-web": {
         "label": "組み込みターミナル",
         "description": "Timon 内のターミナル (デスクトップ、ブラウザー、スマートフォン) で、このマシン上のシェルを実行します。開く権限のあるアカウント専用です。"
+      },
+      "tts": {
+        "label": "読み上げ",
+        "description": "ミッションの出力のテキスト読み上げ。"
       }
     }
   },

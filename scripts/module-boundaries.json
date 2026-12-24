@@ -1,7 +1,6 @@
 {
   "daemon": {
     "imports": [
-      "chrome-extension/voice.ts -> plugins-bundled/tts/index.ts",
       "machines/computer-host.ts -> plugins-bundled/computer-use/routes.ts",
       "plugins-bundled/agents/routes.ts -> plugins-bundled/computer-use/hosts.ts",
       "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/routes.ts",
@@ -14,7 +13,6 @@
       "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/task-write-bodies.ts",
       "plugins-bundled/projects/routes.ts -> plugins-bundled/kanban/project-fence.ts",
       "plugins-bundled/telegram/index.ts -> plugins-bundled/web-app/index.ts",
-      "plugins-bundled/web-app/index.ts -> plugins-bundled/tts/index.ts",
       "plugins/context.ts -> plugins-bundled/kanban/todo-api.ts",
       "plugins/context.ts -> plugins-bundled/kanban/todo-promote.ts",
       "plugins/install.ts -> plugins-bundled/google-connector/plugin-consents.ts",

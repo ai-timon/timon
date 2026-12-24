@@ -88,6 +88,10 @@
     {
       "pkg": "@timon-ai/plugin-terminal-web",
       "source": "../plugins/terminal-web"
+    },
+    {
+      "pkg": "@timon-ai/plugin-tts",
+      "source": "../plugins/tts"
     }
   ]
 }

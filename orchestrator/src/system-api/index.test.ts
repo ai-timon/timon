@@ -44,6 +44,7 @@ const SURFACE: Record<string, string[]> = {
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingInt', 'settingStr'],
+  speech: ['service'],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus',
     'isKnownCwd', 'isSameOriginUpgrade', 'openSessions', 'scopeCwd', 'shell',

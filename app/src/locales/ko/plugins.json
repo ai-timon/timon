@@ -262,10 +262,6 @@
         "label": "Telegram",
         "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
       },
-      "@timon/tts": {
-        "label": "음성",
-        "description": "미션 출력을 음성으로 읽어 줍니다."
-      },
       "@timon/gpt-live": {
         "label": "GPT-Live 음성",
         "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
@@ -610,6 +606,10 @@
       "terminal-web": {
         "label": "내장 터미널",
         "description": "Timon 안의 터미널(데스크톱, 브라우저, 휴대폰)로, 이 컴퓨터에서 셸을 실행합니다. 열 수 있는 권한이 있는 계정 전용입니다."
+      },
+      "tts": {
+        "label": "음성",
+        "description": "미션 출력을 음성으로 읽어 줍니다."
       }
     }
   },

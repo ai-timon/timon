@@ -770,7 +770,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_HOOK_OUTPUT_MAX_BYTES', type: 'int', default: 4096, group: 'Infra', unit: 'bytes', advanced: true,
     label: 'Hook output ceiling',
     description: "Maximum size of each text a CLI hook reports (stdout, stderr, output) in a stored mission event. Larger texts are cut and marked as truncated." },
-  { key: 'TIMON_TTS_URL', type: 'string', default: '', group: 'Infra', owner: '@timon/tts', advanced: true,
+  { key: 'TIMON_TTS_URL', type: 'string', default: '', group: 'Infra', owner: 'tts', advanced: true,
     label: 'External TTS service URL',
     description: "Empty = the local TTS service (container) is used." },
   { key: 'TIMON_GPT_LIVE_ENABLED', type: 'bool', default: false, group: 'Voice', owner: '@timon/gpt-live',

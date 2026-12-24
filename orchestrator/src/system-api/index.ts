@@ -50,6 +50,7 @@ const AREAS = {
   projects: () => import('./projects.js'),
   service: () => import('./service.js'),
   settings: () => import('./settings.js'),
+  speech: () => import('./speech.js'),
   terminal: () => import('./terminal.js'),
   upkeep: () => import('./upkeep.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;

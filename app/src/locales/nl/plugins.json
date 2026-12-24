@@ -262,10 +262,6 @@
         "label": "Telegram",
         "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
       },
-      "@timon/tts": {
-        "label": "Spraak",
-        "description": "Tekst-naar-spraak voor de uitvoer van missies."
-      },
       "@timon/gpt-live": {
         "label": "GPT-Live-stem",
         "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
@@ -610,6 +606,10 @@
       "terminal-web": {
         "label": "Ingebouwde terminal",
         "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
+      },
+      "tts": {
+        "label": "Spraak",
+        "description": "Tekst-naar-spraak voor de uitvoer van missies."
       }
     }
   },
