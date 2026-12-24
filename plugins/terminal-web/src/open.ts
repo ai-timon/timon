@@ -6,8 +6,8 @@
  * handed in, so the decision is tested without either.
  */
 
-import type { TerminalOpenRequest, TerminalScope, TerminalSession, TerminalStatus, TerminalUnavailableReason } from './terminal-web';
-import { scopeKey, typedAtPrompt } from './terminal-web';
+import { scopeKey, type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason } from '@timon/system';
+import { typedAtPrompt } from './sessions.js';
 
 export const TERMINAL_ISLAND_CONTENT = '@timon/terminal-web:session';
 
@@ -27,33 +27,6 @@ export type TerminalOpenOutcome =
   | { kind: 'unavailable'; reason: TerminalUnavailableReason }
   /** The workspace refused (a limit, a missing type): the user is told by its own toast. */
   | { kind: 'refused'; sessionId: string };
-
-/** The view's terminal scope as `useTerminalScope` reports it. */
-export type OpenView =
-  | { state: 'pending' }
-  | { state: 'ready'; scope: TerminalScope | null; key: string | null };
-
-/**
- * Whose shells an open request may show on this view, or null when it is
- * refused. A request that names no scope takes the view's. One that names a
- * scope is taken when it is the view's own, or when the view belongs to no
- * project or agent at all: the multichat grid, or the cockpit, hosts
- * conversations of every project, and the click came from a card of one of
- * them. A view of another project refuses it: its shells are not mixed with
- * that project's. A view still resolving refuses everything — guessing "none"
- * would open the wrong shells.
- */
-export function openScope(
-  view: OpenView,
-  requested: TerminalScope | null | undefined,
-): { scope: TerminalScope | null } | null {
-  if (view.state !== 'ready') return null;
-  if (requested === undefined) return { scope: view.scope };
-  const key = scopeKey(requested);
-  if (key === view.key) return { scope: view.scope };
-  if (view.key === null) return { scope: requested };
-  return null;
-}
 
 /**
  * Which session an open shows: the one asked for if it belongs to the scope

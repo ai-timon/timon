@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Text waiting to be typed at a shell's prompt, by session. An open request
  * can carry text ("Paste into a terminal"); the island that shows the session

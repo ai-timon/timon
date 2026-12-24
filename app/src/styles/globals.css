@@ -2,7 +2,6 @@
  * `@tailwind` expands to. webpack's css-loader already hoisted these two above
  * the file's own rules, so the cascade is unchanged. */
 @import '@xyflow/react/dist/style.css';
-@import '@xterm/xterm/css/xterm.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

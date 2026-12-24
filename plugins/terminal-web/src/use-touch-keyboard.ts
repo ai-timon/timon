@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 
 /** True on a touch-first device, where the soft keyboard lacks Esc, Ctrl and the arrows. */

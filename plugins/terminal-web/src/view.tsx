@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * One terminal session on screen: xterm.js wired to the session's WebSocket.
  *
@@ -11,18 +9,17 @@
  * app brought back) — that is when the user is looking.
  */
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
+import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement } from 'react';
 import type { Terminal } from '@xterm/xterm';
 import type { FitAddon } from '@xterm/addon-fit';
 import { ClipboardPaste, Copy, Loader2, RotateCw } from 'lucide-react';
-import { toast } from 'sonner';
-import { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
-import { copyToClipboard } from '@/lib/clipboard';
-import { t } from '@/lib/i18n';
-import { detectTerminalPlatform, terminalClipboardAction } from '@/lib/terminal-keys';
-import { ctrlSequence, fetchTerminalStatus, terminalStreamUrl } from '@/lib/terminal-web';
-import { cn } from '@/lib/utils';
-import { TerminalKeyBar } from './terminal-key-bar';
+import { FileContextMenu, copyToClipboard, detectTerminalPlatform, fetchTerminalStatus, installPackageStyles, toast, type FileMenuItem } from '@timon/system';
+import { cn } from '@timon/ui';
+import xtermCss from '@xterm/xterm/css/xterm.css';
+import { TerminalKeyBar } from './key-bar.js';
+import { terminalClipboardAction } from './keys.js';
+import { ctrlSequence, terminalStreamUrl } from './sessions.js';
+import { t } from './strings.js';
 
 type ConnectionState = 'connecting' | 'open' | 'retrying' | 'ended' | 'unauthorized';
 
@@ -191,6 +188,9 @@ export function TerminalView({
       retryTimer.current = setTimeout(connect, delay);
     }
   }, [sessionId, refit]);
+
+  // Before xterm draws: it measures its cells in the page.
+  useLayoutEffect(() => installPackageStyles('terminal-web/xterm', xtermCss), []);
 
   // Terminal lifetime: one per session id.
   useEffect(() => {

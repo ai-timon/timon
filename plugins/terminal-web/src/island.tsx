@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * A terminal session as a content of the island workspace
  * (`@timon/terminal-web:session`, `docs/ISLAND-WORKSPACE.md` §7).
@@ -13,18 +11,16 @@
  * for a new one and the tab starts it once, then keeps its id.
  */
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useIslandContent } from '@/components/islands/island-content';
-import { t } from '@/lib/i18n';
-import { cwdLabel, fetchTerminalStatus } from '@/lib/terminal-web';
-import { useTerminalInsert } from '@/lib/terminal-insert';
-import { TerminalView } from './terminal-view';
-import { newTerminalTab, parseTerminalIslandParams } from '@/lib/terminal-island-params';
+import { createElement, useEffect, useRef, useState, type ReactElement } from 'react';
+import { fetchTerminalStatus } from '@timon/system';
+import { useIslandContent } from '@timon/ui';
+import { useTerminalInsert } from './insert.js';
+import { newTerminalTab } from './island-params.js';
+import { cwdLabel } from './sessions.js';
+import { t } from './strings.js';
+import { TerminalView } from './view.js';
 
-export { parseTerminalIslandParams };
-export { TERMINAL_ISLAND_KEY, TERMINAL_ISLAND_TYPE, killTerminalOfTab, newTerminalTab } from '@/lib/terminal-island-params';
-
-export function TerminalIsland(): ReactElement {
+export default function TerminalIsland(): ReactElement {
   const { params, active, close, setTitle, setParams } = useIslandContent();
   const sessionId = typeof params.sessionId === 'string' ? params.sessionId : '';
   const fresh = params.fresh === true && !sessionId;

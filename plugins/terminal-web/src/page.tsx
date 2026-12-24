@@ -1,12 +1,10 @@
-'use client';
-
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createElement, useEffect, useRef, useState, type ReactElement } from 'react';
 import { PictureInPicture2 } from 'lucide-react';
-import { TerminalWorkspace } from '@/components/terminal/terminal-workspace';
-import { useTouchKeyboard } from '@/components/terminal/use-touch-keyboard';
-import { t } from '@/lib/i18n';
-import { fetchTerminalStatus, openTerminalWindow, scopeFromKey, scopeKey } from '@/lib/terminal-web';
-import { cn } from '@/lib/utils';
+import { fetchTerminalStatus, openTerminalWindow, scopeFromKey, scopeKey } from '@timon/system';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
+import { useTouchKeyboard } from './use-touch-keyboard.js';
+import { TerminalWorkspace } from './workspace.js';
 
 /**
  * Height left between the top of `el` and the top of the on-screen keyboard.
@@ -55,7 +53,7 @@ function preselectedScope(): string | null {
  * every scope that has shells, one strip of tabs at a time. `?project=`
  * preselects a project.
  */
-export function TerminalPage(): ReactElement {
+export default function TerminalPage(): ReactElement {
   const touch = useTouchKeyboard();
   // `?project=` is read before the first render: a workspace mounted first on
   // no project would read its sessions and could start a shell outside the one asked for.

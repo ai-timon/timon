@@ -16,5 +16,9 @@ daemon's rule too.
 It is built on the system API (`ctx.timon`), which only packages signed by
 Timon receive: do not start a plugin of yours from it, see `examples/`.
 
+- `src/client.tsx`: the browser half. It registers the `/terminal` page, a
+  session as an island, and answers every "open the terminal" of the app
+  (`onTerminalOpen`). The page and the shell view load when they open.
+
 `npm run build` writes `lib/`, which is committed. `npm run typecheck` checks
 the sources.

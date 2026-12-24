@@ -5,12 +5,27 @@
  * Real `TerminalPage`, jsdom, a terminal service whose answers the test gives.
  */
 import assert from 'node:assert/strict';
+import type { ComponentType } from 'react';
+import { waitUntil } from '@/lib/test-wait';
 import test, { type TestContext } from 'node:test';
 
 type Session = { id: string; scope: string | null; cwd: string; shell: string; createdAt: number; lastActivityAt: number; clients: number; cols: number; rows: number; exited: boolean; exitCode: number | null };
 
 function session(id: string, scope: string | null): Session {
   return { id, scope, cwd: `/home/alex/${id}`, shell: 'bash', createdAt: 1, lastActivityAt: 1, clients: 0, cols: 80, rows: 24, exited: false, exitCode: null };
+}
+
+/** The page as the package registers it, from the `lib/` it ships. */
+async function terminalPage(): Promise<ComponentType> {
+  const slots = await import('@/lib/plugin-host/slots');
+  slots.resetSlotsForTests();
+  for (const [slot, kind] of [['page', 'keyed'], ['nav.item', 'list'], ['island.content', 'list']] as const) slots.declareSlot(slot, kind);
+  const { packageClient } = await import('@/lib/package-client-test-dom');
+  const { mountBundledClients } = await import('@/plugins-client/mount');
+  mountBundledClients(null, [await packageClient('terminal-web')]);
+  const page = slots.slotEntries('page').find((entry) => entry.key === '/terminal');
+  assert.ok(page, 'the package registers its page');
+  return page.Component;
 }
 
 async function mount(ctx: TestContext, search: string) {
@@ -42,6 +57,9 @@ async function mount(ctx: TestContext, search: string) {
   const creations: Array<{ scope: unknown; cwd: unknown }> = [];
   install('fetch', async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.includes('/api/ui/capabilities')) {
+      return Response.json({ edition: 'expert', profile: 'linux', capabilities: [], kernel: true, modules: [], ui: { hidden: [], home: '/' }, developer: { unsignedPlugins: false } });
+    }
     if (url === '/api/ui/terminal/web') {
       return new Promise<Response>((resolve) => { reads.push((sessions) => resolve(Response.json({ enabled: true, sessions }))); });
     }
@@ -58,7 +76,7 @@ async function mount(ctx: TestContext, search: string) {
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
-  const { TerminalPage } = await import('./terminal-page');
+  const TerminalPage = await terminalPage();
   const root = createRoot(dom.window.document.getElementById('root')!);
   const settle = async () => {
     for (let i = 0; i < 8; i += 1) await React.act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -76,6 +94,8 @@ async function mount(ctx: TestContext, search: string) {
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   await React.act(async () => { root.render(React.createElement(TerminalPage)); });
+  // The page is a part of the package, read when it opens.
+  await waitUntil(React.act, () => reads.length > 0, 'the page');
   await settle();
   return {
     reads, creations, settle, unmount,

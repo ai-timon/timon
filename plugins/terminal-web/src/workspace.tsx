@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The caller's terminal sessions OF ONE SCOPE as tabs, and the active one on
  * screen. A scope is a project, or an agent without one: the shells of two
@@ -7,31 +5,17 @@
  * the current view) and the `/terminal` page (scope picked there).
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Columns2, Loader2, PanelsTopLeft, Plus, SquareTerminal, X } from 'lucide-react';
-import { toast } from 'sonner';
-import { t } from '@/lib/i18n';
-import { settingsPath } from '@/lib/settings-path';
 import {
-  createTerminalSession,
-  cwdLabel,
-  fetchTerminalStatus,
-  insertStep,
-  killTerminalSession,
-  scopeKey,
-  typedAtPrompt,
-  type TerminalOpenRequest,
-  type TerminalScope,
-  type TerminalSession,
-  type TerminalUnavailableReason,
-} from '@/lib/terminal-web';
-import { cn } from '@/lib/utils';
-import { activateIslandTab, islandTabOf, openInIsland, useIslandBus } from '@/lib/island-bus';
-import { startIslandDrag } from '@/lib/island-drag';
-import type { DropRegion } from '@/lib/island-tree';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { TerminalView } from './terminal-view';
-import { TERMINAL_ISLAND_TYPE } from '@/lib/terminal-island-params';
+  activateIslandTab, fetchTerminalStatus, islandTabOf, scopeKey, settingsPath, toast, useIslandBus,
+  type DropRegion, type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalUnavailableReason,
+} from '@timon/system';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, cn, openInIsland, startIslandDrag } from '@timon/ui';
+import { TERMINAL_ISLAND_TYPE } from './island-params.js';
+import { createTerminalSession, cwdLabel, insertStep, killTerminalSession, typedAtPrompt } from './sessions.js';
+import { t } from './strings.js';
+import { TerminalView } from './view.js';
 
 /** The places "Open in a split" offers, relative to the focused island (§11). */
 const SPLIT_EDGES: readonly (DropRegion | 'float')[] = ['right', 'left', 'bottom', 'top', 'center', 'float'];

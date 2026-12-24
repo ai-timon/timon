@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HOST_ROUTE, collectLeaves, defaultIslandTree, type IslandParams } from './island-tree';
 import { applyIslandsProposal, parseIslandsProposal, type KnownType } from './island-proposals';
-import { parseTerminalIslandParams } from './terminal-island-params';
+import { parseTerminalIslandParams } from '../../../plugins/terminal-web/src/island-params';
 import { parseChatIslandParams } from './chat-island-params';
 import { parseBrowserIslandParams } from '../components/browser-island';
 import { parseWidgetCardParams } from '../components/islands/widget-card-island';

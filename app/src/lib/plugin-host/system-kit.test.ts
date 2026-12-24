@@ -8,9 +8,11 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState',
-  'useChatProject', 'whileZoneVisible',
+  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel',
+  'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'detectTerminalPlatform',
+  'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen', 'openTerminalWindow',
+  'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'scopeFromKey', 'scopeKey', 'scopedToPackage',
+  'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useIslandBus', 'whileZoneVisible',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

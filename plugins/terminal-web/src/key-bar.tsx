@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The keys a phone keyboard does not have, for a shell: Esc, Tab, Ctrl
  * (latched for the next key, like a sticky modifier), arrows, and the few
@@ -8,11 +6,11 @@
  * rows.
  */
 
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { KEY_SEQUENCES } from '@/lib/terminal-web';
-import { cn } from '@/lib/utils';
+import { cn } from '@timon/ui';
+import { KEY_SEQUENCES } from './sessions.js';
+import { t } from './strings.js';
 
 const SYMBOLS = ['|', '/', '-', '~', '>', '&', '*'] as const;
 

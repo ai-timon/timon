@@ -38,7 +38,9 @@ async function load(name: string): Promise<BundledClientPlugin> {
   const bound = (file: string) => readFileSync(join(dir, 'lib', file), 'utf8')
     // A part is asked for by its address on the app: here, the file beside this one.
     .replaceAll(`"/api/ui/plugin-bundles/${timon.id}/`, '"./')
-    .replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (_line, names: string, module: string) => {
+    .replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line, names: string, module: string) => {
+      // A chunk two parts share.
+      if (module.startsWith('./')) return line;
       if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
       return `const ${names.replace(/ as /g, ': ')} = globalThis.__timonPackageModules[${JSON.stringify(module)}];`;
     });

@@ -2,8 +2,8 @@
  * The params of a terminal tab in the island workspace, kept apart from the
  * view so the rule is testable without a terminal.
  */
-import type { IslandParams } from './island-tree';
-import { createTerminalSession, killTerminalSession, scopeFromKey } from './terminal-web';
+import { scopeFromKey, type IslandParams } from '@timon/system';
+import { createTerminalSession, killTerminalSession } from './sessions.js';
 
 const SESSION_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const SCOPE = /^(project|agent):.{1,200}$/;
@@ -21,6 +21,7 @@ export function parseTerminalIslandParams(raw: unknown): IslandParams | null {
 }
 
 export const TERMINAL_ISLAND_KEY = 'session';
+/** The type written in saved layouts since the terminal was a module: it does not follow the package's id. */
 export const TERMINAL_ISLAND_TYPE = `@timon/terminal-web:${TERMINAL_ISLAND_KEY}`;
 
 /** The "+" of the tab bar: one more shell of the same scope, in its own folder. */
