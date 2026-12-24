@@ -8,6 +8,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { ComponentType } from 'react';
+import type { WidgetOptions } from '@/lib/plugin-host/slots';
 import type { BundledClientPlugin } from '@/plugins-client/types';
 
 type PackageModule = { apply(ctx: unknown): void | (() => void) };
@@ -21,6 +23,20 @@ export function packageClient(name: string): Promise<BundledClientPlugin> {
   const loading = load(name);
   loaded.set(name, loading);
   return loading;
+}
+
+type Registered = { slot: string; key?: string; widget?: WidgetOptions; Component: ComponentType };
+
+/** What the package registers, without a slot registry: for a test that paints one of its cards itself. */
+export async function packageSurfaces(name: string): Promise<{ surfaces: Registered[]; dispose: () => void }> {
+  const surfaces: Registered[] = [];
+  const leave: Array<() => void> = [];
+  const client = await packageClient(name);
+  client.apply({
+    register: (options: Omit<Registered, 'Component'>, Component: ComponentType) => { surfaces.push({ ...options, Component }); return () => {}; },
+    onDispose: (dispose: () => void) => { leave.push(dispose); },
+  } as never);
+  return { surfaces, dispose: () => { for (const dispose of leave.reverse()) dispose(); } };
 }
 
 async function load(name: string): Promise<BundledClientPlugin> {

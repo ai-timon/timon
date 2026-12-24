@@ -306,10 +306,6 @@
         "label": "스킬",
         "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
       },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
-      },
       "@timon/mcp-apps": {
         "label": "공식 커넥터",
         "description": "MCP 탭의 공식 커넥터: GitHub, Linear, Notion 등 게시자의 원격 MCP 서버를 한 번에 연결합니다."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "데몬",
         "description": "UI에서 오케스트레이터를 다시 시작하고 다시 빌드합니다. systemd가 필요합니다."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
       }
     }
   },

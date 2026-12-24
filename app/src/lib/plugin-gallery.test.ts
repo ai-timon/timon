@@ -331,8 +331,8 @@ test('the Files card plugin carries the widget badge in the gallery (TODO #356)'
   assert.equal(kindLabel('widget'), kindLabel(card.kinds[0]!));
 });
 
-test('the Skills and MCP card plugins carry the widget badge in the gallery (TODO #357)', () => {
-  for (const id of ['@timon/skills-widget', '@timon/mcp-widget']) {
+test('the Skills card plugin carries the widget badge in the gallery (TODO #357)', () => {
+  for (const id of ['@timon/skills-widget']) {
     const card = toCardData(plugin({
       id, pkg: id, source: 'bundled', tier: 'std', signed: null,
       kind: ['widget'], slots: ['chat.right.widget'], label: null, author: 'Timon',

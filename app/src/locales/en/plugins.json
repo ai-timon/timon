@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Restart and rebuild Timon from the interface."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/skills-widget": {
         "label": "Skills",
         "description": "The chat's Skills card: switch the agent's skills on and off."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
       },
       "@timon/mcp-apps": {
         "label": "Official connectors",

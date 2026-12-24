@@ -50,7 +50,7 @@ test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
   assert.deepEqual(bundledIdentity('@timon/files-widget').kind, ['widget']);
   assert.deepEqual(bundledIdentity('@timon/files-widget').slots, ['chat.left.widget']);
   assert.equal(bundledIdentity('@timon/files-widget').route, null);
-  for (const id of ['@timon/skills-widget', '@timon/mcp-widget']) {
+  for (const id of ['@timon/skills-widget']) {
     assert.deepEqual(bundledIdentity(id).kind, ['widget'], id);
     assert.deepEqual(bundledIdentity(id).slots, ['chat.right.widget'], id);
     assert.equal(bundledIdentity(id).route, null, id);

@@ -2600,10 +2600,6 @@
       "title": "Skills de l'agent",
       "description": "Les skills de l'agent ouvert dans le chat, à activer ou désactiver."
     },
-    "mcpServers": {
-      "title": "Serveurs MCP",
-      "description": "Les serveurs MCP de l'agent ouvert dans le chat, à activer ou désactiver."
-    },
     "trace": {
       "title": "Trace de la mission",
       "description": "La trace pas à pas de la mission ouverte dans le chat : ses tours et appels d'outils."
@@ -4167,12 +4163,10 @@
     "deleteFailed": "Échec de la suppression : {error}",
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connecteur de votre compte claude.ai — lecture seule",
         "hint": "Chargé par claude depuis votre compte claude.ai — activable par agent dans la barre latérale du chat"
       },
       "claudeCli": {
-        "badge": "claude (config locale)",
         "readOnly": "Serveur de votre configuration claude locale — lecture seule",
         "hint": "Chargé par claude depuis sa propre configuration sur cette machine (~/.claude.json, .mcp.json d'un projet, un plugin) — activable par agent dans la barre latérale du chat"
       }

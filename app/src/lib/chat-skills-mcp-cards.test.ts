@@ -3,10 +3,9 @@ import test from 'node:test';
 import type { Capabilities } from './capabilities';
 
 /**
- * TODO #357: the chat's Skills and MCP cards are `@timon/skills-widget` and
- * `@timon/mcp-widget`. Each registers only while its module runs and, for a
- * restricted viewer, only under its own grant; a saved place under
- * `@timon/agents` carries over.
+ * TODO #357: the chat's Skills card is `@timon/skills-widget`. It registers
+ * only while its module runs and, for a restricted viewer, only under its own
+ * grant; a saved place under `@timon/agents` carries over.
  */
 function caps(over: Partial<Capabilities> = {}): Capabilities {
   return {
@@ -27,10 +26,9 @@ const restricted = (widgets: string[], plugins: string[] = []): Capabilities['su
 
 const CARDS = [
   { key: 'skills', pluginId: '@timon/skills-widget', short: 'skills-widget', zone: 'chat.panel.skills' },
-  { key: 'mcp', pluginId: '@timon/mcp-widget', short: 'mcp-widget', zone: 'chat.panel.mcp' },
 ] as const;
 
-test('the Skills and MCP cards follow their -widget module and their own grant', async () => {
+test('the Skills card follows its -widget module and its own grant', async () => {
   const { visibleRegistrations } = await import('../components/chat/chat-rails');
   for (const card of CARDS) {
     const shown = (c: Capabilities | null) =>
@@ -47,16 +45,9 @@ test('the Skills and MCP cards follow their -widget module and their own grant',
     assert.deepEqual(shown(caps({ surfaces: restricted([card.short], [card.pluginId]) })), [card.pluginId], `${card.key}: its grant`);
     assert.deepEqual(shown(caps({ surfaces: restricted([], [card.pluginId]) })), [card.pluginId], `${card.key}: plugin:${card.pluginId}`);
   }
-
-  // One grant opens one card, not its neighbour of the same stack.
-  const keys = visibleRegistrations(caps({ surfaces: restricted(['skills-widget'], ['@timon/skills-widget']) })).map((i) => i.key);
-  assert.ok(keys.includes('skills') && !keys.includes('mcp'));
-  // Switching one module off leaves the other card.
-  const mcpOff = visibleRegistrations(caps({ modules: [{ id: '@timon/mcp-widget', tier: 'std', active: false, reason: null, missing: [] }] })).map((i) => i.key);
-  assert.ok(mcpOff.includes('skills') && !mcpOff.includes('mcp'));
 });
 
-test('a place saved under @timon/agents carries over to the -widget cards', async () => {
+test('a place saved under @timon/agents carries over to the -widget card', async () => {
   const { visibleRegistrations } = await import('../components/chat/chat-rails');
   const all = visibleRegistrations(null);
   for (const card of CARDS) {

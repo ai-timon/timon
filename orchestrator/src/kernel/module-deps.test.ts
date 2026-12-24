@@ -188,22 +188,19 @@ test('@timon/files-widget depends on @timon/agents and switches off alone', () =
 });
 
 /**
- * TODO #357: the Skills and MCP cards read the skills and MCP routes of the
- * core agents module, like Files. Each switches off on its own.
+ * TODO #357: the Skills card reads the skills routes of the core agents
+ * module, like Files, and switches off on its own.
  */
-test('@timon/skills-widget and @timon/mcp-widget depend on @timon/agents and switch off alone', () => {
-  for (const id of ['@timon/skills-widget', '@timon/mcp-widget']) {
-    const entry = CATALOG.find((m) => m.id === id);
-    assert.deepEqual(entry?.dependsOn, ['@timon/agents'], id);
-    assert.equal(entry?.clientOnly, true, `${id}: the routes stay in the core, no host half`);
-  }
+test('@timon/skills-widget depends on @timon/agents and switches off alone', () => {
+  const entry = CATALOG.find((m) => m.id === '@timon/skills-widget');
+  assert.deepEqual(entry?.dependsOn, ['@timon/agents']);
+  assert.equal(entry?.clientOnly, true, 'the routes stay in the core, no host half');
   const base = config();
   const byId = new Map(
     planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, '@timon/skills-widget': false } }, capabilities: ['git'] })
       .map((d) => [d.id, d]),
   );
   assert.equal(byId.get('@timon/skills-widget')?.disabled, true);
-  assert.equal(byId.get('@timon/mcp-widget')?.disabled, false, 'the MCP card does not follow the Skills card');
   assert.equal(byId.get('@timon/files-widget')?.disabled, false);
   assert.equal(byId.get('@timon/agents')?.disabled, false);
 });

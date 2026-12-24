@@ -149,6 +149,10 @@
       "orchestrator-self": {
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
       }
     },
     "modules": {
@@ -331,10 +335,6 @@
       "@timon/skills-widget": {
         "label": "技能",
         "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
       },
       "@timon/mcp-apps": {
         "label": "官方连接器",

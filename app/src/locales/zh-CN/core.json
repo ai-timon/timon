@@ -2673,10 +2673,6 @@
       "title": "智能体技能",
       "description": "查看并启用或停用当前聊天中智能体的技能。"
     },
-    "mcpServers": {
-      "title": "MCP 服务器",
-      "description": "查看并启用或停用当前聊天中智能体的 MCP 服务器。"
-    },
     "trace": {
       "title": "任务会话追踪",
       "description": "逐步查看当前聊天中任务会话的对话轮次和工具调用。"
@@ -4057,12 +4053,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "来自你的 claude.ai 账号的连接器（只读）",
         "hint": "由 claude 从你的 claude.ai 账号加载，可在聊天侧栏中为每个智能体单独启用或停用。"
       },
       "claudeCli": {
-        "badge": "claude（本地配置）",
         "readOnly": "来自本地 claude 配置的服务器（只读）",
         "hint": "由 claude 从本机配置（~/.claude.json、项目的 .mcp.json 或插件）加载，可在聊天侧栏中为每个智能体单独启用或停用。"
       }

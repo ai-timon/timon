@@ -60,10 +60,10 @@ import {
 import { MissionRail } from './mission-rail';
 import { MissionCard } from './mission-card';
 import { SkillsCard } from './skills-card';
-import { McpCard } from './mcp-card';
 import { AgentTodosCard } from './agent-todos-card';
 import type { Agent, AgentTodo, McpItem, MissionSummary, SkillItem } from './chat-types';
-import type { AccountConnectorsState } from '@/lib/account-connectors';
+import { accountConnectorsBlocked, type AccountConnectorsPolicy, type AccountConnectorsState } from '@/lib/account-connectors';
+import { mcpGiven } from '@/lib/mcp-grant';
 import type { Delegation } from '@/hooks/use-delegations';
 import type { BackendName } from '@/lib/backends';
 import type { NewMissionOptions } from './new-mission-menu';
@@ -192,6 +192,39 @@ export function useChatRail(): ChatRailValue | null {
   return useContext(ChatRailContext);
 }
 
+export type ChatMcp = {
+  /** The servers the agent may be given; `given`: the ones it is. */
+  servers: (McpItem & { given: boolean })[];
+  /** Read at least once: before, an empty list says nothing about the servers. */
+  read: boolean;
+  toggle: (id: string) => void;
+  /** Where the global switch over the account connectors stands. */
+  accountPolicy: AccountConnectorsPolicy;
+  /** The account connectors are kept from this agent, by the global switch or by its own. */
+  sealed: boolean;
+  setSealed: (next: boolean) => void;
+};
+
+/**
+ * The MCP servers of the agent open in the chat, for a card that switches them;
+ * `null` outside a chat. Using it is what makes the chat read them.
+ */
+export function useChatMcp(): ChatMcp | null {
+  const chat = useContext(ChatRailContext);
+  const info = useContext(ChatInfoContext);
+  const shown = info?.onMcpShown;
+  useEffect(() => { shown?.(); }, [shown]);
+  if (!chat || !info) return null;
+  return {
+    servers: info.allMcp.map((server) => ({ ...server, given: mcpGiven(server, chat.agent) })),
+    read: info.mcpRead,
+    toggle: info.onToggleMcp,
+    accountPolicy: info.accountConnectors?.policy ?? 'allowed',
+    sealed: accountConnectorsBlocked(info.accountConnectors) || chat.agent.no_account_connectors === true,
+    setSealed: info.onToggleNoAccountConnectors,
+  };
+}
+
 export function ChatRailProvider({
   value,
   info,
@@ -274,16 +307,6 @@ function SkillsWidget() {
   return (
     <SkillsCard agent={chat.agent} allSkills={info.allSkills} read={info.skillsRead} onToggleSkill={info.onToggleSkill} />
   );
-}
-
-/** The agent's MCP servers: the client half of `@timon/agents`. */
-function McpWidget() {
-  const chat = useContext(ChatRailContext);
-  const info = useContext(ChatInfoContext);
-  const shown = info?.onMcpShown;
-  useEffect(() => { shown?.(); }, [shown]);
-  if (!chat || !info) return null;
-  return <McpCard agent={chat.agent} allMcp={info.allMcp} account={info.accountConnectors} read={info.mcpRead} onToggleMcp={info.onToggleMcp} onToggleNoAccountConnectors={info.onToggleNoAccountConnectors} />;
 }
 
 /** The agent's todo list: the client half of `@timon/missions` (it is
@@ -423,9 +446,9 @@ const REGISTRATIONS: Registration[] = [
     widget: card('missionDetails', { height: 260, minHeight: 150 }),
     Component: MissionCardWidget,
   },
-  // Their own plugins (TODO #357), like Files: the skills and MCP routes stay
-  // in the core `@timon/agents`, which both depend on. `formerIds` keeps the
-  // place a user gave each card under `agents`.
+  // Its own plugin (TODO #357), like Files: the skills routes stay in the core
+  // `@timon/agents`, which it depends on. `formerIds` keeps the place a user
+  // gave the card under `agents`.
   {
     zone: CHAT_RIGHT_ZONE,
     pluginId: '@timon/skills-widget',
@@ -433,14 +456,6 @@ const REGISTRATIONS: Registration[] = [
     widget: card('agentSkills', { height: 260, minHeight: 140, formerIds: ['plugin:@timon/agents:skills'] }),
     Component: SkillsWidget,
     uiZone: 'chat.panel.skills',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/mcp-widget',
-    key: 'mcp',
-    widget: card('mcpServers', { height: 220, minHeight: 120, formerIds: ['plugin:@timon/agents:mcp'] }),
-    Component: McpWidget,
-    uiZone: 'chat.panel.mcp',
   },
   {
     zone: CHAT_RIGHT_ZONE,

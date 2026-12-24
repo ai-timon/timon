@@ -2614,10 +2614,6 @@
       "title": "エージェントのスキル",
       "description": "チャットで開いているエージェントのスキル。オン・オフを切り替えられます。"
     },
-    "mcpServers": {
-      "title": "MCP サーバー",
-      "description": "チャットで開いているエージェントの MCP サーバー。オン・オフを切り替えられます。"
-    },
     "trace": {
       "title": "ミッションのトレース",
       "description": "チャットで開いているミッションの詳細なトレース: ターンとツール呼び出し。"
@@ -3993,12 +3989,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "claude.ai アカウントのコネクター — 読み取り専用",
         "hint": "claude が claude.ai アカウントから読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       },
       "claudeCli": {
-        "badge": "claude (ローカル設定)",
         "readOnly": "ローカルの claude 設定のサーバー — 読み取り専用",
         "hint": "claude がこのマシン上の自身の設定 (~/.claude.json、プロジェクトの .mcp.json、プラグイン) から読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       }

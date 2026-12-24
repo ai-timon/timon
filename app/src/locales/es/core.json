@@ -2614,10 +2614,6 @@
       "title": "Skills del agente",
       "description": "Las skills del agente abierto en el chat, para activarlas o desactivarlas."
     },
-    "mcpServers": {
-      "title": "Servidores MCP",
-      "description": "Los servidores MCP del agente abierto en el chat, para activarlos o desactivarlos."
-    },
     "trace": {
       "title": "Traza de la misión",
       "description": "La traza paso a paso de la misión abierta en el chat: sus turnos y llamadas a herramientas."
@@ -3993,12 +3989,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Conector de tu cuenta de claude.ai: solo lectura",
         "hint": "Cargado por claude desde tu cuenta de claude.ai: se activa por agente en la barra lateral del chat"
       },
       "claudeCli": {
-        "badge": "claude (config. local)",
         "readOnly": "Servidor de tu configuración local de claude: solo lectura",
         "hint": "Cargado por claude desde su propia configuración en este equipo (~/.claude.json, el .mcp.json de un proyecto, un plugin): se activa por agente en la barra lateral del chat"
       }

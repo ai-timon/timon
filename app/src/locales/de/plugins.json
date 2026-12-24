@@ -306,10 +306,6 @@
         "label": "Skills",
         "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
       },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
-      },
       "@timon/mcp-apps": {
         "label": "Offizielle Konnektoren",
         "description": "Die offiziellen Konnektoren des MCP-Tabs: die entfernten MCP-Server von GitHub, Linear, Notion und anderen Anbietern mit einem Klick verbinden."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
       }
     }
   },

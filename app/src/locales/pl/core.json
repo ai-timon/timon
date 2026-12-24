@@ -2614,10 +2614,6 @@
       "title": "Umiejętności agenta",
       "description": "Umiejętności agenta otwartego w czacie, do włączania i wyłączania."
     },
-    "mcpServers": {
-      "title": "Serwery MCP",
-      "description": "Serwery MCP agenta otwartego w czacie, do włączania i wyłączania."
-    },
     "trace": {
       "title": "Ślad misji",
       "description": "Ślad krok po kroku misji otwartej w czacie: jej tury i wywołania narzędzi."
@@ -3993,12 +3989,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Łącznik z twojego konta claude.ai — tylko do odczytu",
         "hint": "Wczytywany przez claude z twojego konta claude.ai — przełączaj dla każdego agenta w panelu bocznym czatu"
       },
       "claudeCli": {
-        "badge": "claude (konfiguracja lokalna)",
         "readOnly": "Serwer z twojej lokalnej konfiguracji claude — tylko do odczytu",
         "hint": "Wczytywany przez claude z jego własnej konfiguracji na tej maszynie (~/.claude.json, .mcp.json projektu, wtyczka) — przełączaj dla każdego agenta w panelu bocznym czatu"
       }

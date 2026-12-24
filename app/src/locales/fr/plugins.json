@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/skills-widget": {
         "label": "Skills",
         "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
       },
       "@timon/mcp-apps": {
         "label": "Connecteurs officiels",

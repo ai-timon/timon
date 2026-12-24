@@ -2614,10 +2614,6 @@
       "title": "Agentskills",
       "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
     },
-    "mcpServers": {
-      "title": "MCP-servers",
-      "description": "De MCP-servers van de agent die in de chat open is, om aan of uit te zetten."
-    },
     "trace": {
       "title": "Missietrace",
       "description": "De stapsgewijze trace van de missie die in de chat open is: haar beurten en toolaanroepen."
@@ -3993,12 +3989,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector uit je claude.ai-account — alleen-lezen",
         "hint": "Door claude geladen uit je claude.ai-account — per agent aan/uit te zetten in de zijbalk van de chat"
       },
       "claudeCli": {
-        "badge": "claude (lokale config)",
         "readOnly": "Server uit je lokale claude-configuratie — alleen-lezen",
         "hint": "Door claude geladen uit zijn eigen configuratie op deze machine (~/.claude.json, de .mcp.json van een project, een plug-in) — per agent aan/uit te zetten in de zijbalk van de chat"
       }

@@ -306,10 +306,6 @@
         "label": "スキル",
         "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
       },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
-      },
       "@timon/mcp-apps": {
         "label": "公式コネクタ",
         "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
       }
     }
   },

@@ -84,6 +84,10 @@
     {
       "pkg": "@timon-ai/plugin-orchestrator-self",
       "source": "../plugins/orchestrator-self"
+    },
+    {
+      "pkg": "@timon-ai/plugin-mcp-widget",
+      "source": "../plugins/mcp-widget"
     }
   ]
 }

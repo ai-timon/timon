@@ -2600,10 +2600,6 @@
       "title": "Agent skills",
       "description": "The skills of the agent open in the chat, to switch on or off."
     },
-    "mcpServers": {
-      "title": "MCP servers",
-      "description": "The MCP servers of the agent open in the chat, to switch on or off."
-    },
     "trace": {
       "title": "Mission trace",
       "description": "The step-by-step trace of the mission open in the chat: its turns and tool calls."
@@ -4167,12 +4163,10 @@
     "deleteFailed": "Delete failed: {error}",
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector from your claude.ai account — read-only",
         "hint": "Loaded by claude from your claude.ai account — toggle per agent in the chat sidebar"
       },
       "claudeCli": {
-        "badge": "claude (local config)",
         "readOnly": "Server from your local claude configuration — read-only",
         "hint": "Loaded by claude from its own configuration on this machine (~/.claude.json, a project's .mcp.json, a plugin) — toggle per agent in the chat sidebar"
       }

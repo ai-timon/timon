@@ -306,10 +306,6 @@
         "label": "Skills",
         "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
       },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
-      },
       "@timon/mcp-apps": {
         "label": "Conectores oficiales",
         "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
       }
     }
   },

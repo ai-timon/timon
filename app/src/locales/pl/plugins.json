@@ -306,10 +306,6 @@
         "label": "Umiejętności",
         "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
       },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
-      },
       "@timon/mcp-apps": {
         "label": "Oficjalne konektory",
         "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
       }
     }
   },

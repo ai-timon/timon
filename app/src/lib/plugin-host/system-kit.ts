@@ -23,6 +23,9 @@ export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotatio
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
+export { default as Link } from 'next/link';
+export { widgetButtonClass } from '@/components/widget-toolbar';
+export { useChatMcp } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ClientContext } from './loader';
