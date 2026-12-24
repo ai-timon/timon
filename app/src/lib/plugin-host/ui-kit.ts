@@ -187,7 +187,7 @@ export const UI_KIT = {
   // The built-in browser a `browser.toolbar` / `browser.drawer` occupant is
   // painted in (client API 13), its recording (`@timon/browser-recording`),
   // the picture a `browser.surface` layer sits on and the annotations
-  // (`@timon/browser-annotations`, same wave).
+  // (package `browser-annotations`, same wave).
   useBrowserChrome, useBrowserRecording, useBrowserSurface, useBrowserAnnotations,
   // The model selector (client API 13, `model.picker`): the host a replacement
   // is painted for, and the catalogue, ordering, search and favourites the

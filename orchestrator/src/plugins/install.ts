@@ -27,7 +27,7 @@ import { UpdateStore } from './marketplace/update-store.js';
 import { markBuiltinRemoved, presentBuiltins } from './removed-builtins.js';
 import { builtinNamed } from './builtin-names.js';
 import { readJson, writeJson, type Json } from './config-json.js';
-import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
+import { discoverPlugins, engineRefusal, formerModuleSettings, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
 import { readManifest, type PluginManifest, type PluginPermission } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory } from './signature.js';
@@ -1141,7 +1141,7 @@ export function inventory(
   let plugins: Json = {};
   try {
     const cfg = readJson(file);
-    if (typeof cfg.plugins === 'object' && cfg.plugins !== null) plugins = cfg.plugins as Json;
+    plugins = { ...formerModuleSettings(cfg), ...(typeof cfg.plugins === 'object' && cfg.plugins !== null ? cfg.plugins as Json : {}) };
   } catch { /* config illisible : le daemon le dira, l'inventaire reste utile */ }
 
   // Same reading as `settingOf` (loader.ts): a built-in shipped off needs an explicit `true`.

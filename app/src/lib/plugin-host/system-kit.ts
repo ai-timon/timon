@@ -38,7 +38,7 @@ export function installPackageStyles(pluginId: string, css: string): () => void 
 }
 
 /** The component inside the scope its styles are written for. The wrapper has no box of its own. */
-export function scopedToPackage<P extends object>(pluginId: string, Component: ComponentType<P>): ComponentType<P> {
+export function scopedToPackage<P extends object = Record<string, never>>(pluginId: string, Component: ComponentType<P>): ComponentType<P> {
   function Scoped(props: P) {
     return createElement('div', { [SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props));
   }

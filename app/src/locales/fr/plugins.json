@@ -221,6 +221,10 @@
       "agent-import": {
         "label": "Import d’agents",
         "description": "Reprenez vos agents de Hermes, Grok Bot, d’un autre outil ou d’un autre Timon, avec un aperçu avant l’import."
+      },
+      "browser-annotations": {
+        "label": "Annotations du navigateur",
+        "description": "Désignez un élément du navigateur intégré, dites quoi changer et envoyez-le à un agent."
       }
     },
     "modules": {
@@ -347,10 +351,6 @@
       "@timon/browser-recording": {
         "label": "Enregistrement du navigateur",
         "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Annotations du navigateur",
-        "description": "Désignez un élément du navigateur intégré, dites quoi changer et envoyez-le à un agent."
       },
       "@timon/computer-use": {
         "label": "Contrôle de l'ordinateur",

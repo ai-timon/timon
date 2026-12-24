@@ -190,29 +190,7 @@
       "alreadySaved": "Questa registrazione era già terminata da sola ed è stata salvata: ecco i suoi passaggi."
     },
     "annotations": {
-      "annotate": "Annota",
-      "annotateTitle": "Indica un elemento della pagina e di’ cosa dovrebbe cambiare",
-      "needsControl": "Usa il browser da questa finestra per annotare: un altro dispositivo lo sta usando",
-      "annotating": "Annotazione",
-      "annotatingTitle": "Fai clic su un elemento per annotarlo; Esc o Fatto per terminare",
-      "done": "Fatto",
-      "doneTitle": "Esci dalla modalità annotazione",
-      "close": "Chiudi",
-      "back": "Tutte le annotazioni",
-      "empty": "Ancora nessuna annotazione. Premi ✎ nella barra degli indirizzi, poi fai clic su un elemento della pagina.",
-      "notOwner": "Solo il proprietario di questo profilo del browser può leggere le sue annotazioni.",
-      "status": {
-        "draft": "Bozza",
-        "pending": "Inviata",
-        "resolved": "Risolta",
-        "dismissed": "Ignorata"
-      },
       "noComment": "Ancora nessun commento",
-      "showOnPage": "Mostra nella pagina",
-      "delete": "Elimina",
-      "page": "Pagina",
-      "selector": "Selettore",
-      "source": "Sorgente",
       "sourceNotDetected": "non rilevata",
       "resolvedSummary": "Risolta: {summary}",
       "dismissedReason": "Ignorata: {reason}",
@@ -237,28 +215,11 @@
           "dismissed": "Ignorata"
         }
       },
-      "queue": "{count, plural, one {# annotazione} other {# annotazioni}}",
-      "history": "Cronologia delle annotazioni",
-      "sendQueue": "Invia",
-      "sendQueueTitle": "Inviale a {agent}, in questa conversazione",
       "noConversation": "Apri questo browser da una conversazione per inviare.",
       "turnInProgress": "L’agente sta rispondendo: invia di nuovo quando il suo turno finisce. Le tue annotazioni vengono conservate.",
       "notThisConversation": "Questo browser non è quello di quella conversazione.",
       "posted": "Inviate a {agent}",
-      "queueEmpty": "Niente in attesa di invio: un’annotazione precedente si invia dalla cronologia.",
-      "sendOne": "Invia",
-      "sendOneTitle": "Invia questa annotazione a {agent}, in questa conversazione",
-      "bubble": {
-        "label": "Annotazione {n}",
-        "field": "Cosa dovrebbe cambiare qui?",
-        "placeholder": "Cosa dovrebbe cambiare qui?",
-        "hint": "Enter aggiunge · Shift+Enter a capo · Esc annulla",
-        "add": "Aggiungi",
-        "save": "Salva",
-        "send": "Invia ({count})",
-        "pin": "Annotazione {n}: {comment}",
-        "cancel": "Annulla"
-      }
+      "queueEmpty": "Niente in attesa di invio: un’annotazione precedente si invia dalla cronologia."
     }
   }
 }

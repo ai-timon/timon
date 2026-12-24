@@ -190,29 +190,7 @@
       "alreadySaved": "Deze opname was al vanzelf beëindigd en opgeslagen: hier zijn de stappen."
     },
     "annotations": {
-      "annotate": "Annoteren",
-      "annotateTitle": "Wijs een element van de pagina aan en zeg wat er moet veranderen",
-      "needsControl": "Gebruik de browser vanuit dit venster om te annoteren: een ander apparaat bestuurt hem",
-      "annotating": "Annoteren",
-      "annotatingTitle": "Klik op een element om het te annoteren; Escape of Klaar om te stoppen",
-      "done": "Klaar",
-      "doneTitle": "Annotatiemodus verlaten",
-      "close": "Sluiten",
-      "back": "Alle annotaties",
-      "empty": "Nog geen annotatie. Druk op ✎ in de adresbalk en klik dan op een element van de pagina.",
-      "notOwner": "Alleen de eigenaar van dit browserprofiel kan de annotaties lezen.",
-      "status": {
-        "draft": "Concept",
-        "pending": "Verzonden",
-        "resolved": "Opgelost",
-        "dismissed": "Afgewezen"
-      },
       "noComment": "Nog geen opmerking",
-      "showOnPage": "Op de pagina tonen",
-      "delete": "Verwijderen",
-      "page": "Pagina",
-      "selector": "Selector",
-      "source": "Bron",
       "sourceNotDetected": "niet gedetecteerd",
       "resolvedSummary": "Opgelost: {summary}",
       "dismissedReason": "Afgewezen: {reason}",
@@ -237,28 +215,11 @@
           "dismissed": "Afgewezen"
         }
       },
-      "queue": "{count, plural, one {# annotatie} other {# annotaties}}",
-      "history": "Annotatiegeschiedenis",
-      "sendQueue": "Versturen",
-      "sendQueueTitle": "Naar {agent} versturen, in dit gesprek",
       "noConversation": "Open deze browser vanuit een gesprek om te versturen.",
       "turnInProgress": "De agent antwoordt: verstuur opnieuw zodra zijn beurt voorbij is. Je annotaties blijven bewaard.",
       "notThisConversation": "Deze browser hoort niet bij dat gesprek.",
       "posted": "Verzonden naar {agent}",
-      "queueEmpty": "Er wacht niets om verzonden te worden: een eerdere annotatie verstuur je vanuit de geschiedenis.",
-      "sendOne": "Versturen",
-      "sendOneTitle": "Deze annotatie naar {agent} versturen, in dit gesprek",
-      "bubble": {
-        "label": "Annotatie {n}",
-        "field": "Wat moet hier veranderen?",
-        "placeholder": "Wat moet hier veranderen?",
-        "hint": "Enter voegt toe · Shift+Enter nieuwe regel · Esc annuleert",
-        "add": "Toevoegen",
-        "save": "Opslaan",
-        "send": "Versturen ({count})",
-        "pin": "Annotatie {n}: {comment}",
-        "cancel": "Annuleren"
-      }
+      "queueEmpty": "Er wacht niets om verzonden te worden: een eerdere annotatie verstuur je vanuit de geschiedenis."
     }
   }
 }

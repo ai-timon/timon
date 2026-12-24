@@ -62,7 +62,6 @@ export const CLIENT_OWNERS = {
   'agents-action-menu': 'agents',
   'agents-node-card': 'agents',
   'agents-workspace-wheel': 'agents',
-  'browser-annotation-bubble': 'browser-annotations',
   'island-arrangements': 'ui-layout',
   'notification-sounds': 'notifications',
   'theme-timon-floor': 'ui-theme',

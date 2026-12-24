@@ -221,6 +221,10 @@
       "agent-import": {
         "label": "Agent import",
         "description": "Bring your agents from Hermes, Grok Bot, another agent tool or another Timon: preview what will be created, then import."
+      },
+      "browser-annotations": {
+        "label": "Browser annotations",
+        "description": "Point at an element of the built-in browser, say what to change, and send it to an agent."
       }
     },
     "modules": {
@@ -347,10 +351,6 @@
       "@timon/browser-recording": {
         "label": "Browser recording",
         "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Browser annotations",
-        "description": "Point at an element of the built-in browser, say what to change, and send it to an agent."
       },
       "@timon/computer-use": {
         "label": "Computer use",

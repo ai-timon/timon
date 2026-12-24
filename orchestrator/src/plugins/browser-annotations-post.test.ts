@@ -3,10 +3,10 @@
  * agent as ONE user turn, through the chat's own send or spawn, down to a real (witness) CLI. The
  * agent reads the formatted block and the thumbnails; the thread keeps the user's words and a card.
  */
-import { createTestAccount, grantTestPermissions } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
-import '../../../tests/helpers/trusted-members.js';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
+import '../../tests/helpers/trusted-members.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -16,24 +16,25 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import type { Dialect, ImageAttachment, NormalizedEvent } from '../../backends/types.js';
+import type { Dialect, ImageAttachment, NormalizedEvent } from '../backends/types.js';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
-const { witnessCli } = await import('../../../tests/helpers/witness-cli.js');
+const { witnessCli } = await import('../../tests/helpers/witness-cli.js');
 const WITNESS_CLI = witnessCli(tmpdir(), 'annotation-post-witness');
-const { spawnAgent, upsertAgent, killAgent, isRunning } = await import('../../agent.js');
-const { dbApi } = await import('../../db.js');
-const { bus } = await import('../../bus.js');
-const { registerDialect, registerProfile } = await import('../../backends/registry.js');
-const { createBrowserProfile } = await import('../../browser-profiles.js');
-const { saveBrowserAnnotations, setBrowserAnnotationComment, getBrowserAnnotation } = await import('../../browser-annotations.js');
-const { issueMissionApiToken } = await import('../../users/api-tokens.js');
-const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerBrowserAnnotationRoutes } = await import('./routes.js');
-const { relayAnnotationStatus, annotationTurnLabel, ANNOTATION_STATUS_EVENT, ANNOTATION_LABEL_MAX, MAX_POSTED_IMAGES } = await import('./post.js');
-const { resolveMasterKey } = await import('../../secrets/key.js');
-const { UNTRUSTED_FENCE_LABEL } = await import('../../browser-annotation-format.js');
+const { spawnAgent, upsertAgent, killAgent, isRunning } = await import('../agent.js');
+const { dbApi } = await import('../db.js');
+const { bus } = await import('../bus.js');
+const { registerDialect, registerProfile } = await import('../backends/registry.js');
+const { createBrowserProfile } = await import('../browser-profiles.js');
+const { saveBrowserAnnotations, setBrowserAnnotationComment, getBrowserAnnotation } = await import('../browser-annotations.js');
+const { issueMissionApiToken } = await import('../users/api-tokens.js');
+const { hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerBrowserAnnotationRoutes } = await import('../../../plugins/browser-annotations/src/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { relayAnnotationStatus: relay, annotationTurnLabel, ANNOTATION_STATUS_EVENT, ANNOTATION_LABEL_MAX, MAX_POSTED_IMAGES } = await import('../../../plugins/browser-annotations/src/post.js');
+const { resolveMasterKey } = await import('../secrets/key.js');
+const { UNTRUSTED_FENCE_LABEL } = await import('../browser-annotation-format.js');
 
 resolveMasterKey({ keyring: null });
 
@@ -118,7 +119,9 @@ function queue(count = 1, url?: string, owner = alice.id, onProfile = profile): 
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'post-daemon' }));
 app.use(express.json({ limit: '1mb' }));
-registerBrowserAnnotationRoutes(app, { call: async () => { throw new Error('no desktop in this test'); } });
+const timon = await systemApi('browser-annotations');
+const relayAnnotationStatus = (event: import('../bus.js').BusEvent) => relay(timon, event);
+registerBrowserAnnotationRoutes(timon, app, { call: async () => { throw new Error('no desktop in this test'); } });
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/native-browser`;

@@ -38,11 +38,11 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watchFil
 import { join, resolve, sep } from 'node:path';
 import type { Context, Fiber } from '@deepseek-ai/cordis';
 import { z } from 'zod';
-import { CONFIG_FILE } from '../config/load.js';
+import { CONFIG_FILE, editionPreset } from '../config/load.js';
 import { ModuleSettingSchema, type ModuleSetting } from '../config/schema.js';
 import { PLUGINS_DIR } from '../paths.js';
 import type { Assert } from '../type-equality.js';
-import { fixedComposition, licenseState, withCompositionWrite } from '../license/index.js';
+import { fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
 import { BundleRegistry } from './bundles.js';
 import { CoverRegistry } from './covers.js';
 import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
@@ -56,6 +56,7 @@ import { settlePluginTree } from './plugin-activity.js';
 import type { PluginInactiveCause } from './plugin-standby.js';
 import { closePluginMcpAttachRequests, reconcilePluginMcpConsents } from './mcp-attach.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, type NodeRuntimeFacts } from './node-engine.js';
+import { canonicalizeIds, formerModuleId, packagedSettings } from '../kernel/legacy-ids.js';
 import { loadSystemAreas, systemAccess, systemRefusal } from '../system-api/index.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory, type PluginSignature } from './signature.js';
@@ -389,6 +390,17 @@ export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 
 }
 
 /**
+ * What the config still says, under `modules`, of the modules that became
+ * packages. The preset of the edition counts too, and the user's file wins
+ * over it, as for any module.
+ */
+export function formerModuleSettings(raw: { modules?: unknown; edition?: unknown }): Record<string, unknown> {
+  const table = (value: unknown) => (typeof value === 'object' && value !== null ? canonicalizeIds({ ...value as Record<string, unknown> }) : {});
+  const preset = typeof raw.edition === 'string' ? editionPreset(raw.edition) : {};
+  return packagedSettings({ ...table(preset['modules']), ...table(raw.modules) });
+}
+
+/**
  * Re-reads `plugins` FROM DISK on every call.
  *
  * Not `config()`: daemon configuration is memoized for the process lifetime,
@@ -403,8 +415,11 @@ export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 
 export function configuredPlugins(file: string = CONFIG_FILE): Record<string, ModuleSetting> {
   if (!existsSync(file)) return {};
   try {
-    const raw = readJson(file) as { plugins?: unknown };
-    const parsed = z.record(z.string(), ModuleSettingSchema).safeParse(raw.plugins ?? {});
+    const raw = readJson(file) as { plugins?: unknown; modules?: unknown; edition?: unknown };
+    const former = formerModuleSettings(raw);
+    const parsed = z.record(z.string(), ModuleSettingSchema).safeParse(
+      typeof raw.plugins === 'object' && raw.plugins !== null ? { ...former, ...raw.plugins } : raw.plugins ?? former,
+    );
     if (parsed.success) return parsed.data;
     console.warn(`[plugins] invalid \`plugins\` section in ${file} — ignored`);
   } catch (err) {
@@ -754,6 +769,16 @@ export class PluginLoader {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'This licence has a fixed bundled composition; external plugins cannot run.' });
         continue;
+      }
+      // A module that became a package stays what the offer includes or not.
+      const former = trusted ? formerModuleId(id) : null;
+      if (former && fixedComposition(licenseState())) {
+        const state = licenseState();
+        if (!licenseCurrentlyValid(state) || state.modules === '*' || !state.modules.includes(former)) {
+          await this.unmount(id);
+          records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'not included in this licence' });
+          continue;
+        }
       }
       // Before the signature admission on purpose: developer mode lets an
       // unsigned package through, and must not open the whole interface with it.

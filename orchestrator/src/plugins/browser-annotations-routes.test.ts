@@ -1,6 +1,6 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,14 +10,15 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { createBrowserProfile } from '../../browser-profiles.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerBrowserAnnotationRoutes } from './routes.js';
-import { agentDir } from '../../paths.js';
-import { resolveMasterKey } from '../../secrets/key.js';
+import { dbApi } from '../db.js';
+import { createBrowserProfile } from '../browser-profiles.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerBrowserAnnotationRoutes } from '../../../plugins/browser-annotations/src/routes.js';
+import { agentDir } from '../paths.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resolveMasterKey } from '../secrets/key.js';
 
 resolveMasterKey({ keyring: null });
 const cwd = mkdtempSync(join(tmpdir(), 'ann-routes-'));
@@ -71,7 +72,7 @@ const reached: Record<string, unknown>[] = [];
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'ar-daemon' }));
 app.use(express.json());
-registerBrowserAnnotationRoutes(app, {
+registerBrowserAnnotationRoutes(await systemApi('browser-annotations'), app, {
   call: async (_id, command) => {
     reached.push(command);
     if (command.action === 'annotateStart') return { running: true, annotation: { active: true, pending: 0 } };

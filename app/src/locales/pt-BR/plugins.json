@@ -250,10 +250,6 @@
         "label": "Gravação do navegador",
         "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
       },
-      "@timon/browser-annotations": {
-        "label": "Anotações do navegador",
-        "description": "Aponte um elemento do navegador integrado, diga o que mudar e envie a um agente."
-      },
       "@timon/terminal-native": {
         "label": "Terminal do host",
         "description": "Abre o terminal ou o gerenciador de arquivos da máquina em uma janela de desktop. Exige uma sessão gráfica."
@@ -609,6 +605,12 @@
     "discover": {
       "updateAdds": "Atualização de {from} para {to}. Esta versão pede mais do que foi concedido: {list}.",
       "updateAddsNothing": "Atualização de {from} para {to}. Ela não pede nada além do que foi concedido."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Anotações do navegador",
+        "description": "Aponte um elemento do navegador integrado, diga o que mudar e envie a um agente."
+      }
     }
   },
   "providersSettings": {

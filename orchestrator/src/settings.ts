@@ -49,7 +49,8 @@ export type SettingDef = {
   /** Rare or dangerous setting: collapsed by default in the UI. */
   advanced?: boolean;
   /**
-   * Bundled plugin (catalog id) the setting belongs to. Storage and
+   * Bundled plugin the setting belongs to: catalog id, or plugin id of a
+   * package shipped with Timon. Storage and
    * resolution stay here; the UI files the setting under that plugin and
    * hides it while the plugin is disabled.
    */
@@ -719,10 +720,10 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-recording', unit: 'days',
     label: 'Keep unlearned browser recordings',
     description: 'Recordings not turned into a skill are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_BROWSER_ANNOTATION_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-annotations', unit: 'days',
+  { key: 'TIMON_BROWSER_ANNOTATION_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-annotations', unit: 'days',
     label: 'Keep open browser annotations',
     description: 'Annotations not resolved or dismissed are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS', type: 'int', default: 1, group: 'Infra', owner: '@timon/browser-annotations', unit: 'days',
+  { key: 'TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS', type: 'int', default: 1, group: 'Infra', owner: 'browser-annotations', unit: 'days',
     label: 'Keep resolved browser annotations',
     description: 'Resolved or dismissed annotations are deleted this many days after their resolution. ≤ 0 keeps them until deleted by hand.' },
   { key: 'TIMON_VAPID_SUBJECT', type: 'string', default: 'mailto:timon@localhost', group: 'Infra', owner: '@timon/web-push', advanced: true,

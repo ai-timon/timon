@@ -133,6 +133,10 @@
       "agent-import": {
         "label": "导入智能体",
         "description": "从 Hermes、Grok Bot、其他智能体工具或另一套 Timon 导入智能体。先预览将创建的内容，再确认导入。"
+      },
+      "browser-annotations": {
+        "label": "浏览器批注",
+        "description": "在内置浏览器中指出要修改的元素，说明如何修改，再将批注发送给智能体。"
       }
     },
     "modules": {
@@ -255,10 +259,6 @@
       "@timon/browser-recording": {
         "label": "浏览器录制",
         "description": "在内置浏览器中录制操作流程，查看录制内容，再交给智能体生成技能。"
-      },
-      "@timon/browser-annotations": {
-        "label": "浏览器批注",
-        "description": "在内置浏览器中指出要修改的元素，说明如何修改，再将批注发送给智能体。"
       },
       "@timon/terminal-native": {
         "label": "主机终端",

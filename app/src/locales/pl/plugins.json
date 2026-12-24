@@ -250,10 +250,6 @@
         "label": "Nagrywanie przeglądarki",
         "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
       },
-      "@timon/browser-annotations": {
-        "label": "Adnotacje przeglądarki",
-        "description": "Wskaż element we wbudowanej przeglądarce, powiedz, co zmienić, i wyślij to agentowi."
-      },
       "@timon/terminal-native": {
         "label": "Terminal hosta",
         "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
@@ -609,6 +605,12 @@
     "discover": {
       "updateAdds": "Aktualizacja z {from} do {to}. Ta wersja prosi o więcej, niż przyznano: {list}.",
       "updateAddsNothing": "Aktualizacja z {from} do {to}. Nie prosi o nic ponad to, co przyznano."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Adnotacje przeglądarki",
+        "description": "Wskaż element we wbudowanej przeglądarce, powiedz, co zmienić, i wyślij to agentowi."
+      }
     }
   },
   "providersSettings": {

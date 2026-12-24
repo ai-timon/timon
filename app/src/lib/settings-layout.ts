@@ -218,7 +218,7 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
 const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
   '@timon/browser-embedded': { category: 'network', tab: 'browser' },
   '@timon/browser-recording': { category: 'network', tab: 'browser' },
-  '@timon/browser-annotations': { category: 'network', tab: 'browser' },
+  'browser-annotations': { category: 'network', tab: 'browser' },
   '@timon/web-push': { category: 'network', tab: 'urls' },
   '@timon/terminal-native': { category: 'interface', tab: 'terminal' },
   // The built-in terminal's own switch: "terminal unavailable" sends people to Interface › Terminal.
@@ -311,6 +311,8 @@ export type SettingsLayoutInput = {
 function ownerActive(owner: string | null | undefined, states: ReadonlyMap<string, string>): boolean {
   if (!owner) return true;
   const state = states.get(owner);
+  // A package of Timon can be removed: once the list is read, not in it is gone.
+  if (state === undefined && states.size > 0 && !owner.startsWith('@timon/')) return false;
   return state === undefined || state === 'active';
 }
 

@@ -1,7 +1,5 @@
-'use client';
-
 /**
- * The PWA's annotation bubble (TODO #481): the same gesture as the desktop's, drawn in HTML over
+ * The PWA's annotation bubble: the same gesture as the desktop's, drawn in HTML over
  * the page's picture (`browser.surface`). Click an element, type, Enter adds it to the queue and
  * leaves a numbered pin, Shift+Enter breaks the line, Escape cancels, "Send" posts the queue as
  * one message of the conversation.
@@ -10,10 +8,10 @@
  * whose target is in a layer, and the bubble stops them itself as well (defence in depth).
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { createElement, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Loader2, Send, Trash2, X } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
 
 export type SurfaceRect = { left: number; top: number; width: number; height: number };
 
@@ -76,7 +74,7 @@ export function AnnotationBubble(props: AnnotationBubbleProps) {
     <div
       ref={frame}
       role="dialog"
-      aria-label={t('browserPanel.annotations.bubble.label', { n: number })}
+      aria-label={t('bubble.label', { n: number })}
       data-annotation-bubble={mode}
       className="pointer-events-auto absolute z-10 flex flex-col gap-2 rounded-xl bg-popover p-2.5 text-popover-foreground shadow-xl"
       style={{ left: place.left, top: place.top, width: Math.min(BUBBLE_WIDTH, Math.max(0, box.width - 2 * GAP)) }}
@@ -90,7 +88,7 @@ export function AnnotationBubble(props: AnnotationBubbleProps) {
         <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-semibold tabular-nums text-primary-foreground">{number}</span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {/* No Escape on a phone: the same cancel, by touch. */}
-        <button type="button" disabled={busy} onClick={props.onCancel} aria-label={t('browserPanel.annotations.bubble.cancel')} title={t('browserPanel.annotations.bubble.cancel')}
+        <button type="button" disabled={busy} onClick={props.onCancel} aria-label={t('bubble.cancel')} title={t('bubble.cancel')}
           className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40">
           <X className="size-3.5" />
         </button>
@@ -100,8 +98,8 @@ export function AnnotationBubble(props: AnnotationBubbleProps) {
         rows={2}
         value={text}
         disabled={busy}
-        aria-label={t('browserPanel.annotations.bubble.field')}
-        placeholder={t('browserPanel.annotations.bubble.placeholder')}
+        aria-label={t('bubble.field')}
+        placeholder={t('bubble.placeholder')}
         className="max-h-40 min-h-[3rem] w-full resize-none rounded-md bg-field-page px-2 py-1.5 text-sm outline-none ring-1 ring-input focus:ring-2 focus:ring-ring [@media_(pointer:coarse)]:text-[16px]"
         onChange={(event) => change(event.target.value)}
         onKeyDown={(event) => {
@@ -116,21 +114,21 @@ export function AnnotationBubble(props: AnnotationBubbleProps) {
       {error && <p role="alert" className="text-[11px] text-destructive">{error}</p>}
       <div className="flex items-center gap-1.5">
         {mode === 'edit' && (
-          <button type="button" disabled={busy} onClick={props.onDelete} aria-label={t('browserPanel.annotations.delete')}
+          <button type="button" disabled={busy} onClick={props.onDelete} aria-label={t('delete')}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40">
             <Trash2 className="size-3.5" />
           </button>
         )}
-        <span className="flex-1 text-[10px] text-muted-foreground">{t('browserPanel.annotations.bubble.hint')}</span>
+        <span className="flex-1 text-[10px] text-muted-foreground">{t('bubble.hint')}</span>
         <button type="button" disabled={!typed || busy} onClick={() => props.onAdd(text)}
           className="rounded-md bg-background px-2 py-1 text-xs hover:bg-muted disabled:opacity-40">
-          {mode === 'new' ? t('browserPanel.annotations.bubble.add') : t('browserPanel.annotations.bubble.save')}
+          {mode === 'new' ? t('bubble.add') : t('bubble.save')}
         </button>
         <button type="button" disabled={!canSend || busy || sendCount < 1} onClick={() => props.onSend(text)}
-          title={canSend ? undefined : t('browserPanel.annotations.noConversation')}
+          title={canSend ? undefined : t('noConversation')}
           className={cn('inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40')}>
           {busy ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
-          <span className="tabular-nums">{t('browserPanel.annotations.bubble.send', { count: sendCount })}</span>
+          <span className="tabular-nums">{t('bubble.send', { count: sendCount })}</span>
         </button>
       </div>
     </div>
@@ -143,7 +141,7 @@ export function AnnotationPin({ number, rect, comment, onOpen }: { number: numbe
     <button
       type="button"
       data-annotation-pin={number}
-      aria-label={t('browserPanel.annotations.bubble.pin', { n: number, comment })}
+      aria-label={t('bubble.pin', { n: number, comment })}
       title={comment}
       className="pointer-events-auto absolute z-[5] inline-flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold tabular-nums text-primary-foreground shadow-md ring-2 ring-background"
       style={{ left: Math.max(0, rect.left - 10), top: Math.max(0, rect.top - 10) }}

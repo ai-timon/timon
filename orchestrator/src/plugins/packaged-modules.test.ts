@@ -1,0 +1,210 @@
+/**
+ * A module that became a package keeps every promise it made as a module: it
+ * runs out of the box, an old config and a licence still decide for it, and it
+ * can be removed, stay away over a restart, and come back (from the shipped
+ * copy or from the marketplace) to the data it left.
+ *
+ * One entry per package in `PACKAGES`: a module is converted once it passes.
+ */
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import { Context } from '@deepseek-ai/cordis';
+import type { ModuleSetting } from '../config/schema.js';
+import type { PluginPublicKey } from './pubkey.js';
+
+const { createHttpPlugin } = await import('../kernel/http-service.js');
+const { CATALOG } = await import('../kernel/catalog.js');
+const { PACKAGED_MODULES } = await import('../kernel/legacy-ids.js');
+const { setModuleEnabled } = await import('../kernel/module-config.js');
+const { resolveBuiltins } = await import('./builtin.js');
+const { timonVersion } = await import('../data-version.js');
+const { PluginLoader, configuredPlugins } = await import('./loader.js');
+const { daemonHost } = await import('./context.js');
+const { hashPluginDirectory } = await import('./signature.js');
+const { markBuiltinRemoved, presentBuiltins, removedBuiltins } = await import('./removed-builtins.js');
+const { restoreBuiltin, RestoreRefusal } = await import('./restore-builtin.js');
+const { inventory } = await import('./install.js');
+const { resolveId } = await import('./toggle.js');
+const { licenseState, setLicenseState } = await import('../license/runtime.js');
+const { dbApi } = await import('../db.js');
+const { createBrowserProfile } = await import('../browser-profiles.js');
+const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
+const { resolveMasterKey } = await import('../secrets/key.js');
+const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+
+type Package = {
+  module: string;
+  /** A route of the package, with any parameter filled in. */
+  route: string;
+  /** Writes something of the user's, and returns how to read it back. */
+  seed(): () => void;
+};
+
+const PACKAGES: Package[] = [
+  {
+    module: '@timon/browser-annotations',
+    route: '/api/native-browser/annotations',
+    seed() {
+      resolveMasterKey({ keyring: null });
+      const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+      const profile = createBrowserProfile({ name: 'Cycle', owner_user_id: owner.id });
+      const { annotations: [saved] } = saveBrowserAnnotations(profile, [{
+        version: 1, capturedAt: new Date().toISOString(), tabId: 't1', url: 'http://localhost:5173/', title: 'Shop',
+        point: { x: 1, y: 1 }, rect: { x: 0, y: 0, width: 80, height: 20 }, viewport: { width: 1280, height: 800 }, scroll: { x: 0, y: 0 },
+        target: { selector: '#pay', xpath: '/html[1]/body[1]/button[1]', tag: 'button', role: 'button', name: 'Pay', text: 'Pay', inputType: '', id: 'pay', classes: [], locators: [] },
+        outerHtml: '<button id="pay">Pay</button>', outerHtmlTruncated: false, source: { detected: false },
+      }], { kind: 'user', id: owner.id });
+      return () => assert.equal(getBrowserAnnotation(saved!.id)?.profileId, profile.id, 'the annotation is still there');
+    },
+  },
+];
+
+const allShipped = resolveBuiltins({ release: null });
+
+/** An install on disk: its config and its plugins folder survive each `boot`. */
+function home(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-packaged-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, 'plugins');
+  mkdirSync(root);
+  const config = join(dir, 'timon.config.json');
+  const write = (value: Record<string, unknown>) => writeFileSync(config, JSON.stringify(value));
+  write({});
+  return { root, config, write };
+}
+
+/** One life of the daemon over that install. */
+async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: typeof allShipped, keys: PluginPublicKey[] = []) {
+  const app = express();
+  const ctx = new Context();
+  await ctx.plugin(createHttpPlugin(app));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const loader = new PluginLoader(ctx, {
+    dir: install.root, host: daemonHost(ctx), publicKeys: keys, allowUnsigned: () => false,
+    builtins: () => presentBuiltins({ config: install.config, builtins: shipped }),
+    plugins: () => configuredPlugins(install.config) as Record<string, ModuleSetting>,
+    modules: () => new Map(CATALOG.map((m) => [m.id, timonVersion()])),
+  });
+  let running = true;
+  const stop = async () => {
+    if (!running) return;
+    running = false;
+    await loader.dispose(); server.close(); await ctx.fiber.dispose();
+  };
+  t.after(stop);
+  return {
+    stop,
+    record: async (id: string) => (await loader.update()).find((r) => r.id === id),
+    /** 404 is Express with no such route: a mounted one answers something else, refusals included. */
+    mounted: async (route: string) => (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${route}`)).status !== 404,
+  };
+}
+
+/** The package as the marketplace installs it, signed by a key of Timon. */
+function installSigned(root: string, builtin: { pkg: string; dir: string }): PluginPublicKey[] {
+  const dir = join(root, 'node_modules', ...builtin.pkg.split('/'));
+  mkdirSync(dirname(dir), { recursive: true });
+  const { files } = JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as { files: string[] };
+  for (const file of ['package.json', ...files]) cpSync(join(builtin.dir, file), join(dir, file), { recursive: true });
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const hash = hashPluginDirectory(dir);
+  writeFileSync(join(dir, 'SIGNATURE'), JSON.stringify({ alg: 'ed25519', keyId: 'timon-system', hash, sig: sign(null, Buffer.from(hash, 'hex'), privateKey).toString('base64') }));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ private: true, dependencies: { [builtin.pkg]: '0.1.0' } }));
+  return [{ keyId: 'timon-system', publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(), system: true }];
+}
+
+test('every packaged module is shipped, out of the catalog, and passes the cycle below', () => {
+  assert.deepEqual(PACKAGES.map((p) => p.module).sort(), Object.keys(PACKAGED_MODULES).sort());
+  for (const module of Object.keys(PACKAGED_MODULES)) assert.ok(!CATALOG.some((m) => m.id === module), module);
+});
+
+for (const { module, route, seed } of PACKAGES) {
+  const id = PACKAGED_MODULES[module]!;
+  const builtin = allShipped.find((b) => (JSON.parse(readFileSync(join(b.dir, 'package.json'), 'utf8')) as { timon: { id: string } }).timon.id === id)!;
+  // Alone: the others register process-wide things a second boot would trip on.
+  const shipped = [builtin];
+
+  test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
+    const install = home(t);
+    const stillThere = seed();
+
+    const first = await boot(t, install, shipped);
+    const running = await first.record(id);
+    assert.equal(running?.state, 'active', running?.error ?? '');
+    assert.equal(await first.mounted(route), true);
+
+    markBuiltinRemoved(id, install.config);
+    assert.equal(await first.record(id), undefined, 'gone without a restart');
+    assert.equal(await first.mounted(route), false);
+    await first.stop();
+
+    const second = await boot(t, install, shipped);
+    assert.equal(await second.record(id), undefined, 'absent, not disabled');
+    assert.equal(await second.mounted(route), false);
+    assert.ok(!inventory(install.root, install.config, presentBuiltins({ config: install.config, builtins: shipped })).some((p) => p.id === id));
+    assert.deepEqual(removedBuiltins({ config: install.config, builtins: shipped }).map((r) => r.id), [id], 'offered for reinstallation');
+    stillThere();
+
+    restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped });
+    assert.equal((await second.record(id))?.state, 'active');
+    assert.equal(await second.mounted(route), true);
+    stillThere();
+    await second.stop();
+  });
+
+  test(`${id}: removed, then installed from the marketplace, signed by Timon`, async (t) => {
+    const install = home(t);
+    const stillThere = seed();
+    markBuiltinRemoved(id, install.config);
+    const keys = installSigned(install.root, builtin);
+
+    const daemon = await boot(t, install, shipped, keys);
+    const record = await daemon.record(id);
+    assert.equal(record?.state, 'active', record?.error ?? '');
+    assert.notEqual(record?.builtin, true, 'the installed copy, not the shipped one');
+    assert.equal(await daemon.mounted(route), true);
+    stillThere();
+    assert.throws(() => restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped }), RestoreRefusal);
+    await daemon.stop();
+  });
+
+  test(`${id}: what the config and the licence said of the module still holds`, async (t) => {
+    const install = home(t);
+    const daemon = await boot(t, install, shipped);
+    const state = async (config: Record<string, unknown>) => { install.write(config); return (await daemon.record(id))?.state; };
+
+    assert.equal(await state({ modules: { [module]: false } }), 'disabled');
+    assert.equal(inventory(install.root, install.config, shipped).find((p) => p.id === id)?.enabled, false, 'and offline too');
+    assert.equal(await state({ modules: { [module]: { enabled: false } } }), 'disabled');
+    assert.equal(await state({ modules: { [module]: false }, plugins: { [id]: true } }), 'active', 'the plugin setting wins');
+    assert.equal(resolveId(module), id, 'the old id still names it');
+    assert.throws(() => setModuleEnabled(module, false, install.config), new RegExp(`timon plugin disable ${id}$`));
+
+    const paid = licenseState();
+    t.after(() => setLicenseState(paid));
+    const fixed = { ...paid, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), capabilities: { version: 1, plugins: 'fixed', accounts: 'single-superadmin' } } as typeof paid;
+    setLicenseState({ ...fixed, modules: ['@timon/missions'] });
+    install.write({});
+    assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
+    setLicenseState({ ...fixed, modules: [module] });
+    const included = await daemon.record(id);
+    assert.equal(included?.state, 'active', included?.error ?? '');
+  });
+}
+
+test('the preset of an edition decides for a packaged module, and the user wins over it', async (t) => {
+  const install = home(t);
+  install.write({ edition: 'lite' });
+  assert.equal(configuredPlugins(install.config)['browser-annotations'], false);
+  install.write({ edition: 'lite', modules: { '@timon/browser-annotations': true } });
+  assert.equal(configuredPlugins(install.config)['browser-annotations'], undefined);
+});

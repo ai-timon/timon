@@ -68,6 +68,10 @@
     {
       "pkg": "@timon-ai/plugin-github-issues",
       "source": "../plugins/github-issues"
+    },
+    {
+      "pkg": "@timon-ai/plugin-browser-annotations",
+      "source": "../plugins/browser-annotations"
     }
   ]
 }

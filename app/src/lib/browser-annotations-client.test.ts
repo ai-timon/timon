@@ -1,5 +1,5 @@
 /**
- * The client half of `@timon/browser-annotations` (TODO #468, reworked by TODO #481): ✎ and its
+ * The browser half of the `browser-annotations` package, from the shipped `lib/client.js` (TODO #468, reworked by TODO #481): ✎ and its
  * pill, "N annotations · Send" posting the queue as one message of the conversation, the history
  * drawer, the PWA layer with its bubble and pins. Everything it does goes through the plugin's
  * daemon routes or the chrome's `command()`, and only because the half declares `browser:control`.
@@ -11,6 +11,7 @@ import type { RemoteInput } from '@/lib/native-browser-input';
 import type { NativeBrowserStatus } from '@/lib/native-browser';
 import type { BundledClientPlugin } from '@/plugins-client/types';
 import { waitUntil } from '@/lib/test-wait';
+import { packageClient } from '@/lib/package-client-test-dom';
 
 type FetchCall = { url: string; method: string; body: unknown };
 type FakeRoute = (call: FetchCall) => Response | undefined;
@@ -89,7 +90,7 @@ async function annotationsDom(options: {
   const { resetPendingAttachmentsForTests } = await import('@/lib/pending-attachments');
   const { BROWSER_ANNOTATIONS_POSTED } = await import('@/lib/browser-panel-bus');
   const { mountBundledClients } = await import('@/plugins-client/mount');
-  const { browserAnnotationsClient } = await import('@/plugins-client/browser-annotations');
+  const browserAnnotationsClient = await packageClient('browser-annotations');
   slots.resetSlotsForTests();
   resetClientPermissionsForTests();
   resetBrowserAnnotationsForTests();
@@ -524,7 +525,7 @@ test('PWA: the pins follow their elements as the page scrolls, and leave when th
 });
 
 test('inViewport: some of the element shows', async () => {
-  const { inViewport } = await import('@/plugins-client/browser-annotations');
+  const { inViewport } = await import('../../../plugins/browser-annotations/src/viewport');
   const viewport = { width: 800, height: 600 };
   assert.equal(inViewport({ x: 0, y: 0, width: 10, height: 10 }, viewport), true);
   assert.equal(inViewport({ x: 0, y: -9, width: 10, height: 10 }, viewport), true, 'partly above');

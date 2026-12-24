@@ -7,13 +7,12 @@
  * `annotation` attachment (`PromptPresentation.attachments`), drawn as a card: the block never
  * reaches the `user` event, so a reload cannot show it either.
  */
-import type { BusEvent } from '../../bus.js';
-import { bus } from '../../bus.js';
-import { dbApi } from '../../db.js';
-import type { ImageAttachment } from '../../backends/types.js';
-import type { AnnotationAttachment, PromptPresentation } from '../../prompt-presentation.js';
-import { formatBrowserAnnotations, type AgentAnnotationView } from '../../browser-annotation-format.js';
-import { readBrowserAnnotation, readBrowserAnnotationThumbnail, type BrowserAnnotationMetadata } from '../../browser-annotations.js';
+import type { BusEvent } from '../../../orchestrator/src/bus.js';
+import type { ImageAttachment } from '../../../orchestrator/src/backends/types.js';
+import type { AnnotationAttachment, PromptPresentation } from '../../../orchestrator/src/prompt-presentation.js';
+import type { AgentAnnotationView } from '../../../orchestrator/src/browser-annotation-format.js';
+import type { BrowserAnnotationMetadata } from '../../../orchestrator/src/browser-annotations.js';
+import type { Timon } from './timon.js';
 
 /** Thumbnails a posted turn carries as images: past it, the agent reads that a capture exists. */
 export const MAX_POSTED_IMAGES = 10;
@@ -45,7 +44,7 @@ export function annotationTurnLabel(message: string, comments: readonly string[]
 }
 
 /** The thumbnails of a batch, in its order, bounded; an unreadable one is left out. */
-export function annotationImages(metas: readonly BrowserAnnotationMetadata[]): AnnotationImage[] {
+export function annotationImages({ readBrowserAnnotationThumbnail }: Timon['browser-annotations'], metas: readonly BrowserAnnotationMetadata[]): AnnotationImage[] {
   const images: AnnotationImage[] = [];
   for (const meta of metas) {
     if (images.length >= MAX_POSTED_IMAGES) break;
@@ -61,7 +60,7 @@ export function annotationImages(metas: readonly BrowserAnnotationMetadata[]): A
  * takes its page title from them, so an outside site's title stays out of the thread as it stays
  * out of the agent's block.
  */
-export function composeAnnotationTurn(input: {
+export function composeAnnotationTurn({ formatBrowserAnnotations }: Timon['browser-annotations'], input: {
   batchId: string;
   profileId: string;
   views: readonly AgentAnnotationView[];
@@ -100,16 +99,14 @@ export function composeAnnotationTurn(input: {
  * persisted (a reload shows the state) and published on the mission's live stream. The note is
  * the resolver's own summary or reason.
  */
-export function relayAnnotationStatus(ev: BusEvent): void {
+export function relayAnnotationStatus(timon: Timon, ev: BusEvent): void {
   if (ev.kind !== 'browser_annotation' || (ev.event !== 'resolved' && ev.event !== 'dismissed')) return;
   const delivery = ev.annotation.delivery;
-  if (!delivery?.missionId || !dbApi.getMission(delivery.missionId)) return;
+  if (!delivery?.missionId || !timon.missions.exists(delivery.missionId)) return;
   let note: string | null = null;
-  try { note = readBrowserAnnotation(ev.annotation).note; } catch { note = null; }
-  const payload = {
+  try { note = timon['browser-annotations'].readBrowserAnnotation(ev.annotation).note; } catch { note = null; }
+  timon.missions.record(delivery.missionId, ANNOTATION_STATUS_EVENT, {
     type: ANNOTATION_STATUS_EVENT, batch_id: delivery.batchId, annotation_id: ev.annotationId,
     status: ev.event, note, by: ev.origin.kind,
-  };
-  const row = dbApi.insertEvent(delivery.missionId, ANNOTATION_STATUS_EVENT, payload);
-  bus.publish({ kind: 'event', missionId: delivery.missionId, type: ANNOTATION_STATUS_EVENT, timestamp: row.timestamp, payload });
+  });
 }

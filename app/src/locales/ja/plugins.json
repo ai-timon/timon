@@ -250,10 +250,6 @@
         "label": "ブラウザーの記録",
         "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
       },
-      "@timon/browser-annotations": {
-        "label": "ブラウザーの注釈",
-        "description": "組み込みブラウザーの要素を指し、変えたいことを伝えて、エージェントに送ります。"
-      },
       "@timon/terminal-native": {
         "label": "ホストのターミナル",
         "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
@@ -609,6 +605,12 @@
     "discover": {
       "updateAdds": "{from} から {to} への更新です。このバージョンは、許可済みの内容に加えて次を要求します: {list}。",
       "updateAddsNothing": "{from} から {to} への更新です。許可済みの内容以外は要求しません。"
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "ブラウザーの注釈",
+        "description": "組み込みブラウザーの要素を指し、変えたいことを伝えて、エージェントに送ります。"
+      }
     }
   },
   "providersSettings": {

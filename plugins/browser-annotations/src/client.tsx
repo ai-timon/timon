@@ -1,7 +1,5 @@
-'use client';
-
 /**
- * Client half of `@timon/browser-annotations` (TODO #468, reworked by TODO #481), three slot
+ * Browser half of the annotations, three slot
  * occupants built on `useBrowserAnnotations()`:
  *
  * - the address bar (`browser.toolbar`): ✎, the mode pill, and "N annotations · Send", which posts
@@ -15,25 +13,28 @@
  * ever assembled here into what an agent reads.
  */
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { createElement, Fragment, useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react';
 import { AlertTriangle, ArrowLeft, Check, Crosshair, Image as ImageIcon, Loader2, MessageSquareText, Pencil, Send, Trash2, X } from 'lucide-react';
-import { BROWSER_DRAWER_SLOT, BROWSER_SURFACE_SLOT, BROWSER_TOOLBAR_SLOT, useBrowserChrome, useBrowserSurface } from '@/components/browser-chrome';
-import { BROWSER_ANNOTATIONS_DRAWER, useBrowserAnnotations, type BrowserAnnotationsHandle } from '@/hooks/use-browser-annotations';
+import { cn, useBrowserAnnotations, useBrowserChrome, useBrowserSurface } from '@timon/ui';
 import {
-  annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState,
-  type BrowserAnnotationDetail, type BrowserAnnotationMeta, type BrowserAnnotationPin, type BrowserAnnotationRect, type BrowserAnnotationThumbnail,
-} from '@/lib/browser-annotations';
-import { annotationPageLabel } from '@/lib/annotation-card';
-import { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
-import { BROWSER_CONTROL_PERMISSION } from '@/lib/plugin-host/plugin-permissions';
-import { readAnnotationAttachment } from '@/lib/annotation-attachment';
-import { sseOn } from '@/lib/sse-stream';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { AnnotationBubble, AnnotationPin, type SurfaceRect } from './browser-annotation-bubble';
-import type { BundledClientPlugin } from './types';
+  announceBrowserAnnotationsPosted, annotationElementLabel, annotationPageLabel, installPackageStyles, newestBrowserAnnotation,
+  readAnnotationAttachment, scopedToPackage, sseOn, updateBrowserAnnotationState,
+} from '@timon/system';
+import css from 'timon:styles';
+import { AnnotationBubble, AnnotationPin, type SurfaceRect } from './bubble.js';
+import { t } from './strings.js';
+import { inViewport } from './viewport.js';
 
-export const BROWSER_ANNOTATIONS_MODULE = '@timon/browser-annotations';
+const PLUGIN = 'browser-annotations';
+/** The drawer's key: `annotations.open()` of the product asks for it by this name. */
+const DRAWER = 'annotations';
+
+type BrowserAnnotationsHandle = NonNullable<ReturnType<typeof useBrowserAnnotations>>;
+type BrowserAnnotationMeta = BrowserAnnotationsHandle['annotations'][number];
+type BrowserAnnotationDetail = BrowserAnnotationsHandle['details'][string];
+type BrowserAnnotationPin = Awaited<ReturnType<BrowserAnnotationsHandle['follow']>>[number];
+type BrowserAnnotationRect = NonNullable<BrowserAnnotationsHandle['hover']>;
+type BrowserAnnotationThumbnail = NonNullable<Awaited<ReturnType<BrowserAnnotationsHandle['thumbnail']>>>;
 
 const iconButton = 'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40';
 const pillButton = 'rounded-full px-1.5 py-0.5 font-medium hover:bg-background/60 disabled:opacity-40';
@@ -45,13 +46,8 @@ const NOTICE_MS = 4_000;
 /** How often the PWA reads where its pins' elements are now, one read in flight: the page scrolls under them. */
 const FOLLOW_MS = 150;
 
-/** Some of the element is in the page's viewport: a pin on an element scrolled away is not drawn. */
-export function inViewport(rect: BrowserAnnotationRect, viewport: { width: number; height: number }): boolean {
-  return rect.width >= 0 && rect.height >= 0 && rect.x < viewport.width && rect.y < viewport.height && rect.x + rect.width > 0 && rect.y + rect.height > 0;
-}
-
 /**
- * Where the elements of the PWA's pins are now (TODO #491): the annotated tab's preload follows them
+ * Where the elements of the PWA's pins are now: the annotated tab's preload follows them
  * and the desktop reports their rectangles, the same source as its own pins. `null`: gone from the
  * page; absent: not read yet. An empty list tells the desktop to stop following.
  */
@@ -97,15 +93,15 @@ function QueueChip({ annotations }: { annotations: BrowserAnnotationsHandle }) {
   const agent = annotations.target?.agent;
   return (
     <div data-annotation-queue={count} className="flex shrink-0 items-center rounded-full bg-primary/10 py-0.5 pl-0.5 pr-0.5 text-[11px] text-primary">
-      <button type="button" className={cn(pillButton, 'tabular-nums')} title={t('browserPanel.annotations.history')} onClick={() => annotations.open(null)}>
-        {t('browserPanel.annotations.queue', { count })}
+      <button type="button" className={cn(pillButton, 'tabular-nums')} title={t('history')} onClick={() => annotations.open(null)}>
+        {t('queue', { count })}
       </button>
       <span aria-hidden className="text-primary/60">·</span>
       <button type="button" className={cn(pillButton, 'flex items-center gap-1')} disabled={annotations.busy || !annotations.target}
-        title={agent ? t('browserPanel.annotations.sendQueueTitle', { agent }) : t('browserPanel.annotations.noConversation')}
+        title={agent ? t('sendQueueTitle', { agent }) : t('noConversation')}
         onClick={() => { void annotations.post().catch(ignore); }}>
         {annotations.busy ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
-        {t('browserPanel.annotations.sendQueue')}
+        {t('sendQueue')}
       </button>
     </div>
   );
@@ -124,7 +120,7 @@ function parseStreamEvent(data: unknown): StreamEvent | null {
 function HistoryButton({ annotations }: { annotations: BrowserAnnotationsHandle }) {
   if (!annotations.annotations.length || annotations.queue > 0) return null;
   return (
-    <button type="button" className={iconButton} aria-label={t('browserPanel.annotations.history')} title={t('browserPanel.annotations.history')} onClick={() => annotations.open(null)}>
+    <button type="button" className={iconButton} aria-label={t('history')} title={t('history')} onClick={() => annotations.open(null)}>
       <MessageSquareText className="size-3.5" />
     </button>
   );
@@ -175,12 +171,12 @@ export function BrowserAnnotateControl() {
   if (live?.active) {
     return (
       <div className="flex shrink-0 items-center gap-1">
-        <div role="status" data-browser-annotating="" title={t('browserPanel.annotations.annotatingTitle')} className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2 pr-0.5 text-[11px] text-primary">
+        <div role="status" data-browser-annotating="" title={t('annotatingTitle')} className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2 pr-0.5 text-[11px] text-primary">
           <Crosshair aria-hidden className="size-3" />
-          <span>{t('browserPanel.annotations.annotating')}</span>
+          <span>{t('annotating')}</span>
           {owner === true && (
-            <button type="button" className={cn(pillButton, 'flex items-center gap-1')} disabled={annotations.busy} onClick={() => { void annotations.stop().catch(ignore); }} title={t('browserPanel.annotations.doneTitle')}>
-              {t('browserPanel.annotations.done')}
+            <button type="button" className={cn(pillButton, 'flex items-center gap-1')} disabled={annotations.busy} onClick={() => { void annotations.stop().catch(ignore); }} title={t('doneTitle')}>
+              {t('done')}
             </button>
           )}
         </div>
@@ -192,10 +188,10 @@ export function BrowserAnnotateControl() {
     );
   }
   if (owner !== true) return null;
-  const why = !annotations.controlled ? t('browserPanel.annotations.needsControl') : t('browserPanel.annotations.annotateTitle');
+  const why = !annotations.controlled ? t('needsControl') : t('annotateTitle');
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <button type="button" className={iconButton} disabled={!annotations.canStart} aria-label={t('browserPanel.annotations.annotate')} title={why} onClick={() => { void annotations.start().catch(ignore); }}>
+      <button type="button" className={iconButton} disabled={!annotations.canStart} aria-label={t('annotate')} title={why} onClick={() => { void annotations.start().catch(ignore); }}>
         {annotations.busy && !annotations.queue ? <Loader2 className="size-3.5 animate-spin" /> : <Pencil className="size-3.5" />}
       </button>
       <QueueChip annotations={annotations} />
@@ -209,11 +205,11 @@ export function BrowserAnnotateControl() {
 function StatusBadge({ meta }: { meta: BrowserAnnotationMeta }) {
   const tone = meta.status === 'draft' ? 'bg-muted text-muted-foreground' : meta.status === 'pending' ? 'bg-primary/10 text-primary'
     : meta.status === 'resolved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
-  return <span data-annotation-status={meta.status} className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium', tone)}>{t(`browserPanel.annotations.status.${meta.status}`)}</span>;
+  return <span data-annotation-status={meta.status} className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium', tone)}>{t(`status.${meta.status}`)}</span>;
 }
 
 function sourceText(source: BrowserAnnotationDetail['source']): string {
-  if (!source.detected) return t('browserPanel.annotations.sourceNotDetected');
+  if (!source.detected) return t('sourceNotDetected');
   const file = source.file ? `${source.file}${source.line ? `:${source.line}` : ''}` : '';
   return [source.component, file].filter(Boolean).join(' · ') || source.framework;
 }
@@ -238,26 +234,26 @@ function AnnotationRecord({ annotations, meta, detail }: { annotations: BrowserA
         <StatusBadge meta={meta} />
         <span className="min-w-0 flex-1 truncate text-xs font-medium">{target ? annotationElementLabel(target) : '…'}</span>
       </div>
-      {thumbnail && <img alt={t('browserPanel.annotations.thumbnailAlt')} src={`data:${thumbnail.mimeType};base64,${thumbnail.data}`} className="max-h-40 max-w-full rounded-md object-contain" />}
-      <p className={cn('whitespace-pre-wrap text-sm', !detail?.comment && 'italic text-muted-foreground')}>{detail?.comment || t('browserPanel.annotations.noComment')}</p>
+      {thumbnail && <img alt={t('thumbnailAlt')} src={`data:${thumbnail.mimeType};base64,${thumbnail.data}`} className="max-h-40 max-w-full rounded-md object-contain" />}
+      <p className={cn('whitespace-pre-wrap text-sm', !detail?.comment && 'italic text-muted-foreground')}>{detail?.comment || t('noComment')}</p>
       {resolution && (
         <p data-annotation-resolution="" className="text-xs text-muted-foreground">
           {resolution.status === 'resolved'
-            ? t('browserPanel.annotations.resolvedSummary', { summary: resolution.summary ?? '' })
-            : t('browserPanel.annotations.dismissedReason', { reason: resolution.reason ?? '' })}
+            ? t('resolvedSummary', { summary: resolution.summary ?? '' })
+            : t('dismissedReason', { reason: resolution.reason ?? '' })}
         </p>
       )}
       {detail && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-          <dt>{t('browserPanel.annotations.page')}</dt><dd className="min-w-0 truncate" title={detail.page.url}>{annotationPageLabel(detail.page)}</dd>
+          <dt>{t('page')}</dt><dd className="min-w-0 truncate" title={detail.page.url}>{annotationPageLabel(detail.page)}</dd>
           {target?.selector && (
             <>
-              <dt>{t('browserPanel.annotations.selector')}</dt>
+              <dt>{t('selector')}</dt>
               {/* code-font: a CSS selector is code */}
               <dd className="min-w-0 break-all font-mono">{target.selector}</dd>
             </>
           )}
-          <dt>{t('browserPanel.annotations.source')}</dt><dd className="min-w-0 break-all">{sourceText(detail.source)}</dd>
+          <dt>{t('source')}</dt><dd className="min-w-0 break-all">{sourceText(detail.source)}</dd>
         </dl>
       )}
       <RecordActions annotations={annotations} meta={meta} canShow={!!target?.selector} />
@@ -272,16 +268,16 @@ function RecordActions({ annotations, meta, canShow }: { annotations: BrowserAnn
       {/* A draft outside the current queue (an earlier session's) is sent here, by name, never with the queue. */}
       {meta.status === 'draft' && (
         <button type="button" className={action} disabled={annotations.busy || !annotations.target}
-          title={agent ? t('browserPanel.annotations.sendOneTitle', { agent }) : t('browserPanel.annotations.noConversation')}
+          title={agent ? t('sendOneTitle', { agent }) : t('noConversation')}
           onClick={() => { void annotations.post({ ids: [meta.id] }).catch(ignore); }}>
-          <Send className="size-3" />{t('browserPanel.annotations.sendOne')}
+          <Send className="size-3" />{t('sendOne')}
         </button>
       )}
       <button type="button" className={action} disabled={!canShow || annotations.busy || !annotations.controlled} onClick={() => { void annotations.highlightAgain(meta.id).catch(ignore); }}>
-        <Crosshair className="size-3" />{t('browserPanel.annotations.showOnPage')}
+        <Crosshair className="size-3" />{t('showOnPage')}
       </button>
       <button type="button" className={action} disabled={annotations.busy} onClick={() => { void annotations.remove(meta.id).catch(ignore); }}>
-        <Trash2 className="size-3" />{t('browserPanel.annotations.delete')}
+        <Trash2 className="size-3" />{t('delete')}
       </button>
     </div>
   );
@@ -312,21 +308,21 @@ export function BrowserAnnotationsDrawer() {
     <div className="flex min-h-full flex-col gap-3 p-3">
       <div className="flex items-center gap-2">
         {selected && (
-          <button type="button" className={iconButton} aria-label={t('browserPanel.annotations.back')} title={t('browserPanel.annotations.back')} onClick={() => annotations.open(null)}>
+          <button type="button" className={iconButton} aria-label={t('back')} title={t('back')} onClick={() => annotations.open(null)}>
             <ArrowLeft className="size-4" />
           </button>
         )}
-        <h2 className="flex-1 text-sm font-medium">{t('browserPanel.annotations.history')}</h2>
-        <button type="button" className={iconButton} aria-label={t('browserPanel.annotations.close')} onClick={() => chrome.closeDrawer()}><X className="size-4" /></button>
+        <h2 className="flex-1 text-sm font-medium">{t('history')}</h2>
+        <button type="button" className={iconButton} aria-label={t('close')} onClick={() => chrome.closeDrawer()}><X className="size-4" /></button>
       </div>
       {annotations.error && <p role="alert" className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">{annotations.error}</p>}
-      {annotations.owner === false && <p className="text-xs text-muted-foreground">{t('browserPanel.annotations.notOwner')}</p>}
+      {annotations.owner === false && <p className="text-xs text-muted-foreground">{t('notOwner')}</p>}
       {annotations.owner === true && (selected ? (
         <AnnotationRecord annotations={annotations} meta={selected} detail={annotations.details[selected.id]} />
       ) : rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{t('browserPanel.annotations.empty')}</p>
+        <p className="text-xs text-muted-foreground">{t('empty')}</p>
       ) : (
-        <div className="space-y-4" aria-label={t('browserPanel.annotations.history')}>
+        <div className="space-y-4" aria-label={t('history')}>
           {[...pages].map(([page, pageRows]) => (
             <section key={page} data-annotation-page={page} className="space-y-1">
               <h3 className="truncate px-2 text-[11px] font-medium text-muted-foreground">{page}</h3>
@@ -338,18 +334,18 @@ export function BrowserAnnotationsDrawer() {
                       <button type="button" data-annotation-row={row.id} className="flex min-w-0 flex-1 items-start gap-2 px-2 py-1.5 text-left" onClick={() => annotations.open(row.id)}>
                         <StatusBadge meta={row} />
                         <span className="min-w-0 flex-1">
-                          <span className={cn('block truncate text-xs', detail?.comment ? 'text-foreground' : 'italic text-muted-foreground')}>{detail?.comment || t('browserPanel.annotations.noComment')}</span>
+                          <span className={cn('block truncate text-xs', detail?.comment ? 'text-foreground' : 'italic text-muted-foreground')}>{detail?.comment || t('noComment')}</span>
                           <span className="block truncate text-[11px] text-muted-foreground">{detail ? annotationElementLabel(detail.page.target) : '…'}</span>
                         </span>
                         {row.hasThumbnail && <ImageIcon aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground" />}
                       </button>
                       <button type="button" className={cn(iconButton, 'mt-0.5')} disabled={!detail?.page.target.selector || annotations.busy || !annotations.controlled}
-                        aria-label={t('browserPanel.annotations.showOnPage')} title={t('browserPanel.annotations.showOnPage')}
+                        aria-label={t('showOnPage')} title={t('showOnPage')}
                         onClick={() => { void annotations.highlightAgain(row.id).catch(ignore); }}>
                         <Crosshair className="size-3.5" />
                       </button>
                       <button type="button" className={cn(iconButton, 'mt-0.5')} disabled={annotations.busy}
-                        aria-label={t('browserPanel.annotations.delete')} title={t('browserPanel.annotations.delete')}
+                        aria-label={t('delete')} title={t('delete')}
                         onClick={() => { void annotations.remove(row.id).catch(ignore); }}>
                         <Trash2 className="size-3.5" />
                       </button>
@@ -554,13 +550,15 @@ export function BrowserAnnotationLayer() {
   );
 }
 
-export const browserAnnotationsClient: BundledClientPlugin = {
-  module: BROWSER_ANNOTATIONS_MODULE,
-  // `useBrowserAnnotations()` reads and acts only for a plugin that holds it, like `command()`.
-  permissions: [BROWSER_CONTROL_PERMISSION],
-  apply(ctx) {
-    ctx.register({ slot: BROWSER_TOOLBAR_SLOT }, BrowserAnnotateControl);
-    ctx.register({ slot: BROWSER_DRAWER_SLOT, key: BROWSER_ANNOTATIONS_DRAWER }, BrowserAnnotationsDrawer);
-    ctx.register({ slot: BROWSER_SURFACE_SLOT }, BrowserAnnotationLayer);
-  },
-};
+type Slots = { register(options: { slot: string; key?: string }, Component: ComponentType): () => void };
+
+/** `browser:control` in the manifest: `useBrowserAnnotations()` reads and acts only for a plugin that holds it. */
+export function apply(ctx: { slots: Slots }): () => void {
+  const dispose = [
+    installPackageStyles(PLUGIN, css),
+    ctx.slots.register({ slot: 'browser.toolbar' }, scopedToPackage(PLUGIN, BrowserAnnotateControl)),
+    ctx.slots.register({ slot: 'browser.drawer', key: DRAWER }, scopedToPackage(PLUGIN, BrowserAnnotationsDrawer)),
+    ctx.slots.register({ slot: 'browser.surface' }, scopedToPackage(PLUGIN, BrowserAnnotationLayer)),
+  ];
+  return () => { for (const leave of dispose.reverse()) leave(); };
+}

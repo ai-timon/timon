@@ -43,7 +43,6 @@ import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
 import { browserRecordingClient } from './browser-recording';
-import { browserAnnotationsClient } from './browser-annotations';
 import { uiDocumentsClient } from './ui-documents';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
@@ -88,7 +87,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   filesWidgetClient,
   browserEmbeddedClient,
   browserRecordingClient,
-  browserAnnotationsClient,
   widgetCardIslandClient,
   uiDocumentsClient,
   machinesClient,

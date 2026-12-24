@@ -69,6 +69,33 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
   '@timon/google-calendar',
 ]);
 
+/**
+ * Modules that became removable packages: catalog id → plugin id.
+ *
+ * A config may still switch one off under `modules`, and a licence that fixes
+ * the composition still names it by its module id. Both keep their meaning:
+ * the loader reads the first as the plugin's own setting until the user writes
+ * one under `plugins`, and holds the package to the second.
+ */
+export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/browser-annotations': 'browser-annotations',
+});
+
+/** The catalog id a plugin had while it was a module, `null` for any other. */
+export function formerModuleId(pluginId: string): string | null {
+  return Object.keys(PACKAGED_MODULES).find((id) => PACKAGED_MODULES[id] === pluginId) ?? null;
+}
+
+/** What `modules` still says of the packages that left the catalog, as `plugins` would. */
+export function packagedSettings(modules: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const table = canonicalizeIds({ ...modules });
+  return Object.fromEntries(Object.entries(PACKAGED_MODULES).flatMap(([module, plugin]) => {
+    const value = table[module];
+    // `true` and `auto` ask for what a plugin does by default.
+    return value === false || (typeof value === 'object' && value !== null) ? [[plugin, value]] : [];
+  }));
+}
+
 /** True if the id named a module the product no longer ships. */
 export function isRetiredModuleId(id: string): boolean {
   return RETIRED_IDS.has(id);

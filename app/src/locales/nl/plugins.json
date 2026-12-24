@@ -250,10 +250,6 @@
         "label": "Browseropname",
         "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
       },
-      "@timon/browser-annotations": {
-        "label": "Browserannotaties",
-        "description": "Een element in de ingebouwde browser aanwijzen, zeggen wat er moet veranderen, en het naar een agent sturen."
-      },
       "@timon/terminal-native": {
         "label": "Hostterminal",
         "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
@@ -609,6 +605,12 @@
     "discover": {
       "updateAdds": "Update van {from} naar {to}. Deze versie vraagt meer dan wat is toegestaan: {list}.",
       "updateAddsNothing": "Update van {from} naar {to}. Hij vraagt niets meer dan wat is toegestaan."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Browserannotaties",
+        "description": "Een element in de ingebouwde browser aanwijzen, zeggen wat er moet veranderen, en het naar een agent sturen."
+      }
     }
   },
   "providersSettings": {

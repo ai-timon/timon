@@ -250,10 +250,6 @@
         "label": "브라우저 녹화",
         "description": "내장 브라우저에서 흐름을 녹화하고 검토한 뒤 에이전트가 스킬로 바꾸게 합니다."
       },
-      "@timon/browser-annotations": {
-        "label": "브라우저 주석",
-        "description": "내장 브라우저의 요소를 가리키고 바꿀 점을 말한 뒤 에이전트에게 보냅니다."
-      },
       "@timon/terminal-native": {
         "label": "호스트 터미널",
         "description": "컴퓨터의 터미널이나 파일 관리자를 데스크톱 창에서 엽니다. 그래픽 세션이 필요합니다."
@@ -609,6 +605,12 @@
     "discover": {
       "updateAdds": "{from}에서 {to}(으)로 업데이트합니다. 이 버전은 허용한 것보다 더 많은 권한을 요청합니다: {list}.",
       "updateAddsNothing": "{from}에서 {to}(으)로 업데이트합니다. 허용한 것 외에는 요청하지 않습니다."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "브라우저 주석",
+        "description": "내장 브라우저의 요소를 가리키고 바꿀 점을 말한 뒤 에이전트에게 보냅니다."
+      }
     }
   },
   "providersSettings": {

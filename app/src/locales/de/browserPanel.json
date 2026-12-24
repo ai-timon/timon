@@ -190,29 +190,7 @@
       "alreadySaved": "Diese Aufnahme war bereits von selbst beendet und gespeichert: Hier sind ihre Schritte."
     },
     "annotations": {
-      "annotate": "Annotieren",
-      "annotateTitle": "Auf ein Element der Seite zeigen und sagen, was sich ändern soll",
-      "needsControl": "Nutze den Browser in diesem Fenster zum Annotieren: Ein anderes Gerät steuert ihn",
-      "annotating": "Annotieren aktiv",
-      "annotatingTitle": "Klicke auf ein Element, um es zu annotieren; Escape oder Fertig zum Beenden",
-      "done": "Fertig",
-      "doneTitle": "Annotationsmodus verlassen",
-      "close": "Schließen",
-      "back": "Alle Annotationen",
-      "empty": "Noch keine Annotation. Drücke ✎ in der Adressleiste und klicke dann auf ein Element der Seite.",
-      "notOwner": "Nur der Eigentümer dieses Browserprofils kann seine Annotationen lesen.",
-      "status": {
-        "draft": "Entwurf",
-        "pending": "Gesendet",
-        "resolved": "Erledigt",
-        "dismissed": "Verworfen"
-      },
       "noComment": "Noch kein Kommentar",
-      "showOnPage": "Auf der Seite zeigen",
-      "delete": "Löschen",
-      "page": "Seite",
-      "selector": "Selektor",
-      "source": "Quelle",
       "sourceNotDetected": "nicht erkannt",
       "resolvedSummary": "Erledigt: {summary}",
       "dismissedReason": "Verworfen: {reason}",
@@ -237,28 +215,11 @@
           "dismissed": "Verworfen"
         }
       },
-      "queue": "{count, plural, one {# Annotation} other {# Annotationen}}",
-      "history": "Annotationsverlauf",
-      "sendQueue": "Senden",
-      "sendQueueTitle": "An {agent} senden, in dieser Unterhaltung",
       "noConversation": "Öffne diesen Browser aus einer Unterhaltung, um zu senden.",
       "turnInProgress": "Der Agent antwortet gerade: Sende erneut, wenn sein Turn endet. Deine Annotationen bleiben erhalten.",
       "notThisConversation": "Dieser Browser gehört nicht zu dieser Unterhaltung.",
       "posted": "An {agent} gesendet",
-      "queueEmpty": "Nichts wartet auf das Senden: Eine frühere Annotation wird aus dem Verlauf gesendet.",
-      "sendOne": "Senden",
-      "sendOneTitle": "Diese Annotation an {agent} senden, in dieser Unterhaltung",
-      "bubble": {
-        "label": "Annotation {n}",
-        "field": "Was soll sich hier ändern?",
-        "placeholder": "Was soll sich hier ändern?",
-        "hint": "Enter fügt hinzu · Umschalt+Enter neue Zeile · Esc bricht ab",
-        "add": "Hinzufügen",
-        "save": "Speichern",
-        "send": "Senden ({count})",
-        "pin": "Annotation {n}: {comment}",
-        "cancel": "Abbrechen"
-      }
+      "queueEmpty": "Nichts wartet auf das Senden: Eine frühere Annotation wird aus dem Verlauf gesendet."
     }
   }
 }
