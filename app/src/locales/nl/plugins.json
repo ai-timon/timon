@@ -182,10 +182,6 @@
         "label": "Meldingen",
         "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
       },
-      "@timon/memory": {
-        "label": "Geheugen",
-        "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Dromen",
         "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
+      },
+      "memory": {
+        "label": "Geheugen",
+        "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
       }
     }
   },

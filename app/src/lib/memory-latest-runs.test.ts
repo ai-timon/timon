@@ -1,11 +1,13 @@
 /**
  * The memory dashboard's latest curation passes: the page asks the daemon
  * for the passes already summed up, and still sums the lines itself when an
- * older daemon sends them instead. Real `MemoryClient`, jsdom, a fetch the
+ * older daemon sends them instead. Real the memory page, jsdom, a fetch the
  * test answers.
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { memoryPage } from '@/lib/memory-page-test';
+import { waitUntil } from '@/lib/test-wait';
 
 type Line = { id: number; ts: number; run_id: string; project: string | null; action: string };
 
@@ -37,7 +39,7 @@ async function mount(ctx: TestContext, answer: (url: string) => unknown) {
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
   const { SearchParamsContext, PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { MemoryClient } = await import('./memory-page');
+  const MemoryPage = await memoryPage();
   const root = createRoot(dom.window.document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   ctx.after(async () => {
@@ -48,8 +50,9 @@ async function mount(ctx: TestContext, answer: (url: string) => unknown) {
   await act(() => {
     root.render(React.createElement(PathnameContext.Provider, { value: '/memory' },
       React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('') as never },
-        React.createElement(MemoryClient))));
+        React.createElement(MemoryPage))));
   });
+  await waitUntil(React.act, () => dom.window.document.querySelectorAll('h1').length === 1, 'the page');
   await act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
   // One button per pass, under the "Latest curation runs" heading.
   // Each button: its time, then its project, then its counts.

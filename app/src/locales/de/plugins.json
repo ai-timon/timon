@@ -182,10 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/memory": {
-        "label": "Gedächtnis",
-        "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Träume",
         "description": "Der nächtliche Durchgang: Verbesserungsansätze und Chancen, die der Orchestrator vorschlägt, und die Projektbewertung, die sie ordnet."
+      },
+      "memory": {
+        "label": "Gedächtnis",
+        "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
       }
     }
   },

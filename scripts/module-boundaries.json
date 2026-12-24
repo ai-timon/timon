@@ -182,7 +182,6 @@
       "lib/series-plan-landings.ts -> plugins-client/kanban/pipeline-landing.ts",
       "lib/series-plan-landings.ts -> plugins-client/kanban/pipeline-types.ts",
       "lib/series-plan-pipelines.ts -> plugins-client/kanban/pipeline-types.ts",
-      "plugins-client/activity/activity-page.tsx -> plugins-client/memory/memory-page.tsx",
       "plugins-client/agent-injections/agent-injections-card.tsx -> plugins-client/agent-chat/use-agents.ts",
       "plugins-client/kanban/pipeline-step-editing.tsx -> plugins-client/agent-chat/use-agents.ts",
       "plugins-client/kanban/pipelines-page.tsx -> plugins-client/workflows/workflow-return-link.tsx",

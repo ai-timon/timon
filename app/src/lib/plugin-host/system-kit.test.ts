@@ -13,9 +13,9 @@ const NAMES = [
   'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles',
   'islandTabOf', 'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat',
   'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'replaceBrowserRecording', 'responseErrorMessage', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useColorScheme', 'useIslandBus', 'useSettingsNavigation', 'whileModuleOption',
-  'whileZoneVisible',
+  'replaceBrowserRecording', 'responseErrorMessage', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useColorScheme', 'useIslandBus', 'useSearchParams', 'useSettingsNavigation',
+  'whileModuleOption', 'whileZoneVisible',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

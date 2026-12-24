@@ -149,6 +149,10 @@
     {
       "pkg": "@timon-ai/plugin-dreams",
       "source": "../plugins/dreams"
+    },
+    {
+      "pkg": "@timon-ai/plugin-memory",
+      "source": "../plugins/memory"
     }
   ]
 }

@@ -53,6 +53,7 @@ const AREAS = {
   identity: () => import('./identity.js'),
   kit: () => import('./kit.js'),
   mcp: () => import('./mcp.js'),
+  memory: () => import('./memory.js'),
   missions: () => import('./missions.js'),
   notifications: () => import('./notifications.js'),
   projects: () => import('./projects.js'),

@@ -4,7 +4,7 @@
  * caller may not see, then sums them up per pass. Its answer is what the page
  * computed from the plain journal, without each line's text and rationale.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,20 +12,23 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import express from 'express';
-import type { MemoryAuditRow } from '../../db.js';
-import type { RequestAuth } from '../../users/identity.js';
+import type { MemoryAuditRow } from '../db.js';
+import type { RequestAuth } from '../users/identity.js';
 
-await import('../../../tests/helpers/paid-license.js');
-await import('../../../tests/helpers/claude-provider.js');
-const { createTestAccount, grantTestPermissions } = await import('../../../tests/helpers/accounts.js');
-const { dbApi } = await import('../../db.js');
-const { AGENTS_DIR } = await import('../../paths.js');
-const { createProject } = await import('../../projects.js');
-const { removeMemoryRule } = await import('../../memory-queries.js');
-const { registerProjectMembershipSource } = await import('../../users/project-access.js');
-const { createProjectSharingGate } = await import('../../users/sharing-gate.js');
-const { registerRoutes } = await import('./routes.js');
-const { summarizeAuditRuns } = await import('./audit-runs.js');
+await import('../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/claude-provider.js');
+const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
+const { dbApi } = await import('../db.js');
+const { AGENTS_DIR } = await import('../paths.js');
+const { createProject } = await import('../projects.js');
+const { removeMemoryRule } = await import('../memory-queries.js');
+const { registerProjectMembershipSource } = await import('../users/project-access.js');
+const { createProjectSharingGate } = await import('../users/sharing-gate.js');
+const { registerRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
+const { summarizeAuditRuns } = await import('../../../plugins/memory/src/audit-runs.js');
 
 const root = createTestAccount(dbApi, { email: 'memory-runs-root@test.local', name: 'Root', passwordHash: 'unused', isSuperadmin: true });
 const alex = createTestAccount(dbApi, { email: 'memory-runs-alex@test.local', name: 'Alex', passwordHash: 'unused' });

@@ -473,9 +473,7 @@ test('extracted product pages occupy the `page` slot at their own route, and onl
   assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
   assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
   assert.equal(slotEntry('page', '/routines')?.pluginId, '@timon/triggers', 'the former address redirects');
-  assert.equal(slotEntry('page', '/memory')?.pluginId, '@timon/memory');
   assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
-  assert.equal(slotEntry('page', '/memory')?.pluginId, '@timon/memory');
 
   mountLayout();
   mountBundledClients(capabilities({

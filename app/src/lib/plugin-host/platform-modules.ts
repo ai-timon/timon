@@ -16,9 +16,9 @@ const SYSTEM_NAMES = [
   'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles',
   'islandTabOf', 'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat',
   'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'replaceBrowserRecording', 'responseErrorMessage', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useColorScheme', 'useIslandBus', 'useSettingsNavigation', 'whileModuleOption',
-  'whileZoneVisible',
+  'replaceBrowserRecording', 'responseErrorMessage', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useColorScheme', 'useIslandBus', 'useSearchParams', 'useSettingsNavigation',
+  'whileModuleOption', 'whileZoneVisible',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

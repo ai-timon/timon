@@ -1,16 +1,30 @@
 /** System area `identity`: who is behind a request, and what they may do. */
+import type { Request } from 'express';
 import { reauthenticate } from '../plugins-bundled/http/auth.js';
 import { delegationRefusal } from '../delegation-guard.js';
 import { auditRequest } from '../users/audit-actor.js';
 import { isMissionToken } from '../users/conversion-mission.js';
+import { placeVisibility, type SharedPlace } from '../users/agent-access.js';
 import { trackDeviceConnection } from '../users/device-connections.js';
-import { forbidden, isPersonAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest } from '../users/identity.js';
+import {
+  forbidden, isPersonAuth, rejectIfDenied, rejectIfProjectDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
+} from '../users/identity.js';
 import { trackLiveConnection } from '../users/live-connections.js';
 import { rejectOverride, spawnWideningDenied } from '../users/privileged-overrides.js';
+import { rejectIfAgentDenied } from '../users/sharing-gate.js';
+import { allOf, teamPlaceVisibility } from '../users/team-access.js';
+
+type SeesPlace = (place: SharedPlace) => boolean;
 
 export function open() {
   return {
     forbidden, isPersonAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
+    /** Project sharing: true once the request was refused, for a project or for an agent of one. */
+    rejectIfProjectDenied, rejectIfAgentDenied,
+    /** What a mission may see beyond its team; `null` when nothing is hidden. */
+    teamPlaceVisibility,
+    /** The projects and agents a request may see: sharing for its account, and the team of a mission. `null` when nothing is hidden. */
+    placesVisibleTo: (req: Request): SeesPlace | null => allOf(placeVisibility(viewerFromRequest(req)), teamPlaceVisibility(req)),
     auditRequest,
     /** Whether a mission speaks, for a gesture kept to people; and the logged refusal of a write beyond the caller's rights. */
     isMissionToken, rejectOverride,

@@ -19,7 +19,6 @@ import { gitSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
 import { routinesClient } from './triggers/stand-in';
 import { triggersClient } from './triggers';
-import { memoryClient } from './memory';
 import { remoteAccessClient } from './mcp-remote-access';
 import { googleConnectorClient } from './google-connector';
 import { agentChatClient } from './agent-chat';
@@ -55,7 +54,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   kanbanClient,
   triggersClient,
   routinesClient,
-  memoryClient,
   remoteAccessClient,
   googleConnectorClient,
   agentChatClient,

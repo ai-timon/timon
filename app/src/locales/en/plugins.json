@@ -301,6 +301,10 @@
       "dreams": {
         "label": "Dreams",
         "description": "Overnight, suggests what to improve in your projects."
+      },
+      "memory": {
+        "label": "Memory",
+        "description": "What your agents remember from one conversation to the next."
       }
     },
     "modules": {
@@ -359,10 +363,6 @@
       "@timon/chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
-      },
-      "@timon/memory": {
-        "label": "Memory",
-        "description": "What your agents remember from one conversation to the next."
       },
       "@timon/kanban": {
         "label": "Kanban",

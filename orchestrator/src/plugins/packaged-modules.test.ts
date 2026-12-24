@@ -25,7 +25,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { CATALOG } = await import('../kernel/catalog.js');
-const { PACKAGED_MODULES, SOLD_PACKAGES } = await import('../kernel/legacy-ids.js');
+const { formerModuleId, PACKAGED_MODULES, SOLD_PACKAGES } = await import('../kernel/legacy-ids.js');
 const { setModuleEnabled } = await import('../kernel/module-config.js');
 const { resolveBuiltins } = await import('./builtin.js');
 const { timonVersion } = await import('../data-version.js');
@@ -38,6 +38,7 @@ const { inventory } = await import('./install.js');
 const { resolveId } = await import('./toggle.js');
 const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
+const { addMemoryRule } = await import('../memory-rule-add.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
 const { CHANNELS_DIR } = await import('../paths.js');
@@ -93,6 +94,10 @@ const channelConfig = () => {
   writeFileSync(file, '{"type":"telegram"}');
   return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
 };
+const aRule = () => {
+  const { id } = addMemoryRule({ scope: 'global', kind: 'pitfall', text: `cycle ${randomUUID()}` }) as { id: number };
+  return () => assert.equal(dbApi.getRule(id)?.id, id, 'the rule is still there');
+};
 const PACKAGES: Package[] = [
   {
     module: '@timon/browser-annotations',
@@ -147,6 +152,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
   { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
+  { module: '@timon/memory', route: '/api/memory/rules', seed: aRule },
   { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
@@ -188,6 +194,9 @@ const PACKAGES: Package[] = [
 ];
 
 const allShipped = resolveBuiltins({ release: null });
+
+const manifestOf = (builtin: { dir: string }) => (JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as { timon: { id: string; requires?: Record<string, string> } }).timon;
+const requiredPackages = (builtin: { dir: string }) => Object.keys(manifestOf(builtin).requires ?? {}).filter((name) => name in PACKAGED_MODULES);
 
 /** An install on disk: its config and its plugins folder survive each `boot`. */
 function home(t: TestContext) {
@@ -253,10 +262,11 @@ test('every packaged module is shipped, out of the catalog, and passes the cycle
 
 for (const { module, route, seed, offByDefault } of PACKAGES) {
   const id = PACKAGED_MODULES[module]!;
-  const builtin = allShipped.find((b) => (JSON.parse(readFileSync(join(b.dir, 'package.json'), 'utf8')) as { timon: { id: string } }).timon.id === id)!;
-  // Alone: the others register process-wide things a second boot would trip on.
-  const shipped = [builtin];
   const on = offByDefault ? { plugins: { [id]: true } } : {};
+  const builtin = allShipped.find((b) => manifestOf(b).id === id)!;
+  // Alone, but for the packages it requires: the others register process-wide things a second boot would trip on.
+  const needs = requiredPackages(builtin);
+  const shipped = [builtin, ...allShipped.filter((b) => needs.includes(formerModuleId(manifestOf(b).id) ?? ''))];
 
   test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
     const install = home(t);
@@ -336,7 +346,7 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     setLicenseState({ ...fixed, modules: ['@timon/missions'] });
     install.write(on);
     assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
-    setLicenseState({ ...fixed, modules: [module] });
+    setLicenseState({ ...fixed, modules: [module, ...needs] });
     const included = await daemon.record(id);
     assert.equal(included?.state, 'active', included?.error ?? '');
 

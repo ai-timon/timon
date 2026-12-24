@@ -87,6 +87,7 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/telegram': 'telegram',
   '@timon/terminal-native': 'terminal-native',
   '@timon/grepai': 'grepai',
+  '@timon/memory': 'memory',
   '@timon/dreams': 'dreams',
   '@timon/gpt-live': 'gpt-live',
   '@timon/tts': 'tts',
