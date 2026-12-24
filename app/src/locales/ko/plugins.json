@@ -218,10 +218,6 @@
         "label": "워크플로",
         "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
       },
-      "@timon/dreams": {
-        "label": "드림",
-        "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
-      },
       "@timon/agent-chat": {
         "label": "에이전트 채팅",
         "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
@@ -610,6 +606,10 @@
       "gpt-live": {
         "label": "GPT-Live 음성",
         "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
+      },
+      "dreams": {
+        "label": "드림",
+        "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
       }
     }
   },

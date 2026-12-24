@@ -36,9 +36,6 @@
   "pluginsPage": {
     "galleryRole": "carousel"
   },
-  "dreamsPage": {
-    "heading": "Dreams"
-  },
   "memoryPage": {
     "scopeOf": "scope {scope}",
     "kind": {

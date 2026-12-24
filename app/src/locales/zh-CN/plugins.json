@@ -165,6 +165,10 @@
       "gpt-live": {
         "label": "GPT-Live 语音",
         "description": "由 OpenAI GPT-Live 提供支持，可在任务会话中进行实时语音对话。"
+      },
+      "dreams": {
+        "label": "梦境",
+        "description": "协调器在夜间寻找并提出改进线索和机会，再根据项目评分对其排序。"
       }
     },
     "modules": {
@@ -255,10 +259,6 @@
       "@timon/workflows": {
         "label": "工作流",
         "description": "可视化自动化工作流、运行记录及完整的执行轨迹。"
-      },
-      "@timon/dreams": {
-        "label": "梦境",
-        "description": "协调器在夜间寻找并提出改进线索和机会，再根据项目评分对其排序。"
       },
       "@timon/agent-chat": {
         "label": "智能体聊天",

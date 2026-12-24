@@ -223,7 +223,7 @@ const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
   '@timon/terminal-native': { category: 'interface', tab: 'terminal' },
   // The built-in terminal's own switch: "terminal unavailable" sends people to Interface › Terminal.
   '@timon/terminal-web': { category: 'interface', tab: 'terminal' },
-  '@timon/dreams': { category: 'memory', tab: 'dreaming' },
+  dreams: { category: 'memory', tab: 'dreaming' },
 };
 
 /** Graft slot of each native group → the tab that paints it. */

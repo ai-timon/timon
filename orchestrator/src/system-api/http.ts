@@ -6,7 +6,7 @@
  * Same rule as everywhere: each route declares its authentication. This only
  * mounts them, and refuses a path another module holds.
  */
-import type { Router } from 'express';
+import express, { type Router } from 'express';
 import { WebSocketServer } from 'ws';
 import type { UpgradeRoute } from '../kernel/http-service.js';
 import type { SystemScope } from './index.js';
@@ -24,6 +24,8 @@ export function open({ root, ctx, pluginId }: SystemScope) {
     router: (prefix = '/'): Router => service().routerFor(ctx, `plugin:${pluginId}`, prefix),
     /** A WebSocket route, removed with the package. It declares its authentication (`auth`) like any other. */
     upgrade: (route: UpgradeRoute): void => service().upgradeFor(ctx, route),
+    /** Reads a body as text, whatever type it claims, up to `limit`. */
+    textBody: (limit: string | number) => express.text({ type: '*/*', limit }),
     WebSocketServer,
   };
 }

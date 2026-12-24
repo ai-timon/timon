@@ -253,6 +253,10 @@
       "gpt-live": {
         "label": "GPT-Live voice",
         "description": "Talk out loud with a mission, through OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dreams",
+        "description": "Overnight, suggests what to improve in your projects."
       }
     },
     "modules": {
@@ -347,10 +351,6 @@
       "@timon/workflows": {
         "label": "Workflows",
         "description": "Draw a chain of steps and follow each run."
-      },
-      "@timon/dreams": {
-        "label": "Dreams",
-        "description": "Overnight, suggests what to improve in your projects."
       },
       "@timon/agent-chat": {
         "label": "Agent chat",

@@ -11,12 +11,13 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel',
-  'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'detectTerminalPlatform',
-  'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf', 'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation',
-  'onTerminalOpen', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
-  'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject',
-  'useColorScheme', 'useIslandBus', 'useSettingsNavigation', 'whileZoneVisible',
+  'Badge', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'Link', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'activateIslandTab',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard',
+  'createProjectStatusStore', 'detectTerminalPlatform', 'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf',
+  'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onTerminalOpen', 'openTerminalWindow', 'postProjectAction',
+  'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'responseErrorMessage', 'scopeFromKey', 'scopeKey',
+  'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useColorScheme', 'useIslandBus',
+  'useSettingsNavigation', 'whileModuleOption', 'whileZoneVisible',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

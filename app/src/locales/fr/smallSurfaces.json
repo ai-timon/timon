@@ -36,9 +36,6 @@
   "pluginsPage": {
     "galleryRole": "carrousel"
   },
-  "dreamsPage": {
-    "heading": "Rêves"
-  },
   "memoryPage": {
     "scopeOf": "portée {scope}",
     "kind": {

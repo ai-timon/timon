@@ -490,7 +490,7 @@ test('GET /api/plugins unites the bundled modules and the third-party packages',
     const { plugins } = await (await fetch(d.url('/api/plugins'))).json() as { plugins: PluginPublic[] };
     const byId = new Map(plugins.map((p) => [p.id, p]));
 
-    for (const id of ['@timon/agent-chat', '@timon/dreams', '@timon/updates', '@timon/kanban']) {
+    for (const id of ['@timon/agent-chat', '@timon/triggers', '@timon/updates', '@timon/kanban']) {
       const row = byId.get(id);
       assert.equal(row?.source, 'bundled', `${id} must be listed as a product module`);
     }

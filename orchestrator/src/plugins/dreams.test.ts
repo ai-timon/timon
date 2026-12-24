@@ -7,14 +7,16 @@
  * exactly its half: `dreams` the dreams and the project scoring,
  * `@timon/kanban` the "TO DO" notebook.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express, { type Router } from 'express';
 
-const dreamRoutes = await import('./routes.js');
-const backlogRoutes = await import('../kanban/project-todo-routes.js');
-const { CATALOG } = await import('../../kernel/catalog.js');
+const dreamRoutes = await import('../../../plugins/dreams/src/routes.js');
+const backlogRoutes = await import('../plugins-bundled/kanban/project-todo-routes.js');
+const { useTimon } = await import('../../../plugins/dreams/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('dreams'));
 
 /** One ephemeral server per router: no state shared between the two. */
 async function serve(register: (r: Router) => void): Promise<{ url: (p: string) => string; close: () => void }> {
@@ -27,7 +29,7 @@ async function serve(register: (r: Router) => void): Promise<{ url: (p: string) 
   return { url: (p) => `http://127.0.0.1:${port}${p}`, close: () => server.close() };
 }
 
-test('the dreams module serves the dreams and the project scoring', async () => {
+test('the dreams package serves the dreams and the project scoring', async () => {
   const d = await serve(dreamRoutes.registerRoutes);
   try {
     assert.equal((await fetch(d.url('/api/dreams/config'))).status, 200);
@@ -46,11 +48,4 @@ test('the "TO DO" notebook is served by @timon/kanban, not by dreams', async () 
     assert.equal((await fetch(d.url('/api/dreams/config'))).status, 404);
     assert.equal((await fetch(d.url('/api/projects/scores'))).status, 404);
   } finally { d.close(); }
-});
-
-test('dreams is a catalogue module, can be disabled like the others', () => {
-  const entry = CATALOG.find((m) => m.id === '@timon/dreams');
-  assert.ok(entry, 'dreams must be in the catalogue');
-  assert.equal(entry.tier, 'std');
-  assert.notEqual(entry.tier, 'core');
 });

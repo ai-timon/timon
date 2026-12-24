@@ -18,7 +18,8 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
+  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  type Capabilities,
 } from '@/lib/capabilities';
 import { useAfterConversation } from '@/lib/load-priority';
 import { nameNavPage } from '@/lib/nav-labels';
@@ -30,9 +31,12 @@ export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotatio
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
+export { default as Link } from 'next/link';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
-export { apiErrorMessage } from '@/lib/api-error';
+export { Badge } from '@/components/ui/badge';
+export { Textarea } from '@/components/ui/textarea';
+export { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
 export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
@@ -102,6 +106,18 @@ function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () 
  */
 export function whileZoneVisible(zone: string, show: () => () => void): () => void {
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
+}
+
+/**
+ * Keeps surfaces up while the configuration turns on `option` of the package,
+ * read under the id it had as a module. Held back until that is known.
+ */
+export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+    const leaves: Array<() => void> = [];
+    surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
+    return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
+  }));
 }
 
 /** A page of the product and its entry in the side menu. */

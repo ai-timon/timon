@@ -218,10 +218,6 @@
         "label": "Przepływy",
         "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
       },
-      "@timon/dreams": {
-        "label": "Sny",
-        "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
-      },
       "@timon/agent-chat": {
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
@@ -610,6 +606,10 @@
       "gpt-live": {
         "label": "Głos GPT-Live",
         "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sny",
+        "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
       }
     }
   },

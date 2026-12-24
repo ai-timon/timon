@@ -1,13 +1,7 @@
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Tile } from '@/components/tile';
-import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { t } from '@/lib/i18n';
-import { formatAgeShort } from '@/lib/intl';
-import { cn } from '@/lib/utils';
+import { createElement, useCallback, useEffect, useState } from 'react';
+import { Link, type WidgetProps } from '@timon/system';
+import { cn, formatAgeShort, HUD_SURFACE, Tile } from '@timon/ui';
+import { t } from './strings.js';
 
 // ── Types (mirror of the /dreams domain vocabulary) ──────────────────────────
 
@@ -35,7 +29,7 @@ const KIND_ICON: Record<string, string> = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function CockpitDreamsTile({ handle, className }: WidgetProps) {
+export default function CockpitDreamsTile({ handle, className }: WidgetProps) {
   const [dreams, setDreams] = useState<Dream[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -56,22 +50,22 @@ export function CockpitDreamsTile({ handle, className }: WidgetProps) {
 
   return (
     <Tile
-      title={t('dreamsPage.heading')}
-      subtitle={loading ? '…' : t('cockpit.dreams.pending', { count: dreams.length })}
+      title={t('heading')}
+      subtitle={loading ? '…' : t('widget.pending', { count: dreams.length })}
       className={cn(HUD_SURFACE, className)}
       actions={handle}
     >
       {loading ? (
         <div className="flex items-center justify-center py-6">
           <span className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground/50">
-            {t('cockpit.common.loading')}
+            {t('loading')}
           </span>
         </div>
       ) : dreams.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 py-6">
           <span className="text-lg">🌙</span>
           <span className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground/50">
-            {t('cockpit.dreams.empty')}
+            {t('widget.empty')}
           </span>
         </div>
       ) : (

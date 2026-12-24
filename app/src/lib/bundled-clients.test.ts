@@ -465,14 +465,11 @@ test('pages extracted into the `page` slot are not in PAGE_MODULE: they disappea
 });
 
 
-// ── `/dreams`: a module page, no longer a static Next route ─────────────────
+// ── Module pages, no longer static Next routes ──────────────────────────────
 
 test('extracted product pages occupy the `page` slot at their own route, and only while on', () => {
   mountLayout();
   mountBundledClients(null);
-  // Dreams is withheld for the beta: its surfaces need `ui: true` (same lever
-  // as `@timon/company`), so nothing claims the key by default.
-  assert.equal(slotEntry('page', '/dreams'), null);
   assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
   assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
   assert.equal(slotEntry('page', '/routines')?.pluginId, '@timon/triggers', 'the former address redirects');
@@ -482,17 +479,9 @@ test('extracted product pages occupy the `page` slot at their own route, and onl
 
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/dreams', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/triggers', tier: 'std', active: false, reason: null, missing: [] }, { id: '@timon/routines', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntry('page', '/dreams'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
-
-  // The option brings the page back without touching the composition, which a
-  // licence freezes anyway.
-  mountLayout();
-  mountBundledClients(capabilities({
-    modules: [{ id: '@timon/dreams', tier: 'std', active: true, reason: null, missing: [], options: { ui: true } }],
-  }));
-  assert.equal(slotEntry('page', '/dreams')?.pluginId, '@timon/dreams');
+  assert.equal(slotEntry('page', '/triggers'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
 });
 
 // ── Triggers: the Routines page renamed, held by `@timon/triggers` ──────────

@@ -8,12 +8,13 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel',
-  'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'detectTerminalPlatform',
-  'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf', 'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation',
-  'onTerminalOpen', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
-  'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject',
-  'useColorScheme', 'useIslandBus', 'useSettingsNavigation', 'whileZoneVisible',
+  'Badge', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'Link', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'activateIslandTab',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard',
+  'createProjectStatusStore', 'detectTerminalPlatform', 'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf',
+  'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onTerminalOpen', 'openTerminalWindow', 'postProjectAction',
+  'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'responseErrorMessage', 'scopeFromKey', 'scopeKey',
+  'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useColorScheme', 'useIslandBus',
+  'useSettingsNavigation', 'whileModuleOption', 'whileZoneVisible',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

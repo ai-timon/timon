@@ -218,10 +218,6 @@
         "label": "Workflows",
         "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
       },
-      "@timon/dreams": {
-        "label": "Träume",
-        "description": "Der nächtliche Durchgang: Verbesserungsansätze und Chancen, die der Orchestrator vorschlägt, und die Projektbewertung, die sie ordnet."
-      },
       "@timon/agent-chat": {
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
@@ -610,6 +606,10 @@
       "gpt-live": {
         "label": "GPT-Live-Stimme",
         "description": "Live-Sprachunterhaltung mit einer Mission, angetrieben von OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Träume",
+        "description": "Der nächtliche Durchgang: Verbesserungsansätze und Chancen, die der Orchestrator vorschlägt, und die Projektbewertung, die sie ordnet."
       }
     }
   },

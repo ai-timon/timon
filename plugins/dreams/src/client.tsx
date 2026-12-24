@@ -1,36 +1,47 @@
-'use client';
-
-import { t } from '@/lib/i18n';
+/** Browser half of the dreams: the page with its menu entry, and the cockpit card. */
+import { createElement, lazy, Suspense } from 'react';
 import { Sparkles } from 'lucide-react';
-import { registerNavItem } from './nav';
-import dynamic from 'next/dynamic';
-import type { BundledClientPlugin } from './types';
-import { registerPage } from './page';
-import { registerWidget } from './widget';
-import { widgetPicto } from './widget-pictos';
+import {
+  installPackageStyles, registerCockpitCard, registerProductPage, scopedToPackage, whileModuleOption, type ClientContext, type WidgetProps,
+} from '@timon/system';
+import css from 'timon:styles';
+import { t } from './strings.js';
 
-// Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
-const CockpitDreamsTile = dynamic(() => import('./dreams/cockpit-dreams-tile').then((m) => m.CockpitDreamsTile), { ssr: false });
+const PLUGIN = 'dreams';
+const PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/><path d="M16.5 3.5v3M15 5h3M20.2 8.5v2.4M19 9.7h2.4"/></svg>';
 
-// Loaded on demand: statically imported, it weighed on every page of the app.
-const DreamsClient = dynamic(() => import('./dreams/dreams-page').then((m) => m.DreamsClient), { ssr: false });
+const DreamsPage = lazy(() => import('./page.js'));
+const DreamsTile = lazy(() => import('./cockpit-dreams-tile.js'));
 
-export const dreamsClient: BundledClientPlugin = {
-  module: '@timon/dreams',
-  apply(ctx) {
-    // Withdrawn from the beta on 12/09/2026, like `@timon/company` and through
-    // the same lever: the surfaces are held back as long as the `ui` option is
-    // not explicitly true. The module keeps its data and its routes; the
-    // nightly pass is cut on the same key on the daemon side (otherwise we
-    // would burn credits every night for proposals nobody can read any more).
-    if (ctx.options.ui !== true) return;
-    registerNavItem(ctx, { href: '/dreams', labelKey: 'nav.dreams', icon: Sparkles, order: 100, zone: 'nav.dreams' });
-    registerWidget(ctx, {
+function Page() {
+  return <Suspense fallback={null}><DreamsPage /></Suspense>;
+}
+
+function Card(props: WidgetProps) {
+  return <Suspense fallback={null}><DreamsTile {...props} /></Suspense>;
+}
+
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  // The surfaces are held back as long as the `ui` option is not explicitly
+  // true. The data and the routes stay; the nightly pass is cut on the same key
+  // on the daemon side (otherwise we would burn credits every night for
+  // proposals nobody can read).
+  whileModuleOption(ctx, '@timon/dreams', 'ui', (held) => {
+    registerProductPage(held, {
+      route: '/dreams',
+      Component: scopedToPackage(PLUGIN, Page),
+      nav: { label: () => t('nav'), icon: Sparkles, order: 100, zone: 'nav.dreams' },
+    });
+    registerCockpitCard(held, {
       key: 'dreams',
       zone: 'cockpit.dreams',
-      widget: { title: t('widgetCatalog.dreams.title'), icon: widgetPicto('dreams'), description: t('widgetCatalog.dreams.description'), height: 220, minHeight: 120, frame: 'none' },
-      Component: CockpitDreamsTile,
+      widget: {
+        title: t('widget.title'), description: t('widget.description'), icon: PICTO, height: 220, minHeight: 120, frame: 'none',
+        // The place a person gave the card while the dreams were a module.
+        formerIds: ['plugin:@timon/dreams:dreams'],
+      },
+      Component: scopedToPackage(PLUGIN, Card),
     });
-    registerPage(ctx, { route: '/dreams', Component: DreamsClient });
-  },
-};
+  });
+}

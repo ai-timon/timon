@@ -218,10 +218,6 @@
         "label": "Workflows",
         "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
       },
-      "@timon/dreams": {
-        "label": "Dromen",
-        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
-      },
       "@timon/agent-chat": {
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
@@ -610,6 +606,10 @@
       "gpt-live": {
         "label": "GPT-Live-stem",
         "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dromen",
+        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
       }
     }
   },

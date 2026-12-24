@@ -1,23 +1,18 @@
 /**
- * Module `dreams` — the nightly dream pass and project scoring.
- *
- * Routes extracted verbatim from the former core module: same paths, same status
- * codes, same payloads. Only their host module changes.
+ * Routes of the nightly dream pass and of the project scoring: the paths, the
+ * status codes and the payloads they always had.
  */
-import express, { type Router } from 'express';
-import { dbApi } from '../../db.js';
-import { viewerFromRequest } from '../../users/identity.js';
-import { visibleProjectSlugs } from '../../users/project-access.js';
-import { scopedDb } from '../../users/scoped-db.js';
-import { closeDreamsCardIfDone, isDreamEnabled, readDreamInstructionsRaw, runDreamNow, setDreamEnabled, writeDreamInstructions } from '../../dreaming.js';
-import { runScoringNow } from '../../memory-score.js';
-import { autoColorFor, readMeta } from '../../projects.js';
-import { apiError } from '../../api-error.js';
+import type { Router } from 'express';
+import { timon } from './timon.js';
 
 export function registerRoutes(app: Router): void {
+  const { dreams, projects } = timon;
+  const { apiError } = timon.kit;
+  const { viewerFromRequest } = timon.identity;
+
   app.post('/api/projects/score', (req, res) => {
     const force = req.query.force !== '0';
-    runScoringNow(force)
+    dreams.runScoringNow(force)
       .then((r) => res.json({ ok: true, ...r }))
       .catch((err) => res.status(500).json(apiError('project_scoring_failed', (err as Error).message, { detail: (err as Error).message })));
   });
@@ -25,14 +20,7 @@ export function registerRoutes(app: Router): void {
   app.get('/api/dreams', (req, res) => {
     try {
       const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-      const scope = scopedDb(viewerFromRequest(req));
-      // By default: the review queue (pending + expired snoozed). status=all → everything.
-      const rows = !status || status === 'active'
-        ? scope.listActiveDreams()
-        : status === 'all'
-          ? scope.listDreamProposals({})
-          : scope.listDreamProposals({ status });
-      res.json({ dreams: rows, active: scope.countActiveDreams() });
+      res.json(dreams.list(viewerFromRequest(req), status));
     } catch (err) { res.status(500).json(apiError('dreams_read_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 
@@ -47,43 +35,38 @@ export function registerRoutes(app: Router): void {
     const snoozeUntil = status === 'snoozed'
       ? Date.now() + (Number(body.snooze_days) || 14) * 86400_000
       : null;
-    if (!scopedDb(viewerFromRequest(req)).getDreamProposal(id)) {
-      res.status(404).json(apiError('dream_not_found', 'dream not found')); return;
-    }
-    const row = dbApi.decideDream(id, status, snoozeUntil);
+    const row = dreams.decide(viewerFromRequest(req), id, status, snoozeUntil);
     if (!row) { res.status(404).json(apiError('dream_not_found', 'dream not found')); return; }
-    // The "N tracks to review" card has nothing left to ask once the queue is empty.
-    closeDreamsCardIfDone();
     res.json({ ok: true, dream: row });
   });
 
   app.post('/api/dreams/run', (_req, res) => {
-    runDreamNow()
+    dreams.runDreamNow()
       .then((r) => res.json({ ok: true, ...r }))
       .catch((err) => res.status(500).json(apiError('dream_run_failed', (err as Error).message, { detail: (err as Error).message })));
   });
 
   app.get('/api/dreams/instructions', (_req, res) => {
-    res.json({ text: readDreamInstructionsRaw() });
+    res.json({ text: dreams.readDreamInstructionsRaw() });
   });
 
-  app.put('/api/dreams/instructions', express.text({ type: '*/*', limit: '256kb' }), (req, res) => {
+  app.put('/api/dreams/instructions', timon.http.textBody('256kb'), (req, res) => {
     try {
       const text = typeof req.body === 'string' ? req.body : '';
-      writeDreamInstructions(text);
+      dreams.writeDreamInstructions(text);
       res.json({ ok: true });
     } catch (err) { res.status(500).json(apiError('dream_instructions_save_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 
   app.get('/api/dreams/config', (_req, res) => {
-    res.json({ enabled: isDreamEnabled() });
+    res.json({ enabled: dreams.isDreamEnabled() });
   });
 
   app.put('/api/dreams/config', (req, res) => {
     try {
       const enabled = (req.body as { enabled?: unknown } | undefined)?.enabled;
       if (typeof enabled !== 'boolean') { res.status(400).json(apiError('enabled_required', 'enabled (boolean) required')); return; }
-      setDreamEnabled(enabled);
+      dreams.setDreamEnabled(enabled);
       res.json({ enabled });
     } catch (err) { res.status(500).json(apiError('dream_config_save_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
@@ -91,14 +74,14 @@ export function registerRoutes(app: Router): void {
   app.get('/api/projects/scores', (req, res) => {
     try {
       // Project sharing: a member scores only the projects it sees.
-      const visible = visibleProjectSlugs(viewerFromRequest(req));
-      const rows = dbApi.listProjectRows().filter((r) => visible === null || visible.has(r.slug));
-      const projects = rows.map((r) => {
-        const meta = readMeta(r.slug);
+      const visible = projects.visibleProjectSlugs(viewerFromRequest(req));
+      const rows = projects.listProjectRows().filter((r) => visible === null || visible.has(r.slug));
+      const scores = rows.map((r) => {
+        const meta = projects.readMeta(r.slug);
         return {
           slug: r.slug,
           name: meta.name || r.name || r.slug,
-          color: meta.color || autoColorFor(meta.name || r.slug),
+          color: meta.color || projects.autoColorFor(meta.name || r.slug),
           icon: meta.icon ?? null,
           kind: r.kind ?? null,
           status: r.status,
@@ -109,7 +92,7 @@ export function registerRoutes(app: Router): void {
           score_updated_at: r.score_updated_at,
         };
       });
-      res.json({ projects });
+      res.json({ projects: scores });
     } catch (err) {
       res.status(500).json(apiError('project_scores_read_failed', (err as Error).message, { detail: (err as Error).message }));
     }

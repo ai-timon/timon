@@ -218,10 +218,6 @@
         "label": "Workflow",
         "description": "Flussi di automazione visuali, esecuzioni e la loro traccia completa."
       },
-      "@timon/dreams": {
-        "label": "Sogni",
-        "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
-      },
       "@timon/agent-chat": {
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
@@ -610,6 +606,10 @@
       "gpt-live": {
         "label": "Voce GPT-Live",
         "description": "Conversazione vocale dal vivo con una missione, basata su OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sogni",
+        "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
       }
     }
   },

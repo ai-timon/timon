@@ -78,6 +78,7 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  * one under `plugins`, and holds the package to the second.
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/dreams': 'dreams',
   '@timon/gpt-live': 'gpt-live',
   '@timon/tts': 'tts',
   '@timon/terminal-web': 'terminal-web',
@@ -87,6 +88,13 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/browser-annotations': 'browser-annotations',
   '@timon/docker-supervision': 'docker-supervision',
 });
+
+/**
+ * Those of them a licence sells one by one (`licensed` in the catalog), by
+ * their former id: a licence that names its modules must name them. Written
+ * here and not in the manifest, which is a file of the package.
+ */
+export const SOLD_PACKAGES: readonly string[] = Object.freeze(['@timon/dreams']);
 
 /** The catalog id a plugin had while it was a module, `null` for any other. */
 export function formerModuleId(pluginId: string): string | null {

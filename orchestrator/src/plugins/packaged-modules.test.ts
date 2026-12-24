@@ -22,7 +22,7 @@ import type { PluginPublicKey } from './pubkey.js';
 
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { CATALOG } = await import('../kernel/catalog.js');
-const { PACKAGED_MODULES } = await import('../kernel/legacy-ids.js');
+const { PACKAGED_MODULES, SOLD_PACKAGES } = await import('../kernel/legacy-ids.js');
 const { setModuleEnabled } = await import('../kernel/module-config.js');
 const { resolveBuiltins } = await import('./builtin.js');
 const { timonVersion } = await import('../data-version.js');
@@ -90,6 +90,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
+  { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
 ];
 
@@ -203,6 +204,14 @@ for (const { module, route, seed } of PACKAGES) {
     assert.notEqual(record?.builtin, true, 'the installed copy, not the shipped one');
     assert.equal(await daemon.mounted(route, id), true);
     stillThere();
+    if (SOLD_PACKAGES.includes(module)) {
+      const paid = licenseState();
+      t.after(() => setLicenseState(paid));
+      setLicenseState({ ...paid, modules: ['@timon/missions'] });
+      assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed', 'its signature is not a licence');
+      setLicenseState(paid);
+      assert.equal((await daemon.record(id))?.state, 'active');
+    }
     assert.throws(() => restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped }), RestoreRefusal);
     await daemon.stop();
   });
@@ -228,6 +237,12 @@ for (const { module, route, seed } of PACKAGES) {
     setLicenseState({ ...fixed, modules: [module] });
     const included = await daemon.record(id);
     assert.equal(included?.state, 'active', included?.error ?? '');
+
+    // A licence without a fixed composition only says no to what is sold.
+    setLicenseState({ ...paid, modules: ['@timon/missions'] });
+    assert.equal((await daemon.record(id))?.reason, SOLD_PACKAGES.includes(module) ? 'skipped:unlicensed' : null);
+    setLicenseState({ ...paid, modules: [module] });
+    assert.equal((await daemon.record(id))?.state, 'active');
   });
 }
 

@@ -100,6 +100,10 @@
     {
       "pkg": "@timon-ai/plugin-gpt-live",
       "source": "../plugins/gpt-live"
+    },
+    {
+      "pkg": "@timon-ai/plugin-dreams",
+      "source": "../plugins/dreams"
     }
   ]
 }
