@@ -312,6 +312,9 @@ import { classifyAddress } from './net-guard.js';
  * the `cover` of the items' page value (`ItemPageValue.cover`).
  * And `scope` on the servers of `ctx.mcpServers`, read only: `all` when a
  * person gave the server to every agent.
+ * And `requires`, the plugins and Timon modules a plugin cannot run without,
+ * each with the oldest version it works with, and the loader's
+ * `skipped:dependency` state when one is missing (docs/SDK-COMPAT.md §192).
  */
 export const PLUGIN_API_VERSION = 38;
 
@@ -326,6 +329,9 @@ export const STANDALONE_API_VERSION = 30;
 
 /** First contract that validates the presentation fields; a manifest declaring less sees an invalid one dropped. */
 export const PRESENTATION_API_VERSION = 38;
+
+/** First contract that knows `requires`, the dependencies between plugins. */
+export const REQUIRES_API_VERSION = 38;
 
 /** First contract whose `registerProfile` refuses, rather than keeps inactive, a profile that could never launch. */
 export const PROFILE_LAUNCH_DIAGNOSTIC_API_VERSION = 28;
@@ -1225,6 +1231,19 @@ const PluginGoogleDeclSchema = z.object({
 });
 export type PluginGoogleDecl = z.infer<typeof PluginGoogleDeclSchema>;
 
+/** What `requires` may name: a plugin by its id, or a bundled module (`@timon/kanban`). */
+const REQUIRED_ID_RE = /^(?:[a-z0-9-]{3,40}|@timon\/[a-z0-9-]{2,40})$/;
+
+/**
+ * API 38 — id → oldest version that will do. A floor and not a range: a plugin
+ * published today cannot know which later version would break it, and a ceiling
+ * would switch it off on the update of another plugin.
+ */
+const PluginRequiresSchema = z.record(
+  z.string().regex(REQUIRED_ID_RE, 'invalid id (expected a plugin id, or a Timon module such as `@timon/kanban`)'),
+  z.string().regex(/^\d{1,9}\.\d{1,9}\.\d{1,9}$/, 'invalid version (expected the oldest one that will do, `1.4.0`)'),
+).refine((map) => Object.keys(map).length <= 20, 'at most 20 dependencies');
+
 const PluginClientSchema = z.object({
   /**
    * Slots the browser half has the right to fill. The admission is
@@ -1300,6 +1319,8 @@ export const PluginManifestSchema = z.object({
   modifies: z.array(z.string().min(1)).default([]),
   /** Ids installed by a bundle. Empty everywhere else. */
   contains: z.array(z.string().regex(/^[a-z0-9-]{3,40}$/, 'invalid `contains` id')).default([]),
+  /** API 38 — what must run for this plugin to run; see `PluginRequiresSchema`. */
+  requires: PluginRequiresSchema.optional(),
   settings: z.array(PluginSettingSchema).default([]),
   /** Incoming webhooks, permission `webhooks:receive`. Optional, not
    *  defaulted: manifests built in code before it existed stay valid. */
@@ -1738,6 +1759,12 @@ export function readManifest(
   }
   if ((manifest.permissions.includes('mcp:attach') || manifest.mcpServers) && manifest.apiVersion < MCP_ATTACH_API_VERSION) {
     return fail('manifest', `\`mcpServers\` and permission \`mcp:attach\` need \`apiVersion: ${MCP_ATTACH_API_VERSION}\` or later`);
+  }
+  if (manifest.requires !== undefined) {
+    if (manifest.apiVersion < REQUIRES_API_VERSION) {
+      return fail('manifest', `\`requires\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
+    }
+    if (manifest.id in manifest.requires) return fail('manifest', `plugin \`${manifest.id}\`: \`requires\` names the plugin itself`);
   }
   if (manifest.license.features !== undefined && manifest.apiVersion < LICENSE_FEATURES_API_VERSION) {
     return fail('manifest', `\`license.features\` needs \`apiVersion: ${LICENSE_FEATURES_API_VERSION}\` or later`);

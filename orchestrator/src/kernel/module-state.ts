@@ -25,6 +25,11 @@ export function moduleActive(id: string): boolean {
   return active === null || active.has(id);
 }
 
+/** The ids running now, `null` while no kernel has spoken. */
+export function activeModuleIds(): readonly string[] | null {
+  return active === null ? null : [...active];
+}
+
 /** Tests only: back to "no kernel has spoken". */
 export function resetActiveModules(): void {
   active = null;

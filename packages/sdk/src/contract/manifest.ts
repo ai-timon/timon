@@ -239,6 +239,13 @@ export type PluginManifest = {
   route?: string | undefined;
   modifies: string[];
   contains: string[];
+  /**
+   * API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+   * without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+   * missing, switched off or older leaves this plugin installed and stopped, with
+   * `skipped:dependency`; it starts on its own once the dependency runs.
+   */
+  requires?: Record<string, string> | undefined;
   settings: PluginSetting[];
   webhooks?: PluginWebhookDecl[] | undefined;
   backends?: unknown[] | undefined;

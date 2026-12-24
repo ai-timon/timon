@@ -176,6 +176,15 @@
       "arity": 2,
       "since": 7
     },
+    "approvals": {
+      "type": "object",
+      "since": 37
+    },
+    "approvals.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
+    },
     "assert": {
       "type": "function",
       "arity": 1,
@@ -629,6 +638,50 @@
       "type": "function",
       "arity": 0,
       "since": 1
+    },
+    "kanban.pipelines": {
+      "type": "object",
+      "since": 37
+    },
+    "kanban.pipelines.create": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.delete": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.duplicate": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
+    },
+    "kanban.pipelines.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
+    },
+    "kanban.pipelines.registerProof": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.registerStepKind": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.update": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
     },
     "kanban.refs": {
       "type": "object",
@@ -2296,59 +2349,6 @@
       "type": "function",
       "arity": 1,
       "since": 10
-    },
-    "approvals": {
-      "type": "object",
-      "since": 37
-    },
-    "approvals.list": {
-      "type": "function",
-      "arity": 0,
-      "since": 37
-    },
-    "kanban.pipelines": {
-      "type": "object",
-      "since": 37
-    },
-    "kanban.pipelines.create": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.delete": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.duplicate": {
-      "type": "function",
-      "arity": 2,
-      "since": 37
-    },
-    "kanban.pipelines.get": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.list": {
-      "type": "function",
-      "arity": 0,
-      "since": 37
-    },
-    "kanban.pipelines.registerProof": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.registerStepKind": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.update": {
-      "type": "function",
-      "arity": 2,
-      "since": 37
     }
   },
   "providerTypes": {
@@ -4595,6 +4595,7 @@
         "route?": "string | undefined",
         "modifies": "string[]",
         "contains": "string[]",
+        "requires?": "Record<string, string> | undefined",
         "settings": "PluginSetting[]",
         "webhooks?": "PluginWebhookDecl[] | undefined",
         "backends?": "unknown[] | undefined",
@@ -4638,16 +4639,17 @@
       "signature": "PluginSkipReason",
       "members": {
         "|0": "\"skipped:api-version\"",
-        "|1": "\"skipped:duplicate-id\"",
-        "|2": "\"skipped:forbidden-inject\"",
-        "|3": "\"skipped:import\"",
-        "|4": "\"skipped:manifest\"",
-        "|5": "\"skipped:migration\"",
-        "|6": "\"skipped:node-engine\"",
-        "|7": "\"skipped:revoked\"",
-        "|8": "\"skipped:tampered\"",
-        "|9": "\"skipped:unlicensed\"",
-        "|10": "\"skipped:unsigned\""
+        "|1": "\"skipped:dependency\"",
+        "|2": "\"skipped:duplicate-id\"",
+        "|3": "\"skipped:forbidden-inject\"",
+        "|4": "\"skipped:import\"",
+        "|5": "\"skipped:manifest\"",
+        "|6": "\"skipped:migration\"",
+        "|7": "\"skipped:node-engine\"",
+        "|8": "\"skipped:revoked\"",
+        "|9": "\"skipped:tampered\"",
+        "|10": "\"skipped:unlicensed\"",
+        "|11": "\"skipped:unsigned\""
       }
     }
   }

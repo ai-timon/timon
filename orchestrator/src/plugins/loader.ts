@@ -61,6 +61,7 @@ import { verifyPluginDirectory, type PluginSignature } from './signature.js';
 import { marketplaceKeys } from './marketplace/envelope.js';
 import type { RevocationSubject, RevocationVerdict } from './marketplace/revocation.js';
 import type { BuiltinTrust, ResolvedBuiltin } from './builtin.js';
+import { dependencyOrder, unmetDependency, type RunningVersions } from './dependencies.js';
 import { mountProviderPack, type PackProfileStatus } from './provider-pack.js';
 import { entryUrl, evictRequireCache, treeStamp } from './hot-reload.js';
 import { setPluginSource } from '../kernel/rejection-guard.js';
@@ -79,13 +80,15 @@ import { beginProviderSwap, HotUpdateRefusedError, inactiveProfiles, installedPr
  * `revoked` (API 38): the marketplace's signed revocation list names the
  * package, its version, its publisher key or its hash; it stays installed and
  * keeps its data, it just never runs (`revocationSubject`, option `revocations`).
+ * `dependency` (API 38): something its manifest `requires` does not run, or is
+ * too old (`dependencies.ts`); it stays installed and starts once that does.
  *
  * The SDK publishes these as `PluginSkipReason`, held equal at compilation
  * (`manifest-contract-guards.ts`): renaming one changes `/api/capabilities`.
  */
 export const PLUGIN_SKIP_CODES = [
   'manifest', 'api-version', 'forbidden-inject', 'import', 'duplicate-id', 'unsigned', 'tampered', 'unlicensed',
-  'node-engine', 'migration', 'revoked',
+  'node-engine', 'migration', 'revoked', 'dependency',
 ] as const;
 export type PluginSkipCode = (typeof PLUGIN_SKIP_CODES)[number];
 type _ManifestCodesAreSkipCodes = Assert<ManifestErrorCode extends PluginSkipCode ? true : false>;
@@ -580,6 +583,11 @@ export type PluginLoaderOptions = {
    * model missions: nothing is ever in flight.
    */
   backendsInFlight?: () => ReadonlySet<string>;
+  /**
+   * The bundled modules running now, by id, with the version of Timon they are
+   * part of: what `requires` finds under `@timon/…`. Absent: none.
+   */
+  modules?: () => RunningVersions;
   /** The Node host halves run on, read against `engines.node`. This process's own unless a test injects one. */
   runtime?: NodeRuntimeFacts;
 };
@@ -685,7 +693,11 @@ export class PluginLoader {
     const keep = new Set<string>();
     const covered = new Set<string>();
 
-    for (const d of discovered) {
+    const modules = this.opts.modules?.() ?? new Map<string, string>();
+    // What a plugin requires is settled before it, so that its state is known.
+    const { ordered, loops } = dependencyOrder(discovered, (d) => ('refusal' in d ? null : d.manifest));
+
+    for (const d of ordered) {
       if ('refusal' in d) {
         // A rejected package has no reliable id: index it by its npm name.
         await this.unmount(d.pkg);
@@ -822,6 +834,16 @@ export class PluginLoader {
         continue;
       }
 
+      // After the switch on purpose: a plugin nobody wants on is "disabled",
+      // whatever it lacks. Its data and its grants wait, as for a revoked one.
+      const unmet = unmetDependency(d.manifest, records, modules, loops.get(id));
+      if (unmet) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:dependency', error: unmet });
+        console.warn(`[plugins] ${id} ignored (dependency): ${unmet}`);
+        continue;
+      }
+
       keep.add(id);
       // Lets an unhandled rejection from its files be put on its name. Not
       // cleared at unmount: a timer the plugin left behind still rejects
@@ -931,6 +953,10 @@ export class PluginLoader {
     for (const before of this.records) {
       if (before.manifest && !onDisk.has(before.pkg)) this.opts.onRemoved?.(before.id);
     }
+
+    // Dependencies set the order of the pass, not the one people read.
+    const listed = new Map(discovered.map((d, index) => [d.pkg, index]));
+    records.sort((a, b) => listed.get(a.pkg)! - listed.get(b.pkg)!);
 
     this.records = records;
     this.settleActivity(records);

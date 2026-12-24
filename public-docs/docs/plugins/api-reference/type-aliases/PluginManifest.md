@@ -240,6 +240,17 @@ API 38 — the plugin's source repository, an `https://` address (not npm's `{ t
 
 ***
 
+### requires?
+
+> `optional` **requires?**: `Record`\<`string`, `string`\>
+
+API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+missing, switched off or older leaves this plugin installed and stopped, with
+`skipped:dependency`; it starts on its own once the dependency runs.
+
+***
+
 ### route?
 
 > `optional` **route?**: `string`

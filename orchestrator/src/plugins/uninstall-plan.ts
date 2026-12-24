@@ -12,6 +12,7 @@ import { CONFIG_FILE } from '../config/load.js';
 import { PLUGINS_DIR } from '../paths.js';
 import { resolveBuiltins, type ResolvedBuiltin } from './builtin.js';
 import { builtinNamed, bundleChildIds, packageOfId } from './install.js';
+import { requiredBy as requiring } from './dependencies.js';
 import { discoverPlugins } from './loader.js';
 import { resolveId } from './toggle.js';
 
@@ -84,11 +85,14 @@ export function planUninstall(id: string, opts: UninstallPlanOptions = {}): Unin
 
   const leaving = new Set([pkg, ...children.flatMap((c) => (c.pkg ? [c.pkg] : []))]);
   const leavingIds = new Set([...(manifest ? [manifest.id] : []), ...children.map((c) => c.id)]);
-  const requiredBy = installed
+  // A plugin shipped with Timon may require one that was installed, so those are asked too.
+  const declared = new Set(requiring(leavingIds, discoverPlugins(root, builtins).flatMap((d) => ('refusal' in d ? [] : [d.manifest]))));
+  const byPackage = installed
     .filter((d) => !leaving.has(d.pkg))
     .filter((d) => (!('refusal' in d) && d.manifest.contains.some((c) => leavingIds.has(c)))
       || dependenciesOf(d.dir).some((dependency) => leaving.has(dependency)))
     .map(idOf);
+  const requiredBy = [...new Set([...byPackage, ...declared])];
   if (requiredBy.length) {
     throw new UninstallRefusal('required', `\`${id}\` is needed by ${requiredBy.join(', ')} — uninstall that first`, requiredBy);
   }

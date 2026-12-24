@@ -45,6 +45,7 @@ import { DB_PATH, TIMON_HOME } from './paths.js';
 import { recordHomeLockPort } from './home-lock.js';
 import { createDataUpdate, ensureUpdateToken, mountDataUpdateRoutes } from './data-update.js';
 import { packagedDaemon, timonVersion } from './data-version.js';
+import { activeModuleIds } from './kernel/module-state.js';
 import { createBodyParser } from './kernel/body-parser.js';
 import { createRequestObserver } from './kernel/request-observer.js';
 import { Context } from '@deepseek-ai/cordis';
@@ -312,6 +313,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       // Shipped with the product: re-resolved (and, packaged, re-checked
       // against the verified release manifest) on every recomposition.
       builtins: () => resolveBuiltins(),
+      // Modules ship with the product: their version is Timon's.
+      modules: () => new Map((activeModuleIds() ?? []).map((id) => [id, timonVersion()])),
       // A provider's update waits until no mission is running on its backends.
       backendsInFlight: () => liveMissionBackends(),
       onFailure: (id, message) => notifyPluginFailure(id, message),
@@ -407,6 +410,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     decisions,
     onChange: () => {
       bus.publish({ kind: 'plugins_changed', plugins: galleryPlugins(loaderFromApp(app)) });
+      // A plugin may require a module that just went on or off.
+      loaderFromApp(app)?.update().catch((err: Error) => console.warn('[plugins] recomposition:', err.message));
     },
   });
   attachBundledReconciler(app, reconciler);
