@@ -18,6 +18,7 @@
  */
 
 import type { WidgetOptions } from '@/lib/plugin-host/slots';
+import { isProductPlugin } from '@/lib/plugin-host/system-packages';
 import type { WidgetConstraints, ZoneId } from './widget-layout';
 
 /** A widget registration in a slot, as the registry reports it. */
@@ -88,10 +89,10 @@ export function pluginPlacementId(pluginId: string, key?: string): string {
   return `${PLUGIN_ID_PREFIX}${pluginId}${key ? `:${key}` : ''}`;
 }
 
-/** Same-module former keys, then the cross-module ids a bundled widget may carry. */
+/** Same-module former keys, then the cross-module ids a widget of the product may carry. */
 function formerIdsOf(pluginId: string, options: WidgetOptions | undefined): string[] {
   const ids = (options?.formerKeys ?? []).map((k) => pluginPlacementId(pluginId, k || undefined));
-  if (pluginId.startsWith('@timon/')) ids.push(...(options?.formerIds ?? []));
+  if (isProductPlugin(pluginId)) ids.push(...(options?.formerIds ?? []));
   return ids;
 }
 

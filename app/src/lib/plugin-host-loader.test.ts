@@ -274,3 +274,23 @@ test('a disposed host cannot be repopulated by a late plugin import', async () =
     assert.equal(applications, 0);
   } finally { release(); resetClientPluginsForTests(); setLoadClientModuleForTests(null); globalThis.fetch = originalFetch; }
 });
+
+test('a package of Timon keeps the place its card had as a module, and nobody else can claim it', async () => {
+  const originalFetch = globalThis.fetch;
+  const { buildWidgetCatalog } = await import('@/components/widget-host/widget-catalog');
+  const former = 'plugin:@timon/tea-room:tea';
+  const catalog = (pluginId: string) => buildWidgetCatalog([], [{ registrationId: 'x:0', pluginId, key: 'tea', slot: 'chat.right.widget', options: { formerIds: [former] } }])[0]?.formerIds;
+  const packaged = plugin({ id: 'tea-room', kind: ['widget'] });
+  let plugins: PublicPlugin[] = [{ ...packaged, client: { ...packaged.client!, system: true } }, plugin({ id: 'acme-tea', kind: ['widget'] })];
+  resetClientPluginsForTests();
+  globalThis.fetch = (async (input) => new Response(JSON.stringify(String(input).includes('/plugins') ? { plugins } : { prefs: DEFAULT_CHROME_PREFS }))) as typeof fetch;
+  setLoadClientModuleForTests(async () => ({ apply() {} }));
+  try {
+    await syncClientPlugins();
+    assert.deepEqual(catalog('tea-room'), [former]);
+    assert.equal(catalog('acme-tea'), undefined);
+    plugins = [];
+    await syncClientPlugins();
+    assert.equal(catalog('tea-room'), undefined, 'the trust leaves with the package');
+  } finally { resetClientPluginsForTests(); setLoadClientModuleForTests(null); globalThis.fetch = originalFetch; }
+});

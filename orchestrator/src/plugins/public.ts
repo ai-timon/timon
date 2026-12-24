@@ -25,6 +25,12 @@ export type PluginClientInfo = {
   slots: string[];
   /** Manifest permissions: the browser half gates the kinds that need one (`missions:transcript`). */
   permissions?: string[];
+  /**
+   * A package of Timon, which reaches the platform's internals (`timon.system`).
+   * Only a mounted plugin has a `client`, and the loader mounts such a package
+   * for no other signer: the interface may trust it like a module.
+   */
+  system?: true;
 };
 
 export type PluginPublic = {
@@ -202,7 +208,7 @@ export function toPublicPlugin(
       : null,
     mascot: manifest?.mascot ? copyMascot(manifest.mascot) : null,
     client: bundle
-      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])] }
+      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])], ...(status.manifest?.system ? { system: true } : {}) }
       : null,
   };
 }

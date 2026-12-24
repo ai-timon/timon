@@ -17,6 +17,7 @@ import { mountableOnRemote } from './remote-plugins';
 import { activeMachineId } from '@/lib/machines/machine-storage';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { grantClientPermissions } from './plugin-permissions';
+import { markSystemPackage } from './system-packages';
 import { typedBinaryInit } from './plugin-api-body';
 import { reservedRouteSegment } from './reserved-routes';
 import { clearNoticesFrom, pushNotice, removeNotice, type NoticeInput } from '@/lib/notices';
@@ -36,7 +37,7 @@ export type PublicPlugin = {
   /** A mascot pack's parts, by look field (`timon.mascot`): what its drawings are admitted against. */
   mascot?: unknown;
   /** `digest`: line-ending-blind code identity, absent from older daemons (`remote-plugins.ts`). */
-  client: { url: string; rev: string; digest?: string; slots: string[]; permissions?: string[] } | null;
+  client: { url: string; rev: string; digest?: string; slots: string[]; permissions?: string[]; system?: boolean } | null;
 };
 type ClientModule = { apply(context: ClientContext): void | (() => void) | Promise<void | (() => void)> };
 /** Inferred, not imported from the SDK: `app/sdk-guards/sdk-mirrors.ts` holds it to `ClientContext`. */
@@ -366,6 +367,7 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
   for (const plugin of wanted.values()) {
     if (!plugin.client || loaded.has(plugin.id)) continue;
     const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel));
+    if (plugin.client.system === true) context.effect(() => markSystemPackage(plugin.id));
     try {
       const url = `/api/ui/plugin-bundles/${encodeURIComponent(plugin.id)}?rev=${encodeURIComponent(plugin.client.rev)}`;
       const module = await loadClientModule(url);

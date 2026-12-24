@@ -77,8 +77,9 @@ export type WidgetOptions = {
   /**
    * Product-internal, not part of the SDK: full placement ids a bundled
    * widget had under ANOTHER module (`plugin:@timon/kanban-code:Git` before
-   * `@timon/git`, TODO #275). Honoured only for an `@timon/` registration —
-   * a third-party plugin cannot claim a product card's place.
+   * `@timon/git`, TODO #275), or as a module before it was a package.
+   * Honoured only for the product's own (`isProductPlugin`): a third-party
+   * plugin cannot claim a product card's place.
    */
   formerIds?: readonly string[];
   /**
