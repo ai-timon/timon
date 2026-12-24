@@ -1,0 +1,6 @@
+/** System area `identity`: who is behind a request, and what they may do. */
+import { isPersonAuth, requestHasPermission, requireAuth, viewerFromRequest } from '../users/identity.js';
+
+export function open() {
+  return { isPersonAuth, requestHasPermission, requireAuth, viewerFromRequest };
+}

@@ -22,7 +22,21 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
+  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName'],
+  browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
+  'browser-annotations': [
+    'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
+    'formatBrowserAnnotations', 'getBrowserAnnotation', 'listBrowserAnnotations', 'listMissionAnnotations', 'missionAnnotationProfile',
+    'missionAnnotationView', 'missionMayReachAnnotation', 'ownerAnnotationView', 'picksOf', 'purgeBrowserAnnotations',
+    'readBrowserAnnotation', 'readBrowserAnnotationThumbnail', 'resolveBrowserAnnotation', 'saveBrowserAnnotations',
+    'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
+  ],
+  events: ['on'],
   http: ['router'],
+  identity: ['isPersonAuth', 'requestHasPermission', 'requireAuth', 'viewerFromRequest'],
+  kit: ['apiError', 'z'],
+  missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
+  upkeep: ['rule', 'settingInt'],
 };
 
 test('the system API opens these names and no other', async () => {
@@ -92,7 +106,7 @@ test('a package signed by a system key holds the areas it names, and its routes 
   let plugins: Record<string, ModuleSetting> = {};
   const { loader, get } = await daemon(t, root, { keys: signed(dir, { system: true }), plugins: () => plugins });
   assert.equal((await loader.update())[0]?.state, 'active');
-  assert.deepEqual(await (await get()).json(), { areas: ['http'] });
+  assert.deepEqual(await (await get()).json(), { areas: ['http'] }, 'only the ones it names');
   plugins = { [ID]: false };
   await loader.update();
   assert.equal((await get()).status, 404);

@@ -37,7 +37,15 @@ export type SystemScope = {
 type SystemArea = { open(scope: SystemScope): object };
 
 const AREAS = {
+  agents: () => import('./agents.js'),
+  browser: () => import('./browser.js'),
+  'browser-annotations': () => import('./browser-annotations.js'),
+  events: () => import('./events.js'),
   http: () => import('./http.js'),
+  identity: () => import('./identity.js'),
+  kit: () => import('./kit.js'),
+  missions: () => import('./missions.js'),
+  upkeep: () => import('./upkeep.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;
 
 export type SystemAreaName = keyof typeof AREAS;
