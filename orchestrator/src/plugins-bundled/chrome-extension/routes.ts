@@ -53,7 +53,7 @@ import { rejectIfAgentDenied } from '../../users/sharing-gate.js';
 import { checkThrottle } from '../../users/login-throttle.js';
 import { noteAuthFailure, sendThrottled, throttleKeys } from '../../users/throttle-http.js';
 import { sendMissionTurn } from '../missions/routes.js';
-import { createTaskFromBody } from '../kanban/routes.js';
+import { createTaskFromBody } from '../../kanban/create-task.js';
 import { parseTaskCreateBody } from '../../kanban/task-create-body.js';
 import { publishTodoChanged } from '../../kanban/todo-api.js';
 import { previewRoleAgent, roleForTaskType } from '../../agent-seed.js';

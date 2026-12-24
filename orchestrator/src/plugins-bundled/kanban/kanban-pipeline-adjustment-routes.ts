@@ -26,7 +26,8 @@ import {
 } from '../../kanban-pipeline-adjustments.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { rejectIfDenied, viewerFromRequest } from '../../users/identity.js';
-import { describeIssues, readable, writable, writeOptions } from './kanban-pipeline-routes.js';
+import { readable, writable } from './kanban-pipeline-routes.js';
+import { describeIssues, writeOptions } from '../../kanban/pipeline-write.js';
 import { rejectOverride } from '../../users/privileged-overrides.js';
 
 const slugSchema = z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);

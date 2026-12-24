@@ -38,36 +38,21 @@ import { taskProjectSlug } from '../../task-project.js';
 import { projectDefaultPipeline, projectsByDefaultPipeline, viewerPipelineLookup } from '../../project-default-pipeline.js';
 import {
   createKanbanPipeline, deleteKanbanPipeline, duplicateKanbanPipeline, getKanbanPipeline, KanbanPipelineError,
-  listKanbanPipelines, updateKanbanPipeline, type KanbanPipeline, type KanbanPipelineIssue,
+  listKanbanPipelines, updateKanbanPipeline, type KanbanPipeline,
 } from '../../kanban-pipelines.js';
 import { emitKanbanPipelineEvent } from '../../kanban-pipeline-events.js';
 import { readProjectAdjustment, unfitAdjustments } from '../../kanban-pipeline-adjustments.js';
 import { listRegisteredProofs, listRegisteredStepKinds } from '../../kanban-step-registry.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { writeOriginFromRequest } from '../../write-origin.js';
-import { isPrivilegedCaller, overrideAuthority, pipelineLlmRefusal, rejectOverride } from '../../users/privileged-overrides.js';
-import type { KanbanPipelineWriteOptions } from '../../kanban-pipelines.js';
+import { rejectOverride } from '../../users/privileged-overrides.js';
 import { forbidden, rejectIfDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
-
-/** The right that writes a Kanban pipeline (`users/permission-catalog.ts`). */
-export const KANBAN_PIPELINES_MANAGE = 'kanban-pipelines:manage';
+import { KANBAN_PIPELINES_MANAGE, locatedIssues, describeIssues, writeOptions } from '../../kanban/pipeline-write.js';
 
 /** Identity and `kanban:read`; answers the refusal itself. */
 export function readable(req: Request, res: Response): boolean {
   if (!requireAuth(req, res)) return false;
   return !rejectIfDenied(req, res, 'kanban:read');
-}
-
-/**
- * What a write judges beyond the shape: the backends the steps select, under
- * the writer's own override grid (`pipelineLlmRefusal`). `kanban-pipelines:manage`
- * is delegable apart from `agents:privileged-config`, so holding it must not
- * select a backend the task routes would refuse the same account.
- */
-export function writeOptions(req: Request): KanbanPipelineWriteOptions {
-  if (isPrivilegedCaller(req)) return {};
-  const authority = overrideAuthority(req);
-  return { authorize: (def) => pipelineLlmRefusal(def.steps, authority) };
 }
 
 /** Identity, not a mission, and `kanban-pipelines:manage`; answers the refusal
@@ -85,39 +70,6 @@ export function writable(req: Request, res: Response, what = 'a Kanban pipeline'
     return false;
   }
   return !rejectIfDenied(req, res, KANBAN_PIPELINES_MANAGE);
-}
-
-type RouteIssue = KanbanPipelineIssue & { step?: string };
-
-/**
- * The step id an issue's path points into, read from what the caller sent
- * (`steps.<i>`), so a person reads "step review" rather than an index. Only a
- * string id that the schema would accept is repeated: never a free value.
- */
-function stepIdAt(steps: unknown, index: unknown): string | undefined {
-  if (!Array.isArray(steps) || typeof index !== 'number') return undefined;
-  const step: unknown = steps[index];
-  if (!step || typeof step !== 'object') return undefined;
-  const id = (step as { id?: unknown }).id;
-  // The step id rule of `pipeline-definition.ts`.
-  return typeof id === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(id) ? id : undefined;
-}
-
-export function locatedIssues(issues: KanbanPipelineIssue[], steps: unknown): RouteIssue[] {
-  return issues.map((issue) => {
-    // When the id itself is what is refused (a duplicate, a reserved one),
-    // the path's index locates the step: the id is not repeated.
-    const step = issue.path[0] === 'steps' && issue.path[2] !== 'id' ? stepIdAt(steps, issue.path[1]) : undefined;
-    return step ? { ...issue, step } : issue;
-  });
-}
-
-export function describeIssues(issues: RouteIssue[]): string {
-  return issues.map((issue) => {
-    const where = issue.path.length ? issue.path.join('.') : '';
-    const label = issue.step ? `step "${issue.step}" (${where})` : where;
-    return label ? `${label}: ${issue.message}` : issue.message;
-  }).join('; ');
 }
 
 /** The steps the caller sent, when it sent any: where an issue's index points. */

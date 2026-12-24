@@ -1,27 +1,10 @@
 {
   "daemon": {
     "imports": [
-      "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/routes.ts",
-      "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/task-create-body.ts",
-      "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/todo-api.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/own-task.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/project-fence.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/routes.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/task-write-bodies.ts",
-      "plugins-bundled/projects/routes.ts -> plugins-bundled/kanban/project-fence.ts",
-      "plugins/context.ts -> plugins-bundled/kanban/todo-api.ts",
-      "plugins/context.ts -> plugins-bundled/kanban/todo-promote.ts",
       "plugins/install.ts -> plugins-bundled/google-connector/plugin-consents.ts",
       "plugins/install.ts -> plugins-bundled/google-connector/plugin-grants.ts",
-      "plugins/kanban-pipelines-facade.ts -> plugins-bundled/kanban/kanban-pipeline-routes.ts",
       "plugins/package-binding.ts -> plugins-bundled/google-connector/plugin-consents.ts",
-      "plugins/package-binding.ts -> plugins-bundled/google-connector/plugin-grants.ts",
-      "plugins/pipelines-facade.ts -> plugins-bundled/kanban/project-role.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/project-role.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/routes.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/task-field-guards.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/todo-api.ts",
-      "workflows/nodes/kanban-pipeline.ts -> plugins-bundled/kanban/routes.ts"
+      "plugins/package-binding.ts -> plugins-bundled/google-connector/plugin-grants.ts"
     ],
     "cycles": [
       [

@@ -67,7 +67,8 @@ import {
 } from '../users/privileged-overrides.js';
 import { scopedDb } from '../users/scoped-db.js';
 import { humanStepCloseRefusal } from '../human-step.js';
-import { closeTask, codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, mergedShaRefusal, pullRequestCloseRefusal } from '../plugins-bundled/kanban/routes.js';
+import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from '../code-gate.js';
+import { closeTask, mergedShaRefusal } from '../kanban/close-task.js';
 import {
   backendRefusal, isPlausibleGitRef, pipelineRefusal, planGroupRefusal, projectRefusal,
 } from '../kanban/task-field-guards.js';

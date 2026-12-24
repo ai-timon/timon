@@ -21,21 +21,15 @@ import { apiError } from '../../api-error.js';
 import { KanbanPipelineError } from '../../kanban-pipelines.js';
 import {
   createStepTemplate, deleteStepTemplate, duplicateStepTemplate, getStepTemplate, listStepTemplates, updateStepTemplate,
-  type KanbanStepTemplate, type KanbanStepTemplateWriteOptions,
+  type KanbanStepTemplate,
 } from '../../kanban-step-templates.js';
 import { auditRequest } from '../../users/audit-actor.js';
-import { isPrivilegedCaller, overrideAuthority, pipelineLlmRefusal, rejectOverride } from '../../users/privileged-overrides.js';
+import { rejectOverride } from '../../users/privileged-overrides.js';
 import { viewerFromRequest } from '../../users/identity.js';
 import { readable, writable } from './kanban-pipeline-routes.js';
+import { writeOptions } from '../../kanban/step-template-write.js';
 
 const WHAT = 'a Kanban step template';
-
-/** The writer's own override grid judges the models a template selects. */
-export function writeOptions(req: Request): KanbanStepTemplateWriteOptions {
-  if (isPrivilegedCaller(req)) return {};
-  const authority = overrideAuthority(req);
-  return { authorize: (t) => pipelineLlmRefusal([t], authority) };
-}
 
 function describeIssues(issues: { path: (string | number)[]; message: string }[]): string {
   return issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');

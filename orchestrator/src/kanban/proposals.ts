@@ -44,10 +44,8 @@ import { scopedDb } from '../users/scoped-db.js';
 import { writeOriginFromRequest } from '../write-origin.js';
 import { createLayoutProposal, layoutProposalView, registerProposalKind, type ProposalKind } from '../plugins-bundled/settings/layout-proposals.js';
 import { splitCardMessage, type CardTool } from '../chat-post.js';
-import {
-  describeIssues, KANBAN_PIPELINES_MANAGE, locatedIssues, writeOptions as pipelineWriteOptions,
-} from '../plugins-bundled/kanban/kanban-pipeline-routes.js';
-import { writeOptions as stepWriteOptions } from '../plugins-bundled/kanban/kanban-step-template-routes.js';
+import { describeIssues, KANBAN_PIPELINES_MANAGE, locatedIssues, writeOptions as pipelineWriteOptions } from './pipeline-write.js';
+import { writeOptions as stepWriteOptions } from './step-template-write.js';
 
 export const KANBAN_PIPELINE_PROPOSAL_KIND = 'kanban-pipeline';
 export const KANBAN_STEP_PROPOSAL_KIND = 'kanban-step';

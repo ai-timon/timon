@@ -26,7 +26,8 @@ const { dbApi } = await import('../../db.js');
 const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../http/auth.js');
 const { issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
-const { registerKanbanPipelineRoutes, KANBAN_PIPELINES_MANAGE } = await import('./kanban-pipeline-routes.js');
+const { registerKanbanPipelineRoutes } = await import('./kanban-pipeline-routes.js');
+const { KANBAN_PIPELINES_MANAGE } = await import('../../kanban/pipeline-write.js');
 const { registerKanbanStepTemplateRoutes } = await import('./kanban-step-template-routes.js');
 
 const boss = createTestAccount(dbApi, { email: 'boss@example.test', name: 'Boss', passwordHash: 'x', isSuperadmin: true });
