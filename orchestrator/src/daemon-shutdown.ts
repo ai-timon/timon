@@ -9,8 +9,8 @@
  * as `unknown` at the next start.
  *
  * Before this module, only `resources-guard` caught the signals, and only
- * where systemd runs: macOS and Windows stopped by the default action. The
- * guard now registers its scope sweep as a step here instead.
+ * where systemd runs: macOS and Windows stopped by the default action. Its
+ * scope sweep is now a step the kernel boot registers here instead.
  *
  * Everything is bounded: a disposer that never settles must not keep a stopped
  * service alive, so after `graceMs` the daemon exits anyway. A second signal

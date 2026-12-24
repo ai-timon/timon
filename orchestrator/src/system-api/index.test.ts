@@ -22,7 +22,7 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
-  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName'],
+  agents: ['RevealUnavailableError', 'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName', 'normalizeAgentNameParam', 'revealAgentPath'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -47,23 +47,29 @@ const SURFACE: Record<string, string[]> = {
     'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
   ],
   events: ['on'],
-  host: ['getHost'],
+  host: ['getHost', 'processImage'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [
     'auditRequest', 'forbidden', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
     'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
-  missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
-  projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
+  missions: ['BackendExhaustedError', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn'],
+  notifications: ['create'],
+  projects: ['isKnownCwd', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs', 'writeMeta'],
+  resources: ['onAlert', 'onMissionKill', 'startGuard'],
   service: ['rebuild', 'restart', 'status'],
-  settings: ['settingInt', 'settingStr'],
+  settings: ['settingBool', 'settingInt', 'settingStr'],
   speech: ['service'],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus',
     'isKnownCwd', 'isSameOriginUpgrade', 'openSessions', 'scopeCwd', 'shell',
   ],
   upkeep: ['rule', 'settingInt'],
+  workers: [
+    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
+    'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+  ],
 };
 
 test('the system API opens these names and no other', async () => {

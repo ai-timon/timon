@@ -226,17 +226,9 @@
         "label": "エージェントチャット",
         "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
       },
-      "@timon/resources-guard": {
-        "label": "リソースガード",
-        "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
-      },
       "@timon/vault": {
         "label": "ボールト",
         "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
       },
       "@timon/browser-embedded": {
         "label": "埋め込みブラウザー",
@@ -246,17 +238,9 @@
         "label": "ブラウザーの記録",
         "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
       },
-      "@timon/terminal-native": {
-        "label": "ホストのターミナル",
-        "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
       },
       "@timon/gpt-live": {
         "label": "GPT-Live 音声",
@@ -610,6 +594,22 @@
       "ui-documents": {
         "label": "チャット内のドキュメント",
         "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
+      },
+      "terminal-native": {
+        "label": "ホストのターミナル",
+        "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
+      },
+      "resources-guard": {
+        "label": "リソースガード",
+        "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
       }
     }
   },

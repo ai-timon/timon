@@ -100,6 +100,23 @@
     {
       "pkg": "@timon-ai/plugin-computer-use",
       "source": "../plugins/computer-use"
+    },
+    {
+      "pkg": "@timon-ai/plugin-grepai",
+      "source": "../plugins/grepai"
+    },
+    {
+      "pkg": "@timon-ai/plugin-terminal-native",
+      "source": "../plugins/terminal-native"
+    },
+    {
+      "pkg": "@timon-ai/plugin-telegram",
+      "source": "../plugins/telegram",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-resources-guard",
+      "source": "../plugins/resources-guard"
     }
   ]
 }

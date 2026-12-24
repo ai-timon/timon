@@ -9,8 +9,8 @@ import * as system from './system-kit';
 
 const NAMES = [
   'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel',
-  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore',
-  'detectTerminalPlatform', 'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen',
+  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
+  'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen',
   'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
   'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useIslandBus',
   'whileZoneVisible',

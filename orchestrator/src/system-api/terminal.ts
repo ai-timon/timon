@@ -8,7 +8,7 @@ import { dbApi } from '../db.js';
 import { getHost, type Host } from '../host/index.js';
 import { getAgent } from '../agent.js';
 import { readMeta } from '../projects.js';
-import { isKnownCwd } from '../terminal.js';
+import { isKnownCwd } from '../known-cwd.js';
 import { openSessions, releaseSessions } from '../terminal-host/open.js';
 import { loadNodePty } from '../terminal-host/pty.js';
 import { TerminalLimitError } from '../terminal-host/sessions.js';

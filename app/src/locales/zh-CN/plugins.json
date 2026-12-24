@@ -161,6 +161,22 @@
       "ui-documents": {
         "label": "聊天文档",
         "description": "智能体、你或插件可以在对话中展示交互式 HTML 文档。文档在沙箱框架中运行，与 Timon 隔离。"
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "为项目建立语义索引。需要 grepai 可执行文件和 systemd 来维持监视进程运行。"
+      },
+      "terminal-native": {
+        "label": "主机终端",
+        "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
+      },
+      "resources-guard": {
+        "label": "资源守卫",
+        "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
       }
     },
     "modules": {
@@ -260,17 +276,9 @@
         "label": "智能体聊天",
         "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
       },
-      "@timon/resources-guard": {
-        "label": "资源守卫",
-        "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
-      },
       "@timon/vault": {
         "label": "知识库",
         "description": "Obsidian 知识库：在控制台中显示关系图，并提供 /brain 圆盘入口。"
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "为项目建立语义索引。需要 grepai 可执行文件和 systemd 来维持监视进程运行。"
       },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",
@@ -280,17 +288,9 @@
         "label": "浏览器录制",
         "description": "在内置浏览器中录制操作流程，查看录制内容，再交给智能体生成技能。"
       },
-      "@timon/terminal-native": {
-        "label": "主机终端",
-        "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
-      },
       "@timon/web-app": {
         "label": "Web 应用",
         "description": "将 Next.js 界面作为守护进程的子进程启动，而不使用 Compose。"
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
       },
       "@timon/gpt-live": {
         "label": "GPT-Live 语音",

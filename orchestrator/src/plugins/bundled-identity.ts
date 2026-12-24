@@ -226,16 +226,11 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
   '@timon/agent-chat': widget(),
-  '@timon/resources-guard': identity('behavior'),
   '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
-  // Also paints its line on a project's card and panel (`project.signal`).
-  '@timon/grepai': widget(['project.signal']),
   '@timon/browser-embedded': identity('behavior'),
   // The record button and its pill in the browser's address bar, the review drawer over the page.
   '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),
-  '@timon/terminal-native': identity('behavior'),
   '@timon/web-app': identity('behavior'),
-  '@timon/telegram': identity('behavior'),
   '@timon/gpt-live': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.

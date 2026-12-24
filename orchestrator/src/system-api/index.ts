@@ -49,12 +49,15 @@ const AREAS = {
   identity: () => import('./identity.js'),
   kit: () => import('./kit.js'),
   missions: () => import('./missions.js'),
+  notifications: () => import('./notifications.js'),
   projects: () => import('./projects.js'),
+  resources: () => import('./resources.js'),
   service: () => import('./service.js'),
   settings: () => import('./settings.js'),
   speech: () => import('./speech.js'),
   terminal: () => import('./terminal.js'),
   upkeep: () => import('./upkeep.js'),
+  workers: () => import('./workers.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;
 
 export type SystemAreaName = keyof typeof AREAS;

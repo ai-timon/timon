@@ -193,7 +193,7 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
 test('every card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const modules = ['@timon/missions', '@timon/workflows', '@timon/git', '@timon/grepai'];
+  const modules = ['@timon/missions', '@timon/workflows', '@timon/git'];
   const gallery = modules.map((id) => toPublicBundled(row(id)));
   for (const id of modules) {
     const short = id.slice('@timon/'.length);
@@ -427,6 +427,22 @@ test('T.7: choosing a theme requires theme:<short> or plugin:<id>; refusal is si
   assert.equal(resolveChromeChoice(gallery, withTheme, 'blank-layout', 'layout'), null);
   const withLayout = { ...ada, permissions: [...employee, 'layout:blank-layout'] };
   assert.equal(resolveChromeChoice([blankLayout], withLayout, 'blank-layout', 'layout')?.id, 'blank-layout');
+});
+
+test('the line a former module paints on the projects follows the projects, not a grant of its own', () => {
+  const line = plugin({ id: 'grepai', kind: ['behavior'], slots: ['project.signal'] });
+  const kinds = [...line.kind, 'project.signal'];
+  const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
+  for (const grant of ['page:/agents', 'projects:manage', 'widget:grepai', 'plugin:@timon/grepai']) {
+    assert.equal(pluginVisible(line, holding(grant)), true, grant);
+    assert.equal(thirdPartyAssetVisible(holding(grant), 'grepai', kinds), true, `${grant}: its code follows`);
+  }
+  assert.equal(pluginVisible(line, holding('page:/chat')), false);
+  assert.equal(thirdPartyAssetVisible(holding('page:/chat'), 'grepai', kinds), false);
+  // A card besides the line keeps its own grant, and a stranger's line keeps its curtain.
+  const card = plugin({ id: 'docker-supervision', slots: ['chat.right.widget', 'project.signal'] });
+  assert.equal(pluginVisible(card, holding('page:/agents')), false);
+  assert.equal(pluginVisible(plugin({ id: 'acme-ci', kind: ['behavior'], slots: ['project.signal'] }), holding('page:/agents')), false);
 });
 
 test('a role written for a module still opens the package it became, and only that one', () => {

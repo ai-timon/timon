@@ -3,7 +3,7 @@
  * and starts them. A read goes through a viewer: a package never sees a mission
  * the person or the token behind the request could not.
  */
-import { BackendExhaustedError, spawnAgent } from '../agent.js';
+import { BackendExhaustedError, notifyMissionResourceKill, spawnAgent } from '../agent.js';
 import { bus } from '../bus.js';
 import { dbApi } from '../db.js';
 import { sendMissionTurn } from '../plugins-bundled/missions/routes.js';
@@ -18,6 +18,8 @@ export function open() {
     sendTurn: sendMissionTurn,
     spawn: spawnAgent,
     BackendExhaustedError,
+    /** Tells the live missions of a scope why one of their processes was killed. */
+    notifyResourceKill: notifyMissionResourceKill,
     /** Keeps an event in the mission's thread and shows it live. */
     record(missionId: string, type: string, payload: Record<string, unknown>): void {
       const row = dbApi.insertEvent(missionId, type, payload);

@@ -29,6 +29,8 @@ export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
+export { cwdValue } from '@/app/agents-grid/cwd-value';
+export { humanAge, type CwdReport } from '@/app/agents-grid/types';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
@@ -45,6 +47,7 @@ export {
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
+export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';

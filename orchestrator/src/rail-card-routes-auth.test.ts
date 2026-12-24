@@ -21,8 +21,8 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./plugins-bundled/users/routes.js');
-const { registerRoutes: registerGrepai } = await import('./plugins-bundled/grepai/routes.js');
 const { registerRoutes: registerGit } = await import('./plugins-bundled/git/routes.js');
+const grepai = await import('../../plugins/grepai/src/index.js');
 const docker = await import('../../plugins/docker-supervision/src/index.js');
 const self = await import('../../plugins/orchestrator-self/src/index.js');
 const video = await import('../../plugins/video-factory/src/index.js');
@@ -45,9 +45,9 @@ const ctx = new Context();
 await ctx.plugin(createHttpPlugin(app));
 const timon = await systemApi('rail-cards', ctx);
 docker.apply({ timon });
+grepai.apply({ timon, effect: (setup) => { ctx.effect(setup); } });
 self.apply({ timon: { ...timon, service: { ...timon.service, restart: () => { controlled.restart += 1; }, rebuild: () => { controlled.rebuild += 1; } } } });
 video.apply({ timon });
-registerGrepai(app);
 registerGit(app);
 
 const server = app.listen(0, '127.0.0.1');

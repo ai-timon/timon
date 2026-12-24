@@ -19,12 +19,11 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   ],
   chat: [ 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'gpt-live'],
   connections: [
-    'backends', 'mcp-apps', 'google-connector', 'notifications', 'web-push', 'chrome-extension', 'telegram',
+    'backends', 'mcp-apps', 'google-connector', 'notifications', 'web-push', 'chrome-extension',
     'machines', 'marketplace',
   ],
   machine: [
-    'resources-guard', 'grepai', 'browser-embedded', 'browser-recording',
-    'terminal-native',
+    'browser-embedded', 'browser-recording',
   ],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',

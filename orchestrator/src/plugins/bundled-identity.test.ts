@@ -29,9 +29,6 @@ test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
   assert.deepEqual(bundledIdentity('@timon/db').kind, ['behavior']);
   // The layout also paints the cockpit clock: the Widget filter must list it.
   assert.deepEqual(bundledIdentity('@timon/ui-layout').kind, ['layout', 'widget']);
-  assert.deepEqual(bundledIdentity('@timon/grepai').kind, ['widget']);
-  // Its only occupant is the line on a project's card: it has no chat rail card any more.
-  assert.deepEqual(bundledIdentity('@timon/grepai').slots, ['project.signal']);
   assert.equal(bundledIdentity('@timon/ui-layout').slots[0], 'root');
   assert.deepEqual(bundledIdentity('@timon/ui-theme').kind, ['theme']);
   assert.deepEqual(bundledIdentity('@timon/ui-theme').slots, ['theme', 'settings.section']);

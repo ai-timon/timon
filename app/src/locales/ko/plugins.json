@@ -226,17 +226,9 @@
         "label": "에이전트 채팅",
         "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
       },
-      "@timon/resources-guard": {
-        "label": "리소스 가드",
-        "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
-      },
       "@timon/vault": {
         "label": "볼트",
         "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "프로젝트의 시맨틱 인덱스. grepai 바이너리와 감시자를 유지할 systemd가 필요합니다."
       },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
@@ -246,17 +238,9 @@
         "label": "브라우저 녹화",
         "description": "내장 브라우저에서 흐름을 녹화하고 검토한 뒤 에이전트가 스킬로 바꾸게 합니다."
       },
-      "@timon/terminal-native": {
-        "label": "호스트 터미널",
-        "description": "컴퓨터의 터미널이나 파일 관리자를 데스크톱 창에서 엽니다. 그래픽 세션이 필요합니다."
-      },
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live 음성",
@@ -610,6 +594,22 @@
       "ui-documents": {
         "label": "채팅 속 문서",
         "description": "에이전트, 나 또는 플러그인이 대화에 표시하는 대화형 HTML 문서로, 샌드박스 프레임에서 Timon과 격리됩니다."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "프로젝트의 시맨틱 인덱스. grepai 바이너리와 감시자를 유지할 systemd가 필요합니다."
+      },
+      "terminal-native": {
+        "label": "호스트 터미널",
+        "description": "컴퓨터의 터미널이나 파일 관리자를 데스크톱 창에서 엽니다. 그래픽 세션이 필요합니다."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
+      },
+      "resources-guard": {
+        "label": "리소스 가드",
+        "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
       }
     }
   },

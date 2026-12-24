@@ -226,17 +226,9 @@
         "label": "Chat del agente",
         "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
       },
-      "@timon/resources-guard": {
-        "label": "Guardián de recursos",
-        "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Índice semántico de un proyecto. Requiere el binario grepai y systemd para mantener vivo el watcher."
       },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
@@ -246,17 +238,9 @@
         "label": "Grabación del navegador",
         "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
       },
-      "@timon/terminal-native": {
-        "label": "Terminal del host",
-        "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Canal entrante de Telegram: habla con un agente desde un chat."
       },
       "@timon/gpt-live": {
         "label": "Voz GPT-Live",
@@ -610,6 +594,22 @@
       "ui-documents": {
         "label": "Documentos en el chat",
         "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Índice semántico de un proyecto. Requiere el binario grepai y systemd para mantener vivo el watcher."
+      },
+      "terminal-native": {
+        "label": "Terminal del host",
+        "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Canal entrante de Telegram: habla con un agente desde un chat."
+      },
+      "resources-guard": {
+        "label": "Guardián de recursos",
+        "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
       }
     }
   },

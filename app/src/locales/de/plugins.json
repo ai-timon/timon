@@ -226,17 +226,9 @@
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
       },
-      "@timon/resources-guard": {
-        "label": "Ressourcenwächter",
-        "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Obsidian-Vault: die Graph-Kachel im Cockpit und die Scheibe /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
       },
       "@timon/browser-embedded": {
         "label": "Eingebetteter Browser",
@@ -246,17 +238,9 @@
         "label": "Browser-Aufnahme",
         "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
       },
-      "@timon/terminal-native": {
-        "label": "Host-Terminal",
-        "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live-Stimme",
@@ -610,6 +594,22 @@
       "ui-documents": {
         "label": "Dokumente im Chat",
         "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
+      },
+      "terminal-native": {
+        "label": "Host-Terminal",
+        "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
+      },
+      "resources-guard": {
+        "label": "Ressourcenwächter",
+        "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
       }
     }
   },
