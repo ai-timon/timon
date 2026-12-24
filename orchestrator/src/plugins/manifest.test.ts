@@ -1188,7 +1188,8 @@ test('team: the document is a JSON file of the package, never out of it', () => 
 });
 
 test('`@timon/system` in the browser half is refused to a manifest without `system`', () => {
-  const client = { slots: ['page'], external: ['react', '@timon/system'] };
+  const client = { slots: ['overlay'], external: ['react', '@timon/system'] };
   assert.match(refusal(pkg({ apiVersion: 38, client })), /`@timon\/system` .* reserved to packages signed by Timon/);
-  assert.ok(readManifest(pkg({ apiVersion: 38, client, system: ['http'] })).ok);
+  const read = readManifest(pkg({ apiVersion: 38, client, system: ['http'] }));
+  assert.ok(read.ok, read.ok ? '' : read.message);
 });
