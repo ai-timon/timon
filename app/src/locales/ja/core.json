@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "コネクタを読み込めませんでした。Timon が実行中か確認してから、ページを再読み込みしてください。",
-    "footer": "各コネクタは提供元がホストするリモート MCP サーバーで、エージェントが送る内容を受け取ります。使えるのは選んだエージェントだけです。ローカルの MCP サーバーしか読み込まないバックエンドのエージェントは、リモートコネクタを使いません。",
     "status": {
       "connected": "接続済み",
       "blocked": "名前が使用済み"
@@ -233,7 +231,6 @@
   "agentsMobile": {"all": "すべて", "menu": "オプション", "help": "ヘルプ", "workspace": "ワークスペース：{name}。別のものを選ぶ", "close": "閉じる", "expandWorkspaces": "ワークスペースページを開く", "collapseWorkspaces": "ワークスペースのホイールに戻る", "carousel": "カルーセル", "slide": "カード", "slidePosition": "{index} / {count}"},
   "agentsSearch": {"label": "エージェントを探す", "placeholder": "名前、プロジェクト、ワークスペース", "results": "一致するエージェント", "empty": "一致するエージェントはありません", "working": "作業中", "needsYou": "対応待ち", "resting": "待機中"},
   "agentsHelp": {"searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。", "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。", "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。", "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。", "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。", "label": "エージェントページのヘルプ", "title": "このページの使い方", "workspace": "ワークスペースはプロジェクトをまとめます。", "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。", "project": "プロジェクトには 1 つ以上のエージェントがいます。", "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。", "free": "エージェントはプロジェクトに属さず自由でいられます。", "main": "上位のいないエージェントはメインオーケストレーターに報告します。", "drag": "エージェントを別のノードにドラッグすると紐付けられます。", "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。", "menu": "背景を右クリックするか + ボタンで操作が表示されます。", "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。", "diagramWorkspace": "ワークスペース", "diagramProject": "プロジェクト", "diagramAgents": "エージェント", "diagramFree": "フリー"},
-  "vaultNotConfigured": "ノートを表示するには、設定でボールトを選択してください。",
   "bots": {
     "back": "戻る",
     "botMenu": "{name} のメニュー",
@@ -294,7 +291,6 @@
   "nav": {
     "cockpit": "コックピット",
     "chat": "チャット",
-    "brain": "ブレイン",
     "agents": "エージェント",
     "bots": "TIMs",
     "multichat": "マルチチャット",
@@ -305,7 +301,6 @@
     "triggers": "トリガー",
     "workflows": "ワークフロー",
     "memory": "メモリ",
-    "dreams": "ドリーム",
     "settings": "設定",
     "stats": "統計",
     "missions": "ミッション",
@@ -1311,45 +1306,6 @@
     "clear": "削除",
     "saveFailed": "フォールバックモデルを保存できませんでした"
   },
-  "dreamsPage": {
-    "improve": "改善",
-    "opportunity": "機会",
-    "loadInstrError": "指示を読み込めませんでした",
-    "instrSaved": "指示を保存しました — 次のドリームから適用されます",
-    "loadError": "ドリームを読み込めませんでした",
-    "kept": "採用",
-    "rejected": "却下",
-    "snoozed": "スヌーズ",
-    "dreamStatus": "ドリーム {label}",
-    "dreamingToast": "ドリーム中… (最大数分)",
-    "failed": "失敗",
-    "dreamDone": "ドリーム完了: 改善 {improve} 件 + 機会 {opportunity} 件",
-    "dreamingEnabled": "ドリームを有効にしました — 今夜実行されます",
-    "dreamingDisabled": "ドリームを無効にしました (休暇中など) — 夜間の実行はありません",
-    "tabActive": "確認待ち",
-    "tabAccepted": "採用",
-    "tabSnoozed": "スヌーズ",
-    "tabRejected": "却下",
-    "toggleOnTitle": "ドリーム有効 — クリックで無効化 (休暇中など)",
-    "toggleOffTitle": "ドリーム無効 — クリックで再度有効化",
-    "dreamingOn": "ドリーム オン",
-    "dreamingOff": "ドリーム オフ",
-    "instructions": "指示",
-    "dreaming": "ドリーム中…",
-    "dreamNow": "今すぐドリーム",
-    "instrHelp1": "毎晩読み込まれる指示です。ドリームの内容 (現在の焦点、切り口、避けること) を方向づけます。セクション",
-    "instrHelp2": "出力形式は固定です。",
-    "saving": "保存中…",
-    "activeHelp": "毎晩ドリームで生まれたアイデアです。採用 = 自分でタスクにする (自動では何も実行されません)。スヌーズ = 14 日後に再表示。却下 = 今後提案されません。",
-    "noneActive": "確認するアイデアはありません。ドリームは今夜実行されます (または「今すぐドリーム」をクリック)。",
-    "nothingHere": "ここには何もありません。",
-    "effort": "労力",
-    "conviction": "確信度",
-    "source": "ソース",
-    "keep": "採用",
-    "snooze": "スヌーズ",
-    "reject": "却下"
-  },
   "llmDialog": {
     "missingModel": "モデルがありません",
     "switchFailed": "LLM を変更できませんでした",
@@ -2160,14 +2116,6 @@
       "title": "時計",
       "description": "時刻と日付。"
     },
-    "dreams": {
-      "title": "ドリーム",
-      "description": "エージェントが夜の間に考え出した、確認待ちの改善と機会。"
-    },
-    "vault": {
-      "title": "ボールトのグラフ",
-      "description": "ナレッジボールトのノートとそのリンクをグラフで表示。"
-    },
     "recentMissions": {
       "title": "最近のミッション",
       "description": "すべてのエージェントの最新のミッション。クリックで会話が開きます。"
@@ -2802,28 +2750,6 @@
     "deactivated": "マシンを無効化しました。このマシンの最後のトークンが期限切れになるまでシートは確保されたままです。それより前に別のマシンを有効化しようとすると、再試行できる正確な時刻が返されます。",
     "transfer_pending": "以前のマシンのトークンがまだ期限切れになっていません。このマシンを有効化するまでお待ちください。",
     "transfer_pending_until": "以前のマシンのトークンがまだ期限切れになっていません: このマシンは {until} から有効化できます。"
-  },
-  "todoOutcomes": {
-    "fieldResolution": "結果",
-    "resolutionHint": "変更のたびに、公開メモとともに作成者のチャネルで通知されます。有効な結果をクリックするとクリアされます。",
-    "resolutionClosesHint": "この結果はアイデアをクローズもします。公開メモとともに作成者のチャネルで通知されます。",
-    "fieldDuplicateOf": "重複元",
-    "duplicateOfInvalid": "TIM-0001 または SUG-0001 の形式で入力してください。",
-    "fieldPublicNote": "公開メモ",
-    "publicNotePlaceholder": "作成者への短いひとこと: 何が変わったか、何が足りないか…",
-    "publicNoteWarning": "アイデアの出所にかかわらず作成者に表示されます。非公開の詳細は説明欄に書いてください。",
-    "noteOnlyWarning": "メモは保存されますが作成者には通知されません — 通知するには、同時に結果を設定してください。",
-    "resolution": {
-      "fixed": "修正済み",
-      "declined": "見送り",
-      "duplicate": "重複",
-      "needs_info": "情報が必要",
-      "in_progress": "進行中",
-      "planned": "予定"
-    },
-    "save": "結果を保存",
-    "saved": "結果を保存しました",
-    "saveError": "結果を保存できませんでした"
   },
   "projectTodo": {
     "detail": {
@@ -3976,22 +3902,6 @@
     "nudgeTitle": "コンテキストウィンドウ {pct}%",
     "nudgeBody": "今すぐ圧縮すると、短いコンテキストで続けられます。",
     "nudgeAction": "圧縮"
-  },
-  "pushToggle": {
-    "loading": "プッシュ…",
-    "unsupported": "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。",
-    "disabled": "サーバーでプッシュが設定されていません: VAPID キーがありません (TIMON_VAPID_PUBLIC_KEY と、保管庫の TIMON_VAPID_PRIVATE_KEY)。設定したらサービスを再起動してください。",
-    "denied": "このサイトの通知はブロックされています。ブラウザーの設定で再度許可してから、ページを再読み込みしてください。",
-    "serverRefused": "サーバーがサブスクリプションを拒否しました。",
-    "enabled": "このデバイスの通知をオンにしました。",
-    "disabledHere": "このデバイスの通知をオフにしました。",
-    "sent": "{count} 台のデバイスに送信しました。",
-    "failed": "失敗",
-    "on": "このデバイスの通知はオンです",
-    "off": "このデバイスの通知はオフです",
-    "test": "テスト",
-    "turnOff": "オフにする",
-    "turnOn": "このデバイスの通知をオンにする"
   },
   "telemetrySettings": {
     "tab": "プライバシー",

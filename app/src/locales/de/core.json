@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "Die Konnektoren konnten nicht geladen werden. Prüfe, ob Timon läuft, und lade die Seite neu.",
-    "footer": "Jeder Konnektor ist ein entfernter MCP-Server seines Anbieters, der empfängt, was deine Agents ihm senden. Nur die Agents, die du auswählst, erhalten ihn. Agents auf einem Backend, das nur lokale MCP-Server lädt, überspringen entfernte Konnektoren.",
     "status": {
       "connected": "Verbunden",
       "blocked": "Name vergeben"
@@ -233,7 +231,6 @@
   "agentsMobile": {"all": "Alle", "menu": "Optionen", "help": "Hilfe", "workspace": "Arbeitsbereich: {name}. Einen anderen wählen", "close": "Schließen", "expandWorkspaces": "Seite Arbeitsbereiche öffnen", "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche", "carousel": "Karussell", "slide": "Karte", "slidePosition": "{index} von {count}"},
   "agentsSearch": {"label": "Agent finden", "placeholder": "Name, Projekt oder Workspace", "results": "Passende Agenten", "empty": "Kein Agent passt", "working": "Bei der Arbeit", "needsYou": "Braucht dich", "resting": "In Ruhe"},
   "agentsHelp": {"searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).", "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).", "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.", "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.", "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.", "label": "Hilfe zur Agenten-Seite", "title": "So funktioniert diese Seite", "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.", "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.", "project": "Ein Projekt hat einen oder mehrere Agenten.", "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.", "free": "Ein Agent kann frei sein, ohne Projekt.", "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.", "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.", "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.", "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.", "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.", "diagramWorkspace": "Arbeitsbereich", "diagramProject": "Projekt", "diagramAgents": "Agenten", "diagramFree": "Freier Agent"},
-  "vaultNotConfigured": "Wähle deinen Vault in den Einstellungen, um deine Notizen anzuzeigen.",
   "bots": {
     "back": "Zurück",
     "botMenu": "Menü von {name}",
@@ -294,7 +291,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agenten",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -305,7 +301,6 @@
     "triggers": "Trigger",
     "workflows": "Workflows",
     "memory": "Gedächtnis",
-    "dreams": "Träume",
     "settings": "Einstellungen",
     "stats": "Statistik",
     "missions": "Missionen",
@@ -1311,45 +1306,6 @@
     "clear": "Entfernen",
     "saveFailed": "Das Ausweichmodell konnte nicht gespeichert werden"
   },
-  "dreamsPage": {
-    "improve": "Verbesserung",
-    "opportunity": "Chance",
-    "loadInstrError": "Anweisungen konnten nicht geladen werden",
-    "instrSaved": "Anweisungen gespeichert — gelten beim nächsten Traum",
-    "loadError": "Träume konnten nicht geladen werden",
-    "kept": "behalten",
-    "rejected": "abgelehnt",
-    "snoozed": "zurückgestellt",
-    "dreamStatus": "Traum {label}",
-    "dreamingToast": "Träumt… (bis zu einige Min.)",
-    "failed": "fehlgeschlagen",
-    "dreamDone": "Traum fertig: {improve, plural, one {# Verbesserung} other {# Verbesserungen}} + {opportunity, plural, one {# Chance} other {# Chancen}}",
-    "dreamingEnabled": "Träumen aktiviert — heute Nacht läuft ein Durchgang",
-    "dreamingDisabled": "Träumen deaktiviert (z. B. Urlaub) — kein nächtlicher Durchgang",
-    "tabActive": "Zu prüfen",
-    "tabAccepted": "Behalten",
-    "tabSnoozed": "Zurückgestellt",
-    "tabRejected": "Abgelehnt",
-    "toggleOnTitle": "Träumen aktiv — klicken zum Deaktivieren (z. B. Urlaub)",
-    "toggleOffTitle": "Träumen deaktiviert — klicken zum Reaktivieren",
-    "dreamingOn": "Träumen AN",
-    "dreamingOff": "Träumen AUS",
-    "instructions": "Anweisungen",
-    "dreaming": "Träumt…",
-    "dreamNow": "Jetzt träumen",
-    "instrHelp1": "Jede Nacht gelesene Anweisungen — sie lenken den Inhalt der Träume (aktueller Fokus, Blickwinkel, was zu meiden ist). Abschnitte",
-    "instrHelp2": "Das Ausgabeformat bleibt fest.",
-    "saving": "Wird gespeichert…",
-    "activeHelp": "Jede Nacht erträumte Ideen. Behalten = selbst in eine Aufgabe verwandeln (nichts läuft von allein). Zurückstellen = kommt in 14 T. wieder. Ablehnen = wird nicht erneut vorgeschlagen.",
-    "noneActive": "Keine Idee zu prüfen. Das Träumen läuft heute Nacht (oder klicke auf „Jetzt träumen“).",
-    "nothingHere": "Hier ist nichts.",
-    "effort": "Aufwand",
-    "conviction": "Überzeugung",
-    "source": "Quelle",
-    "keep": "Behalten",
-    "snooze": "Zurückstellen",
-    "reject": "Ablehnen"
-  },
   "llmDialog": {
     "missingModel": "Modell fehlt",
     "switchFailed": "Das LLM konnte nicht gewechselt werden",
@@ -2160,14 +2116,6 @@
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
     },
-    "dreams": {
-      "title": "Träume",
-      "description": "Was die Agenten über Nacht erträumt haben: Verbesserungen und Chancen, die auf deine Prüfung warten."
-    },
-    "vault": {
-      "title": "Vault-Graph",
-      "description": "Die Notizen deines Wissens-Vaults und ihre Verknüpfungen als Graph."
-    },
     "recentMissions": {
       "title": "Letzte Missionen",
       "description": "Die neuesten Missionen all deiner Agenten; ein Klick öffnet die Unterhaltung."
@@ -2802,28 +2750,6 @@
     "deactivated": "Rechner deaktiviert. Der Platz bleibt belegt, bis das letzte Token dieses Rechners abläuft; wer früher einen anderen Rechner aktiviert, erhält den genauen Zeitpunkt für einen neuen Versuch.",
     "transfer_pending": "Das Token des vorherigen Rechners ist noch nicht abgelaufen. Warte, bevor du diesen Rechner aktivierst.",
     "transfer_pending_until": "Das Token des vorherigen Rechners ist noch nicht abgelaufen: Dieser Rechner kann ab {until} aktiviert werden."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "Ergebnis",
-    "resolutionHint": "Jede Änderung wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt. Klicke auf das aktive Ergebnis, um es zu löschen.",
-    "resolutionClosesHint": "Dieses Ergebnis schließt auch die Idee. Es wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt.",
-    "fieldDuplicateOf": "Duplikat von",
-    "duplicateOfInvalid": "Erwartet: TIM-0001 oder SUG-0001.",
-    "fieldPublicNote": "öffentliche Notiz",
-    "publicNotePlaceholder": "Ein kurzes Wort an den Autor: was sich geändert hat, was fehlt…",
-    "publicNoteWarning": "Für den Autor sichtbar, egal woher die Idee kam. Private Details gehören in die Beschreibung.",
-    "noteOnlyWarning": "Die Notiz wird gespeichert, aber dem Autor nicht mitgeteilt — um ihn zu benachrichtigen, setze gleichzeitig das Ergebnis.",
-    "resolution": {
-      "fixed": "Behoben",
-      "declined": "Abgelehnt",
-      "duplicate": "Duplikat",
-      "needs_info": "Infos nötig",
-      "in_progress": "In Arbeit",
-      "planned": "Geplant"
-    },
-    "save": "Ergebnis speichern",
-    "saved": "Ergebnis gespeichert",
-    "saveError": "Das Ergebnis konnte nicht gespeichert werden"
   },
   "projectTodo": {
     "detail": {
@@ -3976,22 +3902,6 @@
     "nudgeTitle": "Kontextfenster bei {pct} %",
     "nudgeBody": "Kompaktiere jetzt, um mit kürzerem Kontext weiterzumachen.",
     "nudgeAction": "Kompaktieren"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost.",
-    "disabled": "Push ist auf dem Server nicht konfiguriert: Die VAPID-Schlüssel fehlen (TIMON_VAPID_PUBLIC_KEY und TIMON_VAPID_PRIVATE_KEY im Tresor). Starte den Dienst neu, sobald sie gesetzt sind.",
-    "denied": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browsereinstellungen wieder und lade die Seite neu.",
-    "serverRefused": "Der Server hat das Abonnement abgelehnt.",
-    "enabled": "Benachrichtigungen für dieses Gerät eingeschaltet.",
-    "disabledHere": "Benachrichtigungen für dieses Gerät ausgeschaltet.",
-    "sent": "An {count, plural, one {# Gerät} other {# Geräte}} gesendet.",
-    "failed": "fehlgeschlagen",
-    "on": "Benachrichtigungen sind für dieses Gerät an",
-    "off": "Benachrichtigungen sind für dieses Gerät aus",
-    "test": "Testen",
-    "turnOff": "Ausschalten",
-    "turnOn": "Benachrichtigungen für dieses Gerät einschalten"
   },
   "telemetrySettings": {
     "tab": "Datenschutz",

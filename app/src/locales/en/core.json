@@ -1,6 +1,6 @@
 {
   "brandLogo": {"menu": "Logo", "productLogo": "Show the product logo (screenshots)", "devLogo": "Show the development logo"},
-  "apps": {"loadFailed": "The connectors could not be loaded. Check that Timon is running, then reload the page.", "footer": "Each connector is a remote MCP server hosted by its publisher, which receives what your agents send it. Only the agents you choose get it. Agents on a backend that only loads local MCP servers skip remote connectors.", "status": {"connected": "Connected", "blocked": "Name taken"}, "action": {"connect": "Connect", "disconnect": "Disconnect"}, "details": {"status": {"available": "Not connected"}, "examples": "What you can ask", "keyKept": "The key is kept in Timon's secrets vault and only sent to this connector.", "vaultOff": "The secrets vault is switched off: this connector cannot be connected.", "getKey": "Get a key", "consentPending": "Sign in on the page that opened, then come back here.", "openConsent": "Open the sign-in page again", "remoteOnly": "Agents on a backend that only loads local MCP servers do not receive this connector.", "website": "Website", "privacy": "Privacy policy", "terms": "Terms of use", "connection": "Connection", "info": "Information", "developer": "Developer", "category": "Category", "signInWith": "Sign in with your {name} account in the browser.", "noAccount": "No account needed."}, "confirm": {"disconnect": "Disconnect {name}?"}, "toast": {"consentOpened": "{name}: finish signing in on the page that opened.", "connectFailed": "Could not connect {name}: {error}", "disconnected": "{name} disconnected", "disconnectFailed": "Could not disconnect {name}: {error}"}},
+  "apps": {"status": {"connected": "Connected", "blocked": "Name taken"}, "action": {"connect": "Connect", "disconnect": "Disconnect"}, "details": {"status": {"available": "Not connected"}, "examples": "What you can ask", "keyKept": "The key is kept in Timon's secrets vault and only sent to this connector.", "vaultOff": "The secrets vault is switched off: this connector cannot be connected.", "getKey": "Get a key", "consentPending": "Sign in on the page that opened, then come back here.", "openConsent": "Open the sign-in page again", "remoteOnly": "Agents on a backend that only loads local MCP servers do not receive this connector.", "website": "Website", "privacy": "Privacy policy", "terms": "Terms of use", "connection": "Connection", "info": "Information", "developer": "Developer", "category": "Category", "signInWith": "Sign in with your {name} account in the browser.", "noAccount": "No account needed."}, "confirm": {"disconnect": "Disconnect {name}?"}, "toast": {"consentOpened": "{name}: finish signing in on the page that opened.", "connectFailed": "Could not connect {name}: {error}", "disconnected": "{name} disconnected", "disconnectFailed": "Could not disconnect {name}: {error}"}},
   "pageToc": {"title": "On this page", "label": "Sections of this page"},
   "roles": {"modified": "Modified", "reset": "Reset prompt", "resetConfirm": "Restore the shipped prompt for \"{id}\"? This also discards unsaved edits.", "resetDone": "Prompt for \"{id}\" reset", "builtinPromptHint": "This prompt applies to all agents using this role. Only the prompt can be changed."},
   "chatEntry": { "unavailable": "Unable to find the main agent. Check your agents or try again.", "retry": "Retry", "openMain": "Chat with main agent", "manageAgents": "Open agents", "unreadable": "The agent list could not be read ({status}).", "unreadableNoStatus": "The agent list could not be read (daemon unreachable).", "undesignated": "No agent is designated as the main agent. Choose one:", "makeMain": "Make {name} the main agent", "makeMainFailed": "Could not designate {name}: {error}", "none": "This install has no cross-project orchestrator. Create one or give the orchestrator role to an agent without a project." },
@@ -60,7 +60,6 @@
   "agentsMobile": {"all": "All", "menu": "Options", "help": "Help", "workspace": "Workspace: {name}. Choose another", "close": "Close", "expandWorkspaces": "Open the Workspaces page", "collapseWorkspaces": "Back to the workspace wheel", "carousel": "carousel", "slide": "card", "slidePosition": "{index} of {count}"},
   "agentsSearch": {"label": "Find an agent", "placeholder": "Name, project or workspace", "results": "Matching agents", "empty": "No agent matches", "working": "At work", "needsYou": "Needs you", "resting": "Resting"},
   "agentsHelp": {"searchCanvas": "Press F3, Ctrl+F, Ctrl+K or / to find an agent (Cmd on a Mac).", "searchProjects": "Press F3, Ctrl+F, Ctrl+K or / to search the projects (Cmd on a Mac).", "workspaceWheel": "Choose a workspace by turning the cards at the bottom (wheel, drag, arrow keys) or clicking one; their arrow folds them away.", "workspaceMenu": "Right-click a workspace to recolour it, rename it or show it alone.", "emptyWorkspace": "An empty workspace shows as a turning globe.", "label": "Help for the Agents page", "title": "How this page works", "workspace": "A workspace groups projects.", "workspaceLead": "A workspace's lead agent coordinates its projects.", "project": "A project has one or more agents.", "projectLead": "A project's orchestrator coordinates its agents.", "free": "An agent can be free, with no project.", "main": "An agent with no manager reports to the main orchestrator.", "drag": "Drag an agent onto another node to attach it.", "menuCanvas": "Right-click a node or the background for actions.", "menu": "Right-click the background, or use +, for actions.", "diagram": "A workspace holds two projects and their agents; a free agent stands outside.", "diagramWorkspace": "Workspace", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Free agent"},
-  "vaultNotConfigured": "Choose your vault in Settings to display your notes.",
   "bots": {
     "back": "Back",
     "botMenu": "Menu of {name}",
@@ -125,7 +124,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -137,7 +135,6 @@
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Memory",
-    "dreams": "Dreams",
     "settings": "Settings",
     "stats": "Stats",
     "missions": "Missions",
@@ -1186,45 +1183,6 @@
     "clear": "Remove",
     "saveFailed": "Could not save the fallback model"
   },
-  "dreamsPage": {
-    "improve": "improvement",
-    "opportunity": "opportunity",
-    "loadInstrError": "could not load instructions",
-    "instrSaved": "instructions saved — applied on the next dream",
-    "loadError": "could not load dreams",
-    "kept": "kept",
-    "rejected": "rejected",
-    "snoozed": "snoozed",
-    "dreamStatus": "dream {label}",
-    "dreamingToast": "Dreaming… (up to a few min)",
-    "failed": "failed",
-    "dreamDone": "Dream done: {improve, plural, one {# improvement} other {# improvements}} + {opportunity, plural, one {# opportunity} other {# opportunities}}",
-    "dreamingEnabled": "Dreaming enabled — a pass will run tonight",
-    "dreamingDisabled": "Dreaming disabled (e.g. vacation) — no nightly pass",
-    "tabActive": "To review",
-    "tabAccepted": "Kept",
-    "tabSnoozed": "Snoozed",
-    "tabRejected": "Rejected",
-    "toggleOnTitle": "Dreaming active — click to disable (e.g. vacation)",
-    "toggleOffTitle": "Dreaming disabled — click to re-enable",
-    "dreamingOn": "Dreaming ON",
-    "dreamingOff": "Dreaming OFF",
-    "instructions": "Instructions",
-    "dreaming": "Dreaming…",
-    "dreamNow": "Dream now",
-    "instrHelp1": "Instructions read every night — steer the content of the dreams (current focus, angles, what to avoid). Sections",
-    "instrHelp2": "The output format stays fixed.",
-    "saving": "Saving…",
-    "activeHelp": "Ideas dreamed up every night. Keep = turn into a task yourself (nothing runs on its own). Snooze = comes back in 14 d. Reject = it will not be suggested again.",
-    "noneActive": "No idea to review. Dreaming runs tonight (or click \"Dream now\").",
-    "nothingHere": "Nothing here.",
-    "effort": "effort",
-    "conviction": "conviction",
-    "source": "source",
-    "keep": "Keep",
-    "snooze": "Snooze",
-    "reject": "Reject"
-  },
   "llmDialog": {
     "missingModel": "Missing model",
     "switchFailed": "Could not change the LLM",
@@ -2152,14 +2110,6 @@
       "title": "Clock",
       "description": "The time and date."
     },
-    "dreams": {
-      "title": "Dreams",
-      "description": "What the agents dreamed up overnight: improvements and opportunities waiting for your review."
-    },
-    "vault": {
-      "title": "Vault graph",
-      "description": "The notes of your knowledge vault and the links between them, as a graph."
-    },
     "recentMissions": {
       "title": "Recent missions",
       "description": "The latest missions of all your agents; a click opens the conversation."
@@ -2901,28 +2851,6 @@
     "deactivated": "Machine deactivated. The seat stays leased until this machine’s last token expires; activating another machine earlier is answered with the exact time to retry.",
     "transfer_pending": "The previous machine’s token has not expired yet. Wait before activating this machine.",
     "transfer_pending_until": "The previous machine’s token has not expired yet: this machine can activate from {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "outcome",
-    "resolutionHint": "Each change is announced to the author in their channel, with the public note. Click the active outcome to clear it.",
-    "resolutionClosesHint": "This outcome also closes the idea. It is announced to the author in their channel, with the public note.",
-    "fieldDuplicateOf": "duplicate of",
-    "duplicateOfInvalid": "Expected TIM-0001 or SUG-0001.",
-    "fieldPublicNote": "public note",
-    "publicNotePlaceholder": "A short word for the author: what changed, what is missing…",
-    "publicNoteWarning": "Visible to the author, wherever the idea came from. Keep private details in the description.",
-    "noteOnlyWarning": "The note will be saved but not announced to the author — to notify them, set the outcome at the same time.",
-    "resolution": {
-      "fixed": "Fixed",
-      "declined": "Declined",
-      "duplicate": "Duplicate",
-      "needs_info": "Needs info",
-      "in_progress": "In progress",
-      "planned": "Planned"
-    },
-    "save": "Save outcome",
-    "saved": "Outcome saved",
-    "saveError": "Could not save the outcome"
   },
   "pullRequests": {
     "openDetail": "Open pull request #{number}: {title}",
@@ -4265,22 +4193,6 @@
     "nudgeTitle": "Context window at {pct}%",
     "nudgeBody": "Compact now to keep going with a shorter context.",
     "nudgeAction": "Compact"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is unavailable here: it needs an HTTPS origin (for example a Tailscale address) or localhost.",
-    "disabled": "Push is not configured on the server: the VAPID keys are missing (TIMON_VAPID_PUBLIC_KEY, and TIMON_VAPID_PRIVATE_KEY in the vault). Restart the service once they are set.",
-    "denied": "Notifications are blocked for this site. Allow them again in the browser settings, then reload the page.",
-    "serverRefused": "The server refused the subscription.",
-    "enabled": "Notifications turned on for this device.",
-    "disabledHere": "Notifications turned off for this device.",
-    "sent": "Sent to {count, plural, one {# device} other {# devices}}.",
-    "failed": "failed",
-    "on": "Notifications are on for this device",
-    "off": "Notifications are off for this device",
-    "test": "Test",
-    "turnOff": "Turn off",
-    "turnOn": "Turn on notifications for this device"
   },
   "privacySettings": {
     "section": "Kept on this computer",

@@ -47,8 +47,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M11 3.5l2.2 5.3 5.3 2.2-5.3 2.2L11 18.5l-2.2-5.3L3.5 11l5.3-2.2z"/><path d="M18.5 15.5v5M16 18h5"/>',
   '@timon/mcp-widget':
     '<path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16v4.5"/>',
-  '@timon/mcp-apps':
-    '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 14v6M14 17h6"/>',
   '@timon/google-connector':
     '<circle cx="12" cy="12" r="8.5"/><path d="M16.8 10.8H12v2.6h2.6a3 3 0 1 1-.9-3.4"/>',
   '@timon/missions':
@@ -57,38 +55,24 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M3.5 9a2 2 0 0 1 2-2H9l2 2h7.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M6.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H18a1.5 1.5 0 0 1 1.5 1.5V9"/>',
   '@timon/notifications':
     '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-  '@timon/web-push':
-    '<rect x="6.5" y="3" width="11" height="18" rx="2.2"/><path d="M10.5 18h3"/><path d="M12 6.5v6M9.5 10l2.5 2.5 2.5-2.5"/>',
   '@timon/chrome-extension':
     '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/><path d="M17 9h.01"/>',
   '@timon/memory':
     '<path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z"/><path d="M3.5 12l8.5 4.5 8.5-4.5"/><path d="M3.5 16l8.5 4.5 8.5-4.5"/>',
   '@timon/kanban':
     '<rect x="3.5" y="4" width="4.5" height="12" rx="1"/><rect x="9.75" y="4" width="4.5" height="8" rx="1"/><rect x="16" y="4" width="4.5" height="15.5" rx="1"/>',
-  '@timon/todo-outcomes':
-    '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8.5 13l2.5 2.5 4.5-5"/>',
   '@timon/git':
     '<circle cx="6.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="2"/><circle cx="17.5" cy="7.5" r="2"/><path d="M6.5 7.5v9"/><path d="M17.5 9.5c0 3.5-2 5-5.5 5H9.5a3 3 0 0 0-3 2"/>',
   '@timon/kanban-code':
     '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M10 9.5L7.5 12l2.5 2.5"/><path d="M14 9.5l2.5 2.5-2.5 2.5"/>',
   '@timon/triggers':
     '<path d="M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z"/>',
-  '@timon/routines':
-    '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5v4h-4"/><path d="M12 8v4.5l3 1.8"/>',
-  '@timon/dreams':
-    '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/><path d="M16.5 3.5v3M15 5h3M20.2 8.5v2.4M19 9.7h2.4"/>',
   '@timon/agent-chat':
     '<path d="M3.5 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.5V13h-.5a2 2 0 0 1-2-2z"/><path d="M15.5 8.5h3a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-.5v2.5L15 17h-3a2 2 0 0 1-2-2v-.5"/>',
-  '@timon/vault':
-    '<path d="M12 5.5a3 3 0 0 0-5.5-1A3 3 0 0 0 4 9a3 3 0 0 0 0 5 3 3 0 0 0 2.5 4.5A3 3 0 0 0 12 19.5z"/><path d="M12 5.5a3 3 0 0 1 5.5-1A3 3 0 0 1 20 9a3 3 0 0 1 0 5 3 3 0 0 1-2.5 4.5A3 3 0 0 1 12 19.5z"/><path d="M12 5.5v14"/><path d="M8 10.5c1 0 2 .7 2 2M16 10.5c-1 0-2 .7-2 2"/>',
   '@timon/browser-embedded':
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><path d="M6 6.3h.01M8.3 6.3h.01"/><circle cx="12" cy="14.3" r="3.6"/><path d="M8.4 14.3h7.2M12 10.7c.9 1 1.4 2.3 1.4 3.6s-.5 2.6-1.4 3.6c-.9-1-1.4-2.3-1.4-3.6s.5-2.6 1.4-3.6z"/>',
-  '@timon/browser-recording':
-    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><circle cx="12" cy="14.3" r="3.2"/><circle cx="12" cy="14.3" r="1.2"/>',
   '@timon/web-app':
     '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><path d="M10 8l-2.3 2.3 2.3 2.3M14 8l2.3 2.3-2.3 2.3"/>',
-  '@timon/gpt-live':
-    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
   // An arrow rising out of a tray: a newer version to fetch.
   '@timon/updates':
     '<path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/>',

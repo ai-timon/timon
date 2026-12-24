@@ -360,6 +360,12 @@ test('a bundled layout also opens with plugin:<id>', () => {
   assert.equal(pluginVisible(uiLayout, bundledByPlugin), true);
 });
 
+test('a grant for the former Routines page holds without the routines package', async () => {
+  const view = surfacesForViewer({ ...ada, permissions: ['page:/routines'] }, []);
+  assert.ok(view.all !== true && view.pages.includes('/routines'));
+  assert.equal((await import('./users/permission-catalog.js')).surfaceActions([]).filter((a) => a.permission === 'page:/routines').length, 1);
+});
+
 test('attachSurfaces keeps the original payload and adds `surfaces`', () => {
   const payload = { edition: 'expert', modules: [{ id: '@timon/kanban', active: true }] };
   const out = attachSurfaces(payload, ada, [kanban]);

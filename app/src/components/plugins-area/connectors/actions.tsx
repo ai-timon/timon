@@ -15,7 +15,7 @@ import { getLocale, t } from '@/lib/i18n';
 import { missingPermissionText } from '@/lib/permission-refusal';
 import { CONNECTORS_CONNECTED, connectorHref, connectorsLocation } from '@/lib/plugins-routes';
 import { useReturnFocus } from '@/lib/return-focus';
-import { appCardApp, appStatus, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp, appStatus, type AppView } from './catalogue';
 import { useAreaSources } from '../sources';
 import { useMayManageConnectors } from './access';
 import { ConnectorActionsContext, type ConnectorActions, type OAuthOutcome } from './actions-context';

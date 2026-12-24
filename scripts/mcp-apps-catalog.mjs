@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The Apps catalogue (`@timon/mcp-apps`) against the official MCP registry.
+// The Apps catalogue (`plugins/mcp-apps`) against the official MCP registry.
 //
 // The entries Timon ships are data reviewed by hand, one JSON file per
-// publisher (orchestrator/src/plugins-bundled/mcp-apps/catalog/). This tool
+// publisher (plugins/mcp-apps/src/catalog/). This tool
 // never writes there: it reads the registry and tells a maintainer what to
 // review, what drifted, and whether each endpoint still answers.
 //
@@ -31,7 +31,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-export const CATALOG_DIR = join(ROOT, 'orchestrator', 'src', 'plugins-bundled', 'mcp-apps', 'catalog');
+export const CATALOG_DIR = join(ROOT, 'plugins', 'mcp-apps', 'src', 'catalog');
 export const REGISTRY = 'https://registry.modelcontextprotocol.io/v0/servers';
 
 /**

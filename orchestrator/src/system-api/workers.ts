@@ -7,7 +7,9 @@ import { config } from '../config/load.js';
 import { daemonMessage } from '../daemon-message.js';
 import { MAX_RESTARTS, RESTART_WINDOW_MS, superviseChild } from '../kernel/child-supervisor.js';
 import { CHANNELS_DIR, TIMON_HOME } from '../paths.js';
-import { appDirOf, appEntryArgs, appEntryRunnable, nodeRuntime } from '../plugins-bundled/web-app/index.js';
+import { nodeRuntime } from '../host/node-runtime.js';
+import { appDirOf } from '../web-app/control.js';
+import { appEntryArgs, appEntryRunnable } from '../web-app/launch.js';
 import { daemonSecretEnv } from '../secrets/daemon-secret.js';
 
 export type { TimonConfig } from '../config/schema.js';

@@ -9,7 +9,6 @@
 import type { BundledClientPlugin } from './types';
 import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
-import { vaultClient } from './vault';
 import { companyClient } from './company';
 import { agentsProjectsClient } from './agents-projects';
 import { botsClient } from './bots';
@@ -18,12 +17,9 @@ import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
 import { gitSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
-import { todoOutcomesClient } from './todo-outcomes';
-import { routinesClient } from './routines';
+import { routinesClient } from './triggers/stand-in';
 import { triggersClient } from './triggers';
 import { memoryClient } from './memory';
-import { dreamsClient } from './dreams';
-import { mcpAppsClient } from './mcp-apps';
 import { remoteAccessClient } from './mcp-remote-access';
 import { googleConnectorClient } from './google-connector';
 import { agentChatClient } from './agent-chat';
@@ -40,7 +36,6 @@ import { localDictationClient } from './local-dictation';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
-import { browserRecordingClient } from './browser-recording';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
 import { telemetryClient } from './telemetry';
@@ -49,7 +44,6 @@ import { updatesClient } from './updates';
 export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   uiThemeClient,
   uiLayoutClient,
-  vaultClient,
   coreAgentsClient,
   agentsProjectsClient,
   botsClient,
@@ -58,13 +52,10 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   projectsClient,
   gitSignalClient,
   kanbanClient,
-  todoOutcomesClient,
   triggersClient,
   routinesClient,
   memoryClient,
-  dreamsClient,
   remoteAccessClient,
-  mcpAppsClient,
   googleConnectorClient,
   agentChatClient,
   coreSettingsClient,
@@ -79,7 +70,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   localDictationClient,
   filesWidgetClient,
   browserEmbeddedClient,
-  browserRecordingClient,
   widgetCardIslandClient,
   machinesClient,
   chromeExtensionClient,

@@ -256,7 +256,7 @@ test('the comments of the web client and of the plugin templates are in scope', 
     'app/src/components/chat/composer.tsx',
     'app/src/plugins-client/kanban/kanban-page.tsx',
     'app/src/lib/i18n.ts',
-    'app/src/vendor/vault-graph/page.js',
+    'plugins/vault/src/vendor/vault-graph/page.js',
     'examples/plugin-hello/lib/client.js',
     'examples/plugin-provider/lib/index.mjs',
   ]) assert.ok(inScope(file), `${file} must be read by the language guard`);

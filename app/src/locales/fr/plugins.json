@@ -273,6 +273,38 @@
       "workflows": {
         "label": "Workflows",
         "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
+      },
+      "browser-recording": {
+        "label": "Enregistrement du navigateur",
+        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
+      },
+      "todo-outcomes": {
+        "label": "Issues des TODO",
+        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
+      },
+      "web-push": {
+        "label": "Push web",
+        "description": "Envoie vos notifications sur votre téléphone."
+      },
+      "mcp-apps": {
+        "label": "Connecteurs officiels",
+        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Lance du travail à heures fixes."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Affiche vos notes Obsidian sous forme de graphe."
+      },
+      "gpt-live": {
+        "label": "Voix GPT-Live",
+        "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Rêves",
+        "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
       }
     },
     "modules": {
@@ -332,10 +364,6 @@
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       },
-      "@timon/web-push": {
-        "label": "Push web",
-        "description": "Envoie vos notifications sur votre téléphone."
-      },
       "@timon/memory": {
         "label": "Mémoire",
         "description": "Ce que vos agents retiennent d'une conversation à l'autre."
@@ -352,45 +380,21 @@
         "label": "Git",
         "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
       },
-      "@timon/todo-outcomes": {
-        "label": "Issues des TODO",
-        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Lance du travail à heures fixes."
-      },
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Lance du travail à une heure donnée ou quand un événement survient."
-      },
-      "@timon/dreams": {
-        "label": "Rêves",
-        "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
       },
       "@timon/agent-chat": {
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
       },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Affiche vos notes Obsidian sous forme de graphe."
-      },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
         "description": "Un navigateur propre à chaque projet, dans Timon."
       },
-      "@timon/browser-recording": {
-        "label": "Enregistrement du navigateur",
-        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Fait tourner l'interface web de Timon."
-      },
-      "@timon/gpt-live": {
-        "label": "Voix GPT-Live",
-        "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
       },
       "@timon/updates": {
         "label": "Mises à jour de Timon",
@@ -431,10 +435,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
-      },
-      "@timon/mcp-apps": {
-        "label": "Connecteurs officiels",
-        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
       },
       "@timon/google-connector": {
         "label": "Google pour les agents",

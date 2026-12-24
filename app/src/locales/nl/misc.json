@@ -106,26 +106,6 @@
       "emptyActionOnly": "Er wacht niets op jou."
     }
   },
-  "vault": {
-    "filter": "notities filteren…",
-    "closeSearch": "Zoeken sluiten",
-    "graph3d": "3D-graaf",
-    "filterNotes": "Notities filteren",
-    "enterFullscreen": "Op volledig scherm openen",
-    "exitFullscreen": "Volledig scherm afsluiten",
-    "openFullscreen": "graaf geopend op volledig scherm",
-    "loadingGraph": "de graaf laden…",
-    "graphUnavailable": "graaf niet beschikbaar ({error})",
-    "noNodes": "geen node in de vault",
-    "unknownError": "Onbekende fout",
-    "loadingDisc": "de schijf laden…",
-    "discError": "schijf: {error}",
-    "loadFailed": "laden mislukt",
-    "invalidMarkup": "ongeldige vault-graph-markup",
-    "closeNote": "Sluiten",
-    "noteNotFound": "notitie niet gevonden",
-    "loadingNote": "laden…"
-  },
   "multichat": {
     "desktopOnly": "Multichat — alleen desktop",
     "mobileHint": "Het parallelle chatraster is niet nuttig in mobiele staande weergave. Open",

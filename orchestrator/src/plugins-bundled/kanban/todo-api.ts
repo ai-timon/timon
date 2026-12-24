@@ -362,7 +362,7 @@ export type ScopedTodoApi = {
   };
   /**
    * The PATCH of the route: core fields plus the fields registered extensions
-   * own (an outcome goes through `@timon/todo-outcomes`, its rules and its
+   * own (an outcome goes through the `todo-outcomes` package, its rules and its
    * refusal when switched off). A key nobody owns is `invalid`.
    */
   update(id: number, patch: Readonly<Record<string, unknown>>): TodoWithLinks;

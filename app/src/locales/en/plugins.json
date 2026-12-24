@@ -273,6 +273,38 @@
       "workflows": {
         "label": "Workflows",
         "description": "Draw a chain of steps and follow each run."
+      },
+      "browser-recording": {
+        "label": "Browser recording",
+        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
+      },
+      "todo-outcomes": {
+        "label": "TODO outcomes",
+        "description": "Records how an idea ended and tells the person who asked for it."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Sends your notifications to your phone."
+      },
+      "mcp-apps": {
+        "label": "Official connectors",
+        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Starts work at set times."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Shows your Obsidian notes as a graph."
+      },
+      "gpt-live": {
+        "label": "GPT-Live voice",
+        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dreams",
+        "description": "Overnight, suggests what to improve in your projects."
       }
     },
     "modules": {
@@ -332,10 +364,6 @@
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Sends your notifications to your phone."
-      },
       "@timon/memory": {
         "label": "Memory",
         "description": "What your agents remember from one conversation to the next."
@@ -352,45 +380,21 @@
         "label": "Git",
         "description": "Your project's Git branches and GitHub repository, next to the chat."
       },
-      "@timon/todo-outcomes": {
-        "label": "TODO outcomes",
-        "description": "Records how an idea ended and tells the person who asked for it."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Starts work at set times."
-      },
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Starts work on a schedule or when something happens."
-      },
-      "@timon/dreams": {
-        "label": "Dreams",
-        "description": "Overnight, suggests what to improve in your projects."
       },
       "@timon/agent-chat": {
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
       },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Shows your Obsidian notes as a graph."
-      },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
         "description": "A browser of its own for each project, inside Timon."
       },
-      "@timon/browser-recording": {
-        "label": "Browser recording",
-        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
-      },
       "@timon/web-app": {
         "label": "Web app",
         "description": "Runs the web interface of Timon."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live voice",
-        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
       },
       "@timon/updates": {
         "label": "Timon updates",
@@ -431,10 +435,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "The chat's MCP card: switch the agent's MCP servers on and off."
-      },
-      "@timon/mcp-apps": {
-        "label": "Official connectors",
-        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
       },
       "@timon/google-connector": {
         "label": "Google for agents",

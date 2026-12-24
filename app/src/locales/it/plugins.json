@@ -182,10 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
-      },
       "@timon/memory": {
         "label": "Memoria",
         "description": "Regole di memoria a lungo termine e audit di ciò che viene iniettato nelle missioni."
@@ -202,45 +198,21 @@
         "label": "Git",
         "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
       },
-      "@timon/todo-outcomes": {
-        "label": "Esiti dei TODO",
-        "description": "Dà a un’idea TO DO un esito e una nota pubblica per il suo autore, annunciati tramite l’evento todo_resolved al canale da cui l’idea è arrivata. Attiva Esiti delle idee nelle Impostazioni per usarlo."
-      },
-      "@timon/routines": {
-        "label": "Routine",
-        "description": "Job pianificati: routine in stile cron che avviano missioni da sole."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
-      },
-      "@timon/dreams": {
-        "label": "Sogni",
-        "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
       },
       "@timon/agent-chat": {
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
       },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
-      },
       "@timon/browser-embedded": {
         "label": "Browser integrato",
         "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
       },
-      "@timon/browser-recording": {
-        "label": "Registrazione del browser",
-        "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Avvia l’interfaccia Next.js come processo figlio del daemon, invece di Compose."
-      },
-      "@timon/gpt-live": {
-        "label": "Voce GPT-Live",
-        "description": "Conversazione vocale dal vivo con una missione, basata su OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Catalogo dei plugin",
@@ -277,10 +249,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "La scheda MCP della chat: attiva e disattiva i server MCP dell’agente."
-      },
-      "@timon/mcp-apps": {
-        "label": "Connettori ufficiali",
-        "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
       }
     },
     "install": {
@@ -610,6 +578,38 @@
       "workflows": {
         "label": "Workflow",
         "description": "Flussi di automazione visuali, esecuzioni e la loro traccia completa."
+      },
+      "browser-recording": {
+        "label": "Registrazione del browser",
+        "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
+      },
+      "todo-outcomes": {
+        "label": "Esiti dei TODO",
+        "description": "Dà a un’idea TO DO un esito e una nota pubblica per il suo autore, annunciati tramite l’evento todo_resolved al canale da cui l’idea è arrivata. Attiva Esiti delle idee nelle Impostazioni per usarlo."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
+      },
+      "mcp-apps": {
+        "label": "Connettori ufficiali",
+        "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
+      },
+      "routines": {
+        "label": "Routine",
+        "description": "Job pianificati: routine in stile cron che avviano missioni da sole."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
+      },
+      "gpt-live": {
+        "label": "Voce GPT-Live",
+        "description": "Conversazione vocale dal vivo con una missione, basata su OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sogni",
+        "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
       }
     }
   },

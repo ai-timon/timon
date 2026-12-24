@@ -15,6 +15,7 @@ import express, { type Router } from 'express';
 const todoLaterRoutes = await import('./project-todo-routes.js');
 const kanbanRoutes = await import('./routes.js');
 const { CATALOG } = await import('../../kernel/catalog.js');
+const { PACKAGED_MODULES } = await import('../../kernel/legacy-ids.js');
 const { RETIRED_IDS, canonicalModuleId, isRetiredModuleId } = await import('../../kernel/legacy-ids.js');
 
 /** One ephemeral server per router: no state shared between the tests. */
@@ -84,7 +85,7 @@ test('the alice module is gone from the catalogue, its two halves outlive it', (
   // agent of the user. What was code is here, or in `dreams`.
   assert.equal(CATALOG.some((m) => m.id === '@timon/alice'), false);
   assert.ok(CATALOG.some((m) => m.id === '@timon/kanban'));
-  assert.ok(CATALOG.some((m) => m.id === '@timon/dreams'));
+  assert.ok('@timon/dreams' in PACKAGED_MODULES);
 });
 
 test('todo mutations publish once after writing, addressed to the row owner', async () => {

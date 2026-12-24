@@ -23,7 +23,7 @@ export function notifyGptLiveChanged(): void {
   window.dispatchEvent(new Event(GPT_LIVE_CHANGED));
 }
 
-/** `null` while loading, and also when the module is off or the caller has no
+/** `null` while loading, and also when the package is off, removed, or the caller has no
  *  access: in every one of those cases there is nothing to show. */
 export async function fetchGptLiveStatus(): Promise<GptLiveStatus | null> {
   try {

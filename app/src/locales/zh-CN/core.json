@@ -5,8 +5,6 @@
     "devLogo": "显示开发版标志"
   },
   "apps": {
-    "loadFailed": "无法加载连接器。请确认 Timon 正在运行，然后重新加载页面。",
-    "footer": "每个连接器都是由发布方托管的远程 MCP 服务器，会接收你的智能体发送的内容。只有你选择的智能体能使用它。仅加载本地 MCP 服务器的后端上的智能体会跳过远程连接器。",
     "status": {
       "connected": "已连接",
       "blocked": "名称已占用"
@@ -242,7 +240,6 @@
   "agentsMobile": {"all": "全部", "menu": "选项", "help": "帮助", "workspace": "工作区：{name}。选择其他工作区", "close": "关闭", "expandWorkspaces": "打开工作区页面", "collapseWorkspaces": "返回工作区转盘", "carousel": "轮播", "slide": "卡片", "slidePosition": "第 {index} 张，共 {count} 张"},
   "agentsSearch": {"label": "查找智能体", "placeholder": "名称、项目或工作区", "results": "匹配的智能体", "empty": "没有匹配的智能体", "working": "工作中", "needsYou": "等待你处理", "resting": "空闲"},
   "agentsHelp": {"searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。", "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。", "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。", "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。", "emptyWorkspace": "空工作区显示为一个旋转的地球仪。", "label": "智能体页面帮助", "title": "此页面如何使用", "workspace": "工作区用来归类项目。", "workspaceLead": "工作区的负责人智能体协调其项目。", "project": "一个项目有一个或多个智能体。", "projectLead": "项目的协调器协调其智能体。", "free": "智能体可以是自由的，不属于任何项目。", "main": "没有直属上级的智能体向主协调器汇报。", "drag": "把智能体拖到另一个节点上即可挂接。", "menuCanvas": "右键点击节点或背景查看操作。", "menu": "右键点击背景，或使用 + 按钮查看操作。", "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。", "diagramWorkspace": "工作区", "diagramProject": "项目", "diagramAgents": "智能体", "diagramFree": "自由智能体"},
-  "vaultNotConfigured": "请在「设置」中选择笔记库，即可显示笔记。",
   "bots": {
     "back": "返回",
     "botMenu": "{name} 的菜单",
@@ -305,7 +302,6 @@
   "nav": {
     "cockpit": "控制台",
     "chat": "聊天",
-    "brain": "大脑",
     "agents": "智能体",
     "bots": "TIM 列表",
     "multichat": "多聊",
@@ -316,7 +312,6 @@
     "triggers": "触发器",
     "workflows": "工作流",
     "memory": "记忆",
-    "dreams": "梦境",
     "settings": "设置",
     "stats": "统计",
     "missions": "任务会话",
@@ -1338,45 +1333,6 @@
     "clear": "移除",
     "saveFailed": "无法保存备用模型"
   },
-  "dreamsPage": {
-    "improve": "改进建议",
-    "opportunity": "机会",
-    "loadInstrError": "无法加载指令",
-    "instrSaved": "指令已保存，将在下次做梦时生效",
-    "loadError": "无法加载梦境",
-    "kept": "已保留",
-    "rejected": "已拒绝",
-    "snoozed": "已暂缓",
-    "dreamStatus": "梦境：{label}",
-    "dreamingToast": "正在做梦…（最多几分钟）",
-    "failed": "失败",
-    "dreamDone": "做梦完成：{improve} 条改进建议、{opportunity} 个机会",
-    "dreamingEnabled": "已启用做梦，将在今晚运行一次",
-    "dreamingDisabled": "已停用做梦（例如休假时），夜间不会运行",
-    "tabActive": "待审核",
-    "tabAccepted": "已保留",
-    "tabSnoozed": "已暂缓",
-    "tabRejected": "已拒绝",
-    "toggleOnTitle": "做梦已启用，点击可停用（例如休假时）",
-    "toggleOffTitle": "做梦已停用，点击可重新启用",
-    "dreamingOn": "做梦已开启",
-    "dreamingOff": "做梦已关闭",
-    "instructions": "指令",
-    "dreaming": "正在做梦…",
-    "dreamNow": "立即做梦",
-    "instrHelp1": "每晚都会读取这些指令，以引导梦境内容（当前重点、切入角度、应避免的内容）。各部分",
-    "instrHelp2": "输出格式保持不变。",
-    "saving": "正在保存…",
-    "activeHelp": "这些想法由系统每晚做梦时生成。保留后可手动转为任务，不会自动执行；暂缓后会在 14 天后重新出现；拒绝后不会再次推荐。",
-    "noneActive": "没有待审核的想法。今晚将自动做梦，也可以点击“立即做梦”。",
-    "nothingHere": "暂无内容。",
-    "effort": "所需投入",
-    "conviction": "把握程度",
-    "source": "来源",
-    "keep": "保留",
-    "snooze": "暂缓",
-    "reject": "拒绝"
-  },
   "llmDialog": {
     "missingModel": "缺少模型",
     "switchFailed": "无法更改大语言模型",
@@ -2219,14 +2175,6 @@
       "title": "时钟",
       "description": "显示当前时间和日期。"
     },
-    "dreams": {
-      "title": "梦境",
-      "description": "智能体昨夜想出的改进建议和新机会，等你审阅。"
-    },
-    "vault": {
-      "title": "知识库关系图",
-      "description": "用关系图展示知识库里的笔记及其链接。"
-    },
     "recentMissions": {
       "title": "近期任务会话",
       "description": "查看所有智能体最近的任务会话；点击即可打开对话。"
@@ -2861,28 +2809,6 @@
     "deactivated": "设备已停用。此设备最后一个令牌过期前，仍会占用许可证名额。若提前激活另一台设备，系统会提示确切的重试时间。",
     "transfer_pending": "上一台设备的令牌尚未过期。请等待令牌过期后再激活此设备。",
     "transfer_pending_until": "上一台设备的令牌尚未过期。此设备可从 {until} 起激活。"
-  },
-  "todoOutcomes": {
-    "fieldResolution": "处理结果",
-    "resolutionHint": "每次变更都会连同公开备注一起通知作者，发送到其所在的频道。点击当前选中的结果可将其清除。",
-    "resolutionClosesHint": "此结果也会关闭该想法，并连同公开备注一起发送到作者所在的频道。",
-    "fieldDuplicateOf": "重复项编号",
-    "duplicateOfInvalid": "请输入 TIM-0001 或 SUG-0001 格式的编号。",
-    "fieldPublicNote": "公开备注",
-    "publicNotePlaceholder": "给作者留句话：改了什么、还缺什么…",
-    "publicNoteWarning": "无论想法来自哪里，作者都能看到这条备注。请将不宜公开的细节留在描述中。",
-    "noteOnlyWarning": "备注会保存，但不会通知作者。如需通知作者，请同时设置处理结果。",
-    "resolution": {
-      "fixed": "已修复",
-      "declined": "不采纳",
-      "duplicate": "重复",
-      "needs_info": "需要补充信息",
-      "in_progress": "进行中",
-      "planned": "已计划"
-    },
-    "save": "保存处理结果",
-    "saved": "处理结果已保存",
-    "saveError": "无法保存处理结果"
   },
   "projectTodo": {
     "detail": {
@@ -4040,22 +3966,6 @@
     "nudgeTitle": "上下文窗口已使用 {pct}%",
     "nudgeBody": "立即压缩，以更短的上下文继续对话。",
     "nudgeAction": "压缩上下文"
-  },
-  "pushToggle": {
-    "loading": "正在加载推送设置…",
-    "unsupported": "此处无法使用推送通知：需要 HTTPS 来源（例如 Tailscale 地址）或 localhost。",
-    "disabled": "服务器未配置推送通知：缺少 VAPID 密钥（TIMON_VAPID_PUBLIC_KEY 和机密库中的 TIMON_VAPID_PRIVATE_KEY）。设置后请重启服务。",
-    "denied": "此网站的通知已被阻止。请在浏览器设置中重新允许通知，再刷新页面。",
-    "serverRefused": "服务器拒绝了订阅请求。",
-    "enabled": "已为此设备开启通知。",
-    "disabledHere": "已为此设备关闭通知。",
-    "sent": "已发送到 {count} 台设备。",
-    "failed": "失败",
-    "on": "此设备已开启通知",
-    "off": "此设备已关闭通知",
-    "test": "测试",
-    "turnOff": "关闭",
-    "turnOn": "为此设备开启通知"
   },
   "telemetrySettings": {
     "tab": "隐私",

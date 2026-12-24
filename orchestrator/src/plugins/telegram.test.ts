@@ -33,7 +33,7 @@ const { useTimon } = await import('../../../plugins/telegram/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 const { packagedSettings } = await import('../kernel/legacy-ids.js');
 const { resolveBuiltins } = await import('./builtin.js');
-const web = await import('../plugins-bundled/web-app/index.js');
+const web = { ...await import('../web-app/control.js'), ...await import('../web-app/launch.js'), ...await import('../host/node-runtime.js') };
 
 useTimon(await systemApi('telegram'));
 

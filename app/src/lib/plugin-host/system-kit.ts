@@ -19,12 +19,19 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
+  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  type Capabilities,
 } from '@/lib/capabilities';
+import type { AppCardCategory } from '@/components/app-card/app-card-context';
+import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/catalogue';
+import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
+import { openInIsland } from '@/lib/island-bus';
 import { useAfterConversation } from '@/lib/load-priority';
 import { hasKey, t } from '@/lib/i18n';
 import { nameNavPage } from '@/lib/nav-labels';
 import { unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
+import { requestNavigation } from '@/lib/navigate-proposals';
+import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import type { ClientContext } from './loader';
 import type { WidgetOptions } from './slots';
 
@@ -55,8 +62,10 @@ export { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
 export { workspaceRowHandover } from '@/lib/workspace-route';
 export { useProjects } from '@/plugins-client/agent-chat/use-agents';
 export type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
+export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
+export { replaceBrowserRecording } from '@/lib/browser-recording';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { cwdValue } from '@/app/agents-grid/cwd-value';
@@ -65,7 +74,7 @@ export { createProjectStatusStore, postProjectAction } from '@/lib/project-statu
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
-export { apiErrorMessage } from '@/lib/api-error';
+export { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
 export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
@@ -76,6 +85,9 @@ export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
+export { machineScopedStorage } from '@/lib/machines/machine-storage';
+export { mdToSafeHtml } from '@/lib/markdown';
+export { useSettingsNavigation } from '@/lib/settings-navigation';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
@@ -127,6 +139,25 @@ export function useChatProject(): { agentId: string; slug: string | null } | nul
   return chat && later ? { agentId: chat.agentId, slug: chat.slug } : null;
 }
 
+/** A conversation in the chat: a floating island where the workspace can host one, the chat page otherwise. */
+export function openChat(agent: string, missionId: string): void {
+  if (!openInIsland(chatIslandContent(agent, missionId), { edge: 'float', pinned: true })) requestNavigation(chatHref(agent, missionId));
+}
+
+/** Official connectors as cards of the Connectors space. Loaded on demand: every page of the app loads this kit. */
+export const ConnectorCards = dynamic(() => import('@/components/plugins-area/connectors/connector-cards').then((m) => m.ConnectorCards), { ssr: false });
+
+/** The categories of the official connectors, named and ordered as the Connectors space's column does. */
+export function connectorCategories(): { id: AppCardCategory; label: string }[] {
+  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)) }));
+}
+
+/** Runs when a server is added, changed or removed, and while a consent runs elsewhere. Returns the way out. */
+export function onConnectorsChanged(handler: () => void): () => void {
+  window.addEventListener(CONNECTORS_CHANGED, handler);
+  return () => window.removeEventListener(CONNECTORS_CHANGED, handler);
+}
+
 /** Keeps a surface up while the capabilities allow it. Shown until they are known, as everywhere in the app. */
 function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () => () => void): () => void {
   let hide: (() => void) | null = null;
@@ -162,6 +193,18 @@ export function registerDefaultOccupant(ctx: ClientContext, slot: string, Compon
   // `fallback` is the product's word, absent from the options a plugin is offered.
   const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
   ctx.slots.register(options, Component);
+}
+
+/**
+ * Keeps surfaces up while the configuration turns on `option` of the package,
+ * read under the id it had as a module. Held back until that is known.
+ */
+export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+    const leaves: Array<() => void> = [];
+    surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
+    return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
+  }));
 }
 
 /** A page of the product and its entry in the side menu. */

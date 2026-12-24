@@ -1,6 +1,6 @@
 {
   "brandLogo": {"menu": "Logo", "productLogo": "Afficher le logo normal (captures d'écran)", "devLogo": "Afficher le logo de dev"},
-  "apps": {"loadFailed": "Impossible de charger les connecteurs. Vérifiez que Timon tourne, puis rechargez la page.", "footer": "Chaque connecteur est un serveur MCP distant hébergé par son éditeur, qui reçoit ce que vos agents lui envoient. Seuls les agents que vous choisissez le reçoivent. Les agents d’un backend qui ne charge que des serveurs MCP locaux ignorent les connecteurs distants.", "status": {"connected": "Connecté", "blocked": "Nom déjà pris"}, "action": {"connect": "Connecter", "disconnect": "Déconnecter"}, "details": {"status": {"available": "Non connecté"}, "examples": "Ce que vous pouvez demander", "keyKept": "La clé est gardée dans le coffre de secrets de Timon et n’est envoyée qu’à ce connecteur.", "vaultOff": "Le coffre de secrets est désactivé : ce connecteur ne peut pas être connecté.", "getKey": "Obtenir une clé", "consentPending": "Connectez-vous sur la page qui s’est ouverte, puis revenez ici.", "openConsent": "Rouvrir la page de connexion", "remoteOnly": "Les agents d’un backend qui ne charge que des serveurs MCP locaux ne reçoivent pas ce connecteur.", "website": "Site", "privacy": "Politique de confidentialité", "terms": "Conditions d’utilisation", "connection": "Connexion", "info": "Informations", "developer": "Développeur", "category": "Catégorie", "signInWith": "Connectez-vous avec votre compte {name} dans le navigateur.", "noAccount": "Aucun compte requis."}, "confirm": {"disconnect": "Déconnecter {name} ?"}, "toast": {"consentOpened": "{name} : terminez la connexion sur la page qui s’est ouverte.", "connectFailed": "Impossible de connecter {name} : {error}", "disconnected": "{name} déconnecté", "disconnectFailed": "Impossible de déconnecter {name} : {error}"}},
+  "apps": {"status": {"connected": "Connecté", "blocked": "Nom déjà pris"}, "action": {"connect": "Connecter", "disconnect": "Déconnecter"}, "details": {"status": {"available": "Non connecté"}, "examples": "Ce que vous pouvez demander", "keyKept": "La clé est gardée dans le coffre de secrets de Timon et n’est envoyée qu’à ce connecteur.", "vaultOff": "Le coffre de secrets est désactivé : ce connecteur ne peut pas être connecté.", "getKey": "Obtenir une clé", "consentPending": "Connectez-vous sur la page qui s’est ouverte, puis revenez ici.", "openConsent": "Rouvrir la page de connexion", "remoteOnly": "Les agents d’un backend qui ne charge que des serveurs MCP locaux ne reçoivent pas ce connecteur.", "website": "Site", "privacy": "Politique de confidentialité", "terms": "Conditions d’utilisation", "connection": "Connexion", "info": "Informations", "developer": "Développeur", "category": "Catégorie", "signInWith": "Connectez-vous avec votre compte {name} dans le navigateur.", "noAccount": "Aucun compte requis."}, "confirm": {"disconnect": "Déconnecter {name} ?"}, "toast": {"consentOpened": "{name} : terminez la connexion sur la page qui s’est ouverte.", "connectFailed": "Impossible de connecter {name} : {error}", "disconnected": "{name} déconnecté", "disconnectFailed": "Impossible de déconnecter {name} : {error}"}},
   "pageToc": {"title": "Sur cette page", "label": "Sections de cette page"},
   "roles": {"modified": "Modifié", "reset": "Réinitialiser le prompt", "resetConfirm": "Restaurer le prompt livré pour « {id} » ? Les modifications non enregistrées seront aussi perdues.", "resetDone": "Prompt de « {id} » réinitialisé", "builtinPromptHint": "Ce prompt s’applique à tous les agents utilisant ce rôle. Seul le prompt peut être modifié."},
   "chatEntry": { "unavailable": "Impossible de trouver l’agent principal. Vérifiez vos agents ou réessayez.", "retry": "Réessayer", "openMain": "Parler à l’agent principal", "manageAgents": "Ouvrir les agents", "unreadable": "La liste des agents est illisible ({status}).", "unreadableNoStatus": "La liste des agents est illisible (daemon injoignable).", "undesignated": "Aucun agent n’est désigné comme agent principal. Choisissez-en un :", "makeMain": "Faire de {name} l’agent principal", "makeMainFailed": "Impossible de désigner {name} : {error}", "none": "Cette installation n’a aucun orchestrateur hors projet. Créez-en un ou donnez le rôle d’orchestrateur à un agent sans projet." },
@@ -60,7 +60,6 @@
   "agentsMobile": {"all": "Tous", "menu": "Options", "help": "Aide", "workspace": "Workspace : {name}. En choisir un autre", "close": "Fermer", "expandWorkspaces": "Ouvrir la page Workspaces", "collapseWorkspaces": "Revenir à la roue des workspaces", "carousel": "carrousel", "slide": "carte", "slidePosition": "{index} sur {count}"},
   "agentsSearch": {"label": "Trouver un agent", "placeholder": "Nom, projet ou workspace", "results": "Agents correspondants", "empty": "Aucun agent ne correspond", "working": "Au travail", "needsYou": "Vous attend", "resting": "Au repos"},
   "agentsHelp": {"searchCanvas": "F3, Ctrl+F, Ctrl+K ou / pour trouver un agent (Cmd sur Mac).", "searchProjects": "F3, Ctrl+F, Ctrl+K ou / pour chercher un projet (Cmd sur Mac).", "workspaceWheel": "Choisissez un workspace en faisant tourner les cartes du bas (molette, glisser, flèches) ou en cliquant sur l'une d'elles ; leur flèche les replie.", "workspaceMenu": "Clic droit sur un workspace pour changer sa couleur, le renommer ou l'afficher seul.", "emptyWorkspace": "Un workspace vide apparaît comme un globe qui tourne.", "label": "Aide de la page Agents", "title": "Comment marche cette page", "workspace": "Un workspace regroupe des projets.", "workspaceLead": "L'agent pilote d'un workspace coordonne ses projets.", "project": "Un projet a un ou plusieurs agents.", "projectLead": "L'orchestrateur d'un projet coordonne ses agents.", "free": "Un agent peut être libre, sans projet.", "main": "Un agent sans responsable dépend de l'orchestrateur principal.", "drag": "Glissez un agent sur un autre nœud pour l'y rattacher.", "menuCanvas": "Clic droit sur un nœud ou sur le fond pour les actions.", "menu": "Clic droit sur le fond, ou bouton +, pour les actions.", "diagram": "Un workspace contient deux projets et leurs agents ; un agent libre reste à l'écart.", "diagramWorkspace": "Workspace", "diagramProject": "Projet", "diagramAgents": "Agents", "diagramFree": "Agent libre"},
-  "vaultNotConfigured": "Choisissez votre vault dans les paramètres pour afficher vos notes.",
   "bots": {
     "back": "Retour",
     "botMenu": "Menu de {name}",
@@ -125,7 +124,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -137,7 +135,6 @@
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Mémoire",
-    "dreams": "Dreams",
     "settings": "Paramètres",
     "stats": "Stats",
     "missions": "Missions",
@@ -1186,45 +1183,6 @@
     "clear": "Retirer",
     "saveFailed": "Impossible d'enregistrer le modèle de secours"
   },
-  "dreamsPage": {
-    "improve": "amélioration",
-    "opportunity": "opportunité",
-    "loadInstrError": "chargement des directives échoué",
-    "instrSaved": "directives enregistrées — prises en compte au prochain rêve",
-    "loadError": "chargement des rêves échoué",
-    "kept": "gardé",
-    "rejected": "rejeté",
-    "snoozed": "reporté",
-    "dreamStatus": "rêve {label}",
-    "dreamingToast": "Rêve en cours… (jusqu'à ~quelques min)",
-    "failed": "échec",
-    "dreamDone": "Rêve terminé : {improve, plural, one {# amélioration} other {# améliorations}} + {opportunity, plural, one {# opportunité} other {# opportunités}}",
-    "dreamingEnabled": "Dreaming activé — une passe tournera cette nuit",
-    "dreamingDisabled": "Dreaming désactivé (ex. vacances) — aucune passe nocturne",
-    "tabActive": "À revoir",
-    "tabAccepted": "Gardés",
-    "tabSnoozed": "Reportés",
-    "tabRejected": "Rejetés",
-    "toggleOnTitle": "Dreaming actif — clic pour désactiver (ex. vacances)",
-    "toggleOffTitle": "Dreaming désactivé — clic pour réactiver",
-    "dreamingOn": "Dreaming ON",
-    "dreamingOff": "Dreaming OFF",
-    "instructions": "Instructions",
-    "dreaming": "Rêve en cours…",
-    "dreamNow": "Rêver maintenant",
-    "instrHelp1": "Directives lues à chaque nuit — oriente le contenu des rêves (focus du moment, angles, ce qu'il faut éviter). Sections",
-    "instrHelp2": "Le format de sortie reste fixe.",
-    "saving": "Enregistrement…",
-    "activeHelp": "Pistes rêvées chaque nuit. Garde = à transformer en task toi-même (rien ne s'exécute tout seul). Reporte = le ressort dans 14 j. Rejette = il ne le reproposera plus.",
-    "noneActive": "Aucune piste à revoir. Le rêve tourne cette nuit (ou clique « Rêver maintenant »).",
-    "nothingHere": "Rien ici.",
-    "effort": "effort",
-    "conviction": "conviction",
-    "source": "source",
-    "keep": "Garder",
-    "snooze": "Reporter",
-    "reject": "Rejeter"
-  },
   "llmDialog": {
     "missingModel": "Modèle manquant",
     "switchFailed": "Changement du LLM impossible",
@@ -2152,14 +2110,6 @@
       "title": "Horloge",
       "description": "L'heure et la date."
     },
-    "dreams": {
-      "title": "Rêves",
-      "description": "Ce que les agents ont imaginé pendant la nuit : améliorations et opportunités à valider."
-    },
-    "vault": {
-      "title": "Graphe du vault",
-      "description": "Les notes de votre vault de connaissances et leurs liens, sous forme de graphe."
-    },
     "recentMissions": {
       "title": "Missions récentes",
       "description": "Les dernières missions de tous vos agents ; un clic ouvre la conversation."
@@ -2901,28 +2851,6 @@
     "deactivated": "Machine désactivée. Le siège reste réservé jusqu’à l’expiration du dernier jeton de cette machine ; une activation plus tôt sur une autre machine répond avec l’heure exacte à laquelle réessayer.",
     "transfer_pending": "Le jeton de la machine précédente n’a pas encore expiré. Patientez avant d’activer cette machine.",
     "transfer_pending_until": "Le jeton de la machine précédente n’a pas encore expiré : cette machine pourra s’activer à partir du {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "issue",
-    "resolutionHint": "Chaque changement est annoncé à l’auteur sur son canal, avec la note publique. Clique l’issue active pour l’effacer.",
-    "resolutionClosesHint": "Cette issue ferme aussi l’idée. Elle est annoncée à l’auteur sur son canal, avec la note publique.",
-    "fieldDuplicateOf": "doublon de",
-    "duplicateOfInvalid": "Attendu : TIM-0001 ou SUG-0001.",
-    "fieldPublicNote": "note publique",
-    "publicNotePlaceholder": "Un mot pour l’auteur : ce qui change, ce qui manque…",
-    "publicNoteWarning": "Visible de l’auteur, là d’où vient l’idée. Garde le privé dans la description.",
-    "noteOnlyWarning": "La note sera enregistrée mais pas annoncée à l’auteur — pour le notifier, change l’issue en même temps.",
-    "resolution": {
-      "fixed": "Corrigée",
-      "declined": "Refusée",
-      "duplicate": "Doublon",
-      "needs_info": "Besoin d’infos",
-      "in_progress": "Prise en charge",
-      "planned": "Planifiée"
-    },
-    "save": "Enregistrer l’issue",
-    "saved": "Issue enregistrée",
-    "saveError": "Impossible d’enregistrer l’issue"
   },
   "pullRequests": {
     "openDetail": "Ouvrir la pull request #{number} : {title}",
@@ -4265,22 +4193,6 @@
     "nudgeTitle": "Fenêtre de contexte à {pct} %",
     "nudgeBody": "Compacte maintenant pour continuer avec un contexte réduit.",
     "nudgeAction": "Compacter"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost.",
-    "disabled": "Push non configuré côté serveur : les clés VAPID manquent (TIMON_VAPID_PUBLIC_KEY, et TIMON_VAPID_PRIVATE_KEY dans le coffre). Redémarre le service une fois qu'elles sont posées.",
-    "denied": "Notifications refusées pour ce site. Réautorise-les dans les réglages du navigateur, puis recharge la page.",
-    "serverRefused": "Le serveur a refusé l'abonnement.",
-    "enabled": "Notifications activées sur cet appareil.",
-    "disabledHere": "Notifications désactivées sur cet appareil.",
-    "sent": "Envoyé à {count, plural, one {# appareil} other {# appareils}}.",
-    "failed": "échec",
-    "on": "Notifications actives sur cet appareil",
-    "off": "Notifications inactives sur cet appareil",
-    "test": "Tester",
-    "turnOff": "Désactiver",
-    "turnOn": "Activer les notifications sur cet appareil"
   },
   "privacySettings": {
     "section": "Conservé sur cet ordinateur",

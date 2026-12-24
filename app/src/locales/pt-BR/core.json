@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "Não foi possível carregar os conectores. Verifique se o Timon está em execução e recarregue a página.",
-    "footer": "Cada conector é um servidor MCP remoto hospedado pelo seu editor, que recebe o que seus agentes enviam. Só os agentes que você escolher o recebem. Agentes em um backend que só carrega servidores MCP locais ignoram conectores remotos.",
     "status": {
       "connected": "Conectado",
       "blocked": "Nome em uso"
@@ -233,7 +231,6 @@
   "agentsMobile": {"all": "Todos", "menu": "Opções", "help": "Ajuda", "workspace": "Espaço de trabalho: {name}. Escolher outro", "close": "Fechar", "expandWorkspaces": "Abrir a página Espaços de trabalho", "collapseWorkspaces": "Voltar à roda de espaços de trabalho", "carousel": "carrossel", "slide": "cartão", "slidePosition": "{index} de {count}"},
   "agentsSearch": {"label": "Encontrar um agente", "placeholder": "Nome, projeto ou workspace", "results": "Agentes correspondentes", "empty": "Nenhum agente corresponde", "working": "Trabalhando", "needsYou": "Precisa de você", "resting": "Em repouso"},
   "agentsHelp": {"searchCanvas": "Pressione F3, Ctrl+F, Ctrl+K ou / para encontrar um agente (Cmd no Mac).", "searchProjects": "Pressione F3, Ctrl+F, Ctrl+K ou / para buscar nos projetos (Cmd no Mac).", "workspaceWheel": "Escolha um espaço de trabalho girando os cartões de baixo (roda, arraste, setas) ou clicando em um; a seta deles os recolhe.", "workspaceMenu": "Clique com o botão direito em um espaço de trabalho para mudar a cor, renomeá-lo ou mostrá-lo sozinho.", "emptyWorkspace": "Um espaço de trabalho vazio aparece como um globo girando.", "label": "Ajuda da página Agentes", "title": "Como esta página funciona", "workspace": "Um espaço de trabalho agrupa projetos.", "workspaceLead": "O agente líder de um espaço de trabalho coordena seus projetos.", "project": "Um projeto tem um ou mais agentes.", "projectLead": "O orquestrador de um projeto coordena seus agentes.", "free": "Um agente pode ficar livre, sem projeto.", "main": "Um agente sem gestor reporta ao orquestrador principal.", "drag": "Arraste um agente sobre outro nó para vinculá-lo.", "menuCanvas": "Clique com o botão direito em um nó ou no fundo para ver as ações.", "menu": "Clique com o botão direito no fundo, ou use +, para ver as ações.", "diagram": "Um espaço de trabalho contém dois projetos e seus agentes; um agente livre fica de fora.", "diagramWorkspace": "Espaço de trabalho", "diagramProject": "Projeto", "diagramAgents": "Agentes", "diagramFree": "Agente livre"},
-  "vaultNotConfigured": "Escolha seu vault em Configurações para exibir suas notas.",
   "bots": {
     "back": "Voltar",
     "botMenu": "Menu de {name}",
@@ -294,7 +291,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agentes",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -305,7 +301,6 @@
     "triggers": "Gatilhos",
     "workflows": "Workflows",
     "memory": "Memória",
-    "dreams": "Sonhos",
     "settings": "Configurações",
     "stats": "Estatísticas",
     "missions": "Missões",
@@ -1311,45 +1306,6 @@
     "clear": "Remover",
     "saveFailed": "Não foi possível salvar o modelo de fallback"
   },
-  "dreamsPage": {
-    "improve": "melhoria",
-    "opportunity": "oportunidade",
-    "loadInstrError": "não foi possível carregar as instruções",
-    "instrSaved": "instruções salvas — aplicadas no próximo sonho",
-    "loadError": "não foi possível carregar os sonhos",
-    "kept": "mantido",
-    "rejected": "rejeitado",
-    "snoozed": "adiado",
-    "dreamStatus": "sonho {label}",
-    "dreamingToast": "Sonhando… (até alguns minutos)",
-    "failed": "falhou",
-    "dreamDone": "Sonho concluído: {improve, plural, one {# melhoria} other {# melhorias}} + {opportunity, plural, one {# oportunidade} other {# oportunidades}}",
-    "dreamingEnabled": "Sonhos ativados — uma passagem ocorrerá esta noite",
-    "dreamingDisabled": "Sonhos desativados (por exemplo, férias) — sem passagem noturna",
-    "tabActive": "Para revisar",
-    "tabAccepted": "Mantidos",
-    "tabSnoozed": "Adiados",
-    "tabRejected": "Rejeitados",
-    "toggleOnTitle": "Sonhos ativos — clique para desativar (por exemplo, férias)",
-    "toggleOffTitle": "Sonhos desativados — clique para reativar",
-    "dreamingOn": "Sonhos ATIVOS",
-    "dreamingOff": "Sonhos INATIVOS",
-    "instructions": "Instruções",
-    "dreaming": "Sonhando…",
-    "dreamNow": "Sonhar agora",
-    "instrHelp1": "Instruções lidas toda noite — orientam o conteúdo dos sonhos (foco atual, ângulos, o que evitar). Seções",
-    "instrHelp2": "O formato de saída permanece fixo.",
-    "saving": "Salvando…",
-    "activeHelp": "Ideias sonhadas toda noite. Manter = você mesmo a transforma em tarefa (nada roda sozinho). Adiar = volta em 14 dias. Rejeitar = não será sugerida novamente.",
-    "noneActive": "Nenhuma ideia para revisar. Os sonhos rodam esta noite (ou clique em “Sonhar agora”).",
-    "nothingHere": "Nada aqui.",
-    "effort": "esforço",
-    "conviction": "convicção",
-    "source": "fonte",
-    "keep": "Manter",
-    "snooze": "Adiar",
-    "reject": "Rejeitar"
-  },
   "llmDialog": {
     "missingModel": "Modelo ausente",
     "switchFailed": "Não foi possível alterar o LLM",
@@ -2160,14 +2116,6 @@
       "title": "Relógio",
       "description": "A hora e a data."
     },
-    "dreams": {
-      "title": "Sonhos",
-      "description": "O que os agentes sonharam durante a noite: melhorias e oportunidades aguardando sua revisão."
-    },
-    "vault": {
-      "title": "Grafo do vault",
-      "description": "As notas do seu vault de conhecimento e os links entre elas, como um grafo."
-    },
     "recentMissions": {
       "title": "Missões recentes",
       "description": "As últimas missões de todos os seus agentes; um clique abre a conversa."
@@ -2802,28 +2750,6 @@
     "deactivated": "Máquina desativada. O assento continua reservado até o último token desta máquina expirar; ativar outra máquina antes disso resulta na indicação do horário exato para tentar de novo.",
     "transfer_pending": "O token da máquina anterior ainda não expirou. Aguarde antes de ativar esta máquina.",
     "transfer_pending_until": "O token da máquina anterior ainda não expirou: esta máquina poderá ser ativada a partir de {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "resultado",
-    "resolutionHint": "Cada alteração é comunicada ao autor no canal dele, com a nota pública. Clique no resultado ativo para limpá-lo.",
-    "resolutionClosesHint": "Este resultado também encerra a ideia. Ele é comunicado ao autor no canal dele, com a nota pública.",
-    "fieldDuplicateOf": "duplicata de",
-    "duplicateOfInvalid": "Esperado TIM-0001 ou SUG-0001.",
-    "fieldPublicNote": "nota pública",
-    "publicNotePlaceholder": "Uma palavra curta para o autor: o que mudou, o que falta…",
-    "publicNoteWarning": "Visível ao autor, seja qual for a origem da ideia. Mantenha detalhes privados na descrição.",
-    "noteOnlyWarning": "A nota será salva, mas não comunicada ao autor: para notificá-lo, defina o resultado ao mesmo tempo.",
-    "resolution": {
-      "fixed": "Corrigido",
-      "declined": "Recusado",
-      "duplicate": "Duplicata",
-      "needs_info": "Precisa de info",
-      "in_progress": "Em andamento",
-      "planned": "Planejado"
-    },
-    "save": "Salvar resultado",
-    "saved": "Resultado salvo",
-    "saveError": "Não foi possível salvar o resultado"
   },
   "projectTodo": {
     "detail": {
@@ -3976,22 +3902,6 @@
     "nudgeTitle": "Janela de contexto em {pct}%",
     "nudgeBody": "Compacte agora para continuar com um contexto menor.",
     "nudgeAction": "Compactar"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "O push não está disponível aqui: ele exige uma origem HTTPS (por exemplo, um endereço Tailscale) ou localhost.",
-    "disabled": "O push não está configurado no servidor: faltam as chaves VAPID (TIMON_VAPID_PUBLIC_KEY e TIMON_VAPID_PRIVATE_KEY no cofre). Reinicie o serviço depois de defini-las.",
-    "denied": "As notificações estão bloqueadas para este site. Permita-as novamente nas configurações do navegador e recarregue a página.",
-    "serverRefused": "O servidor recusou a inscrição.",
-    "enabled": "Notificações ativadas neste dispositivo.",
-    "disabledHere": "Notificações desativadas neste dispositivo.",
-    "sent": "Enviado para {count, plural, one {# dispositivo} other {# dispositivos}}.",
-    "failed": "falhou",
-    "on": "As notificações estão ativadas neste dispositivo",
-    "off": "As notificações estão desativadas neste dispositivo",
-    "test": "Testar",
-    "turnOff": "Desativar",
-    "turnOn": "Ativar as notificações neste dispositivo"
   },
   "telemetrySettings": {
     "tab": "Privacidade",
