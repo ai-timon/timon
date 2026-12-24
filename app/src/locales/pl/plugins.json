@@ -246,10 +246,6 @@
         "label": "Terminal hosta",
         "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
       },
-      "@timon/terminal-web": {
-        "label": "Wbudowany terminal",
-        "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
-      },
       "@timon/ui-documents": {
         "label": "Dokumenty w czacie",
         "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
@@ -261,10 +257,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
-      },
-      "@timon/tts": {
-        "label": "Mowa",
-        "description": "Zamiana tekstu na mowę dla wyników misji."
       },
       "@timon/gpt-live": {
         "label": "Głos GPT-Live",
@@ -610,6 +602,14 @@
       "vault": {
         "label": "Sejf",
         "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
+      },
+      "terminal-web": {
+        "label": "Wbudowany terminal",
+        "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
+      },
+      "tts": {
+        "label": "Mowa",
+        "description": "Zamiana tekstu na mowę dla wyników misji."
       }
     }
   },

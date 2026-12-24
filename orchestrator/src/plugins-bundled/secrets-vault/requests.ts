@@ -46,7 +46,7 @@ import {
   type SecretRequestStatus,
 } from '../../secrets/requests.js';
 import { createSecret, SecretStoreError } from '../../secrets/store.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
 import { raiseOpeningCard } from './agent-path.js';
 
 export const SECRET_REQUEST_EVENT = 'secret_request';

@@ -37,7 +37,6 @@ import { workflowsClient } from './workflows';
 import { notificationsClient } from './notifications';
 import { notificationSoundsClient } from './notification-sounds';
 import { localDictationClient } from './local-dictation';
-import { terminalWebClient } from './terminal-web';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
@@ -80,7 +79,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   notificationsClient,
   notificationSoundsClient,
   localDictationClient,
-  terminalWebClient,
   filesWidgetClient,
   browserEmbeddedClient,
   browserRecordingClient,

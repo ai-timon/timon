@@ -88,6 +88,14 @@
     {
       "pkg": "@timon-ai/plugin-vault",
       "source": "../plugins/vault"
+    },
+    {
+      "pkg": "@timon-ai/plugin-terminal-web",
+      "source": "../plugins/terminal-web"
+    },
+    {
+      "pkg": "@timon-ai/plugin-tts",
+      "source": "../plugins/tts"
     }
   ]
 }

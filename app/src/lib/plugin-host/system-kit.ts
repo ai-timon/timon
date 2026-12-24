@@ -31,6 +31,18 @@ export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { toast } from 'sonner';
+export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
+export { apiErrorMessage } from '@/lib/api-error';
+export { copyToClipboard } from '@/lib/clipboard';
+export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
+export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
+export type { DropRegion, IslandParams } from '@/lib/island-tree';
+export { settingsPath } from '@/lib/settings-path';
+export { detectTerminalPlatform, type TerminalKeyEvent, type TerminalPlatform } from '@/lib/terminal-keys';
+export {
+  TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
+  type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
+} from '@/lib/terminal-web';
 export { useColorScheme } from '@/components/theme-provider';
 export { machineScopedStorage } from '@/lib/machines/machine-storage';
 export { mdToSafeHtml } from '@/lib/markdown';

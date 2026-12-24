@@ -45,8 +45,8 @@ const HOST_CAPABILITIES = ['systemd', 'containers', 'gui', 'git', 'grepai', 'uvx
 
 type Package = {
   module: string;
-  /** A route of the package, with any parameter filled in. */
-  route: string;
+  /** A route of the package, with any parameter filled in; `null` for one that serves none, which its state speaks for. */
+  route: string | null;
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
 };
@@ -88,6 +88,8 @@ const PACKAGES: Package[] = [
     },
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
+  { module: '@timon/tts', route: null, seed: nothingStored },
 ];
 
 const allShipped = resolveBuiltins({ release: null });
@@ -130,7 +132,9 @@ async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: t
     stop,
     record: async (id: string) => (await loader.update()).find((r) => r.id === id),
     /** 404 is Express with no such route: a mounted one answers something else, refusals included. */
-    mounted: async (route: string) => (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${route}`)).status !== 404,
+    mounted: async (route: string | null, id: string) => (route === null
+      ? (await loader.update()).find((r) => r.id === id)?.state === 'active'
+      : (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${route}`)).status !== 404),
   };
 }
 
@@ -165,23 +169,23 @@ for (const { module, route, seed } of PACKAGES) {
     const first = await boot(t, install, shipped);
     const running = await first.record(id);
     assert.equal(running?.state, 'active', running?.error ?? '');
-    assert.equal(await first.mounted(route), true);
+    assert.equal(await first.mounted(route, id), true);
 
     markBuiltinRemoved(id, install.config);
     assert.equal(await first.record(id), undefined, 'gone without a restart');
-    assert.equal(await first.mounted(route), false);
+    assert.equal(await first.mounted(route, id), false);
     await first.stop();
 
     const second = await boot(t, install, shipped);
     assert.equal(await second.record(id), undefined, 'absent, not disabled');
-    assert.equal(await second.mounted(route), false);
+    assert.equal(await second.mounted(route, id), false);
     assert.ok(!inventory(install.root, install.config, presentBuiltins({ config: install.config, builtins: shipped })).some((p) => p.id === id));
     assert.deepEqual(removedBuiltins({ config: install.config, builtins: shipped }).map((r) => r.id), [id], 'offered for reinstallation');
     stillThere();
 
     restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped });
     assert.equal((await second.record(id))?.state, 'active');
-    assert.equal(await second.mounted(route), true);
+    assert.equal(await second.mounted(route, id), true);
     stillThere();
     await second.stop();
   });
@@ -196,7 +200,7 @@ for (const { module, route, seed } of PACKAGES) {
     const record = await daemon.record(id);
     assert.equal(record?.state, 'active', record?.error ?? '');
     assert.notEqual(record?.builtin, true, 'the installed copy, not the shipped one');
-    assert.equal(await daemon.mounted(route), true);
+    assert.equal(await daemon.mounted(route, id), true);
     stillThere();
     assert.throws(() => restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped }), RestoreRefusal);
     await daemon.stop();

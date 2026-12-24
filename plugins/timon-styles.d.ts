@@ -4,7 +4,7 @@ declare module 'timon:styles' {
   export default css;
 }
 
-/** A style sheet imported by its path: its text. */
+/** A library's own sheet, imported as text. */
 declare module '*.css' {
   const css: string;
   export default css;

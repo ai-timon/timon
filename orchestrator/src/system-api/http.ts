@@ -7,15 +7,23 @@
  * mounts them, and refuses a path another module holds.
  */
 import type { Router } from 'express';
+import { WebSocketServer } from 'ws';
+import type { UpgradeRoute } from '../kernel/http-service.js';
 import type { SystemScope } from './index.js';
 
+export type { UpgradeRoute };
+
 export function open({ root, ctx, pluginId }: SystemScope) {
+  const service = () => {
+    const http = root.get('http');
+    if (!http) throw new Error('service `http` unavailable: the kernel is not mounted');
+    return http;
+  };
   return {
     /** A router mounted under `prefix`, removed with the package. */
-    router(prefix = '/'): Router {
-      const http = root.get('http');
-      if (!http) throw new Error('service `http` unavailable: the kernel is not mounted');
-      return http.routerFor(ctx, `plugin:${pluginId}`, prefix);
-    },
+    router: (prefix = '/'): Router => service().routerFor(ctx, `plugin:${pluginId}`, prefix),
+    /** A WebSocket route, removed with the package. It declares its authentication (`auth`) like any other. */
+    upgrade: (route: UpgradeRoute): void => service().upgradeFor(ctx, route),
+    WebSocketServer,
   };
 }
