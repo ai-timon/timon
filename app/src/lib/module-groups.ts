@@ -23,7 +23,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
     'machines', 'marketplace',
   ],
   machine: [
-    'resources-guard', 'grepai', 'browser-embedded', 'browser-recording',
+    'resources-guard', 'browser-embedded', 'browser-recording',
     'computer-use', 'terminal-native', 'terminal-web',
   ],
   foundation: [

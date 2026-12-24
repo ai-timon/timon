@@ -5,22 +5,12 @@
     "openAgent": "Ouvrir {name}",
     "noOrchestrator": "Aucun agent orchestrateur pour ce projet",
     "noOrchestratorNothingToOpen": "Aucun agent orchestrateur — rien à ouvrir",
-    "grepaiIndex": "Index sémantique grepai",
     "noWorkingDirectory": "pas de working directory",
     "cwdMissing": "dossier introuvable · {path}",
     "cwdDenied": "accès refusé ({code}) · {path}",
     "cwdNotDirectory": "pas un dossier · {path}",
-    "staleSince": "périmé — figé depuis {age}",
     "upToDate": "à jour{age}",
-    "stopGrepaiWatcher": "Arrêter le watcher grepai",
-    "neverIndexed": "jamais indexé",
-    "indexProject": "Indexer le projet (grepai index)",
     "index": "Indexer",
-    "watcherStopped": "watcher arrêté{age}",
-    "watcherKeepsCrashing": "le watcher plante sans cesse, relance automatique suspendue",
-    "watcherKeepsCrashingError": "le watcher plante sans cesse, relance automatique suspendue · {error}",
-    "restartGrepaiWatcher": "Relancer le watcher grepai",
-    "rebuildIndex": "Reconstruire l'index grepai",
     "start": "Lancer",
     "dockerContainers": "Conteneurs Docker",
     "notGitRepository": "pas un dépôt git",
@@ -73,9 +63,7 @@
       "problem": {
         "gitPush": "{count, plural, one {# commit à pousser} other {# commits à pousser}}",
         "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}",
-        "gitUnpublished": "jamais publié",
-        "watcherStopped": "watcher de l'index arrêté",
-        "neverIndexed": "jamais indexé"
+        "gitUnpublished": "jamais publié"
       }
     },
     "band": {
@@ -85,16 +73,12 @@
       "showing": "{count, plural, one {# projet affiché} other {# projets affichés}}",
       "showAll": "Tout afficher",
       "box": {
-        "watcherStopped": "{count, plural, one {watcher arrêté} other {watchers arrêtés}}",
         "gitPush": "{count, plural, one {branche à pousser} other {branches à pousser}}",
         "commits": "{count, plural, one {# commit} other {# commits}}",
-        "neverIndexed": "{count, plural, one {jamais indexé} other {jamais indexés}}",
         "gitUnpublished": "{count, plural, one {jamais publié} other {jamais publiés}}",
         "commandsProjects": "{count, plural, one {projet avec des commandes en attente} other {projets avec des commandes en attente}}"
       },
       "bulk": {
-        "restartAll": "Tout relancer ({count})",
-        "indexAll": "Tout indexer ({count})",
         "openQueue": "Ouvrir la file",
         "running": "{done}/{total}…",
         "done": "{count, plural, one {# projet traité} other {# projets traités}}",

@@ -234,10 +234,6 @@
         "label": "Sejf",
         "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
       },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Indeks semantyczny projektu. Wymaga pliku binarnego grepai i systemd do utrzymania obserwatora."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Indeks semantyczny projektu. Wymaga pliku binarnego grepai i systemd do utrzymania obserwatora."
       }
     }
   },

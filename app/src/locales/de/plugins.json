@@ -234,10 +234,6 @@
         "label": "Vault",
         "description": "Obsidian-Vault: die Graph-Kachel im Cockpit und die Scheibe /brain."
       },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
-      },
       "@timon/browser-embedded": {
         "label": "Eingebetteter Browser",
         "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
       }
     }
   },

@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Restart and rebuild Timon from the interface."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Lets your agents search a project by meaning."
       }
     },
     "modules": {
@@ -347,10 +351,6 @@
       "@timon/vault": {
         "label": "Vault",
         "description": "Shows your Obsidian notes as a graph."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Lets your agents search a project by meaning."
       },
       "@timon/browser-embedded": {
         "label": "Embedded browser",

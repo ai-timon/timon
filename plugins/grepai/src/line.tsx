@@ -1,28 +1,21 @@
-'use client';
-
 /**
- * The code index line of a project (`project.signal`, client half of
- * `@timon/grepai`): whether grepai's watcher keeps the project's index warm,
+ * The code index line of a project (`project.signal`): whether grepai's watcher keeps the project's index warm,
  * then stop, restart, index or rebuild. grepai is a tool of its own, not part of
- * Timon: this line is registered only while its module runs, and nothing
+ * Timon: this line exists only while the package runs, and nothing
  * else on the Projects page knows about it.
  */
 
-import { useEffect, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
+import { createElement, useEffect, useState, type ReactElement } from 'react';
 import { Play, RefreshCw, ScanSearch, Square, Zap } from 'lucide-react';
-import { useProjectSignal } from '@/components/project-signal/project-signal';
-import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-signal/signal-line';
-import { apiErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
-import { gaveUp, indexDetail, indexProblems, indexSignal, indexTone, type Watcher } from './grepai-readings';
-import { lineTone } from './signal';
+import { apiErrorMessage, ProjectSignalAction, ProjectSignalLine, useProjectSignal } from '@timon/ui';
+import { createProjectStatusStore, postProjectAction, toast } from '@timon/system';
+import { gaveUp, indexDetail, indexProblems, indexText, indexTone, type Watcher } from './readings.js';
+import { t } from './strings.js';
 
 const GREPAI_POLL_MS = 8_000;
 
 /** Every project's watcher, from one call. */
-export const grepaiStatus = createProjectStatusStore<Watcher>({
+const grepaiStatus = createProjectStatusStore<Watcher>({
   url: '/api/ui/grepai',
   read: (body) => {
     const watchers = (body as { watchers?: unknown } | null)?.watchers;
@@ -73,28 +66,28 @@ export function GrepaiSignalLine(): ReactElement | null {
   return (
     <ProjectSignalLine
       icon={<ScanSearch aria-hidden />}
-      label={t('agentsGrid.grepaiIndex')}
-      text={indexSignal(watcher).text}
+      label={t('line.label')}
+      text={indexText(watcher)}
       detail={indexDetail(watcher)}
-      tone={lineTone(indexTone(watcher, asleep))}
+      tone={indexTone(watcher, asleep)}
     >
       {watcher.state === 'running' && (
-        <ProjectSignalAction label={t('agentsGrid.stopGrepaiWatcher')} busy={busy === 'stop'} onClick={() => void act('stop')}>
+        <ProjectSignalAction label={t('action.stop')} busy={busy === 'stop'} onClick={() => void act('stop')}>
           <Square aria-hidden />
         </ProjectSignalAction>
       )}
       {watcher.state === 'stopped' && (
-        <ProjectSignalAction label={t('agentsGrid.restartGrepaiWatcher')} tone={asleep ? undefined : 'broken'} busy={busy === 'start'} onClick={() => void act('start')}>
+        <ProjectSignalAction label={t('action.restart')} tone={asleep ? undefined : 'broken'} busy={busy === 'start'} onClick={() => void act('start')}>
           <Play aria-hidden />
         </ProjectSignalAction>
       )}
       {gaveUp(watcher) && (
-        <ProjectSignalAction label={t('agentsGrid.rebuildIndex')} tone={asleep ? undefined : 'broken'} busy={busy === 'rebuild'} onClick={() => void act('rebuild')}>
+        <ProjectSignalAction label={t('action.rebuild')} tone={asleep ? undefined : 'broken'} busy={busy === 'rebuild'} onClick={() => void act('rebuild')}>
           <RefreshCw aria-hidden />
         </ProjectSignalAction>
       )}
       {watcher.state === 'not-indexed' && (
-        <ProjectSignalAction label={t('agentsGrid.indexProject')} tone={asleep ? undefined : 'attention'} busy={busy === 'init'} onClick={() => void act('init')}>
+        <ProjectSignalAction label={t('action.index')} tone={asleep ? undefined : 'attention'} busy={busy === 'init'} onClick={() => void act('init')}>
           <Zap aria-hidden />
         </ProjectSignalAction>
       )}

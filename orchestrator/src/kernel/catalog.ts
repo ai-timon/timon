@@ -65,7 +65,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agent-chat', name: './plugins-bundled/agent-chat/client.js', tier: 'std', clientOnly: true },
   { id: '@timon/resources-guard', name: './plugins-bundled/resources-guard/index.js', tier: 'std', requires: ['systemd'] },
   { id: '@timon/vault', name: './plugins-bundled/vault/index.js', tier: 'opt' },
-  { id: '@timon/grepai', name: './plugins-bundled/grepai/index.js', tier: 'dev', requires: ['grepai', 'systemd'] },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   // Recording a flow in the built-in browser and turning it into a skill (TODO #461).
   { id: '@timon/browser-recording', name: './plugins-bundled/browser-recording/index.js', tier: 'opt', dependsOn: ['@timon/browser-embedded'] },

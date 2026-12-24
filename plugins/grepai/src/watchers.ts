@@ -16,11 +16,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
 import { basename, join, win32 } from 'node:path';
-import { getHost } from './host/index.js';
-import { processImage } from './host/process-tree.js';
-import { projectDir } from './paths.js';
-import { listProjects, readMeta, writeMeta } from './projects.js';
-import { reportOf, resolveProjectCwd, type CwdReport } from './project-cwd.js';
+import type { CwdReport } from '../../../orchestrator/src/project-cwd.js';
+import { timon } from './timon.js';
 
 /** Files written by grepai in `<cwd>/.grepai/`. `index.gob` carries the
  *  vectors — its mtime is the best freshness proxy available. */
@@ -164,7 +161,7 @@ export function unitWatcherLookup(
 
 /** Whether `pid` runs the grepai executable, null when that cannot be told. */
 function isGrepaiProcess(pid: number): boolean | null {
-  const host = getHost();
+  const host = timon.host.getHost();
   let file: string;
   try { file = host.bin('grepai'); } catch { return null; }
   const windows = process.platform === 'win32';
@@ -172,7 +169,7 @@ function isGrepaiProcess(pid: number): boolean | null {
   // launcher (`.cmd`) runs under another one, which says nothing about grepai.
   const expected = windows ? win32.basename(file) : basename(file);
   if (windows && !/\.exe$/i.test(expected)) return null;
-  const image = processImage(host, pid);
+  const image = timon.host.processImage(host, pid);
   if (image === null) return null;
   return windows ? image.toLowerCase() === expected.toLowerCase() : image === expected;
 }
@@ -180,7 +177,7 @@ function isGrepaiProcess(pid: number): boolean | null {
 /** One lookup per status pass: a single sweep for all the projects, since
  *  listStatuses() is called in a loop by the UI. */
 function scanWatchers(fresh = false): WatcherLookup {
-  const services = getHost().services;
+  const services = timon.host.getHost().services;
   // Linux reads /proc, which also sees a watcher started by hand. Elsewhere
   // (Windows, macOS) the generic host's pid files are the source.
   if (process.platform !== 'linux' && services.pid) {
@@ -194,21 +191,21 @@ function scanWatchers(fresh = false): WatcherLookup {
  *  of a project never touched must be "supervise it", otherwise the resume after
  *  a reboot would only cover the projects already started once through the UI. */
 function readDesired(slug: string): WatcherDesired {
-  return readMeta(slug).grepai_watch === 'off' ? 'off' : 'auto';
+  return timon.projects.readMeta(slug).grepai_watch === 'off' ? 'off' : 'auto';
 }
 
 function writeDesired(slug: string, desired: WatcherDesired): void {
   if (readDesired(slug) === desired) return;
-  writeMeta(slug, { grepai_watch: desired });
+  timon.projects.writeMeta(slug, { grepai_watch: desired });
 }
 
 function buildStatus(slug: string, watchers: WatcherLookup, now: number): WatcherStatus {
   const desired = readDesired(slug);
-  const resolved = resolveProjectCwd(slug);
+  const resolved = timon.projects.resolveProjectCwd(slug);
   const cwd = resolved.cwd;
   if (!cwd) {
     return {
-      slug, state: 'no-cwd', desired, cwd: null, ...reportOf(resolved), has_grepai: false, pid: null,
+      slug, state: 'no-cwd', desired, cwd: null, ...timon.projects.reportOf(resolved), has_grepai: false, pid: null,
       indexed_at: null, index_age_ms: null, index_bytes: null, supervision: null,
     };
   }
@@ -233,7 +230,7 @@ function buildStatus(slug: string, watchers: WatcherLookup, now: number): Watche
     state,
     desired,
     cwd,
-    ...reportOf(resolved),
+    ...timon.projects.reportOf(resolved),
     has_grepai,
     pid,
     indexed_at,
@@ -247,7 +244,7 @@ function buildStatus(slug: string, watchers: WatcherLookup, now: number): Watche
 export function listStatuses(): WatcherStatus[] {
   const watchers = scanWatchers();
   const now = Date.now();
-  return listProjects()
+  return timon.projects.listProjects()
     .map((slug) => buildStatus(slug, watchers, now))
     .sort((a, b) => a.slug.localeCompare(b.slug));
 }
@@ -304,9 +301,9 @@ async function launchWatcher(slug: string): Promise<WatcherStatus> {
   if (current.state === 'running') return current;
 
   // The project folder may not exist (project known by the DB alone).
-  mkdirSync(projectDir(slug), { recursive: true });
+  mkdirSync(timon.projects.projectDir(slug), { recursive: true });
 
-  const services = getHost().services;
+  const services = timon.host.getHost().services;
   services.start(watcherUnit(slug), 'grepai', ['watch'], current.cwd!);
   // The pid the unit has just been given is the process spawned above: it is
   // remembered as the watcher, so the wait below never lists processes.
@@ -353,7 +350,7 @@ export async function stopWatcher(slug: string): Promise<WatcherStatus> {
 
   // Nominal path: the transient unit we created. `services.stop` also removes
   // the unit, otherwise a later `systemd-run` with the same name would fail.
-  getHost().services.stop(watcherUnit(slug));
+  timon.host.getHost().services.stop(watcherUnit(slug));
   // Fallback: watcher launched by hand outside systemd (detected by the /proc scan),
   // hence without a unit to stop — the pid is signalled directly.
   if (isAlive(current.pid)) {
@@ -385,7 +382,7 @@ export async function initProject(slug: string): Promise<WatcherStatus> {
   if (current.state === 'no-cwd') throw new Error(`project "${slug}" has no usable cwd`);
 
   if (!current.has_grepai) {
-    const r = getHost().exec('grepai', ['init'], { cwd: current.cwd! });
+    const r = timon.host.getHost().exec('grepai', ['init'], { cwd: current.cwd! });
     if (r.code !== 0) {
       throw new Error(`grepai init failed: ${(r.stderr || r.stdout).trim() || `code ${r.code}`}`);
     }
@@ -540,6 +537,8 @@ export type ReconcileDeps = {
   sleep: (ms: number) => Promise<void>;
   log: (line: string) => void;
   warn: (line: string) => void;
+  /** true once the package is gone: the pass stops there */
+  ended?: () => boolean;
 };
 
 export async function reconcilePass(deps: ReconcileDeps): Promise<void> {
@@ -563,6 +562,7 @@ export async function reconcilePass(deps: ReconcileDeps): Promise<void> {
     if (decision !== 'start') continue;
 
     if (started > 0) await deps.sleep(STAGGER_MS);
+    if (deps.ended?.()) return;
     started++;
     // Recorded before the outcome is known: a watcher seen alive right after
     // its spawn may die a second later, only a later pass can tell.
@@ -600,7 +600,22 @@ function lastErrorLine(slug: string): string | null {
  *  seconds (stagger), the interval must not overlap it. */
 let reconciling = false;
 
-export async function reconcileWatchers(): Promise<void> {
+/** Whether the package is mounted: a pass spreads its starts over dozens of
+ *  seconds, and must not launch a watcher after the package left. */
+let supervising = false;
+
+export function superviseWatchers(): () => void {
+  supervising = true;
+  timon.upkeep.rule({
+    name: 'grepai-watchers',
+    invariant: 'Every project indexed by grepai and not disabled has a live watcher.',
+    cadence: 'both',
+    run: reconcileWatchers,
+  });
+  return () => { supervising = false; };
+}
+
+async function reconcileWatchers(): Promise<void> {
   if (reconciling) return;
   reconciling = true;
   try {
@@ -613,6 +628,7 @@ export async function reconcileWatchers(): Promise<void> {
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       log: (line) => console.log(line),
       warn: (line) => console.warn(line),
+      ended: () => !supervising,
     });
   } finally {
     reconciling = false;
@@ -624,7 +640,7 @@ export async function reconcileWatchers(): Promise<void> {
  *  into a file we would manage (and would have to rotate) ourselves. */
 export function tailWatcherLog(slug: string, lines = 40): string {
   try {
-    const r = getHost().exec(
+    const r = timon.host.getHost().exec(
       'journalctl',
       ['--user', '-u', watcherUnit(slug), '-n', String(lines), '--no-pager', '-o', 'cat'],
     );

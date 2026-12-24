@@ -5,22 +5,12 @@
     "openAgent": "Open {name}",
     "noOrchestrator": "No orchestrator agent for this project",
     "noOrchestratorNothingToOpen": "No orchestrator agent — nothing to open",
-    "grepaiIndex": "grepai semantic index",
     "noWorkingDirectory": "no working directory",
     "cwdMissing": "folder not found · {path}",
     "cwdDenied": "access denied ({code}) · {path}",
     "cwdNotDirectory": "not a folder · {path}",
-    "staleSince": "stale — frozen for {age}",
     "upToDate": "up to date{age}",
-    "stopGrepaiWatcher": "Stop the grepai watcher",
-    "neverIndexed": "never indexed",
-    "indexProject": "Index the project (grepai index)",
     "index": "Index",
-    "watcherStopped": "watcher stopped{age}",
-    "watcherKeepsCrashing": "watcher keeps crashing, automatic restart paused",
-    "watcherKeepsCrashingError": "watcher keeps crashing, automatic restart paused · {error}",
-    "restartGrepaiWatcher": "Restart the grepai watcher",
-    "rebuildIndex": "Rebuild the grepai index",
     "start": "Start",
     "dockerContainers": "Docker containers",
     "notGitRepository": "not a git repository",
@@ -73,9 +63,7 @@
       "problem": {
         "gitPush": "{count, plural, one {# commit to push} other {# commits to push}}",
         "commands": "{count, plural, one {# command waiting} other {# commands waiting}}",
-        "gitUnpublished": "never published",
-        "watcherStopped": "index watcher stopped",
-        "neverIndexed": "never indexed"
+        "gitUnpublished": "never published"
       }
     },
     "band": {
@@ -85,16 +73,12 @@
       "showing": "{count, plural, one {# project shown} other {# projects shown}}",
       "showAll": "Show all",
       "box": {
-        "watcherStopped": "{count, plural, one {watcher stopped} other {watchers stopped}}",
         "gitPush": "{count, plural, one {branch to push} other {branches to push}}",
         "commits": "{count, plural, one {# commit} other {# commits}}",
-        "neverIndexed": "{count, plural, one {never indexed} other {never indexed}}",
         "gitUnpublished": "{count, plural, one {never published} other {never published}}",
         "commandsProjects": "{count, plural, one {project with commands waiting} other {projects with commands waiting}}"
       },
       "bulk": {
-        "restartAll": "Restart all ({count})",
-        "indexAll": "Index all ({count})",
         "openQueue": "Open the queue",
         "running": "{done}/{total}…",
         "done": "{count, plural, one {# project done} other {# projects done}}",

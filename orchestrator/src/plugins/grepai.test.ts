@@ -9,8 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-grepai-'));
-const { RESTART_POLICY, RestartGuard, reconcilePass, unitWatcherLookup, watcherUnit } = await import('./grepai.js');
-type Status = import('./grepai.js').WatcherStatus;
+const { RESTART_POLICY, RestartGuard, reconcilePass, unitWatcherLookup, watcherUnit } = await import('../../../plugins/grepai/src/watchers.js');
+type Status = import('../../../plugins/grepai/src/watchers.js').WatcherStatus;
 type Confirmations = Map<string, { pid: number; at: number }>;
 
 /** Unit pids as the host would read them from its pid files. */

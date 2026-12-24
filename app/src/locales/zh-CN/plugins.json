@@ -149,6 +149,10 @@
       "orchestrator-self": {
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "为项目建立语义索引。需要 grepai 可执行文件和 systemd 来维持监视进程运行。"
       }
     },
     "modules": {
@@ -255,10 +259,6 @@
       "@timon/vault": {
         "label": "知识库",
         "description": "Obsidian 知识库：在控制台中显示关系图，并提供 /brain 圆盘入口。"
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "为项目建立语义索引。需要 grepai 可执行文件和 systemd 来维持监视进程运行。"
       },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",

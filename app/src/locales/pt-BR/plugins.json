@@ -234,10 +234,6 @@
         "label": "Vault",
         "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
       },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Índice semântico de um projeto. Exige o binário grepai e o systemd para manter o watcher ativo."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Reinicie e reconstrua o orquestrador pela UI. Exige o systemd."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Índice semântico de um projeto. Exige o binário grepai e o systemd para manter o watcher ativo."
       }
     }
   },

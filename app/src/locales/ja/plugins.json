@@ -234,10 +234,6 @@
         "label": "ボールト",
         "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
       },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
-      },
       "@timon/browser-embedded": {
         "label": "埋め込みブラウザー",
         "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
       }
     }
   },

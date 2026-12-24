@@ -1,15 +1,12 @@
 /**
  * The code index of a project, as grepai's watcher reports it: what its
  * line says and the problems it reports. grepai is not part of Timon: this
- * line exists only while the `@timon/grepai` module runs.
+ * line exists only while this package runs.
  */
 
 import type { ReactNode } from 'react';
-import type { ProjectSignalProblem } from '@/components/project-signal/problems';
-import { t } from '@/lib/i18n';
-import { cwdValue } from '@/app/agents-grid/cwd-value';
-import { humanAge, type CwdReport } from '@/app/agents-grid/types';
-import type { PastilleTone, Signal } from './signal';
+import { cwdValue, humanAge, type CwdReport, type ProjectSignalLineTone, type ProjectSignalProblem } from '@timon/system';
+import { t } from './strings.js';
 
 export type WatcherState = 'running' | 'stopped' | 'not-indexed' | 'no-cwd';
 
@@ -39,44 +36,33 @@ export function gaveUp(watcher: Watcher): boolean {
 /** Beyond this, the index is deemed doubtful even if a watcher runs. */
 export const GREPAI_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
-export function indexSignal(watcher: Watcher | null): Signal {
-  if (!watcher || watcher.state === 'no-cwd') return { tone: watcher?.cwd_error ? 'warn' : 'idle', text: cwdValue(watcher) };
-  const age = watcher.index_age_ms !== null ? humanAge(watcher.index_age_ms) : null;
-  if (watcher.state === 'running') {
-    const stale = watcher.index_age_ms !== null && watcher.index_age_ms > GREPAI_STALE_AFTER_MS;
-    return stale
-      ? { tone: 'warn', text: t('agentsGrid.staleSince', { age: age ?? '' }) }
-      : { tone: 'ok', text: t('agentsGrid.upToDate', { age: age ? ` · ${age}` : '' }) };
-  }
-  if (watcher.state === 'not-indexed') return { tone: 'idle', text: t('agentsGrid.neverIndexed') };
-  if (gaveUp(watcher)) return { tone: 'alert', text: t('agentsGrid.watcherKeepsCrashing') };
-  return { tone: 'alert', text: t('agentsGrid.watcherStopped', { age: age ? ` · ${age}` : '' }) };
+function isStale(watcher: Watcher): boolean {
+  return watcher.index_age_ms !== null && watcher.index_age_ms > GREPAI_STALE_AFTER_MS;
 }
 
-export function indexDetail(watcher: Watcher | null): string {
+/** What the line says. */
+export function indexText(watcher: Watcher | null): string {
   if (!watcher || watcher.state === 'no-cwd') return cwdValue(watcher);
   const age = watcher.index_age_ms !== null ? humanAge(watcher.index_age_ms) : null;
-  if (watcher.state === 'running') {
-    return watcher.index_age_ms !== null && watcher.index_age_ms > GREPAI_STALE_AFTER_MS
-      ? t('agentsGrid.staleSince', { age: age ?? '' })
-      : t('agentsGrid.upToDate', { age: age ? ` · ${age}` : '' });
-  }
-  if (watcher.state === 'not-indexed') return t('agentsGrid.neverIndexed');
-  if (gaveUp(watcher)) {
-    const error = watcher.supervision?.last_error;
-    return error ? t('agentsGrid.watcherKeepsCrashingError', { error }) : t('agentsGrid.watcherKeepsCrashing');
-  }
-  return t('agentsGrid.watcherStopped', { age: age ? ` · ${age}` : '' });
+  const since = age ? ` · ${age}` : '';
+  if (watcher.state === 'running') return isStale(watcher) ? t('state.stale', { age: age ?? '' }) : t('state.upToDate', { age: since });
+  if (watcher.state === 'not-indexed') return t('state.neverIndexed');
+  return gaveUp(watcher) ? t('state.crashing') : t('state.stopped', { age: since });
 }
 
-export function indexTone(watcher: Watcher | null, asleep: boolean): PastilleTone {
-  if (!watcher || watcher.state === 'no-cwd') return watcher?.cwd_error ? 'warn' : 'neutral';
-  if (watcher.state === 'running') {
-    return watcher.index_age_ms !== null && watcher.index_age_ms > GREPAI_STALE_AFTER_MS ? 'warn' : 'ok';
-  }
+/** The same with the watcher's last error, where there is room for it. */
+export function indexDetail(watcher: Watcher): string {
+  const error = gaveUp(watcher) ? watcher.supervision?.last_error : null;
+  return error ? t('state.crashingError', { error }) : indexText(watcher);
+}
+
+/** The colour of the line's picto: only what waits for someone stands out. */
+export function indexTone(watcher: Watcher, asleep: boolean): ProjectSignalLineTone {
+  if (watcher.state === 'no-cwd') return watcher.cwd_error ? 'attention' : 'neutral';
+  if (watcher.state === 'running') return isStale(watcher) ? 'attention' : 'ok';
   // Asleep, an index left cold is the expected state: nothing to colour.
   if (asleep) return 'neutral';
-  return watcher.state === 'stopped' ? 'alert' : 'warn';
+  return watcher.state === 'stopped' ? 'broken' : 'attention';
 }
 
 /**
@@ -96,21 +82,21 @@ export function indexProblems(watcher: Watcher | null, asleep: boolean, gestures
     const rebuild = gaveUp(watcher);
     return [{
       kind: 'watcher-stopped', tone: 'broken', order: 50, icon: rebuild ? gestures.icons.rebuild : gestures.icons.start,
-      label: t('agentsGrid.card.problem.watcherStopped'),
+      label: t('problem.stopped'),
       action: rebuild
-        ? { label: t('agentsGrid.rebuildIndex'), run: gestures.rebuild }
-        : { label: t('agentsGrid.restartGrepaiWatcher'), run: gestures.start },
-      bulk: { label: (projects) => t('agentsGrid.band.bulk.restartAll', { count: projects }), run: gestures.start },
-      groupLabel: (projects) => t('agentsGrid.band.box.watcherStopped', { count: projects }),
+        ? { label: t('action.rebuild'), run: gestures.rebuild }
+        : { label: t('action.restart'), run: gestures.start },
+      bulk: { label: (projects) => t('band.restartAll', { count: projects }), run: gestures.start },
+      groupLabel: (projects) => t('band.stopped', { count: projects }),
     }];
   }
   if (watcher.state === 'not-indexed') {
     return [{
       kind: 'never-indexed', tone: 'attention', order: 60, icon: gestures.icons.init,
-      label: t('agentsGrid.card.problem.neverIndexed'),
-      action: { label: t('agentsGrid.indexProject'), run: gestures.init },
-      bulk: { label: (projects) => t('agentsGrid.band.bulk.indexAll', { count: projects }), run: gestures.init },
-      groupLabel: (projects) => t('agentsGrid.band.box.neverIndexed', { count: projects }),
+      label: t('problem.neverIndexed'),
+      action: { label: t('action.index'), run: gestures.init },
+      bulk: { label: (projects) => t('band.indexAll', { count: projects }), run: gestures.init },
+      groupLabel: (projects) => t('band.neverIndexed', { count: projects }),
     }];
   }
   return [];

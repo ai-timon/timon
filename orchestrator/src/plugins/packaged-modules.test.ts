@@ -37,6 +37,7 @@ const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
+const { readMeta, writeMeta } = await import('../projects.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -52,6 +53,13 @@ type Package = {
 
 /** The package only reads and acts: it leaves nothing of the user's behind. */
 const nothingStored = () => () => {};
+
+/** A watcher stopped on purpose stays stopped: the choice is the project's, not the package's. */
+const watcherIntent = () => {
+  const slug = `grepai-${randomUUID()}`;
+  writeMeta(slug, { grepai_watch: 'off' });
+  return () => assert.equal(readMeta(slug).grepai_watch, 'off');
+};
 
 const PACKAGES: Package[] = [
   {
@@ -75,6 +83,7 @@ const PACKAGES: Package[] = [
     route: '/api/docker/cycle',
     seed: nothingStored,
   },
+  { module: '@timon/grepai', route: '/api/grepai/cycle', seed: watcherIntent },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
 ];
