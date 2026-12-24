@@ -250,10 +250,6 @@
         "label": "Terminale dell’host",
         "description": "Apre il terminale o il file manager della macchina in una finestra desktop. Richiede una sessione grafica."
       },
-      "@timon/terminal-web": {
-        "label": "Terminale integrato",
-        "description": "Un terminale dentro Timon — desktop, browser o telefono — che esegue una shell su questa macchina. Riservato agli account autorizzati ad aprirne uno."
-      },
       "@timon/ui-documents": {
         "label": "Documenti nella chat",
         "description": "Documenti HTML interattivi che un agente, tu o un plugin mostrate in una conversazione, isolati da Timon in un frame in sandbox."
@@ -265,10 +261,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Canale Telegram in ingresso: parla con un agente da una chat."
-      },
-      "@timon/tts": {
-        "label": "Voce",
-        "description": "Sintesi vocale per l’output delle missioni."
       },
       "@timon/gpt-live": {
         "label": "Voce GPT-Live",
@@ -610,6 +602,14 @@
       "mcp-widget": {
         "label": "MCP",
         "description": "La scheda MCP della chat: attiva e disattiva i server MCP dell’agente."
+      },
+      "terminal-web": {
+        "label": "Terminale integrato",
+        "description": "Un terminale dentro Timon — desktop, browser o telefono — che esegue una shell su questa macchina. Riservato agli account autorizzati ad aprirne uno."
+      },
+      "tts": {
+        "label": "Voce",
+        "description": "Sintesi vocale per l’output delle missioni."
       }
     }
   },

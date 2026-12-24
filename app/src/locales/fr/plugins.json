@@ -241,6 +241,14 @@
       "mcp-widget": {
         "label": "MCP",
         "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
+      },
+      "terminal-web": {
+        "label": "Terminal intégré",
+        "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
+      },
+      "tts": {
+        "label": "Voix",
+        "description": "Lit les réponses à voix haute."
       }
     },
     "modules": {
@@ -372,10 +380,6 @@
         "label": "Terminal hôte",
         "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
       },
-      "@timon/terminal-web": {
-        "label": "Terminal intégré",
-        "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
-      },
       "@timon/ui-documents": {
         "label": "Documents dans le chat",
         "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
@@ -387,10 +391,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Parlez à un agent depuis Telegram."
-      },
-      "@timon/tts": {
-        "label": "Voix",
-        "description": "Lit les réponses à voix haute."
       },
       "@timon/gpt-live": {
         "label": "Voix GPT-Live",

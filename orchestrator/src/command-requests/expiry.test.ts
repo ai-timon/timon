@@ -1,13 +1,13 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-await import('../../../tests/helpers/paid-license.js');
-const { db, dbApi } = await import('../../db.js');
-const { bus } = await import('../../bus.js');
-const { startNotificationResolver } = await import('../../notifications.js');
-const { COMMAND_REQUEST_TTL_MS, createCommandRequest, expireStaleCommandRequests } = await import('./command-requests.js');
+await import('../../tests/helpers/paid-license.js');
+const { db, dbApi } = await import('../db.js');
+const { bus } = await import('../bus.js');
+const { startNotificationResolver } = await import('../notifications.js');
+const { COMMAND_REQUEST_TTL_MS, createCommandRequest, expireStaleCommandRequests } = await import('./requests.js');
 
 const stopResolver = startNotificationResolver();
 test.after(() => stopResolver());

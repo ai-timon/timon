@@ -14,9 +14,9 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { HostConnectError, HostLink, HostRequestError } from '../../terminal-host/client.js';
-import { newToken } from '../../terminal-host/protocol.js';
-import { TerminalLimitError, type TerminalClient, type TerminalSessionInfo, type TerminalSessions } from '../../terminal-host/sessions.js';
+import { HostConnectError, HostLink, HostRequestError } from './client.js';
+import { newToken } from './protocol.js';
+import { TerminalLimitError, type TerminalClient, type TerminalSessionInfo, type TerminalSessions } from './sessions.js';
 import type { AttachHandle, CreateInput, Persistence, SessionStore } from './store.js';
 
 export type HostedOptions = {

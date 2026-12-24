@@ -1,5 +1,5 @@
 /**
- * The `tts` module: which URL, and which docker command.
+ * The `tts` package: which URL, and which docker command.
  *
  * In the order of risk:
  *   1. Precedence. `TIMON_TTS_URL` always wins: starting a container
@@ -23,7 +23,7 @@
  * No test runs docker: the host is fake and records the calls.
  */
 // Isolates TIMON_HOME BEFORE any module that touches TIMON state (see test-home.ts).
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -34,11 +34,15 @@ import { Context } from '@deepseek-ai/cordis';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { setConfig } = await import('../../config/load.js');
-const { TimonConfigSchema } = await import('../../config/schema.js');
-const { createHostPlugin } = await import('../../kernel/host-service.js');
-const { setSetting } = await import('../../settings.js');
-const tts = await import('./index.js');
+const { setConfig } = await import('../config/load.js');
+const { TimonConfigSchema } = await import('../config/schema.js');
+const { createHostPlugin } = await import('../kernel/host-service.js');
+const { setSetting } = await import('../settings.js');
+const speech = await import('../speech-service.js');
+const tts = await import('../../../plugins/tts/src/index.js');
+const container = await import('../../../plugins/tts/src/container.js');
+const { useTimon } = await import('../../../plugins/tts/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
 
 type FakeChild = EventEmitter & { pid?: number; kill: () => boolean; killed: boolean };
 
@@ -89,30 +93,31 @@ function configFor(withCompose = true): { root: string; cfg: ReturnType<typeof T
 async function applyWith(host: unknown) {
   const ctx = new Context();
   await ctx.plugin(createHostPlugin(host as never));
-  return ctx.plugin({ name: tts.name, inject: tts.inject, apply: tts.apply });
+  const timon = await systemApi('tts', ctx);
+  return ctx.plugin({ name: 'tts', apply(own: InstanceType<typeof Context>) { tts.apply({ timon, effect: (fn) => { own.effect(fn); } }); } });
 }
 
 test('empty TIMON_TTS_URL + docker + compose stack: the app points at the loopback', () => {
-  assert.deepEqual(tts.resolveTts(true, true), { source: 'container', url: 'http://127.0.0.1:5000' });
+  assert.deepEqual(speech.resolveTts(true, true), { source: 'container', url: 'http://127.0.0.1:5000' });
 });
 
 test('neither TIMON_TTS_URL nor docker: no URL, hence no voice announced to the app', () => {
-  assert.deepEqual(tts.resolveTts(false, true), { source: 'none', url: null });
+  assert.deepEqual(speech.resolveTts(false, true), { source: 'none', url: null });
 });
 
 test('docker present but NO docker-compose.yml: source `none`, not `container`', () => {
   // The case of the packaged client on a machine with Docker. Concluding
   // "container" here launched compose against a missing file.
-  assert.deepEqual(tts.resolveTts(true, false), { source: 'none', url: null });
-  assert.deepEqual(tts.resolveTts(false, false), { source: 'none', url: null });
+  assert.deepEqual(speech.resolveTts(true, false), { source: 'none', url: null });
+  assert.deepEqual(speech.resolveTts(false, false), { source: 'none', url: null });
 });
 
 test('the presence of the stack is read on disk, outside the pure function', () => {
   const dev = configFor(true);
-  assert.equal(tts.composeStackAvailable(dev.cfg), true);
-  assert.equal(tts.composeFileOf(dev.root), resolve(dev.root, 'docker-compose.yml'));
+  assert.equal(speech.composeStackAvailable(dev.cfg), true);
+  assert.equal(speech.composeFileOf(dev.root), resolve(dev.root, 'docker-compose.yml'));
   // `installDir` = `resources/orchestrator` of a package: nothing above.
-  assert.equal(tts.composeStackAvailable(configFor(false).cfg), false);
+  assert.equal(speech.composeStackAvailable(configFor(false).cfg), false);
 });
 
 test('TIMON_TTS_URL wins over the container, and is read from the settings registry', () => {
@@ -120,24 +125,24 @@ test('TIMON_TTS_URL wins over the container, and is read from the settings regis
   // `process.env` would silently ignore the value set by the user.
   setSetting('TIMON_TTS_URL', 'http://tts.exemple:5000');
   try {
-    assert.deepEqual(tts.resolveTts(true, true), { source: 'external', url: 'http://tts.exemple:5000' });
-    assert.deepEqual(tts.resolveTts(false, false), { source: 'external', url: 'http://tts.exemple:5000' });
+    assert.deepEqual(speech.resolveTts(true, true), { source: 'external', url: 'http://tts.exemple:5000' });
+    assert.deepEqual(speech.resolveTts(false, false), { source: 'external', url: 'http://tts.exemple:5000' });
   } finally {
     setSetting('TIMON_TTS_URL', null);
   }
-  assert.equal(tts.resolveTts(true, true).source, 'container');
+  assert.equal(speech.resolveTts(true, true).source, 'container');
 });
 
 test('the compose command carries `-f`, `-p`, the docker profile and `--no-build`', () => {
   const { root, cfg } = configFor();
-  assert.equal(tts.repoRootOf(cfg), root);
+  assert.equal(speech.repoRootOf(cfg), root);
   // `--no-build`: the service carries a `build:`, and without an image an `up -d`
   // would build: several minutes of docker build at daemon startup,
   // that nobody asked for.
-  assert.deepEqual(tts.composeArgs(root), [
+  assert.deepEqual(container.composeArgs(root, speech.composeFileOf(root)), [
     'compose',
     '-f', resolve(root, 'docker-compose.yml'),
-    '-p', tts.composeProjectOf(root),
+    '-p', container.composeProjectOf(root),
     '--profile', 'docker',
     'up', '-d', '--no-build', 'tts',
   ]);
@@ -145,14 +150,14 @@ test('the compose command carries `-f`, `-p`, the docker profile and `--no-build
 
 test('the compose project name is DERIVED from the folder, as compose does', () => {
   // Inventing it would create a second stack next to the one already running.
-  assert.equal(tts.composeProjectOf('/home/user/webdev/projects/TIMONv2'), 'timonv2');
-  assert.equal(tts.composeProjectOf('/home/user/webdev/projects/acme-site'), 'acme-site');
+  assert.equal(container.composeProjectOf('/home/user/webdev/projects/TIMONv2'), 'timonv2');
+  assert.equal(container.composeProjectOf('/home/user/webdev/projects/acme-site'), 'acme-site');
 });
 
 test('with docker: `apply` launches ONE docker compose, through `spawn` and not `containers.cli`', async () => {
   configFor();
   const { host, calls } = fakeHost(true);
-  // The fake `containers.cli` throws: if the module touched it, this test would fail.
+  // The fake `containers.cli` throws: if the package touched it, this test would fail.
   await applyWith(host);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, 'docker');
@@ -196,16 +201,19 @@ test('package + docker installed: `apply` launches NOTHING and does not shout', 
   assert.deepEqual(errors, []);
 });
 
-test('a failing docker is logged, not propagated, and the boot does not wait', () => {
-  const { cfg } = configFor();
+test('a failing docker is logged, not propagated, and the boot does not wait', async () => {
+  const { root } = configFor();
   const { host, children } = fakeHost(true);
+  const ctx = new Context();
+  await ctx.plugin(createHostPlugin(host as never));
+  useTimon(await systemApi('tts', ctx));
   const errors: string[] = [];
   const realError = console.error;
   console.error = (...a: unknown[]) => { errors.push(a.join(' ')); };
   try {
     // `startContainer` returns IMMEDIATELY: docker's exit code
     // arrives later, in the listener.
-    const stop = tts.startContainer(host as never, cfg);
+    const stop = container.startContainer({ repoRoot: root, composeFile: speech.composeFileOf(root), url: speech.LOCAL_TTS_URL });
     assert.deepEqual(errors, [], 'nothing is known yet at this stage');
     children[0].emit('exit', 1, null);
     stop();

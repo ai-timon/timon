@@ -79,6 +79,8 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
   '@timon/mcp-widget': 'mcp-widget',
+  '@timon/tts': 'tts',
+  '@timon/terminal-web': 'terminal-web',
   '@timon/orchestrator-self': 'orchestrator-self',
   '@timon/video-factory': 'video-factory',
   '@timon/browser-annotations': 'browser-annotations',

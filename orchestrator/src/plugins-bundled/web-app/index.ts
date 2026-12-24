@@ -31,7 +31,7 @@ import { isBundledNode } from '../../host/bundled-node.js';
 // A constant, not a service: `inject` is a HARD dependency in Cordis 4,
 // and the app must know this URL even when the module carrying it is
 // disabled — the compose container publishes exactly the same endpoint.
-import { composeStackAvailable, resolveTts } from '../tts/index.js';
+import { composeStackAvailable, resolveTts } from '../../speech-service.js';
 import { daemonMessage } from '../../daemon-message.js';
 import { daemonSecretEnv } from '../../secrets/daemon-secret.js';
 

@@ -178,8 +178,12 @@ export function useCapabilities(): Capabilities | null {
   return caps;
 }
 
-/** Calls `listener` each time the capabilities are read again, and starts a read if none is fresh. */
+/**
+ * Calls `listener` with the capabilities known now (`null` before the first
+ * read), then each time they are read again; starts a read if none is fresh.
+ */
 export function onCapabilities(listener: (caps: Capabilities | null) => void): () => void {
+  listener(cache);
   listeners.add(listener);
   void fetchCapabilities();
   return () => { listeners.delete(listener); };

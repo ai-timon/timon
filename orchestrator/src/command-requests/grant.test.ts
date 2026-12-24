@@ -4,21 +4,21 @@
  * same mission, passes without a second permission card, and the event says
  * why. Once, for a few minutes, and only for that exact command.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 
-const { dbApi } = await import('../../db.js');
-const { upsertAgent } = await import('../../agent.js');
-const { listPending, requestPermission, resolvePermission } = await import('../../permissions.js');
+const { dbApi } = await import('../db.js');
+const { upsertAgent } = await import('../agent.js');
+const { listPending, requestPermission, resolvePermission } = await import('../permissions.js');
 const {
   COMMAND_GRANT_TTL_MS, commandChoices, commandReply, commandRequestView, createCommandRequest, forbiddenProposalNotice,
   grantAllowedCommand, offeredChoices, resolveCommandRequest, takeCommandGrant, waitForDecision,
-} = await import('./command-requests.js');
+} = await import('./requests.js');
 
 const owner = createTestAccount(dbApi, { email: 'owner@example.com', name: 'owner', passwordHash: 'x', isSuperadmin: true });
 const AGENT = 'grants.coder';

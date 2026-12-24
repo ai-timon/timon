@@ -18,7 +18,6 @@
  */
 
 import type { WidgetOptions } from '@/lib/plugin-host/slots';
-import { isProductPlugin } from '@/lib/plugin-host/system-packages';
 import type { WidgetConstraints, ZoneId } from './widget-layout';
 
 /** A widget registration in a slot, as the registry reports it. */
@@ -33,6 +32,8 @@ export type WidgetSlotEntry = {
   key?: string;
   /** Registration slot, necessarily of the `widget` kind. */
   slot: string;
+  /** Registered by the product: a package Timon vouches for (`RegisterOptions.official`). */
+  official?: boolean;
   /** What the registration declares about itself: title, heights, frame, zone. */
   options?: WidgetOptions;
 };
@@ -89,10 +90,10 @@ export function pluginPlacementId(pluginId: string, key?: string): string {
   return `${PLUGIN_ID_PREFIX}${pluginId}${key ? `:${key}` : ''}`;
 }
 
-/** Same-module former keys, then the cross-module ids a widget of the product may carry. */
-function formerIdsOf(pluginId: string, options: WidgetOptions | undefined): string[] {
+/** Same-module former keys, then the ids a widget of the product had under another module. */
+function formerIdsOf({ pluginId, official, options }: WidgetSlotEntry): string[] {
   const ids = (options?.formerKeys ?? []).map((k) => pluginPlacementId(pluginId, k || undefined));
-  if (isProductPlugin(pluginId)) ids.push(...(options?.formerIds ?? []));
+  if (official || pluginId.startsWith('@timon/')) ids.push(...(options?.formerIds ?? []));
   return ids;
 }
 
@@ -144,7 +145,7 @@ export function buildWidgetCatalog(
       ...(options?.tabTitle ? { tabTitle: options.tabTitle } : {}),
       ...(options?.liveCount ? { liveCount: true } : {}),
       ...(options?.placedByDefault ? { placedByDefault: true } : {}),
-      ...(formerIdsOf(entry.pluginId, options).length ? { formerIds: formerIdsOf(entry.pluginId, options) } : {}),
+      ...(formerIdsOf(entry).length ? { formerIds: formerIdsOf(entry) } : {}),
       // The declared zone is only a first-placement preference: the slot alone
       // cannot give it when two zones share it (the cockpit rails). Nothing checks
       // it here: the model does not know which zones are mounted, and a missing

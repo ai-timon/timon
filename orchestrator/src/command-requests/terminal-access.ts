@@ -8,23 +8,25 @@
  *    api-token: agents already have their own tools, and a token that leaked
  *    must not turn into an interactive shell;
  *  — the `terminal:open` permission (superadmin carries it implicitly);
- *  — the `TIMON_TERMINAL_WEB_ENABLED` setting.
+ *  — a terminal to open: the `terminal-web` module running, and its
+ *    `TIMON_TERMINAL_WEB_ENABLED` setting.
  * The first-run hole of `rejectIfDenied` (no account yet → open API) does
  * NOT apply here: no identity, no shell.
  */
-import { dbApi, type UserRow } from '../../db.js';
-import { settingBool } from '../../settings.js';
-import { isPersonAuth, type RequestAuth } from '../../users/identity.js';
-import { userAllows } from '../../users/permissions.js';
-import { apiError, type ApiErrorBody } from '../../api-error.js';
-export { isSameOriginUpgrade, upgradeAuth } from '../../users/upgrade-auth.js';
+import { dbApi, type UserRow } from '../db.js';
+import { moduleActive } from '../kernel/module-state.js';
+import { settingBool } from '../settings.js';
+import { isPersonAuth, type RequestAuth } from '../users/identity.js';
+import { userAllows } from '../users/permissions.js';
+import { apiError, type ApiErrorBody } from '../api-error.js';
+export { isSameOriginUpgrade, upgradeAuth } from '../users/upgrade-auth.js';
 
 export const TERMINAL_PERMISSION = 'terminal:open';
 
 export type TerminalDenial = 'unauthorized' | 'session_required' | 'forbidden' | 'disabled';
 
 export function terminalWebEnabled(): boolean {
-  return settingBool('TIMON_TERMINAL_WEB_ENABLED');
+  return moduleActive('@timon/terminal-web') && settingBool('TIMON_TERMINAL_WEB_ENABLED');
 }
 
 /** The decision for an already-resolved request identity. */

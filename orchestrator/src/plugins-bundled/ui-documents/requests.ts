@@ -1,6 +1,6 @@
 /**
  * The answer to a document (ADR-MCPUI D7), on the model of
- * `terminal-web/command-requests.ts`: the agent that showed a document with
+ * `command-requests/requests.ts`: the agent that showed a document with
  * `reply: true` gets the owner's answer in its call when it comes within a
  * short wait (`waitForDocumentReply`), else as a message between two turns
  * (`deliverLate`, shared as is). An unattended mission does not wait at all.

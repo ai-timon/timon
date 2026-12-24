@@ -4,8 +4,8 @@
  * may ask, only the owner's browser may answer, the text must be one plain
  * line, and a sandbox backend is never offered `allow`.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -13,16 +13,16 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 delete process.env.TIMON_TERMINAL_WEB_ENABLED;
 
-const { registerProposalRoute, isSingleLineCommand } = await import('./proposals.js');
-const { PENDING_REPLY, UNATTENDED_REPLY } = await import('./command-requests.js');
-const { dbApi } = await import('../../db.js');
-const { bus } = await import('../../bus.js');
-const { startNotificationResolver } = await import('../../notifications.js');
-const { invalidateSettingsCache } = await import('../../settings.js');
-import type { PermissionModel } from '../../backends/types.js';
+const { registerProposalRoute, isSingleLineCommand } = await import('./routes.js');
+const { PENDING_REPLY, UNATTENDED_REPLY } = await import('./requests.js');
+const { dbApi } = await import('../db.js');
+const { bus } = await import('../bus.js');
+const { startNotificationResolver } = await import('../notifications.js');
+const { invalidateSettingsCache } = await import('../settings.js');
+import type { PermissionModel } from '../backends/types.js';
 
 const stopResolver = startNotificationResolver();
 const owner = createTestAccount(dbApi, { email: 'owner@example.com', name: 'owner', passwordHash: 'x', isSuperadmin: true });
@@ -81,7 +81,7 @@ const server = createServer(app);
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 {
-  const { mountOfficialProviders } = await import('../../../tests/helpers/official-providers.js');
+  const { mountOfficialProviders } = await import('../../tests/helpers/official-providers.js');
   await mountOfficialProviders();
 }
 
@@ -455,7 +455,7 @@ test.describe('"I ran it" on a command card', { concurrency: false }, () => {
     assert.equal((await decide(denied.id, ownerBrowser, { decision: 'deny' })).status, 200);
     assert.equal((await reportRan(denied.id, ownerBrowser, {})).status, 409);
 
-    const { boundedOutput, MAX_REPORTED_OUTPUT_CHARS } = await import('./command-requests.js');
+    const { boundedOutput, MAX_REPORTED_OUTPUT_CHARS } = await import('./requests.js');
     const long = `${'a'.repeat(5_000)}${'b'.repeat(MAX_REPORTED_OUTPUT_CHARS)}`;
     const cut = boundedOutput(long);
     assert.match(cut, /^\[… 5000 characters cut from the start\]\nb+$/);

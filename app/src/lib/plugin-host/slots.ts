@@ -77,9 +77,9 @@ export type WidgetOptions = {
   /**
    * Product-internal, not part of the SDK: full placement ids a bundled
    * widget had under ANOTHER module (`plugin:@timon/kanban-code:Git` before
-   * `@timon/git`, TODO #275), or as a module before it was a package.
-   * Honoured only for the product's own (`isProductPlugin`): a third-party
-   * plugin cannot claim a product card's place.
+   * `@timon/git`, TODO #275), or while it was a module and not yet a package.
+   * Honoured only for a registration of the product (`official`): a
+   * third-party plugin cannot claim a product card's place.
    */
   formerIds?: readonly string[];
   /**
@@ -305,6 +305,8 @@ export type SlotEntry = {
   dictation?: DictationEngine;
   /** The part of a `mascot.parts` entry, checked; see `RegisterOptions.mascotPart`. */
   mascotPart?: MascotPart;
+  /** See `RegisterOptions.official`. */
+  official?: boolean;
   /** See `RegisterOptions.fallback`. */
   fallback?: boolean;
   /** Sort rank inside a list slot. See `RegisterOptions.order`. */
@@ -351,6 +353,8 @@ function collapseSlot(name: string, owner: string): void {
 export type RegisterOptions = {
   slot: string;
   pluginId: string;
+  /** Set by the loader, never by a plugin: a package Timon vouches for, a former module most often. */
+  official?: boolean;
   key?: string;
   /** Read by the placement host when the slot is of `widget` nature. */
   widget?: WidgetOptions;
@@ -515,7 +519,7 @@ export function register(options: RegisterOptions, Component: ComponentType = NO
 
   slot.entries.set(entryKey, {
     id, pluginId: options.pluginId, key: options.key, section: options.section, Component,
-    widget: options.widget, island: options.island, view: options.view, page: options.page, dictation: options.dictation, mascotPart: options.mascotPart, fallback: options.fallback,
+    widget: options.widget, island: options.island, view: options.view, page: options.page, dictation: options.dictation, mascotPart: options.mascotPart, official: options.official, fallback: options.fallback,
     order: options.order ?? Number.POSITIVE_INFINITY, seq: sequence,
   });
   registrations.set(id, { id, slot: options.slot, childSlots, disposed: false });

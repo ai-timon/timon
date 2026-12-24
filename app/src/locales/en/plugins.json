@@ -241,6 +241,14 @@
       "mcp-widget": {
         "label": "MCP",
         "description": "The chat's MCP card: switch the agent's MCP servers on and off."
+      },
+      "terminal-web": {
+        "label": "Built-in terminal",
+        "description": "A terminal inside Timon, for the accounts allowed to open one."
+      },
+      "tts": {
+        "label": "Speech",
+        "description": "Reads answers aloud."
       }
     },
     "modules": {
@@ -372,10 +380,6 @@
         "label": "Host terminal",
         "description": "Opens a terminal or the file manager on this machine."
       },
-      "@timon/terminal-web": {
-        "label": "Built-in terminal",
-        "description": "A terminal inside Timon, for the accounts allowed to open one."
-      },
       "@timon/ui-documents": {
         "label": "Documents in the chat",
         "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
@@ -387,10 +391,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Talk to an agent from Telegram."
-      },
-      "@timon/tts": {
-        "label": "Speech",
-        "description": "Reads answers aloud."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live voice",

@@ -26,7 +26,7 @@ import { auditRequest } from '../../users/audit-actor.js';
 import { forbidden, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { nestingDepth } from '../settings/island-model.js';
-import { defaultProposalWaitMs } from '../terminal-web/proposals.js';
+import { defaultProposalWaitMs } from '../../command-requests/routes.js';
 import {
   CreateBody,
   createUiDocument,

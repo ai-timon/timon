@@ -166,8 +166,15 @@ export class HttpService extends Service {
    * same reversibility as `router()`.
    */
   upgrade(route: UpgradeRoute): void {
-    this.upgrades.add(route);
-    this.ctx.effect(() => () => { this.upgrades.delete(route); });
+    this.upgradeFor(this.ctx, route);
+  }
+
+  /** The same, for a caller reached without injecting this service (the system API). */
+  upgradeFor(caller: Context, route: UpgradeRoute): void {
+    caller.effect(() => {
+      this.upgrades.add(route);
+      return () => { this.upgrades.delete(route); };
+    });
   }
 
   /**

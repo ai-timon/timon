@@ -432,11 +432,11 @@ test('T.7: choosing a theme requires theme:<short> or plugin:<id>; refusal is si
 
 test('a role written for a module still opens the package it became, and only that one', () => {
   const [module, id] = Object.entries(PACKAGED_MODULES)[0]!;
-  const packaged = plugin({ id, kind: ['widget', 'page'], route: '/former' });
+  const packaged = plugin({ id, kind: ['widget', 'page'], route: '/former', slots: ['nav.item', 'cockpit.widget'] });
   const kinds = [...packaged.kind, 'page:/former'];
   const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
 
-  for (const grant of [`plugin:${module}`, `plugin:${id}`, `widget:${id}`, 'page:/former']) {
+  for (const grant of [`plugin:${module}`, `plugin:${id}`, `widget:${id}`, 'page:/former', 'nav:former']) {
     const viewer = holding(grant);
     assert.equal(pluginVisible(packaged, viewer), true, grant);
     assert.equal(thirdPartyAssetVisible(viewer, id, kinds), true, `${grant}: its code follows its surface`);

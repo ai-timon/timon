@@ -9,7 +9,7 @@ import * as system from './system-kit';
 
 const NAMES = [
   'Link', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState',
+  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState',
   'useChatMcp', 'useChatProject', 'whileZoneVisible', 'widgetButtonClass',
 ];
 
@@ -34,4 +34,51 @@ test('its styles come before the app\'s, and leave with it', async (t) => {
   assert.equal(dom.window.document.head.firstElementChild?.textContent, '.a{}');
   dispose();
   assert.equal(dom.window.document.head.querySelector('style'), null);
+});
+
+test('a product page keeps its path, its name and its menu entry, behind the checks of a module', async (t) => {
+  const { fetchCapabilities, resetCapabilitiesCacheForTests } = await import('@/lib/capabilities');
+  const { navLabelOf } = await import('@/lib/nav-labels');
+  const { clientContext } = await import('./loader');
+  const { declareSlot, resetSlotsForTests, slotEntry, slotEntries } = await import('./slots');
+  resetSlotsForTests();
+  resetCapabilitiesCacheForTests();
+  for (const [name, kind] of [['page', 'keyed'], ['nav.item', 'list'], ['cockpit.widget', 'list']] as const) declareSlot(name, kind);
+  const before = globalThis.fetch;
+  t.after(() => { globalThis.fetch = before; resetSlotsForTests(); resetCapabilitiesCacheForTests(); });
+  const grant = async (hidden: string[], surfaces: object) => {
+    globalThis.fetch = async () => Response.json({ modules: [], ui: { hidden, home: '/' }, surfaces });
+    await fetchCapabilities(true);
+  };
+  const nothing = { pages: [], widgets: [], nav: [], plugins: [], themes: [], layouts: [] };
+  const shown = () => ({ page: slotEntry('page', '/brain') !== null, nav: slotEntries('nav.item').map((e) => e.key), card: slotEntries('cockpit.widget').length });
+  const Empty = () => null;
+  const mount = () => {
+    const ctx = clientContext('vault', ['page', 'nav.item', 'cockpit.widget'], undefined, [], false, true);
+    system.registerProductPage(ctx, { route: '/brain', Component: Empty, nav: { label: () => 'Brain', icon: Empty as never, order: 20, zone: 'nav.brain' } });
+    system.registerCockpitCard(ctx, { key: 'vault-graph', zone: 'cockpit.vault-graph', widget: {}, Component: Empty });
+    return ctx;
+  };
+
+  await grant([], { all: true });
+  const ctx = mount();
+  assert.deepEqual(shown(), { page: true, nav: ['/brain'], card: 1 });
+  assert.equal(slotEntries('nav.item')[0]?.order, 20);
+  assert.equal(navLabelOf('/brain/notes'), 'Brain');
+  await grant(['nav.brain'], { all: true });
+  assert.deepEqual(shown(), { page: true, nav: [], card: 1 }, 'a hidden entry leaves the page its address');
+  await grant([], { ...nothing, widgets: ['vault'], plugins: ['@timon/vault', 'vault'] });
+  assert.deepEqual(shown(), { page: true, nav: [], card: 1 }, 'the card brings no menu entry: the page gate refuses that address');
+  await grant([], { ...nothing, plugins: ['somebody-else'] });
+  assert.deepEqual(shown(), { page: false, nav: [], card: 0 }, 'a role without the package');
+  await grant([], { ...nothing, pages: ['/brain'] });
+  assert.deepEqual(shown(), { page: true, nav: ['/brain'], card: 0 });
+  ctx.dispose();
+  assert.deepEqual(shown(), { page: false, nav: [], card: 0 });
+  assert.equal(navLabelOf('/brain'), null);
+
+  await grant(['nav.brain', 'cockpit.vault-graph'], { all: true });
+  const late = mount();
+  assert.deepEqual(shown(), { page: true, nav: [], card: 0 }, 'capabilities already known hide it from the start');
+  late.dispose();
 });
