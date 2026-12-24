@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { agentFace, type PickableAgent } from './use-agents';
-import { FaceAgent } from './agent-avatar';
+import { agentFace, type PickableAgent } from '@/lib/installed-agents';
+import { FaceAgent } from '@/components/agent-face';
 
 // The test runner compiles JSX to `React.createElement`.
 Object.defineProperty(globalThis, 'React', { value: React, configurable: true, writable: true });

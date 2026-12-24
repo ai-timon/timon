@@ -4,9 +4,9 @@ import { useRef, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { FaceAgent, faceFrame } from './agent-avatar';
+import { FaceAgent, faceFrame } from '@/components/agent-face';
 import type { ModeAgent } from './instances';
-import { agentFace, type PickableAgent, type KnownProject } from './use-agents';
+import { agentFace, type PickableAgent, type KnownProject } from '@/lib/installed-agents';
 
 /**
  * The row of agents on top of the card — the card's only picture of who it

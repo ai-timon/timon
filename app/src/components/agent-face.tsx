@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { LiveAgentMascot } from '@/components/mascot/live-agent-mascot';
-import type { Visage } from './use-agents';
+import type { Visage } from '@/lib/installed-agents';
 
 /**
  * The frame classes a caller puts around `FaceAgent` (round clip, border,

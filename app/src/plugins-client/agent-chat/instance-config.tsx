@@ -5,14 +5,14 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { FramedFace } from './agent-avatar';
+import { FramedFace } from '@/components/agent-face';
 import { AgentPicker } from './agent-picker';
 import {
   newInstanceId,
   type AgentChatInstance,
   type SubAgent,
 } from './instances';
-import { useAgents, useProjects, agentFace, type PickableAgent } from './use-agents';
+import { useAgents, useProjects, agentFace, type PickableAgent } from '@/lib/installed-agents';
 
 const CHAMP =
   'w-full rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-[12px] outline-none focus:border-primary/60 [@media_(pointer:coarse)]:text-[16px]';

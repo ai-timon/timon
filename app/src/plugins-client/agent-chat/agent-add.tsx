@@ -7,7 +7,7 @@ import { Plus } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { AgentPicker } from './agent-picker';
-import type { PickableAgent, KnownProject } from './use-agents';
+import type { PickableAgent, KnownProject } from '@/lib/installed-agents';
 import { NativeViewCover } from '@/lib/native-view-cover';
 
 const LARGEUR = 264;

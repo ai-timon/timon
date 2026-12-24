@@ -7,13 +7,13 @@ import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/intl';
 import { foldText } from '@/lib/multichat-rail';
 import { cn } from '@/lib/utils';
-import { FramedFace } from './agent-avatar';
+import { FramedFace } from '@/components/agent-face';
 import {
   findProject,
   agentFace,
   type PickableAgent,
   type KnownProject,
-} from './use-agents';
+} from '@/lib/installed-agents';
 import { agentLabel } from '@/lib/agent-label';
 
 /**

@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { LogoField } from '@/components/logo-field';
 import { t } from '@/lib/i18n';
 import type { Customization } from './instances';
-import type { Visage } from './use-agents';
+import type { Visage } from '@/lib/installed-agents';
 
 /**
  * Nickname and photo of one agent, on this card only: the agent itself is not

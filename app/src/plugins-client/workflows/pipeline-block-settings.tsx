@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { hasKey, t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { planPipelineOptions, unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
-import { useProjects } from '@/plugins-client/agent-chat/use-agents';
+import { useProjects } from '@/lib/installed-agents';
 import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
 import { pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref } from './pipeline-block-model';
 import type { Workflow, WorkflowNode } from './types';

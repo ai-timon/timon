@@ -25,7 +25,7 @@ import {
   removeAgent,
   type AgentChatInstance,
 } from './instances';
-import { useAgents, useProjects, agentFace, findAgent } from './use-agents';
+import { useAgents, useProjects, agentFace, findAgent } from '@/lib/installed-agents';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 
 // Loaded on demand: statically imported, it weighed on every page of the app.
