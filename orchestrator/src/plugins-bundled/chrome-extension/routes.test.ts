@@ -636,7 +636,7 @@ test('a tool permission shows one line and is allowed or refused once', async ()
 test('a command to decide can be allowed or dismissed, never pasted, and only by its owner', async () => {
   const missionId = randomUUID();
   dbApi.createMission(missionId, 'control-bot', 'brief', { channel: 'chrome' }, robinId);
-  const { createCommandRequest } = await import('../terminal-web/command-requests.js');
+  const { createCommandRequest } = await import('../../command-requests/requests.js');
   const id = randomUUID();
   createCommandRequest({ id, mission: dbApi.getMission(missionId)!, owner: dbApi.getUserById(robinId)!, command: 'sudo make install', model: 'mcp-bridge' });
   const { token: robinToken } = await authorize(robin);

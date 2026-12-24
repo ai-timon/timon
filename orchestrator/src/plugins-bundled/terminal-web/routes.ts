@@ -5,7 +5,7 @@
  *   GET    /api/terminal/web                    status, persistence (host / in-process / not-started), the caller's sessions
  *   POST   /api/terminal/web/sessions           { cwd?, cols?, rows? }
  *   DELETE /api/terminal/web/sessions/:id
- *   POST   /api/terminal/web/proposals          an agent proposes a command (proposals.ts)
+ *   POST   /api/terminal/web/proposals          an agent proposes a command (command-requests/routes.ts)
  *   GET    /api/terminal/web/sessions/:id/ws    WebSocket upgrade
  *
  * Wire protocol (JSON text frames):
@@ -26,13 +26,13 @@ import { auditRequest } from '../../users/audit-actor.js';
 import { trackDeviceConnection } from '../../users/device-connections.js';
 import { trackLiveConnection } from '../../users/live-connections.js';
 import { reauthenticate } from '../http/auth.js';
-import { decideAccess, denialBody, denialStatus, isSameOriginUpgrade } from './access.js';
+import { decideAccess, denialBody, denialStatus, isSameOriginUpgrade } from '../../command-requests/terminal-access.js';
 import type { RequestAuth } from '../../users/identity.js';
 import type { UpgradeRoute } from '../../kernel/http-service.js';
 import { TerminalLimitError, type ServerMessage } from '../../terminal-host/sessions.js';
 import { loadNodePty } from '../../terminal-host/pty.js';
 import { defaultCwd, resolveShell, shellEnv } from './shell.js';
-import { registerProposalRoute } from './proposals.js';
+import { registerProposalRoute } from '../../command-requests/routes.js';
 import type { AttachHandle, SessionStore } from './store.js';
 import { apiError } from '../../api-error.js';
 
@@ -176,7 +176,7 @@ export function createUpgradeHandler(sessions: SessionStore): UpgradeRoute & { c
     if (!id) { socket.destroy(); return; }
     if (!isSameOriginUpgrade(req)) { refuse(socket, 403, 'Forbidden'); return; }
     // Any identity is not enough for a shell: a person, with the permission,
-    // and the setting on (`access.ts`).
+    // and the setting on (`command-requests/terminal-access.ts`).
     const access = decideAccess(auth);
     if ('denied' in access) {
       refuse(socket, denialStatus(access.denied), access.denied === 'unauthorized' ? 'Unauthorized' : 'Forbidden');

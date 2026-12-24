@@ -29,7 +29,7 @@ import { deliverLate } from '../../late-delivery.js';
 import { createNotification } from '../../notifications.js';
 import { daemonMessage } from '../../daemon-message.js';
 import { auditRequest } from '../../users/audit-actor.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
 import type { ProposalProblem } from './widget-model.js';
 import { isPersonAuth } from '../../users/identity.js';
 import { apiError } from '../../api-error.js';

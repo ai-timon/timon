@@ -7886,7 +7886,7 @@ function openMissionSession(
     emit,
     requestPermission: permissionHost(missionId, agentName, sessionPermissionGate, (command) => {
       // Loaded here, not at module load: `command-requests.ts` imports this file.
-      import('./plugins-bundled/terminal-web/command-requests.js')
+      import('./command-requests/requests.js')
         .then(({ relayPasteReply }) => relayPasteReply(missionId, command))
         .catch((err: unknown) => console.warn(`[${backend.name}:${missionId.slice(0, 8)}] paste relay: ${(err as Error).message}`));
     }),

@@ -2,23 +2,23 @@
  * An agent asks its owner to decide on a command it cannot run itself.
  *
  * The agent never writes to a shell. Its request becomes a card in its
- * mission's conversation (`command-requests.ts`); the owner allows it (the
+ * mission's conversation (`requests.ts`); the owner allows it (the
  * agent runs it), pastes it (their browser types it into the project's
  * terminal WITHOUT the final Enter, through their own WebSocket) or refuses
  * it. Every route a browser calls here is the owner's alone, from a human
- * browser session: the web terminal's rule (`access.ts`) holds for the cards
+ * browser session: the web terminal's rule (`terminal-access.ts`) holds for the cards
  * that lead to it.
  */
 import type { Request, Response, Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { isAutonomousMission, missionPermissionModel } from '../../agent.js';
-import { splitCardMessage } from '../../chat-post.js';
-import type { PermissionModel } from '../../backends/types.js';
-import { dbApi, type MissionRow, type UserRow } from '../../db.js';
-import { auditRequest } from '../../users/audit-actor.js';
-import { forbidden, isPersonAuth } from '../../users/identity.js';
-import { decideAccess, denialBody, denialStatus } from './access.js';
+import { isAutonomousMission, missionPermissionModel } from '../agent.js';
+import { splitCardMessage } from '../chat-post.js';
+import type { PermissionModel } from '../backends/types.js';
+import { dbApi, type MissionRow, type UserRow } from '../db.js';
+import { auditRequest } from '../users/audit-actor.js';
+import { forbidden, isPersonAuth } from '../users/identity.js';
+import { decideAccess, denialBody, denialStatus } from './terminal-access.js';
 import {
   COMMAND_DECISIONS,
   commandReply,
@@ -38,8 +38,8 @@ import {
   resolveCommandRequest,
   UNATTENDED_REPLY,
   waitForDecision,
-} from './command-requests.js';
-import { apiError } from '../../api-error.js';
+} from './requests.js';
+import { apiError } from '../api-error.js';
 
 export { isSingleLineCommand, MAX_COMMAND_CHARS, proposalOrigin };
 

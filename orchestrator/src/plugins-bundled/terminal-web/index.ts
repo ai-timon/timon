@@ -4,7 +4,7 @@
  * capability required: unlike `terminal-native`, it needs no graphical
  * session, so it works on a headless server reached from a phone.
  *
- * Access rules: `access.ts`. Sessions survive their clients
+ * Access rules: `command-requests/terminal-access.ts`. Sessions survive their clients
  * (`terminal-host/sessions.ts`) and, through the terminal host, a daemon
  * restart (`hosted.ts`).
  */
@@ -21,7 +21,7 @@ import { settingInt } from '../../settings.js';
 import { hostFiles, type HostFiles } from '../../terminal-host/protocol.js';
 import { nodePtySpawner } from '../../terminal-host/pty.js';
 import { TerminalSessions } from '../../terminal-host/sessions.js';
-import { expireStaleCommandRequests } from './command-requests.js';
+import { expireStaleCommandRequests } from '../../command-requests/requests.js';
 import { HostedSessions } from './hosted.js';
 import { createUpgradeHandler, registerRoutes } from './routes.js';
 import { localStore, type SessionStore } from './store.js';

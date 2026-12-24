@@ -19,7 +19,7 @@ delete process.env.TIMON_TERMINAL_WEB_ENABLED;
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes, createUpgradeHandler, matchTerminalWsPath } = await import('./routes.js');
-const { upgradeAuth } = await import('./access.js');
+const { upgradeAuth } = await import('../../command-requests/terminal-access.js');
 const { createHttpPlugin } = await import('../../kernel/http-service.js');
 const { Context } = await import('@deepseek-ai/cordis');
 const { TerminalSessions } = await import('../../terminal-host/sessions.js');

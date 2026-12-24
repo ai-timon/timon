@@ -25,22 +25,22 @@
  * see: "I ran it" (`reportCommandRun`) is how its result comes back, as a
  * message carrying the output they chose to paste (the `done` status).
  */
-import { daemonMessage } from '../../daemon-message.js';
-import { getAgent, missionPermissionModel } from '../../agent.js';
-import type { PermissionModel } from '../../backends/types.js';
-import { agentForbiddenCommand, agentForbiddenKind } from '../../backends/command-policy.js';
-import { inputCommand } from '../../cross-project-writes.js';
-import { bus } from '../../bus.js';
-import { postCardMessage } from '../../chat-post.js';
-import { agentStillListening, deliverLate, LIVE_DELIVERY, type LateDelivery } from '../../late-delivery.js';
+import { daemonMessage } from '../daemon-message.js';
+import { getAgent, missionPermissionModel } from '../agent.js';
+import type { PermissionModel } from '../backends/types.js';
+import { agentForbiddenCommand, agentForbiddenKind } from '../backends/command-policy.js';
+import { inputCommand } from '../cross-project-writes.js';
+import { bus } from '../bus.js';
+import { postCardMessage } from '../chat-post.js';
+import { agentStillListening, deliverLate, LIVE_DELIVERY, type LateDelivery } from '../late-delivery.js';
 
 export { agentStillListening, deliverLate, type LateDelivery };
-import { dbApi, type CardOriginKind, type CommandRequestRow, type CommandRequestStatus, type MissionRow, type UserRow } from '../../db.js';
-import { createNotification } from '../../notifications.js';
-import { moduleActive } from '../../kernel/module-state.js';
-import { taskProjectSlug } from '../../task-project.js';
-import { userAllows } from '../../users/permissions.js';
-import { TERMINAL_PERMISSION, terminalWebEnabled } from './access.js';
+import { dbApi, type CardOriginKind, type CommandRequestRow, type CommandRequestStatus, type MissionRow, type UserRow } from '../db.js';
+import { createNotification } from '../notifications.js';
+import { moduleActive } from '../kernel/module-state.js';
+import { taskProjectSlug } from '../task-project.js';
+import { userAllows } from '../users/permissions.js';
+import { TERMINAL_PERMISSION, terminalWebEnabled } from './terminal-access.js';
 
 export const MAX_COMMAND_CHARS = 2_000;
 

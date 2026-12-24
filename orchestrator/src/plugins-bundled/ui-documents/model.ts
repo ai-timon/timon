@@ -13,7 +13,7 @@ import { bus } from '../../bus.js';
 import { postCardMessage } from '../../chat-post.js';
 import { createNotification } from '../../notifications.js';
 import { dbApi, type MissionRow, type UiDocumentBridge, type UiDocumentOriginKind, type UiDocumentRow } from '../../db.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
 import { UI_DOCUMENT_BOOTSTRAP } from './bootstrap.js';
 import type { UiDocumentView, UiDocumentActor } from '../../plugins/sdk-contract/ui-documents.js';
 export type { UiDocumentView, UiDocumentActor } from '../../plugins/sdk-contract/ui-documents.js';
