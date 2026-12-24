@@ -18,7 +18,7 @@ import { registerRoutes as registerProjectTodoRoutes } from './project-todo-rout
 import { seedBundledPipelines } from '../../pipelines.js';
 import { startDispatcher } from '../../dispatcher.js';
 import { startTaskChain } from '../../task-chain.js';
-import { startWake } from '../../wake.js';
+import { sweepBlockedTasksAtBoot } from '../../wake.js';
 import { startIntegrationPoller } from '../../integration-poller.js';
 import { startPluginJobSteps } from '../../plugin-job-steps.js';
 import { watchIssueOutcomes } from '../../issue-outcome.js';
@@ -50,7 +50,7 @@ import {
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    /** Ordering token (dispatcher, chain and wake loop are armed) and the TO DO API. */
+    /** Ordering token (dispatcher and chain are armed) and the TO DO API. */
     kanban: { todos: TodoApi };
   }
 }
@@ -92,14 +92,16 @@ export function apply(ctx: Context): void {
 
   seedBundledPipelines();
 
-  // LOAD-BEARING ORDER: `startDispatcher` registers `watchMissionComplete`,
-  // which MUST stay the first consumer of `mission_complete` — it is the one
-  // that turns a suffered death into BLOCKED, and the only path for a mission
-  // dead without closing its task. The effects of one `apply` run in
-  // writing order, so this order is the guarantee.
+  // `startDispatcher` registers `watchMissionComplete`, which MUST stay the
+  // first consumer of `mission_complete` — it is the one that turns a suffered
+  // death into BLOCKED, and the only path for a mission dead without closing
+  // its task. It puts itself at the head of the bus: the order here does not
+  // matter to it (`mission-complete-order.test.ts`).
   ctx.effect(() => startDispatcher(settingInt('DISPATCHER_INTERVAL_MS')));
   ctx.effect(() => startTaskChain());
-  ctx.effect(() => startWake());
+  // The wake loop itself belongs to the missions; what the board owes it is the
+  // tasks left BLOCKED while nothing was listening.
+  sweepBlockedTasksAtBoot();
   // Learns when the pull request of a job is merged or closed; reaches the
   // network only while one is open.
   ctx.effect(() => startIntegrationPoller());
