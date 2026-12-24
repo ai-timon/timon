@@ -4,8 +4,8 @@
  * without `terminal:open`, the setting off, a cross-site WebSocket — all
  * refused, and nobody reaches another user's session.
  */
-import { createTestAccount, grantTestPermissions } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -14,20 +14,23 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { WebSocket } from 'ws';
 
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 delete process.env.TIMON_TERMINAL_WEB_ENABLED;
 
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes, createUpgradeHandler, matchTerminalWsPath } = await import('./routes.js');
-const { upgradeAuth } = await import('./access.js');
-const { createHttpPlugin } = await import('../../kernel/http-service.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes, createUpgradeHandler, matchTerminalWsPath } = await import('../../../plugins/terminal-web/src/routes.js');
+const { useTimon } = await import('../../../plugins/terminal-web/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('terminal-web'));
+const { upgradeAuth } = await import('../command-requests/terminal-access.js');
+const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { Context } = await import('@deepseek-ai/cordis');
-const { TerminalSessions } = await import('../../terminal-host/sessions.js');
-const { localStore } = await import('./store.js');
-const { dbApi } = await import('../../db.js');
-const { hashSessionToken } = await import('../../users/session.js');
-const { setSetting } = await import('../../settings.js');
-const { createProject } = await import('../../projects.js');
+const { TerminalSessions } = await import('../terminal-host/sessions.js');
+const { localStore } = await import('../terminal-host/store.js');
+const { dbApi } = await import('../db.js');
+const { hashSessionToken } = await import('../users/session.js');
+const { setSetting } = await import('../settings.js');
+const { createProject } = await import('../projects.js');
 const { mkdtempSync } = await import('node:fs');
 const { tmpdir } = await import('node:os');
 const { join } = await import('node:path');
@@ -227,8 +230,8 @@ test.describe('terminal-web access', { concurrency: false }, () => {
   });
 
   test('WebSocket: a shell a paired device opened closes when the device is revoked', { timeout: 8000 }, async () => {
-    const devices = await import('../../users/devices.js');
-    const { deviceConnectionCount } = await import('../../users/device-connections.js');
+    const devices = await import('../users/devices.js');
+    const { deviceConnectionCount } = await import('../users/device-connections.js');
     const owner = dbApi.getUserByEmail('granted@example.com')!;
     const { code } = devices.issuePairingCode(owner.id);
     const paired = devices.redeemPairingCode({ code, name: 'Relay', ip: null, userAgent: null });
@@ -251,7 +254,7 @@ test.describe('terminal-web access', { concurrency: false }, () => {
   });
 
   test('WebSocket: an open shell closes at once when its account\'s access is revoked', { timeout: 8000 }, async () => {
-    const { liveConnectionCount } = await import('../../users/live-connections.js');
+    const { liveConnectionCount } = await import('../users/live-connections.js');
     const cookie = makeUser('revoked-shell@example.com', false, ['terminal:open']);
     const owner = dbApi.getUserByEmail('revoked-shell@example.com')!;
     const { session } = await (await create(cookie)).json() as { session: { id: string } };
@@ -269,7 +272,7 @@ test.describe('terminal-web access', { concurrency: false }, () => {
   });
 
   test('WebSocket: an open shell closes at the next sweep once the terminal right is withdrawn', { timeout: 8000 }, async () => {
-    const { sweepLiveConnections } = await import('../../users/live-connections.js');
+    const { sweepLiveConnections } = await import('../users/live-connections.js');
     const cookie = makeUser('narrowed-shell@example.com', false, ['terminal:open']);
     const owner = dbApi.getUserByEmail('narrowed-shell@example.com')!;
     const keep = await (await create(granted)).json() as { session: { id: string } };

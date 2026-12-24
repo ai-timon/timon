@@ -242,10 +242,6 @@
         "label": "Browser-Aufnahme",
         "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
       },
-      "@timon/terminal-web": {
-        "label": "Eingebautes Terminal",
-        "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
-      },
       "@timon/ui-documents": {
         "label": "Dokumente im Chat",
         "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
@@ -257,10 +253,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
-      },
-      "@timon/tts": {
-        "label": "Sprachausgabe",
-        "description": "Text-to-Speech für die Ausgabe von Missionen."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live-Stimme",
@@ -610,6 +602,14 @@
       "terminal-native": {
         "label": "Host-Terminal",
         "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
+      },
+      "terminal-web": {
+        "label": "Eingebautes Terminal",
+        "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
+      },
+      "tts": {
+        "label": "Sprachausgabe",
+        "description": "Text-to-Speech für die Ausgabe von Missionen."
       }
     }
   },

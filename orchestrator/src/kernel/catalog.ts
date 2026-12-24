@@ -70,10 +70,8 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/browser-recording', name: './plugins-bundled/browser-recording/index.js', tier: 'opt', dependsOn: ['@timon/browser-embedded'] },
   // The host's mouse and keyboard for an agent that has `computer_use`; the desktop app does the acting.
   { id: '@timon/computer-use', name: './plugins-bundled/computer-use/index.js', tier: 'opt', requires: [] },
-  { id: '@timon/terminal-web', name: './plugins-bundled/terminal-web/index.js', tier: 'opt' },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   { id: '@timon/telegram', name: './plugins-bundled/telegram/index.js', tier: 'opt' },
-  { id: '@timon/tts', name: './plugins-bundled/tts/index.js', tier: 'opt' },
   { id: '@timon/gpt-live', name: './plugins-bundled/gpt-live/index.js', tier: 'opt' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },

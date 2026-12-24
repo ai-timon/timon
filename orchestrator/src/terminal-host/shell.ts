@@ -3,8 +3,8 @@
  */
 import { existsSync, statSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
-import { findPwsh } from '../../host/powershell.js';
-import { settingStr } from '../../settings.js';
+import { findPwsh } from '../host/powershell.js';
+import { settingStr } from '../settings.js';
 
 /**
  * Login shell of the daemon's user. `$SHELL` is often missing under a

@@ -35,8 +35,11 @@ export type PublicPlugin = {
   dictation?: unknown;
   /** A mascot pack's parts, by look field (`timon.mascot`): what its drawings are admitted against. */
   mascot?: unknown;
-  /** `digest`: line-ending-blind code identity, absent from older daemons (`remote-plugins.ts`). */
-  client: { url: string; rev: string; digest?: string; slots: string[]; permissions?: string[] } | null;
+  /**
+   * `digest`: line-ending-blind code identity, absent from older daemons (`remote-plugins.ts`).
+   * `system`: this computer's daemon vouches for the package, which holds the system API.
+   */
+  client: { url: string; rev: string; digest?: string; slots: string[]; permissions?: string[]; system?: boolean } | null;
 };
 type ClientModule = { apply(context: ClientContext): void | (() => void) | Promise<void | (() => void)> };
 /** Inferred, not imported from the SDK: `app/sdk-guards/sdk-mirrors.ts` holds it to `ClientContext`. */
@@ -204,7 +207,7 @@ async function readChromePrefs(response: Response | null): Promise<ChromePrefs> 
   }
 }
 
-export function clientContext(id: string, declaredSlots: readonly string[], subscribeSse: typeof sseOn = sseOn, permissions: readonly string[] = [], mayOccupyRoot = false) {
+export function clientContext(id: string, declaredSlots: readonly string[], subscribeSse: typeof sseOn = sseOn, permissions: readonly string[] = [], mayOccupyRoot = false, official = false) {
   // What the browser checks on its own (`browser:control`), for this load only.
   const effects: Array<() => void> = [grantClientPermissions(id, permissions)];
   // What `ctx.notices` pushed leaves with the plugin, like its slot entries.
@@ -255,9 +258,10 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
             throw new Error(`Plugin ${id}: a page registers under its route (\`/acme\`), not \`${options.key ?? ''}\`.`);
           }
           const reserved = reservedRouteSegment(options.key);
-          if (reserved) throw new Error(`Plugin ${id} cannot register page ${options.key}: \`${reserved}\` is a route of the product.`);
+          // A page of the product may live in a package Timon vouches for.
+          if (reserved && !official) throw new Error(`Plugin ${id} cannot register page ${options.key}: \`${reserved}\` is a route of the product.`);
         }
-        const dispose = register({ ...options, pluginId: id }, Component);
+        const dispose = register({ ...options, pluginId: id, official }, Component);
         effects.push(dispose);
         return dispose;
       },
@@ -365,7 +369,7 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
   }
   for (const plugin of wanted.values()) {
     if (!plugin.client || loaded.has(plugin.id)) continue;
-    const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel));
+    const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel), plugin.client.system === true);
     try {
       const url = `/api/ui/plugin-bundles/${encodeURIComponent(plugin.id)}?rev=${encodeURIComponent(plugin.client.rev)}`;
       const module = await loadClientModule(url);

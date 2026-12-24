@@ -20,7 +20,7 @@ import { taskProjectSlug } from '../task-project.js';
 import { scopedDb } from '../users/scoped-db.js';
 import {
   commandRequestView, offeredChoices, resolveCommandRequest,
-} from '../plugins-bundled/terminal-web/command-requests.js';
+} from '../command-requests/requests.js';
 
 const LIST_MAX = 50;
 const TEXT_MAX = 300;

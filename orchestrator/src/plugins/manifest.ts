@@ -1494,7 +1494,9 @@ function kindMismatch(manifest: PluginManifest): string | null {
   if (kinds.includes('page')) {
     if (!manifest.route) return '`kind: page` without `route` — a page is mounted by its route.';
     const reserved = reservedRouteSegment(manifest.route);
-    if (reserved) return `\`route: ${manifest.route}\` is under \`${reserved}\`, a route of the product — a page takes a path of its own, such as one named after the plugin.`;
+    // A page of the product may live in a package. `system` is what says so, and
+    // the loader refuses it to any package Timon does not vouch for (`systemRefusal`).
+    if (reserved && !manifest.system) return `\`route: ${manifest.route}\` is under \`${reserved}\`, a route of the product — a page takes a path of its own, such as one named after the plugin.`;
   } else if (manifest.route) {
     return '`route` is only read for `kind: page`.';
   }

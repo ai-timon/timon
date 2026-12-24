@@ -5,7 +5,6 @@
  *   GET    /api/terminal/web                    status, persistence (host / in-process / not-started), the caller's sessions
  *   POST   /api/terminal/web/sessions           { cwd?, cols?, rows? }
  *   DELETE /api/terminal/web/sessions/:id
- *   POST   /api/terminal/web/proposals          an agent proposes a command (proposals.ts)
  *   GET    /api/terminal/web/sessions/:id/ws    WebSocket upgrade
  *
  * Wire protocol (JSON text frames):
@@ -16,43 +15,32 @@ import type { IncomingMessage } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import type { Duplex } from 'node:stream';
 import type { Request, Router } from 'express';
-import { WebSocketServer, type WebSocket } from 'ws';
-import { z } from 'zod';
-import { dbApi } from '../../db.js';
-import { getAgent } from '../../agent.js';
-import { readMeta } from '../../projects.js';
-import { isKnownCwd } from '../../known-cwd.js';
-import { auditRequest } from '../../users/audit-actor.js';
-import { trackDeviceConnection } from '../../users/device-connections.js';
-import { trackLiveConnection } from '../../users/live-connections.js';
-import { reauthenticate } from '../http/auth.js';
-import { decideAccess, denialBody, denialStatus, isSameOriginUpgrade } from './access.js';
-import type { RequestAuth } from '../../users/identity.js';
-import type { UpgradeRoute } from '../../kernel/http-service.js';
-import { TerminalLimitError, type ServerMessage } from '../../terminal-host/sessions.js';
-import { loadNodePty } from '../../terminal-host/pty.js';
-import { defaultCwd, resolveShell, shellEnv } from './shell.js';
-import { registerProposalRoute } from './proposals.js';
-import type { AttachHandle, SessionStore } from './store.js';
-import { apiError } from '../../api-error.js';
+import type { WebSocket } from 'ws';
+import type { UpgradeRoute } from '../../../orchestrator/src/system-api/http.js';
+import type { AttachHandle, ServerMessage, SessionStore, TerminalScope } from '../../../orchestrator/src/system-api/terminal.js';
+import type { RequestAuth } from '../../../orchestrator/src/users/identity.js';
+import { timon, type Timon } from './timon.js';
 
 /** Same shapes as a project slug and an agent name elsewhere in the daemon. */
-const ScopeBody = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('project'), slug: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/) }),
-  z.object({ kind: z.literal('agent'), name: z.string().min(1).max(128) }),
-]);
+function schemas(z: Timon['kit']['z']) {
+  const ScopeBody = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('project'), slug: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/) }),
+    z.object({ kind: z.literal('agent'), name: z.string().min(1).max(128) }),
+  ]);
 
-const CreateBody = z.object({
-  cwd: z.string().max(4096).optional(),
-  scope: ScopeBody.optional(),
-  cols: z.number().int().optional(),
-  rows: z.number().int().optional(),
-}).strict();
+  const CreateBody = z.object({
+    cwd: z.string().max(4096).optional(),
+    scope: ScopeBody.optional(),
+    cols: z.number().int().optional(),
+    rows: z.number().int().optional(),
+  }).strict();
 
-const ClientMessage = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('input'), data: z.string().max(65_536) }),
-  z.object({ type: z.literal('resize'), cols: z.number(), rows: z.number() }),
-]);
+  const ClientMessage = z.discriminatedUnion('type', [
+    z.object({ type: z.literal('input'), data: z.string().max(65_536) }),
+    z.object({ type: z.literal('resize'), cols: z.number(), rows: z.number() }),
+  ]);
+  return { CreateBody, ClientMessage };
+}
 
 /** Matches the stream path; the id is a UUID, nothing else is accepted. */
 const WS_PATH_RE = /^\/api\/terminal\/web\/sessions\/([0-9a-f-]{36})\/ws(?:\?.*)?$/i;
@@ -67,7 +55,11 @@ export function matchTerminalWsPath(url: string | undefined): string | null {
 const PING_MS = 30_000;
 
 export function registerRoutes(app: Router, sessions: SessionStore): void {
-  registerProposalRoute(app);
+  const { decideAccess, denialBody, denialStatus, isKnownCwd, defaultCwd, LimitError } = timon.terminal;
+  const { apiError } = timon.kit;
+  const { auditRequest } = timon.identity;
+  const { CreateBody } = schemas(timon.kit.z);
+
   app.get('/api/terminal/web', async (req, res) => {
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     const access = decideAccess(req.auth);
@@ -75,7 +67,7 @@ export function registerRoutes(app: Router, sessions: SessionStore): void {
       res.json({ enabled: false, reason: access.denied, sessions: [] });
       return;
     }
-    if (!loadNodePty()) {
+    if (!timon.terminal.available()) {
       res.json({ enabled: false, reason: 'pty_unavailable', sessions: [] });
       return;
     }
@@ -105,16 +97,16 @@ export function registerRoutes(app: Router, sessions: SessionStore): void {
       }
       cwd = requested;
     }
-    const { shell, args } = resolveShell();
+    const { shell, args, env } = timon.terminal.shell();
     try {
       const session = await sessions.create(access.user.id, {
-        shell, args, cwd, env: shellEnv(), cols: parsed.data.cols, rows: parsed.data.rows,
+        shell, args, cwd, env, cols: parsed.data.cols, rows: parsed.data.rows,
         scope: scope ? scopeKey(scope) : null,
       });
       auditRequest(req, 'terminal.open', session.id);
       res.status(201).json({ session });
     } catch (err) {
-      if (err instanceof TerminalLimitError) { res.status(429).json(apiError('terminal_limit', err.message, { detail: err.message })); return; }
+      if (err instanceof LimitError) { res.status(429).json(apiError('terminal_limit', err.message, { detail: err.message })); return; }
       const message = (err as Error).message;
       if (message === 'pty_unavailable') res.status(501).json(apiError('pty_unavailable', message));
       else res.status(500).json(apiError('terminal_start_failed', 'could not start the shell'));
@@ -130,9 +122,8 @@ export function registerRoutes(app: Router, sessions: SessionStore): void {
   });
 }
 
-type Scope = z.infer<typeof ScopeBody>;
 
-export function scopeKey(scope: Scope): string {
+export function scopeKey(scope: TerminalScope): string {
   return scope.kind === 'project' ? `project:${scope.slug}` : `agent:${scope.name}`;
 }
 
@@ -141,9 +132,9 @@ export function scopeKey(scope: Scope): string {
  * by the browser: the project's folder, or the agent's working directory.
  * Null when it is unknown or gone — the shell then starts in the home folder.
  */
-function scopeCwd(scope: Scope): string | null {
+function scopeCwd(scope: TerminalScope): string | null {
   try {
-    const dir = scope.kind === 'project' ? readMeta(scope.slug).cwd : getAgent(scope.name)?.cwd;
+    const dir = timon.terminal.scopeCwd(scope);
     return dir && isDirectory(dir) ? dir : null;
   } catch {
     return null;
@@ -169,14 +160,16 @@ function peerIp(req: IncomingMessage): string | null {
  * client gets a plain HTTP status and never a socket.
  */
 export function createUpgradeHandler(sessions: SessionStore): UpgradeRoute & { close: () => void } {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
+  const { auditAttach, decideAccess, denialStatus, isSameOriginUpgrade } = timon.terminal;
+  const { reauthenticate, trackDeviceConnection, trackLiveConnection } = timon.identity;
+  const wss = new timon.http.WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
 
   const handle = (req: IncomingMessage, socket: Duplex, head: Buffer, auth: RequestAuth | undefined): void => {
     const id = matchTerminalWsPath(req.url);
     if (!id) { socket.destroy(); return; }
     if (!isSameOriginUpgrade(req)) { refuse(socket, 403, 'Forbidden'); return; }
     // Any identity is not enough for a shell: a person, with the permission,
-    // and the setting on (`access.ts`).
+    // and the setting on (`timon.terminal.decideAccess`).
     const access = decideAccess(auth);
     if ('denied' in access) {
       refuse(socket, denialStatus(access.denied), access.denied === 'unauthorized' ? 'Unauthorized' : 'Forbidden');
@@ -209,7 +202,7 @@ export function createUpgradeHandler(sessions: SessionStore): UpgradeRoute & { c
         });
         ws.once('close', untrackAccess);
         attachSocket(sessions, ownerId, id, ws);
-        dbApi.insertAuditLog({ userId: ownerId, actor: null, action: 'terminal.attach', target: id, ip: peerIp(req) });
+        auditAttach(ownerId, id, peerIp(req));
       });
     }, () => refuse(socket, 503, 'Service Unavailable'));
   };
@@ -226,6 +219,7 @@ export function createUpgradeHandler(sessions: SessionStore): UpgradeRoute & { c
 }
 
 function attachSocket(sessions: SessionStore, ownerId: string, id: string, ws: WebSocket): void {
+  const { ClientMessage } = schemas(timon.kit.z);
   const send = (message: ServerMessage): void => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
   };

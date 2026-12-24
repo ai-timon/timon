@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { NormalizedEvent } from './backends/types.js';
-import type { LateDelivery } from './plugins-bundled/terminal-web/command-requests.js';
+import type { LateDelivery } from './command-requests/requests.js';
 
 await import('../tests/helpers/paid-license.js');
 delete process.env.TIMON_TERMINAL_WEB_ENABLED;
@@ -28,7 +28,7 @@ const { listPending, requestPermission, resolvePermission } = await import('./pe
 const { resetActiveModules, setActiveModules } = await import('./kernel/module-state.js');
 const { permissionHost } = await import('./mission-session.js');
 const { AcpSessionDriver } = await import('./backends/acp/driver.js');
-const { relayPasteReply } = await import('./plugins-bundled/terminal-web/command-requests.js');
+const { relayPasteReply } = await import('./command-requests/requests.js');
 const { bus } = await import('./bus.js');
 
 const owner = createTestAccount(dbApi, { email: 'owner@example.com', name: 'owner', passwordHash: 'x', isSuperadmin: true });

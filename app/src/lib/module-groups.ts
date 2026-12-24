@@ -17,14 +17,14 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
     'agents', 'missions', 'company', 'agents-projects', 'bots', 'projects', 'memory', 'kanban', 'git',
     'kanban-code', 'todo-outcomes', 'triggers', 'routines', 'workflows', 'dreams', 'vault',
   ],
-  chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'tts', 'gpt-live'],
+  chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'gpt-live'],
   connections: [
     'backends', 'mcp-apps', 'google-connector', 'notifications', 'web-push', 'chrome-extension', 'telegram',
     'machines', 'marketplace',
   ],
   machine: [
     'resources-guard', 'browser-embedded', 'browser-recording',
-    'computer-use', 'terminal-web',
+    'computer-use',
   ],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',

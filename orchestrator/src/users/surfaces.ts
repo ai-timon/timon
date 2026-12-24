@@ -302,7 +302,9 @@ export function thirdPartyAssetVisible(
   if (formerModuleId(id) !== null) {
     if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
     if (kinds.includes(PROJECT_LINE) && seesProjectLines(viewer, short)) return true;
-    if (kinds.some((entry) => entry.startsWith('page:') && viewerAllows(viewer, entry))) return true;
+    const routes = kinds.filter((entry) => entry.startsWith('page:'));
+    // Its menu entry is painted by the same code.
+    if (routes.some((entry) => viewerAllows(viewer, entry) || viewerAllows(viewer, `nav:${navSlug(entry.slice('page:'.length))}`))) return true;
   }
   return false;
 }
