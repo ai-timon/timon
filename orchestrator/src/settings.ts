@@ -598,10 +598,10 @@ export const SETTINGS: SettingDef[] = [
     description: "Same for opportunity hunting, which is longer because it performs web searches." },
 
   // ── Terminal ──────────────────────────────────────────────────────────
-  { key: 'TIMON_TERMINAL_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: '@timon/terminal-native',
+  { key: 'TIMON_TERMINAL_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: 'terminal-native',
     label: '"Open a terminal" button',
     description: "Shows in the chat a button that opens the native terminal of the machine hosting the orchestrator, positioned on the mission folder. Disabling it hides the button AND refuses the call on the server side." },
-  { key: 'TIMON_TERMINAL_COMMAND', type: 'string', default: 'hyper', group: 'Terminal', owner: '@timon/terminal-native',
+  { key: 'TIMON_TERMINAL_COMMAND', type: 'string', default: 'hyper', group: 'Terminal', owner: 'terminal-native',
     label: 'Terminal command',
     description: "Executable launched with the folder as its only argument (hyper, gnome-terminal, x-terminal-emulator…). No shell is interposed." },
 

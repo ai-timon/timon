@@ -241,6 +241,10 @@
       "grepai": {
         "label": "Grepai",
         "description": "Lets your agents search a project by meaning."
+      },
+      "terminal-native": {
+        "label": "Host terminal",
+        "description": "Opens a terminal or the file manager on this machine."
       }
     },
     "modules": {
@@ -363,10 +367,6 @@
       "@timon/computer-use": {
         "label": "Computer use",
         "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
-      },
-      "@timon/terminal-native": {
-        "label": "Host terminal",
-        "description": "Opens a terminal or the file manager on this machine."
       },
       "@timon/terminal-web": {
         "label": "Built-in terminal",

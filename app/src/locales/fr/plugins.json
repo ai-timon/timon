@@ -241,6 +241,10 @@
       "grepai": {
         "label": "Grepai",
         "description": "Permet à vos agents de chercher dans un projet par le sens."
+      },
+      "terminal-native": {
+        "label": "Terminal hôte",
+        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
       }
     },
     "modules": {
@@ -363,10 +367,6 @@
       "@timon/computer-use": {
         "label": "Contrôle de l'ordinateur",
         "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
-      },
-      "@timon/terminal-native": {
-        "label": "Terminal hôte",
-        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
       },
       "@timon/terminal-web": {
         "label": "Terminal intégré",

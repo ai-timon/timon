@@ -22,7 +22,7 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
-  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName'],
+  agents: ['RevealUnavailableError', 'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName', 'normalizeAgentNameParam', 'revealAgentPath'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -38,9 +38,9 @@ const SURFACE: Record<string, string[]> = {
   identity: ['isPersonAuth', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'viewerFromRequest'],
   kit: ['apiError', 'z'],
   missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
-  projects: ['listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs', 'writeMeta'],
+  projects: ['isKnownCwd', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs', 'writeMeta'],
   service: ['rebuild', 'restart', 'status'],
-  settings: ['settingInt', 'settingStr'],
+  settings: ['settingBool', 'settingInt', 'settingStr'],
   upkeep: ['rule', 'settingInt'],
 };
 

@@ -10,30 +10,25 @@
  *
  * Two guards:
  *  — the `TIMON_TERMINAL_ENABLED` setting switches the feature off in one step;
- *  — `isKnownCwd()` allows ONLY the paths TIMON already knows (an agent's
+ *  — `isKnownCwd()` (the daemon's) allows ONLY the paths TIMON already knows (an agent's
  *    cwd, a task's worktree). The path comes from the client: even if a `spawn`
  *    without a shell rules out injection, opening an arbitrary folder of the disk
  *    has no reason to be allowed.
  */
-import { existsSync, realpathSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
-import { listAgents } from './agent.js';
-import { dbApi } from './db.js';
-import { getHost } from './host/index.js';
-import { settingBool, settingStr } from './settings.js';
+import { timon } from './timon.js';
 
 export function isTerminalEnabled(): boolean {
-  return settingBool('TIMON_TERMINAL_ENABLED');
+  return timon.settings.settingBool('TIMON_TERMINAL_ENABLED');
 }
 
 export function terminalCommand(): string {
-  return settingStr('TIMON_TERMINAL_COMMAND').trim() || 'hyper';
+  return timon.settings.settingStr('TIMON_TERMINAL_COMMAND').trim() || 'hyper';
 }
 
 /** A desktop terminal can be opened: a host may show a file manager (Windows,
  *  macOS) without being able to open a terminal. */
 export function hostHasGui(): boolean {
-  return typeof getHost().gui?.openTerminal === 'function';
+  return typeof timon.host.getHost().gui?.openTerminal === 'function';
 }
 
 export type TerminalDisabledReason = 'no_gui' | 'disabled';
@@ -50,44 +45,6 @@ export function terminalStatus(): {
   if (!hostHasGui()) return { enabled: false, command, reason: 'no_gui' };
   if (!isTerminalEnabled()) return { enabled: false, command, reason: 'disabled' };
   return { enabled: true, command };
-}
-
-/** Canonical form of a path for comparison: absolute, symlinks resolved
- *  when the folder exists (a worktree may live under a link), without a trailing
- *  slash. Returns null for anything that is not a usable absolute path. */
-function canon(p: string | null | undefined): string | null {
-  if (typeof p !== 'string') return null;
-  const trimmed = p.trim();
-  if (!trimmed || trimmed.includes('\0')) return null;
-  const abs = resolvePath(trimmed);
-  try {
-    return existsSync(abs) ? realpathSync(abs) : abs;
-  } catch {
-    return abs;
-  }
-}
-
-/** Does the path match an agent's cwd or a task's worktree? */
-export function isKnownCwd(cwd: string): boolean {
-  const target = canon(cwd);
-  if (!target) return false;
-
-  try {
-    for (const a of listAgents()) {
-      if (canon(a.cwd) === target) return true;
-    }
-  } catch {
-    /* agents folder unreadable: carry on with the tasks */
-  }
-
-  try {
-    for (const t of dbApi.listTasks()) {
-      if (canon(t.worktree_path) === target) return true;
-    }
-  } catch {
-    /* database unavailable: refused by default */
-  }
-  return false;
 }
 
 export type OpenResult =
@@ -118,7 +75,7 @@ export type OpenResult =
  * immediate exit 0 is not a failure.
  */
 export function openTerminal(cwd: string): OpenResult {
-  const gui = getHost().gui;
+  const gui = timon.host.getHost().gui;
   if (gui?.openTerminal) {
     try {
       gui.openTerminal(cwd);

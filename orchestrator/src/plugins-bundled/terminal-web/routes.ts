@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { dbApi } from '../../db.js';
 import { getAgent } from '../../agent.js';
 import { readMeta } from '../../projects.js';
-import { isKnownCwd } from '../../terminal.js';
+import { isKnownCwd } from '../../known-cwd.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { trackDeviceConnection } from '../../users/device-connections.js';
 import { trackLiveConnection } from '../../users/live-connections.js';

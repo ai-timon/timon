@@ -153,6 +153,10 @@
       "grepai": {
         "label": "Grepai",
         "description": "为项目建立语义索引。需要 grepai 可执行文件和 systemd 来维持监视进程运行。"
+      },
+      "terminal-native": {
+        "label": "主机终端",
+        "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
       }
     },
     "modules": {
@@ -267,10 +271,6 @@
       "@timon/browser-recording": {
         "label": "浏览器录制",
         "description": "在内置浏览器中录制操作流程，查看录制内容，再交给智能体生成技能。"
-      },
-      "@timon/terminal-native": {
-        "label": "主机终端",
-        "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
       },
       "@timon/terminal-web": {
         "label": "内置终端",

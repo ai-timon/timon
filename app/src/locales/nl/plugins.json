@@ -242,10 +242,6 @@
         "label": "Browseropname",
         "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
       },
-      "@timon/terminal-native": {
-        "label": "Hostterminal",
-        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
-      },
       "@timon/terminal-web": {
         "label": "Ingebouwde terminal",
         "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
@@ -610,6 +606,10 @@
       "grepai": {
         "label": "Grepai",
         "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
+      },
+      "terminal-native": {
+        "label": "Hostterminal",
+        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
       }
     }
   },

@@ -4,7 +4,7 @@
  * contract: no gui → GET enabled:false + reason no_gui, POST 501; with gui
  * the historical responses stay; anonymous callers are refused.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -15,14 +15,17 @@ import express from 'express';
 
 delete process.env.TIMON_TERMINAL_ENABLED;
 
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-await import('../../../tests/helpers/claude-provider.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+await import('../../tests/helpers/claude-provider.js');
 
-const { registerRoutes } = await import('./routes.js');
-const { getHost } = await import('../../host/index.js');
-const { upsertAgent } = await import('../../agent.js');
-const { setSetting } = await import('../../settings.js');
-const { isKnownCwd } = await import('../../terminal.js');
+const { registerRoutes } = await import('../../../plugins/terminal-native/src/routes.js');
+const { getHost } = await import('../host/index.js');
+const { upsertAgent } = await import('../agent.js');
+const { setSetting } = await import('../settings.js');
+const { isKnownCwd } = await import('../known-cwd.js');
+const { useTimon } = await import('../../../plugins/terminal-native/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('terminal-native'));
 
 const TOKEN = 'terminal-native-test';
 const cwd = process.env.TIMON_HOME!;

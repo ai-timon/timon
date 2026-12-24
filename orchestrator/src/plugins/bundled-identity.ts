@@ -232,7 +232,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The record button and its pill in the browser's address bar, the review drawer over the page.
   '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),
   '@timon/computer-use': identity('behavior'),
-  '@timon/terminal-native': identity('behavior'),
   '@timon/terminal-web': identity('behavior'),
   // The chat card arrives with volet 3 of MCPUI: until then, routes and the ui_render tool only.
   '@timon/ui-documents': identity('behavior', { slots: ['chat.document'] }),

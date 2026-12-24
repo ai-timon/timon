@@ -242,10 +242,6 @@
         "label": "Gravação do navegador",
         "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
       },
-      "@timon/terminal-native": {
-        "label": "Terminal do host",
-        "description": "Abre o terminal ou o gerenciador de arquivos da máquina em uma janela de desktop. Exige uma sessão gráfica."
-      },
       "@timon/terminal-web": {
         "label": "Terminal integrado",
         "description": "Um terminal dentro do Timon — desktop, navegador ou celular — executando um shell nesta máquina. Reservado a contas autorizadas a abrir um."
@@ -610,6 +606,10 @@
       "grepai": {
         "label": "Grepai",
         "description": "Índice semântico de um projeto. Exige o binário grepai e o systemd para manter o watcher ativo."
+      },
+      "terminal-native": {
+        "label": "Terminal do host",
+        "description": "Abre o terminal ou o gerenciador de arquivos da máquina em uma janela de desktop. Exige uma sessão gráfica."
       }
     }
   },

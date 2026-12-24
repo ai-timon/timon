@@ -88,6 +88,10 @@
     {
       "pkg": "@timon-ai/plugin-grepai",
       "source": "../plugins/grepai"
+    },
+    {
+      "pkg": "@timon-ai/plugin-terminal-native",
+      "source": "../plugins/terminal-native"
     }
   ]
 }

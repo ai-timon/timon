@@ -1,35 +1,25 @@
-/**
- * Module `terminal-native` — opening the host machine's terminal and
- * revealing a folder in the file manager. Tier `opt`, requires the `gui`
- * capability: without a graphical session, there is nothing to open.
- * No web shell, by choice (see `terminal.ts`).
- *
- * Routes extracted verbatim from `index.ts` (step 1.4).
- */
-import { normalizeAgentNameParam } from '../../agent-name-param.js';
+/** The routes behind the "Open a terminal" button and "Show in system explorer" of the Files widget. */
 import type { Router } from 'express';
-import { RevealUnavailableError, revealAgentPath } from '../../files.js';
 import {
   hostHasGui,
-  isKnownCwd,
   isTerminalEnabled,
   openTerminal,
   terminalCommand,
   terminalStatus,
-} from '../../terminal.js';
-import { apiError } from '../../api-error.js';
+} from './terminal.js';
+import { timon } from './timon.js';
 
 export function registerRoutes(app: Router): void {
-  normalizeAgentNameParam(app);
+  timon.agents.normalizeAgentNameParam(app);
   app.post('/api/agents/:name/files/reveal', async (req, res) => {
     // `client: 'desktop'` is the Electron app saying it can show the path on
     // the user's desktop itself when this daemon has no session to do it in.
     const body = (req.body ?? {}) as { path?: unknown; client?: unknown };
     const rel = typeof body.path === 'string' ? body.path : '';
     try {
-      res.json(await revealAgentPath(req.params.name, rel, { clientCanOpen: body.client === 'desktop' }));
+      res.json(await timon.agents.revealAgentPath(req.params.name, rel, { clientCanOpen: body.client === 'desktop' }));
     } catch (err) {
-      if (err instanceof RevealUnavailableError) {
+      if (err instanceof timon.agents.RevealUnavailableError) {
         res.status(409).json({ error: err.message, code: err.code });
         return;
       }
@@ -58,8 +48,8 @@ export function registerRoutes(app: Router): void {
       return;
     }
     // The path comes from the client: only open what Timon already knows.
-    if (!isKnownCwd(cwd)) {
-      res.status(400).json(apiError('path_unknown', 'path unknown to Timon (neither an agent cwd nor a task worktree)'));
+    if (!timon.projects.isKnownCwd(cwd)) {
+      res.status(400).json(timon.kit.apiError('path_unknown', 'path unknown to Timon (neither an agent cwd nor a task worktree)'));
       return;
     }
     const out = openTerminal(cwd);

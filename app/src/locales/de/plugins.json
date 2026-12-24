@@ -242,10 +242,6 @@
         "label": "Browser-Aufnahme",
         "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
       },
-      "@timon/terminal-native": {
-        "label": "Host-Terminal",
-        "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
-      },
       "@timon/terminal-web": {
         "label": "Eingebautes Terminal",
         "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
@@ -610,6 +606,10 @@
       "grepai": {
         "label": "Grepai",
         "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
+      },
+      "terminal-native": {
+        "label": "Host-Terminal",
+        "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
       }
     }
   },
