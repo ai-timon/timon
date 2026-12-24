@@ -1,14 +1,14 @@
 /**
- * Tests of the wikilink resolution helpers (vault-graph.ts).
+ * Tests of the wikilink resolution helpers of the vault package (vault-graph.ts).
  *
- * `node --test --import tsx src/vault-graph.test.ts` (or `npm test`). No
+ * `node --test --import tsx src/plugins/vault-graph.test.ts` (or `npm test`). No
  * disk access: the pure functions are tested, not buildGraph.
  */
-import './test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractWikilinks, resolveWikilink } from './vault-graph.js';
-import type { NoteNode } from './vault-graph.js';
+import { extractWikilinks, resolveWikilink } from '../../../plugins/vault/src/vault-graph.js';
+import type { NoteNode } from '../../../plugins/vault/src/vault-graph.js';
 
 function node(id: string): NoteNode {
   return { id, title: id, folder: '', tags: [], degree: 0, mtime: 0 };

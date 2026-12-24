@@ -1,11 +1,6 @@
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { Input } from '@/components/ui/input';
-import { responseErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
+import { createElement, useCallback, useEffect, useState } from 'react';
+import { apiErrorMessage, Button, confirmAction, Input } from '@timon/ui';
+import { t } from './strings.js';
 
 export interface VaultSummary {
   id: string;
@@ -78,7 +73,7 @@ export function VaultSwitcher({ value, onChange, onVaultsChanged }: Props): Reac
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (!res.ok) {
-        setError(await responseErrorMessage(res, t('vault.vaultsFailed')));
+        setError(apiErrorMessage(await res.json().catch(() => null), t('ui.vaultsFailed')));
         return null;
       }
       const json = (await res.json()) as { vaults?: VaultSummary[] };
@@ -86,7 +81,7 @@ export function VaultSwitcher({ value, onChange, onVaultsChanged }: Props): Reac
       onVaultsChanged();
       return json.vaults ?? [];
     } catch {
-      setError(t('vault.vaultsFailed'));
+      setError(t('ui.vaultsFailed'));
       return null;
     } finally {
       setBusy(false);
@@ -115,7 +110,7 @@ export function VaultSwitcher({ value, onChange, onVaultsChanged }: Props): Reac
 
   const remove = async () => {
     if (!current) return;
-    if (!(await confirmAction({ title: t('vault.removeConfirm', { name: current.name }), confirmLabel: t('confirmDialog.delete'), destructive: true }))) return;
+    if (!(await confirmAction({ title: t('ui.removeConfirm', { name: current.name }), confirmLabel: t('ui.removeConfirmAction'), destructive: true }))) return;
     const after = await request('DELETE', `/api/ui/vault/vaults/${encodeURIComponent(current.id)}`);
     if (after) { onChange(vaults.length > 2 ? ALL_VAULTS : (after[0]?.id ?? '')); setPanel('closed'); }
   };
@@ -131,56 +126,56 @@ export function VaultSwitcher({ value, onChange, onVaultsChanged }: Props): Reac
       <div className="flex flex-wrap items-center gap-2">
         {vaults.length > 0 && (
           <select
-            aria-label={t('vault.selectVault')}
+            aria-label={t('ui.selectVault')}
             className="h-8 rounded-md bg-background px-2 text-xs [@media_(pointer:coarse)]:text-[16px]"
             value={selected}
             onChange={(e) => onChange(e.target.value)}
           >
-            {vaults.length > 1 && <option value={ALL_VAULTS}>{t('vault.allVaults')}</option>}
+            {vaults.length > 1 && <option value={ALL_VAULTS}>{t('ui.allVaults')}</option>}
             {vaults.map((v) => (
-              <option key={v.id} value={v.id}>{v.reachable ? v.name : t('vault.unreachable', { name: v.name })}</option>
+              <option key={v.id} value={v.id}>{v.reachable ? v.name : t('ui.unreachable', { name: v.name })}</option>
             ))}
           </select>
         )}
         <Button size="sm" variant="ghost" onClick={() => { setError(null); setPanel(panel === 'add' ? 'closed' : 'add'); }}>
-          {t('vault.addVault')}
+          {t('ui.addVault')}
         </Button>
         {current && (
           <>
-            <Button size="sm" variant="ghost" onClick={openEdit}>{t('vault.exclusions')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => void remove()} disabled={busy}>{t('vault.removeVault')}</Button>
+            <Button size="sm" variant="ghost" onClick={openEdit}>{t('ui.exclusions')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => void remove()} disabled={busy}>{t('ui.removeVault')}</Button>
             <span className="truncate text-muted-foreground">{current.path}</span>
           </>
         )}
-        {vaults.length === 0 && <span className="text-muted-foreground">{t('vault.noVault')}</span>}
+        {vaults.length === 0 && <span className="text-muted-foreground">{t('ui.noVault')}</span>}
       </div>
 
       {panel === 'add' && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Input className="h-8 w-64 text-xs" value={path} onChange={(e) => setPath(e.target.value)}
-              placeholder={t('vault.pathPlaceholder')} aria-label={t('vault.pathLabel')} />
+              placeholder={t('ui.pathPlaceholder')} aria-label={t('ui.pathLabel')} />
             <Input className="h-8 w-44 text-xs" value={name} onChange={(e) => setName(e.target.value)}
-              placeholder={t('vault.namePlaceholder')} aria-label={t('vault.nameLabel')} />
+              placeholder={t('ui.namePlaceholder')} aria-label={t('ui.nameLabel')} />
           </div>
           <textarea className="min-h-16 rounded-md bg-field-page p-2 text-xs [@media_(pointer:coarse)]:text-[16px]" value={excludeText}
-            onChange={(e) => setExcludeText(e.target.value)} aria-label={t('vault.exclusions')}
-            placeholder={t('vault.excludePlaceholder', { folders: (list?.defaultExclude ?? []).join(', ') })} />
+            onChange={(e) => setExcludeText(e.target.value)} aria-label={t('ui.exclusions')}
+            placeholder={t('ui.excludePlaceholder', { folders: (list?.defaultExclude ?? []).join(', ') })} />
           <div className="flex gap-2">
-            <Button size="sm" onClick={() => void add()} disabled={busy || !path.trim()}>{t('vault.add')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setPanel('closed')}>{t('vault.cancel')}</Button>
+            <Button size="sm" onClick={() => void add()} disabled={busy || !path.trim()}>{t('ui.add')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setPanel('closed')}>{t('ui.cancel')}</Button>
           </div>
         </div>
       )}
 
       {panel === 'edit' && current && (
         <div className="flex flex-col gap-2">
-          <p className="text-muted-foreground">{t('vault.excludeHint')}</p>
+          <p className="text-muted-foreground">{t('ui.excludeHint')}</p>
           <textarea className="min-h-20 rounded-md bg-field-page p-2 text-xs [@media_(pointer:coarse)]:text-[16px]" value={excludeText}
-            onChange={(e) => setExcludeText(e.target.value)} aria-label={t('vault.exclusions')} />
+            onChange={(e) => setExcludeText(e.target.value)} aria-label={t('ui.exclusions')} />
           <div className="flex gap-2">
-            <Button size="sm" onClick={() => void saveExclude()} disabled={busy}>{t('vault.save')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setPanel('closed')}>{t('vault.cancel')}</Button>
+            <Button size="sm" onClick={() => void saveExclude()} disabled={busy}>{t('ui.save')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setPanel('closed')}>{t('ui.cancel')}</Button>
           </div>
         </div>
       )}

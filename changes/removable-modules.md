@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-Browser annotations, Docker, the Timon daemon card and the video factory card are now plugins you can uninstall and reinstall. Your settings, your data and the place of their widgets are kept.
+Brain, browser annotations, Docker, the Timon daemon card and the video factory card are now plugins you can uninstall and reinstall. Your settings, your data and the place of their widgets and menu entries are kept.

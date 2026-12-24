@@ -120,7 +120,7 @@ export function resolveClientEntry(
 }
 
 /** What the build calls a part: `client-<name>-<hash of its content>.js`. */
-const PART_RE = /^client-[A-Za-z0-9_-]{1,80}-[A-Z0-9]{8}\.js$/;
+const PART_RE = /^client-[A-Za-z0-9_.-]{1,80}-[A-Z0-9]{8}\.js$/;
 
 /** The parts beside a browser half, for a package that may have some. */
 function partsOf(packageJson: unknown, entry: string): Map<string, string> {

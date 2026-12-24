@@ -1,6 +1,7 @@
 import { realpathSync, type FSWatcher, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { configuredVaults, isExcluded, isInsideRoot, type ResolvedVault } from './vault-root.js';
+import { timon } from './timon.js';
+import type { ResolvedVault } from '../../../orchestrator/src/vault-root.js';
 
 // One cache, one watcher per vault root: switching vaults in the view never
 // drops the state of the others.
@@ -153,7 +154,7 @@ function buildGraph(vault: ResolvedVault): VaultGraph {
     files = readdirSync(root, {
       recursive: true,
       encoding: 'utf8',
-    }).filter((f) => f.endsWith('.md') && !isExcluded(f, vault.exclude));
+    }).filter((f) => f.endsWith('.md') && !timon.vault.isExcluded(f, vault.exclude));
   } catch {
     return { nodes: [], links: [], stats: { noteCount: 0, linkCount: 0, generatedAt: Date.now() } };
   }
@@ -165,7 +166,7 @@ function buildGraph(vault: ResolvedVault): VaultGraph {
   for (const relPath of files) {
     let absPath: string;
     try { absPath = realpathSync(join(root, relPath)); } catch { continue; }
-    if (!isInsideRoot(root, absPath)) continue;
+    if (!timon.vault.isInsideRoot(root, absPath)) continue;
     let content: string;
     let mtime: number;
     try {
@@ -282,7 +283,7 @@ function pickVault(vaults: ResolvedVault[], vaultId: string | undefined): Resolv
  * vault keeps its own root, a link never reads across to another one.
  */
 export function getVaultNote(id: string, vaultId?: string): VaultNote | null {
-  const vaults = configuredVaults();
+  const vaults = timon.vault.configuredVaults();
   let vault = pickVault(vaults, vaultId);
   let relId = id;
   const sepAt = id.indexOf(VAULT_ID_SEP);
@@ -295,8 +296,8 @@ export function getVaultNote(id: string, vaultId?: string): VaultNote | null {
   // The id comes from the URL: without this bound, `../../.ssh/id_rsa` would be readable.
   let absPath: string;
   try { absPath = realpathSync(resolve(root, `${relId}.md`)); } catch { return null; }
-  if (absPath !== join(root, `${relId}.md`) || !isInsideRoot(root, absPath)) return null;
-  if (isExcluded(`${relId}.md`, vault.exclude)) return null;
+  if (absPath !== join(root, `${relId}.md`) || !timon.vault.isInsideRoot(root, absPath)) return null;
+  if (timon.vault.isExcluded(`${relId}.md`, vault.exclude)) return null;
 
   let content: string;
   let mtime: number;
@@ -338,7 +339,7 @@ function graphOf(vault: ResolvedVault): VaultGraph {
 
 /** `vaultId` = one vault, `'all'` = every vault side by side, absent = the first. */
 export function getVaultGraph(vaultId?: string): VaultGraph {
-  const vaults = configuredVaults();
+  const vaults = timon.vault.configuredVaults();
   pruneStates(new Set(vaults.map((v) => v.root)));
   if (vaults.length === 0) return emptyGraph();
   if (vaultId !== 'all') {

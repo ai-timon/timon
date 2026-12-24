@@ -106,26 +106,6 @@
       "emptyActionOnly": "기다리는 항목이 없습니다."
     }
   },
-  "vault": {
-    "filter": "노트 필터…",
-    "closeSearch": "검색 닫기",
-    "graph3d": "3D 그래프",
-    "filterNotes": "노트 필터",
-    "enterFullscreen": "전체 화면으로 열기",
-    "exitFullscreen": "전체 화면 종료",
-    "openFullscreen": "그래프가 전체 화면으로 열려 있음",
-    "loadingGraph": "그래프 불러오는 중…",
-    "graphUnavailable": "그래프를 사용할 수 없음 ({error})",
-    "noNodes": "볼트에 노드가 없음",
-    "unknownError": "알 수 없는 오류",
-    "loadingDisc": "디스크 불러오는 중…",
-    "discError": "디스크: {error}",
-    "loadFailed": "불러오기 실패",
-    "invalidMarkup": "잘못된 vault-graph 마크업",
-    "closeNote": "닫기",
-    "noteNotFound": "노트를 찾을 수 없음",
-    "loadingNote": "불러오는 중…"
-  },
   "multichat": {
     "desktopOnly": "멀티채팅 — 데스크톱 전용",
     "mobileHint": "병렬 채팅 그리드는 모바일 세로 화면에서는 쓸모가 없습니다. 열기:",

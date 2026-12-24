@@ -2,7 +2,7 @@
  * Several vaults: the migration of the single-path setting, the path check,
  * the exclusions, the per-vault root and the refusal of an anonymous write.
  */
-import './test-home.js';
+import '../test-home.js';
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -13,11 +13,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 
-const { setSetting } = await import('./settings.js');
-const root = await import('./vault-root.js');
-const { getVaultGraph, getVaultNote, closeVaultGraphWatchers } = await import('./vault-graph.js');
-const { getVaultDisc, closeVaultDiscWatchers } = await import('./vault-disc.js');
-const { registerRoutes } = await import('./plugins-bundled/vault/routes.js');
+const { setSetting } = await import('../settings.js');
+const root = await import('../vault-root.js');
+const { getVaultGraph, getVaultNote, closeVaultGraphWatchers } = await import('../../../plugins/vault/src/vault-graph.js');
+const { getVaultDisc, closeVaultDiscWatchers } = await import('../../../plugins/vault/src/vault-disc.js');
+const { registerRoutes } = await import('../../../plugins/vault/src/routes.js');
+const { useTimon } = await import('../../../plugins/vault/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('vault'));
 
 function makeVault(name: string, files: Record<string, string>): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), `timon-vault-${name}-`)));

@@ -106,26 +106,6 @@
       "emptyActionOnly": "あなたの対応を待っているものはありません。"
     }
   },
-  "vault": {
-    "filter": "ノートを絞り込む…",
-    "closeSearch": "検索を閉じる",
-    "graph3d": "3D グラフ",
-    "filterNotes": "ノートを絞り込む",
-    "enterFullscreen": "全画面で開く",
-    "exitFullscreen": "全画面を終了",
-    "openFullscreen": "グラフを全画面で表示中",
-    "loadingGraph": "グラフを読み込み中…",
-    "graphUnavailable": "グラフを利用できません ({error})",
-    "noNodes": "ボールトにノードがありません",
-    "unknownError": "不明なエラー",
-    "loadingDisc": "ディスクを読み込み中…",
-    "discError": "ディスク: {error}",
-    "loadFailed": "読み込みに失敗しました",
-    "invalidMarkup": "vault-graph のマークアップが無効です",
-    "closeNote": "閉じる",
-    "noteNotFound": "ノートが見つかりません",
-    "loadingNote": "読み込み中…"
-  },
   "multichat": {
     "desktopOnly": "マルチチャット — デスクトップ専用",
     "mobileHint": "並列チャットのグリッドは、モバイルの縦向きでは役に立ちません。開く:",

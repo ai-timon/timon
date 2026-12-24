@@ -10,7 +10,6 @@ import { pictoSvg } from '@/lib/picto';
 export const WIDGET_PICTOS: Readonly<Record<string, string>> = Object.freeze({
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>',
   dreams: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/><path d="M16.5 3.5v3M15 5h3M20.2 8.5v2.4M19 9.7h2.4"/>',
-  vault: '<path d="M12 5.5a3 3 0 0 0-5.5-1A3 3 0 0 0 4 9a3 3 0 0 0 0 5 3 3 0 0 0 2.5 4.5A3 3 0 0 0 12 19.5z"/><path d="M12 5.5a3 3 0 0 1 5.5-1A3 3 0 0 1 20 9a3 3 0 0 1 0 5 3 3 0 0 1-2.5 4.5A3 3 0 0 1 12 19.5z"/><path d="M12 5.5v14"/><path d="M8 10.5c1 0 2 .7 2 2M16 10.5c-1 0-2 .7-2 2"/>',
   recentMissions: '<path d="M12 3c3 2 4.5 5.2 4.5 9l-2 4h-5l-2-4C7.5 8.2 9 5 12 3z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M7.5 12L5 14v3l3.5-1M16.5 12l2.5 2v3l-3.5-1M10.5 19l1.5 2 1.5-2"/>',
   delegations: '<circle cx="7" cy="8" r="2.6"/><path d="M2.8 18.5c.5-2.6 2.1-4.2 4.2-4.2s3.7 1.6 4.2 4.2"/><path d="M13.5 11.5h7M17.5 8.5l3 3-3 3"/>',
   sharedWithMe: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3 2.7-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15 6.2a3 3 0 0 1 0 5.6M17.5 14.7c1.8.6 3 2.1 3.5 4.3"/>',

@@ -230,10 +230,6 @@
         "label": "リソースガード",
         "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
       },
-      "@timon/vault": {
-        "label": "ボールト",
-        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
-      },
       "@timon/grepai": {
         "label": "Grepai",
         "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
+      },
+      "vault": {
+        "label": "ボールト",
+        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
       }
     }
   },

@@ -41,14 +41,14 @@
  * WAS AN IIFE. Nothing about the body changed when it stopped being one: it already kept
  * every name to itself, which is what made this a signature change rather than a rewrite.
  */
-import sourceMessages from "../../locales/en/vaultGraphSurface.json";
+import sourceMessages from "../../../locales/en.json";
 
 function mountVaultGraph(root, data, deps) {
   "use strict";
 
   var DATA = data;
   var locale = deps.locale || "en";
-  var dictionary = Object.assign({}, sourceMessages.vaultGraphSurface, deps.dictionary);
+  var dictionary = Object.assign({}, sourceMessages.disc, deps.dictionary);
   function tr(key, vars) {
     if (vars && vars.count === 1 && dictionary[key + "_one"]) key += "_one";
     return dictionary[key].replace(/\{(\w+)\}/g, function (_match, name) {

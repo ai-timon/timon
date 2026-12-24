@@ -1,22 +1,14 @@
-'use client';
-
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useColorScheme } from '@/components/theme-provider';
-import VaultNotePanel from '@/components/vault/vault-note-panel';
-import { VAULT_LOGO_MASK } from '@/vendor/vault-graph/logo-mask';
-import { createVaultGraphMarkup } from '@/vendor/vault-graph/markup';
-import graphSource from '@/locales/en/vaultGraphSurface.json';
-import type {
-  VaultDiscData,
-  VaultGraphApi,
-  VaultGraphHandle,
-} from '@/vendor/vault-graph/page';
-import '@/vendor/vault-graph/page.css';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
-import { getLocale, t } from '@/lib/i18n';
-import { loadOnce } from '@/lib/load-once';
-import { dateTimeFormat, formatDateTime } from '@/lib/intl';
-import { ALL_VAULTS, VaultSwitcher } from './vault-switcher';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { machineScopedStorage, useColorScheme } from '@timon/system';
+import { formatDateTime, getLocale } from '@timon/ui';
+import source from '../locales/en.json';
+import { t } from './strings.js';
+import VaultNotePanel from './vault-note-panel.js';
+import { ALL_VAULTS, VaultSwitcher } from './vault-switcher.js';
+import { VAULT_LOGO_MASK } from './vendor/vault-graph/logo-mask.js';
+import { createVaultGraphMarkup } from './vendor/vault-graph/markup.js';
+import type { VaultDiscData, VaultGraphApi, VaultGraphHandle } from './vendor/vault-graph/page.js';
+import pageCss from './vendor/vault-graph/page.css';
 
 const COLORS_KEY = 'timon-brain-disc-colors';
 const SHOWN_KEY = 'timon-brain-disc-shown';
@@ -43,12 +35,30 @@ function writeMap(key: string, map: Record<string, unknown>): void {
   }
 }
 
-/** The graph engine and its two libraries, fetched once for every mount of the disc. */
-const loadGraphModules = loadOnce(() => Promise.all([
-  import('@/vendor/vault-graph/page.js'),
-  import('@/vendor/vault-graph/graphology.umd.min.js'),
-  import('@/vendor/vault-graph/sigma.min.js'),
-]));
+let graphModules: ReturnType<typeof importGraphModules> | null = null;
+
+const importGraphModules = () => Promise.all([
+  import('./vendor/vault-graph/page.js'),
+  import('./vendor/vault-graph/graphology.umd.min.js'),
+  import('./vendor/vault-graph/sigma.min.js'),
+]);
+
+/** The graph engine and its two libraries, fetched once for every mount of the disc; a failed load is tried again. */
+function loadGraphModules(): ReturnType<typeof importGraphModules> {
+  graphModules ??= importGraphModules().catch((err: unknown) => {
+    graphModules = null;
+    throw err;
+  });
+  return graphModules;
+}
+
+/** The sheet of the vendored disc, whose rules all start at `.vault-graph`: after the app's, as an imported sheet would be. */
+function installDiscStyles(): () => void {
+  const style = document.createElement('style');
+  style.textContent = pageCss;
+  document.head.append(style);
+  return () => { style.remove(); };
+}
 
 function discUrl(vault: string): string {
   return vault ? `/api/ui/vault/disc?vault=${encodeURIComponent(vault)}` : '/api/ui/vault/disc';
@@ -183,20 +193,20 @@ export default function BrainDisc() {
     handleRef.current = null;
     host.replaceChildren();
 
-    const dictionary = Object.fromEntries(Object.entries(graphSource.vaultGraphSurface).map(([key, message]) => {
+    const dictionary = Object.fromEntries(Object.entries(source.disc).map(([key, message]) => {
       const placeholders = Object.fromEntries(Array.from(message.matchAll(/\{(\w+)\}/g), ([slot, name]) => [name, slot]));
-      return [key, t(`vaultGraphSurface.${key}`, placeholders)];
+      return [key, t(`disc.${key}`, placeholders)];
     }));
     const locale = getLocale();
     const calendarFormats = {
-      month: dateTimeFormat({ month: 'short', timeZone: 'UTC' }, locale),
-      weekday: dateTimeFormat({ weekday: 'short', timeZone: 'UTC' }, locale),
-      weekdayNarrow: dateTimeFormat({ weekday: 'narrow', timeZone: 'UTC' }, locale),
+      month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }),
+      weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+      weekdayNarrow: new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' }),
     };
     const parsed = new DOMParser().parseFromString(createVaultGraphMarkup(dictionary), 'text/html');
     const page = parsed.body.firstElementChild;
     if (!(page instanceof HTMLElement)) {
-      setError(t('vault.invalidMarkup'));
+      setError(t('ui.invalidMarkup'));
       return;
     }
     applyTheme(page, themeRef.current);
@@ -236,6 +246,8 @@ export default function BrainDisc() {
     });
   }, []);
 
+  useEffect(installDiscStyles, []);
+
   useEffect(() => {
     let cancelled = false;
     // The graph's code downloads while the disc is read, not after it; `mount`
@@ -251,7 +263,7 @@ export default function BrainDisc() {
         dataRef.current = json;
         await mount(json, themeRef.current);
       } catch (err: unknown) {
-        if (!cancelled) setError(err instanceof Error ? err.message : t('vault.loadFailed'));
+        if (!cancelled) setError(err instanceof Error ? err.message : t('ui.loadFailed'));
       }
     })();
     reloadRef.current = () => {
@@ -263,7 +275,7 @@ export default function BrainDisc() {
           dataRef.current = json;
           await mount(json, themeRef.current);
         } catch (err: unknown) {
-          setError(err instanceof Error ? err.message : t('vault.loadFailed'));
+          setError(err instanceof Error ? err.message : t('ui.loadFailed'));
         }
       })();
     };
@@ -319,7 +331,7 @@ export default function BrainDisc() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <VaultSwitcher value={vault} onChange={chooseVault} onVaultsChanged={() => setVaultsVersion((n) => n + 1)} />
         <div className="flex min-h-0 flex-1 items-center justify-center text-xs text-destructive">
-          {t('vault.discError', { error })}
+          {t('ui.discError', { error })}
         </div>
       </div>
     );

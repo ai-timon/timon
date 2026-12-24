@@ -1,24 +1,22 @@
 /**
- * Module `vault` — reads the knowledge vault (note graph, disk, note).
+ * The knowledge vaults of this machine: the graph of their notes, the disc, a
+ * note's text, and their declaration.
  *
- * Tier `opt`: an installation without an Obsidian vault has no need for it,
- * and hiding the corresponding nav is better than a tab that renders an error.
+ * The daemon keeps the list of vaults and reads them for its own needs; this
+ * package shows them. Removing it stops its folder watchers and declares nothing
+ * away.
  */
-import type { Context } from '@deepseek-ai/cordis';
-import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerRoutes } from './routes.js';
+import { useTimon, type Timon } from './timon.js';
+import { closeVaultDiscWatchers } from './vault-disc.js';
+import { closeVaultGraphWatchers } from './vault-graph.js';
 
-export const manifest: ModuleManifest = {
-  name: '@timon/vault',
-  tier: 'opt',
-  inject: ['http', 'db'],
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
-  // Mounted at the root: the routes already carry their `/api/vault/…`
-  // prefix, moving them would break the front proxy and the CLI.
-  registerRoutes(ctx.http.router());
+export function apply(ctx: { timon: Timon; effect(run: () => () => void): unknown }): void {
+  useTimon(ctx.timon);
+  // Mounted at the root: the routes carry their public prefix, the one the front proxy relays.
+  registerRoutes(ctx.timon.http.router());
+  ctx.effect(() => () => {
+    closeVaultGraphWatchers();
+    closeVaultDiscWatchers();
+  });
 }

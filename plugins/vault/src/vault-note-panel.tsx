@@ -1,16 +1,15 @@
-'use client';
-
-import { useEffect, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { mdToSafeHtml } from '@/lib/markdown';
+import { mdToSafeHtml } from '@timon/system';
+import { NativeViewCover } from '@timon/ui';
+import { PackageScope } from './scope.js';
+import { t } from './strings.js';
 import {
   parseVaultNote,
   wikilinkLabel,
   wikilinkTarget,
   type VaultProp,
-} from '@/lib/vault-frontmatter';
-import { NativeViewCover } from '@/lib/native-view-cover';
-import { t } from '@/lib/i18n';
+} from './vault-frontmatter.js';
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) =>
@@ -117,12 +116,12 @@ export default function VaultNotePanel({ noteId, vaultId, onClose, onFollowLink 
 
     fetch(`/api/ui/vault/note?id=${encodeURIComponent(noteId)}${vaultId && vaultId !== 'all' ? `&vault=${encodeURIComponent(vaultId)}` : ''}`)
       .then((res) => {
-        if (!res.ok) throw new Error(res.status === 404 ? t('vault.noteNotFound') : `HTTP ${res.status}`);
+        if (!res.ok) throw new Error(res.status === 404 ? t('ui.noteNotFound') : `HTTP ${res.status}`);
         return res.json() as Promise<VaultNote>;
       })
       .then((json) => { if (!cancelled) setNote(json); })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : t('vault.unknownError'));
+        if (!cancelled) setError(err instanceof Error ? err.message : t('ui.unknownError'));
       });
 
     return () => { cancelled = true; };
@@ -154,7 +153,7 @@ export default function VaultNotePanel({ noteId, vaultId, onClose, onFollowLink 
   // and any overflow would have been clipped anyway. A portal is the only way
   // out that does not depend on positioned ancestors.
   return createPortal(
-    <div
+    <PackageScope><div
       className="timon-window-layer fixed inset-0 z-50 grid place-items-center bg-background/60 p-6 backdrop-blur-sm"
       onClick={onClose}
     >
@@ -176,7 +175,7 @@ export default function VaultNotePanel({ noteId, vaultId, onClose, onFollowLink 
         <button
           type="button"
           onClick={onClose}
-          aria-label={t('vault.closeNote')}
+          aria-label={t('ui.closeNote')}
           className="shrink-0 rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           ✕
@@ -202,11 +201,11 @@ export default function VaultNotePanel({ noteId, vaultId, onClose, onFollowLink 
             ? `<p style="opacity:.5">${escapeHtml(error)}</p>`
             : note
               ? html
-              : `<p style="opacity:.5">${escapeHtml(t('vault.loadingNote'))}</p>`,
+              : `<p style="opacity:.5">${escapeHtml(t('ui.loadingNote'))}</p>`,
         }}
       />
     </div>
-    </div>,
+    </div></PackageScope>,
     document.body,
   );
 }

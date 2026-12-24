@@ -149,6 +149,10 @@
       "orchestrator-self": {
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"
+      },
+      "vault": {
+        "label": "知识库",
+        "description": "Obsidian 知识库：在控制台中显示关系图，并提供 /brain 圆盘入口。"
       }
     },
     "modules": {
@@ -251,10 +255,6 @@
       "@timon/resources-guard": {
         "label": "资源守卫",
         "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
-      },
-      "@timon/vault": {
-        "label": "知识库",
-        "description": "Obsidian 知识库：在控制台中显示关系图，并提供 /brain 圆盘入口。"
       },
       "@timon/grepai": {
         "label": "Grepai",

@@ -3,3 +3,9 @@ declare module 'timon:styles' {
   const css: string;
   export default css;
 }
+
+/** A style sheet imported by its path: its text. */
+declare module '*.css' {
+  const css: string;
+  export default css;
+}

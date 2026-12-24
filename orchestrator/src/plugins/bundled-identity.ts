@@ -227,7 +227,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
   '@timon/agent-chat': widget(),
   '@timon/resources-guard': identity('behavior'),
-  '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
   // Also paints its line on a project's card and panel (`project.signal`).
   '@timon/grepai': widget(['project.signal']),
   '@timon/browser-embedded': identity('behavior'),

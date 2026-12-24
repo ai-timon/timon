@@ -51,6 +51,7 @@ const AREAS = {
   service: () => import('./service.js'),
   settings: () => import('./settings.js'),
   upkeep: () => import('./upkeep.js'),
+  vault: () => import('./vault.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;
 
 export type SystemAreaName = keyof typeof AREAS;

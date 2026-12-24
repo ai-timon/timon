@@ -230,10 +230,6 @@
         "label": "Guardia delle risorse",
         "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
       },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
-      },
       "@timon/grepai": {
         "label": "Grepai",
         "description": "Indice semantico di un progetto. Richiede il binario grepai e systemd per mantenere vivo il watcher."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Riavvia e ricostruisci l’orchestratore dall’interfaccia. Richiede systemd."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
       }
     }
   },

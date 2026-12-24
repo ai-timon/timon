@@ -1,14 +1,14 @@
-import './test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { day10, isRealDay, nameDay, resolveCreated } from './vault-disc-dates.js';
+import { day10, isRealDay, nameDay, resolveCreated } from '../../../plugins/vault/src/vault-disc-dates.js';
 import {
   inferType,
   mineLinks,
   paraDirs,
   paraFolder,
   parseFrontmatter,
-} from './vault-disc.js';
+} from '../../../plugins/vault/src/vault-disc.js';
 
 test('isRealDay refuses Templater placeholders and impossible days', () => {
   assert.equal(isRealDay('2026-08-23'), true);

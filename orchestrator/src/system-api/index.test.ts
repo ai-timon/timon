@@ -42,6 +42,7 @@ const SURFACE: Record<string, string[]> = {
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingInt', 'settingStr'],
   upkeep: ['rule', 'settingInt'],
+  vault: ['DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes'],
 };
 
 test('the system API opens these names and no other', async () => {

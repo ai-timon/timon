@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Affiche vos notes Obsidian sous forme de graphe."
       }
     },
     "modules": {
@@ -343,10 +347,6 @@
       "@timon/resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Affiche vos notes Obsidian sous forme de graphe."
       },
       "@timon/grepai": {
         "label": "Grepai",

@@ -37,6 +37,7 @@ const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
+const { addVault, declaredVaults } = await import('../vault-root.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -76,6 +77,16 @@ const PACKAGES: Package[] = [
     seed: nothingStored,
   },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
+  {
+    module: '@timon/vault',
+    route: '/api/vault/vaults',
+    seed() {
+      const path = mkdtempSync(join(tmpdir(), 'timon-packaged-vault-'));
+      const added = addVault({ name: 'Cycle', path });
+      assert.ok(added.ok);
+      return () => assert.ok(declaredVaults().some((v) => v.id === (added.ok && added.vault.id)), 'the vault is still declared');
+    },
+  },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
 ];
 

@@ -1,14 +1,11 @@
-'use client';
-
-import { useEffect, useState } from 'react';
+import { createElement, Fragment, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Maximize2, Minimize2, Search } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
-import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
-import VaultGraph3D from '@/components/vault/vault-graph-3d';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { NativeViewCover } from '@/lib/native-view-cover';
+import type { WidgetProps } from '@timon/system';
+import { cn, HUD_SURFACE, NativeViewCover } from '@timon/ui';
+import { PackageScope } from './scope.js';
+import { t } from './strings.js';
+import VaultGraph3D from './vault-graph-3d.js';
 
 /**
  * The vault's 3D graph, now a widget like the others.
@@ -18,7 +15,7 @@ import { NativeViewCover } from '@/lib/native-view-cover';
  * container has a size of its own — hence the `min-h-0 flex-1` body under a
  * fixed-height header.
  */
-export function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
+export default function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
   // The magnifier and the expand button live in the header, the only place with
   // room; what they open lives elsewhere. Hence the state held here.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -53,7 +50,7 @@ export function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
       <button
         type="button"
         onClick={() => setSearchOpen((v) => !v)}
-        aria-label={t('vault.filterNotes')}
+        aria-label={t('ui.filterNotes')}
         aria-pressed={searchOpen}
         className={cn(
           'grid size-6 place-items-center rounded transition-colors',
@@ -67,7 +64,7 @@ export function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
       <button
         type="button"
         onClick={() => setFullscreen((v) => !v)}
-        aria-label={fullscreen ? t('vault.exitFullscreen') : t('vault.enterFullscreen')}
+        aria-label={fullscreen ? t('ui.exitFullscreen') : t('ui.enterFullscreen')}
         className="grid size-6 place-items-center rounded text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
       >
         {fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
@@ -79,9 +76,9 @@ export function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
     <section className={cn('flex min-h-0 flex-col overflow-hidden rounded-2xl border', HUD_SURFACE, className)}>
       <header className="flex items-center gap-2.5 px-4 pt-3 pb-2.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {t('vault.heading')}
+          {t('ui.heading')}
         </span>
-        <span className="text-[11px] text-muted-foreground/50">{t('vault.graph3d')}</span>
+        <span className="text-[11px] text-muted-foreground/50">{t('ui.graph3d')}</span>
         <div className="ml-auto flex items-center gap-1.5">
           {buttons}
           {handle}
@@ -91,7 +88,7 @@ export function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
       <div className="min-h-0 flex-1">
         {fullscreen ? (
           <div className="grid h-full w-full place-items-center px-4 text-center text-[11px] text-muted-foreground/60">
-            {t('vault.openFullscreen')}
+            {t('ui.openFullscreen')}
           </div>
         ) : (
           graph
@@ -103,19 +100,19 @@ export function CockpitVaultGraphTile({ handle, className }: WidgetProps) {
           full screen placed inside would therefore be contained in the tile, and
           clipped by its `overflow-hidden`. */}
       {fullscreen && createPortal(
-        <div className="timon-below-window-band timon-window-layer fixed inset-0 z-50 flex flex-col bg-background/95 p-4 backdrop-blur-sm">
+        <PackageScope><div className="timon-below-window-band timon-window-layer fixed inset-0 z-50 flex flex-col bg-background/95 p-4 backdrop-blur-sm">
           <NativeViewCover />
           <header className="flex shrink-0 items-center gap-2.5 pb-3 pl-[var(--timon-window-lights-w,0px)]">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              {t('vault.heading')}
+              {t('ui.heading')}
             </span>
-            <span className="text-[11px] text-muted-foreground/50">{t('vault.graph3d')}</span>
+            <span className="text-[11px] text-muted-foreground/50">{t('ui.graph3d')}</span>
             <div className="ml-auto flex items-center gap-1.5">{buttons}</div>
           </header>
           <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-border">
             {graph}
           </div>
-        </div>,
+        </div></PackageScope>,
         document.body,
       )}
     </section>

@@ -7,33 +7,30 @@
  * which folders agents may be pointed at, so those routes are for a person at
  * the screen with `settings:write`, never for the daemon token.
  */
-import { z } from 'zod';
 import type { Request, Response, Router } from 'express';
-import {
-  DEFAULT_VAULT_EXCLUDES,
-  addVault,
-  configuredVaults,
-  declaredVaults,
-  removeVault,
-  setVaultExcludes,
-} from '../../vault-root.js';
-import { getVaultDisc } from '../../vault-disc.js';
-import { getVaultGraph, getVaultNote } from '../../vault-graph.js';
-import { apiError } from '../../api-error.js';
-import { isPersonAuth, rejectIfDenied } from '../../users/identity.js';
+import { timon } from './timon.js';
+import { getVaultDisc } from './vault-disc.js';
+import { getVaultGraph, getVaultNote } from './vault-graph.js';
 
-const addSchema = z.object({
-  name: z.string().max(80).optional(),
-  path: z.string().min(1).max(4096),
-  exclude: z.array(z.string().max(500)).max(200).optional(),
-});
-const excludeSchema = z.object({ exclude: z.array(z.string().max(500)).max(200) });
+/** Built once the daemon has lent its zod: this file is read before `apply`. */
+function schemas() {
+  const { z } = timon.kit;
+  return {
+    add: z.object({
+      name: z.string().max(80).optional(),
+      path: z.string().min(1).max(4096),
+      exclude: z.array(z.string().max(500)).max(200).optional(),
+    }),
+    exclude: z.object({ exclude: z.array(z.string().max(500)).max(200) }),
+  };
+}
 
 function vaultParam(req: Request): string | undefined {
   return typeof req.query.vault === 'string' && req.query.vault ? req.query.vault : undefined;
 }
 
 function summaries() {
+  const { configuredVaults, declaredVaults, DEFAULT_VAULT_EXCLUDES } = timon.vault;
   const reachable = new Map(configuredVaults().map((v) => [v.id, v]));
   return declaredVaults().map((v) => {
     const live = reachable.get(v.id);
@@ -49,14 +46,18 @@ function summaries() {
 
 /** A vault write: a person at the screen who may write settings. */
 function guardWrite(req: Request, res: Response): boolean {
-  if (!isPersonAuth(req.auth)) {
+  if (!timon.identity.isPersonAuth(req.auth)) {
     res.status(401).json({ error: 'unauthorized' });
     return false;
   }
-  return !rejectIfDenied(req, res, 'settings:write');
+  return !timon.identity.rejectIfDenied(req, res, 'settings:write');
 }
 
 export function registerRoutes(app: Router): void {
+  const { apiError } = timon.kit;
+  const { addVault, configuredVaults, DEFAULT_VAULT_EXCLUDES, removeVault, setVaultExcludes } = timon.vault;
+  const schema = schemas();
+
   app.get('/api/vault/graph', (req, res) => {
     res.json({
       ...getVaultGraph(vaultParam(req)),
@@ -89,7 +90,7 @@ export function registerRoutes(app: Router): void {
 
   app.post('/api/vault/vaults', (req, res) => {
     if (!guardWrite(req, res)) return;
-    const parsed = addSchema.safeParse(req.body);
+    const parsed = schema.add.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json(apiError('vault_invalid', 'a vault needs a path'));
       return;
@@ -114,7 +115,7 @@ export function registerRoutes(app: Router): void {
 
   app.put('/api/vault/vaults/:id/exclude', (req, res) => {
     if (!guardWrite(req, res)) return;
-    const parsed = excludeSchema.safeParse(req.body);
+    const parsed = schema.exclude.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json(apiError('vault_invalid', 'exclude must be a list of folders'));
       return;

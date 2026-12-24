@@ -230,10 +230,6 @@
         "label": "Guarda de recursos",
         "description": "Evita que os cgroups das missões se acumulem. Exige o systemd; sem ele, dois daemons na mesma máquina se encerram mutuamente."
       },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
-      },
       "@timon/grepai": {
         "label": "Grepai",
         "description": "Índice semântico de um projeto. Exige o binário grepai e o systemd para manter o watcher ativo."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Reinicie e reconstrua o orquestrador pela UI. Exige o systemd."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
       }
     }
   },

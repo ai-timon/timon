@@ -230,10 +230,6 @@
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
       },
-      "@timon/vault": {
-        "label": "Sejf",
-        "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
-      },
       "@timon/grepai": {
         "label": "Grepai",
         "description": "Indeks semantyczny projektu. Wymaga pliku binarnego grepai i systemd do utrzymania obserwatora."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
+      },
+      "vault": {
+        "label": "Sejf",
+        "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
       }
     }
   },

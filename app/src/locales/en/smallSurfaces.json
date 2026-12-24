@@ -39,9 +39,6 @@
   "dreamsPage": {
     "heading": "Dreams"
   },
-  "vault": {
-    "heading": "Vault"
-  },
   "memoryPage": {
     "scopeOf": "scope {scope}",
     "kind": {

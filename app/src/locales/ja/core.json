@@ -233,7 +233,6 @@
   "agentsMobile": {"all": "すべて", "menu": "オプション", "help": "ヘルプ", "workspace": "ワークスペース：{name}。別のものを選ぶ", "close": "閉じる", "expandWorkspaces": "ワークスペースページを開く", "collapseWorkspaces": "ワークスペースのホイールに戻る", "carousel": "カルーセル", "slide": "カード", "slidePosition": "{index} / {count}"},
   "agentsSearch": {"label": "エージェントを探す", "placeholder": "名前、プロジェクト、ワークスペース", "results": "一致するエージェント", "empty": "一致するエージェントはありません", "working": "作業中", "needsYou": "対応待ち", "resting": "待機中"},
   "agentsHelp": {"searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。", "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。", "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。", "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。", "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。", "label": "エージェントページのヘルプ", "title": "このページの使い方", "workspace": "ワークスペースはプロジェクトをまとめます。", "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。", "project": "プロジェクトには 1 つ以上のエージェントがいます。", "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。", "free": "エージェントはプロジェクトに属さず自由でいられます。", "main": "上位のいないエージェントはメインオーケストレーターに報告します。", "drag": "エージェントを別のノードにドラッグすると紐付けられます。", "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。", "menu": "背景を右クリックするか + ボタンで操作が表示されます。", "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。", "diagramWorkspace": "ワークスペース", "diagramProject": "プロジェクト", "diagramAgents": "エージェント", "diagramFree": "フリー"},
-  "vaultNotConfigured": "ノートを表示するには、設定でボールトを選択してください。",
   "bots": {
     "back": "戻る",
     "botMenu": "{name} のメニュー",
@@ -294,7 +293,6 @@
   "nav": {
     "cockpit": "コックピット",
     "chat": "チャット",
-    "brain": "ブレイン",
     "agents": "エージェント",
     "bots": "TIMs",
     "multichat": "マルチチャット",
@@ -2521,10 +2519,6 @@
     "dreams": {
       "title": "ドリーム",
       "description": "エージェントが夜の間に考え出した、確認待ちの改善と機会。"
-    },
-    "vault": {
-      "title": "ボールトのグラフ",
-      "description": "ナレッジボールトのノートとそのリンクをグラフで表示。"
     },
     "recentMissions": {
       "title": "最近のミッション",

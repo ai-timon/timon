@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3, type PerspectiveCamera } from 'three';
-import type { SceneNode, SceneRenderer } from './vault-graph-scene';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type SceneNode = { id: string; title: string; folder: string; degree: number; x?: number; y?: number; z?: number };
+type SceneRenderer = {
+  domElement: HTMLCanvasElement;
+  setPixelRatio(value: number): void;
+  setSize(width: number, height: number, updateStyle?: boolean): void;
+  setClearColor(...args: unknown[]): void;
+  render(scene: unknown, camera: unknown): void;
+  dispose(): void;
+  forceContextLoss(): void;
+};
+type Scene = { setRotation(on: boolean): void; render(): void; resize(width: number, height: number): void; destroy(): void; readonly isMoving: boolean };
 
 /** A HiDPI screen: the drawing buffer is twice the panel it is shown in. */
 const PIXEL_RATIO = 2;
@@ -13,7 +25,7 @@ async function harness(width: number, height: number) {
   const dom = new JSDOM('<!doctype html><body><div></div></body>');
   Object.assign(globalThis, { window: dom.window, document: dom.window.document });
   Object.defineProperty(dom.window, 'devicePixelRatio', { value: PIXEL_RATIO });
-  const { VaultGraphScene } = await import('./vault-graph-scene');
+  const { VaultGraphScene } = await packagePart<{ VaultGraphScene: new (options: object) => Scene }>('vault', 'vault-graph-scene');
 
   const canvas = dom.window.document.createElement('canvas');
   let camera: PerspectiveCamera | null = null;

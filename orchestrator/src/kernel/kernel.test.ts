@@ -181,9 +181,9 @@ test('the options of a module go up into the capability report', () => {
   // in the tier nor in `ui.hidden`. Without this pass-through, the front end would need a
   // route per module to read a key the config already has.
   const cfg = baseConfig();
-  cfg.modules['@timon/vault'] = { enabled: true, surfaces: ['widget'] };
+  cfg.modules['@timon/updates'] = { enabled: true, surfaces: ['widget'] };
   const decisions = planEntries(
-    [{ id: '@timon/vault', name: './x.js', tier: 'std' }],
+    [{ id: '@timon/updates', name: './x.js', tier: 'std' }],
     { config: cfg, capabilities: [] },
   );
   const report = capabilitiesReport(decisions, { config: cfg, capabilities: [] });

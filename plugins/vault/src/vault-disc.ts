@@ -6,7 +6,8 @@
  */
 import { type FSWatcher, lstatSync, existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import { basename, join, sep } from 'node:path';
-import { configuredVaults, isExcluded, type ResolvedVault } from './vault-root.js';
+import { timon } from './timon.js';
+import type { ResolvedVault } from '../../../orchestrator/src/vault-root.js';
 import { dateTally, localDay, resolveCreated, type DateTally } from './vault-disc-dates.js';
 
 export interface VaultDiscNode {
@@ -307,7 +308,7 @@ function walk(root: string, dir: string, excludes: readonly string[], acc: strin
     if (st.isDirectory()) {
       if (SKIP_DIRS.has(entry) || entry.startsWith('.')) continue;
       // A folder entry is `<name>/x.md`-shaped for the matcher: it tests the dirs of a file.
-      if (isExcluded(`${relativePosix(root, p)}/x.md`, excludes)) continue;
+      if (timon.vault.isExcluded(`${relativePosix(root, p)}/x.md`, excludes)) continue;
       walk(root, p, excludes, acc);
     } else if (entry.toLowerCase().endsWith('.md') && !SKIP_FILES.has(entry.toLowerCase())) {
       acc.push(p);
@@ -547,7 +548,7 @@ const VAULT_ID_SEP = '::';
  * own colouring gives one colour per vault. Links stay inside a vault.
  */
 export function getVaultDisc(vaultId?: string): VaultDiscData {
-  const vaults = configuredVaults();
+  const vaults = timon.vault.configuredVaults();
   const live = new Set(vaults.map((v) => v.root));
   for (const [root, st] of states) {
     if (live.has(root)) continue;

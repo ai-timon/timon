@@ -39,9 +39,6 @@
   "dreamsPage": {
     "heading": "Rêves"
   },
-  "vault": {
-    "heading": "Vault"
-  },
   "memoryPage": {
     "scopeOf": "portée {scope}",
     "kind": {

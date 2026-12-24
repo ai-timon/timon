@@ -1,11 +1,8 @@
-'use client';
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { t } from '@/lib/i18n';
-import { useSettingsNavigation } from '@/lib/settings-navigation';
-import { useColorScheme } from '@/components/theme-provider';
-import VaultNotePanel from './vault-note-panel';
-import type { SceneNode, VaultGraphScene } from './vault-graph-scene';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useColorScheme, useSettingsNavigation } from '@timon/system';
+import { t } from './strings.js';
+import VaultNotePanel from './vault-note-panel.js';
+import type { SceneNode, VaultGraphScene } from './vault-graph-scene.js';
 
 // ---------------------------------------------------------------------------
 // Types — match the /api/ui/vault/graph contract exactly
@@ -187,7 +184,7 @@ export default function VaultGraph3D({
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : t('vault.unknownError'));
+          setError(err instanceof Error ? err.message : t('ui.unknownError'));
         }
       })
       .finally(() => {
@@ -296,7 +293,7 @@ export default function VaultGraph3D({
   }, []);
 
   // ---- mounting the three.js scene ----------------------------------------
-  // `await import()` in an effect rather than `next/dynamic`: the module pulls
+  // `await import()` in an effect rather than `lazy`: the module pulls
   // in three.js and must never be evaluated during prerendering. An effect
   // only runs on the client, so the barrier is structural, not declarative.
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -308,7 +305,7 @@ export default function VaultGraph3D({
     let scene: VaultGraphScene | null = null;
 
     void (async () => {
-      const { VaultGraphScene: Scene } = await import('./vault-graph-scene');
+      const { VaultGraphScene: Scene } = await import('./vault-graph-scene.js');
       if (cancelled) return;
 
       scene = new Scene({
@@ -456,7 +453,7 @@ export default function VaultGraph3D({
         ref={setContainer}
         className="flex h-full w-full items-center justify-center text-xs text-muted-foreground"
       >
-        {t('vault.loadingGraph')}
+        {t('ui.loadingGraph')}
       </div>
     );
   }
@@ -467,7 +464,7 @@ export default function VaultGraph3D({
         ref={setContainer}
         className="flex h-full w-full items-center justify-center text-xs text-muted-foreground"
       >
-        {t('vault.graphUnavailable', { error })}
+        {t('ui.graphUnavailable', { error })}
       </div>
     );
   }
@@ -482,7 +479,7 @@ export default function VaultGraph3D({
           href="/settings?group=misc"
           className="underline"
           onClick={(e) => { e.preventDefault(); openSettings({ category: 'memory', tab: 'obsidian' }); }}
-        >{t('vaultNotConfigured')}</a> : t('vault.noNodes')}
+        >{t('ui.notConfigured')}</a> : t('ui.noNodes')}
       </div>
     );
   }
@@ -506,7 +503,7 @@ export default function VaultGraph3D({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') onCloseSearch?.(); }}
-            placeholder={t('vault.filter')}
+            placeholder={t('ui.filter')}
             className="min-w-0 flex-1 bg-transparent text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 [@media_(pointer:coarse)]:text-[16px]"
           />
           <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground/70">
@@ -515,7 +512,7 @@ export default function VaultGraph3D({
           <button
             type="button"
             onClick={() => onCloseSearch?.()}
-            aria-label={t('vault.closeSearch')}
+            aria-label={t('ui.closeSearch')}
             className="shrink-0 rounded px-1 text-[11px] text-muted-foreground hover:text-foreground"
           >
             ✕
