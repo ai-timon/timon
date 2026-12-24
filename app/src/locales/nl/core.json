@@ -2141,10 +2141,6 @@
       "pathCopied": "Pad gekopieerd",
       "pathCopyFailed": "Kan het pad niet kopiëren (klembord geweigerd door de browser)"
     },
-    "less": "minder",
-    "attachedClickToDetach": "Gekoppeld — klik om los te koppelen",
-    "clickToAttach": "Klik om aan de agent te koppelen",
-    "availableNatively": "Alleen native geladen door Claude Code-agents, niet door andere backends zoals Codex (niet te koppelen)",
     "stepIndex": "stap {n}",
     "editAgent": "{name} bewerken",
     "thinkingLabel": "Redeneren",
@@ -2522,21 +2518,9 @@
       "title": "Meldingenbel",
       "description": "Een bel met het aantal actieve meldingen; de lijst opent bij een klik."
     },
-    "newAgentChat": {
-      "title": "Nieuwe agentchat",
-      "description": "Een lege kaart om een chatkaart voor nog een agent te beginnen."
-    },
-    "agentChat": {
-      "title": "Agentchat",
-      "description": "Chat met {agent} vanuit de cockpit; voeg bovenaan avatars van andere agents toe om tussen hen te wisselen."
-    },
     "missionsList": {
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."
-    },
-    "files": {
-      "title": "Bestanden",
-      "description": "De bestanden van de werkmap van het project doorbladeren en bewerken."
     },
     "gitBranches": {
       "title": "Branches",
@@ -2557,14 +2541,6 @@
     "missionDetails": {
       "title": "Missiedetails",
       "description": "De missie die in de chat open is: haar toestand, model en kosten."
-    },
-    "agentSkills": {
-      "title": "Agentskills",
-      "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
-    },
-    "mcpServers": {
-      "title": "MCP-servers",
-      "description": "De MCP-servers van de agent die in de chat open is, om aan of uit te zetten."
     },
     "trace": {
       "title": "Missietrace",
@@ -2626,7 +2602,6 @@
     "transparent": "Transparante achtergrond",
     "untitled": "Titel verbergen",
     "detach": "Tabblad losmaken",
-    "manage": "Beheren",
     "tabs": "Widgets",
     "insert": "Hier invoegen",
     "append": "Eronder toevoegen",
@@ -3919,12 +3894,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector uit je claude.ai-account — alleen-lezen",
         "hint": "Door claude geladen uit je claude.ai-account — per agent aan/uit te zetten in de zijbalk van de chat"
       },
       "claudeCli": {
-        "badge": "claude (lokale config)",
         "readOnly": "Server uit je lokale claude-configuratie — alleen-lezen",
         "hint": "Door claude geladen uit zijn eigen configuratie op deze machine (~/.claude.json, de .mcp.json van een project, een plug-in) — per agent aan/uit te zetten in de zijbalk van de chat"
       }

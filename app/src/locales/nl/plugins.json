@@ -202,10 +202,6 @@
         "label": "Workflows",
         "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
       },
-      "@timon/agent-chat": {
-        "label": "Agentchat",
-        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
-      },
       "@timon/browser-embedded": {
         "label": "Ingebouwde browser",
         "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
@@ -226,10 +222,6 @@
         "label": "Machines",
         "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Orden je agents in een bewerkbaar organigram."
-      },
       "@timon/agents-projects": {
         "label": "Agents · Projecten",
         "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
@@ -237,18 +229,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
-      },
-      "@timon/files-widget": {
-        "label": "Bestanden",
-        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
       }
     },
     "install": {
@@ -610,6 +590,26 @@
       "memory": {
         "label": "Geheugen",
         "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
+      },
+      "files-widget": {
+        "label": "Bestanden",
+        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
+      },
+      "agent-chat": {
+        "label": "Agentchat",
+        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Orden je agents in een bewerkbaar organigram."
       }
     }
   },

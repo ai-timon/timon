@@ -184,28 +184,3 @@ test('Company is an exact plugin slot and disappears when its package is dispose
   dispose();
   assert.equal(slotEntry('agents.view', 'company'), null);
 });
-
-test('Company ships with the app but stays hidden until its ui option says otherwise', () => {
-  resetSlotsForTests();
-  declareLayoutSlots();
-  // Beta 12/09/2026: the module ships and runs, its surfaces do not.
-  const dispose = mountBundledClients(null);
-  assert.equal(slotEntry('agents.view', 'company'), null);
-  assert.equal(slotEntry('page', '/company'), null);
-  dispose();
-  const caps: Capabilities = { edition: 'full', profile: 'local', capabilities: [], modules: [{ id: '@timon/company', tier: 'std', active: false, reason: 'disabled', missing: [] }], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false } };
-  const off = mountBundledClients(caps);
-  assert.equal(slotEntry('agents.view', 'company'), null);
-  off();
-});
-
-test('Company comes back whole when the config opts into its ui option', () => {
-  resetSlotsForTests();
-  declareLayoutSlots();
-  const caps: Capabilities = { edition: 'full', profile: 'local', capabilities: [], modules: [{ id: '@timon/company', tier: 'std', active: true, reason: null, missing: [], options: { ui: true } }], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false } };
-  const on = mountBundledClients(caps);
-  assert.equal(slotEntry('agents.view', 'company')?.pluginId, '@timon/company');
-  assert.equal(slotEntry('page', '/company')?.pluginId, '@timon/company');
-  on();
-  assert.equal(slotEntry('agents.view', 'company'), null);
-});

@@ -213,6 +213,26 @@
       "memory": {
         "label": "记忆",
         "description": "管理长期记忆规则，并审计注入任务会话的内容。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
+      },
+      "skills-widget": {
+        "label": "技能",
+        "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
+      },
+      "files-widget": {
+        "label": "文件",
+        "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
+      },
+      "agent-chat": {
+        "label": "智能体聊天",
+        "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
+      },
+      "company": {
+        "label": "组织",
+        "description": "在可编辑的组织架构图中管理你的智能体。"
       }
     },
     "modules": {
@@ -288,10 +308,6 @@
         "label": "工作流",
         "description": "可视化自动化工作流、运行记录及完整的执行轨迹。"
       },
-      "@timon/agent-chat": {
-        "label": "智能体聊天",
-        "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
-      },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",
         "description": "为每个项目提供具有持久化配置文件的 Chromium 实例，并通过 Traefik 提供访问。"
@@ -316,10 +332,6 @@
         "label": "设备",
         "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
       },
-      "@timon/company": {
-        "label": "组织",
-        "description": "在可编辑的组织架构图中管理你的智能体。"
-      },
       "@timon/agents-projects": {
         "label": "智能体 · 项目",
         "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
@@ -327,18 +339,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
-      },
-      "@timon/files-widget": {
-        "label": "文件",
-        "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
-      },
-      "@timon/skills-widget": {
-        "label": "技能",
-        "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
       }
     },
     "install": {

@@ -202,10 +202,6 @@
         "label": "Przepływy",
         "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
       },
-      "@timon/agent-chat": {
-        "label": "Czat z agentem",
-        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -226,10 +222,6 @@
         "label": "Maszyny",
         "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
       },
-      "@timon/company": {
-        "label": "Firma",
-        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
-      },
       "@timon/agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
@@ -237,18 +229,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
-      },
-      "@timon/files-widget": {
-        "label": "Pliki",
-        "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
-      },
-      "@timon/skills-widget": {
-        "label": "Umiejętności",
-        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
       }
     },
     "install": {
@@ -610,6 +590,26 @@
       "memory": {
         "label": "Pamięć",
         "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
+      },
+      "skills-widget": {
+        "label": "Umiejętności",
+        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
+      },
+      "files-widget": {
+        "label": "Pliki",
+        "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
+      },
+      "agent-chat": {
+        "label": "Czat z agentem",
+        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
+      },
+      "company": {
+        "label": "Firma",
+        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
       }
     }
   },

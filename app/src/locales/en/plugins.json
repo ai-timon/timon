@@ -305,6 +305,26 @@
       "memory": {
         "label": "Memory",
         "description": "What your agents remember from one conversation to the next."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "The chat's Skills card: switch the agent's skills on and off."
+      },
+      "files-widget": {
+        "label": "Files",
+        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
+      },
+      "agent-chat": {
+        "label": "Agent chat",
+        "description": "A card with one agent's conversation."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organize your agents in an editable organization chart."
       }
     },
     "modules": {
@@ -384,10 +404,6 @@
         "label": "Workflows",
         "description": "Draw a chain of steps and follow each run."
       },
-      "@timon/agent-chat": {
-        "label": "Agent chat",
-        "description": "A card with one agent's conversation."
-      },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
         "description": "A browser of its own for each project, inside Timon."
@@ -412,10 +428,6 @@
         "label": "Machines",
         "description": "Switch the interface between your Timon machines."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Organize your agents in an editable organization chart."
-      },
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Your agents grouped by project."
@@ -423,18 +435,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
-      },
-      "@timon/files-widget": {
-        "label": "Files",
-        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "The chat's Skills card: switch the agent's skills on and off."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
       },
       "@timon/google-connector": {
         "label": "Google for agents",

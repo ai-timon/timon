@@ -2141,10 +2141,6 @@
       "pathCopied": "Skopiowano ścieżkę",
       "pathCopyFailed": "Nie udało się skopiować ścieżki (przeglądarka odmówiła dostępu do schowka)"
     },
-    "less": "mniej",
-    "attachedClickToDetach": "Dołączona — kliknij, aby odłączyć",
-    "clickToAttach": "Kliknij, aby dołączyć do agenta",
-    "availableNatively": "Wczytywana natywnie tylko przez agentów Claude Code, nie przez inne backendy, jak Codex (nie można dołączyć)",
     "stepIndex": "krok {n}",
     "editAgent": "Edytuj {name}",
     "thinkingLabel": "Rozumowanie",
@@ -2522,21 +2518,9 @@
       "title": "Dzwonek powiadomień",
       "description": "Dzwonek z liczbą aktywnych powiadomień; lista otwiera się po kliknięciu."
     },
-    "newAgentChat": {
-      "title": "Nowy czat z agentem",
-      "description": "Pusta karta do utworzenia karty czatu dla kolejnego agenta."
-    },
-    "agentChat": {
-      "title": "Czat z agentem",
-      "description": "Rozmawiaj z {agent} z kokpitu; dodaj awatary innych agentów u góry, aby przełączać się między nimi."
-    },
     "missionsList": {
       "title": "Lista misji",
       "description": "Misje agenta otwartego w czacie; wybierz jedną, rozpocznij nową lub zatrzymaj którąś."
-    },
-    "files": {
-      "title": "Pliki",
-      "description": "Przeglądaj i edytuj pliki folderu roboczego projektu."
     },
     "gitBranches": {
       "title": "Gałęzie",
@@ -2557,14 +2541,6 @@
     "missionDetails": {
       "title": "Szczegóły misji",
       "description": "Misja otwarta w czacie: jej stan, model i koszt."
-    },
-    "agentSkills": {
-      "title": "Umiejętności agenta",
-      "description": "Umiejętności agenta otwartego w czacie, do włączania i wyłączania."
-    },
-    "mcpServers": {
-      "title": "Serwery MCP",
-      "description": "Serwery MCP agenta otwartego w czacie, do włączania i wyłączania."
     },
     "trace": {
       "title": "Ślad misji",
@@ -2626,7 +2602,6 @@
     "transparent": "Przezroczyste tło",
     "untitled": "Ukryj tytuł",
     "detach": "Odłącz kartę",
-    "manage": "Zarządzaj",
     "tabs": "Widżety",
     "insert": "Wstaw tutaj",
     "append": "Dodaj poniżej",
@@ -3919,12 +3894,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Łącznik z twojego konta claude.ai — tylko do odczytu",
         "hint": "Wczytywany przez claude z twojego konta claude.ai — przełączaj dla każdego agenta w panelu bocznym czatu"
       },
       "claudeCli": {
-        "badge": "claude (konfiguracja lokalna)",
         "readOnly": "Serwer z twojej lokalnej konfiguracji claude — tylko do odczytu",
         "hint": "Wczytywany przez claude z jego własnej konfiguracji na tej maszynie (~/.claude.json, .mcp.json projektu, wtyczka) — przełączaj dla każdego agenta w panelu bocznym czatu"
       }

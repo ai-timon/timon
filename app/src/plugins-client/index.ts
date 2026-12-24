@@ -9,7 +9,6 @@
 import type { BundledClientPlugin } from './types';
 import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
-import { companyClient } from './company';
 import { agentsProjectsClient } from './agents-projects';
 import { botsClient } from './bots';
 import { coreAgentsClient } from './agents';
@@ -21,7 +20,6 @@ import { routinesClient } from './triggers/stand-in';
 import { triggersClient } from './triggers';
 import { remoteAccessClient } from './mcp-remote-access';
 import { googleConnectorClient } from './google-connector';
-import { agentChatClient } from './agent-chat';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
 import { coreBackendsClient } from './backends';
@@ -47,7 +45,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreAgentsClient,
   agentsProjectsClient,
   botsClient,
-  companyClient,
   coreMissionsClient,
   projectsClient,
   gitSignalClient,
@@ -56,7 +53,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   routinesClient,
   remoteAccessClient,
   googleConnectorClient,
-  agentChatClient,
   coreSettingsClient,
   coreSecretsClient,
   coreBackendsClient,

@@ -27,14 +27,8 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/backends', name: './plugins-bundled/backends/index.js', tier: 'core' },
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
-  { id: '@timon/company', name: './plugins-bundled/company/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
   { id: '@timon/bots', name: './plugins-bundled/bots/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
-  // The chat's Files card (TODO #356). Its route stays in the core agents module.
-  { id: '@timon/files-widget', name: './plugins-bundled/files-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
-  // The chat's Skills and MCP cards (TODO #357). Their routes stay in the core agents module.
-  { id: '@timon/skills-widget', name: './plugins-bundled/skills-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
-  { id: '@timon/mcp-widget', name: './plugins-bundled/mcp-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   // Agents' Google accounts (Gmail, Calendar, Drive through Google's own MCP servers,
   // docs/ADR-GOOGLE-AGENTS-CONNECTOR.md). Its consent comes back on the OAuth callback of
   // the agents module; its tokens live in the vault and nowhere else.
@@ -52,7 +46,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   // No `dependsOn`: workflows only inject core services and spawn their own
   // missions; the trigger action follows `triggers` through an optional sub-fiber.
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
-  { id: '@timon/agent-chat', name: './plugins-bundled/agent-chat/client.js', tier: 'std', clientOnly: true },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.

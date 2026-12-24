@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "noAccountConnectors": "Block all account connectors",
+    "accountConnectorsBlocked": "Account connectors are blocked for every agent. Change it at the bottom of Marketplace → MCP connectors.",
+    "empty": "No MCP servers. Add some from",
+    "externalToggle": "turn it off to deny it with --disallowedTools",
+    "fromAccount": "claude.ai",
+    "fromMachine": "claude（本地配置）",
+    "toolCount": "{count, plural, one {# tool} other {# tools}}",
+    "everyAgent": "整个 Timon",
+    "manage": "管理",
+    "loading": "正在加载…"
+  },
+  "widget": {
+    "title": "MCP 服务器",
+    "description": "查看并启用或停用当前聊天中智能体的 MCP 服务器。"
+  }
+}

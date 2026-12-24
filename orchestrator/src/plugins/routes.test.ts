@@ -490,17 +490,16 @@ test('GET /api/plugins unites the bundled modules and the third-party packages',
     const { plugins } = await (await fetch(d.url('/api/plugins'))).json() as { plugins: PluginPublic[] };
     const byId = new Map(plugins.map((p) => [p.id, p]));
 
-    for (const id of ['@timon/agent-chat', '@timon/triggers', '@timon/updates', '@timon/kanban']) {
+    for (const id of ['@timon/triggers', '@timon/updates', '@timon/kanban']) {
       const row = byId.get(id);
       assert.equal(row?.source, 'bundled', `${id} must be listed as a product module`);
     }
-    assert.deepEqual(byId.get('@timon/agent-chat')?.kind, ['widget']);
     assert.deepEqual(byId.get('@timon/kanban')?.kind, ['page', 'widget']);
     assert.deepEqual(byId.get('@timon/db')?.kind, ['behavior']);
-    assert.equal(byId.get('@timon/agent-chat')?.author, 'Timon');
-    assert.equal(byId.get('@timon/agent-chat')?.signed, null);
+    assert.equal(byId.get('@timon/updates')?.author, 'Timon');
+    assert.equal(byId.get('@timon/updates')?.signed, null);
     assert.equal(byId.get('fixture-ok')?.signed, false, 'unsigned even if developer mode loads it');
-    assert.equal(byId.get('@timon/agent-chat')?.signature, null);
+    assert.equal(byId.get('@timon/updates')?.signature, null);
     assert.equal(byId.get('fixture-ok')?.signature, null);
     // No catalogue module disappears, including those the licence or the
     // host capabilities refuse: a greyed card says why, a missing card

@@ -2141,10 +2141,6 @@
       "pathCopied": "パスをコピーしました",
       "pathCopyFailed": "パスをコピーできませんでした (ブラウザーがクリップボードへのアクセスを拒否しました)"
     },
-    "less": "閉じる",
-    "attachedClickToDetach": "割り当て済み — クリックで解除",
-    "clickToAttach": "クリックしてエージェントに割り当て",
-    "availableNatively": "Claude Code エージェントだけがネイティブに読み込み、Codex など他のバックエンドは読み込みません (割り当て不可)",
     "stepIndex": "ステップ {n}",
     "editAgent": "{name} を編集",
     "thinkingLabel": "推論",
@@ -2522,21 +2518,9 @@
       "title": "通知ベル",
       "description": "有効な通知の数を示すベル。クリックで一覧が開きます。"
     },
-    "newAgentChat": {
-      "title": "新しいエージェントチャット",
-      "description": "別のエージェントのチャットカードを始めるための空白のカード。"
-    },
-    "agentChat": {
-      "title": "エージェントチャット",
-      "description": "コックピットから {agent} とチャットします。上部に他のエージェントのアバターを追加すると切り替えられます。"
-    },
     "missionsList": {
       "title": "ミッション一覧",
       "description": "チャットで開いているエージェントのミッション。選択、新規開始、停止ができます。"
-    },
-    "files": {
-      "title": "ファイル",
-      "description": "プロジェクトの作業フォルダーのファイルを閲覧・編集します。"
     },
     "gitBranches": {
       "title": "ブランチ",
@@ -2557,14 +2541,6 @@
     "missionDetails": {
       "title": "ミッションの詳細",
       "description": "チャットで開いているミッション: 状態、モデル、コスト。"
-    },
-    "agentSkills": {
-      "title": "エージェントのスキル",
-      "description": "チャットで開いているエージェントのスキル。オン・オフを切り替えられます。"
-    },
-    "mcpServers": {
-      "title": "MCP サーバー",
-      "description": "チャットで開いているエージェントの MCP サーバー。オン・オフを切り替えられます。"
     },
     "trace": {
       "title": "ミッションのトレース",
@@ -2626,7 +2602,6 @@
     "transparent": "透明な背景",
     "untitled": "タイトルを隠す",
     "detach": "タブを切り離す",
-    "manage": "管理",
     "tabs": "ウィジェット",
     "insert": "ここに挿入",
     "append": "下に追加",
@@ -3919,12 +3894,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "claude.ai アカウントのコネクター — 読み取り専用",
         "hint": "claude が claude.ai アカウントから読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       },
       "claudeCli": {
-        "badge": "claude (ローカル設定)",
         "readOnly": "ローカルの claude 設定のサーバー — 読み取り専用",
         "hint": "claude がこのマシン上の自身の設定 (~/.claude.json、プロジェクトの .mcp.json、プラグイン) から読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       }

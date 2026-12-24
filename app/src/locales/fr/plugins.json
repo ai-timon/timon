@@ -305,6 +305,26 @@
       "memory": {
         "label": "Mémoire",
         "description": "Ce que vos agents retiennent d'une conversation à l'autre."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
+      },
+      "files-widget": {
+        "label": "Fichiers",
+        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
+      },
+      "agent-chat": {
+        "label": "Chat d'agent",
+        "description": "Une carte avec la conversation d'un agent."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organisez vos agents dans un organigramme modifiable."
       }
     },
     "modules": {
@@ -384,10 +404,6 @@
         "label": "Workflows",
         "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
       },
-      "@timon/agent-chat": {
-        "label": "Chat d'agent",
-        "description": "Une carte avec la conversation d'un agent."
-      },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
         "description": "Un navigateur propre à chaque projet, dans Timon."
@@ -412,10 +428,6 @@
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Organisez vos agents dans un organigramme modifiable."
-      },
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
@@ -423,18 +435,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
-      },
-      "@timon/files-widget": {
-        "label": "Fichiers",
-        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
       },
       "@timon/google-connector": {
         "label": "Google pour les agents",

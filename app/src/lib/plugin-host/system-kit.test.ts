@@ -8,14 +8,17 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'Badge', 'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'Link', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'UiDocumentNote',
-  'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'connectorCategories',
-  'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles',
-  'islandTabOf', 'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat',
-  'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'replaceBrowserRecording', 'responseErrorMessage', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useColorScheme', 'useIslandBus', 'useSearchParams', 'useSettingsNavigation',
-  'whileModuleOption', 'whileZoneVisible',
+  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'Badge', 'ChatLink', 'ConnectorCards',
+  'DuplicateAgentDialog', 'FaceAgent', 'FileContextMenu', 'FramedFace', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'RenameAgentDialog',
+  'TERMINAL_SHOWN_EVENT', 'Textarea', 'UiDocumentNote', 'activateIslandTab', 'agentFace', 'agentLabel', 'annotationElementLabel',
+  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'chatHref', 'connectorCategories', 'copyToClipboard',
+  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame', 'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText',
+  'humanAge', 'installPackageStyles', 'islandTabOf', 'loadLayout', 'machineScopedStorage', 'mainAgentOf', 'mdToSafeHtml', 'newestBrowserAnnotation',
+  'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor', 'openChat', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment',
+  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'resolveHierarchy', 'responseErrorMessage',
+  'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState',
+  'useAgentLabels', 'useAgents', 'useCan', 'useChatMcp', 'useChatProject', 'useChatSkills', 'useColorScheme', 'useIslandBus', 'useProjects',
+  'useSearchParams', 'useSettingsNavigation', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

@@ -202,10 +202,6 @@
         "label": "Workflows",
         "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
       },
-      "@timon/agent-chat": {
-        "label": "Agenten-Chat",
-        "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
-      },
       "@timon/browser-embedded": {
         "label": "Eingebetteter Browser",
         "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
@@ -226,10 +222,6 @@
         "label": "Rechner",
         "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
-      },
       "@timon/agents-projects": {
         "label": "Agenten · Projekte",
         "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
@@ -237,18 +229,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
-      },
-      "@timon/files-widget": {
-        "label": "Dateien",
-        "description": "Die Karte Dateien des Chats: Dateien im Arbeitsordner des Agenten durchsuchen und bearbeiten."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
       }
     },
     "install": {
@@ -610,6 +590,26 @@
       "memory": {
         "label": "Gedächtnis",
         "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
+      },
+      "files-widget": {
+        "label": "Dateien",
+        "description": "Die Karte Dateien des Chats: Dateien im Arbeitsordner des Agenten durchsuchen und bearbeiten."
+      },
+      "agent-chat": {
+        "label": "Agenten-Chat",
+        "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
       }
     }
   },

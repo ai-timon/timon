@@ -2141,10 +2141,6 @@
       "pathCopied": "Pfad kopiert",
       "pathCopyFailed": "Der Pfad konnte nicht kopiert werden (Zwischenablage vom Browser verweigert)"
     },
-    "less": "weniger",
-    "attachedClickToDetach": "Zugeordnet — klicken zum Lösen",
-    "clickToAttach": "Klicken, um dem Agenten zuzuordnen",
-    "availableNatively": "Nur von Claude-Code-Agenten nativ geladen, nicht von anderen Backends wie Codex (nicht zuordenbar)",
     "stepIndex": "Schritt {n}",
     "editAgent": "{name} bearbeiten",
     "thinkingLabel": "Reasoning",
@@ -2522,21 +2518,9 @@
       "title": "Benachrichtigungsglocke",
       "description": "Eine Glocke mit der Zahl aktiver Benachrichtigungen; die Liste öffnet sich per Klick."
     },
-    "newAgentChat": {
-      "title": "Neuer Agenten-Chat",
-      "description": "Eine leere Karte, um eine Chatkarte für einen weiteren Agenten zu beginnen."
-    },
-    "agentChat": {
-      "title": "Agenten-Chat",
-      "description": "Chatte mit {agent} aus dem Cockpit; füge oben Avatare anderer Agenten hinzu, um zwischen ihnen zu wechseln."
-    },
     "missionsList": {
       "title": "Missionsliste",
       "description": "Die Missionen des im Chat geöffneten Agenten; wähle eine, starte eine neue oder stoppe eine."
-    },
-    "files": {
-      "title": "Dateien",
-      "description": "Dateien im Arbeitsordner des Projekts durchsuchen und bearbeiten."
     },
     "gitBranches": {
       "title": "Branches",
@@ -2557,14 +2541,6 @@
     "missionDetails": {
       "title": "Missionsdetails",
       "description": "Die im Chat geöffnete Mission: Zustand, Modell und Kosten."
-    },
-    "agentSkills": {
-      "title": "Agenten-Skills",
-      "description": "Die Skills des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
-    },
-    "mcpServers": {
-      "title": "MCP-Server",
-      "description": "Die MCP-Server des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
     },
     "trace": {
       "title": "Missions-Trace",
@@ -2626,7 +2602,6 @@
     "transparent": "Transparenter Hintergrund",
     "untitled": "Titel ausblenden",
     "detach": "Tab lösen",
-    "manage": "Verwalten",
     "tabs": "Widgets",
     "insert": "Hier einfügen",
     "append": "Darunter hinzufügen",
@@ -3919,12 +3894,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector aus deinem claude.ai-Konto — schreibgeschützt",
         "hint": "Von claude aus deinem claude.ai-Konto geladen — pro Agent in der Chat-Seitenleiste umschalten"
       },
       "claudeCli": {
-        "badge": "claude (lokale Konfiguration)",
         "readOnly": "Server aus deiner lokalen claude-Konfiguration — schreibgeschützt",
         "hint": "Von claude aus seiner eigenen Konfiguration auf diesem Rechner geladen (~/.claude.json, .mcp.json eines Projekts, ein Plugin) — pro Agent in der Chat-Seitenleiste umschalten"
       }

@@ -29,7 +29,7 @@ const { formerModuleId, PACKAGED_MODULES, SOLD_PACKAGES } = await import('../ker
 const { setModuleEnabled } = await import('../kernel/module-config.js');
 const { resolveBuiltins } = await import('./builtin.js');
 const { timonVersion } = await import('../data-version.js');
-const { PluginLoader, configuredPlugins } = await import('./loader.js');
+const { PluginLoader, configuredPlugins, hasHostHalf } = await import('./loader.js');
 const { daemonHost } = await import('./context.js');
 const { hashPluginDirectory } = await import('./signature.js');
 const { markBuiltinRemoved, presentBuiltins, removedBuiltins } = await import('./removed-builtins.js');
@@ -50,6 +50,7 @@ const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-out
 const { getMcp, upsertMcp } = await import('../mcp.js');
 const { createRoutine } = await import('../routines.js');
 const { addVault, declaredVaults } = await import('../vault-root.js');
+const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -61,8 +62,8 @@ type Package = {
   route: string | null;
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
-  /** Shipped switched off: the user turns it on first, and a config that says nothing leaves it off. */
-  offByDefault?: true;
+  /** Shipped switched off: the user turns it on first, and a config that says nothing leaves it off. The value is what turned it on as a module. */
+  offByDefault?: true | { ui: true };
 };
 
 /** The package only reads and acts: it leaves nothing of the user's behind. */
@@ -97,6 +98,16 @@ const channelConfig = () => {
 const aRule = () => {
   const { id } = addMemoryRule({ scope: 'global', kind: 'pitfall', text: `cycle ${randomUUID()}` }) as { id: number };
   return () => assert.equal(dbApi.getRule(id)?.id, id, 'the rule is still there');
+};
+/** The job titles of the chart, a layout row of the account. */
+const orgChart = () => {
+  dbApi.uiLayoutSet('', 'company.hierarchy', JSON.stringify({ version: 1, positions: { Nova: { title: 'CEO' } } }));
+  return () => assert.match(dbApi.uiLayoutGetOwn('', 'company.hierarchy')?.value ?? '', /"CEO"/, 'the titles are still there');
+};
+/** The list of the cockpit's chat cards, a layout row the daemon also writes at the end of the onboarding. */
+const agentChatCards = () => {
+  seedMainAgentCard('Nova', '', null);
+  return () => assert.match(dbApi.uiLayoutGetOwn('', 'agent-chat')?.value ?? '', /"agent":"Nova"/, 'the card is still listed');
 };
 const PACKAGES: Package[] = [
   {
@@ -148,6 +159,11 @@ const PACKAGES: Package[] = [
     },
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },
+  { module: '@timon/agent-chat', route: null, seed: agentChatCards },
+  { module: '@timon/files-widget', route: null, seed: nothingStored },
+  { module: '@timon/skills-widget', route: null, seed: nothingStored },
+  { module: '@timon/mcp-widget', route: null, seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
@@ -236,9 +252,15 @@ async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: t
     stop,
     record: async (id: string) => (await loader.update()).find((r) => r.id === id),
     /** 404 is Express with no such route: a mounted one answers something else, refusals included. */
-    mounted: async (route: string | null, id: string) => (route === null
-      ? (await loader.update()).find((r) => r.id === id)?.state === 'active'
-      : (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${route}`)).status !== 404),
+    mounted: async (route: string | null, id: string) => {
+      const record = (await loader.update()).find((r) => r.id === id);
+      const up = route === null
+        ? record?.state === 'active'
+        : (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${route}`)).status !== 404;
+      // The browser half, where there is one, is offered to the interface exactly while the package runs.
+      assert.equal(loader.bundles.get(id) !== null, up && record?.client === true, `${id}: its browser half`);
+      return up;
+    },
   };
 }
 
@@ -277,6 +299,8 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     const running = await first.record(id);
     assert.equal(running?.state, 'active', running?.error ?? '');
     assert.equal(await first.mounted(route, id), true);
+    const manifest = JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as Record<string, unknown>;
+    assert.ok(route === null || hasHostHalf(builtin.dir, manifest, running!.manifest!), 'a route takes a daemon half');
 
     markBuiltinRemoved(id, install.config);
     assert.equal(await first.record(id), undefined, 'gone without a restart');
@@ -330,8 +354,8 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     if (offByDefault) {
       assert.equal(await state({}), 'disabled');
       assert.equal(await state({ modules: { [module]: {} } }), 'disabled');
-      assert.equal(await state({ modules: { [module]: true } }), 'active', 'an old config that turned it on');
-      assert.equal(await state({ modules: { [module]: { enabled: true } } }), 'active');
+      assert.equal(await state({ modules: { [module]: offByDefault } }), 'active', 'an old config that turned it on');
+      assert.equal(await state({ modules: { [module]: { ...(offByDefault === true ? {} : offByDefault), enabled: true } } }), 'active');
     }
     assert.equal(await state({ modules: { [module]: false } }), 'disabled');
     assert.equal(inventory(install.root, install.config, shipped).find((p) => p.id === id)?.enabled, false, 'and offline too');
@@ -364,4 +388,15 @@ test('the preset of an edition decides for a packaged module, and the user wins 
   assert.equal(configuredPlugins(install.config)['browser-annotations'], false);
   install.write({ edition: 'lite', modules: { '@timon/browser-annotations': true } });
   assert.equal(configuredPlugins(install.config)['browser-annotations'], undefined);
+});
+
+test('the org chart ships switched off, and the option that showed it as a module turns it on', async (t) => {
+  const install = home(t);
+  const daemon = await boot(t, install, allShipped.filter((b) => b.pkg === '@timon-ai/plugin-company'));
+  const state = async (module: unknown) => { install.write({ modules: { '@timon/company': module } }); return (await daemon.record('company'))?.state; };
+  assert.equal((await daemon.record('company'))?.state, 'disabled');
+  assert.equal(await state(true), 'disabled', 'the module ran, and showed nothing');
+  assert.equal(await state({ enabled: true }), 'disabled');
+  assert.equal(await state({ ui: true }), 'active');
+  assert.equal(await state({ ui: true, enabled: false }), 'disabled');
 });

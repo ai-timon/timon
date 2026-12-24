@@ -48,6 +48,7 @@ const SHARED = null;
  * refuses one nobody owns, so that no file escapes the rule by its name.
  */
 export const CLIENT_OWNERS = {
+  'files-widget': 'agents', // the file viewer; the card itself is a package
   index: SHARED,
   mount: SHARED,
   nav: SHARED,

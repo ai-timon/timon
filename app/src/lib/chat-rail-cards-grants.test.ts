@@ -25,10 +25,7 @@ const restricted = (widgets: string[], plugins: string[] = []): Capabilities['su
 
 const CARDS: readonly { plugin: string; short: string; keys: readonly string[] }[] = [
   { plugin: '@timon/missions', short: 'missions', keys: ['Missions', 'agent-todos', 'mission'] },
-  { plugin: '@timon/files-widget', short: 'files-widget', keys: ['Files'] },
   { plugin: '@timon/git', short: 'git', keys: ['branches', 'graph', 'publish'] },
-  { plugin: '@timon/skills-widget', short: 'skills-widget', keys: ['skills'] },
-  { plugin: '@timon/mcp-widget', short: 'mcp-widget', keys: ['mcp'] },
   { plugin: '@timon/workflows', short: 'workflows', keys: ['trace'] },
 ];
 

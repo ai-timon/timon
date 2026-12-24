@@ -2060,10 +2060,6 @@
       "pathCopied": "Chemin copié",
       "pathCopyFailed": "Copie du chemin impossible (presse-papiers refusé par le navigateur)"
     },
-    "less": "moins",
-    "attachedClickToDetach": "Attaché — clic pour détacher",
-    "clickToAttach": "Clic pour attacher à l'agent",
-    "availableNatively": "Chargé nativement par les agents Claude Code seulement, pas par les autres backends comme Codex (non attachable)",
     "stepIndex": "étape {n}",
     "editAgent": "Modifier {name}",
     "thinkingLabel": "Réflexion",
@@ -2510,21 +2506,9 @@
       "title": "Cloche de notifications",
       "description": "Une cloche avec le nombre de notifications actives ; la liste s'ouvre au clic."
     },
-    "newAgentChat": {
-      "title": "Nouveau chat d'agent",
-      "description": "Une carte vierge pour créer la carte de chat d'un agent de plus."
-    },
-    "agentChat": {
-      "title": "Chat d'agent",
-      "description": "Discutez avec {agent} depuis le cockpit ; ajoutez d'autres avatars d'agents en haut pour passer de l'un à l'autre."
-    },
     "missionsList": {
       "title": "Liste des missions",
       "description": "Les missions de l'agent ouvert dans le chat : en choisir une, en démarrer une ou en arrêter une."
-    },
-    "files": {
-      "title": "Fichiers",
-      "description": "Parcourir et modifier les fichiers du dossier de travail du projet."
     },
     "gitBranches": {
       "title": "Branches",
@@ -2545,14 +2529,6 @@
     "missionDetails": {
       "title": "Détails de la mission",
       "description": "La mission ouverte dans le chat : son état, son modèle et son coût."
-    },
-    "agentSkills": {
-      "title": "Skills de l'agent",
-      "description": "Les skills de l'agent ouvert dans le chat, à activer ou désactiver."
-    },
-    "mcpServers": {
-      "title": "Serveurs MCP",
-      "description": "Les serveurs MCP de l'agent ouvert dans le chat, à activer ou désactiver."
     },
     "trace": {
       "title": "Trace de la mission",
@@ -2607,7 +2583,6 @@
     "transparent": "Fond transparent",
     "untitled": "Masquer le titre",
     "detach": "Détacher l’onglet",
-    "manage": "Gérer",
     "tabs": "Widgets",
     "insert": "Insérer ici",
     "append": "Ajouter en dessous",
@@ -4095,12 +4070,10 @@
     "deleteFailed": "Échec de la suppression : {error}",
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connecteur de votre compte claude.ai — lecture seule",
         "hint": "Chargé par claude depuis votre compte claude.ai — activable par agent dans la barre latérale du chat"
       },
       "claudeCli": {
-        "badge": "claude (config locale)",
         "readOnly": "Serveur de votre configuration claude locale — lecture seule",
         "hint": "Chargé par claude depuis sa propre configuration sur cette machine (~/.claude.json, .mcp.json d'un projet, un plugin) — activable par agent dans la barre latérale du chat"
       }

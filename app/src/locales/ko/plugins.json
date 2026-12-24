@@ -202,10 +202,6 @@
         "label": "워크플로",
         "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
       },
-      "@timon/agent-chat": {
-        "label": "에이전트 채팅",
-        "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
-      },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
@@ -226,10 +222,6 @@
         "label": "머신",
         "description": "다른 Timon 머신을 이 머신과 페어링하고 접근 권한을 볼트에 보관해, 인터페이스를 머신 간에 전환합니다. 켤 때까지 꺼져 있습니다."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
-      },
       "@timon/agents-projects": {
         "label": "에이전트 · 프로젝트",
         "description": "프로젝트별로 묶은 에이전트. 캔버스와 별도로 끌 수 있습니다."
@@ -237,18 +229,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
-      },
-      "@timon/files-widget": {
-        "label": "파일",
-        "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
-      },
-      "@timon/skills-widget": {
-        "label": "스킬",
-        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
       }
     },
     "install": {
@@ -610,6 +590,26 @@
       "memory": {
         "label": "메모리",
         "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
+      },
+      "skills-widget": {
+        "label": "스킬",
+        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
+      },
+      "files-widget": {
+        "label": "파일",
+        "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
+      },
+      "agent-chat": {
+        "label": "에이전트 채팅",
+        "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
+      },
+      "company": {
+        "label": "Company",
+        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
       }
     }
   },

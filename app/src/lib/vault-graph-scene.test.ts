@@ -25,7 +25,7 @@ async function harness(width: number, height: number) {
   const dom = new JSDOM('<!doctype html><body><div></div></body>');
   Object.assign(globalThis, { window: dom.window, document: dom.window.document });
   Object.defineProperty(dom.window, 'devicePixelRatio', { value: PIXEL_RATIO });
-  const { VaultGraphScene } = await packagePart<{ VaultGraphScene: new (options: object) => Scene }>('vault', 'vault-graph-scene');
+  const { VaultGraphScene } = await packagePart<{ VaultGraphScene: new (options: object) => Scene }>('vault', ['vault-graph-scene.ts']);
 
   const canvas = dom.window.document.createElement('canvas');
   let camera: PerspectiveCamera | null = null;

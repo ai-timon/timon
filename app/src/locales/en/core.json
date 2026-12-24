@@ -2060,10 +2060,6 @@
       "pathCopied": "Path copied",
       "pathCopyFailed": "Could not copy the path (clipboard denied by the browser)"
     },
-    "less": "less",
-    "attachedClickToDetach": "Attached — click to detach",
-    "clickToAttach": "Click to attach to the agent",
-    "availableNatively": "Loaded natively by Claude Code agents only, not by other backends such as Codex (not attachable)",
     "stepIndex": "step {n}",
     "editAgent": "Edit {name}",
     "thinkingLabel": "Reasoning",
@@ -2510,21 +2506,9 @@
       "title": "Notification bell",
       "description": "A bell with the number of active notifications; the list opens on click."
     },
-    "newAgentChat": {
-      "title": "New agent chat",
-      "description": "A blank card to start a chat card for one more agent."
-    },
-    "agentChat": {
-      "title": "Agent chat",
-      "description": "Chat with {agent} from the cockpit; add other agents' avatars along the top to switch between them."
-    },
     "missionsList": {
       "title": "Missions list",
       "description": "The missions of the agent open in the chat; pick one, start a new one or stop one."
-    },
-    "files": {
-      "title": "Files",
-      "description": "Browse and edit the files of the project's working folder."
     },
     "gitBranches": {
       "title": "Branches",
@@ -2545,14 +2529,6 @@
     "missionDetails": {
       "title": "Mission details",
       "description": "The mission open in the chat: its state, model and cost."
-    },
-    "agentSkills": {
-      "title": "Agent skills",
-      "description": "The skills of the agent open in the chat, to switch on or off."
-    },
-    "mcpServers": {
-      "title": "MCP servers",
-      "description": "The MCP servers of the agent open in the chat, to switch on or off."
     },
     "trace": {
       "title": "Mission trace",
@@ -2607,7 +2583,6 @@
     "transparent": "Transparent background",
     "untitled": "Hide title",
     "detach": "Detach tab",
-    "manage": "Manage",
     "tabs": "Widgets",
     "insert": "Insert here",
     "append": "Add below",
@@ -4095,12 +4070,10 @@
     "deleteFailed": "Delete failed: {error}",
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector from your claude.ai account — read-only",
         "hint": "Loaded by claude from your claude.ai account — toggle per agent in the chat sidebar"
       },
       "claudeCli": {
-        "badge": "claude (local config)",
         "readOnly": "Server from your local claude configuration — read-only",
         "hint": "Loaded by claude from its own configuration on this machine (~/.claude.json, a project's .mcp.json, a plugin) — toggle per agent in the chat sidebar"
       }
