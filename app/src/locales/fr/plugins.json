@@ -241,6 +241,10 @@
       "browser-recording": {
         "label": "Enregistrement du navigateur",
         "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
+      },
+      "todo-outcomes": {
+        "label": "Issues des TODO",
+        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
       }
     },
     "modules": {
@@ -319,10 +323,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
-      "@timon/todo-outcomes": {
-        "label": "Issues des TODO",
-        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
       },
       "@timon/routines": {
         "label": "Routines",

@@ -353,7 +353,8 @@ A tester's report (`TIM-0001 · …`) or suggestion (`SUG-0001 · …`) usually
 deserves an answer. Outcomes come with the **TODO outcomes** plugin and are
 off by default: turn on **Idea outcomes** in Settings → Plugins → TODO
 outcomes. The idea's detail then shows an **Outcome** block with its own
-**Save outcome** button.
+**Save outcome** button. The plugin can be uninstalled and reinstalled later:
+the outcomes you gave are kept.
 
 Pick the idea's **outcome**: fixed, declined,
 duplicate, needs info, in progress or planned. *Fixed*, *declined* and

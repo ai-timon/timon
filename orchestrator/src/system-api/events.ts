@@ -11,5 +11,7 @@ export function open({ ctx }: SystemScope) {
         return () => { bus.off('event', handler); };
       });
     },
+    /** Told to every listener of the daemon, triggers included. */
+    publish: (event: BusEvent): void => { bus.publish(event); },
   };
 }

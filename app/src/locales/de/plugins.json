@@ -202,10 +202,6 @@
         "label": "Git",
         "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
       },
-      "@timon/todo-outcomes": {
-        "label": "TODO-Ergebnisse",
-        "description": "Gibt einer TO-DO-Idee ein Ergebnis und eine öffentliche Notiz für ihren Autor, gemeldet über das Ereignis todo_resolved an den Kanal, aus dem die Idee kam. Schalte Ideen-Ergebnisse in den Einstellungen ein, um es zu nutzen."
-      },
       "@timon/routines": {
         "label": "Routinen",
         "description": "Geplante Jobs: Cron-artige Routinen, die selbstständig Missionen starten."
@@ -610,6 +606,10 @@
       "browser-recording": {
         "label": "Browser-Aufnahme",
         "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
+      },
+      "todo-outcomes": {
+        "label": "TODO-Ergebnisse",
+        "description": "Gibt einer TO-DO-Idee ein Ergebnis und eine öffentliche Notiz für ihren Autor, gemeldet über das Ereignis todo_resolved an den Kanal, aus dem die Idee kam. Schalte Ideen-Ergebnisse in den Einstellungen ein, um es zu nutzen."
       }
     }
   },

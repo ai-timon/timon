@@ -1,22 +1,24 @@
 /** Outcome of a TO DO idea: closed vocabulary, public note, duplicate reference. */
-import '../../test-home.js';
+import '../test-home.js';
 // The outcome is opt-in; these tests exercise the enabled path unless they say otherwise.
 process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import type { RequestAuth } from '../../users/identity.js';
+import type { RequestAuth } from '../users/identity.js';
 
-const { dbApi } = await import('../../db.js');
-const kanbanRoutes = await import('../kanban/project-todo-routes.js');
-const routes = await import('./routes.js');
-const { patchTodo } = await import('../kanban/todo-api.js');
-const { registerTodoExtension, TodoExtensionError } = await import('../../project-todo-extensions.js');
-const { outcomeExtension } = await import('./outcome.js');
-const { ensureOutcomeTable, getOutcome } = await import('./store.js');
-const { invalidateSettingsCache } = await import('../../settings.js');
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+const { dbApi } = await import('../db.js');
+const kanbanRoutes = await import('../plugins-bundled/kanban/project-todo-routes.js');
+const routes = await import('../../../plugins/todo-outcomes/src/routes.js');
+const { patchTodo } = await import('../plugins-bundled/kanban/todo-api.js');
+const { registerTodoExtension, TodoExtensionError } = await import('../project-todo-extensions.js');
+const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { getOutcome } = await import('../todo-outcomes.js');
+const { invalidateSettingsCache } = await import('../settings.js');
+useTimon(await systemApi('todo-outcomes'));
+registerTodoExtension(createOutcomeExtension());
 
 const write = (id: number, body: Record<string, unknown>) => patchTodo(dbApi.getProjectTodo(id)!, {}, body);
 

@@ -202,10 +202,6 @@
         "label": "Git",
         "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
       },
-      "@timon/todo-outcomes": {
-        "label": "Desfechos de TODO",
-        "description": "Dá a uma ideia de TO DO um desfecho e uma nota pública para seu autor, anunciados pelo evento todo_resolved ao canal de onde a ideia veio. Ative Desfechos de ideias em Configurações para usá-lo."
-      },
       "@timon/routines": {
         "label": "Rotinas",
         "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
@@ -610,6 +606,10 @@
       "browser-recording": {
         "label": "Gravação do navegador",
         "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
+      },
+      "todo-outcomes": {
+        "label": "Desfechos de TODO",
+        "description": "Dá a uma ideia de TO DO um desfecho e uma nota pública para seu autor, anunciados pelo evento todo_resolved ao canal de onde a ideia veio. Ative Desfechos de ideias em Configurações para usá-lo."
       }
     }
   },

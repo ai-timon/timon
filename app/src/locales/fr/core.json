@@ -3253,28 +3253,6 @@
     "transfer_pending": "Le jeton de la machine précédente n’a pas encore expiré. Patientez avant d’activer cette machine.",
     "transfer_pending_until": "Le jeton de la machine précédente n’a pas encore expiré : cette machine pourra s’activer à partir du {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "issue",
-    "resolutionHint": "Chaque changement est annoncé à l’auteur sur son canal, avec la note publique. Clique l’issue active pour l’effacer.",
-    "resolutionClosesHint": "Cette issue ferme aussi l’idée. Elle est annoncée à l’auteur sur son canal, avec la note publique.",
-    "fieldDuplicateOf": "doublon de",
-    "duplicateOfInvalid": "Attendu : TIM-0001 ou SUG-0001.",
-    "fieldPublicNote": "note publique",
-    "publicNotePlaceholder": "Un mot pour l’auteur : ce qui change, ce qui manque…",
-    "publicNoteWarning": "Visible de l’auteur, là d’où vient l’idée. Garde le privé dans la description.",
-    "noteOnlyWarning": "La note sera enregistrée mais pas annoncée à l’auteur — pour le notifier, change l’issue en même temps.",
-    "resolution": {
-      "fixed": "Corrigée",
-      "declined": "Refusée",
-      "duplicate": "Doublon",
-      "needs_info": "Besoin d’infos",
-      "in_progress": "Prise en charge",
-      "planned": "Planifiée"
-    },
-    "save": "Enregistrer l’issue",
-    "saved": "Issue enregistrée",
-    "saveError": "Impossible d’enregistrer l’issue"
-  },
   "pullRequests": {
     "openDetail": "Ouvrir la pull request #{number} : {title}",
     "detail": {"noDescription": "Aucune description.", "textCut": "Coupé ici : la suite est sur GitHub.", "more": {"timeline": "{count, plural, one {# entrée plus ancienne non affichée} other {# entrées plus anciennes non affichées}}", "threads": "{count, plural, one {# fil de plus sur GitHub} other {# fils de plus sur GitHub}}", "commits": "{count, plural, one {# commit de plus sur GitHub} other {# commits de plus sur GitHub}}", "files": "{count, plural, one {# fichier de plus sur GitHub} other {# fichiers de plus sur GitHub}}", "checks": "{count, plural, one {# check de plus sur GitHub} other {# checks de plus sur GitHub}}", "comments": "{count, plural, one {# réponse de plus sur GitHub} other {# réponses de plus sur GitHub}}", "people": "et {count} de plus"}, "reviewState": {"approved": "Approuvée", "changes_requested": "Modifications demandées", "commented": "Relue", "dismissed": "Écartée", "pending": "En attente"}, "hiddenComment": "Ce commentaire a été masqué sur GitHub.", "event": {"labeled": "a ajouté le label", "unlabeled": "a retiré le label", "forcePushed": "a réécrit la branche (force-push)", "compare": "Comparer les deux têtes sur GitHub"}, "reactions": "Réactions", "reaction": "{count, plural, one {# réaction {emoji}} other {# réactions {emoji}}}", "thread": {"resolved": "Résolu", "open": "Non résolu", "outdated": "Obsolète", "noFile": "Toute la pull request", "line": "ligne {line}"}, "threadsTitle": "Fils de revue", "threadsCount": "{open} non résolus sur {total}", "threadsError": "Les fils de revue n'ont pas pu être lus : {detail}", "noCommits": "Aucun commit.", "openCommit": "Ouvrir le commit sur GitHub", "checkLog": "Afficher la fin du log", "openCheck": "Ouvrir le check sur GitHub", "emptyLog": "Le log est vide.", "logCut": "Seule la fin du log est affichée.", "noChecks": "Aucun check sur cette pull request.", "checksUnreadable": "Le compte avec lequel Timon se connecte ne peut pas lire les checks de cette pull request (un jeton fine-grained ne le peut pas). Consultez-les sur GitHub.", "checksSummary": "{fail} en échec · {pending} en cours · {pass} réussis · {skipped} ignorés", "fileCut": "Le diff de ce fichier s'arrête ici : la suite est sur GitHub.", "noFiles": "Aucun fichier modifié.", "filesSummary": "{files, plural, one {# fichier modifié} other {# fichiers modifiés}}", "fileThreads": "{count, plural, one {# fil} other {# fils}}", "noPatch": "Pas de diff pour ce fichier (binaire, renommé, ou au-delà de la limite du diff).", "reviewers": "Relecteurs", "assignees": "Assignés", "labels": "Étiquettes", "milestone": "Jalon", "issues": "Issues qu'elle ferme", "job": "Chantier Timon", "refresh": "Relire depuis GitHub", "description": "La pull request telle que GitHub la montre : conversation, commits, checks et fichiers.", "state": {"open": "Ouverte", "draft": "Brouillon", "merged": "Fusionnée", "closed": "Fermée"}, "branches": "veut fusionner {commits, plural, one {# commit} other {# commits}} dans {base} depuis {head}", "opened": "ouverte", "actions": "Actions sur la pull request", "box": {"label": "État de fusion", "showChecks": "Voir les checks", "reading": "Lecture de la pull request sur GitHub…", "checks": {"none": "Aucun check", "unreadable": "Checks illisibles avec ce compte", "failed": "Des checks ont échoué", "pending": "Des checks sont en cours", "passed": "Tous les checks sont passés"}, "checksCount": "{pass, plural, one {# réussi} other {# réussis}} · {fail} en échec · {pending} en cours", "merge": {"ready": "Aucun conflit avec la branche de base", "conflict": "Cette branche est en conflit avec la branche de base", "behind": "Cette branche est en retard sur la branche de base", "blocked": "La fusion est bloquée par les règles de la branche de base", "draft": "Cette pull request est encore un brouillon", "unknown": "GitHub vérifie encore si elle peut être fusionnée", "merged": "Fusionnée", "closed": "Fermée sans fusion"}, "decision": {"approved": "Approuvée", "changes_requested": "Modifications demandées", "review_required": "Une relecture est requise"}}, "timonVerdict": "Timon : {verdict}", "retry": "Réessayer", "tab": {"conversation": "Conversation", "commits": "Commits", "checks": "Checks", "files": "Fichiers"}},

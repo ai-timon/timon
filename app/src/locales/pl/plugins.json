@@ -202,10 +202,6 @@
         "label": "Git",
         "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
       },
-      "@timon/todo-outcomes": {
-        "label": "Rozstrzygnięcia TODO",
-        "description": "Nadaje pomysłowi TO DO rozstrzygnięcie i notatkę publiczną dla autora, ogłaszane przez zdarzenie todo_resolved w kanale, z którego pomysł przyszedł. Aby go używać, włącz Rozstrzygnięcia pomysłów w Ustawieniach."
-      },
       "@timon/routines": {
         "label": "Rutyny",
         "description": "Zaplanowane zadania: rutyny w stylu cron, które same uruchamiają misje."
@@ -610,6 +606,10 @@
       "browser-recording": {
         "label": "Nagrywanie przeglądarki",
         "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
+      },
+      "todo-outcomes": {
+        "label": "Rozstrzygnięcia TODO",
+        "description": "Nadaje pomysłowi TO DO rozstrzygnięcie i notatkę publiczną dla autora, ogłaszane przez zdarzenie todo_resolved w kanale, z którego pomysł przyszedł. Aby go używać, włącz Rozstrzygnięcia pomysłów w Ustawieniach."
       }
     }
   },

@@ -1,14 +1,5 @@
-/**
- * Outcome given to an idea — mirror of `orchestrator/src/plugins-bundled/todo-outcomes/vocabulary.ts`.
- * Each change is announced outside Timon (`todo_resolved`, e.g. to the author
- * in the channel the idea came from) together with the public note.
- */
-export const TODO_RESOLUTIONS = ['fixed', 'declined', 'duplicate', 'needs_info', 'in_progress', 'planned'] as const;
-export type TodoResolution = (typeof TODO_RESOLUTIONS)[number];
-/** Outcomes that settle the idea, so the daemon closes it. */
-export const CLOSING_TODO_RESOLUTIONS: readonly TodoResolution[] = ['fixed', 'declined', 'duplicate'];
-export const TODO_PUBLIC_NOTE_MAX = 500;
-export const TODO_DUPLICATE_OF_RE = /^(TIM|SUG)-\d{4,6}$/;
+/** Colour of each outcome's chip. */
+import type { TodoResolution } from './vocabulary.js';
 
 export const RESOLUTION_CLASS: Record<TodoResolution, string> = {
   fixed: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500',

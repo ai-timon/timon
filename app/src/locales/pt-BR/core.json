@@ -3169,28 +3169,6 @@
     "transfer_pending": "O token da máquina anterior ainda não expirou. Aguarde antes de ativar esta máquina.",
     "transfer_pending_until": "O token da máquina anterior ainda não expirou: esta máquina poderá ser ativada a partir de {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "resultado",
-    "resolutionHint": "Cada alteração é comunicada ao autor no canal dele, com a nota pública. Clique no resultado ativo para limpá-lo.",
-    "resolutionClosesHint": "Este resultado também encerra a ideia. Ele é comunicado ao autor no canal dele, com a nota pública.",
-    "fieldDuplicateOf": "duplicata de",
-    "duplicateOfInvalid": "Esperado TIM-0001 ou SUG-0001.",
-    "fieldPublicNote": "nota pública",
-    "publicNotePlaceholder": "Uma palavra curta para o autor: o que mudou, o que falta…",
-    "publicNoteWarning": "Visível ao autor, seja qual for a origem da ideia. Mantenha detalhes privados na descrição.",
-    "noteOnlyWarning": "A nota será salva, mas não comunicada ao autor: para notificá-lo, defina o resultado ao mesmo tempo.",
-    "resolution": {
-      "fixed": "Corrigido",
-      "declined": "Recusado",
-      "duplicate": "Duplicata",
-      "needs_info": "Precisa de info",
-      "in_progress": "Em andamento",
-      "planned": "Planejado"
-    },
-    "save": "Salvar resultado",
-    "saved": "Resultado salvo",
-    "saveError": "Não foi possível salvar o resultado"
-  },
   "projectTodo": {
     "detail": {
       "title": "Ideia #{id}",

@@ -35,11 +35,19 @@ async function show(stored: StoredOutcome, run: (ctx: Ctx) => void | Promise<voi
   });
 
   const { declareSlot, register, slotKind } = await import('@/lib/plugin-host/slots');
-  const { OutcomeBlock } = await import('./outcome-block');
-  const { TodoFormModal } = await import('../kanban/todo-form-modal');
+  const { packageClient } = await import('@/lib/package-client-test-dom');
+  const outcomes = await packageClient('todo-outcomes');
+  const { TodoFormModal } = await import('@/plugins-client/kanban/todo-form-modal');
   const undo: Array<() => void> = [];
   if (slotKind('kanban.todo.detail') === null) undo.push(declareSlot('kanban.todo.detail', 'list'));
-  undo.push(register({ slot: 'kanban.todo.detail', pluginId: 'test/outcome-block' }, OutcomeBlock));
+  outcomes.apply({
+    register: (o: { slot: string; order?: number }, C: import('react').ComponentType) => {
+      const off = register({ ...o, pluginId: 'todo-outcomes' }, C);
+      undo.push(off);
+      return off;
+    },
+    onDispose: (off: () => void) => { undo.push(off); },
+  } as never);
 
   const item = {
     id: 42, text: 'an idea', project: 'timon', author: 'Robin', status: 'promoted', notes: null,

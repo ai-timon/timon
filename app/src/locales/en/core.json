@@ -3253,28 +3253,6 @@
     "transfer_pending": "The previous machine’s token has not expired yet. Wait before activating this machine.",
     "transfer_pending_until": "The previous machine’s token has not expired yet: this machine can activate from {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "outcome",
-    "resolutionHint": "Each change is announced to the author in their channel, with the public note. Click the active outcome to clear it.",
-    "resolutionClosesHint": "This outcome also closes the idea. It is announced to the author in their channel, with the public note.",
-    "fieldDuplicateOf": "duplicate of",
-    "duplicateOfInvalid": "Expected TIM-0001 or SUG-0001.",
-    "fieldPublicNote": "public note",
-    "publicNotePlaceholder": "A short word for the author: what changed, what is missing…",
-    "publicNoteWarning": "Visible to the author, wherever the idea came from. Keep private details in the description.",
-    "noteOnlyWarning": "The note will be saved but not announced to the author — to notify them, set the outcome at the same time.",
-    "resolution": {
-      "fixed": "Fixed",
-      "declined": "Declined",
-      "duplicate": "Duplicate",
-      "needs_info": "Needs info",
-      "in_progress": "In progress",
-      "planned": "Planned"
-    },
-    "save": "Save outcome",
-    "saved": "Outcome saved",
-    "saveError": "Could not save the outcome"
-  },
   "pullRequests": {
     "openDetail": "Open pull request #{number}: {title}",
     "detail": {"noDescription": "No description provided.", "textCut": "Cut here: the rest is on GitHub.", "more": {"timeline": "{count, plural, one {# earlier entry not shown} other {# earlier entries not shown}}", "threads": "{count, plural, one {# more thread on GitHub} other {# more threads on GitHub}}", "commits": "{count, plural, one {# more commit on GitHub} other {# more commits on GitHub}}", "files": "{count, plural, one {# more file on GitHub} other {# more files on GitHub}}", "checks": "{count, plural, one {# more check on GitHub} other {# more checks on GitHub}}", "comments": "{count, plural, one {# more reply on GitHub} other {# more replies on GitHub}}", "people": "and {count} more"}, "reviewState": {"approved": "Approved", "changes_requested": "Changes requested", "commented": "Reviewed", "dismissed": "Dismissed", "pending": "Pending"}, "hiddenComment": "This comment was hidden on GitHub.", "event": {"labeled": "added the label", "unlabeled": "removed the label", "forcePushed": "force-pushed the branch", "compare": "Compare the two heads on GitHub"}, "reactions": "Reactions", "reaction": "{count, plural, one {# reaction {emoji}} other {# reactions {emoji}}}", "thread": {"resolved": "Resolved", "open": "Unresolved", "outdated": "Outdated", "noFile": "Whole pull request", "line": "line {line}"}, "threadsTitle": "Review threads", "threadsCount": "{open} unresolved of {total}", "threadsError": "The review threads could not be read: {detail}", "noCommits": "No commits.", "openCommit": "Open the commit on GitHub", "checkLog": "Show the end of the log", "openCheck": "Open the check on GitHub", "emptyLog": "The log is empty.", "logCut": "Only the end of the log is shown.", "noChecks": "No checks on this pull request.", "checksUnreadable": "The account Timon signs in with cannot read this pull request's checks (a fine-grained token cannot). Read them on GitHub.", "checksSummary": "{fail} failed · {pending} pending · {pass} passed · {skipped} skipped", "fileCut": "This file's diff is cut here: the rest is on GitHub.", "noFiles": "No files changed.", "filesSummary": "{files, plural, one {# file changed} other {# files changed}}", "fileThreads": "{count, plural, one {# thread} other {# threads}}", "noPatch": "No diff for this file (binary, renamed, or past the diff's limit).", "reviewers": "Reviewers", "assignees": "Assignees", "labels": "Labels", "milestone": "Milestone", "issues": "Issues it closes", "job": "Timon job", "refresh": "Read again from GitHub", "description": "The pull request as GitHub shows it: conversation, commits, checks and files.", "state": {"open": "Open", "draft": "Draft", "merged": "Merged", "closed": "Closed"}, "branches": "wants to merge {commits, plural, one {# commit} other {# commits}} into {base} from {head}", "opened": "opened", "actions": "Actions on the pull request", "box": {"label": "Merge status", "showChecks": "Show the checks", "reading": "Reading the pull request on GitHub…", "checks": {"none": "No checks", "unreadable": "Checks not readable with this account", "failed": "Some checks failed", "pending": "Some checks are still running", "passed": "All checks passed"}, "checksCount": "{pass} passed · {fail} failed · {pending} running", "merge": {"ready": "No conflicts with the base branch", "conflict": "This branch has conflicts with the base branch", "behind": "This branch is behind the base branch", "blocked": "Merging is blocked by the base branch's rules", "draft": "This pull request is still a draft", "unknown": "GitHub is still checking whether it can merge", "merged": "Merged", "closed": "Closed without being merged"}, "decision": {"approved": "Approved", "changes_requested": "Changes requested", "review_required": "A review is required"}}, "timonVerdict": "Timon: {verdict}", "retry": "Try again", "tab": {"conversation": "Conversation", "commits": "Commits", "checks": "Checks", "files": "Files"}},

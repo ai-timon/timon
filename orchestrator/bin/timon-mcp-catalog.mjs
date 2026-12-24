@@ -816,7 +816,7 @@ const TOOLS = [
             'Outcome given to the idea (tester report TIM-… or suggestion SUG-…). `fixed`, `declined` ' +
             'and `duplicate` also check the idea; the others keep it open. Each change fires the ' +
             '`todo_resolved` event, which can message the author outside Timon. `null` clears it. ' +
-            'Needs the TODO outcomes plugin (@timon/todo-outcomes) with idea outcomes turned on (TIMON_TODO_OUTCOME_ENABLED), else 403.',
+            'Needs the TODO outcomes plugin (todo-outcomes) with idea outcomes turned on (TIMON_TODO_OUTCOME_ENABLED): refused otherwise.',
         },
         public_note: {
           type: ['string', 'null'],

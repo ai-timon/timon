@@ -100,7 +100,7 @@ export type ResolvedSetting = {
 
 export const SETTINGS: SettingDef[] = [
   // ── Backlog ───────────────────────────────────────────────────────────
-  { key: 'TIMON_TODO_OUTCOME_ENABLED', type: 'bool', default: false, group: 'Backlog', owner: '@timon/todo-outcomes',
+  { key: 'TIMON_TODO_OUTCOME_ENABLED', type: 'bool', default: false, group: 'Backlog', owner: 'todo-outcomes',
     label: 'Idea outcomes',
     description: "Shows the Outcome block on backlog ideas and accepts resolution, public note and duplicate reference. "
       + "Meant for a community-feedback setup (a bot relaying outcomes to idea authors); off by default." },

@@ -224,8 +224,6 @@
       "plugins-client/routines/routines-page.tsx -> plugins-client/triggers/model.ts",
       "plugins-client/routines/routines-page.tsx -> plugins-client/triggers/schedule-picker.tsx",
       "plugins-client/settings/timon-preamble-settings.tsx -> plugins-client/agent-chat/instances.ts",
-      "plugins-client/todo-outcomes/outcome-block.tsx -> plugins-client/kanban/project-todo-tag-chips.tsx",
-      "plugins-client/todo-outcomes/outcome-block.tsx -> plugins-client/kanban/todo-detail-slot.tsx",
       "plugins-client/triggers/triggers-page.tsx -> plugins-client/routines/routines-page.tsx",
       "plugins-client/workflows/pipeline-block-model.ts -> plugins-client/kanban/pipeline-types.ts",
       "plugins-client/workflows/pipeline-block-settings.tsx -> plugins-client/agent-chat/use-agents.ts",

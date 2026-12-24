@@ -153,6 +153,10 @@
       "browser-recording": {
         "label": "浏览器录制",
         "description": "在内置浏览器中录制操作流程，查看录制内容，再交给智能体生成技能。"
+      },
+      "todo-outcomes": {
+        "label": "待办想法结果",
+        "description": "为待办想法记录处理结果和给提出者的公开说明，并通过 todo_resolved 事件通知想法的来源频道。使用前请在设置中启用“想法结果”。"
       }
     },
     "modules": {
@@ -227,10 +231,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
-      },
-      "@timon/todo-outcomes": {
-        "label": "待办想法结果",
-        "description": "为待办想法记录处理结果和给提出者的公开说明，并通过 todo_resolved 事件通知想法的来源频道。使用前请在设置中启用“想法结果”。"
       },
       "@timon/routines": {
         "label": "例行任务",

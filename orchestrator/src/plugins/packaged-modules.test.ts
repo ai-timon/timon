@@ -38,6 +38,7 @@ const { dbApi } = await import('../db.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
 const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
+const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -92,6 +93,16 @@ const PACKAGES: Package[] = [
   },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  {
+    module: '@timon/todo-outcomes',
+    route: '/api/todo-outcomes/config',
+    seed() {
+      ensureOutcomeTable();
+      const todo = dbApi.insertProjectTodo({ text: 'TIM-0900 · cycle' });
+      putOutcome(todo.id, { resolution: 'planned', public_note: 'Next version.', duplicate_of: null });
+      return () => assert.equal(getOutcome(todo.id).public_note, 'Next version.', 'the outcome is still there');
+    },
+  },
 ];
 
 const allShipped = resolveBuiltins({ release: null });

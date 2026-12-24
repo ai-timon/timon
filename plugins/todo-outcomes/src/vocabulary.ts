@@ -1,7 +1,4 @@
-/**
- * Vocabulary of an idea's outcome, moved verbatim from `project-todo-tags.ts`
- * when the outcome left the core for its plugin (`@timon/todo-outcomes`).
- */
+/** Vocabulary of an idea's outcome, shared by both halves of the package. */
 /**
  * Outcome the user gives an idea (mainly a tester report `TIM-…` or suggestion
  * `SUG-…`): it drives the message its author receives outside Timon, through

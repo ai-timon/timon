@@ -1,38 +1,32 @@
-'use client';
-
 /**
  * The outcome of an idea, in the TO DO detail (`kanban.todo.detail`): what
  * became of it, a public note for its author, and the item it duplicates.
  *
- * Moved from the detail dialog when the outcome left the core. It saves on its
- * own button, through the same PATCH as the idea (`/api/ui/project-todo/:id`),
- * where the daemon hands these fields to `@timon/todo-outcomes`; only what
- * changed is sent, since each new outcome is announced to the author.
+ * It saves on its own button, through the same PATCH as the idea
+ * (`/api/ui/project-todo/:id`), where the notebook hands these fields to the
+ * daemon half of this package; only what changed is sent, since each new
+ * outcome is announced to the author.
  */
 
-import { useEffect, useState } from 'react';
+import { createElement, useEffect, useState, type ReactNode } from 'react';
 import { CalendarClock, CircleCheck, CircleHelp, CircleX, Copy, Hammer, type LucideIcon } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { Picker } from '../kanban/project-todo-tag-chips';
-import { useTodoDetail } from '../kanban/todo-detail-slot';
-import {
-  CLOSING_TODO_RESOLUTIONS, RESOLUTION_CLASS, TODO_DUPLICATE_OF_RE, TODO_PUBLIC_NOTE_MAX, TODO_RESOLUTIONS,
-  type TodoResolution,
-} from './vocabulary';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, Button, cn, Input, useTodoDetail } from '@timon/ui';
+import { toast } from '@timon/system';
+import { RESOLUTION_CLASS } from './outcome-look.js';
+import { t } from './strings.js';
+import { CLOSING_TODO_RESOLUTIONS, TODO_DUPLICATE_OF_RE, TODO_PUBLIC_NOTE_MAX, TODO_RESOLUTIONS, type TodoResolution } from './vocabulary.js';
 
 type Outcome = { resolution: TodoResolution | null; public_note: string | null; duplicate_of: string | null };
+
+/** The app's text area, which the UI kit does not serve. */
+const TEXTAREA = 'flex min-h-[60px] w-full rounded-md border border-input bg-field/40 px-3 py-2 text-[12.5px] shadow-none placeholder:text-muted-foreground '
+  + 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [@media_(pointer:coarse)]:text-[16px]';
 
 const RESOLUTION_ICON: Record<TodoResolution, LucideIcon> = {
   fixed: CircleCheck, declined: CircleX, duplicate: Copy, needs_info: CircleHelp, in_progress: Hammer, planned: CalendarClock,
 };
 
-function Champ({ label, children }: { label: string; children: React.ReactNode }) {
+function Champ({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[11px] font-medium text-muted-foreground first-letter:uppercase">
@@ -44,12 +38,29 @@ function Champ({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** No outcome until one is chosen: clicking the active chip clears it. */
-export function ResolutionPicker({ value, onChange }: { value: TodoResolution | null; onChange: (v: TodoResolution | null) => void }) {
+function ResolutionPicker({ value, onChange }: { value: TodoResolution | null; onChange: (v: TodoResolution | null) => void }) {
   return (
-    <Picker
-      values={TODO_RESOLUTIONS} selected={value} onSelect={onChange} classes={RESOLUTION_CLASS}
-      icons={RESOLUTION_ICON} labelKey="todoOutcomes.resolution" allowClear
-    />
+    <div className="flex flex-wrap gap-1.5">
+      {TODO_RESOLUTIONS.map((resolution) => {
+        const Icon = RESOLUTION_ICON[resolution];
+        const active = resolution === value;
+        return (
+          <button
+            key={resolution}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(active ? null : resolution)}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-[10.5px] font-medium leading-4 transition-opacity',
+              active ? RESOLUTION_CLASS[resolution] : 'border-border bg-transparent text-muted-foreground/70 opacity-70 hover:opacity-100',
+            )}
+          >
+            <Icon className="size-3" aria-hidden />
+            {t(`resolution.${resolution}`)}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -123,9 +134,9 @@ export function OutcomeBlock() {
       }
       setStored({ resolution, public_note: noteValue, duplicate_of: duplicateRef });
       await detail.saved();
-      toast.success(t('todoOutcomes.saved'));
+      toast.success(t('saved'));
     } catch (err) {
-      toast.error(t('todoOutcomes.saveError'), { description: String((err as Error).message) });
+      toast.error(t('saveError'), { description: String((err as Error).message) });
     } finally {
       setBusy(false);
     }
@@ -133,19 +144,19 @@ export function OutcomeBlock() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Champ label={t('todoOutcomes.fieldResolution')}>
+      <Champ label={t('fieldResolution')}>
         <div className="flex flex-col gap-1.5">
           <ResolutionPicker value={resolution} onChange={setResolution} />
           <span className="text-[11px] text-muted-foreground">
             {resolution && CLOSING_TODO_RESOLUTIONS.includes(resolution)
-              ? t('todoOutcomes.resolutionClosesHint')
-              : t('todoOutcomes.resolutionHint')}
+              ? t('resolutionClosesHint')
+              : t('resolutionHint')}
           </span>
         </div>
       </Champ>
 
       {resolution === 'duplicate' && (
-        <Champ label={t('todoOutcomes.fieldDuplicateOf')}>
+        <Champ label={t('fieldDuplicateOf')}>
           <Input
             value={duplicateOf}
             onChange={(e) => setDuplicateOf(e.target.value)}
@@ -155,34 +166,34 @@ export function OutcomeBlock() {
             className={cn('h-8 w-40 text-[12px]', duplicateInvalid && 'border-destructive')}
           />
           {duplicateInvalid && (
-            <span className="mt-1 block text-[11px] text-destructive">{t('todoOutcomes.duplicateOfInvalid')}</span>
+            <span className="mt-1 block text-[11px] text-destructive">{t('duplicateOfInvalid')}</span>
           )}
         </Champ>
       )}
 
-      <Champ label={t('todoOutcomes.fieldPublicNote')}>
-        <Textarea
+      <Champ label={t('fieldPublicNote')}>
+        <textarea
           value={publicNote}
           onChange={(e) => setPublicNote(e.target.value)}
           rows={3}
-          placeholder={t('todoOutcomes.publicNotePlaceholder')}
+          placeholder={t('publicNotePlaceholder')}
           aria-invalid={noteTooLong}
-          className={cn('text-[12.5px]', noteTooLong && 'border-destructive')}
+          className={cn(TEXTAREA, noteTooLong && 'border-destructive')}
         />
         <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px]">
-          <span className="text-amber-500">{t('todoOutcomes.publicNoteWarning')}</span>
+          <span className="text-amber-500">{t('publicNoteWarning')}</span>
           <span className={cn('shrink-0 tabular-nums', noteTooLong ? 'text-destructive' : 'text-muted-foreground')}>
             {(noteValue ?? '').length}/{TODO_PUBLIC_NOTE_MAX}
           </span>
         </div>
         {noteOnlyWarning && (
-          <span className="mt-0.5 block text-[11px] text-amber-600">{t('todoOutcomes.noteOnlyWarning')}</span>
+          <span className="mt-0.5 block text-[11px] text-amber-600">{t('noteOnlyWarning')}</span>
         )}
       </Champ>
 
       <div className="flex justify-end">
         <Button size="sm" variant="secondary" onClick={() => void save()} disabled={!changed || busy || duplicateInvalid || noteTooLong}>
-          {t('todoOutcomes.save')}
+          {t('save')}
         </Button>
       </div>
     </div>

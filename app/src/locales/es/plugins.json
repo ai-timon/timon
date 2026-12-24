@@ -202,10 +202,6 @@
         "label": "Git",
         "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
       },
-      "@timon/todo-outcomes": {
-        "label": "Resultados de TODO",
-        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
-      },
       "@timon/routines": {
         "label": "Rutinas",
         "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
@@ -610,6 +606,10 @@
       "browser-recording": {
         "label": "Grabación del navegador",
         "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
+      },
+      "todo-outcomes": {
+        "label": "Resultados de TODO",
+        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
       }
     }
   },

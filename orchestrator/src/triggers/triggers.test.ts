@@ -36,11 +36,12 @@ const { ACTION_UNAVAILABLE, registerActionProvider } = await import('./actions.j
 const { signGeneric } = await import('./signature.js');
 const { patchTodo } = await import('../plugins-bundled/kanban/todo-api.js');
 const { registerTodoExtension } = await import('../project-todo-extensions.js');
-const { outcomeExtension } = await import('../plugins-bundled/todo-outcomes/outcome.js');
-const { ensureOutcomeTable } = await import('../plugins-bundled/todo-outcomes/store.js');
+const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
 process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+useTimon(await systemApi('todo-outcomes'));
+registerTodoExtension(createOutcomeExtension());
 /** An outcome, written the way `PATCH /api/project-todo/:id` writes it. */
 const setOutcome = (id: number, body: Record<string, unknown>) => patchTodo(dbApi.getProjectTodo(id)!, {}, body);
 const { createRoutine } = await import('../routines.js');

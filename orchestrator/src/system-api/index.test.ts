@@ -38,7 +38,7 @@ const SURFACE: Record<string, string[]> = {
     'revertBrowserRecordingLearning', 'stopBrowserRecording',
   ],
   database: ['openReadOnly'],
-  events: ['on'],
+  events: ['on', 'publish'],
   host: ['getHost'],
   http: ['router'],
   identity: ['isPersonAuth', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'viewerFromRequest'],
@@ -46,7 +46,8 @@ const SURFACE: Record<string, string[]> = {
   missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   service: ['rebuild', 'restart', 'status'],
-  settings: ['settingInt', 'settingStr'],
+  settings: ['settingBool', 'settingInt', 'settingStr'],
+  todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
   upkeep: ['rule', 'settingInt'],
 };
 

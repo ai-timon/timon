@@ -18,7 +18,6 @@ import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
 import { gitSignalClient, grepaiSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
-import { todoOutcomesClient } from './todo-outcomes';
 import { routinesClient } from './routines';
 import { triggersClient } from './triggers';
 import { memoryClient } from './memory';
@@ -61,7 +60,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   gitSignalClient,
   grepaiSignalClient,
   kanbanClient,
-  todoOutcomesClient,
   triggersClient,
   routinesClient,
   memoryClient,

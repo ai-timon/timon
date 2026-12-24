@@ -241,6 +241,10 @@
       "browser-recording": {
         "label": "Browser recording",
         "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
+      },
+      "todo-outcomes": {
+        "label": "TODO outcomes",
+        "description": "Records how an idea ended and tells the person who asked for it."
       }
     },
     "modules": {
@@ -319,10 +323,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Your project's Git branches and GitHub repository, next to the chat."
-      },
-      "@timon/todo-outcomes": {
-        "label": "TODO outcomes",
-        "description": "Records how an idea ended and tells the person who asked for it."
       },
       "@timon/routines": {
         "label": "Routines",

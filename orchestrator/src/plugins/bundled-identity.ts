@@ -208,8 +208,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     route: '/kanban',
     slots: ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings'],
   }),
-  // Occupies the TO DO detail of the Kanban with the outcome block, nothing else.
-  '@timon/todo-outcomes': identity('behavior', { slots: ['kanban.todo.detail'] }),
   // Worktrees, review and merge of code tasks: no surface left. Its `/git`
   // page is gone (c69d708b), its Git cards moved to `@timon/git` (TODO #275)
   // and its Files card to `@timon/files-widget` (TODO #311, #356).

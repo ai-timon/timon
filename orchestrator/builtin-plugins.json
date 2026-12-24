@@ -88,6 +88,10 @@
     {
       "pkg": "@timon-ai/plugin-browser-recording",
       "source": "../plugins/browser-recording"
+    },
+    {
+      "pkg": "@timon-ai/plugin-todo-outcomes",
+      "source": "../plugins/todo-outcomes"
     }
   ]
 }

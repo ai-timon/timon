@@ -1,13 +1,18 @@
 /**
  * The outcome of each idea, keyed by `project_todo.id`. Deleting the idea
  * deletes its outcome (`ON DELETE CASCADE`, `foreign_keys` is on).
+ *
+ * The table is the daemon's: it moved there out of `project_todo`
+ * (`todo-outcome-migration.ts`), and answering an issue reads it
+ * (`issue-resolution.ts`). The `todo-outcomes` package writes it, and may be
+ * uninstalled without taking what was decided along.
  */
-import { db } from '../../db.js';
-import { TODO_OUTCOME_DDL } from '../../todo-outcome-migration.js';
-import type { TodoResolution } from './vocabulary.js';
+import { db } from './db.js';
+import { TODO_OUTCOME_DDL } from './todo-outcome-migration.js';
 
 export type TodoOutcome = {
-  resolution: TodoResolution | null;
+  /** One of the package's closed list, which checks it before it writes. */
+  resolution: string | null;
   /** Note for the idea's author, PUBLIC (sent out with `todo_resolved`),
    *  unlike the idea's `notes`, which never leave Timon. */
   public_note: string | null;
