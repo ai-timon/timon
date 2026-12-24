@@ -1,20 +1,23 @@
 /**
- * Tests of the local URL derivation from the Traefik labels (docker.ts).
- *
- * `node --test --import tsx src/docker.test.ts` (or `npm test`). It is the only
- * part of the module that can go wrong silently: a wrong URL gives a
- * link that looks valid and opens nothing.
+ * The containers of a project (`plugins/docker-supervision/src/docker.ts`):
+ * the local URL read from the Traefik labels, the only part that can go wrong
+ * silently (a wrong URL gives a link that looks valid and opens nothing), and
+ * what a start does when the network is gone.
  */
 // Isolates TIMON_HOME BEFORE any module that touches TIMON state (see test-home.ts).
-import './test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { act, missingNetwork, traefikUrl } from './docker.js';
-import { getHost, type ExecResult } from './host/index.js';
-import { writeMeta } from './projects.js';
+import { act, missingNetwork, traefikUrl } from '../../../plugins/docker-supervision/src/docker.js';
+import { useTimon } from '../../../plugins/docker-supervision/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { getHost, type ExecResult } from '../host/index.js';
+import { writeMeta } from '../projects.js';
+
+useTimon(await systemApi('docker-supervision'));
 
 test('no traefik label → no URL', () => {
   assert.equal(traefikUrl({}), null);

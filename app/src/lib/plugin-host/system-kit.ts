@@ -14,11 +14,18 @@
  * a whole module. `system-kit.test.ts` pins them.
  */
 import { createElement, type ComponentType } from 'react';
+import { useChatRail } from '@/components/chat/chat-rails';
+import { isZoneVisible, onCapabilities } from '@/lib/capabilities';
+import { useAfterConversation } from '@/lib/load-priority';
 
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
+export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
+export { toast } from 'sonner';
+export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
+export type { ClientContext } from './loader';
 export { sseOn } from '@/lib/sse-stream';
 
 const SCOPE = 'data-timon-plugin';
@@ -43,4 +50,29 @@ export function scopedToPackage<P extends object = Record<string, never>>(plugin
     return createElement('div', { [SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props));
   }
   return Scoped;
+}
+
+/**
+ * The chat a rail card is mounted in; `null` outside a chat, and until the
+ * conversation is shown: a card reads its route after the messages, never
+ * before them. `slug` is the project, `null` for an agent without one.
+ */
+export function useChatProject(): { agentId: string; slug: string | null } | null {
+  const chat = useChatRail();
+  const later = useAfterConversation();
+  return chat && later ? { agentId: chat.agentId, slug: chat.slug } : null;
+}
+
+/**
+ * Keeps a surface up while the installation shows its zone (`ui.hidden` in the
+ * configuration), and takes it down when a new read hides it.
+ */
+export function whileZoneVisible(zone: string, show: () => () => void): () => void {
+  let hide: (() => void) | null = show();
+  const leave = onCapabilities((caps) => {
+    const visible = isZoneVisible(caps, zone);
+    if (visible && !hide) hide = show();
+    else if (!visible && hide) { hide(); hide = null; }
+  });
+  return () => { leave(); hide?.(); hide = null; };
 }

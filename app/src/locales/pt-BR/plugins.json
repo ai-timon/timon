@@ -238,10 +238,6 @@
         "label": "Grepai",
         "description": "Índice semântico de um projeto. Exige o binário grepai e o systemd para manter o watcher ativo."
       },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Estado dos contêineres por projeto e iniciar/parar. Exige um motor de contêineres."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
@@ -610,6 +606,10 @@
       "browser-annotations": {
         "label": "Anotações do navegador",
         "description": "Aponte um elemento do navegador integrado, diga o que mudar e envie a um agente."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Estado dos contêineres por projeto e iniciar/parar. Exige um motor de contêineres."
       }
     }
   },

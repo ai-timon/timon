@@ -74,7 +74,6 @@ import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-colum
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
 const VideoFactoryPanel = dynamic(() => import('@/components/video-factory-panel').then((m) => m.VideoFactoryPanel), { ssr: false });
-const DockerMissionPanel = dynamic(() => import('@/components/docker-mission-panel').then((m) => m.DockerMissionPanel), { ssr: false });
 const OrchestratorSelfPanel = dynamic(() => import('@/components/orchestrator-self-panel').then((m) => m.OrchestratorSelfPanel), { ssr: false });
 const FileBrowser = dynamic(() => import('./file-browser').then((m) => m.FileBrowser), { ssr: false });
 const GitBranchesPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitBranchesPanel), { ssr: false });
@@ -252,14 +251,6 @@ function VideoFactoryWidget() {
   const later = useAfterConversation();
   if (!chat || !later) return null;
   return <VideoFactoryPanel slug={chat.slug} />;
-}
-
-/** Project containers: the client half of `docker-supervision`. */
-function DockerWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <DockerMissionPanel slug={chat.slug} />;
 }
 
 /** Daemon self-supervision: the client half of `orchestrator-self`. */
@@ -450,14 +441,6 @@ const REGISTRATIONS: Registration[] = [
     widget: card('gitPublish', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
     Component: GitPublishWidget,
     uiZone: 'chat.panel.git-remote',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/docker-supervision',
-    key: 'docker',
-    widget: card('docker', { height: 260, minHeight: 140 }),
-    Component: DockerWidget,
-    uiZone: 'chat.panel.docker',
   },
   {
     zone: CHAT_RIGHT_ZONE,

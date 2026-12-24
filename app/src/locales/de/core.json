@@ -2624,10 +2624,6 @@
       "title": "Videofabrik",
       "description": "Der Fortschritt jedes Videojobs innerhalb seines aktuellen Schritts."
     },
-    "docker": {
-      "title": "Docker-Container",
-      "description": "Ob der Stack des Projekts läuft, unter welcher lokalen URL und welcher Dienst ausgefallen ist; starten, neu starten oder stoppen."
-    },
     "timonDaemon": {
       "title": "Timon-Daemon",
       "description": "Der Zustand von Timon selbst, für das Projekt timon."
@@ -4403,25 +4399,6 @@
     "loadFailed": "Diese Einstellung konnte nicht gelesen werden.",
     "saveFailed": "Diese Einstellung konnte nicht gespeichert werden.",
     "forbidden": "Nur ein Administrator dieses Timon kann diese Einstellung ändern."
-  },
-  "dockerPanel": {
-    "unreachable": "Docker-Daemon nicht erreichbar — der Zustand der Container kann nicht gelesen werden.",
-    "stack": "Stack",
-    "state": "Zustand",
-    "upCount": "{up}/{total} laufen",
-    "url": "URL",
-    "building": "Build…",
-    "rebuildContainer": "{name} neu bauen",
-    "rebuildFailed": "Neu bauen: {error}",
-    "restartContainer": "{name} neu starten",
-    "startContainer": "{name} starten",
-    "start": "Starten",
-    "starting": "Wird gestartet…",
-    "stop": "Stoppen",
-    "stopping": "Wird gestoppt…",
-    "restart": "Neu starten",
-    "rebuilding": "Neu bauen…",
-    "rebuildStack": "Neu bauen (docker compose up -d --build, ganzer Stack)"
   },
   "mobileAgentList": {
     "open": "Agentenliste",

@@ -137,6 +137,10 @@
       "browser-annotations": {
         "label": "浏览器批注",
         "description": "在内置浏览器中指出要修改的元素，说明如何修改，再将批注发送给智能体。"
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "按项目查看容器状态、启动或停止容器。需要容器引擎。"
       }
     },
     "modules": {
@@ -247,10 +251,6 @@
       "@timon/grepai": {
         "label": "Grepai",
         "description": "为项目建立语义索引。需要 grepai 可执行文件和 systemd 来维持监视进程运行。"
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "按项目查看容器状态、启动或停止容器。需要容器引擎。"
       },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",

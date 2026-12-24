@@ -228,9 +228,8 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/agent-chat': widget(),
   '@timon/resources-guard': identity('behavior'),
   '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
-  // Each also paints its line on a project's card and panel (`project.signal`).
+  // Also paints its line on a project's card and panel (`project.signal`).
   '@timon/grepai': widget(['project.signal']),
-  '@timon/docker-supervision': widget(['chat.right.widget', 'project.signal']),
   '@timon/browser-embedded': identity('behavior'),
   // The record button and its pill in the browser's address bar, the review drawer over the page.
   '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),

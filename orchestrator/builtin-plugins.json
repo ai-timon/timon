@@ -72,6 +72,10 @@
     {
       "pkg": "@timon-ai/plugin-browser-annotations",
       "source": "../plugins/browser-annotations"
+    },
+    {
+      "pkg": "@timon-ai/plugin-docker-supervision",
+      "source": "../plugins/docker-supervision"
     }
   ]
 }

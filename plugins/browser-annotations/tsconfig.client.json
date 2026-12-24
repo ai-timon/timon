@@ -14,5 +14,5 @@
       "lucide-react": ["node_modules/lucide-react"]
     }
   },
-  "include": ["src/client.tsx", "../timon-styles.d.ts", "../../packages/sdk/src/ui.d.ts"]
+  "include": ["src/client.tsx", "../timon-styles.d.ts", "../timon-ui.d.ts"]
 }

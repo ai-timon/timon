@@ -238,10 +238,6 @@
         "label": "Grepai",
         "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
       },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "プロジェクトごとのコンテナの状態と起動/停止。コンテナエンジンが必要です。"
-      },
       "@timon/browser-embedded": {
         "label": "埋め込みブラウザー",
         "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
@@ -610,6 +606,10 @@
       "browser-annotations": {
         "label": "ブラウザーの注釈",
         "description": "組み込みブラウザーの要素を指し、変えたいことを伝えて、エージェントに送ります。"
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "プロジェクトごとのコンテナの状態と起動/停止。コンテナエンジンが必要です。"
       }
     }
   },

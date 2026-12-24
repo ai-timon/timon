@@ -17,9 +17,9 @@
  */
 import { existsSync } from 'node:fs';
 import { sep } from 'node:path';
-import { getHost } from './host/index.js';
-import { listProjects } from './projects.js';
-import { reportOf, resolveProjectCwd, type CwdReport } from './project-cwd.js';
+import { timon, type Timon } from './timon.js';
+
+type CwdReport = ReturnType<Timon['projects']['reportOf']>;
 
 /** A status must never block the UI's poll loop. */
 const INSPECT_TIMEOUT_MS = 5000;
@@ -99,7 +99,7 @@ type Run = { ok: boolean; out: string; err: string };
 
 function run(cmd: string, args: string[], timeout: number): Run {
   try {
-    const host = getHost();
+    const host = timon.host.getHost();
     const r = host.containers && cmd === 'docker'
       ? host.containers.cli(args, timeout)
       : host.exec(cmd, args, { timeout });
@@ -288,10 +288,10 @@ function toContainer(c: RawContainer, slug: string): DockerContainer {
 }
 
 function buildStatus(slug: string, containers: RawContainer[] | null): DockerStatus {
-  const resolved = resolveProjectCwd(slug);
+  const resolved = timon.projects.resolveProjectCwd(slug);
   const cwd = resolved.cwd ? stripTrailingSlash(resolved.cwd) : null;
   const empty = {
-    slug, cwd, ...reportOf(resolved), project: null, containers: [], url: null, building: false, build_error: null,
+    slug, cwd, ...timon.projects.reportOf(resolved), project: null, containers: [], url: null, building: false, build_error: null,
   };
   if (!cwd) return { ...empty, cwd: null, state: 'no-cwd' };
   if (containers === null) return { ...empty, state: 'no-docker' };
@@ -312,7 +312,7 @@ function buildStatus(slug: string, containers: RawContainer[] | null): DockerSta
     slug,
     state,
     cwd,
-    ...reportOf(resolved),
+    ...timon.projects.reportOf(resolved),
     project,
     containers: mine,
     building: isBuilding(slug) || mine.some((c) => c.building),
@@ -348,7 +348,7 @@ export function getStatus(slug: string): DockerStatus {
 /** Status of all the known projects, sorted by ascending slug. */
 export function listStatuses(): DockerStatus[] {
   const containers = scanContainers();
-  return listProjects()
+  return timon.projects.listProjects()
     .map((slug) => buildStatus(slug, containers))
     .sort((a, b) => a.slug.localeCompare(b.slug));
 }
@@ -419,7 +419,7 @@ export function rebuild(slug: string, target?: string): void {
   builds.set(key, { startedAt: Date.now() });
   buildErrors.delete(key);
   cache = null;
-  const child = getHost().spawn('docker', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = timon.host.getHost().spawn('docker', args, { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   child.stderr?.on('data', (chunk: Buffer) => {
     stderr += chunk.toString();

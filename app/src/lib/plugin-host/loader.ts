@@ -40,7 +40,7 @@ export type PublicPlugin = {
 };
 type ClientModule = { apply(context: ClientContext): void | (() => void) | Promise<void | (() => void)> };
 /** Inferred, not imported from the SDK: `app/sdk-guards/sdk-mirrors.ts` holds it to `ClientContext`. */
-type ClientContext = ReturnType<typeof clientContext>;
+export type ClientContext = ReturnType<typeof clientContext>;
 type LoadClientModule = (url: string) => Promise<ClientModule>;
 
 /**

@@ -3,9 +3,8 @@
  * them, read once for every project and shared by its line and its panel.
  */
 
-import type { CwdReport } from '@/app/agents-grid/types';
-import { apiErrorMessage } from '@/lib/api-error';
-import { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
+import { apiErrorMessage } from '@timon/ui';
+import { createProjectStatusStore, postProjectAction } from '@timon/system';
 
 export type DockerState =
   | 'no-cwd'
@@ -26,7 +25,7 @@ export type DockerContainer = {
   ports: string[];
 };
 
-export type Docker = CwdReport & {
+export type Docker = {
   slug: string;
   state: DockerState;
   cwd: string | null;

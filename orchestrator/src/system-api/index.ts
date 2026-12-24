@@ -41,10 +41,12 @@ const AREAS = {
   browser: () => import('./browser.js'),
   'browser-annotations': () => import('./browser-annotations.js'),
   events: () => import('./events.js'),
+  host: () => import('./host.js'),
   http: () => import('./http.js'),
   identity: () => import('./identity.js'),
   kit: () => import('./kit.js'),
   missions: () => import('./missions.js'),
+  projects: () => import('./projects.js'),
   upkeep: () => import('./upkeep.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;
 

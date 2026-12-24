@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Docker block of the chat's right rail, next to the Git block.
  *
@@ -10,16 +8,13 @@
  *
  * The block disappears when the project has no container: not using Docker
  * is not a gap worth flagging.
- *
- * Markup modelled on the Mission block of `chat-client` (same `<section>`,
- * same 68px/1fr grid) so that the rail's blocks stay aligned.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Hammer, Play, RotateCw, Square } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { apiErrorMessageOrNull } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
+import { apiErrorMessage, Button } from '@timon/ui';
+import { useChatProject } from '@timon/system';
+import { t } from './strings.js';
 
 type DockerState = 'no-cwd' | 'no-docker' | 'none' | 'running' | 'partial' | 'stopped';
 
@@ -50,7 +45,13 @@ type Docker = {
 /** How often the block rereads the stack. */
 const POLL_MS = 4000;
 
-export function DockerMissionPanel({ slug }: { slug: string | null }) {
+export function DockerWidget() {
+  const chat = useChatProject();
+  // Every project would answer outside a chat: the card has one to talk about, or nothing.
+  return chat ? <DockerPanel slug={chat.slug} /> : null;
+}
+
+function DockerPanel({ slug }: { slug: string | null }) {
   const [d, setD] = useState<Docker | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -86,9 +87,9 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
         });
         // `rebuild` answers at once ({started:true}) without a `docker` object —
         // the next poll (4 s) brings `building: true`.
-        const j = (await r.json()) as { docker?: Docker; error?: string };
+        const j = (await r.json()) as { docker?: Docker };
         if (r.ok && j.docker) setD(j.docker);
-        else setErr(apiErrorMessageOrNull(j));
+        else if (!r.ok) setErr(apiErrorMessage(j, { status: r.status }));
       } catch {
         /* the failure shows at the next poll: the state will not move */
       } finally {
@@ -109,7 +110,7 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
       <div className="p-3">
         <PanelHeader dotClass="bg-red-400" />
         <p className="text-[11.5px] text-muted-foreground/70">
-          {t('dockerPanel.unreachable')}
+          {t('panel.unreachable')}
         </p>
       </div>
     );
@@ -128,17 +129,17 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
       />
 
       <div className="grid grid-cols-[68px_1fr] gap-y-1.5 text-[12px]">
-        <span className="text-muted-foreground">{t('dockerPanel.stack')}</span>
+        <span className="text-muted-foreground">{t('panel.stack')}</span>
         <span className="truncate text-[11px]">{d.project ?? d.slug}</span>
 
-        <span className="text-muted-foreground">{t('dockerPanel.state')}</span>
+        <span className="text-muted-foreground">{t('panel.state')}</span>
         <span className="tabular-nums text-[11px]">
-          {t('dockerPanel.upCount', { up, total })}
+          {t('panel.upCount', { up, total })}
         </span>
 
         {d.url && (
           <>
-            <span className="text-muted-foreground">{t('dockerPanel.url')}</span>
+            <span className="text-muted-foreground">{t('panel.url')}</span>
             <a
               href={d.url}
               target="_blank"
@@ -171,14 +172,14 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
                 {c.service ?? c.name}
               </span>
               <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground/60">
-                {c.building ? t('dockerPanel.building') : c.health && c.health !== 'healthy' ? c.health : c.state}
+                {c.building ? t('panel.building') : c.health && c.health !== 'healthy' ? c.health : c.state}
               </span>
               {c.service && (
                 <button
                   type="button"
                   onClick={() => act('rebuild', c.id)}
                   disabled={busy !== null || c.building}
-                  title={c.build_error ? t('dockerPanel.rebuildFailed', { error: c.build_error }) : t('dockerPanel.rebuildContainer', { name: c.name })}
+                  title={c.build_error ? t('panel.rebuildFailed', { error: c.build_error }) : t('panel.rebuildContainer', { name: c.name })}
                   className={`inline-flex size-[18px] shrink-0 items-center justify-center rounded border border-transparent transition-colors hover:border-border hover:text-foreground disabled:opacity-30 ${
                     c.build_error ? 'text-red-400' : 'text-muted-foreground/50'
                   }`}
@@ -190,7 +191,7 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
                 type="button"
                 onClick={() => act(on ? 'restart' : 'start', c.id)}
                 disabled={busy !== null || c.building}
-                title={on ? t('dockerPanel.restartContainer', { name: c.name }) : t('dockerPanel.startContainer', { name: c.name })}
+                title={on ? t('panel.restartContainer', { name: c.name }) : t('panel.startContainer', { name: c.name })}
                 className="inline-flex size-[18px] shrink-0 items-center justify-center rounded border border-transparent text-muted-foreground/50 transition-colors hover:border-border hover:text-foreground disabled:opacity-30"
               >
                 {on ? <RotateCw className="size-2.5" /> : <Play className="size-2.5" />}
@@ -202,7 +203,7 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
 
       {err && <p className="mt-2 break-words text-[11.5px] text-red-400">{err}</p>}
       {d.build_error && (
-        <p className="mt-2 break-words text-[11.5px] text-red-400">{t('dockerPanel.rebuildFailed', { error: d.build_error })}</p>
+        <p className="mt-2 break-words text-[11.5px] text-red-400">{t('panel.rebuildFailed', { error: d.build_error })}</p>
       )}
 
       {/* Icons + tooltip rather than labels: with three buttons, the text
@@ -215,12 +216,12 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
           className="h-7 flex-1 gap-1 px-0 text-[11px]"
           disabled={busy !== null || d.building}
           onClick={() => act(up > 0 ? 'stop' : 'start')}
-          title={up > 0 ? t('dockerPanel.stop') : t('dockerPanel.start')}
+          title={up > 0 ? t('panel.stop') : t('panel.start')}
         >
           {up > 0 ? <Square className="size-3" /> : <Play className="size-3" />}
           {up > 0
-            ? (busy === 'stop' ? t('dockerPanel.stopping') : t('dockerPanel.stop'))
-            : busy === 'start' ? t('dockerPanel.starting') : t('dockerPanel.start')}
+            ? (busy === 'stop' ? t('panel.stopping') : t('panel.stop'))
+            : busy === 'start' ? t('panel.starting') : t('panel.start')}
         </Button>
         <Button
           variant="outline"
@@ -228,7 +229,7 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
           className="h-7 w-7 shrink-0 px-0"
           disabled={busy !== null || up === 0 || d.building}
           onClick={() => act('restart')}
-          title={t('dockerPanel.restart')}
+          title={t('panel.restart')}
         >
           <RotateCw className={`size-3 ${busy === 'restart' ? 'animate-spin' : ''}`} />
         </Button>
@@ -238,7 +239,7 @@ export function DockerMissionPanel({ slug }: { slug: string | null }) {
           className="h-7 w-7 shrink-0 px-0"
           disabled={busy !== null || d.building}
           onClick={() => act('rebuild')}
-          title={d.building ? t('dockerPanel.rebuilding') : t('dockerPanel.rebuildStack')}
+          title={d.building ? t('panel.rebuilding') : t('panel.rebuildStack')}
         >
           <Hammer className={`size-3 ${d.building ? 'animate-pulse' : ''}`} />
         </Button>

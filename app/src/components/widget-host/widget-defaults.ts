@@ -74,7 +74,7 @@ const STARTERS: Record<string, Record<string, Starter>> = {
     'plugin:@timon/missions:Missions': { rail: 'chat.left.widget', rang: 0, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
     'plugin:@timon/files-widget:Files': { rail: 'chat.left.widget', rang: 1, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
     ...gitStack('chat.right.widget', 0),
-    'plugin:@timon/docker-supervision:docker': { rail: 'chat.right.widget', rang: GIT_STACK.length, hauteur: 260, heightMode: 'fill', fillPercent: 34 },
+    'plugin:docker-supervision:docker': { rail: 'chat.right.widget', rang: GIT_STACK.length, hauteur: 260, heightMode: 'fill', fillPercent: 34 },
   },
 };
 

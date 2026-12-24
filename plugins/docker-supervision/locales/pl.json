@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Demon Docker nieosiągalny — nie można odczytać stanu kontenerów.",
+    "stack": "stos",
+    "state": "stan",
+    "upCount": "działa: {up}/{total}",
+    "url": "url",
+    "building": "build…",
+    "rebuildContainer": "Przebuduj {name}",
+    "rebuildFailed": "Przebudowa: {error}",
+    "restartContainer": "Uruchom ponownie {name}",
+    "startContainer": "Uruchom {name}",
+    "start": "Uruchom",
+    "starting": "Uruchamianie…",
+    "stop": "Zatrzymaj",
+    "stopping": "Zatrzymywanie…",
+    "restart": "Restartuj",
+    "rebuilding": "Przebudowa…",
+    "rebuildStack": "Przebuduj (docker compose up -d --build, cały stos)"
+  },
+  "widget": {
+    "title": "Kontenery Docker",
+    "description": "Czy stos projektu działa, pod jakim lokalnym URL-em i która usługa nie działa; uruchom, zrestartuj lub zatrzymaj go."
+  },
+  "signal": {
+    "daemonUnreachable": "demon nieosiągalny",
+    "containerCount": "{count} {count, plural, one {kontener} few {kontenery} many {kontenerów} other {kontenera}}",
+    "dockerRunning": "{host} · działa",
+    "dockerPartial": "{up}/{total} działa",
+    "dockerStopped": "zatrzymane · {count} {count, plural, one {kontener} few {kontenery} many {kontenerów} other {kontenera}}",
+    "startProjectContainers": "Uruchom kontenery projektu",
+    "restartContainers": "Uruchom ponownie kontenery",
+    "stopContainers": "Zatrzymaj kontenery",
+    "openUrl": "Otwórz {url}",
+    "problem": {
+      "dockerStopped": "{count, plural, one {# container stopped} other {# containers stopped}}"
+    },
+    "startAll": "Start all ({count})",
+    "dockerProjects": "{count, plural, one {project with containers down} other {projects with containers down}}",
+    "containers": "Containers"
+  }
+}

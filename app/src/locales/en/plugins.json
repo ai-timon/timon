@@ -225,6 +225,10 @@
       "browser-annotations": {
         "label": "Browser annotations",
         "description": "Point at an element of the built-in browser, say what to change, and send it to an agent."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Per-project container status and start/stop. Needs a container engine."
       }
     },
     "modules": {
@@ -339,10 +343,6 @@
       "@timon/grepai": {
         "label": "Grepai",
         "description": "Lets your agents search a project by meaning."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Per-project container status and start/stop. Needs a container engine."
       },
       "@timon/browser-embedded": {
         "label": "Embedded browser",

@@ -1,21 +1,16 @@
-'use client';
-
 /**
- * The containers line of a project (`project.signal`, client half of
- * `@timon/docker-supervision`): its address and whether it runs on one row,
- * then start, restart, stop and open. Nothing for a project without a stack.
+ * The containers line of a project (`project.signal`): its address and whether
+ * it runs on one row, then start, restart, stop and open. Nothing for a project
+ * without a stack.
  */
-
-import { useEffect, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
+import { createElement, Fragment, useEffect, useState, type ReactElement } from 'react';
 import { ExternalLink, Play, RotateCw, Square } from 'lucide-react';
-import { DockerIcon } from '@/components/brand-icons';
-import { useProjectSignal } from '@/components/project-signal/project-signal';
-import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-signal/signal-line';
-import { dockerStatus, runDockerAction } from '@/lib/docker-status';
-import { t } from '@/lib/i18n';
-import { containersDown, dockerDetail, dockerProblems, dockerSignal, dockerTone, hasStack } from './docker-readings';
-import { lineTone } from './signal';
+import { ProjectSignalAction, ProjectSignalLine, useProjectSignal } from '@timon/ui';
+import { toast } from '@timon/system';
+import { DockerIcon } from './docker-icon.js';
+import { containersDown, dockerDetail, dockerProblems, dockerSignal, dockerTone, hasStack } from './readings.js';
+import { dockerStatus, runDockerAction } from './status.js';
+import { t } from './strings.js';
 
 type DockerAction = 'start' | 'stop' | 'restart';
 
@@ -52,28 +47,28 @@ export function DockerSignalLine(): ReactElement | null {
   return (
     <ProjectSignalLine
       icon={<DockerIcon />}
-      label={t('agentsGrid.signal.containers')}
+      label={t('signal.containers')}
       text={sentence?.text ?? ''}
       detail={dockerDetail(docker)}
-      tone={tone ? lineTone(tone) : 'neutral'}
+      tone={tone ?? 'neutral'}
     >
       {reachable && docker.state !== 'running' && (
-        <ProjectSignalAction label={t('agentsGrid.startProjectContainers')} tone="attention" busy={busy === 'start'} onClick={() => void act('start')}>
+        <ProjectSignalAction label={t('signal.startProjectContainers')} tone="attention" busy={busy === 'start'} onClick={() => void act('start')}>
           <Play aria-hidden />
         </ProjectSignalAction>
       )}
       {reachable && docker.state !== 'stopped' && (
-        <ProjectSignalAction label={t('agentsGrid.restartContainers')} busy={busy === 'restart'} onClick={() => void act('restart')}>
+        <ProjectSignalAction label={t('signal.restartContainers')} busy={busy === 'restart'} onClick={() => void act('restart')}>
           <RotateCw aria-hidden />
         </ProjectSignalAction>
       )}
       {reachable && up > 0 && (
-        <ProjectSignalAction label={t('agentsGrid.stopContainers')} busy={busy === 'stop'} onClick={() => void act('stop')}>
+        <ProjectSignalAction label={t('signal.stopContainers')} busy={busy === 'stop'} onClick={() => void act('stop')}>
           <Square aria-hidden />
         </ProjectSignalAction>
       )}
       {docker.url && (
-        <ProjectSignalAction label={t('agentsGrid.openUrl', { url: docker.url.replace(/^https?:\/\//, '') })} href={docker.url}>
+        <ProjectSignalAction label={t('signal.openUrl', { url: docker.url.replace(/^https?:\/\//, '') })} href={docker.url}>
           <ExternalLink aria-hidden />
         </ProjectSignalAction>
       )}

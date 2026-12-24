@@ -238,10 +238,6 @@
         "label": "Grepai",
         "description": "프로젝트의 시맨틱 인덱스. grepai 바이너리와 감시자를 유지할 systemd가 필요합니다."
       },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "프로젝트별 컨테이너 상태와 시작/중지. 컨테이너 엔진이 필요합니다."
-      },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
@@ -610,6 +606,10 @@
       "browser-annotations": {
         "label": "브라우저 주석",
         "description": "내장 브라우저의 요소를 가리키고 바꿀 점을 말한 뒤 에이전트에게 보냅니다."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "프로젝트별 컨테이너 상태와 시작/중지. 컨테이너 엔진이 필요합니다."
       }
     }
   },

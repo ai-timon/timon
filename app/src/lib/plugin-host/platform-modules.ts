@@ -9,6 +9,13 @@
  * Each source is an ES module that re-exports from the single React and the
  * single component tree the app owns — a plugin never bundles its own.
  */
+/** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
+const SYSTEM_NAMES = [
+  'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'createProjectStatusStore', 'installPackageStyles',
+  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'scopedToPackage', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useChatProject', 'whileZoneVisible',
+] as const;
+
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
   // `react`: the app's React 19. The names after `useSyncExternalStore` open
   // client API 20 — a host 19 does not export them, so a plugin importing one
@@ -55,7 +62,7 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
   'theme.js': 'export const theme=globalThis.__TIMON_PLATFORM__.theme;',
   'navigate.js': 'export const navigate=globalThis.__TIMON_PLATFORM__.navigate;',
   // `@timon/system` (`system-kit.ts`): not part of the contract, so never in its snapshot.
-  'system.js': 'const s=globalThis.__TIMON_PLATFORM__.system;export const announceBrowserAnnotationsPosted=s.announceBrowserAnnotationsPosted,annotationElementLabel=s.annotationElementLabel,newestBrowserAnnotation=s.newestBrowserAnnotation,updateBrowserAnnotationState=s.updateBrowserAnnotationState,annotationPageLabel=s.annotationPageLabel,readAnnotationAttachment=s.readAnnotationAttachment,sseOn=s.sseOn,installPackageStyles=s.installPackageStyles,scopedToPackage=s.scopedToPackage;',
+  'system.js': `const s=globalThis.__TIMON_PLATFORM__.system;export const ${SYSTEM_NAMES.map((name) => `${name}=s.${name}`).join(',')};`,
 };
 
 /** Names a module exports, read from its source — the snapshot test compares

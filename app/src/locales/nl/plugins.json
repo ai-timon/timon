@@ -238,10 +238,6 @@
         "label": "Grepai",
         "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
       },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Containerstatus per project en starten/stoppen. Vereist een container-engine."
-      },
       "@timon/browser-embedded": {
         "label": "Ingebouwde browser",
         "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
@@ -610,6 +606,10 @@
       "browser-annotations": {
         "label": "Browserannotaties",
         "description": "Een element in de ingebouwde browser aanwijzen, zeggen wat er moet veranderen, en het naar een agent sturen."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Containerstatus per project en starten/stoppen. Vereist een container-engine."
       }
     }
   },

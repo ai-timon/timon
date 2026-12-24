@@ -1,18 +1,16 @@
 /**
- * The product's `project.signal` lines: what git, the containers and the
- * code index report as problems, the colour of each line, and the rule that
+ * The product's `project.signal` lines: what git and the code
+ * index report as problems, the colour of each line, and the rule that
  * the index line exists only while `@timon/grepai` runs.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Capabilities, ModuleState } from '@/lib/capabilities';
-import type { Docker } from '@/lib/docker-status';
 import type { GitRemote } from '@/lib/git-store';
 import { setLocale } from '@/lib/i18n';
 import { resetSlotsForTests, slotEntries } from '@/lib/plugin-host/slots';
 import { mountBundledClients } from '../mount';
-import { dockerSignalClient, gitSignalClient, grepaiSignalClient } from '../project-signals';
-import { dockerProblems, dockerTone } from './docker-readings';
+import { gitSignalClient, grepaiSignalClient } from '../project-signals';
 import { gitLineText, gitProblems, gitTone, type GitGestures } from './git-readings';
 import { GREPAI_STALE_AFTER_MS, gaveUp, indexDetail, indexProblems, indexSignal, indexTone, type Watcher } from './grepai-readings';
 import { lineTone } from './signal';
@@ -23,15 +21,6 @@ const cwd = { cwd_path: null, cwd_error: null, cwd_code: null } as const;
 
 function watcher(state: Watcher['state']): Watcher {
   return { ...cwd, slug: 'acme', state, cwd: '/srv/acme', pid: null, indexed_at: null, index_age_ms: null, index_bytes: null };
-}
-
-function docker(states: string[]): Docker {
-  const up = states.filter((s) => s === 'running').length;
-  return {
-    ...cwd, slug: 'acme', cwd: '/srv/acme', project: 'acme', url: null,
-    state: up === states.length ? 'running' : up === 0 ? 'stopped' : 'partial',
-    containers: states.map((state, i) => ({ id: String(i), name: `c${i}`, service: null, state, health: null, started_at: null, url: null, ports: [] })),
-  };
 }
 
 function git(patch: Partial<GitRemote>): GitRemote {
@@ -69,15 +58,6 @@ test('git: the line says the branch and its state on one row', () => {
   assert.equal(gitLineText(git({ state: 'no-remote', has_commits: true })), 'main · unpublished');
 });
 
-test('containers: a stack stopped or partly, which the band starts project after project', () => {
-  assert.deepEqual(dockerProblems(docker(['running']), start, null), []);
-  assert.deepEqual(dockerProblems({ ...docker([]), state: 'none' }, start, null), []);
-  const down = dockerProblems(docker(['running', 'exited', 'exited']), start, null);
-  assert.deepEqual(down.map((p) => [p.kind, p.tone, p.count, p.order]), [['stopped', 'attention', 2, 10]]);
-  assert.equal(down[0]?.bulk?.run, start);
-  assert.equal(down[0]?.bulk?.label(3), 'Start all (3)');
-});
-
 test('index: a watcher stopped and an index never built, quiet on a project asleep', () => {
   assert.deepEqual(indexProblems(watcher('running'), false, index), []);
   const stopped = indexProblems(watcher('stopped'), false, index);
@@ -92,9 +72,6 @@ test('each line takes the colour its pastille had', () => {
   assert.equal(lineTone(gitTone(git({ state: 'ahead', ahead: 1 }))), 'attention');
   assert.equal(lineTone(gitTone(git({ state: 'no-remote', has_commits: true }))), 'broken');
   assert.equal(lineTone(gitTone(git({ state: 'not-a-repo' }))), 'neutral');
-  assert.equal(dockerTone(docker(['running'])), 'ok');
-  assert.equal(dockerTone(docker(['exited'])), 'warn');
-  assert.equal(dockerTone({ ...docker([]), state: 'none' }), null);
   const stale = { ...watcher('running'), index_age_ms: GREPAI_STALE_AFTER_MS + 1 };
   assert.equal(indexTone(stale, false), 'warn');
   assert.equal(indexTone(watcher('stopped'), false), 'alert');
@@ -135,17 +112,17 @@ function caps(modules: Array<Pick<ModuleState, 'id' | 'active'>>): Capabilities 
 const lines = () => slotEntries('project.signal').map((e) => `${e.pluginId}:${e.key}`);
 
 test('the index line is registered only while @timon/grepai runs, never on a guess', () => {
-  const halves = [gitSignalClient, dockerSignalClient, grepaiSignalClient];
+  const halves = [gitSignalClient, grepaiSignalClient];
   resetSlotsForTests();
-  let dispose = mountBundledClients(caps([{ id: '@timon/git', active: true }, { id: '@timon/docker-supervision', active: true }, { id: '@timon/grepai', active: true }]), halves);
-  assert.deepEqual(lines(), ['@timon/git:git', '@timon/docker-supervision:containers', '@timon/grepai:index']);
+  let dispose = mountBundledClients(caps([{ id: '@timon/git', active: true }, { id: '@timon/grepai', active: true }]), halves);
+  assert.deepEqual(lines(), ['@timon/git:git', '@timon/grepai:index']);
   dispose();
   dispose = mountBundledClients(caps([{ id: '@timon/git', active: true }, { id: '@timon/grepai', active: false }]), halves);
-  assert.deepEqual(lines(), ['@timon/git:git', '@timon/docker-supervision:containers']);
+  assert.deepEqual(lines(), ['@timon/git:git']);
   dispose();
   // Capabilities not read yet: the product's own lines show, grepai waits.
   dispose = mountBundledClients(null, halves);
-  assert.deepEqual(lines(), ['@timon/git:git', '@timon/docker-supervision:containers']);
+  assert.deepEqual(lines(), ['@timon/git:git']);
   dispose();
   assert.deepEqual(lines(), []);
 });

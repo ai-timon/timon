@@ -2624,10 +2624,6 @@
       "title": "Videofabriek",
       "description": "De voortgang van elke videojob binnen zijn huidige stap."
     },
-    "docker": {
-      "title": "Docker-containers",
-      "description": "Of de stack van het project draait, op welke lokale URL en welke dienst plat ligt; starten, herstarten of stoppen."
-    },
     "timonDaemon": {
       "title": "Timon-daemon",
       "description": "De toestand van Timon zelf, voor het project timon."
@@ -4403,25 +4399,6 @@
     "loadFailed": "Deze instelling kon niet worden gelezen.",
     "saveFailed": "Deze instelling kon niet worden opgeslagen.",
     "forbidden": "Alleen een beheerder van deze Timon kan deze instelling wijzigen."
-  },
-  "dockerPanel": {
-    "unreachable": "Docker-daemon onbereikbaar — de toestand van de containers kan niet worden gelezen.",
-    "stack": "stack",
-    "state": "toestand",
-    "upCount": "{up}/{total} actief",
-    "url": "url",
-    "building": "build…",
-    "rebuildContainer": "{name} opnieuw bouwen",
-    "rebuildFailed": "Opnieuw bouwen: {error}",
-    "restartContainer": "{name} herstarten",
-    "startContainer": "{name} starten",
-    "start": "Starten",
-    "starting": "Starten…",
-    "stop": "Stoppen",
-    "stopping": "Stoppen…",
-    "restart": "Herstarten",
-    "rebuilding": "Opnieuw bouwen…",
-    "rebuildStack": "Opnieuw bouwen (docker compose up -d --build, hele stack)"
   },
   "mobileAgentList": {
     "open": "Lijst met agents",

@@ -178,6 +178,13 @@ export function useCapabilities(): Capabilities | null {
   return caps;
 }
 
+/** Calls `listener` each time the capabilities are read again, and starts a read if none is fresh. */
+export function onCapabilities(listener: (caps: Capabilities | null) => void): () => void {
+  listeners.add(listener);
+  void fetchCapabilities();
+  return () => { listeners.delete(listener); };
+}
+
 export function isModuleOn(caps: Capabilities | null, name: string): boolean {
   if (!caps) return true; // not loaded yet: show
   const m = caps.modules?.find((x) => x.id === name);

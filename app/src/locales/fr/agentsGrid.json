@@ -23,15 +23,6 @@
     "rebuildIndex": "Reconstruire l'index grepai",
     "start": "Lancer",
     "dockerContainers": "Conteneurs Docker",
-    "daemonUnreachable": "daemon injoignable",
-    "containerCount": "{count, plural, one {# conteneur} other {# conteneurs}}",
-    "dockerRunning": "{host} · en marche",
-    "dockerPartial": "{up}/{total} en marche",
-    "dockerStopped": "arrêté · {count, plural, one {# conteneur} other {# conteneurs}}",
-    "startProjectContainers": "Démarrer les conteneurs du projet",
-    "restartContainers": "Redémarrer les conteneurs",
-    "stopContainers": "Arrêter les conteneurs",
-    "openUrl": "Ouvrir {url}",
     "notGitRepository": "pas un dépôt git",
     "unpublishedLocalOnly": "non publié — ce disque uniquement",
     "unpublishedNoCommits": "non publié — aucun commit",
@@ -80,7 +71,6 @@
       "decideCommands": "Trancher les commandes en attente avec {name}",
       "decideCommandsHere": "Ouvrir le projet pour voir les commandes en attente",
       "problem": {
-        "dockerStopped": "{count, plural, one {# conteneur arrêté} other {# conteneurs arrêtés}}",
         "gitPush": "{count, plural, one {# commit à pousser} other {# commits à pousser}}",
         "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}",
         "gitUnpublished": "jamais publié",
@@ -100,13 +90,11 @@
         "commits": "{count, plural, one {# commit} other {# commits}}",
         "neverIndexed": "{count, plural, one {jamais indexé} other {jamais indexés}}",
         "gitUnpublished": "{count, plural, one {jamais publié} other {jamais publiés}}",
-        "dockerProjects": "{count, plural, one {projet aux conteneurs arrêtés} other {projets aux conteneurs arrêtés}}",
         "commandsProjects": "{count, plural, one {projet avec des commandes en attente} other {projets avec des commandes en attente}}"
       },
       "bulk": {
         "restartAll": "Tout relancer ({count})",
         "indexAll": "Tout indexer ({count})",
-        "startAll": "Tout démarrer ({count})",
         "openQueue": "Ouvrir la file",
         "running": "{done}/{total}…",
         "done": "{count, plural, one {# projet traité} other {# projets traités}}",
@@ -132,8 +120,7 @@
       }
     },
     "signal": {
-      "git": "Git",
-      "containers": "Conteneurs"
+      "git": "Git"
     }
   }
 }

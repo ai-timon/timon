@@ -2610,10 +2610,6 @@
       "title": "Production vidéo",
       "description": "L'avancement de chaque job vidéo dans son étape en cours."
     },
-    "docker": {
-      "title": "Conteneurs Docker",
-      "description": "Si la stack du projet tourne, sur quelle URL locale, et quel service est tombé ; la démarrer, redémarrer ou arrêter."
-    },
     "timonDaemon": {
       "title": "Daemon Timon",
       "description": "L'état de Timon lui-même, pour le projet timon."
@@ -4712,25 +4708,6 @@
     "loadFailed": "Impossible de lire ce réglage.",
     "saveFailed": "Impossible d'enregistrer ce réglage.",
     "forbidden": "Seul un administrateur de ce Timon peut changer ce réglage."
-  },
-  "dockerPanel": {
-    "unreachable": "Daemon Docker injoignable — impossible de lire l’état des conteneurs.",
-    "stack": "stack",
-    "state": "état",
-    "upCount": "{up}/{total} en marche",
-    "url": "url",
-    "building": "build…",
-    "rebuildContainer": "Rebuild {name}",
-    "rebuildFailed": "Rebuild : {error}",
-    "restartContainer": "Redémarrer {name}",
-    "startContainer": "Démarrer {name}",
-    "start": "Démarrer",
-    "starting": "Démarrage…",
-    "stop": "Arrêter",
-    "stopping": "Arrêt…",
-    "restart": "Redémarrer",
-    "rebuilding": "Rebuild…",
-    "rebuildStack": "Rebuild (docker compose up -d --build, toute la stack)"
   },
   "mobileAgentList": {
     "open": "Liste des agents",

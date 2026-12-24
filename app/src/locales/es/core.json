@@ -2624,10 +2624,6 @@
       "title": "Fábrica de vídeo",
       "description": "El progreso de cada trabajo de vídeo dentro de su paso actual."
     },
-    "docker": {
-      "title": "Contenedores de Docker",
-      "description": "Si el stack del proyecto está en marcha, en qué URL local y qué servicio está caído; inícialo, reinícialo o deténlo."
-    },
     "timonDaemon": {
       "title": "Daemon de Timon",
       "description": "El estado de Timon en sí, para el proyecto timon."
@@ -4403,25 +4399,6 @@
     "loadFailed": "No se pudo leer este ajuste.",
     "saveFailed": "No se pudo guardar este ajuste.",
     "forbidden": "Solo un administrador de este Timon puede cambiar este ajuste."
-  },
-  "dockerPanel": {
-    "unreachable": "Daemon de Docker inaccesible: no se puede leer el estado de los contenedores.",
-    "stack": "stack",
-    "state": "estado",
-    "upCount": "{up}/{total} en ejecución",
-    "url": "url",
-    "building": "compilando…",
-    "rebuildContainer": "Reconstruir {name}",
-    "rebuildFailed": "Reconstrucción: {error}",
-    "restartContainer": "Reiniciar {name}",
-    "startContainer": "Iniciar {name}",
-    "start": "Iniciar",
-    "starting": "Iniciando…",
-    "stop": "Detener",
-    "stopping": "Deteniendo…",
-    "restart": "Reiniciar",
-    "rebuilding": "Reconstruyendo…",
-    "rebuildStack": "Reconstruir (docker compose up -d --build, todo el stack)"
   },
   "mobileAgentList": {
     "open": "Lista de agentes",

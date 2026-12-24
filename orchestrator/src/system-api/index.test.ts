@@ -32,10 +32,12 @@ const SURFACE: Record<string, string[]> = {
     'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
   ],
   events: ['on'],
+  host: ['getHost'],
   http: ['router'],
-  identity: ['isPersonAuth', 'requestHasPermission', 'requireAuth', 'viewerFromRequest'],
+  identity: ['isPersonAuth', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'viewerFromRequest'],
   kit: ['apiError', 'z'],
   missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
+  projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   upkeep: ['rule', 'settingInt'],
 };
 

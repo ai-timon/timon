@@ -9,8 +9,10 @@
  *
  * - scope: the tracked files with one of `SCANNED_EXTENSIONS`, the Dockerfiles,
  *   `.gitignore`, `.env.example`, the `*.template` files and the Markdown;
- * - left out: translations (`locales/`, `public-docs/i18n/`), JSON, and the
- *   maintainers' notes (`docs/`), which are not published;
+ * - left out: translations (`locales/`, `public-docs/i18n/`), JSON, the build
+ *   of an official package (`plugins/<name>/lib/`, which carries its locale
+ *   files and is held to its sources by the app's `official-packages.test.ts`),
+ *   and the maintainers' notes (`docs/`), which are not published;
  * - tests and fixtures are in scope like the rest: their titles and comments
  *   are English, and the French their data needs (a French locale under test,
  *   an accented name, a dictation sample) carries a marker with its reason;
@@ -73,6 +75,7 @@ const FILE_MARKER = /french-ok-file:\s*(?!-->|\*\/)\S/;
 function inScope(file: string): boolean {
   if (/^(docs|\.claude|\.agents|public-docs\/i18n)\//.test(file)) return false;
   if (/(^|\/)(node_modules|locales)\//.test(file)) return false;
+  if (/^plugins\/[^/]+\/lib\//.test(file)) return false;
   const name = basename(file);
   return SCANNED_NAMES.has(name) || name.endsWith('.Dockerfile') || SCANNED_EXTENSIONS.has(extname(name));
 }

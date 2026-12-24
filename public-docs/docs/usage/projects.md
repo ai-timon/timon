@@ -144,6 +144,8 @@ The tool accepts `active` or `archived` and refuses any other value.
 
 When a project's directory runs a Docker Compose stack, the project card and the chat's **Docker** widget show its containers, their local address, and **Start**, **Stop**, **Restart** and **Rebuild** buttons, for the whole stack or one container.
 
+Docker is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. It stays off on a machine without a container engine.
+
 **Start** restarts the existing containers as they were created. If they were created on a Docker network that has since been deleted or renamed (moving a reverse proxy from `traefik_network` to `proxy_net`, for instance), Timon recreates them with `docker compose up -d` on the networks of the current Compose file. If that fails too, the error names the missing network: fix the networks declared in the Compose file, then click **Rebuild**.
 
 ## Deleting a project

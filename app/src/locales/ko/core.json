@@ -2624,10 +2624,6 @@
       "title": "비디오 팩토리",
       "description": "각 비디오 작업의 현재 단계 내 진행 상황."
     },
-    "docker": {
-      "title": "Docker 컨테이너",
-      "description": "프로젝트 스택의 실행 여부, 로컬 URL, 중단된 서비스. 시작, 다시 시작, 중지할 수 있습니다."
-    },
     "timonDaemon": {
       "title": "Timon 데몬",
       "description": "timon 프로젝트용 Timon 자체의 상태."
@@ -4403,25 +4399,6 @@
     "loadFailed": "이 설정을 읽을 수 없습니다.",
     "saveFailed": "이 설정을 저장할 수 없습니다.",
     "forbidden": "이 Timon의 관리자만 이 설정을 변경할 수 있습니다."
-  },
-  "dockerPanel": {
-    "unreachable": "Docker 데몬에 연결할 수 없음 — 컨테이너 상태를 읽을 수 없습니다.",
-    "stack": "스택",
-    "state": "상태",
-    "upCount": "{up}/{total} 실행 중",
-    "url": "URL",
-    "building": "빌드 중…",
-    "rebuildContainer": "{name} 다시 빌드",
-    "rebuildFailed": "다시 빌드: {error}",
-    "restartContainer": "{name} 다시 시작",
-    "startContainer": "{name} 시작",
-    "start": "시작",
-    "starting": "시작하는 중…",
-    "stop": "중지",
-    "stopping": "중지하는 중…",
-    "restart": "다시 시작",
-    "rebuilding": "다시 빌드 중…",
-    "rebuildStack": "다시 빌드 (docker compose up -d --build, 스택 전체)"
   },
   "mobileAgentList": {
     "open": "에이전트 목록",

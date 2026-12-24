@@ -15,7 +15,7 @@ const ids = [
   'plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish',
   'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
-  'plugin:@timon/docker-supervision:docker', 'plugin:@timon/skills-widget:skills', 'plugin:@timon/mcp-widget:mcp',
+  'plugin:docker-supervision:docker', 'plugin:@timon/skills-widget:skills', 'plugin:@timon/mcp-widget:mcp',
   'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
@@ -80,7 +80,7 @@ test('a starter never places a widget this install does not have', () => {
   // without Docker, simply never registers. What is absent from the
   // catalogue is absent from the board — and the stack it belonged to keeps
   // its other tabs rather than breaking.
-  const partial = constraints.filter(c => c.id !== 'plugin:@timon/docker-supervision:docker' && !c.id.startsWith('plugin:@timon/kanban:')
+  const partial = constraints.filter(c => c.id !== 'plugin:docker-supervision:docker' && !c.id.startsWith('plugin:@timon/kanban:')
     && c.id !== 'plugin:github-issues:issues');
   const chat = mergeWorkspaceWidgets(null, partial, '/chat').filter(w => !w.removed);
   assert.ok(chat.every(w => !w.id.includes('docker')));
@@ -143,7 +143,7 @@ test('a renamed widget takes over the place its former id had on screen', () => 
 test('a chat opened on another view starts from the places of /chat, then keeps its own (Q14)', () => {
   // A view whose row exists: every card it did not place is stored taken out.
   const kanban = mergeWorkspaceWidgets(null, constraints, '/kanban');
-  const stored = kanban.filter(w => w.id !== 'plugin:@timon/docker-supervision:docker');
+  const stored = kanban.filter(w => w.id !== 'plugin:docker-supervision:docker');
   // No chat zone mounted: nothing changes, nothing chat-like is claimed.
   const without = mergeWorkspaceWidgets(stored, constraints, '/kanban');
   assert.ok(without.filter(w => w.rail.startsWith('chat.')).every(w => w.removed), 'no chat places without a chat');
@@ -156,10 +156,10 @@ test('a chat opened on another view starts from the places of /chat, then keeps 
 
 test('a card removed from a chat column of a view stays removed there (Q14)', () => {
   const kanban = mergeWorkspaceWidgets(null, constraints, '/kanban', true);
-  const removed = kanban.map(w => (w.id === 'plugin:@timon/docker-supervision:docker' ? { ...w, removed: true } : w));
-  assert.equal(removed.find(w => w.id === 'plugin:@timon/docker-supervision:docker')!.rail, 'chat.right.widget');
+  const removed = kanban.map(w => (w.id === 'plugin:docker-supervision:docker' ? { ...w, removed: true } : w));
+  assert.equal(removed.find(w => w.id === 'plugin:docker-supervision:docker')!.rail, 'chat.right.widget');
   const again = mergeWorkspaceWidgets(removed, constraints, '/kanban', true);
-  assert.equal(again.find(w => w.id === 'plugin:@timon/docker-supervision:docker')!.removed, true);
+  assert.equal(again.find(w => w.id === 'plugin:docker-supervision:docker')!.removed, true);
   // A card the view shows elsewhere is not moved: one card, one place.
   const elsewhere = removed.map(w => (w.id === 'plugin:@timon/files-widget:Files' ? { ...w, rail: 'gauche', removed: undefined } : w));
   assert.equal(mergeWorkspaceWidgets(elsewhere, constraints, '/kanban', true).find(w => w.id === 'plugin:@timon/files-widget:Files')!.rail, 'gauche');
@@ -214,7 +214,7 @@ test('the Git card of a stored chat becomes the Git stack, at its place and heig
   const former = ['plugin:@timon/git:repository', 'plugin:@timon/git:git-remote', 'plugin:@timon/git:Git'];
   const parts = ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish'];
   const kanban = ['plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues'];
-  const docker = 'plugin:@timon/docker-supervision:docker';
+  const docker = 'plugin:docker-supervision:docker';
   const withFormer = constraints.map(c => parts.includes(c.id) ? { ...c, formerIds: former } : c);
   // A chat row stored before the split: the Git card under Docker, the
   // pull request widgets never named (they shipped with the stack).
@@ -246,7 +246,7 @@ test('the Git card of a stored chat becomes the Git stack, at its place and heig
 });
 
 test('a widget added to the Git stack later joins it where the person moved it', () => {
-  const docker = 'plugin:@timon/docker-supervision:docker';
+  const docker = 'plugin:docker-supervision:docker';
   const stack = 'stack:mine:4';
   // The Git widgets moved into the left column, stacked there with Docker;
   // the jobs widget unknown to the row.
@@ -327,7 +327,7 @@ test('a card split into several widgets hands its place to all of them, as one s
     ...constraints,
     ...parts.map((id, i) => ({ id, defaultHeight: 200, minHeight: 100, defaultZone: 'droite', defaultRank: 10 + i, formerIds: [card] })),
   ];
-  const docker = 'plugin:@timon/docker-supervision:docker';
+  const docker = 'plugin:docker-supervision:docker';
   const stored = [
     { id: card, rail: 'chat.right.widget', rang: 0, hauteur: 340, heightMode: 'fill', fillPercent: 60 },
     { id: docker, rail: 'chat.right.widget', rang: 1, hauteur: 260 },

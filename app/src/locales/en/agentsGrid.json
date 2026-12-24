@@ -23,15 +23,6 @@
     "rebuildIndex": "Rebuild the grepai index",
     "start": "Start",
     "dockerContainers": "Docker containers",
-    "daemonUnreachable": "daemon unreachable",
-    "containerCount": "{count, plural, one {# container} other {# containers}}",
-    "dockerRunning": "{host} · running",
-    "dockerPartial": "{up}/{total} running",
-    "dockerStopped": "stopped · {count, plural, one {# container} other {# containers}}",
-    "startProjectContainers": "Start the project's containers",
-    "restartContainers": "Restart the containers",
-    "stopContainers": "Stop the containers",
-    "openUrl": "Open {url}",
     "notGitRepository": "not a git repository",
     "unpublishedLocalOnly": "unpublished — local disk only",
     "unpublishedNoCommits": "unpublished — no commits",
@@ -80,7 +71,6 @@
       "decideCommands": "Decide the waiting commands with {name}",
       "decideCommandsHere": "Open the project to see the waiting commands",
       "problem": {
-        "dockerStopped": "{count, plural, one {# container stopped} other {# containers stopped}}",
         "gitPush": "{count, plural, one {# commit to push} other {# commits to push}}",
         "commands": "{count, plural, one {# command waiting} other {# commands waiting}}",
         "gitUnpublished": "never published",
@@ -100,13 +90,11 @@
         "commits": "{count, plural, one {# commit} other {# commits}}",
         "neverIndexed": "{count, plural, one {never indexed} other {never indexed}}",
         "gitUnpublished": "{count, plural, one {never published} other {never published}}",
-        "dockerProjects": "{count, plural, one {project with containers down} other {projects with containers down}}",
         "commandsProjects": "{count, plural, one {project with commands waiting} other {projects with commands waiting}}"
       },
       "bulk": {
         "restartAll": "Restart all ({count})",
         "indexAll": "Index all ({count})",
-        "startAll": "Start all ({count})",
         "openQueue": "Open the queue",
         "running": "{done}/{total}…",
         "done": "{count, plural, one {# project done} other {# projects done}}",
@@ -132,8 +120,7 @@
       }
     },
     "signal": {
-      "git": "Git",
-      "containers": "Containers"
+      "git": "Git"
     }
   }
 }

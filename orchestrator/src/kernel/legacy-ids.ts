@@ -79,6 +79,7 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
   '@timon/browser-annotations': 'browser-annotations',
+  '@timon/docker-supervision': 'docker-supervision',
 });
 
 /** The catalog id a plugin had while it was a module, `null` for any other. */

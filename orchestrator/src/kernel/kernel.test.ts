@@ -233,14 +233,14 @@ test('the sold modules of §10.7 are marked in the catalogue', () => {
  * anything would turn a valid config into a dead key, without a word.
  */
 test('every catalogue module carries the @timon scope, and the aliases point into it', async () => {
-  const { LEGACY_IDS } = await import('./legacy-ids.js');
+  const { LEGACY_IDS, PACKAGED_MODULES } = await import('./legacy-ids.js');
   const ids = new Set(CATALOG.map((m) => m.id));
 
   for (const id of ids) assert.match(id, /^@timon\//, `${id} must carry the @timon scope`);
   assert.equal(ids.size, CATALOG.length, 'an id appears only once');
 
   for (const [legacy, current] of Object.entries(LEGACY_IDS)) {
-    assert.ok(ids.has(current), `the alias ${legacy} points at ${current}, missing from the catalogue`);
+    assert.ok(ids.has(current) || current in PACKAGED_MODULES, `the alias ${legacy} points at ${current}, neither in the catalogue nor a package`);
     assert.equal(ids.has(legacy), false, `${legacy} is an old id, it must no longer be in the catalogue`);
   }
 });

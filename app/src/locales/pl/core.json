@@ -2624,10 +2624,6 @@
       "title": "Fabryka wideo",
       "description": "Postęp każdego zadania wideo w jego bieżącym kroku."
     },
-    "docker": {
-      "title": "Kontenery Docker",
-      "description": "Czy stos projektu działa, pod jakim lokalnym URL-em i która usługa nie działa; uruchom, zrestartuj lub zatrzymaj go."
-    },
     "timonDaemon": {
       "title": "Demon Timon",
       "description": "Stan samego Timon, dla projektu timon."
@@ -4403,25 +4399,6 @@
     "loadFailed": "Nie udało się odczytać tego ustawienia.",
     "saveFailed": "Nie udało się zapisać tego ustawienia.",
     "forbidden": "Tylko administrator tego Timon może zmienić to ustawienie."
-  },
-  "dockerPanel": {
-    "unreachable": "Demon Docker nieosiągalny — nie można odczytać stanu kontenerów.",
-    "stack": "stos",
-    "state": "stan",
-    "upCount": "działa: {up}/{total}",
-    "url": "url",
-    "building": "build…",
-    "rebuildContainer": "Przebuduj {name}",
-    "rebuildFailed": "Przebudowa: {error}",
-    "restartContainer": "Uruchom ponownie {name}",
-    "startContainer": "Uruchom {name}",
-    "start": "Uruchom",
-    "starting": "Uruchamianie…",
-    "stop": "Zatrzymaj",
-    "stopping": "Zatrzymywanie…",
-    "restart": "Restartuj",
-    "rebuilding": "Przebudowa…",
-    "rebuildStack": "Przebuduj (docker compose up -d --build, cały stos)"
   },
   "mobileAgentList": {
     "open": "Lista agentów",

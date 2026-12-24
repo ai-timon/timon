@@ -2683,10 +2683,6 @@
       "title": "视频工厂",
       "description": "查看每项视频作业在当前步骤的进度。"
     },
-    "docker": {
-      "title": "Docker 容器",
-      "description": "查看项目服务栈是否正在运行、可用的本地 URL，以及哪些服务已停止；可启动、重启或停止服务栈。"
-    },
     "timonDaemon": {
       "title": "Timon 守护进程",
       "description": "在 timon 项目中查看 Timon 自身的状态。"
@@ -4467,25 +4463,6 @@
     "loadFailed": "无法读取此设置。",
     "saveFailed": "无法保存此设置。",
     "forbidden": "只有此 Timon 实例的管理员才能更改此设置。"
-  },
-  "dockerPanel": {
-    "unreachable": "无法连接 Docker 守护进程，不能读取容器状态。",
-    "stack": "容器栈",
-    "state": "状态",
-    "upCount": "{up}/{total} 个正在运行",
-    "url": "URL",
-    "building": "正在构建…",
-    "rebuildContainer": "重建 {name}",
-    "rebuildFailed": "重建失败：{error}",
-    "restartContainer": "重启 {name}",
-    "startContainer": "启动 {name}",
-    "start": "启动",
-    "starting": "正在启动…",
-    "stop": "停止",
-    "stopping": "正在停止…",
-    "restart": "重启",
-    "rebuilding": "正在重建…",
-    "rebuildStack": "重建整个容器栈（docker compose up -d --build）"
   },
   "mobileAgentList": {
     "open": "智能体列表",

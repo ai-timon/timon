@@ -225,6 +225,10 @@
       "browser-annotations": {
         "label": "Annotations du navigateur",
         "description": "Désignez un élément du navigateur intégré, dites quoi changer et envoyez-le à un agent."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
       }
     },
     "modules": {
@@ -339,10 +343,6 @@
       "@timon/grepai": {
         "label": "Grepai",
         "description": "Permet à vos agents de chercher dans un projet par le sens."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
       },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",

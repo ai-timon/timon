@@ -8,8 +8,9 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'installPackageStyles', 'newestBrowserAnnotation',
-  'readAnnotationAttachment', 'scopedToPackage', 'sseOn', 'updateBrowserAnnotationState',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'installPackageStyles',
+  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState',
+  'useChatProject', 'whileZoneVisible',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-Browser annotations is now a plugin you can uninstall and reinstall. Your setting and your annotations are kept.
+Browser annotations and Docker are now plugins you can uninstall and reinstall. Your settings, your data and the place of their widgets are kept.

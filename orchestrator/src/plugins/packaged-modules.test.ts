@@ -40,6 +40,8 @@ const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browse
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
+const HOST_CAPABILITIES = ['systemd', 'containers', 'gui', 'git', 'grepai', 'uvx', 'keyring'];
+
 type Package = {
   module: string;
   /** A route of the package, with any parameter filled in. */
@@ -47,6 +49,9 @@ type Package = {
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
 };
+
+/** The package only reads and acts: it leaves nothing of the user's behind. */
+const nothingStored = () => () => {};
 
 const PACKAGES: Package[] = [
   {
@@ -64,6 +69,11 @@ const PACKAGES: Package[] = [
       }], { kind: 'user', id: owner.id });
       return () => assert.equal(getBrowserAnnotation(saved!.id)?.profileId, profile.id, 'the annotation is still there');
     },
+  },
+  {
+    module: '@timon/docker-supervision',
+    route: '/api/docker/cycle',
+    seed: nothingStored,
   },
 ];
 
@@ -90,6 +100,8 @@ async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: t
   await new Promise((resolve) => server.once('listening', resolve));
   const loader = new PluginLoader(ctx, {
     dir: install.root, host: daemonHost(ctx), publicKeys: keys, allowUnsigned: () => false,
+    // A machine with everything: what a package asks of it is `dependencies.test.ts`'s business.
+    hostCapabilities: () => HOST_CAPABILITIES,
     builtins: () => presentBuiltins({ config: install.config, builtins: shipped }),
     plugins: () => configuredPlugins(install.config) as Record<string, ModuleSetting>,
     modules: () => new Map(CATALOG.map((m) => [m.id, timonVersion()])),

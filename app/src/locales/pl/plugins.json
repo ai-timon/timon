@@ -238,10 +238,6 @@
         "label": "Grepai",
         "description": "Indeks semantyczny projektu. Wymaga pliku binarnego grepai i systemd do utrzymania obserwatora."
       },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Stan kontenerów projektu oraz uruchamianie i zatrzymywanie. Wymaga silnika kontenerów."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -610,6 +606,10 @@
       "browser-annotations": {
         "label": "Adnotacje przeglądarki",
         "description": "Wskaż element we wbudowanej przeglądarce, powiedz, co zmienić, i wyślij to agentowi."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Stan kontenerów projektu oraz uruchamianie i zatrzymywanie. Wymaga silnika kontenerów."
       }
     }
   },

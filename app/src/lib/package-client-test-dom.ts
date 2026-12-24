@@ -48,7 +48,11 @@ async function load(name: string): Promise<BundledClientPlugin> {
       module: timon.id,
       permissions: timon.permissions as BundledClientPlugin['permissions'],
       apply(ctx) {
-        const dispose = module.apply({ id: timon.id, slots: { register: ctx.register }, realtime: ctx.realtime });
+        const effect = (setup: () => void | (() => void)) => {
+          const leave = setup();
+          if (leave) ctx.onDispose(leave);
+        };
+        const dispose = module.apply({ id: timon.id, slots: { register: ctx.register }, realtime: ctx.realtime, effect });
         if (dispose) ctx.onDispose(dispose);
       },
     };

@@ -2624,10 +2624,6 @@
       "title": "動画ファクトリー",
       "description": "各動画ジョブの、現在のステップ内での進捗。"
     },
-    "docker": {
-      "title": "Docker コンテナ",
-      "description": "プロジェクトのスタックが実行中か、どのローカル URL か、どのサービスが停止しているか。起動、再起動、停止ができます。"
-    },
     "timonDaemon": {
       "title": "Timon デーモン",
       "description": "timon プロジェクト用の、Timon 自体の状態。"
@@ -4403,25 +4399,6 @@
     "loadFailed": "この設定を読み取れませんでした。",
     "saveFailed": "この設定を保存できませんでした。",
     "forbidden": "この設定を変更できるのは、この Timon の管理者だけです。"
-  },
-  "dockerPanel": {
-    "unreachable": "Docker デーモンに接続できません — コンテナの状態を読み取れません。",
-    "stack": "スタック",
-    "state": "状態",
-    "upCount": "{up}/{total} 実行中",
-    "url": "URL",
-    "building": "ビルド中…",
-    "rebuildContainer": "{name} を再ビルド",
-    "rebuildFailed": "再ビルド: {error}",
-    "restartContainer": "{name} を再起動",
-    "startContainer": "{name} を起動",
-    "start": "起動",
-    "starting": "起動中…",
-    "stop": "停止",
-    "stopping": "停止中…",
-    "restart": "再起動",
-    "rebuilding": "再ビルド中…",
-    "rebuildStack": "再ビルド (docker compose up -d --build、スタック全体)"
   },
   "mobileAgentList": {
     "open": "エージェント一覧",
