@@ -33,6 +33,9 @@ import {
 } from './accounts.js';
 import { resetGoogleAgentClientForTests } from './client.js';
 import { disconnectGoogleAccount } from './disconnect.js';
+import { relayGoogleEventsToPlugins } from './plugin-api.js';
+import { addGooglePluginGrant, getGooglePluginGrant } from './plugin-grants.js';
+import { subscribePluginGoogleEvent } from '../../plugins/google-facade.js';
 import {
   GOOGLE_REVOKE_ENDPOINT, resetGoogleRevocationsForTests, retryGoogleRevocations, sealGoogleRevocation,
 } from '../../google-revocations.js';
@@ -199,9 +202,32 @@ test('a disconnect revokes at Google, removes the account and its servers, and e
   assert.equal(out.purge.results, 1);
 
   // Plugins are told; the ledger forgets the account.
-  assert.deepEqual(changed, [{ account: id, email: 'sub-rom@example.com', change: 'removed' }]);
+  assert.deepEqual(changed.filter((ev) => ev.change !== 'connected'), [{ account: id, email: 'sub-rom@example.com', change: 'removed' }]);
   assert.equal(googleTouches(id).length, 0);
   assert.equal(logged.some((l) => l.includes('rt-sub-rom') || l.includes('at-sub-rom')), false, 'no token in a log');
+});
+
+test('a plugin granted the account hears its disconnect and the retention, and loses its grant', async () => {
+  reset();
+  const offRelay = relayGoogleEventsToPlugins();
+  const heard: unknown[] = [];
+  const offs = [
+    subscribePluginGoogleEvent('tmail', 'google.account.changed', (ev) => { heard.push(ev.change); }),
+    subscribePluginGoogleEvent('tmail', 'google.retention.due', (ev) => { heard.push(ev.cutoff); }),
+  ];
+  try {
+    const id = connect('sub-plugin');
+    addGooglePluginGrant(id, 'tmail', ['https://www.googleapis.com/auth/gmail.readonly'], null);
+    const now = Date.now();
+    runGoogleRetention(now, deps);
+    await disconnectGoogleAccount(id, deps);
+    for (let i = 0; i < 3; i++) await new Promise((r) => { setImmediate(r); });
+    assert.deepEqual(heard, [now - 30 * DAY, 'removed']);
+    assert.equal(getGooglePluginGrant(id, 'tmail'), null);
+  } finally {
+    for (const off of offs) off();
+    offRelay();
+  }
 });
 
 test('an unknown account is refused; a second disconnect too', async () => {

@@ -34,7 +34,7 @@ import { startGoogleConsent } from './flow.js';
 import { closeGooglePluginConsent, consentPagePath, createGooglePluginConsent, type GooglePluginConsentRequest } from './plugin-consents.js';
 import type { OAuthReturnPath } from '../../oauth.js';
 import { callMcpTool, type McpCallOutcome } from './mcp-call.js';
-import { emitGoogleAccountChanged, onGoogleAccountChanged, onGoogleRetentionDue } from './events.js';
+import { emitGoogleAccountChanged, onGoogleAccountChanged, onGoogleRetentionDue } from '../../google-events.js';
 import {
   addGooglePluginGrant, dropGooglePluginGrants, getGooglePluginGrant, googleAccountPlugins, revokeGooglePluginGrant,
   type GooglePluginGrant,

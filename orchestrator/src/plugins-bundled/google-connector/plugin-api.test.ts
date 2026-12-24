@@ -27,7 +27,7 @@ import type {
 import { accountId, clearGoogleAccountsForTests, getGoogleAccount, saveGoogleConsent } from './accounts.js';
 import { resetGoogleAgentClientForTests } from './client.js';
 import { pendingPluginGoogleElicitationsForTests } from './elicitations.js';
-import { emitGoogleAccountChanged } from './events.js';
+import { emitGoogleAccountChanged } from '../../google-events.js';
 import {
   googlePluginApi, relayGoogleEventsToPlugins, setGoogleMcpBaseForTests, withdrawGooglePluginGrant,
 } from './plugin-api.js';

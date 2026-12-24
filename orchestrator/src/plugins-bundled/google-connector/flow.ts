@@ -23,7 +23,7 @@ import {
 } from '../../oauth.js';
 import { googleAgentClient, googleAgentClientState, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
 import { accountId, getGoogleAccount, GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
-import { emitGoogleAccountChanged } from './events.js';
+import { emitGoogleAccountChanged } from '../../google-events.js';
 import { addGooglePluginGrant, getGooglePluginGrant, googlePluginScopesInUse } from './plugin-grants.js';
 import { identityFromIdToken } from './id-token.js';
 import { syncGoogleMcpServers } from './servers.js';

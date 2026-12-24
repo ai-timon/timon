@@ -38,7 +38,7 @@ import {
   type GoogleLevels, type GoogleService,
 } from './scopes.js';
 import type { GoogleIdentity } from './id-token.js';
-import { emitGoogleAccountChanged } from './events.js';
+import { emitGoogleAccountChanged } from '../../google-events.js';
 
 export { GOOGLE_ACCOUNTS_STORE };
 const PREFIX = '@settings/accounts/';
