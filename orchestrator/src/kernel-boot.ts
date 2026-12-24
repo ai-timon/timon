@@ -12,7 +12,7 @@
  *
  * ## What stays here, and why
  *
- * Three gestures cannot live in a module:
+ * Four gestures cannot live in a module:
  *
  * 1. **The zombie mission sweep.** A mission still `running` in the database
  *    comes from a previous process. It is marked `failed` and
@@ -36,6 +36,9 @@
  *
  * 3. **`app.listen`**, which must come once every route is mounted — otherwise
  *    a request arriving during composition gets a 404.
+ *
+ * 4. **The mission scope sweep**, before anything mounts: it ends every scope of
+ *    this home, so no mission of this process may exist yet.
  */
 // Must stay first: it can replace timon.db before db.ts opens it.
 import './data-restore-boot.js';
@@ -81,6 +84,7 @@ import { noticeSuspendedAccounts } from './users/suspended-accounts.js';
 import { upgradeAuth } from './users/upgrade-auth.js';
 import { endOrphanMissionLeftovers, killAgent, liveMissionBackends, reattachRemoteMissions, startReaper, sweepZombieMissions } from './agent.js';
 import { startReconcile } from './reconcile.js';
+import { stopMissionScopes } from './resources.js';
 import { createHttpPlugin } from './kernel/http-service.js';
 import { createHostPlugin } from './kernel/host-service.js';
 import { apply as applyBusBridge } from './kernel/bus-bridge.js';
@@ -186,6 +190,14 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   if (decisions.some((d) => d.disabled && d.id === SECRETS_MODULE_ID)) console.log(VAULT_DISABLED_NOTICE);
   traceBootStep('config, licence and module plan ready');
 
+  // The mission scopes a previous daemon left running are not in this service's
+  // cgroup: systemd did not end them with it. Swept before any module or plugin
+  // mounts, so none of the missions of this process can be among them, and long
+  // before the zombie sweep marks their missions dead. Here rather than in the
+  // `resources-guard` package: it mounts late, can be switched on in the middle
+  // of a day's work, and removing it must not leave agents nobody reads.
+  sweepMissionScopes('boot-time');
+
   const app = express();
   // First of all: a request that came in from the internet through Funnel
   // reaches the MCP endpoint and its OAuth steps, and nothing else.
@@ -237,6 +249,9 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   // then takes for a relative path and doubles into `file:///C:/C:/…` — the
   // packaged daemon then found no plugin and crash-looped (seen 2026-09-12).
   ctx.baseUrl = new URL('./', import.meta.url).href;
+
+  // Same scopes, same reason, at the stop: before the modules are released.
+  ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown')));
 
   await ctx.plugin(Timer);
   await ctx.plugin(createHttpPlugin(app, { upgradeAuth }));
@@ -514,6 +529,15 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     markHttpListening();
   }
   return ctx;
+}
+
+/** Ends the mission scopes of this home. Never holds back a boot or a stop. */
+function sweepMissionScopes(when: 'boot-time' | 'shutdown'): void {
+  try {
+    stopMissionScopes();
+  } catch (err) {
+    console.warn(`[resources] ${when} scope sweep failed:`, (err as Error).message);
+  }
 }
 
 /** A bundled module whose activation takes longer gets its own `[boot-trace]` line. */

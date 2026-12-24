@@ -153,7 +153,7 @@ function canonicalizeModules(cfg: TimonConfig): TimonConfig {
  * (`desktop/src/embedded.ts`) and this layer is where it lands.
  *
  * `PORT` was already honoured by `api-url.ts` for the listening socket only.
- * It belongs here too: `plugins-bundled/web-app` builds the app's
+ * It belongs here too: `web-app/launch.ts` builds the app's
  * `ORCHESTRATOR_URL` from `daemon.listen.port`, so a daemon moved by `PORT`
  * alone would hand the UI the address of a daemon that is not there.
  */

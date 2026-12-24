@@ -4236,8 +4236,6 @@
   "uiDocument": {
     "unavailable": "Documenten staan uit op deze Timon: dit document kan niet worden getoond.",
     "expired": "Dit document wordt niet meer bewaard: het gesprek is al een tijd geleden afgelopen.",
-    "dismissed": "Dit document is gesloten.",
-    "answered": "beantwoord",
     "enter": "Met het document werken",
     "arm": "Klik om het document te gebruiken",
     "neutralized": "Dit document probeerde de focus te nemen. Het wordt nog getoond, maar kan niet meer worden gebruikt.",
@@ -4245,7 +4243,6 @@
     "focusTaken": "Dit document probeerde de focus te nemen.",
     "loadFailed": "Dit document kon niet worden geladen.",
     "left": "Dit document heeft zijn pagina verlaten: het wordt niet meer getoond.",
-    "pending": "antwoord verwacht",
     "fullscreen": "Volledig scherm",
     "exitFullscreen": "Volledig scherm afsluiten",
     "dismissPending": "Sluiten zonder te antwoorden",

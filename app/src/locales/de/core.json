@@ -4236,8 +4236,6 @@
   "uiDocument": {
     "unavailable": "Dokumente sind in diesem Timon ausgeschaltet: Dieses kann nicht angezeigt werden.",
     "expired": "Dieses Dokument wird nicht mehr aufbewahrt: Seine Unterhaltung ist schon eine Weile vorbei.",
-    "dismissed": "Dieses Dokument wurde geschlossen.",
-    "answered": "beantwortet",
     "enter": "Mit dem Dokument interagieren",
     "arm": "Klicken, um das Dokument zu nutzen",
     "neutralized": "Dieses Dokument hat versucht, den Fokus zu übernehmen. Es wird weiter angezeigt, lässt sich aber nicht mehr nutzen.",
@@ -4245,7 +4243,6 @@
     "focusTaken": "Dieses Dokument hat versucht, den Fokus zu übernehmen.",
     "loadFailed": "Dieses Dokument konnte nicht geladen werden.",
     "left": "Dieses Dokument hat seine Seite verlassen: Es wird nicht mehr angezeigt.",
-    "pending": "Antwort erwartet",
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild beenden",
     "dismissPending": "Ohne Antwort schließen",

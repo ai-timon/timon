@@ -137,6 +137,13 @@ export type IslandParamSpec = {
 };
 
 export type IslandContentOptions = {
+  /**
+   * The type id saved layouts already name, for a content of the product that
+   * moved to a package (`@timon/<module>:<key>`). Honoured only for a
+   * registration of the product (`official`): a third-party plugin may not
+   * take the type of another. Product-internal: not published in the SDK.
+   */
+  typeId?: string;
   /** What the tab and its menus show until the content sets its own title. */
   title: string;
   /** SVG markup, same rules as `WidgetOptions.icon`: the picto at the left of the tab. */

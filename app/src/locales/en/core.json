@@ -4510,8 +4510,6 @@
   "uiDocument": {
     "unavailable": "Documents are switched off on this Timon: this one cannot be shown.",
     "expired": "This document is no longer kept: its conversation ended a while ago.",
-    "dismissed": "This document was closed.",
-    "answered": "answered",
     "enter": "Interact with the document",
     "arm": "Click to use the document",
     "neutralized": "This document tried to take the focus. It is still shown, but can no longer be used.",
@@ -4519,7 +4517,6 @@
     "focusTaken": "This document tried to take the focus.",
     "loadFailed": "This document could not be loaded.",
     "left": "This document left its page: it is no longer shown.",
-    "pending": "answer expected",
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
     "dismissPending": "Close without answering",

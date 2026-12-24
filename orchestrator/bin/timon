@@ -161,7 +161,7 @@ async function localWebInterface(version) {
     const { markPackagedCli } = await loadDist('host/service-environment');
     const { TIMON_HOME } = await loadDist('paths');
     markPackagedCli(process.env, process.versions, version ?? 'current', TIMON_HOME);
-    const { appStatus } = await loadDist('plugins-bundled/web-app/control');
+    const { appStatus } = await loadDist('web-app/control');
     const app = appStatus();
     if (app.state === 'running') {
       found.appUrl = listenUrl(app.listen);
@@ -5531,7 +5531,7 @@ async function cmdBackup(argv) {
 async function cmdApp(argv) {
   const [sub, ...rest] = argv;
   const json = argv.includes('--json');
-  const mod = await loadDist('plugins-bundled/web-app/control');
+  const mod = await loadDist('web-app/control');
 
   switch (sub) {
     case 'status':

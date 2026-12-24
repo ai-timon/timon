@@ -9,12 +9,14 @@ import * as system from './system-kit';
 
 const NAMES = [
   'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'ChatLink', 'DuplicateAgentDialog', 'FaceAgent',
-  'FramedFace', 'Link', 'LogoField', 'RenameAgentDialog', 'agentFace', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel',
-  'announceBrowserAnnotationsPosted', 'chatHref', 'createProjectStatusStore', 'faceFrame', 'findAgent', 'findProject', 'foldText',
-  'installPackageStyles', 'loadLayout', 'mainAgentOf', 'newestBrowserAnnotation', 'openAgentEditor', 'postProjectAction', 'readAnnotationAttachment',
-  'registerCockpitCard', 'registerProductPage', 'resolveHierarchy', 'saveLayout', 'scopedToPackage', 'sharedGet', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useAgentLabels', 'useAgents', 'useCan', 'useChatMcp', 'useChatProject', 'useChatSkills', 'useProjects',
-  'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
+  'FileContextMenu', 'FramedFace', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'RenameAgentDialog', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote',
+  'activateIslandTab', 'agentFace', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
+  'apiErrorMessage', 'chatHref', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame',
+  'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText', 'humanAge', 'installPackageStyles', 'islandTabOf', 'loadLayout', 'mainAgentOf',
+  'newestBrowserAnnotation', 'onTerminalOpen', 'openAgentEditor', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment',
+  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'resolveHierarchy', 'saveLayout', 'scopeFromKey', 'scopeKey',
+  'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useAgents', 'useCan',
+  'useChatMcp', 'useChatProject', 'useChatSkills', 'useIslandBus', 'useProjects', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

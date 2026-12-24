@@ -83,6 +83,12 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/files-widget': 'files-widget',
   '@timon/skills-widget': 'skills-widget',
   '@timon/mcp-widget': 'mcp-widget',
+  '@timon/computer-use': 'computer-use',
+  '@timon/ui-documents': 'ui-documents',
+  '@timon/resources-guard': 'resources-guard',
+  '@timon/telegram': 'telegram',
+  '@timon/terminal-native': 'terminal-native',
+  '@timon/grepai': 'grepai',
   '@timon/tts': 'tts',
   '@timon/terminal-web': 'terminal-web',
   '@timon/orchestrator-self': 'orchestrator-self',
@@ -90,6 +96,9 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/browser-annotations': 'browser-annotations',
   '@timon/docker-supervision': 'docker-supervision',
 });
+
+/** Packages shipped switched off: only there does `true` say more than a plugin's own default. */
+const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(['@timon/telegram']);
 
 /** The catalog id a plugin had while it was a module, `null` for any other. */
 export function formerModuleId(pluginId: string): string | null {
@@ -107,8 +116,8 @@ export function packagedSettings(modules: Readonly<Record<string, unknown>>): Re
     if (HIDDEN_WITHOUT_UI.has(module) && typeof value === 'object' && value !== null && !Array.isArray(value)) {
       value = { ...value, enabled: (value as { ui?: unknown }).ui === true && (value as { enabled?: unknown }).enabled !== false };
     }
-    // `true` and `auto` ask for what a plugin does by default.
-    return value === false || (typeof value === 'object' && value !== null) ? [[plugin, value]] : [];
+    // `true` and `auto` ask for what a plugin does by default, unless that is to stay off.
+    return value === false || (value === true && OFF_BY_DEFAULT.has(module)) || (typeof value === 'object' && value !== null) ? [[plugin, value]] : [];
   }));
 }
 

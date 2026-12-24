@@ -222,17 +222,9 @@
         "label": "Sogni",
         "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
       },
-      "@timon/resources-guard": {
-        "label": "Guardia delle risorse",
-        "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Indice semantico di un progetto. Richiede il binario grepai e systemd per mantenere vivo il watcher."
       },
       "@timon/browser-embedded": {
         "label": "Browser integrato",
@@ -242,21 +234,9 @@
         "label": "Registrazione del browser",
         "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
       },
-      "@timon/terminal-native": {
-        "label": "Terminale dell’host",
-        "description": "Apre il terminale o il file manager della macchina in una finestra desktop. Richiede una sessione grafica."
-      },
-      "@timon/ui-documents": {
-        "label": "Documenti nella chat",
-        "description": "Documenti HTML interattivi che un agente, tu o un plugin mostrate in una conversazione, isolati da Timon in un frame in sandbox."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Avvia l’interfaccia Next.js come processo figlio del daemon, invece di Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Canale Telegram in ingresso: parla con un agente da una chat."
       },
       "@timon/gpt-live": {
         "label": "Voce GPT-Live",
@@ -610,6 +590,26 @@
       "company": {
         "label": "Azienda",
         "description": "Organizza i tuoi agenti in un organigramma modificabile."
+      },
+      "ui-documents": {
+        "label": "Documenti nella chat",
+        "description": "Documenti HTML interattivi che un agente, tu o un plugin mostrate in una conversazione, isolati da Timon in un frame in sandbox."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Indice semantico di un progetto. Richiede il binario grepai e systemd per mantenere vivo il watcher."
+      },
+      "terminal-native": {
+        "label": "Terminale dell’host",
+        "description": "Apre il terminale o il file manager della macchina in una finestra desktop. Richiede una sessione grafica."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Canale Telegram in ingresso: parla con un agente da una chat."
+      },
+      "resources-guard": {
+        "label": "Guardia delle risorse",
+        "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
       }
     }
   },

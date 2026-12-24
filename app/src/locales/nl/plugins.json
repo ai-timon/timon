@@ -222,17 +222,9 @@
         "label": "Dromen",
         "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
       },
-      "@timon/resources-guard": {
-        "label": "Bewaker van middelen",
-        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
       },
       "@timon/browser-embedded": {
         "label": "Ingebouwde browser",
@@ -242,21 +234,9 @@
         "label": "Browseropname",
         "description": "Een flow opnemen in de ingebouwde browser, nakijken en door een agent laten omzetten in een skill."
       },
-      "@timon/terminal-native": {
-        "label": "Hostterminal",
-        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
-      },
-      "@timon/ui-documents": {
-        "label": "Documenten in de chat",
-        "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
-      },
       "@timon/web-app": {
         "label": "Webapp",
         "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live-stem",
@@ -610,6 +590,26 @@
       "company": {
         "label": "Company",
         "description": "Orden je agents in een bewerkbaar organigram."
+      },
+      "ui-documents": {
+        "label": "Documenten in de chat",
+        "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
+      },
+      "terminal-native": {
+        "label": "Hostterminal",
+        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
+      },
+      "resources-guard": {
+        "label": "Bewaker van middelen",
+        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
       }
     }
   },

@@ -27,8 +27,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/backends', name: './plugins-bundled/backends/index.js', tier: 'core' },
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
-  // HTML documents shown in a conversation (MCPUI, docs/ADR-MCPUI.md).
-  { id: '@timon/ui-documents', name: './plugins-bundled/ui-documents/index.js', tier: 'std', dependsOn: ['@timon/missions'] },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
   { id: '@timon/bots', name: './plugins-bundled/bots/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   // The Apps catalogue: remote MCP servers of their publishers, connected in one click (TODO #832).
@@ -56,17 +54,11 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   // missions; the trigger action follows `triggers` through an optional sub-fiber.
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
   { id: '@timon/dreams', name: './plugins-bundled/dreams/index.js', tier: 'std', licensed: true, dependsOn: ['@timon/memory'] },
-  { id: '@timon/resources-guard', name: './plugins-bundled/resources-guard/index.js', tier: 'std', requires: ['systemd'] },
   { id: '@timon/vault', name: './plugins-bundled/vault/index.js', tier: 'opt' },
-  { id: '@timon/grepai', name: './plugins-bundled/grepai/index.js', tier: 'dev', requires: ['grepai', 'systemd'] },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   // Recording a flow in the built-in browser and turning it into a skill (TODO #461).
   { id: '@timon/browser-recording', name: './plugins-bundled/browser-recording/index.js', tier: 'opt', dependsOn: ['@timon/browser-embedded'] },
-  // The host's mouse and keyboard for an agent that has `computer_use`; the desktop app does the acting.
-  { id: '@timon/computer-use', name: './plugins-bundled/computer-use/index.js', tier: 'opt', requires: [] },
-  { id: '@timon/terminal-native', name: './plugins-bundled/terminal-native/index.js', tier: 'opt', requires: ['gui'] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
-  { id: '@timon/telegram', name: './plugins-bundled/telegram/index.js', tier: 'opt' },
   { id: '@timon/gpt-live', name: './plugins-bundled/gpt-live/index.js', tier: 'opt' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },

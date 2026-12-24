@@ -265,6 +265,30 @@
       "company": {
         "label": "Company",
         "description": "Organize your agents in an editable organization chart."
+      },
+      "ui-documents": {
+        "label": "Documents in the chat",
+        "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
+      },
+      "computer-use": {
+        "label": "Computer use",
+        "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Lets your agents search a project by meaning."
+      },
+      "terminal-native": {
+        "label": "Host terminal",
+        "description": "Opens a terminal or the file manager on this machine."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Talk to an agent from Telegram."
+      },
+      "resources-guard": {
+        "label": "Resource guard",
+        "description": "Stops missions from overloading the machine."
       }
     },
     "modules": {
@@ -364,17 +388,9 @@
         "label": "Dreams",
         "description": "Overnight, suggests what to improve in your projects."
       },
-      "@timon/resources-guard": {
-        "label": "Resource guard",
-        "description": "Stops missions from overloading the machine."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Shows your Obsidian notes as a graph."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Lets your agents search a project by meaning."
       },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
@@ -384,25 +400,9 @@
         "label": "Browser recording",
         "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
       },
-      "@timon/computer-use": {
-        "label": "Computer use",
-        "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
-      },
-      "@timon/terminal-native": {
-        "label": "Host terminal",
-        "description": "Opens a terminal or the file manager on this machine."
-      },
-      "@timon/ui-documents": {
-        "label": "Documents in the chat",
-        "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
-      },
       "@timon/web-app": {
         "label": "Web app",
         "description": "Runs the web interface of Timon."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Talk to an agent from Telegram."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live voice",

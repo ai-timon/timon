@@ -1,7 +1,6 @@
 /**
- * The product's `project.signal` lines: what git and the code
- * index report as problems, the colour of each line, and the rule that
- * the index line exists only while `@timon/grepai` runs.
+ * The product's `project.signal` line: what git reports as problems, the
+ * colour of the line, and the module it follows.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -10,18 +9,11 @@ import type { GitRemote } from '@/lib/git-store';
 import { setLocale } from '@/lib/i18n';
 import { resetSlotsForTests, slotEntries } from '@/lib/plugin-host/slots';
 import { mountBundledClients } from '../mount';
-import { gitSignalClient, grepaiSignalClient } from '../project-signals';
+import { gitSignalClient } from '../project-signals';
 import { gitLineText, gitProblems, gitTone, type GitGestures } from './git-readings';
-import { GREPAI_STALE_AFTER_MS, gaveUp, indexDetail, indexProblems, indexSignal, indexTone, type Watcher } from './grepai-readings';
 import { lineTone } from './signal';
 
 setLocale('en');
-
-const cwd = { cwd_path: null, cwd_error: null, cwd_code: null } as const;
-
-function watcher(state: Watcher['state']): Watcher {
-  return { ...cwd, slug: 'acme', state, cwd: '/srv/acme', pid: null, indexed_at: null, index_age_ms: null, index_bytes: null };
-}
 
 function git(patch: Partial<GitRemote>): GitRemote {
   return {
@@ -33,9 +25,6 @@ function git(patch: Partial<GitRemote>): GitRemote {
 }
 
 const gestures: GitGestures = { push: () => {}, publish: () => {}, pushRefusal: null, publishRefusal: null, icons: { push: null, publish: null } };
-const start = () => Promise.resolve();
-const rebuild = async () => {};
-const index = { start, init: start, rebuild, icons: { start: null, init: null, rebuild: null } };
 
 test('git: commits to push, a branch never pushed included, and a repository never published', () => {
   assert.deepEqual(gitProblems(git({}), gestures), []);
@@ -58,47 +47,11 @@ test('git: the line says the branch and its state on one row', () => {
   assert.equal(gitLineText(git({ state: 'no-remote', has_commits: true })), 'main · unpublished');
 });
 
-test('index: a watcher stopped and an index never built, quiet on a project asleep', () => {
-  assert.deepEqual(indexProblems(watcher('running'), false, index), []);
-  const stopped = indexProblems(watcher('stopped'), false, index);
-  assert.deepEqual(stopped.map((p) => [p.kind, p.tone, p.order]), [['watcher-stopped', 'broken', 50]]);
-  assert.deepEqual(indexProblems(watcher('not-indexed'), false, index).map((p) => [p.kind, p.tone]), [['never-indexed', 'attention']]);
-  assert.deepEqual(indexProblems(watcher('stopped'), true, index), []);
-  assert.deepEqual(indexProblems(watcher('not-indexed'), true, index), []);
-});
-
-test('each line takes the colour its pastille had', () => {
+test('the line takes the colour its pastille had', () => {
   assert.equal(lineTone(gitTone(git({}))), 'ok');
   assert.equal(lineTone(gitTone(git({ state: 'ahead', ahead: 1 }))), 'attention');
   assert.equal(lineTone(gitTone(git({ state: 'no-remote', has_commits: true }))), 'broken');
   assert.equal(lineTone(gitTone(git({ state: 'not-a-repo' }))), 'neutral');
-  const stale = { ...watcher('running'), index_age_ms: GREPAI_STALE_AFTER_MS + 1 };
-  assert.equal(indexTone(stale, false), 'warn');
-  assert.equal(indexTone(watcher('stopped'), false), 'alert');
-  assert.equal(indexTone(watcher('stopped'), true), 'neutral', 'asleep, an index left cold is expected');
-});
-
-test('a watcher the daemon gave up on says it keeps crashing, with its last error', () => {
-  const supervision = { restarts: 5, retry_at: null, gave_up: true, last_error: 'Error: failed to load index' };
-  const crashing = { ...watcher('stopped'), supervision };
-  assert.equal(indexSignal(crashing).text, 'watcher keeps crashing, automatic restart paused');
-  assert.match(indexDetail(crashing), /failed to load index/);
-  assert.equal(indexSignal({ ...crashing, supervision: { ...supervision, gave_up: false, retry_at: 1 } }).text, 'watcher stopped');
-  assert.equal(indexSignal(watcher('stopped')).text, 'watcher stopped', 'an older daemon sends no supervision');
-});
-
-test('a watcher the daemon gave up on offers to rebuild the index, a plain stop to restart it', () => {
-  const supervision = { restarts: 5, retry_at: null, gave_up: true, last_error: 'failed to load index: unexpected EOF' };
-  assert.equal(gaveUp({ ...watcher('stopped'), supervision }), true);
-  assert.equal(gaveUp({ ...watcher('running'), supervision }), false);
-  assert.equal(gaveUp(watcher('stopped')), false);
-  const crashing = indexProblems({ ...watcher('stopped'), supervision }, false, index);
-  assert.equal(crashing[0]?.action?.run, rebuild);
-  assert.equal(crashing[0]?.action?.label, 'Rebuild the grepai index');
-  assert.equal(crashing[0]?.bulk?.run, start, 'the band still restarts them all');
-  const stopped = indexProblems(watcher('stopped'), false, index);
-  assert.equal(stopped[0]?.action?.run, start);
-  assert.equal(stopped[0]?.action?.label, 'Restart the grepai watcher');
 });
 
 function caps(modules: Array<Pick<ModuleState, 'id' | 'active'>>): Capabilities {
@@ -111,17 +64,16 @@ function caps(modules: Array<Pick<ModuleState, 'id' | 'active'>>): Capabilities 
 
 const lines = () => slotEntries('project.signal').map((e) => `${e.pluginId}:${e.key}`);
 
-test('the index line is registered only while @timon/grepai runs, never on a guess', () => {
-  const halves = [gitSignalClient, grepaiSignalClient];
+test('the git line leaves with its module', () => {
   resetSlotsForTests();
-  let dispose = mountBundledClients(caps([{ id: '@timon/git', active: true }, { id: '@timon/grepai', active: true }]), halves);
-  assert.deepEqual(lines(), ['@timon/git:git', '@timon/grepai:index']);
-  dispose();
-  dispose = mountBundledClients(caps([{ id: '@timon/git', active: true }, { id: '@timon/grepai', active: false }]), halves);
+  let dispose = mountBundledClients(caps([{ id: '@timon/git', active: true }]), [gitSignalClient]);
   assert.deepEqual(lines(), ['@timon/git:git']);
   dispose();
-  // Capabilities not read yet: the product's own lines show, grepai waits.
-  dispose = mountBundledClients(null, halves);
+  dispose = mountBundledClients(caps([{ id: '@timon/git', active: false }]), [gitSignalClient]);
+  assert.deepEqual(lines(), []);
+  dispose();
+  // Capabilities not read yet: the product's own line shows.
+  dispose = mountBundledClients(null, [gitSignalClient]);
   assert.deepEqual(lines(), ['@timon/git:git']);
   dispose();
   assert.deepEqual(lines(), []);

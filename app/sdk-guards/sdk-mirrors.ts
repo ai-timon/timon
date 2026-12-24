@@ -45,7 +45,7 @@ type Accepts<B, A> = [A] extends [B] ? true : false;
  * to the loader that unloads.
  */
 type HostOnlyWidgetKeys = 'formerIds' | 'bareIslandOn';
-type HostOnlyIslandKeys = 'tabIcon' | 'bare';
+type HostOnlyIslandKeys = 'tabIcon' | 'bare' | 'typeId';
 type HostOnlyAgentsViewKeys = 'Icon';
 type HostOnlyRegisterKeys = 'order' | 'page';
 type LoaderOnlyContextKeys = 'dispose';

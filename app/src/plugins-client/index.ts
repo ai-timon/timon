@@ -15,7 +15,7 @@ import { botsClient } from './bots';
 import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
-import { gitSignalClient, grepaiSignalClient } from './project-signals';
+import { gitSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
 import { todoOutcomesClient } from './todo-outcomes';
 import { routinesClient } from './routines';
@@ -36,12 +36,10 @@ import { workflowsClient } from './workflows';
 import { notificationsClient } from './notifications';
 import { notificationSoundsClient } from './notification-sounds';
 import { localDictationClient } from './local-dictation';
-import { terminalWebClient } from './terminal-web';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
 import { browserRecordingClient } from './browser-recording';
-import { uiDocumentsClient } from './ui-documents';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
 import { telemetryClient } from './telemetry';
@@ -57,7 +55,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreMissionsClient,
   projectsClient,
   gitSignalClient,
-  grepaiSignalClient,
   kanbanClient,
   todoOutcomesClient,
   triggersClient,
@@ -78,12 +75,10 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   notificationsClient,
   notificationSoundsClient,
   localDictationClient,
-  terminalWebClient,
   filesWidgetClient,
   browserEmbeddedClient,
   browserRecordingClient,
   widgetCardIslandClient,
-  uiDocumentsClient,
   machinesClient,
   chromeExtensionClient,
   telemetryClient,

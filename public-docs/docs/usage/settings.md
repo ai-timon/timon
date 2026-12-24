@@ -68,7 +68,9 @@ automatic default, unless a higher-priority value still controls it.
 The resource guard applies changes on its next tick (normally within 30 seconds)
 without restarting Timon. Lowering a ceiling can stop a process already over
 that limit. Enforcement uses the host's available confinement support;
-detecting RAM does not add systemd confinement to Windows or macOS.
+detecting RAM does not add systemd confinement to Windows or macOS. The guard
+is a plugin installed with Timon (**Resource guard**): without it, the shared day
+and night ceilings are neither applied nor watched.
 
 ## Providers and fallback choices
 

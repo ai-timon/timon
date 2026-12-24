@@ -929,12 +929,12 @@ export function TerminalButton({ cwd, agent, small = false }: {
 }) {
   const caps = useCapabilities();
   const builtIn = useBuiltInTerminal(isModuleOn(caps, '@timon/terminal-web'));
-  const terminalEnabled = useTerminalEnabled();
   // Double condition, two directions: `terminalEnabled` says the machine
   // has a graphical session, the zone says the user wants the button. A
   // `ui.hidden` containing `chat.terminal` removes it even on a capable
   // machine.
   const terminalZone = isZoneVisible(caps, 'chat.terminal');
+  const terminalEnabled = useTerminalEnabled(terminalZone);
   const zoneHidden = Boolean(caps?.ui.hidden.includes('chat.terminal'));
   const [busy, setBusy] = useState(false);
 
@@ -1019,26 +1019,29 @@ function useBuiltInTerminal(moduleOn: boolean): boolean {
   return moduleOn && enabled;
 }
 
-function useTerminalEnabled(): boolean {
+/** Can the machine open its own terminal? Asked only when the plugin that opens it runs. */
+function useTerminalEnabled(offered: boolean): boolean {
   const [enabled, setEnabled] = useState(terminalEnabledCache ?? false);
   // A button that appears a beat later costs nothing; its read taking a
   // connection from the conversation does (`lib/load-priority.ts`).
   const later = useAfterConversation();
   useEffect(() => {
-    if (terminalEnabledCache !== null || !later) return;
+    if (!offered || terminalEnabledCache !== null || !later) return;
     let alive = true;
     void fetch('/api/ui/terminal', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        terminalEnabledCache = Boolean(j?.enabled);
+        // No answer is not a no: the plugin may be installed again before the page is reloaded.
+        if (!j) return;
+        terminalEnabledCache = Boolean(j.enabled);
         if (alive) setEnabled(terminalEnabledCache);
       })
       .catch(() => {
         /* silent orchestrator: no button, no error shown */
       });
     return () => { alive = false; };
-  }, [later]);
-  return enabled;
+  }, [offered, later]);
+  return offered && enabled;
 }
 
 /** An icon button of the composer's toolbar, round like the send beside it. */

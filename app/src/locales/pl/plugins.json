@@ -222,17 +222,9 @@
         "label": "Sny",
         "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
       },
-      "@timon/resources-guard": {
-        "label": "Strażnik zasobów",
-        "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
-      },
       "@timon/vault": {
         "label": "Sejf",
         "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Indeks semantyczny projektu. Wymaga pliku binarnego grepai i systemd do utrzymania obserwatora."
       },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
@@ -242,21 +234,9 @@
         "label": "Nagrywanie przeglądarki",
         "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
       },
-      "@timon/terminal-native": {
-        "label": "Terminal hosta",
-        "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
-      },
-      "@timon/ui-documents": {
-        "label": "Dokumenty w czacie",
-        "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
-      },
       "@timon/web-app": {
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
       },
       "@timon/gpt-live": {
         "label": "Głos GPT-Live",
@@ -610,6 +590,26 @@
       "company": {
         "label": "Firma",
         "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
+      },
+      "ui-documents": {
+        "label": "Dokumenty w czacie",
+        "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Indeks semantyczny projektu. Wymaga pliku binarnego grepai i systemd do utrzymania obserwatora."
+      },
+      "terminal-native": {
+        "label": "Terminal hosta",
+        "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
+      },
+      "resources-guard": {
+        "label": "Strażnik zasobów",
+        "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
       }
     }
   },

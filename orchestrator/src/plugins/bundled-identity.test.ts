@@ -22,16 +22,13 @@ test('every catalogue module has a gallery identity', () => {
   assert.deepEqual(identityIds, catalogIds);
 });
 
-test('Grepai is a widget, Settings a page, the kernel a backend', () => {
-  assert.deepEqual(bundledIdentity('@timon/grepai').kind, ['widget']);
+test('Git is a widget, Settings a page, the kernel a backend', () => {
+  assert.deepEqual(bundledIdentity('@timon/git').kind, ['widget']);
   assert.equal(bundledIdentity('@timon/settings').route, '/settings');
   assert.deepEqual(bundledIdentity('@timon/settings').kind, ['page']);
   assert.deepEqual(bundledIdentity('@timon/db').kind, ['behavior']);
   // The layout also paints the cockpit clock: the Widget filter must list it.
   assert.deepEqual(bundledIdentity('@timon/ui-layout').kind, ['layout', 'widget']);
-  assert.deepEqual(bundledIdentity('@timon/grepai').kind, ['widget']);
-  // Its only occupant is the line on a project's card: it has no chat rail card any more.
-  assert.deepEqual(bundledIdentity('@timon/grepai').slots, ['project.signal']);
   assert.equal(bundledIdentity('@timon/ui-layout').slots[0], 'root');
   assert.deepEqual(bundledIdentity('@timon/ui-theme').kind, ['theme']);
   assert.deepEqual(bundledIdentity('@timon/ui-theme').slots, ['theme', 'settings.section']);
@@ -58,15 +55,15 @@ test('Grepai is a widget, Settings a page, the kernel a backend', () => {
 });
 
 test('toPublicBundled sets the real kind, plus Timon as the author', () => {
-  const grepai = toPublicBundled({
-    id: '@timon/grepai', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
+  const git = toPublicBundled({
+    id: '@timon/git', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
   });
-  assert.deepEqual(grepai.kind, ['widget']);
-  assert.deepEqual(grepai.slots, ['project.signal']);
-  assert.equal(grepai.author, BUNDLED_AUTHOR);
-  assert.equal(grepai.signed, null, 'a bundled module has no signature: the catalogue is the trust');
-  assert.equal(grepai.label, null, 'the translated label lives in the front end, not here');
-  assert.deepEqual(grepai.screenshots, []);
+  assert.deepEqual(git.kind, ['widget']);
+  assert.deepEqual(git.slots, ['chat.left.widget', 'chat.right.widget', 'project.signal']);
+  assert.equal(git.author, BUNDLED_AUTHOR);
+  assert.equal(git.signed, null, 'a bundled module has no signature: the catalogue is the trust');
+  assert.equal(git.label, null, 'the translated label lives in the front end, not here');
+  assert.deepEqual(git.screenshots, []);
 
   const core = toPublicBundled({
     id: '@timon/db', tier: 'core', active: true, reason: null, missing: [], wanted: 'auto',

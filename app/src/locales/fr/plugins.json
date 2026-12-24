@@ -265,6 +265,30 @@
       "company": {
         "label": "Company",
         "description": "Organisez vos agents dans un organigramme modifiable."
+      },
+      "ui-documents": {
+        "label": "Documents dans le chat",
+        "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
+      },
+      "computer-use": {
+        "label": "Contrôle de l'ordinateur",
+        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Permet à vos agents de chercher dans un projet par le sens."
+      },
+      "terminal-native": {
+        "label": "Terminal hôte",
+        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Parlez à un agent depuis Telegram."
+      },
+      "resources-guard": {
+        "label": "Garde-fous ressources",
+        "description": "Empêche les missions de saturer la machine."
       }
     },
     "modules": {
@@ -364,17 +388,9 @@
         "label": "Rêves",
         "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
       },
-      "@timon/resources-guard": {
-        "label": "Garde-fous ressources",
-        "description": "Empêche les missions de saturer la machine."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Affiche vos notes Obsidian sous forme de graphe."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Permet à vos agents de chercher dans un projet par le sens."
       },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
@@ -384,25 +400,9 @@
         "label": "Enregistrement du navigateur",
         "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
       },
-      "@timon/computer-use": {
-        "label": "Contrôle de l'ordinateur",
-        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
-      },
-      "@timon/terminal-native": {
-        "label": "Terminal hôte",
-        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
-      },
-      "@timon/ui-documents": {
-        "label": "Documents dans le chat",
-        "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Fait tourner l'interface web de Timon."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Parlez à un agent depuis Telegram."
       },
       "@timon/gpt-live": {
         "label": "Voix GPT-Live",
