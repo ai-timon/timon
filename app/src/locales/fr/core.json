@@ -2568,10 +2568,6 @@
       "title": "Liste des missions",
       "description": "Les missions de l'agent ouvert dans le chat : en choisir une, en démarrer une ou en arrêter une."
     },
-    "files": {
-      "title": "Fichiers",
-      "description": "Parcourir et modifier les fichiers du dossier de travail du projet."
-    },
     "gitBranches": {
       "title": "Branches",
       "description": "L’arbre de travail et les branches du dépôt : voir les changements, changer de branche."

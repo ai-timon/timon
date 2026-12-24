@@ -290,10 +290,6 @@
         "label": "TIMs",
         "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
       },
-      "@timon/files-widget": {
-        "label": "File",
-        "description": "La scheda File della chat: sfoglia e modifica i file della cartella di lavoro dell’agente."
-      },
       "@timon/mcp-apps": {
         "label": "Connettori ufficiali",
         "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
@@ -610,6 +606,10 @@
       "skills-widget": {
         "label": "Skill",
         "description": "La scheda Skill della chat: attiva e disattiva le skill dell’agente."
+      },
+      "files-widget": {
+        "label": "File",
+        "description": "La scheda File della chat: sfoglia e modifica i file della cartella di lavoro dell’agente."
       }
     }
   },

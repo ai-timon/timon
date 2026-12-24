@@ -290,10 +290,6 @@
         "label": "TIMs",
         "description": "Seus TIMs e os agentes dos seus projetos, agrupados por equipe e por projeto, com o chat do que você escolher."
       },
-      "@timon/files-widget": {
-        "label": "Arquivos",
-        "description": "O cartão Arquivos do chat: navegue e edite os arquivos da pasta de trabalho do agente."
-      },
       "@timon/mcp-apps": {
         "label": "Conectores oficiais",
         "description": "Os conectores oficiais da aba MCP: conecte com um clique os servidores MCP remotos do GitHub, Linear, Notion e de outros editores."
@@ -610,6 +606,10 @@
       "skills-widget": {
         "label": "Skills",
         "description": "O cartão Skills do chat: ative e desative as skills do agente."
+      },
+      "files-widget": {
+        "label": "Arquivos",
+        "description": "O cartão Arquivos do chat: navegue e edite os arquivos da pasta de trabalho do agente."
       }
     }
   },

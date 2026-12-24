@@ -2582,10 +2582,6 @@
       "title": "Lista misji",
       "description": "Misje agenta otwartego w czacie; wybierz jedną, rozpocznij nową lub zatrzymaj którąś."
     },
-    "files": {
-      "title": "Pliki",
-      "description": "Przeglądaj i edytuj pliki folderu roboczego projektu."
-    },
     "gitBranches": {
       "title": "Gałęzie",
       "description": "Drzewo robocze i gałęzie repozytorium: zobacz zmiany, przełącz gałąź."

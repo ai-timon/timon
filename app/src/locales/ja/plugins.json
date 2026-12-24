@@ -290,10 +290,6 @@
         "label": "TIMs",
         "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
       },
-      "@timon/files-widget": {
-        "label": "ファイル",
-        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
-      },
       "@timon/mcp-apps": {
         "label": "公式コネクタ",
         "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
@@ -610,6 +606,10 @@
       "skills-widget": {
         "label": "スキル",
         "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
+      },
+      "files-widget": {
+        "label": "ファイル",
+        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
       }
     }
   },

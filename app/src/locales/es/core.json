@@ -2582,10 +2582,6 @@
       "title": "Lista de misiones",
       "description": "Las misiones del agente abierto en el chat; elige una, inicia una nueva o detén una."
     },
-    "files": {
-      "title": "Archivos",
-      "description": "Explora y edita los archivos de la carpeta de trabajo del proyecto."
-    },
     "gitBranches": {
       "title": "Ramas",
       "description": "El árbol de trabajo y las ramas del repositorio: ver los cambios, cambiar de rama."

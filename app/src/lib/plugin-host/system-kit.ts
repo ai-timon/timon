@@ -13,6 +13,7 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
+import dynamic from 'next/dynamic';
 import { createElement, type ComponentProps, type ComponentType } from 'react';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
@@ -38,6 +39,9 @@ export type { ProjectSignalProblem } from '@/components/project-signal/project-s
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+
+/** The file tree of an agent's folder, fetched when it first paints. Its files open in the app's viewer. */
+export const AgentFiles = dynamic(() => import('@/components/chat/file-browser').then((m) => m.FileBrowser), { ssr: false });
 
 const SCOPE = 'data-timon-plugin';
 

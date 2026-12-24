@@ -72,7 +72,6 @@ import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-colum
 
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
-const FileBrowser = dynamic(() => import('./file-browser').then((m) => m.FileBrowser), { ssr: false });
 const GitBranchesPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitBranchesPanel), { ssr: false });
 const GitGraphPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitGraphPanel), { ssr: false });
 const GitPublishPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitPublishPanel), { ssr: false });
@@ -291,16 +290,6 @@ function MissionsWidget() {
   );
 }
 
-// The panels below read the daemon on mount (git, docker, files…): they
-// wait for the conversation, which would otherwise queue behind them
-// (`lib/load-priority.ts`). The ones fed by the chat's own state don't.
-function FilesWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <FileBrowser agentId={chat.agentId} />;
-}
-
 /** The current mission's sheet: the client half of `@timon/missions`. */
 function MissionCardWidget() {
   const chat = useContext(ChatRailContext);
@@ -411,14 +400,6 @@ const REGISTRATIONS: Registration[] = [
   // zone follows `@timon/files-widget`, off whenever that route is.
   // `formerIds` keeps the place a user gave the card under `kanban-code`
   // (TODO #311) then `agents`.
-  {
-    zone: CHAT_LEFT_ZONE,
-    pluginId: '@timon/files-widget',
-    key: 'Files',
-    widget: card('files', { formerIds: ['plugin:@timon/kanban-code:Files', 'plugin:@timon/agents:Files'] }),
-    Component: FilesWidget,
-    uiZone: 'chat.panel.files',
-  },
   {
     zone: CHAT_RIGHT_ZONE,
     pluginId: '@timon/missions',

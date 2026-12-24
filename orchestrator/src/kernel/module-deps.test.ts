@@ -168,21 +168,3 @@ test('@timon/workflows survives the Kanban switched off', () => {
   assert.equal(kanbanOff.get('@timon/triggers')?.disabled, true, 'triggers follow the board');
   assert.equal(kanbanOff.get('@timon/workflows')?.disabled, false, 'workflows do not');
 });
-
-/**
- * TODO #356: the Files card reads `/api/agents/:name/files`, served by the
- * core agents module. Its dependency is declared, so the card can never be
- * on while the route it reads is off; switching it off touches nothing else.
- */
-test('@timon/files-widget depends on @timon/agents and switches off alone', () => {
-  const entry = CATALOG.find((m) => m.id === '@timon/files-widget');
-  assert.deepEqual(entry?.dependsOn, ['@timon/agents']);
-  assert.equal(entry?.clientOnly, true, 'the route stays in the core: no host half');
-  const base = config();
-  const byId = new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, '@timon/files-widget': false } }, capabilities: ['git'] })
-      .map((d) => [d.id, d]),
-  );
-  assert.equal(byId.get('@timon/files-widget')?.disabled, true);
-  assert.equal(byId.get('@timon/agents')?.disabled, false);
-});

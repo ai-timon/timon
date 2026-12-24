@@ -320,20 +320,12 @@ test('a running module that lost part of itself to the host says so, switch unto
   assert.equal(toCardData(bundled({ id: '@timon/kanban', tier: 'std', wanted: 'auto', state: 'active' })).note, null);
 });
 
-test('the Files card plugin carries the widget badge in the gallery (TODO #356)', async () => {
+test('a card of the chat shipped as a package carries the widget badge in the gallery (TODO #356, #357)', async () => {
   const { KIND_TONE } = await import('../components/plugin-kind-badge');
-  const card = toCardData(plugin({
-    id: '@timon/files-widget', pkg: '@timon/files-widget', source: 'bundled', tier: 'std', signed: null,
-    kind: ['widget'], slots: ['chat.left.widget'], label: null, author: 'Timon',
-  }));
+  const card = toCardData(plugin({ id: 'files-widget', kind: ['widget'], slots: ['chat.left.widget'], label: 'Files', author: 'Timon' }));
   assert.deepEqual(card.kinds, ['widget']);
   assert.ok(KIND_TONE.widget, 'the widget badge has its tone');
   assert.equal(kindLabel('widget'), kindLabel(card.kinds[0]!));
-});
-
-test('a card of the chat shipped as a package carries the widget badge in the gallery (TODO #357)', () => {
-  const card = toCardData(plugin({ id: 'skills-widget', kind: ['widget'], slots: ['chat.right.widget'], label: 'Skills', author: 'Timon' }));
-  assert.deepEqual(card.kinds, ['widget']);
 });
 
 test('a dictation plugin\'s card says where its voice goes, from the manifest the daemon read', () => {

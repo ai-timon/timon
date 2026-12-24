@@ -2582,10 +2582,6 @@
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."
     },
-    "files": {
-      "title": "Bestanden",
-      "description": "De bestanden van de werkmap van het project doorbladeren en bewerken."
-    },
     "gitBranches": {
       "title": "Branches",
       "description": "De werkmap en de branches van de repository: wijzigingen bekijken, van branch wisselen."

@@ -2641,10 +2641,6 @@
       "title": "任务会话列表",
       "description": "查看当前聊天中智能体的任务会话；可选择、新建或停止会话。"
     },
-    "files": {
-      "title": "文件",
-      "description": "浏览和编辑项目工作目录中的文件。"
-    },
     "gitBranches": {
       "title": "分支",
       "description": "仓库的工作区和分支：查看更改，切换分支。"

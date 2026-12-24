@@ -165,6 +165,10 @@
       "skills-widget": {
         "label": "技能",
         "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
+      },
+      "files-widget": {
+        "label": "文件",
+        "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
       }
     },
     "modules": {
@@ -331,10 +335,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
-      },
-      "@timon/files-widget": {
-        "label": "文件",
-        "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
       },
       "@timon/mcp-apps": {
         "label": "官方连接器",

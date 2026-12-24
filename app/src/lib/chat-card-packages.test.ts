@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { ChatInfoValue, ChatRailValue } from '@/components/chat/chat-rails';
 import type { Agent } from '@/components/chat/chat-types';
+import type { Capabilities } from '@/lib/capabilities';
 import { packageSurfaces } from '@/lib/package-client-test-dom';
 
 const CARDS = [
+  { pkg: 'files-widget', key: 'Files', slot: 'chat.left.widget', zone: 'chat.panel.files', title: 'Files', formerIds: ['plugin:@timon/files-widget:Files', 'plugin:@timon/kanban-code:Files', 'plugin:@timon/agents:Files'] },
   { pkg: 'skills-widget', key: 'skills', slot: 'chat.right.widget', zone: 'chat.panel.skills', title: 'Agent skills', formerIds: ['plugin:@timon/skills-widget:skills', 'plugin:@timon/agents:skills'] },
   { pkg: 'mcp-widget', key: 'mcp', slot: 'chat.right.widget', zone: 'chat.panel.mcp', title: 'MCP servers', formerIds: ['plugin:@timon/mcp-widget:mcp', 'plugin:@timon/agents:mcp'] },
 ] as const;
@@ -144,4 +146,42 @@ test('skills-widget: the skills by source, a click attaches one, and what the ag
   await click('/brew-1');
   assert.deepEqual(toggled, ['brew-1']);
   assert.equal(host.querySelector('a')?.getAttribute('href'), '/plugins/skills');
+});
+
+test('files-widget: the tree of the agent\'s folder, once the conversation is shown', async (t) => {
+  const { markConversationShown } = await import('@/lib/load-priority');
+  const { host } = await paint(t, 'files-widget', {}, {});
+  const asked: string[] = [];
+  const React = await import('react');
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return Response.json({ kind: 'dir', path: '', abs: '/home/me/tea', entries: [{ name: 'brew.md', kind: 'file', size: 12 }] });
+  }) as typeof fetch;
+  assert.equal(host.textContent, '');
+  await React.act(async () => { markConversationShown(); });
+  for (let i = 0; i < 100 && !host.textContent!.includes('brew.md'); i++) await React.act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  assert.match(host.textContent ?? '', /brew\.md/);
+  assert.match(asked.find((url) => url.includes('/files')) ?? '', /^\/api\/ui\/agents\/[^/]+\/files/);
+});
+
+test('files-widget: the viewer files open in goes with the package, under the same grant', async () => {
+  const slots = await import('@/lib/plugin-host/slots');
+  const { mountBundledClients } = await import('@/plugins-client/mount');
+  const { filesWidgetClient } = await import('@/plugins-client/files-widget');
+  const types = (over: Partial<Capabilities>) => {
+    slots.resetSlotsForTests();
+    slots.declareSlot('island.content', 'list');
+    const unmount = mountBundledClients({
+      edition: 'expert', profile: 'host', capabilities: [], modules: [], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false }, ...over,
+    }, [filesWidgetClient]);
+    const found = slots.slotEntries('island.content').map((e) => `${e.pluginId}:${e.key}`);
+    unmount();
+    return found;
+  };
+  const only = (widgets: string[]): Partial<Capabilities> => ({ surfaces: { pages: ['/chat'], widgets, nav: [], plugins: [], themes: [], layouts: [] } });
+  assert.deepEqual(types({}), ['@timon/files-widget:file'], 'the type stored workspaces name');
+  // What the daemon says of a package that is off, or removed, under the id it had as a module.
+  assert.deepEqual(types({ modules: [{ id: '@timon/files-widget', tier: 'std', active: false, reason: 'not installed', missing: [] }] }), []);
+  assert.deepEqual(types(only(['files-widget'])), ['@timon/files-widget:file']);
+  assert.deepEqual(types(only(['agents'])), []);
 });

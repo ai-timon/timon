@@ -2582,10 +2582,6 @@
       "title": "Elenco delle missioni",
       "description": "Le missioni dell’agente aperto nella chat; sceglierne una, avviarne una nuova o fermarne una."
     },
-    "files": {
-      "title": "File",
-      "description": "Sfoglia e modifica i file della cartella di lavoro del progetto."
-    },
     "gitBranches": {
       "title": "Branch",
       "description": "L'albero di lavoro e i branch del repository: vedi le modifiche, cambia branch."

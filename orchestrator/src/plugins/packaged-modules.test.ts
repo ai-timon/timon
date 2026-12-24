@@ -77,6 +77,7 @@ const PACKAGES: Package[] = [
   },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/files-widget', route: null, seed: nothingStored },
   { module: '@timon/skills-widget', route: null, seed: nothingStored },
   { module: '@timon/mcp-widget', route: null, seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },

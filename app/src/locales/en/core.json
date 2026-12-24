@@ -2568,10 +2568,6 @@
       "title": "Missions list",
       "description": "The missions of the agent open in the chat; pick one, start a new one or stop one."
     },
-    "files": {
-      "title": "Files",
-      "description": "Browse and edit the files of the project's working folder."
-    },
     "gitBranches": {
       "title": "Branches",
       "description": "The repository's working tree and branches: see the changes, switch branch."

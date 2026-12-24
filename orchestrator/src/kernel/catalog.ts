@@ -32,8 +32,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/company', name: './plugins-bundled/company/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
   { id: '@timon/bots', name: './plugins-bundled/bots/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
-  // The chat's Files card (TODO #356). Its route stays in the core agents module.
-  { id: '@timon/files-widget', name: './plugins-bundled/files-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   // The Apps catalogue: remote MCP servers of their publishers, connected in one click (TODO #832).
   // MCP storage, OAuth and launch stay in the core agents module.
   { id: '@timon/mcp-apps', name: './plugins-bundled/mcp-apps/index.js', tier: 'std', dependsOn: ['@timon/agents'] },

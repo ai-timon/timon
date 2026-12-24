@@ -253,6 +253,10 @@
       "skills-widget": {
         "label": "Skills",
         "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
+      },
+      "files-widget": {
+        "label": "Fichiers",
+        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
-      },
-      "@timon/files-widget": {
-        "label": "Fichiers",
-        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
       },
       "@timon/mcp-apps": {
         "label": "Connecteurs officiels",

@@ -100,6 +100,10 @@
     {
       "pkg": "@timon-ai/plugin-skills-widget",
       "source": "../plugins/skills-widget"
+    },
+    {
+      "pkg": "@timon-ai/plugin-files-widget",
+      "source": "../plugins/files-widget"
     }
   ]
 }

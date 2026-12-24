@@ -123,17 +123,8 @@ test('kanban:read/write vanish along with the disabled @timon/kanban module', ()
   assert.equal(permissions.includes('kanban:write'), false);
 });
 
-test('the Files card has its own checkbox, owned by @timon/files-widget (TODO #356)', async () => {
-  const { toPublicBundled } = await import('./plugins/public.js');
-  const files = toPublicBundled({ id: '@timon/files-widget', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' });
-  const byPerm = new Map(permissionCatalog([files]).actions.map((a) => [a.permission, a]));
-  assert.equal(byPerm.get('widget:files-widget')?.pluginId, '@timon/files-widget');
-  const off = permissionCatalog([{ ...files, state: 'disabled' }]).actions.map((a) => a.permission);
-  assert.equal(off.includes('widget:files-widget'), false, 'switched off, the module offers no grant');
-});
-
-test('the Skills and MCP cards have their own checkboxes, owned by their -widget plugins (TODO #357)', async () => {
-  for (const short of ['skills-widget', 'mcp-widget']) {
+test('the Files, Skills and MCP cards have their own checkboxes, owned by their -widget plugins (TODO #356, #357)', async () => {
+  for (const short of ['files-widget', 'skills-widget', 'mcp-widget']) {
     const card = packagedPlugin(short);
     const byPerm = new Map(permissionCatalog([card]).actions.map((a) => [a.permission, a]));
     assert.equal(byPerm.get(`widget:${short}`)?.pluginId, card.id);

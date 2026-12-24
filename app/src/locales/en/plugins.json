@@ -253,6 +253,10 @@
       "skills-widget": {
         "label": "Skills",
         "description": "The chat's Skills card: switch the agent's skills on and off."
+      },
+      "files-widget": {
+        "label": "Files",
+        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
-      },
-      "@timon/files-widget": {
-        "label": "Files",
-        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
       },
       "@timon/mcp-apps": {
         "label": "Official connectors",

@@ -142,7 +142,7 @@ test('bundled pages and widgets open with their own surface grant', () => {
 test('widget:files-widget opens the Files card; widget:agents no longer does', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const files = toPublicBundled(row('@timon/files-widget'));
+  const files = packagedPlugin('files-widget');
   const agents = toPublicBundled({ ...row('@timon/agents'), tier: 'core' });
   const gallery = [agents, files];
   const seen = (permissions: string[]) => surfacesForViewer({ ...ada, permissions: [...employee, ...permissions] }, gallery);
@@ -154,12 +154,12 @@ test('widget:files-widget opens the Files card; widget:agents no longer does', a
   const withAgents = seen(['widget:agents']);
   assert.ok('widgets' in withAgents);
   assert.deepEqual(withAgents.widgets, ['agents']);
-  assert.equal(withAgents.plugins.includes('@timon/files-widget'), false);
+  assert.equal(withAgents.plugins.some((id) => id.endsWith('files-widget')), false);
 
   const withFiles = seen(['widget:files-widget']);
   assert.ok('widgets' in withFiles);
   assert.deepEqual(withFiles.widgets, ['files-widget']);
-  assert.deepEqual(withFiles.plugins, ['@timon/files-widget']);
+  assert.deepEqual(withFiles.plugins, ['@timon/files-widget', 'files-widget']);
 });
 
 /** TODO #357: same split for the Skills and MCP cards of the right rail. */
