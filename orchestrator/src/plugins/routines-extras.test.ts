@@ -20,21 +20,24 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-routine-extras-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const TOKEN = 'witness-daemon-token';
 writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: 'utf8', mode: 0o600 });
 
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { mountOfficialProviders } = await import('../../../tests/helpers/official-providers.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { mountOfficialProviders } = await import('../../tests/helpers/official-providers.js');
 await mountOfficialProviders();
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerRoutes: registerAgentRoutes } = await import('../agents/routes.js');
-const { registerRoutes: registerRoutineRoutes } = await import('./routes.js');
-const { registerRoutes: registerTriggerRoutes } = await import('../triggers/routes.js');
-const { dbApi } = await import('../../db.js');
-const { issueMissionApiToken } = await import('../../users/api-tokens.js');
-const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('../../users/session.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
+const { registerRoutes: registerRoutineRoutes } = await import('../../../plugins/routines/src/routes.js');
+const { useTimon } = await import('../../../plugins/routines/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('routines'));
+const { registerRoutes: registerTriggerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { dbApi } = await import('../db.js');
+const { issueMissionApiToken } = await import('../users/api-tokens.js');
+const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('../users/session.js');
 
 const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));

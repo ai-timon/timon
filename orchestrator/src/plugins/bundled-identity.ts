@@ -212,11 +212,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // git line of a project's card and panel (`project.signal`).
   '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
   // The Triggers page (TODO #216) is the former Routines page, renamed:
-  // `/routines` stays a route (it redirects there), so a grant written for it
-  // still names something, and the routines half stands in for the page when
-  // `@timon/triggers` is off.
+  // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
+  // page stands in for the `routines` package when `@timon/triggers` is off.
   '@timon/triggers': page('/triggers'),
-  '@timon/routines': page('/routines'),
   '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
   '@timon/agent-chat': widget(),

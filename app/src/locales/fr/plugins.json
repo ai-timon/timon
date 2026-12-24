@@ -265,6 +265,10 @@
       "ui-documents": {
         "label": "Documents dans le chat",
         "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Lance du travail à heures fixes."
       }
     },
     "modules": {
@@ -339,10 +343,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Lance du travail à heures fixes."
       },
       "@timon/triggers": {
         "label": "Triggers",

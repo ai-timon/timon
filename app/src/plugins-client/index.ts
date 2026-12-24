@@ -18,7 +18,7 @@ import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
 import { gitSignalClient, grepaiSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
-import { routinesClient } from './routines';
+import { routinesClient } from './triggers/stand-in';
 import { triggersClient } from './triggers';
 import { memoryClient } from './memory';
 import { dreamsClient } from './dreams';

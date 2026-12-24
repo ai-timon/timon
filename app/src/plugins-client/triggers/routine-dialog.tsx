@@ -16,10 +16,10 @@ import { t } from '@/lib/i18n';
 import { responseErrorMessage } from '@/lib/api-error';
 import { ChipToggles } from '@/components/task-form/task-form-parts';
 import { parseJsonList } from '@/components/task-form/task-form-model';
-import type { RoutineRow } from '../triggers/automations';
-import { strictTypeMatters } from '../triggers/model';
-import { TriggerModal, TriggerModalTitle } from '../triggers/modal';
-import { PICKER_INPUT, SchedulePicker, type ScheduleValue } from '../triggers/schedule-picker';
+import type { RoutineRow } from './automations';
+import { strictTypeMatters } from './model';
+import { TriggerModal, TriggerModalTitle } from './modal';
+import { PICKER_INPUT, SchedulePicker, type ScheduleValue } from './schedule-picker';
 import { cn } from '@/lib/utils';
 import { pickableServers, type AccountConnectorsState } from '@/lib/account-connectors';
 

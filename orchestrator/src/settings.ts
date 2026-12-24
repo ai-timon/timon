@@ -617,12 +617,12 @@ export const SETTINGS: SettingDef[] = [
 
   // ── Backup ────────────────────────────────────────────────────────────
   // Read by the nightly backup (routines.ts) right after each archive.
-  { key: 'TIMON_BACKUP_KEEP', type: 'int', default: 7, group: 'Backup', owner: '@timon/routines', unit: 'archives',
+  { key: 'TIMON_BACKUP_KEEP', type: 'int', default: 7, group: 'Backup', owner: 'routines', unit: 'archives',
     min: 1, max: 3650,
     label: 'Backups kept',
     description: "Number of nightly archives kept in the backups folder of the Timon home. "
       + "Right after each backup, the oldest ones beyond this number are deleted." },
-  { key: 'TIMON_BACKUP_MAX_AGE_DAYS', type: 'int', default: 0, group: 'Backup', owner: '@timon/routines', unit: 'days',
+  { key: 'TIMON_BACKUP_MAX_AGE_DAYS', type: 'int', default: 0, group: 'Backup', owner: 'routines', unit: 'days',
     min: 0, max: 3650,
     label: 'Delete backups older than',
     description: "Archives older than this are deleted right after each backup, whatever their number. "

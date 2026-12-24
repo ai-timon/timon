@@ -1,21 +1,21 @@
 'use client';
 
-import { isModuleOn } from '@/lib/capabilities';
-import { registerTriggersSurfaces } from './triggers';
-import { TRIGGERS_MODULE } from './triggers/model';
-import type { BundledClientPlugin } from './types';
+import { isModuleExplicitlyOn, isModuleOn } from '@/lib/capabilities';
+import { registerTriggersSurfaces } from '../triggers';
+import { ROUTINES_MODULE, TRIGGERS_MODULE } from './model';
+import type { BundledClientPlugin } from '../types';
 
 /**
- * The Routines page became the Routines tab of the Triggers page, which
- * `@timon/triggers` registers. This half only stands in when that module is
- * off — a Free licence minted before it existed runs routines without it —
- * so the routines keep a page. Never while capabilities are unknown: both
- * halves would claim the same keys.
+ * The routines are listed by the Triggers page, which `@timon/triggers`
+ * registers. This half only stands in when that module is off — a Free licence
+ * minted before it existed runs routines without it — so the routines keep a
+ * page. Never while capabilities are unknown: both halves would claim the same
+ * keys. Nor without the `routines` package: they then say nothing of it.
  */
 export const routinesClient: BundledClientPlugin = {
-  module: '@timon/routines',
+  module: ROUTINES_MODULE,
   apply(ctx) {
-    if (!ctx.caps || isModuleOn(ctx.caps, TRIGGERS_MODULE)) return;
+    if (!isModuleExplicitlyOn(ctx.caps, ROUTINES_MODULE) || isModuleOn(ctx.caps, TRIGGERS_MODULE)) return;
     registerTriggersSurfaces(ctx, 'nav.routines');
   },
 };

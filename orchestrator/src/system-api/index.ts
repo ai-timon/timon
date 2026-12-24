@@ -38,6 +38,7 @@ type SystemArea = { open(scope: SystemScope): object };
 
 const AREAS = {
   agents: () => import('./agents.js'),
+  automations: () => import('./automations.js'),
   browser: () => import('./browser.js'),
   'browser-annotations': () => import('./browser-annotations.js'),
   'browser-recordings': () => import('./browser-recordings.js'),
@@ -53,6 +54,7 @@ const AREAS = {
   notifications: () => import('./notifications.js'),
   projects: () => import('./projects.js'),
   push: () => import('./push.js'),
+  routines: () => import('./routines.js'),
   secrets: () => import('./secrets.js'),
   service: () => import('./service.js'),
   settings: () => import('./settings.js'),

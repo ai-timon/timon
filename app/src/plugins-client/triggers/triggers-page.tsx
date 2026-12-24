@@ -8,25 +8,24 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { useAgentLabels } from '@/lib/agent-label';
 import { apiErrorMessage } from '@/lib/api-error';
-import { isModuleOn, useCapabilities } from '@/lib/capabilities';
+import { isModuleExplicitlyOn, isModuleOn, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/intl';
 import { cn } from '@/lib/utils';
-import { RoutineDialog } from '../routines/routines-page';
 import { requestJson, triggerApi } from './api';
 import { AgendaView } from './agenda-view';
 import { AutomationRows, FilterNav, FilterSelect } from './automation-list';
 import { AutomationSheet, type SheetHandlers } from './automation-sheet';
 import { filterFromSearch, filterToSearch, groupAutomations, matchesFilter, matchesQuery, type Automation, type RoutineRow, type ViewFilter } from './automations';
 import { copyWithToast } from './modal';
-import { hookUrl, TRIGGERS_MODULE, type AuthScheme, type TriggerPublic, type TriggerSource, type WebhookConfig } from './model';
+import { hookUrl, ROUTINES_MODULE, TRIGGERS_MODULE, type AuthScheme, type TriggerPublic, type TriggerSource, type WebhookConfig } from './model';
+import { RoutineDialog } from './routine-dialog';
 import { SecretDialog } from './secret-dialog';
 import { JournalDialog, TestDialog } from './test-and-journal';
 import { TriggerEditor, type AgentRoles, type SavedTrigger, type WorkflowChoice } from './trigger-editor';
 import { useAutomations } from './use-automations';
 
-export { TRIGGERS_MODULE };
-export const ROUTINES_MODULE = '@timon/routines';
+export { ROUTINES_MODULE, TRIGGERS_MODULE };
 const WORKFLOWS_MODULE = '@timon/workflows';
 
 type View = 'list' | 'agenda';
@@ -141,7 +140,8 @@ function NewMenu({ routines, triggers, onPick }: { routines: boolean; triggers: 
  */
 export function TriggersPage(): React.ReactElement | null {
   const caps = useCapabilities();
-  const modules = { routines: isModuleOn(caps, ROUTINES_MODULE), triggers: isModuleOn(caps, TRIGGERS_MODULE) };
+  // The routines are a package: the capabilities say nothing of one that was removed.
+  const modules = { routines: isModuleExplicitlyOn(caps, ROUTINES_MODULE), triggers: isModuleOn(caps, TRIGGERS_MODULE) };
   const workflowsOn = isModuleOn(caps, WORKFLOWS_MODULE);
   const { state, reload } = useAutomations(modules);
   const labelOf = useAgentLabels();

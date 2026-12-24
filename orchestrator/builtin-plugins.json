@@ -112,6 +112,10 @@
     {
       "pkg": "@timon-ai/plugin-ui-documents",
       "source": "../plugins/ui-documents"
+    },
+    {
+      "pkg": "@timon-ai/plugin-routines",
+      "source": "../plugins/routines"
     }
   ]
 }

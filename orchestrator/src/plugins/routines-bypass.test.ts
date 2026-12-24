@@ -5,9 +5,9 @@
  * thread and audited. Every other mode keeps it off until the user switches it
  * on (`needs_activation`, `routine_enable_by_agent`).
  */
-import { createTestAccount, grantTestPermissions } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -16,17 +16,20 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import type { RequestAuth } from '../../users/identity.js';
+import type { RequestAuth } from '../users/identity.js';
 
-const { dbApi } = await import('../../db.js');
-const { AGENTS_DIR } = await import('../../paths.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes } = await import('./routes.js');
-const { registerRoutes: registerTriggerRoutes } = await import('../triggers/routes.js');
-const { createRoutine } = await import('../../routines.js');
-const { createBodyParser } = await import('../../kernel/body-parser.js');
-const { TRIGGER_CREATED_UNATTENDED_EVENT } = await import('../../triggers/unattended.js');
-const { switchOffUnapprovedAgentTriggers } = await import('../triggers/index.js');
+const { dbApi } = await import('../db.js');
+const { AGENTS_DIR } = await import('../paths.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes } = await import('../../../plugins/routines/src/routes.js');
+const { useTimon } = await import('../../../plugins/routines/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('routines'));
+const { registerRoutes: registerTriggerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { createRoutine } = await import('../routines.js');
+const { createBodyParser } = await import('../kernel/body-parser.js');
+const { TRIGGER_CREATED_UNATTENDED_EVENT } = await import('../triggers/unattended.js');
+const { switchOffUnapprovedAgentTriggers } = await import('../plugins-bundled/triggers/index.js');
 
 const owner = createTestAccount(dbApi, { email: 'routine-bypass@example.com', name: 'Owner', passwordHash: 'x', isSuperadmin: false });
 mkdirSync(join(AGENTS_DIR, 'helper'), { recursive: true });

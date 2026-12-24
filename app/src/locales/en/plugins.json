@@ -265,6 +265,10 @@
       "ui-documents": {
         "label": "Documents in the chat",
         "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Starts work at set times."
       }
     },
     "modules": {
@@ -339,10 +343,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Your project's Git branches and GitHub repository, next to the chat."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Starts work at set times."
       },
       "@timon/triggers": {
         "label": "Triggers",

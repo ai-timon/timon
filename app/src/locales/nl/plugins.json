@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
       },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Geplande jobs: cron-achtige routines die zelf missies starten."
-      },
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
@@ -610,6 +606,10 @@
       "ui-documents": {
         "label": "Documenten in de chat",
         "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Geplande jobs: cron-achtige routines die zelf missies starten."
       }
     }
   },

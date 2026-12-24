@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
       },
-      "@timon/routines": {
-        "label": "루틴",
-        "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
-      },
       "@timon/triggers": {
         "label": "트리거",
         "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
@@ -610,6 +606,10 @@
       "ui-documents": {
         "label": "채팅 속 문서",
         "description": "에이전트, 나 또는 플러그인이 대화에 표시하는 대화형 HTML 문서로, 샌드박스 프레임에서 Timon과 격리됩니다."
+      },
+      "routines": {
+        "label": "루틴",
+        "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
       }
     }
   },

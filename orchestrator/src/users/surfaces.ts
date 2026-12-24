@@ -38,6 +38,8 @@ export const EXTRA_PAGES = [
   '/edit',
   '/events',
   '/license',
+  // The Triggers page, under its former address: a role written for it still opens that page, with or without the `routines` package.
+  '/routines',
 ] as const;
 
 export type SurfacesView =

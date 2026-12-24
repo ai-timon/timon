@@ -22,14 +22,20 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
-  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName', 'projectAccess'],
-  browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
+  agents: [
+    'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName', 'projectAccess',
+    'readSkillsAllowedTools',
+  ],
+  automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
+  browser: [
+    'NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject',
+  ],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
     'formatBrowserAnnotations', 'getBrowserAnnotation', 'listBrowserAnnotations', 'listMissionAnnotations', 'missionAnnotationProfile',
-    'missionAnnotationView', 'missionMayReachAnnotation', 'ownerAnnotationView', 'picksOf', 'purgeBrowserAnnotations',
-    'readBrowserAnnotation', 'readBrowserAnnotationThumbnail', 'resolveBrowserAnnotation', 'saveBrowserAnnotations',
-    'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
+    'missionAnnotationView', 'missionMayReachAnnotation', 'ownerAnnotationView', 'picksOf', 'purgeBrowserAnnotations', 'readBrowserAnnotation',
+    'readBrowserAnnotationThumbnail', 'resolveBrowserAnnotation', 'saveBrowserAnnotations', 'sendBrowserAnnotations',
+    'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
   ],
   'browser-recordings': [
     'BrowserRecordingPatch', 'conversionAgentRefusal', 'deleteBrowserRecording', 'dropStepsOfLearnMission', 'forgetCollectedBrowserRecording',
@@ -39,17 +45,18 @@ const SURFACE: Record<string, string[]> = {
   ],
   database: ['openReadOnly'],
   documents: [
-    'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES', 'MAX_REPLY_DEPTH',
-    'PENDING_REPLY', 'ReplyBody', 'UNATTENDED_REPLY', 'createUiDocument', 'defaultProposalWaitMs', 'documentHeaders', 'documentReplyText', 'get',
-    'injectBootstrap', 'isAutonomousMission', 'list', 'mission', 'missionPermissionModel', 'nestingDepth', 'projectUiDocument', 'purge', 'readHtml',
-    'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
+    'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES',
+    'MAX_REPLY_DEPTH', 'PENDING_REPLY', 'ReplyBody', 'UNATTENDED_REPLY', 'createUiDocument', 'defaultProposalWaitMs', 'documentHeaders',
+    'documentReplyText', 'get', 'injectBootstrap', 'isAutonomousMission', 'list', 'mission', 'missionPermissionModel', 'nestingDepth',
+    'projectUiDocument', 'purge', 'readHtml', 'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
   ],
   events: ['on', 'publish'],
   host: ['getHost'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [
-    'auditRequest', 'forbidden', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride', 'rejectUnlessAny',
-    'requestHasPermission', 'requireAuth', 'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
+    'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride',
+    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'trackDeviceConnection', 'trackLiveConnection',
+    'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
@@ -57,16 +64,20 @@ const SURFACE: Record<string, string[]> = {
   notifications: ['create', 'daemonMessage'],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   push: [
-    'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey',
-    'recordDelivery', 'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
+    'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey', 'recordDelivery',
+    'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
+  ],
+  routines: [
+    'backupStatus', 'createRoutine', 'delete', 'enableBackupRoutine', 'get', 'isTaskType', 'list', 'routineStrictRefusal', 'routineTaskExtras',
+    'startRoutines', 'updateRoutine',
   ],
   secrets: ['createSecret', 'deleteSecret', 'vaultEnabled'],
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingBool', 'settingInt', 'settingStr'],
   speech: ['service'],
   terminal: [
-    'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus',
-    'isKnownCwd', 'isSameOriginUpgrade', 'openSessions', 'scopeCwd', 'shell',
+    'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus', 'isKnownCwd', 'isSameOriginUpgrade',
+    'openSessions', 'scopeCwd', 'shell',
   ],
   todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
   upkeep: ['rule', 'settingInt'],

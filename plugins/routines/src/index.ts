@@ -1,27 +1,10 @@
-/**
- * Module `routines` — recurring tasks driven by a cron expression.
- * Tier `std`. Injects `kanban`: a routine creates tasks.
- *
- * Routes extracted verbatim from `index.ts` (step 1.4).
- */
-import type { Context } from '@deepseek-ai/cordis';
-import type { ModuleManifest } from '../../kernel/registry.js';
+/** The recurring tasks: their clock, their routes, and the nightly backup that runs as one. */
 import { registerRoutes } from './routes.js';
-import { startRoutines } from '../../routines.js';
+import { useTimon, type Timon } from './timon.js';
 
-export const manifest: ModuleManifest = {
-  name: '@timon/routines',
-  tier: 'std',
-  inject: ['http', 'db', 'kanban'],
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
-  // Mounted at the root: the routes already carry their public prefix,
-  // moving them would break the front proxy, the CLI and the agents.
-  registerRoutes(ctx.http.router());
-
-  ctx.effect(() => startRoutines());
+export function apply(ctx: { timon: Timon; effect(run: () => () => void): unknown }): void {
+  useTimon(ctx.timon);
+  // Mounted at the root: the routes carry their public prefix, the one the front proxy, the CLI and the agents call.
+  registerRoutes(ctx.timon.http.router());
+  ctx.effect(() => ctx.timon.routines.startRoutines());
 }

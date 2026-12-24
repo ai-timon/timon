@@ -5,6 +5,7 @@ import { canonicalAgentName, loadConfig } from '../agent-config.js';
 import { isValidAgentName, normalizeAgentName } from '../agent-name.js';
 import { mainAgentName } from '../main-agent.js';
 import { agentDir } from '../paths.js';
+import { readSkillsAllowedTools } from '../skills.js';
 import { agentProjectAccess } from '../users/agent-access.js';
 
 export function open() {
@@ -19,5 +20,7 @@ export function open() {
     mainAgentName,
     /** What project sharing leaves a caller on an agent; `null` when nothing restricts it. */
     projectAccess: agentProjectAccess,
+    /** The tools these skills pre-authorise for the agent that holds them. */
+    readSkillsAllowedTools,
   };
 }

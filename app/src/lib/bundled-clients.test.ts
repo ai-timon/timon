@@ -519,6 +519,13 @@ test('the Triggers page belongs to triggers; routines stand in only when it is o
   mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false), mod('@timon/routines', false)] }));
   assert.equal(owner('/triggers'), null);
   assert.equal(owner('/routines'), null);
+
+  // The routines package removed: the capabilities no longer name it.
+  mountLayout();
+  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false)] }));
+  assert.equal(owner('/triggers'), null);
+  assert.equal(owner('/routines'), null);
+  assert.equal(navOf('@timon/routines'), 0);
 });
 
 test('a grant written for the former Routines page still opens the Triggers page', () => {

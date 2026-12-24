@@ -25,7 +25,8 @@ await import('../../tests/helpers/claude-provider.js');
 const { AGENTS_DIR } = await import('../paths.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
-const { registerRoutes: registerRoutineRoutes } = await import('../plugins-bundled/routines/routes.js');
+const { registerRoutes: registerRoutineRoutes } = await import('../../../plugins/routines/src/routes.js');
+const { useTimon: useRoutinesTimon } = await import('../../../plugins/routines/src/timon.js');
 const { registerTriggerWebhook, unauthenticatedHooksPossible } = await import('./webhook.js');
 const { config, setConfig } = await import('../config/load.js');
 const { insertTrigger } = await import('./store.js');
@@ -41,6 +42,7 @@ const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js')
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
 useTimon(await systemApi('todo-outcomes'));
+useRoutinesTimon(await systemApi('routines'));
 registerTodoExtension(createOutcomeExtension());
 /** An outcome, written the way `PATCH /api/project-todo/:id` writes it. */
 const setOutcome = (id: number, body: Record<string, unknown>) => patchTodo(dbApi.getProjectTodo(id)!, {}, body);

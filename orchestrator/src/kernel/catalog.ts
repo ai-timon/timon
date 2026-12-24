@@ -50,7 +50,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/git', name: './plugins-bundled/git/index.js', tier: 'std', requires: ['git'] },
   { id: '@timon/kanban-code', name: './plugins-bundled/kanban-code/index.js', tier: 'dev', requires: ['git'], licensed: true, dependsOn: ['@timon/kanban', '@timon/git'] },
   { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std', dependsOn: ['@timon/kanban'] },
-  { id: '@timon/routines', name: './plugins-bundled/routines/index.js', tier: 'std', dependsOn: ['@timon/kanban'] },
   // No `dependsOn`: workflows only inject core services and spawn their own
   // missions; the trigger action follows `triggers` through an optional sub-fiber.
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },

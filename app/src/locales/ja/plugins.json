@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
       },
-      "@timon/routines": {
-        "label": "ルーティン",
-        "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
-      },
       "@timon/triggers": {
         "label": "トリガー",
         "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
@@ -610,6 +606,10 @@
       "ui-documents": {
         "label": "チャット内のドキュメント",
         "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
+      },
+      "routines": {
+        "label": "ルーティン",
+        "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
       }
     }
   },

@@ -40,6 +40,7 @@ const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browse
 const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
+const { createRoutine } = await import('../routines.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -133,6 +134,14 @@ const PACKAGES: Package[] = [
     seed() {
       upsertMcp({ id: 'app-linear', name: 'app-linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp' }, appSlug: 'linear' });
       return () => assert.equal(getMcp('app-linear')?.app_slug, 'linear', 'the connected server is still there');
+    },
+  },
+  {
+    module: '@timon/routines',
+    route: '/api/routines',
+    seed() {
+      const row = createRoutine({ name: 'Weekly review', agent_name: 'helper', prompt: 'Look back.', cron_expr: '0 9 * * 1' });
+      return () => assert.equal(dbApi.getRoutine(row.id)?.name, 'Weekly review');
     },
   },
 ];

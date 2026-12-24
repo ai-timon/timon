@@ -179,8 +179,8 @@ test('the Voice pane paints the grafts of settings.voice', () => {
 
 test('backup retention and the agent trash share System › Backups & trash, not Plugins', () => {
   const rows: SettingsRowLike[] = [
-    { key: 'TIMON_BACKUP_KEEP', group: 'Backup', advanced: false, owner: '@timon/routines' },
-    { key: 'TIMON_BACKUP_MAX_AGE_DAYS', group: 'Backup', advanced: false, owner: '@timon/routines' },
+    { key: 'TIMON_BACKUP_KEEP', group: 'Backup', advanced: false, owner: 'routines' },
+    { key: 'TIMON_BACKUP_MAX_AGE_DAYS', group: 'Backup', advanced: false, owner: 'routines' },
     { key: 'TIMON_AGENT_TRASH_ENABLED', group: 'Agent trash', advanced: false, owner: '@timon/agents' },
     { key: 'TIMON_AGENT_TRASH_RETENTION_DAYS', group: 'Agent trash', advanced: false, owner: '@timon/agents' },
   ];
@@ -192,7 +192,7 @@ test('backup retention and the agent trash share System › Backups & trash, not
   assert.deepEqual(tab.grafts, ['Backup', 'Agent trash']);
   assert.equal(layout.some((c) => c.id === 'plugins'), false);
   // Routines off: the backup rows go with it, the trash stays.
-  const off = buildSettingsLayout(input({ rows, pluginStates: new Map([['@timon/routines', 'disabled']]) }));
+  const off = buildSettingsLayout(input({ rows, pluginStates: new Map([['routines', 'disabled']]) }));
   const offTab = off.find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'backup');
   assert.ok(offTab && offTab.kind === 'rows');
   assert.deepEqual(offTab.keys, ['TIMON_AGENT_TRASH_ENABLED', 'TIMON_AGENT_TRASH_RETENTION_DAYS']);
