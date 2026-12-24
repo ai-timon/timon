@@ -1,4 +1,4 @@
-import type { ComputerActionRule } from '../../config/schema.js';
+import type { ComputerActionRule } from '../../../orchestrator/src/system-api/computer.js';
 
 const MODIFIER: Readonly<Record<string, string>> = {
   ctrl: 'ctrl', control: 'ctrl', alt: 'alt', option: 'alt', opt: 'alt', shift: 'shift',

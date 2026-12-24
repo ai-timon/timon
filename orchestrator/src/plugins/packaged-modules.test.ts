@@ -91,6 +91,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
+  { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
 ];
 

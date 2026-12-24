@@ -8,10 +8,9 @@
  * mission is no longer running is never read, and is erased when the mission completes or the
  * next time it is looked up.
  */
-import { bus, type BusEvent } from '../../bus.js';
-import type { ComputerUseApp } from '../../agent-config.js';
-import { isComputerUseMode } from '../../computer-use-mode.js';
-import { db, dbApi } from '../../db.js';
+import type { ComputerUseApp } from '../agent-config.js';
+import { isComputerUseMode } from '../computer-use-mode.js';
+import { db, dbApi } from '../db.js';
 
 export type ConversationGrant = {
   mission_id: string;
@@ -91,16 +90,4 @@ export function withConversationGrants(apps: readonly ComputerUseApp[], grants: 
   if (!grants.length) return [...apps];
   const covered = new Set(grants.flatMap((grant) => [grant.app, ...grant.aliases].map(norm)));
   return [...apps.filter((entry) => !covered.has(norm(entry.app))), ...grants.map((grant) => ({ app: grant.app, mode: grant.mode }))];
-}
-
-let listening = false;
-
-/** A conversation that ends takes its grants with it. */
-export function forgetGrantsWhenMissionsEnd(): void {
-  if (listening) return;
-  listening = true;
-  bus.on('event', (ev: BusEvent) => {
-    if (ev.kind !== 'mission_complete') return;
-    try { forgetConversationGrants(ev.missionId); } catch { /* the next read erases them */ }
-  });
 }

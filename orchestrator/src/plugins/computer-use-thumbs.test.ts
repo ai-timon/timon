@@ -1,6 +1,6 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,16 +9,18 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { agentConfig, agentDir } from '../../paths.js';
-import { chatAttachmentsRoot } from '../../chat-attachments.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerComputerRoutes } from './routes.js';
-import { ACTION_THUMBS_KEPT, appOfResult, saveThumbnail, withoutThumbData } from './thumbs.js';
-import { NativeComputerError } from '../../native-computer-provider.js';
-import { apiError } from '../../api-error.js';
+import { dbApi } from '../db.js';
+import { agentConfig, agentDir } from '../paths.js';
+import { chatAttachmentsRoot } from '../chat-attachments.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
+import { useTimon } from '../../../plugins/computer-use/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { ACTION_THUMBS_KEPT, appOfResult, saveThumbnail, withoutThumbData } from '../computer-use/thumbs.js';
+import { NativeComputerError } from '../native-computer-provider.js';
+import { apiError } from '../api-error.js';
 
 const alice = createTestAccount(dbApi, { email: 'computer-thumbs@example.test', name: 'Alice', passwordHash: 'unused' });
 const cookie = randomUUID();
@@ -35,6 +37,7 @@ const SMALL = Buffer.from('reduced-copy');
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'thumbs-daemon' }));
 app.use(express.json());
+useTimon(await systemApi('computer-use'));
 registerComputerRoutes(app, {
   call: async () => {
     if (next === 'excluded') throw new NativeComputerError(apiError('computer_app_excluded', 'excluded'), 403);
@@ -108,7 +111,7 @@ test('a capture returned by any command is kept, with the call number the MCP se
   assert.equal(last.command, 'move');
   assert.equal(last.thumb, json.result.thumb);
   assert.equal(last.call_key, 'ab12cd.7');
-  await fetch(`${base}/move`, { method: 'POST', headers: { ...agentHeaders, 'x-timon-computer-call': '../../x' }, body: JSON.stringify({ x: 1, y: 2 }) });
+  await fetch(`${base}/move`, { method: 'POST', headers: { ...agentHeaders, 'x-timon-computer-call': '../x' }, body: JSON.stringify({ x: 1, y: 2 }) });
   assert.equal((await entries()).json.entries.at(-1).call_key, null);
 });
 

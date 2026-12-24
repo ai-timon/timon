@@ -249,6 +249,10 @@
       "ui-documents": {
         "label": "Documents dans le chat",
         "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
+      },
+      "computer-use": {
+        "label": "Contrôle de l'ordinateur",
+        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
       }
     },
     "modules": {
@@ -371,10 +375,6 @@
       "@timon/browser-recording": {
         "label": "Enregistrement du navigateur",
         "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
-      },
-      "@timon/computer-use": {
-        "label": "Contrôle de l'ordinateur",
-        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
       },
       "@timon/terminal-native": {
         "label": "Terminal hôte",

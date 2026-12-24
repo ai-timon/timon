@@ -8,10 +8,10 @@
  * themselves again within 15 seconds.
  */
 import { randomUUID } from 'node:crypto';
-import { apiError } from '../../api-error.js';
-import { NativeComputerError } from '../../native-computer-provider.js';
-import type { ComputerUseApp } from '../../agent-config.js';
-import { getDevice, listDevices } from '../../users/devices.js';
+import { apiError } from '../api-error.js';
+import { NativeComputerError } from '../native-computer-provider.js';
+import type { ComputerUseApp } from '../agent-config.js';
+import { getDevice, listDevices } from '../users/devices.js';
 
 /** A host is offline once it has not announced itself for this long (it does every 15 s). */
 export const HOST_OFFLINE_MS = 45_000;

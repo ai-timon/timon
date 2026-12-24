@@ -2,9 +2,9 @@
  * The agent side of remote computer use: the host channel (device token only), the registry,
  * the agent's `computer_use_machine` routing and its journal. Witness server on 127.0.0.1:0.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -12,16 +12,18 @@ import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { config, setConfig } from '../../config/load.js';
-import { agentConfig, agentDir } from '../../paths.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { issuePairingCode, redeemPairingCode } from '../../users/devices.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { listPending, resolvePermission } from '../../permissions.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerComputerRoutes } from './routes.js';
-import { getHost, resetHostsForTests, setHostTimingForTests } from './hosts.js';
+import { dbApi } from '../db.js';
+import { config, setConfig } from '../config/load.js';
+import { agentConfig, agentDir } from '../paths.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { issuePairingCode, redeemPairingCode } from '../users/devices.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { listPending, resolvePermission } from '../permissions.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
+import { useTimon } from '../../../plugins/computer-use/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { getHost, resetHostsForTests, setHostTimingForTests } from '../computer-use/hosts.js';
 
 const alice = createTestAccount(dbApi, { email: 'hosts-alice@example.test', name: 'Alice', passwordHash: 'unused' });
 const bob = createTestAccount(dbApi, { email: 'hosts-bob@example.test', name: 'Bob', passwordHash: 'unused' });
@@ -55,6 +57,7 @@ const localToken = agentWith('local-agent', { computer_use: true, computer_use_a
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'hosts-test-daemon' }));
 app.use(express.json());
+useTimon(await systemApi('computer-use'));
 registerComputerRoutes(app, { call: async () => { throw new Error('the local provider must not be reached'); } });
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

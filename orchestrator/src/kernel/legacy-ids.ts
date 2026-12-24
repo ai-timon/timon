@@ -78,6 +78,7 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  * one under `plugins`, and holds the package to the second.
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/computer-use': 'computer-use',
   '@timon/ui-documents': 'ui-documents',
   '@timon/tts': 'tts',
   '@timon/terminal-web': 'terminal-web',

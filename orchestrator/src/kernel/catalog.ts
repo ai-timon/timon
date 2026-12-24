@@ -67,8 +67,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   // Recording a flow in the built-in browser and turning it into a skill (TODO #461).
   { id: '@timon/browser-recording', name: './plugins-bundled/browser-recording/index.js', tier: 'opt', dependsOn: ['@timon/browser-embedded'] },
-  // The host's mouse and keyboard for an agent that has `computer_use`; the desktop app does the acting.
-  { id: '@timon/computer-use', name: './plugins-bundled/computer-use/index.js', tier: 'opt', requires: [] },
   { id: '@timon/terminal-native', name: './plugins-bundled/terminal-native/index.js', tier: 'opt', requires: ['gui'] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   { id: '@timon/telegram', name: './plugins-bundled/telegram/index.js', tier: 'opt' },

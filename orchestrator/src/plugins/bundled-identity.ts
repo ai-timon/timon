@@ -233,7 +233,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/browser-embedded': identity('behavior'),
   // The record button and its pill in the browser's address bar, the review drawer over the page.
   '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),
-  '@timon/computer-use': identity('behavior'),
   '@timon/terminal-native': identity('behavior'),
   '@timon/web-app': identity('behavior'),
   '@timon/telegram': identity('behavior'),

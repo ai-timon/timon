@@ -28,33 +28,33 @@ import { z } from 'zod';
 import {
   canonicalAgentName, COMPUTER_USE_APP_MAX_LENGTH, computerUseModeRank, loadConfig, storedComputerUseApps, storedComputerUseMachine, storedComputerUseMode,
   type ComputerUseApp, type ComputerUseMode,
-} from '../../agent-config.js';
-import { isAutonomousMission, killRunningForAgent, patchAgentConfig, relaunchBeforeNextMessage } from '../../agent.js';
-import { agentDir } from '../../paths.js';
+} from '../agent-config.js';
+import { isAutonomousMission, killRunningForAgent, patchAgentConfig, relaunchBeforeNextMessage } from '../agent.js';
+import { agentDir } from '../paths.js';
 import { computerMachineOwnerRefusal, machineDisplayName, resolveOwnMachine } from './hosts.js';
-import { apiError } from '../../api-error.js';
-import { splitCardMessage } from '../../chat-post.js';
-import { recordComputerUseGranted } from '../../computer-use-granted.js';
-import { db, dbApi, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow, type UserRow } from '../../db.js';
-import { BRAND } from '../../brand.js';
-import type { RefusedApp } from '../../native-computer-provider.js';
+import { apiError } from '../api-error.js';
+import { splitCardMessage } from '../chat-post.js';
+import { recordComputerUseGranted } from '../computer-use-granted.js';
+import { db, dbApi, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow, type UserRow } from '../db.js';
+import { BRAND } from '../brand.js';
+import type { RefusedApp } from '../native-computer-provider.js';
 import { conversationGrants, grantForConversation, withConversationGrants } from './conversation-grants.js';
-import { deliverLate } from '../../late-delivery.js';
-import { missionPermissionState } from '../../mission-permission-mode.js';
-import { overrideAuthority } from '../../users/privileged-overrides.js';
-import { isPersonAuth, requestHasPermission, viewerFromRequest } from '../../users/identity.js';
-import { scopedDb } from '../../users/scoped-db.js';
-import { auditRequest } from '../../users/audit-actor.js';
+import { deliverLate } from '../late-delivery.js';
+import { missionPermissionState } from '../mission-permission-mode.js';
+import { overrideAuthority } from '../users/privileged-overrides.js';
+import { isPersonAuth, requestHasPermission, viewerFromRequest } from '../users/identity.js';
+import { scopedDb } from '../users/scoped-db.js';
+import { auditRequest } from '../users/audit-actor.js';
 import {
   createLayoutProposal, layoutProposalView, PROPOSAL_PENDING_REPLY, registerProposalKind,
-} from '../settings/layout-proposals.js';
+} from '../plugins-bundled/settings/layout-proposals.js';
 
 export const COMPUTER_USE_PROPOSAL_KIND = 'computer-use';
 /** A card nobody answered for this long is no longer applied: the agent asks again. */
 export const COMPUTER_USE_PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000;
 export const COMPUTER_USE_PROPOSAL_APPS_MAX = 20;
 /** The line a proposal applied without asking leaves in the mission's conversation. */
-export { COMPUTER_USE_GRANTED_EVENT } from '../../computer-use-granted.js';
+export { COMPUTER_USE_GRANTED_EVENT } from '../computer-use-granted.js';
 
 const AppName = z.string().trim().min(1).max(COMPUTER_USE_APP_MAX_LENGTH);
 const Mode = z.enum(['foreground', 'virtual', 'background']);

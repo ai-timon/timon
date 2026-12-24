@@ -37,7 +37,10 @@ const { registerNavRoutes } = await import('./plugins-bundled/settings/nav-route
 const { registerNavigateRoutes } = await import('./plugins-bundled/settings/navigate-routes.js');
 const { registerWidgetRoutes } = await import('./plugins-bundled/settings/widget-routes.js');
 const { registerIslandRoutes } = await import('./plugins-bundled/settings/island-routes.js');
-const { registerComputerRoutes } = await import('./plugins-bundled/computer-use/routes.js');
+const { registerComputerRoutes } = await import('../../plugins/computer-use/src/routes.js');
+const { useTimon: useComputer } = await import('../../plugins/computer-use/src/timon.js');
+const { systemApi: computerApi } = await import('../tests/helpers/system-api.js');
+useComputer(await computerApi('computer-use'));
 const { registerProposalRoute } = await import('./command-requests/routes.js');
 const { registerRoutes: registerSecretRoutes } = await import('./plugins-bundled/secrets-vault/routes.js');
 const { registerRoutes: registerUiDocumentRoutes } = await import('../../plugins/ui-documents/src/routes.js');

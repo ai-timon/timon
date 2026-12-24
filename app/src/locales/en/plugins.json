@@ -249,6 +249,10 @@
       "ui-documents": {
         "label": "Documents in the chat",
         "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
+      },
+      "computer-use": {
+        "label": "Computer use",
+        "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
       }
     },
     "modules": {
@@ -371,10 +375,6 @@
       "@timon/browser-recording": {
         "label": "Browser recording",
         "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
-      },
-      "@timon/computer-use": {
-        "label": "Computer use",
-        "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
       },
       "@timon/terminal-native": {
         "label": "Host terminal",

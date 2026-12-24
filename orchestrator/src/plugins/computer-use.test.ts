@@ -1,6 +1,6 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -12,20 +12,23 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { agentConfig, agentDir } from '../../paths.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { journalArgs, registerComputerRoutes } from './routes.js';
-import { callNativeComputer, computerUnavailableHint, NativeComputerError } from '../../native-computer-provider.js';
-import { apiError } from '../../api-error.js';
-import { agentWideningRefusal } from '../../users/privileged-overrides.js';
-import { config, setConfig } from '../../config/load.js';
-import { listPending, resolvePermission } from '../../permissions.js';
-import { bus } from '../../bus.js';
-import { computerActionDecision } from './action-rules.js';
-import type { ComputerActionRule } from '../../config/schema.js';
+import { dbApi } from '../db.js';
+import { agentConfig, agentDir } from '../paths.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { journalArgs } from '../computer-use/commands.js';
+import { registerComputerRoutes } from '../../../plugins/computer-use/src/routes.js';
+import { useTimon } from '../../../plugins/computer-use/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { callNativeComputer, computerUnavailableHint, NativeComputerError } from '../native-computer-provider.js';
+import { apiError } from '../api-error.js';
+import { agentWideningRefusal } from '../users/privileged-overrides.js';
+import { config, setConfig } from '../config/load.js';
+import { listPending, resolvePermission } from '../permissions.js';
+import { bus } from '../bus.js';
+import { computerActionDecision } from '../../../plugins/computer-use/src/action-rules.js';
+import type { ComputerActionRule } from '../config/schema.js';
 
 const alice = createTestAccount(dbApi, { email: 'computer-alice@example.test', name: 'Alice', passwordHash: 'unused' });
 const cookie = randomUUID();
@@ -56,6 +59,7 @@ let desktop: 'up' | 'down' | 'stopped' | 'echo' | 'timon' | { home: string } = '
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'computer-test-daemon' }));
 app.use(express.json());
+useTimon(await systemApi('computer-use'));
 registerComputerRoutes(app, {
   call: async (command, args, actor, options) => {
     calls.push({ command, args, actor, ...(options?.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }) });

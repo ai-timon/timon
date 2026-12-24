@@ -31,6 +31,14 @@ const SURFACE: Record<string, string[]> = {
     'readBrowserAnnotation', 'readBrowserAnnotationThumbnail', 'resolveBrowserAnnotation', 'saveBrowserAnnotations',
     'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
   ],
+  computer: [
+    'API_ERROR_CODE', 'HOST_POLL_MAX_S', 'NativeComputerError', 'SCHEMAS', 'accessOf', 'actionRules', 'announceHost', 'appOfResult',
+    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'forgetConversationGrants', 'getHost',
+    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'journalArgs', 'journalOfAgent', 'journalOfMission',
+    'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'offerAfterRefusal', 'parseGuardedComputerCommand', 'preparedAction',
+    'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'refusalOfferMessage', 'registerProposalKind', 'requestPermission',
+    'saveThumbnail', 'timonPageMessage', 'withoutThumbData',
+  ],
   database: ['openReadOnly'],
   documents: [
     'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES', 'MAX_REPLY_DEPTH',

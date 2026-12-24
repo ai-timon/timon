@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chatAttachmentsRoot, safeAttachmentName } from '../../chat-attachments.js';
+import { chatAttachmentsRoot, safeAttachmentName } from '../chat-attachments.js';
 
 /**
  * The thumbnails of the computer-use card in the thread: the capture an agent's `screenshot` returned, kept
