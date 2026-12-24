@@ -40,13 +40,21 @@ const SURFACE: Record<string, string[]> = {
   database: ['openReadOnly'],
   events: ['on', 'publish'],
   host: ['getHost'],
-  http: ['router'],
-  identity: ['isPersonAuth', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'viewerFromRequest'],
+  http: ['WebSocketServer', 'router', 'upgrade'],
+  identity: [
+    'auditRequest', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
+    'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
+  ],
   kit: ['apiError', 'z'],
   missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingBool', 'settingInt', 'settingStr'],
+  speech: ['service'],
+  terminal: [
+    'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus',
+    'isKnownCwd', 'isSameOriginUpgrade', 'openSessions', 'scopeCwd', 'shell',
+  ],
   todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
   upkeep: ['rule', 'settingInt'],
 };

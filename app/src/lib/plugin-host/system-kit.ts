@@ -13,13 +13,20 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import { createElement, type ComponentType } from 'react';
+import { createElement, type ComponentProps, type ComponentType } from 'react';
 import { useChatRail } from '@/components/chat/chat-rails';
-import { isZoneVisible, onCapabilities } from '@/lib/capabilities';
+import { NavLink } from '@/components/nav-link';
+import type { WidgetProps } from '@/components/widget-host/widget-props';
+import {
+  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
+} from '@/lib/capabilities';
 import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
 import { openInIsland } from '@/lib/island-bus';
 import { useAfterConversation } from '@/lib/load-priority';
+import { nameNavPage } from '@/lib/nav-labels';
 import { requestNavigation } from '@/lib/navigate-proposals';
+import type { ClientContext } from './loader';
+import type { WidgetOptions } from './slots';
 
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
@@ -31,6 +38,7 @@ export { createProjectStatusStore, postProjectAction } from '@/lib/project-statu
 export { toast } from 'sonner';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ClientContext } from './loader';
+export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
 
 const SCOPE = 'data-timon-plugin';
@@ -73,16 +81,58 @@ export function openChat(agent: string, missionId: string): void {
   if (!openInIsland(chatIslandContent(agent, missionId), { edge: 'float', pinned: true })) requestNavigation(chatHref(agent, missionId));
 }
 
+/** Keeps a surface up while the capabilities allow it. Shown until they are known, as everywhere in the app. */
+function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () => () => void): () => void {
+  let hide: (() => void) | null = null;
+  const leave = onCapabilities((caps) => {
+    if (!allowed(caps)) { hide?.(); hide = null; } else if (!hide) hide = show();
+  });
+  return () => { leave(); hide?.(); hide = null; };
+}
+
 /**
  * Keeps a surface up while the installation shows its zone (`ui.hidden` in the
  * configuration), and takes it down when a new read hides it.
  */
 export function whileZoneVisible(zone: string, show: () => () => void): () => void {
-  let hide: (() => void) | null = show();
-  const leave = onCapabilities((caps) => {
-    const visible = isZoneVisible(caps, zone);
-    if (visible && !hide) hide = show();
-    else if (!visible && hide) { hide(); hide = null; }
-  });
-  return () => { leave(); hide?.(); hide = null; };
+  return whileAllowed((caps) => isZoneVisible(caps, zone), show);
+}
+
+/** A page of the product and its entry in the side menu. */
+export type ProductPage = {
+  /** Its path. The order, the pins and the hidden entries of a person's menu refer to it. */
+  route: string;
+  Component: ComponentType;
+  /** Absent: a page reached from elsewhere, without an entry. */
+  nav?: { label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string };
+};
+
+/**
+ * Registers a page that used to be a module's, under the path it had, with the
+ * checks a module's page and menu entry go through (`plugins-client/page.tsx`,
+ * `plugins-client/nav.tsx`).
+ */
+export function registerProductPage(ctx: ClientContext, page: ProductPage): void {
+  const { route, Component, nav } = page;
+  ctx.effect(() => whileAllowed(
+    (caps) => isPageSurfaceAllowed(caps, route) || isPluginSurfaceAllowed(caps, ctx.id),
+    () => ctx.slots.register({ slot: 'page', key: route }, Component),
+  ));
+  if (!nav) return;
+  const { label, icon, order, zone } = nav;
+  ctx.effect(() => nameNavPage(route, label));
+  const Entry = () => createElement(NavLink, { href: route, label: label(), icon });
+  ctx.effect(() => whileAllowed(
+    (caps) => isZoneVisible(caps, zone) && isNavSurfaceAllowed(caps, route, ctx.id),
+    () => ctx.slots.register({ slot: 'nav.item', key: route, order }, Entry),
+  ));
+}
+
+/** Registers a cockpit card that used to be a module's: hidden with its zone, and from the roles without it. */
+export function registerCockpitCard(ctx: ClientContext, card: { key: string; zone: string; widget: WidgetOptions; Component: ComponentType<WidgetProps> }): void {
+  ctx.effect(() => whileAllowed(
+    (caps) => isZoneVisible(caps, card.zone) && isWidgetSurfaceAllowed(caps, ctx.id, card.key),
+    // A card with `frame: 'none'` receives `WidgetProps`; the slot types components without props.
+    () => ctx.slots.register({ slot: 'cockpit.widget', key: card.key, widget: card.widget }, card.Component as ComponentType),
+  ));
 }

@@ -88,6 +88,22 @@ test('a plugin page cannot take a product route its module left free', () => {
   plugin.dispose();
 });
 
+test('a package Timon vouches for takes back the page its module had, never a page another module holds', () => {
+  resetSlotsForTests();
+  declareLayoutSlots();
+  const official = clientContext('kanban', ['page'], undefined, [], false, true);
+  official.slots.register({ slot: 'page', key: '/kanban' }, Empty);
+  assert.equal(slotEntry('page', '/kanban')?.pluginId, 'kanban');
+  assert.throws(() => official.slots.register({ slot: 'page', key: 'next-router' }, Empty), /registers under its route/);
+  // Saying so itself changes nothing: only the loader does.
+  const plugin = clientContext('acme-board', ['page']);
+  assert.throws(() => plugin.slots.register({ slot: 'page', key: '/brain', official: true } as never, Empty), /route of the product/);
+  plugin.slots.register({ slot: 'page', key: '/acme', official: true } as never, Empty);
+  assert.equal(slotEntry('page', '/acme')?.official, false);
+  official.dispose();
+  plugin.dispose();
+});
+
 test('a plugin page registers under a path of its own, never under a bare key', () => {
   resetSlotsForTests();
   declareLayoutSlots();

@@ -3,12 +3,12 @@
  * cleaned environment, and what the shell prints reaches an attached client.
  * Skipped where the native module does not load.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { TerminalSessions } = await import('../../terminal-host/sessions.js');
-const { ensureSpawnHelperExecutable, loadNodePty, nodePtySpawner, ptySpawnOptions } = await import('../../terminal-host/pty.js');
+const { TerminalSessions } = await import('./sessions.js');
+const { ensureSpawnHelperExecutable, loadNodePty, nodePtySpawner, ptySpawnOptions } = await import('./pty.js');
 const { defaultCwd, resolveShell, shellEnv } = await import('./shell.js');
 const { chmodSync, mkdirSync, mkdtempSync, statSync, writeFileSync } = await import('node:fs');
 const { join } = await import('node:path');

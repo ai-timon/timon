@@ -18,10 +18,16 @@
  * weighs what the app's weighs, so the app wins inside its own components; a
  * rule under a media query weighs more, or the app's plain `grid-cols-1` would
  * beat the package's `md:grid-cols-7`.
+ *
+ * A heavy screen is loaded on demand: `lazy(() => import('./page.js'))` puts it
+ * in a file of its own, `lib/client-page-<hash>.js`, which the browser asks for
+ * when the screen opens. The hash is of its content, and `client.js` names it:
+ * a new version is a new address (`orchestrator/src/plugins/bundles.ts`). A
+ * `.css` file is imported as text.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,6 +35,12 @@ const fromApp = createRequire(join(ROOT, 'app', 'package.json'));
 
 /** What the platform serves: never bundled. */
 const PLATFORM = ['react', 'react-dom', '@timon/ui', '@timon/api', '@timon/theme', '@timon/navigate', '@timon/system'];
+
+/** Libraries of the app a package may bundle, the parts it uses only. */
+const FROM_APP = ['lucide-react', 'three', 'd3-force-3d'];
+
+/** What a part loaded on demand is called in `lib/`; the daemon serves these names only. */
+const isPart = (name) => /^client-.+-[A-Z0-9]{8}\.js$/.test(name);
 
 /** Tailwind reads its config through a bundle: the file is TypeScript. */
 async function tailwindConfig() {
@@ -82,20 +94,31 @@ export async function buildPackage(dir) {
       },
     };
     const { outputFiles } = await build({
-      ...common, entryPoints: ['src/client.tsx'], platform: 'browser', external: PLATFORM, plugins: [styles],
+      ...common, entryPoints: ['src/client.tsx'], outdir: 'lib', splitting: true, chunkNames: 'client-[name]-[hash]',
+      // An address and not a relative path: `client.js` is itself served under `/<id>?rev=…`.
+      publicPath: `/api/ui/plugin-bundles/${timon.id}`,
+      platform: 'browser', external: PLATFORM, plugins: [styles],
       jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
-      // The icons the app draws with, the ones used only.
-      alias: { 'lucide-react': join(ROOT, 'app', 'node_modules', 'lucide-react') },
+      loader: { '.css': 'text' },
+      alias: Object.fromEntries(FROM_APP.map((name) => [name, join(ROOT, 'app', 'node_modules', name)])),
     });
-    outputs['lib/client.js'] = outputFiles[0].text;
+    for (const file of outputFiles) outputs[`lib/${basename(file.path)}`] = file.text;
   }
   return outputs;
 }
 
+/** The parts of an earlier build, that this one no longer writes. */
+function leftOver(dir, outputs) {
+  const lib = join(dir, 'lib');
+  if (!existsSync(lib)) return [];
+  return readdirSync(lib).filter((name) => isPart(name) && !(`lib/${name}` in outputs)).map((name) => `lib/${name}`);
+}
+
 /** The outputs whose committed file is not what `src/` builds. */
 export async function staleOutputs(dir) {
-  const stale = [];
-  for (const [file, text] of Object.entries(await buildPackage(dir))) {
+  const outputs = await buildPackage(dir);
+  const stale = leftOver(dir, outputs);
+  for (const [file, text] of Object.entries(outputs)) {
     const path = join(dir, file);
     // Git may check a text file out with CRLF.
     if (!existsSync(path) || readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== text) stale.push(file);
@@ -114,7 +137,9 @@ async function main([folder, flag]) {
     if (stale.length) { process.stderr.write(`not the build of src/: ${stale.join(', ')}\n`); process.exit(1); }
     return;
   }
-  for (const [file, text] of Object.entries(await buildPackage(dir))) {
+  const outputs = await buildPackage(dir);
+  for (const file of leftOver(dir, outputs)) rmSync(join(dir, file));
+  for (const [file, text] of Object.entries(outputs)) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     writeFileSync(join(dir, file), text);
     process.stdout.write(`${file}  ${Math.round(text.length / 1024)} kB\n`);

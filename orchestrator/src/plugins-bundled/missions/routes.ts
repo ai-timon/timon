@@ -32,7 +32,7 @@ import { parseTimeBound } from '../../mission-search.js';
 import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix } from '../../mission-search-results.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
 import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
-import { decideAccess } from '../terminal-web/access.js';
+import { decideAccess } from '../../command-requests/terminal-access.js';
 import { resolve } from '../../settings.js';
 import { expandSlashCommand } from '../../slash.js';
 import {

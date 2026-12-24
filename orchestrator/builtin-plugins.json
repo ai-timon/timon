@@ -86,6 +86,14 @@
       "source": "../plugins/orchestrator-self"
     },
     {
+      "pkg": "@timon-ai/plugin-terminal-web",
+      "source": "../plugins/terminal-web"
+    },
+    {
+      "pkg": "@timon-ai/plugin-tts",
+      "source": "../plugins/tts"
+    },
+    {
       "pkg": "@timon-ai/plugin-browser-recording",
       "source": "../plugins/browser-recording"
     },

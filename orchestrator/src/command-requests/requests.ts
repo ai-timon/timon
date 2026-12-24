@@ -25,22 +25,21 @@
  * see: "I ran it" (`reportCommandRun`) is how its result comes back, as a
  * message carrying the output they chose to paste (the `done` status).
  */
-import { daemonMessage } from '../../daemon-message.js';
-import { getAgent, missionPermissionModel } from '../../agent.js';
-import type { PermissionModel } from '../../backends/types.js';
-import { agentForbiddenCommand, agentForbiddenKind } from '../../backends/command-policy.js';
-import { inputCommand } from '../../cross-project-writes.js';
-import { bus } from '../../bus.js';
-import { postCardMessage } from '../../chat-post.js';
-import { agentStillListening, deliverLate, LIVE_DELIVERY, type LateDelivery } from '../../late-delivery.js';
+import { daemonMessage } from '../daemon-message.js';
+import { getAgent, missionPermissionModel } from '../agent.js';
+import type { PermissionModel } from '../backends/types.js';
+import { agentForbiddenCommand, agentForbiddenKind } from '../backends/command-policy.js';
+import { inputCommand } from '../cross-project-writes.js';
+import { bus } from '../bus.js';
+import { postCardMessage } from '../chat-post.js';
+import { agentStillListening, deliverLate, LIVE_DELIVERY, type LateDelivery } from '../late-delivery.js';
 
 export { agentStillListening, deliverLate, type LateDelivery };
-import { dbApi, type CardOriginKind, type CommandRequestRow, type CommandRequestStatus, type MissionRow, type UserRow } from '../../db.js';
-import { createNotification } from '../../notifications.js';
-import { moduleActive } from '../../kernel/module-state.js';
-import { taskProjectSlug } from '../../task-project.js';
-import { userAllows } from '../../users/permissions.js';
-import { TERMINAL_PERMISSION, terminalWebEnabled } from './access.js';
+import { dbApi, type CardOriginKind, type CommandRequestRow, type CommandRequestStatus, type MissionRow, type UserRow } from '../db.js';
+import { createNotification } from '../notifications.js';
+import { taskProjectSlug } from '../task-project.js';
+import { userAllows } from '../users/permissions.js';
+import { TERMINAL_PERMISSION, terminalWebEnabled } from './terminal-access.js';
 
 export const MAX_COMMAND_CHARS = 2_000;
 
@@ -95,9 +94,6 @@ export function shellCommandOf(toolName: string, input: unknown): string | null 
 
 /** Whether the account a mission acts for could open the web terminal to paste a command in. */
 export function ownerCanPaste(mission: MissionRow | undefined): boolean {
-  // The module checked too, not only its setting: a permission card is answered
-  // through `missions`, which stays mounted when the terminal module is off.
-  if (!moduleActive('@timon/terminal-web')) return false;
   const owner = mission && dbApi.missionAccount(mission.id);
   if (!owner || owner.status !== 'active' || !terminalWebEnabled()) return false;
   return userAllows(owner, dbApi.listPermissionsForUser(owner.id), TERMINAL_PERMISSION);
@@ -510,6 +506,26 @@ export function expireStaleCommandRequests(now: number = Date.now()): number {
     expired++;
   }
   return expired;
+}
+
+/** A card nobody answered does not wait forever. */
+const EXPIRY_SWEEP_MS = 60 * 60 * 1000;
+
+function sweepCommandRequests(): void {
+  try {
+    const expired = expireStaleCommandRequests();
+    if (expired) console.log(`[missions] ${expired} command request(s) left pending for a week closed`);
+  } catch (err) {
+    console.warn('[missions] command request sweep failed:', (err as Error).message);
+  }
+}
+
+/** Closes the stale requests now, then every hour; returns what stops it. */
+export function startCommandRequestExpiry(): () => void {
+  sweepCommandRequests();
+  const timer = setInterval(sweepCommandRequests, EXPIRY_SWEEP_MS);
+  timer.unref?.();
+  return () => clearInterval(timer);
 }
 
 export type ReportOutcome =

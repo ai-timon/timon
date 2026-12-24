@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
+import { moduleActive } from '../../kernel/module-state.js';
 import { canonicalAgentName, listAgents, loadConfig, spawnAgent, teamVisibleAgents, BackendExhaustedError } from '../../agent.js';
 import { extensionGrant, trackExtensionStream } from '../../chrome-extension/auth.js';
 import { daemonReachableUrl } from '../../chrome-extension/daemon-url.js';
@@ -424,9 +425,9 @@ export function registerChromeExtensionRoutes(app: Router, options: ChromeExtens
 
   // ── Voice: reading an answer aloud ───────────────────────────────────────
 
-  // Lets the panel show the listen buttons only when this install can speak.
+  // Lets the panel show the listen buttons only when this install can speak: a service, and the voice plugin there.
   app.get('/api/chrome-extension/voice', (_req, res) => {
-    res.json({ tts: synthesize !== null });
+    res.json({ tts: synthesize !== null && moduleActive('@timon/tts') });
   });
 
   app.post('/api/chrome-extension/tts', async (req, res) => {

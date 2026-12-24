@@ -231,12 +231,10 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/browser-embedded': identity('behavior'),
   '@timon/computer-use': identity('behavior'),
   '@timon/terminal-native': identity('behavior'),
-  '@timon/terminal-web': identity('behavior'),
   // The chat card arrives with volet 3 of MCPUI: until then, routes and the ui_render tool only.
   '@timon/ui-documents': identity('behavior', { slots: ['chat.document'] }),
   '@timon/web-app': identity('behavior'),
   '@timon/telegram': identity('behavior'),
-  '@timon/tts': identity('behavior'),
   '@timon/gpt-live': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.

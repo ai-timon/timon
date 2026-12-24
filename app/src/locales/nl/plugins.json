@@ -242,10 +242,6 @@
         "label": "Hostterminal",
         "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
       },
-      "@timon/terminal-web": {
-        "label": "Ingebouwde terminal",
-        "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
-      },
       "@timon/ui-documents": {
         "label": "Documenten in de chat",
         "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
@@ -257,10 +253,6 @@
       "@timon/telegram": {
         "label": "Telegram",
         "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
-      },
-      "@timon/tts": {
-        "label": "Spraak",
-        "description": "Tekst-naar-spraak voor de uitvoer van missies."
       },
       "@timon/gpt-live": {
         "label": "GPT-Live-stem",
@@ -610,6 +602,14 @@
       "todo-outcomes": {
         "label": "TODO-uitkomsten",
         "description": "Geeft een TO DO-idee een uitkomst en een openbare notitie voor de auteur, gemeld via de gebeurtenis todo_resolved aan het kanaal waar het idee vandaan kwam. Zet Uitkomsten van ideeën aan in Instellingen om het te gebruiken."
+      },
+      "terminal-web": {
+        "label": "Ingebouwde terminal",
+        "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
+      },
+      "tts": {
+        "label": "Spraak",
+        "description": "Tekst-naar-spraak voor de uitvoer van missies."
       }
     }
   },
