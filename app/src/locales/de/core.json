@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "Die Konnektoren konnten nicht geladen werden. Prüfe, ob Timon läuft, und lade die Seite neu.",
-    "footer": "Jeder Konnektor ist ein entfernter MCP-Server seines Anbieters, der empfängt, was deine Agents ihm senden. Nur die Agents, die du auswählst, erhalten ihn. Agents auf einem Backend, das nur lokale MCP-Server lädt, überspringen entfernte Konnektoren.",
     "status": {
       "connected": "Verbunden",
       "blocked": "Name vergeben"
@@ -3169,28 +3167,6 @@
     "transfer_pending": "Das Token des vorherigen Rechners ist noch nicht abgelaufen. Warte, bevor du diesen Rechner aktivierst.",
     "transfer_pending_until": "Das Token des vorherigen Rechners ist noch nicht abgelaufen: Dieser Rechner kann ab {until} aktiviert werden."
   },
-  "todoOutcomes": {
-    "fieldResolution": "Ergebnis",
-    "resolutionHint": "Jede Änderung wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt. Klicke auf das aktive Ergebnis, um es zu löschen.",
-    "resolutionClosesHint": "Dieses Ergebnis schließt auch die Idee. Es wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt.",
-    "fieldDuplicateOf": "Duplikat von",
-    "duplicateOfInvalid": "Erwartet: TIM-0001 oder SUG-0001.",
-    "fieldPublicNote": "öffentliche Notiz",
-    "publicNotePlaceholder": "Ein kurzes Wort an den Autor: was sich geändert hat, was fehlt…",
-    "publicNoteWarning": "Für den Autor sichtbar, egal woher die Idee kam. Private Details gehören in die Beschreibung.",
-    "noteOnlyWarning": "Die Notiz wird gespeichert, aber dem Autor nicht mitgeteilt — um ihn zu benachrichtigen, setze gleichzeitig das Ergebnis.",
-    "resolution": {
-      "fixed": "Behoben",
-      "declined": "Abgelehnt",
-      "duplicate": "Duplikat",
-      "needs_info": "Infos nötig",
-      "in_progress": "In Arbeit",
-      "planned": "Geplant"
-    },
-    "save": "Ergebnis speichern",
-    "saved": "Ergebnis gespeichert",
-    "saveError": "Das Ergebnis konnte nicht gespeichert werden"
-  },
   "projectTodo": {
     "detail": {
       "title": "Idee #{id}",
@@ -4342,22 +4318,6 @@
     "nudgeTitle": "Kontextfenster bei {pct} %",
     "nudgeBody": "Kompaktiere jetzt, um mit kürzerem Kontext weiterzumachen.",
     "nudgeAction": "Kompaktieren"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost.",
-    "disabled": "Push ist auf dem Server nicht konfiguriert: Die VAPID-Schlüssel fehlen (TIMON_VAPID_PUBLIC_KEY und TIMON_VAPID_PRIVATE_KEY im Tresor). Starte den Dienst neu, sobald sie gesetzt sind.",
-    "denied": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browsereinstellungen wieder und lade die Seite neu.",
-    "serverRefused": "Der Server hat das Abonnement abgelehnt.",
-    "enabled": "Benachrichtigungen für dieses Gerät eingeschaltet.",
-    "disabledHere": "Benachrichtigungen für dieses Gerät ausgeschaltet.",
-    "sent": "An {count, plural, one {# Gerät} other {# Geräte}} gesendet.",
-    "failed": "fehlgeschlagen",
-    "on": "Benachrichtigungen sind für dieses Gerät an",
-    "off": "Benachrichtigungen sind für dieses Gerät aus",
-    "test": "Testen",
-    "turnOff": "Ausschalten",
-    "turnOn": "Benachrichtigungen für dieses Gerät einschalten"
   },
   "telemetrySettings": {
     "tab": "Datenschutz",

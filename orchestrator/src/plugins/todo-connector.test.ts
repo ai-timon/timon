@@ -26,13 +26,14 @@ const { runPluginRequest } = await import('./als.js');
 const { dbApi, db } = await import('../db.js');
 const { patchTodo, TodoLinkError } = await import('../plugins-bundled/kanban/todo-api.js');
 const { registerTodoExtension } = await import('../project-todo-extensions.js');
-const { outcomeExtension } = await import('../plugins-bundled/todo-outcomes/outcome.js');
-const { ensureOutcomeTable } = await import('../plugins-bundled/todo-outcomes/store.js');
+const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
 const { withTodoOrigin, todoOriginFromRequest } = await import('../todo-origin.js');
 const { verifySignature } = await import('../triggers/signature.js');
 const { invalidateSettingsCache } = await import('../settings.js');
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+useTimon(await systemApi('todo-outcomes'));
+registerTodoExtension(createOutcomeExtension());
 
 const PLUGIN_ID = 'acme-connector';
 

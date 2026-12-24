@@ -4,7 +4,6 @@ import { ChatLink } from '@/components/chat/chat-link';
 import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { TopBar } from '@/components/topbar';
-import { PushToggle } from '@/components/push-toggle';
 import { NotificationFeedSettings } from '@/plugins-client/notifications/notification-feed-settings';
 import { cn } from '@/lib/utils';
 import { notificationHref } from '@/lib/notification-href';
@@ -14,6 +13,7 @@ import { formatDateTime } from '@/lib/intl';
 import { BRAND } from '@/lib/brand';
 import { CopyNotificationButton } from '@/plugins-client/notifications/copy-notification-button';
 import { NotificationKindBadge } from '@/plugins-client/notifications/notification-icon';
+import { renderSlotEntries, useSlotEntries } from '@/lib/plugin-host/render';
 import { isModuleOn, isPageSurfaceAllowed, useCapabilities } from '@/lib/capabilities';
 import { ForbiddenScreen, PluginOffScreen } from '@/lib/plugin-host/module-page-gate';
 import { PageIslandBody, PageIslandHost } from '@/components/islands/page-island-host';
@@ -51,6 +51,8 @@ function fmtDate(ts: number): string {
 export default function NotificationsPage() {
   const caps = useCapabilities();
   const providers = useProviderAccess();
+  // This device's switch only: the other notification settings stay in the settings.
+  const pushSettings = useSlotEntries('settings.notifications').filter((entry) => entry.key === 'push');
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const on = caps !== null && isPageSurfaceAllowed(caps, '/notifications') && isModuleOn(caps, '@timon/notifications');
@@ -113,11 +115,11 @@ export default function NotificationsPage() {
               </span>
             </div>
 
-            {/* Opt-in Web Push — the browser requires a user gesture, hence the
-                explicit button. Placed here because this is the page reachable in one
+            {/* Opt-in Web Push (package `web-push`) — the browser requires a user gesture,
+                hence the explicit button. Placed here because this is the page reachable in one
                 tap from the rail, including on phone. */}
             <div className="mb-6 flex flex-col gap-3">
-              <PushToggle />
+              {renderSlotEntries(pushSettings)}
               <NotificationFeedSettings />
             </div>
 

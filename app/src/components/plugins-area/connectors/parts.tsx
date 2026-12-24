@@ -12,7 +12,7 @@ import { AppCardHost } from '@/components/app-card/app-card';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import { GOOGLE_CONNECTOR_ROUTE } from '@/plugins-client/google-connector/model';
-import { CARD_GRID } from '@/plugins-client/mcp-apps/connectors-section';
+import { CARD_GRID } from './catalogue';
 import type { CoverSource } from '../cover';
 import { itemLook } from '../icon-look';
 import type { ItemTileValue } from '../items/context';

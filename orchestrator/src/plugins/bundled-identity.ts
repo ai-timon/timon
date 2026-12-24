@@ -185,9 +185,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The chat's Skills and MCP cards, same reasoning (TODO #357).
   '@timon/skills-widget': widget(['chat.right.widget']),
   '@timon/mcp-widget': widget(['chat.right.widget']),
-  // The official connectors: a section at the head of the MCP tab, and the
-  // `apps.card` slot its cards are painted by. `/apps` is gone (it redirects).
-  '@timon/mcp-apps': identity('behavior', { slots: ['mcp.featured', 'apps.card'] }),
   // Accounts and tokens only for now: its page comes with the interface step.
   '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
@@ -197,7 +194,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/projects': identity(['page', 'widget'], { route: '/projects', slots: ['cockpit.widget'] }),
   // The bell (top bar) and the same list as a movable card.
   '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
-  '@timon/web-push': identity('behavior'),
   '@timon/chrome-extension': identity('behavior'),
   '@timon/memory': page('/memory'),
   // The "TO DO" column has been its own since volet 2/4: it occupies the
@@ -208,8 +204,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     route: '/kanban',
     slots: ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings'],
   }),
-  // Occupies the TO DO detail of the Kanban with the outcome block, nothing else.
-  '@timon/todo-outcomes': identity('behavior', { slots: ['kanban.todo.detail'] }),
   // Worktrees, review and merge of code tasks: no surface left. Its `/git`
   // page is gone (c69d708b), its Git cards moved to `@timon/git` (TODO #275)
   // and its Files card to `@timon/files-widget` (TODO #311, #356).
@@ -218,18 +212,14 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // git line of a project's card and panel (`project.signal`).
   '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
   // The Triggers page (TODO #216) is the former Routines page, renamed:
-  // `/routines` stays a route (it redirects there), so a grant written for it
-  // still names something, and the routines half stands in for the page when
-  // `@timon/triggers` is off.
+  // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
+  // page stands in for the `routines` package when `@timon/triggers` is off.
   '@timon/triggers': page('/triggers'),
-  '@timon/routines': page('/routines'),
   '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
   '@timon/agent-chat': widget(),
   '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
   '@timon/browser-embedded': identity('behavior'),
-  // The record button and its pill in the browser's address bar, the review drawer over the page.
-  '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),
   '@timon/web-app': identity('behavior'),
   '@timon/gpt-live': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;

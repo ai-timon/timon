@@ -44,6 +44,10 @@ const { CHANNELS_DIR } = await import('../paths.js');
 const { setConfig } = await import('../config/load.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { readMeta, writeMeta } = await import('../projects.js');
+const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
+const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
+const { getMcp, upsertMcp } = await import('../mcp.js');
+const { createRoutine } = await import('../routines.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -106,6 +110,20 @@ const PACKAGES: Package[] = [
     },
   },
   {
+    module: '@timon/browser-recording',
+    route: '/api/native-browser/recordings/cycle',
+    seed() {
+      resolveMasterKey({ keyring: null });
+      const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+      const profile = createBrowserProfile({ name: 'Cycle', owner_user_id: owner.id });
+      const saved = saveBrowserRecording(profile, {
+        version: 1, startedAt: new Date().toISOString(), url: 'https://shop.example/', truncated: false, stoppedReason: 'user',
+        steps: [{ t: 0, type: 'navigate', tabId: 't', url: 'https://shop.example/' }],
+      }, { kind: 'user', id: owner.id });
+      return () => assert.equal(getBrowserRecording(saved.id)?.profileId, profile.id, 'the recording is still there');
+    },
+  },
+  {
     module: '@timon/docker-supervision',
     route: '/api/docker/cycle',
     seed: nothingStored,
@@ -120,6 +138,40 @@ const PACKAGES: Package[] = [
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
+  {
+    module: '@timon/todo-outcomes',
+    route: '/api/todo-outcomes/config',
+    seed() {
+      ensureOutcomeTable();
+      const todo = dbApi.insertProjectTodo({ text: 'TIM-0900 · cycle' });
+      putOutcome(todo.id, { resolution: 'planned', public_note: 'Next version.', duplicate_of: null });
+      return () => assert.equal(getOutcome(todo.id).public_note, 'Next version.', 'the outcome is still there');
+    },
+  },
+  {
+    module: '@timon/web-push',
+    route: '/api/push/config',
+    seed() {
+      const device = dbApi.upsertPushSubscription({ id: randomUUID(), endpoint: `https://push.example.test/${randomUUID()}`, p256dh: 'key', auth: 'auth', deviceLabel: 'Phone' });
+      return () => assert.equal(dbApi.getPushSubscriptionByEndpoint(device.endpoint)?.device_label, 'Phone', 'the device is still subscribed');
+    },
+  },
+  {
+    module: '@timon/mcp-apps',
+    route: '/api/mcp-apps',
+    seed() {
+      upsertMcp({ id: 'app-linear', name: 'app-linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp' }, appSlug: 'linear' });
+      return () => assert.equal(getMcp('app-linear')?.app_slug, 'linear', 'the connected server is still there');
+    },
+  },
+  {
+    module: '@timon/routines',
+    route: '/api/routines',
+    seed() {
+      const row = createRoutine({ name: 'Weekly review', agent_name: 'helper', prompt: 'Look back.', cron_expr: '0 9 * * 1' });
+      return () => assert.equal(dbApi.getRoutine(row.id)?.name, 'Weekly review');
+    },
+  },
 ];
 
 const allShipped = resolveBuiltins({ release: null });

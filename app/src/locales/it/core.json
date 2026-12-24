@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "Impossibile caricare i connettori. Controlla che Timon sia in esecuzione, poi ricarica la pagina.",
-    "footer": "Ogni connettore è un server MCP remoto ospitato dal suo editore, che riceve ciò che i tuoi agenti gli inviano. Lo ricevono solo gli agenti che scegli. Gli agenti su un backend che carica solo server MCP locali ignorano i connettori remoti.",
     "status": {
       "connected": "Collegato",
       "blocked": "Nome già in uso"
@@ -3169,28 +3167,6 @@
     "transfer_pending": "Il token della macchina precedente non è ancora scaduto. Attendi prima di attivare questa macchina.",
     "transfer_pending_until": "Il token della macchina precedente non è ancora scaduto: questa macchina potrà attivarsi a partire da {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "esito",
-    "resolutionHint": "Ogni modifica viene comunicata all’autore nel suo canale, con la nota pubblica. Clicca sull’esito attivo per cancellarlo.",
-    "resolutionClosesHint": "Questo esito chiude anche l’idea. Viene comunicato all’autore nel suo canale, con la nota pubblica.",
-    "fieldDuplicateOf": "duplicato di",
-    "duplicateOfInvalid": "Atteso TIM-0001 o SUG-0001.",
-    "fieldPublicNote": "nota pubblica",
-    "publicNotePlaceholder": "Due parole per l’autore: cosa è cambiato, cosa manca…",
-    "publicNoteWarning": "Visibile all’autore, da qualunque parte provenga l’idea. Tieni i dettagli privati nella descrizione.",
-    "noteOnlyWarning": "La nota verrà salvata ma non comunicata all’autore: per avvisarlo, imposta anche l’esito.",
-    "resolution": {
-      "fixed": "Risolto",
-      "declined": "Rifiutato",
-      "duplicate": "Duplicato",
-      "needs_info": "Servono info",
-      "in_progress": "In corso",
-      "planned": "Pianificato"
-    },
-    "save": "Salva l’esito",
-    "saved": "Esito salvato",
-    "saveError": "Impossibile salvare l’esito"
-  },
   "projectTodo": {
     "detail": {
       "title": "Idea #{id}",
@@ -4342,22 +4318,6 @@
     "nudgeTitle": "Finestra di contesto al {pct}%",
     "nudgeBody": "Compatta ora per continuare con un contesto più corto.",
     "nudgeAction": "Compatta"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Le notifiche push non sono disponibili qui: servono un’origine HTTPS (per esempio un indirizzo Tailscale) o localhost.",
-    "disabled": "Le notifiche push non sono configurate sul server: mancano le chiavi VAPID (TIMON_VAPID_PUBLIC_KEY e TIMON_VAPID_PRIVATE_KEY nell’archivio dei segreti). Riavvia il servizio dopo averle impostate.",
-    "denied": "Le notifiche sono bloccate per questo sito. Consentile di nuovo nelle impostazioni del browser, poi ricarica la pagina.",
-    "serverRefused": "Il server ha rifiutato l’iscrizione.",
-    "enabled": "Notifiche attivate per questo dispositivo.",
-    "disabledHere": "Notifiche disattivate per questo dispositivo.",
-    "sent": "Inviata a {count, plural, one {# dispositivo} other {# dispositivi}}.",
-    "failed": "non riuscita",
-    "on": "Le notifiche sono attive per questo dispositivo",
-    "off": "Le notifiche sono disattivate per questo dispositivo",
-    "test": "Prova",
-    "turnOff": "Disattiva",
-    "turnOn": "Attiva le notifiche per questo dispositivo"
   },
   "telemetrySettings": {
     "tab": "Privacy",

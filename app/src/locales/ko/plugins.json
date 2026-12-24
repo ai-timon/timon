@@ -182,10 +182,6 @@
         "label": "알림",
         "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       },
-      "@timon/web-push": {
-        "label": "웹 푸시",
-        "description": "Web Push를 통한 휴대폰 시스템 알림. 알림 센터와 VAPID 키가 필요합니다."
-      },
       "@timon/memory": {
         "label": "메모리",
         "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
@@ -201,14 +197,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
-      },
-      "@timon/todo-outcomes": {
-        "label": "TODO 결과",
-        "description": "TO DO 아이디어에 결과와 작성자용 공개 메모를 붙이고, todo_resolved 이벤트로 아이디어가 온 채널에 알립니다. 사용하려면 설정에서 아이디어 결과를 켜세요."
-      },
-      "@timon/routines": {
-        "label": "루틴",
-        "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
       },
       "@timon/triggers": {
         "label": "트리거",
@@ -233,10 +221,6 @@
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
-      },
-      "@timon/browser-recording": {
-        "label": "브라우저 녹화",
-        "description": "내장 브라우저에서 흐름을 녹화하고 검토한 뒤 에이전트가 스킬로 바꾸게 합니다."
       },
       "@timon/web-app": {
         "label": "웹 앱",
@@ -281,10 +265,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
-      },
-      "@timon/mcp-apps": {
-        "label": "공식 커넥터",
-        "description": "MCP 탭의 공식 커넥터: GitHub, Linear, Notion 등 게시자의 원격 MCP 서버를 한 번에 연결합니다."
       }
     },
     "install": {
@@ -610,6 +590,26 @@
       "resources-guard": {
         "label": "리소스 가드",
         "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
+      },
+      "browser-recording": {
+        "label": "브라우저 녹화",
+        "description": "내장 브라우저에서 흐름을 녹화하고 검토한 뒤 에이전트가 스킬로 바꾸게 합니다."
+      },
+      "todo-outcomes": {
+        "label": "TODO 결과",
+        "description": "TO DO 아이디어에 결과와 작성자용 공개 메모를 붙이고, todo_resolved 이벤트로 아이디어가 온 채널에 알립니다. 사용하려면 설정에서 아이디어 결과를 켜세요."
+      },
+      "web-push": {
+        "label": "웹 푸시",
+        "description": "Web Push를 통한 휴대폰 시스템 알림. 알림 센터와 VAPID 키가 필요합니다."
+      },
+      "mcp-apps": {
+        "label": "공식 커넥터",
+        "description": "MCP 탭의 공식 커넥터: GitHub, Linear, Notion 등 게시자의 원격 MCP 서버를 한 번에 연결합니다."
+      },
+      "routines": {
+        "label": "루틴",
+        "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
       }
     }
   },

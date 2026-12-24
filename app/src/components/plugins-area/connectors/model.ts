@@ -3,7 +3,7 @@
  * came from, the state it is in and the gesture that repairs it. Pure.
  */
 import type { AgentIdentitySource } from '@/components/agent-avatar';
-import type { AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import type { AppView } from './catalogue';
 
 /** A server as `GET /api/mcp` lists it: no secret, no transport. */
 export type ServerSummary = {

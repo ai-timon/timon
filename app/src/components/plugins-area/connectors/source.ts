@@ -3,7 +3,7 @@
  * connectors of the catalogue and the MCP servers of this machine, as one list
  * of the common card, each with its real state and who uses it.
  */
-import { appCardApp, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp, type AppView } from './catalogue';
 import type { AppCardCategory } from '@/components/app-card/app-card-context';
 import { agentLabel } from '@/lib/agent-display-name-rule';
 import { getLocale, t } from '@/lib/i18n';
@@ -20,8 +20,7 @@ import { providedBy } from '../provided-by';
 
 export type { ServerSummary } from './model';
 
-/** Fired by the screens that add, change or remove a server: the counts follow. */
-export const CONNECTORS_CHANGED = 'timon-connectors-changed';
+export { CONNECTORS_CHANGED } from './catalogue';
 
 export type ConnectorEntry = {
   item: AreaItem;
@@ -140,7 +139,7 @@ export function declaredFirst(entries: readonly ConnectorEntry[]): ConnectorEntr
 
 async function json<T>(url: string, signal: AbortSignal): Promise<T | null> {
   const response = await fetch(url, { cache: 'no-store', signal });
-  // The module of the official connectors can be off: there is none then.
+  // The package of the official connectors can be off or uninstalled: there is none then.
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`GET ${url} → ${response.status}`);
   return await response.json() as T;

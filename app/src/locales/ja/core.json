@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "コネクタを読み込めませんでした。Timon が実行中か確認してから、ページを再読み込みしてください。",
-    "footer": "各コネクタは提供元がホストするリモート MCP サーバーで、エージェントが送る内容を受け取ります。使えるのは選んだエージェントだけです。ローカルの MCP サーバーしか読み込まないバックエンドのエージェントは、リモートコネクタを使いません。",
     "status": {
       "connected": "接続済み",
       "blocked": "名前が使用済み"
@@ -3169,28 +3167,6 @@
     "transfer_pending": "以前のマシンのトークンがまだ期限切れになっていません。このマシンを有効化するまでお待ちください。",
     "transfer_pending_until": "以前のマシンのトークンがまだ期限切れになっていません: このマシンは {until} から有効化できます。"
   },
-  "todoOutcomes": {
-    "fieldResolution": "結果",
-    "resolutionHint": "変更のたびに、公開メモとともに作成者のチャネルで通知されます。有効な結果をクリックするとクリアされます。",
-    "resolutionClosesHint": "この結果はアイデアをクローズもします。公開メモとともに作成者のチャネルで通知されます。",
-    "fieldDuplicateOf": "重複元",
-    "duplicateOfInvalid": "TIM-0001 または SUG-0001 の形式で入力してください。",
-    "fieldPublicNote": "公開メモ",
-    "publicNotePlaceholder": "作成者への短いひとこと: 何が変わったか、何が足りないか…",
-    "publicNoteWarning": "アイデアの出所にかかわらず作成者に表示されます。非公開の詳細は説明欄に書いてください。",
-    "noteOnlyWarning": "メモは保存されますが作成者には通知されません — 通知するには、同時に結果を設定してください。",
-    "resolution": {
-      "fixed": "修正済み",
-      "declined": "見送り",
-      "duplicate": "重複",
-      "needs_info": "情報が必要",
-      "in_progress": "進行中",
-      "planned": "予定"
-    },
-    "save": "結果を保存",
-    "saved": "結果を保存しました",
-    "saveError": "結果を保存できませんでした"
-  },
   "projectTodo": {
     "detail": {
       "title": "アイデア #{id}",
@@ -4342,22 +4318,6 @@
     "nudgeTitle": "コンテキストウィンドウ {pct}%",
     "nudgeBody": "今すぐ圧縮すると、短いコンテキストで続けられます。",
     "nudgeAction": "圧縮"
-  },
-  "pushToggle": {
-    "loading": "プッシュ…",
-    "unsupported": "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。",
-    "disabled": "サーバーでプッシュが設定されていません: VAPID キーがありません (TIMON_VAPID_PUBLIC_KEY と、保管庫の TIMON_VAPID_PRIVATE_KEY)。設定したらサービスを再起動してください。",
-    "denied": "このサイトの通知はブロックされています。ブラウザーの設定で再度許可してから、ページを再読み込みしてください。",
-    "serverRefused": "サーバーがサブスクリプションを拒否しました。",
-    "enabled": "このデバイスの通知をオンにしました。",
-    "disabledHere": "このデバイスの通知をオフにしました。",
-    "sent": "{count} 台のデバイスに送信しました。",
-    "failed": "失敗",
-    "on": "このデバイスの通知はオンです",
-    "off": "このデバイスの通知はオフです",
-    "test": "テスト",
-    "turnOff": "オフにする",
-    "turnOn": "このデバイスの通知をオンにする"
   },
   "telemetrySettings": {
     "tab": "プライバシー",

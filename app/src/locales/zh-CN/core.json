@@ -5,8 +5,6 @@
     "devLogo": "显示开发版标志"
   },
   "apps": {
-    "loadFailed": "无法加载连接器。请确认 Timon 正在运行，然后重新加载页面。",
-    "footer": "每个连接器都是由发布方托管的远程 MCP 服务器，会接收你的智能体发送的内容。只有你选择的智能体能使用它。仅加载本地 MCP 服务器的后端上的智能体会跳过远程连接器。",
     "status": {
       "connected": "已连接",
       "blocked": "名称已占用"
@@ -3228,28 +3226,6 @@
     "transfer_pending": "上一台设备的令牌尚未过期。请等待令牌过期后再激活此设备。",
     "transfer_pending_until": "上一台设备的令牌尚未过期。此设备可从 {until} 起激活。"
   },
-  "todoOutcomes": {
-    "fieldResolution": "处理结果",
-    "resolutionHint": "每次变更都会连同公开备注一起通知作者，发送到其所在的频道。点击当前选中的结果可将其清除。",
-    "resolutionClosesHint": "此结果也会关闭该想法，并连同公开备注一起发送到作者所在的频道。",
-    "fieldDuplicateOf": "重复项编号",
-    "duplicateOfInvalid": "请输入 TIM-0001 或 SUG-0001 格式的编号。",
-    "fieldPublicNote": "公开备注",
-    "publicNotePlaceholder": "给作者留句话：改了什么、还缺什么…",
-    "publicNoteWarning": "无论想法来自哪里，作者都能看到这条备注。请将不宜公开的细节留在描述中。",
-    "noteOnlyWarning": "备注会保存，但不会通知作者。如需通知作者，请同时设置处理结果。",
-    "resolution": {
-      "fixed": "已修复",
-      "declined": "不采纳",
-      "duplicate": "重复",
-      "needs_info": "需要补充信息",
-      "in_progress": "进行中",
-      "planned": "已计划"
-    },
-    "save": "保存处理结果",
-    "saved": "处理结果已保存",
-    "saveError": "无法保存处理结果"
-  },
   "projectTodo": {
     "detail": {
       "title": "想法 #{id}",
@@ -4406,22 +4382,6 @@
     "nudgeTitle": "上下文窗口已使用 {pct}%",
     "nudgeBody": "立即压缩，以更短的上下文继续对话。",
     "nudgeAction": "压缩上下文"
-  },
-  "pushToggle": {
-    "loading": "正在加载推送设置…",
-    "unsupported": "此处无法使用推送通知：需要 HTTPS 来源（例如 Tailscale 地址）或 localhost。",
-    "disabled": "服务器未配置推送通知：缺少 VAPID 密钥（TIMON_VAPID_PUBLIC_KEY 和机密库中的 TIMON_VAPID_PRIVATE_KEY）。设置后请重启服务。",
-    "denied": "此网站的通知已被阻止。请在浏览器设置中重新允许通知，再刷新页面。",
-    "serverRefused": "服务器拒绝了订阅请求。",
-    "enabled": "已为此设备开启通知。",
-    "disabledHere": "已为此设备关闭通知。",
-    "sent": "已发送到 {count} 台设备。",
-    "failed": "失败",
-    "on": "此设备已开启通知",
-    "off": "此设备已关闭通知",
-    "test": "测试",
-    "turnOff": "关闭",
-    "turnOn": "为此设备开启通知"
   },
   "telemetrySettings": {
     "tab": "隐私",

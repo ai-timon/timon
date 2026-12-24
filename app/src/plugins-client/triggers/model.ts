@@ -10,6 +10,8 @@
 /** Kept here, not with the page: `routines.tsx` reads it at registration and
  *  must not load the page to do so. */
 export const TRIGGERS_MODULE = '@timon/triggers';
+/** The `routines` package, under the id the capabilities give it. */
+export const ROUTINES_MODULE = '@timon/routines';
 export const TRIGGERS_ROUTE = '/triggers';
 /** The page's former address, kept so links and bookmarks still land. */
 export const LEGACY_ROUTINES_ROUTE = '/routines';

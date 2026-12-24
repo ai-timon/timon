@@ -1,6 +1,6 @@
 {
   "brandLogo": {"menu": "Logo", "productLogo": "Show the product logo (screenshots)", "devLogo": "Show the development logo"},
-  "apps": {"loadFailed": "The connectors could not be loaded. Check that Timon is running, then reload the page.", "footer": "Each connector is a remote MCP server hosted by its publisher, which receives what your agents send it. Only the agents you choose get it. Agents on a backend that only loads local MCP servers skip remote connectors.", "status": {"connected": "Connected", "blocked": "Name taken"}, "action": {"connect": "Connect", "disconnect": "Disconnect"}, "details": {"status": {"available": "Not connected"}, "examples": "What you can ask", "keyKept": "The key is kept in Timon's secrets vault and only sent to this connector.", "vaultOff": "The secrets vault is switched off: this connector cannot be connected.", "getKey": "Get a key", "consentPending": "Sign in on the page that opened, then come back here.", "openConsent": "Open the sign-in page again", "remoteOnly": "Agents on a backend that only loads local MCP servers do not receive this connector.", "website": "Website", "privacy": "Privacy policy", "terms": "Terms of use", "connection": "Connection", "info": "Information", "developer": "Developer", "category": "Category", "signInWith": "Sign in with your {name} account in the browser.", "noAccount": "No account needed."}, "confirm": {"disconnect": "Disconnect {name}?"}, "toast": {"consentOpened": "{name}: finish signing in on the page that opened.", "connectFailed": "Could not connect {name}: {error}", "disconnected": "{name} disconnected", "disconnectFailed": "Could not disconnect {name}: {error}"}},
+  "apps": {"status": {"connected": "Connected", "blocked": "Name taken"}, "action": {"connect": "Connect", "disconnect": "Disconnect"}, "details": {"status": {"available": "Not connected"}, "examples": "What you can ask", "keyKept": "The key is kept in Timon's secrets vault and only sent to this connector.", "vaultOff": "The secrets vault is switched off: this connector cannot be connected.", "getKey": "Get a key", "consentPending": "Sign in on the page that opened, then come back here.", "openConsent": "Open the sign-in page again", "remoteOnly": "Agents on a backend that only loads local MCP servers do not receive this connector.", "website": "Website", "privacy": "Privacy policy", "terms": "Terms of use", "connection": "Connection", "info": "Information", "developer": "Developer", "category": "Category", "signInWith": "Sign in with your {name} account in the browser.", "noAccount": "No account needed."}, "confirm": {"disconnect": "Disconnect {name}?"}, "toast": {"consentOpened": "{name}: finish signing in on the page that opened.", "connectFailed": "Could not connect {name}: {error}", "disconnected": "{name} disconnected", "disconnectFailed": "Could not disconnect {name}: {error}"}},
   "pageToc": {"title": "On this page", "label": "Sections of this page"},
   "roles": {"modified": "Modified", "reset": "Reset prompt", "resetConfirm": "Restore the shipped prompt for \"{id}\"? This also discards unsaved edits.", "resetDone": "Prompt for \"{id}\" reset", "builtinPromptHint": "This prompt applies to all agents using this role. Only the prompt can be changed."},
   "chatEntry": { "unavailable": "Unable to find the main agent. Check your agents or try again.", "retry": "Retry", "openMain": "Chat with main agent", "manageAgents": "Open agents", "unreadable": "The agent list could not be read ({status}).", "unreadableNoStatus": "The agent list could not be read (daemon unreachable).", "undesignated": "No agent is designated as the main agent. Choose one:", "makeMain": "Make {name} the main agent", "makeMainFailed": "Could not designate {name}: {error}", "none": "This install has no cross-project orchestrator. Create one or give the orchestrator role to an agent without a project." },
@@ -3253,28 +3253,6 @@
     "transfer_pending": "The previous machine’s token has not expired yet. Wait before activating this machine.",
     "transfer_pending_until": "The previous machine’s token has not expired yet: this machine can activate from {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "outcome",
-    "resolutionHint": "Each change is announced to the author in their channel, with the public note. Click the active outcome to clear it.",
-    "resolutionClosesHint": "This outcome also closes the idea. It is announced to the author in their channel, with the public note.",
-    "fieldDuplicateOf": "duplicate of",
-    "duplicateOfInvalid": "Expected TIM-0001 or SUG-0001.",
-    "fieldPublicNote": "public note",
-    "publicNotePlaceholder": "A short word for the author: what changed, what is missing…",
-    "publicNoteWarning": "Visible to the author, wherever the idea came from. Keep private details in the description.",
-    "noteOnlyWarning": "The note will be saved but not announced to the author — to notify them, set the outcome at the same time.",
-    "resolution": {
-      "fixed": "Fixed",
-      "declined": "Declined",
-      "duplicate": "Duplicate",
-      "needs_info": "Needs info",
-      "in_progress": "In progress",
-      "planned": "Planned"
-    },
-    "save": "Save outcome",
-    "saved": "Outcome saved",
-    "saveError": "Could not save the outcome"
-  },
   "pullRequests": {
     "openDetail": "Open pull request #{number}: {title}",
     "detail": {"noDescription": "No description provided.", "textCut": "Cut here: the rest is on GitHub.", "more": {"timeline": "{count, plural, one {# earlier entry not shown} other {# earlier entries not shown}}", "threads": "{count, plural, one {# more thread on GitHub} other {# more threads on GitHub}}", "commits": "{count, plural, one {# more commit on GitHub} other {# more commits on GitHub}}", "files": "{count, plural, one {# more file on GitHub} other {# more files on GitHub}}", "checks": "{count, plural, one {# more check on GitHub} other {# more checks on GitHub}}", "comments": "{count, plural, one {# more reply on GitHub} other {# more replies on GitHub}}", "people": "and {count} more"}, "reviewState": {"approved": "Approved", "changes_requested": "Changes requested", "commented": "Reviewed", "dismissed": "Dismissed", "pending": "Pending"}, "hiddenComment": "This comment was hidden on GitHub.", "event": {"labeled": "added the label", "unlabeled": "removed the label", "forcePushed": "force-pushed the branch", "compare": "Compare the two heads on GitHub"}, "reactions": "Reactions", "reaction": "{count, plural, one {# reaction {emoji}} other {# reactions {emoji}}}", "thread": {"resolved": "Resolved", "open": "Unresolved", "outdated": "Outdated", "noFile": "Whole pull request", "line": "line {line}"}, "threadsTitle": "Review threads", "threadsCount": "{open} unresolved of {total}", "threadsError": "The review threads could not be read: {detail}", "noCommits": "No commits.", "openCommit": "Open the commit on GitHub", "checkLog": "Show the end of the log", "openCheck": "Open the check on GitHub", "emptyLog": "The log is empty.", "logCut": "Only the end of the log is shown.", "noChecks": "No checks on this pull request.", "checksUnreadable": "The account Timon signs in with cannot read this pull request's checks (a fine-grained token cannot). Read them on GitHub.", "checksSummary": "{fail} failed · {pending} pending · {pass} passed · {skipped} skipped", "fileCut": "This file's diff is cut here: the rest is on GitHub.", "noFiles": "No files changed.", "filesSummary": "{files, plural, one {# file changed} other {# files changed}}", "fileThreads": "{count, plural, one {# thread} other {# threads}}", "noPatch": "No diff for this file (binary, renamed, or past the diff's limit).", "reviewers": "Reviewers", "assignees": "Assignees", "labels": "Labels", "milestone": "Milestone", "issues": "Issues it closes", "job": "Timon job", "refresh": "Read again from GitHub", "description": "The pull request as GitHub shows it: conversation, commits, checks and files.", "state": {"open": "Open", "draft": "Draft", "merged": "Merged", "closed": "Closed"}, "branches": "wants to merge {commits, plural, one {# commit} other {# commits}} into {base} from {head}", "opened": "opened", "actions": "Actions on the pull request", "box": {"label": "Merge status", "showChecks": "Show the checks", "reading": "Reading the pull request on GitHub…", "checks": {"none": "No checks", "unreadable": "Checks not readable with this account", "failed": "Some checks failed", "pending": "Some checks are still running", "passed": "All checks passed"}, "checksCount": "{pass} passed · {fail} failed · {pending} running", "merge": {"ready": "No conflicts with the base branch", "conflict": "This branch has conflicts with the base branch", "behind": "This branch is behind the base branch", "blocked": "Merging is blocked by the base branch's rules", "draft": "This pull request is still a draft", "unknown": "GitHub is still checking whether it can merge", "merged": "Merged", "closed": "Closed without being merged"}, "decision": {"approved": "Approved", "changes_requested": "Changes requested", "review_required": "A review is required"}}, "timonVerdict": "Timon: {verdict}", "retry": "Try again", "tab": {"conversation": "Conversation", "commits": "Commits", "checks": "Checks", "files": "Files"}},
@@ -4616,22 +4594,6 @@
     "nudgeTitle": "Context window at {pct}%",
     "nudgeBody": "Compact now to keep going with a shorter context.",
     "nudgeAction": "Compact"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is unavailable here: it needs an HTTPS origin (for example a Tailscale address) or localhost.",
-    "disabled": "Push is not configured on the server: the VAPID keys are missing (TIMON_VAPID_PUBLIC_KEY, and TIMON_VAPID_PRIVATE_KEY in the vault). Restart the service once they are set.",
-    "denied": "Notifications are blocked for this site. Allow them again in the browser settings, then reload the page.",
-    "serverRefused": "The server refused the subscription.",
-    "enabled": "Notifications turned on for this device.",
-    "disabledHere": "Notifications turned off for this device.",
-    "sent": "Sent to {count, plural, one {# device} other {# devices}}.",
-    "failed": "failed",
-    "on": "Notifications are on for this device",
-    "off": "Notifications are off for this device",
-    "test": "Test",
-    "turnOff": "Turn off",
-    "turnOn": "Turn on notifications for this device"
   },
   "privacySettings": {
     "section": "Kept on this computer",

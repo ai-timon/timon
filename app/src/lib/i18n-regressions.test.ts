@@ -30,7 +30,7 @@ test('keys built at run time exist in English (SUG-0024, TIM-0054)', () => {
 });
 
 test('the push toggle names no machine of ours (TODO #628)', () => {
-  assert.doesNotMatch(source('../components/push-toggle.tsx'), /taile\d+\.ts\.net/, 'a personal Tailscale host leaked into the UI');
+  assert.doesNotMatch(source('../../../plugins/web-push/src/push-toggle.tsx'), /taile\d+\.ts\.net/, 'a personal Tailscale host leaked into the UI');
 });
 
 test('French copy without an accent stays out of the vault graph and the memory page (TODO #640, #793)', () => {

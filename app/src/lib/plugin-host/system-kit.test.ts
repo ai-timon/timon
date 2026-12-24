@@ -8,11 +8,12 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel',
-  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
-  'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen',
-  'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useIslandBus',
+  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'connectorCategories', 'copyToClipboard',
+  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf',
+  'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat', 'openTerminalWindow', 'postProjectAction',
+  'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'scopeFromKey',
+  'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useIslandBus',
   'whileZoneVisible',
 ];
 

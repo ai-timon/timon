@@ -117,6 +117,26 @@
     {
       "pkg": "@timon-ai/plugin-resources-guard",
       "source": "../plugins/resources-guard"
+    },
+    {
+      "pkg": "@timon-ai/plugin-browser-recording",
+      "source": "../plugins/browser-recording"
+    },
+    {
+      "pkg": "@timon-ai/plugin-todo-outcomes",
+      "source": "../plugins/todo-outcomes"
+    },
+    {
+      "pkg": "@timon-ai/plugin-web-push",
+      "source": "../plugins/web-push"
+    },
+    {
+      "pkg": "@timon-ai/plugin-mcp-apps",
+      "source": "../plugins/mcp-apps"
+    },
+    {
+      "pkg": "@timon-ai/plugin-routines",
+      "source": "../plugins/routines"
     }
   ]
 }

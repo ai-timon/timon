@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "De connectors konden niet worden geladen. Controleer of Timon draait en herlaad de pagina.",
-    "footer": "Elke connector is een externe MCP-server van de uitgever, die ontvangt wat je agents ernaar sturen. Alleen de agents die je kiest, krijgen hem. Agents op een backend die alleen lokale MCP-servers laadt, slaan externe connectors over.",
     "status": {
       "connected": "Gekoppeld",
       "blocked": "Naam bezet"
@@ -3169,28 +3167,6 @@
     "transfer_pending": "Het token van de vorige machine is nog niet verlopen. Wacht voordat je deze machine activeert.",
     "transfer_pending_until": "Het token van de vorige machine is nog niet verlopen: deze machine kan worden geactiveerd vanaf {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "uitkomst",
-    "resolutionHint": "Elke wijziging wordt de auteur in zijn kanaal gemeld, met de openbare notitie. Klik op de actieve uitkomst om haar te wissen.",
-    "resolutionClosesHint": "Deze uitkomst sluit ook het idee. Ze wordt de auteur in zijn kanaal gemeld, met de openbare notitie.",
-    "fieldDuplicateOf": "duplicaat van",
-    "duplicateOfInvalid": "Verwacht: TIM-0001 of SUG-0001.",
-    "fieldPublicNote": "openbare notitie",
-    "publicNotePlaceholder": "Een kort woord voor de auteur: wat er is veranderd, wat ontbreekt…",
-    "publicNoteWarning": "Zichtbaar voor de auteur, waar het idee ook vandaan kwam. Houd privédetails in de beschrijving.",
-    "noteOnlyWarning": "De notitie wordt opgeslagen maar niet aan de auteur gemeld — stel tegelijk de uitkomst in om hem te verwittigen.",
-    "resolution": {
-      "fixed": "Opgelost",
-      "declined": "Afgewezen",
-      "duplicate": "Duplicaat",
-      "needs_info": "Info nodig",
-      "in_progress": "Bezig",
-      "planned": "Gepland"
-    },
-    "save": "Uitkomst opslaan",
-    "saved": "Uitkomst opgeslagen",
-    "saveError": "De uitkomst kon niet worden opgeslagen"
-  },
   "projectTodo": {
     "detail": {
       "title": "Idee #{id}",
@@ -4342,22 +4318,6 @@
     "nudgeTitle": "Contextvenster op {pct}%",
     "nudgeBody": "Comprimeer nu om verder te gaan met een kortere context.",
     "nudgeAction": "Comprimeren"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
-    "disabled": "Push is niet ingesteld op de server: de VAPID-sleutels ontbreken (TIMON_VAPID_PUBLIC_KEY, en TIMON_VAPID_PRIVATE_KEY in de kluis). Herstart de dienst zodra ze zijn ingesteld.",
-    "denied": "Meldingen zijn geblokkeerd voor deze site. Sta ze opnieuw toe in de browserinstellingen en herlaad de pagina.",
-    "serverRefused": "De server weigerde het abonnement.",
-    "enabled": "Meldingen ingeschakeld voor dit apparaat.",
-    "disabledHere": "Meldingen uitgeschakeld voor dit apparaat.",
-    "sent": "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
-    "failed": "mislukt",
-    "on": "Meldingen staan aan voor dit apparaat",
-    "off": "Meldingen staan uit voor dit apparaat",
-    "test": "Testen",
-    "turnOff": "Uitschakelen",
-    "turnOn": "Meldingen inschakelen voor dit apparaat"
   },
   "telemetrySettings": {
     "tab": "Privacy",

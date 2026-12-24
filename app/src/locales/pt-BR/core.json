@@ -1,7 +1,5 @@
 {
   "apps": {
-    "loadFailed": "Não foi possível carregar os conectores. Verifique se o Timon está em execução e recarregue a página.",
-    "footer": "Cada conector é um servidor MCP remoto hospedado pelo seu editor, que recebe o que seus agentes enviam. Só os agentes que você escolher o recebem. Agentes em um backend que só carrega servidores MCP locais ignoram conectores remotos.",
     "status": {
       "connected": "Conectado",
       "blocked": "Nome em uso"
@@ -3169,28 +3167,6 @@
     "transfer_pending": "O token da máquina anterior ainda não expirou. Aguarde antes de ativar esta máquina.",
     "transfer_pending_until": "O token da máquina anterior ainda não expirou: esta máquina poderá ser ativada a partir de {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "resultado",
-    "resolutionHint": "Cada alteração é comunicada ao autor no canal dele, com a nota pública. Clique no resultado ativo para limpá-lo.",
-    "resolutionClosesHint": "Este resultado também encerra a ideia. Ele é comunicado ao autor no canal dele, com a nota pública.",
-    "fieldDuplicateOf": "duplicata de",
-    "duplicateOfInvalid": "Esperado TIM-0001 ou SUG-0001.",
-    "fieldPublicNote": "nota pública",
-    "publicNotePlaceholder": "Uma palavra curta para o autor: o que mudou, o que falta…",
-    "publicNoteWarning": "Visível ao autor, seja qual for a origem da ideia. Mantenha detalhes privados na descrição.",
-    "noteOnlyWarning": "A nota será salva, mas não comunicada ao autor: para notificá-lo, defina o resultado ao mesmo tempo.",
-    "resolution": {
-      "fixed": "Corrigido",
-      "declined": "Recusado",
-      "duplicate": "Duplicata",
-      "needs_info": "Precisa de info",
-      "in_progress": "Em andamento",
-      "planned": "Planejado"
-    },
-    "save": "Salvar resultado",
-    "saved": "Resultado salvo",
-    "saveError": "Não foi possível salvar o resultado"
-  },
   "projectTodo": {
     "detail": {
       "title": "Ideia #{id}",
@@ -4342,22 +4318,6 @@
     "nudgeTitle": "Janela de contexto em {pct}%",
     "nudgeBody": "Compacte agora para continuar com um contexto menor.",
     "nudgeAction": "Compactar"
-  },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "O push não está disponível aqui: ele exige uma origem HTTPS (por exemplo, um endereço Tailscale) ou localhost.",
-    "disabled": "O push não está configurado no servidor: faltam as chaves VAPID (TIMON_VAPID_PUBLIC_KEY e TIMON_VAPID_PRIVATE_KEY no cofre). Reinicie o serviço depois de defini-las.",
-    "denied": "As notificações estão bloqueadas para este site. Permita-as novamente nas configurações do navegador e recarregue a página.",
-    "serverRefused": "O servidor recusou a inscrição.",
-    "enabled": "Notificações ativadas neste dispositivo.",
-    "disabledHere": "Notificações desativadas neste dispositivo.",
-    "sent": "Enviado para {count, plural, one {# dispositivo} other {# dispositivos}}.",
-    "failed": "falhou",
-    "on": "As notificações estão ativadas neste dispositivo",
-    "off": "As notificações estão desativadas neste dispositivo",
-    "test": "Testar",
-    "turnOff": "Desativar",
-    "turnOn": "Ativar as notificações neste dispositivo"
   },
   "telemetrySettings": {
     "tab": "Privacidade",

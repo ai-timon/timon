@@ -35,16 +35,12 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   // The chat's Skills and MCP cards (TODO #357). Their routes stay in the core agents module.
   { id: '@timon/skills-widget', name: './plugins-bundled/skills-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   { id: '@timon/mcp-widget', name: './plugins-bundled/mcp-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
-  // The Apps catalogue: remote MCP servers of their publishers, connected in one click (TODO #832).
-  // MCP storage, OAuth and launch stay in the core agents module.
-  { id: '@timon/mcp-apps', name: './plugins-bundled/mcp-apps/index.js', tier: 'std', dependsOn: ['@timon/agents'] },
   // Agents' Google accounts (Gmail, Calendar, Drive through Google's own MCP servers,
   // docs/ADR-GOOGLE-AGENTS-CONNECTOR.md). Its consent comes back on the OAuth callback of
   // the agents module; its tokens live in the vault and nowhere else.
   { id: '@timon/google-connector', name: './plugins-bundled/google-connector/index.js', tier: 'std', dependsOn: ['@timon/agents', '@timon/secrets-vault'] },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
-  { id: '@timon/web-push', name: './plugins-bundled/web-push/index.js', tier: 'opt', dependsOn: ['@timon/notifications'] },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
   { id: '@timon/memory', name: './plugins-bundled/memory/index.js', tier: 'opt' },
   // Runs without git: only the code, review and merge tasks of a git project
@@ -53,9 +49,7 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/kanban', name: './plugins-bundled/kanban/index.js', tier: 'std', recommends: { git: 'code, review and merge tasks of a git project are refused' } },
   { id: '@timon/git', name: './plugins-bundled/git/index.js', tier: 'std', requires: ['git'] },
   { id: '@timon/kanban-code', name: './plugins-bundled/kanban-code/index.js', tier: 'dev', requires: ['git'], licensed: true, dependsOn: ['@timon/kanban', '@timon/git'] },
-  { id: '@timon/todo-outcomes', name: './plugins-bundled/todo-outcomes/index.js', tier: 'opt', dependsOn: ['@timon/kanban'] },
   { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std', dependsOn: ['@timon/kanban'] },
-  { id: '@timon/routines', name: './plugins-bundled/routines/index.js', tier: 'std', dependsOn: ['@timon/kanban'] },
   // No `dependsOn`: workflows only inject core services and spawn their own
   // missions; the trigger action follows `triggers` through an optional sub-fiber.
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
@@ -63,8 +57,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agent-chat', name: './plugins-bundled/agent-chat/client.js', tier: 'std', clientOnly: true },
   { id: '@timon/vault', name: './plugins-bundled/vault/index.js', tier: 'opt' },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
-  // Recording a flow in the built-in browser and turning it into a skill (TODO #461).
-  { id: '@timon/browser-recording', name: './plugins-bundled/browser-recording/index.js', tier: 'opt', dependsOn: ['@timon/browser-embedded'] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   { id: '@timon/gpt-live', name: './plugins-bundled/gpt-live/index.js', tier: 'opt' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.

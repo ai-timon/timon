@@ -100,7 +100,7 @@ export type ResolvedSetting = {
 
 export const SETTINGS: SettingDef[] = [
   // ── Backlog ───────────────────────────────────────────────────────────
-  { key: 'TIMON_TODO_OUTCOME_ENABLED', type: 'bool', default: false, group: 'Backlog', owner: '@timon/todo-outcomes',
+  { key: 'TIMON_TODO_OUTCOME_ENABLED', type: 'bool', default: false, group: 'Backlog', owner: 'todo-outcomes',
     label: 'Idea outcomes',
     description: "Shows the Outcome block on backlog ideas and accepts resolution, public note and duplicate reference. "
       + "Meant for a community-feedback setup (a bot relaying outcomes to idea authors); off by default." },
@@ -617,12 +617,12 @@ export const SETTINGS: SettingDef[] = [
 
   // ── Backup ────────────────────────────────────────────────────────────
   // Read by the nightly backup (routines.ts) right after each archive.
-  { key: 'TIMON_BACKUP_KEEP', type: 'int', default: 7, group: 'Backup', owner: '@timon/routines', unit: 'archives',
+  { key: 'TIMON_BACKUP_KEEP', type: 'int', default: 7, group: 'Backup', owner: 'routines', unit: 'archives',
     min: 1, max: 3650,
     label: 'Backups kept',
     description: "Number of nightly archives kept in the backups folder of the Timon home. "
       + "Right after each backup, the oldest ones beyond this number are deleted." },
-  { key: 'TIMON_BACKUP_MAX_AGE_DAYS', type: 'int', default: 0, group: 'Backup', owner: '@timon/routines', unit: 'days',
+  { key: 'TIMON_BACKUP_MAX_AGE_DAYS', type: 'int', default: 0, group: 'Backup', owner: 'routines', unit: 'days',
     min: 0, max: 3650,
     label: 'Delete backups older than',
     description: "Archives older than this are deleted right after each backup, whatever their number. "
@@ -717,7 +717,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_PUBLIC_APP_URL', type: 'string', default: 'http://timon.localhost', group: 'Infra', advanced: true,
     label: 'Public app URL',
     description: "Where the user returns after an OAuth dance." },
-  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-recording', unit: 'days',
+  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-recording', unit: 'days',
     label: 'Keep unlearned browser recordings',
     description: 'Recordings not turned into a skill are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
   { key: 'TIMON_BROWSER_ANNOTATION_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-annotations', unit: 'days',
@@ -726,9 +726,9 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS', type: 'int', default: 1, group: 'Infra', owner: 'browser-annotations', unit: 'days',
     label: 'Keep resolved browser annotations',
     description: 'Resolved or dismissed annotations are deleted this many days after their resolution. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_VAPID_SUBJECT', type: 'string', default: 'mailto:timon@localhost', group: 'Infra', owner: '@timon/web-push', advanced: true,
+  { key: 'TIMON_VAPID_SUBJECT', type: 'string', default: 'mailto:timon@localhost', group: 'Infra', owner: 'web-push', advanced: true,
     label: 'VAPID subject (Web Push)' },
-  { key: 'TIMON_VAPID_PUBLIC_KEY', type: 'string', default: '', group: 'Infra', owner: '@timon/web-push', advanced: true,
+  { key: 'TIMON_VAPID_PUBLIC_KEY', type: 'string', default: '', group: 'Infra', owner: 'web-push', advanced: true,
     label: 'VAPID public key',
     description: "The PRIVATE key stays out of the registry (secret, env or secrets.env only)." },
   { key: 'TIMON_ALLOW_HTTP', type: 'bool', default: false, group: 'Infra', advanced: true,
