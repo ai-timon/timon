@@ -10,7 +10,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -38,14 +39,6 @@ for (const name of packages) {
     assert.deepEqual(await staleOutputs(dir), [], `run \`node scripts/build-package.mjs plugins/${name}\` and commit lib/`);
   });
 
-  test(`${name}: both halves type-check`, async () => {
-    for (const config of ['tsconfig.json', 'tsconfig.client.json'].filter((file) => existsSync(join(dir, file)))) {
-      const { stdout } = await promisify(execFile)(process.execPath, [TSC, '-p', join(dir, config)], { cwd: dir })
-        .catch((err: { stdout?: string }) => ({ stdout: err.stdout || String(err) }));
-      assert.equal(stdout.trim(), '', config);
-    }
-  });
-
   if (existsSync(join(dir, 'locales'))) {
     test(`${name}: every language of the app, with the keys of English`, () => {
       const tags = readdirSync(join(REPO, 'app', 'src', 'locales')).filter((tag) => existsSync(join(REPO, 'app', 'src', 'locales', tag, 'meta.json')));
@@ -53,4 +46,36 @@ for (const name of packages) {
       for (const tag of tags) assert.deepEqual(keys(json(join(dir, 'locales', `${tag}.json`))), english, tag);
     });
   }
+}
+
+/**
+ * The halves whose config reads the same, checked as one program: each run
+ * loads the types of the whole daemon or app, and one run per package outgrew
+ * the time a test file has. A mistake is named by its path.
+ */
+const programs = new Map<string, { half: string; names: string[] }>();
+for (const half of ['tsconfig.json', 'tsconfig.client.json']) {
+  for (const name of packages) {
+    const file = join(PLUGINS, name, half);
+    if (!existsSync(file)) continue;
+    const key = `${half}\n${readFileSync(file, 'utf8')}`;
+    const program = programs.get(key) ?? { half, names: [] };
+    program.names.push(name);
+    programs.set(key, program);
+  }
+}
+
+for (const { half, names } of programs.values()) {
+  test(`${names.join(', ')}: ${half} type-checks`, async (t) => {
+    const first = join(PLUGINS, names[0]!, half);
+    const include = names.flatMap((name) => (json(first).include as string[]).map((file) => join(PLUGINS, name, file)));
+    const dir = mkdtempSync(join(tmpdir(), 'timon-package-types-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ extends: first, include }));
+    const run = (args: string[]) => promisify(execFile)(process.execPath, [TSC, '-p', join(dir, 'tsconfig.json'), ...args], { cwd: join(PLUGINS, names[0]!), maxBuffer: 64 * 1024 * 1024 })
+      .then(({ stdout }) => stdout, (err: { stdout?: string }) => err.stdout || String(err));
+    const listed = (await run(['--listFilesOnly'])).split('\n').map((line) => resolve(line.trim()));
+    for (const name of names) assert.ok(listed.some((file) => file.startsWith(join(PLUGINS, name, 'src'))), `${name} is in the program`);
+    assert.equal((await run([])).trim(), '');
+  });
 }
