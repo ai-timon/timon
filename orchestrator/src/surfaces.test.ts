@@ -24,6 +24,7 @@ const {
   viewerMayChooseChrome,
   viewerSurfacesUnrestricted,
 } = await import('./users/surfaces.js');
+const { PACKAGED_MODULES } = await import('./kernel/legacy-ids.js');
 const { SETUP_ROLE_PRESETS } = await import('../tests/helpers/presets.js');
 
 const employee = SETUP_ROLE_PRESETS.find((p) => p.key === 'employee')!.permissions;
@@ -426,4 +427,26 @@ test('T.7: choosing a theme requires theme:<short> or plugin:<id>; refusal is si
   assert.equal(resolveChromeChoice(gallery, withTheme, 'blank-layout', 'layout'), null);
   const withLayout = { ...ada, permissions: [...employee, 'layout:blank-layout'] };
   assert.equal(resolveChromeChoice([blankLayout], withLayout, 'blank-layout', 'layout')?.id, 'blank-layout');
+});
+
+test('a role written for a module still opens the package it became, and only that one', () => {
+  const [module, id] = Object.entries(PACKAGED_MODULES)[0]!;
+  const packaged = plugin({ id, kind: ['widget', 'page'], route: '/former' });
+  const kinds = [...packaged.kind, 'page:/former'];
+  const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
+
+  for (const grant of [`plugin:${module}`, `plugin:${id}`, `widget:${id}`, 'page:/former']) {
+    const viewer = holding(grant);
+    assert.equal(pluginVisible(packaged, viewer), true, grant);
+    assert.equal(thirdPartyAssetVisible(viewer, id, kinds), true, `${grant}: its code follows its surface`);
+    const surfaces = surfacesForViewer(viewer, [packaged]);
+    assert.ok(!surfaces.all && surfaces.plugins.includes(module), `${grant}: the interface may ask by the former id`);
+  }
+  assert.equal(thirdPartyPluginVisible(holding(`plugin:${module}`), id), true);
+  assert.equal(thirdPartyPluginVisible(holding(`widget:${id}`), id), false, 'a card is not the whole package');
+
+  assert.equal(pluginVisible(packaged, holding()), false);
+  assert.equal(thirdPartyAssetVisible(holding(), id, kinds), false);
+  const other = plugin({ id: 'acme-crm' });
+  assert.equal(pluginVisible(other, holding('widget:acme-crm', `plugin:${module}`)), false, 'no other package gains by it');
 });

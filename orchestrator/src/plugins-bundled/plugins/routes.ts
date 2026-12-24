@@ -68,7 +68,8 @@ function pluginKindsOf(req: { app: { get(key: string): unknown; set(key: string,
   // `list()`, not `publicPlugins()`: this runs on every asset request (a
   // gallery page fires one per card), and building the public shape of every
   // installed plugin to read one `kind` would pay N times for one lookup.
-  return loader.list().find((s) => s.id === id)?.manifest?.kind ?? [];
+  const manifest = loader.list().find((s) => s.id === id)?.manifest;
+  return manifest ? [...manifest.kind, ...(manifest.route ? [`page:${manifest.route}`] : [])] : [];
 }
 
 function settingKvKey(key: string): string {

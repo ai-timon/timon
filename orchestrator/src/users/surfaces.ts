@@ -16,6 +16,7 @@
  * the daemon-token) carries `*` and so does a grant of `*` itself
  * (Administration preset).
  */
+import { formerModuleId } from '../kernel/legacy-ids.js';
 import { BUNDLED_IDENTITY } from '../plugins/bundled-identity.js';
 import type { PluginPublic } from '../plugins/public.js';
 import { userAllows } from './permissions.js';
@@ -79,6 +80,21 @@ export function viewerAllows(viewer: DbViewer | null | undefined, permission: st
 }
 
 /**
+ * `plugin:<id>`. A module that became a package kept the roles written for the
+ * module: they name it by its former id, and nobody rewrites a role by hand
+ * because a feature moved into a package.
+ */
+function viewerAllowsPlugin(viewer: DbViewer | null | undefined, id: string): boolean {
+  if (viewerAllows(viewer, `plugin:${id}`)) return true;
+  const former = formerModuleId(id);
+  return former !== null && viewerAllows(viewer, `plugin:${former}`);
+}
+
+/** Its surfaces open it one by one, as for the modules it was one of. */
+const opensBySurface = (plugin: Pick<PluginPublic, 'id' | 'source'>): boolean =>
+  plugin.source === 'bundled' || formerModuleId(plugin.id) !== null;
+
+/**
  * A third-party plugin is visible with `plugin:<id>` (or `plugin:*` / `*`),
  * or — when it is a `kind: theme` / `kind: layout` — with the matching
  * `theme:<short>` / `layout:<short>` grant. That is the
@@ -89,7 +105,7 @@ export function viewerAllows(viewer: DbViewer | null | undefined, permission: st
  */
 export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | undefined): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
-  if (viewerAllows(viewer, `plugin:${plugin.id}`)) return true;
+  if (viewerAllowsPlugin(viewer, plugin.id)) return true;
   const short = shortPluginId(plugin.id);
   // Chrome surface grants cross the bundled line (`docs/MULTI-THEME.md`
   // §3.3): a role allowed to wear a third-party theme or layout must see it
@@ -97,7 +113,7 @@ export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | un
   // only; other surfaces from the same package stay behind `plugin:<id>`.
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (plugin.kind.includes('layout') && viewerAllows(viewer, `layout:${short}`)) return true;
-  if (plugin.source !== 'bundled') return false;
+  if (!opensBySurface(plugin)) return false;
   if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) return true;
   if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
@@ -149,8 +165,13 @@ export function surfacesForViewer(
   }
 
   for (const plugin of plugins) {
-    if (pluginVisible(plugin, viewer)) pluginIds.add(plugin.id);
-    if (plugin.source === 'bundled') {
+    if (pluginVisible(plugin, viewer)) {
+      pluginIds.add(plugin.id);
+      // The interface still asks by the former id where a surface of its own leads to the package.
+      const former = formerModuleId(plugin.id);
+      if (former) pluginIds.add(former);
+    }
+    if (opensBySurface(plugin)) {
       if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) pages.add(plugin.route);
       const short = shortPluginId(plugin.id);
       if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) {
@@ -233,7 +254,7 @@ export function thirdPartyPluginVisible(
   id: string,
 ): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
-  return viewerAllows(viewer, `plugin:${id}`);
+  return viewerAllowsPlugin(viewer, id);
 }
 
 /**
@@ -242,7 +263,7 @@ export function thirdPartyPluginVisible(
  * resolved package kind really contains `theme` / `layout`
  * (`docs/MULTI-THEME.md` §3.3).
  *
- * `kinds` is the resolved identity of that id, read from the loader at the
+ * `kinds` is the resolved identity of that id (its `kind`, and `page:<route>` for the page it has), read from the loader at the
  * route (`plugins-bundled/plugins/routes.ts`), never inferred from the
  * permission. An id the loader does not know yields an empty list, which
  * falls back to the strict `plugin:<id>` curtain — absence of kind is never
@@ -260,6 +281,11 @@ export function thirdPartyAssetVisible(
   const short = shortPluginId(id);
   if (kinds.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (kinds.includes('layout') && viewerAllows(viewer, `layout:${short}`)) return true;
+  // The card of a former module opens on its own; its page needs its code just as much.
+  if (formerModuleId(id) !== null) {
+    if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
+    if (kinds.some((entry) => entry.startsWith('page:') && viewerAllows(viewer, entry))) return true;
+  }
   return false;
 }
 
@@ -278,7 +304,7 @@ export function viewerMayChooseChrome(
   nature: ChromeNature,
 ): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
-  if (viewerAllows(viewer, `plugin:${plugin.id}`)) return true;
+  if (viewerAllowsPlugin(viewer, plugin.id)) return true;
   const short = shortPluginId(plugin.id);
   return nature === 'theme'
     ? viewerAllows(viewer, `theme:${short}`)
