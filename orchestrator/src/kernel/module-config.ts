@@ -12,8 +12,7 @@
  * (licence, host capabilities, `core` tier). We only give it to read what
  * the config says, and write into it.
  */
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { mutationLicenseState } from '../license/runtime.js';
+import { assertCompositionMutable, mutationLicenseState } from '../license/index.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { CONFIG_FILE, loadConfig } from '../config/load.js';
 import type { ModuleSetting } from '../config/schema.js';

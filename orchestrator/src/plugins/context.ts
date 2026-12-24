@@ -91,8 +91,7 @@ import {
   type PluginCaller,
   type PluginUser,
 } from './als.js';
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { assertCompositionMutable, licenseState } from '../license/index.js';
 import { assertExecAllowed, assertFetchAllowed, assertSpawnAllowed, grantedKanbanProjects, PluginPolicyError, requestPluginHttpHost, requestPluginPolicyPermission } from './policy.js';
 import { maybeUserConnectionService, userConnectionService } from './user-connections.js';
 import { requestPluginMcpAttach } from './mcp-attach.js';

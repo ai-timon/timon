@@ -1,6 +1,4 @@
-import { fixedComposition, licenseCurrentlyValid } from '../license/capabilities.js';
-import type { LicenseState } from '../license/license.js';
-import { mutationLicenseState } from '../license/runtime.js';
+import { fixedComposition, licenseCurrentlyValid, type LicenseState, mutationLicenseState } from '../license/index.js';
 import { pemFromJwkX } from '../license/pubkey.js';
 
 /** Third-party plugin admission keys. The private key never lives here. */

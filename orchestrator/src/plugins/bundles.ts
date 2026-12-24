@@ -1,5 +1,4 @@
-import { fixedComposition } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { fixedComposition, licenseState } from '../license/index.js';
 /**
  * Server of the browser halves — `GET /plugins/<id>/client.js?rev=<hash>`
  * (§10.8 of the plan).

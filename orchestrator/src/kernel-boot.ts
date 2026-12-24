@@ -114,10 +114,9 @@ import { attachPluginLoader, galleryPlugins, loaderFromApp, publicPlugins, setGa
 import { mascotPartsOf } from './plugins/mascot-packs.js';
 import { setMascotPartSource } from './agent-look.js';
 import { applyLicensedSurfaces } from './kernel/routes/license.js';
-import { effectiveEdition } from './license/license.js';
+import { effectiveEdition, entitledTo, licenseState, whiteLabelAllowed } from './license/index.js';
 import { bootLicenseState, startLicenseRefresh } from './license/refresh.js';
-import { licenseState, setLicenseState } from './license/runtime.js';
-import { entitledTo, whiteLabelAllowed } from './license/capabilities.js';
+import { setLicenseState } from './license/runtime.js';
 import { createBetaGate } from './license/beta-gate.js';
 import { createProjectSharingGate } from './users/sharing-gate.js';
 import { createTeamGate } from './users/team-access.js';

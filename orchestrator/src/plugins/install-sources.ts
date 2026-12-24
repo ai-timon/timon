@@ -46,8 +46,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CONFIG_FILE, config } from '../config/load.js';
 import { getHost } from '../host/index.js';
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { mutationLicenseState } from '../license/runtime.js';
+import { assertCompositionMutable, mutationLicenseState } from '../license/index.js';
 import { PLUGINS_DIR, TIMON_HOME } from '../paths.js';
 import { resolveBuiltins } from './builtin.js';
 import { resolveCoverFile } from './covers.js';

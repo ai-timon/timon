@@ -41,7 +41,7 @@ import { isSealed } from '../../secrets/box.js';
 import { sealPluginKvValue } from '../../secrets/plugins.js';
 import { forbidden, rejectIfDenied, rejectIfNotSuperadmin, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
 import { filterGallery, pluginVisible, thirdPartyPluginVisible } from '../../users/surfaces.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { LicenseCapabilityError } from '../../license/index.js';
 import { collectUsage } from '../../usage.js';
 import {
   PluginWebhookSecretError, pluginWebhookStatus, revokePreviousPluginWebhookSecret, rotatePluginWebhookSecret,

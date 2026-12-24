@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { BRAND } from '../../brand.js';
 import { paidRightsLapse, renewLicenseNow } from '../../license/refresh.js';
-import { licenseState } from '../../license/runtime.js';
+import { licenseState } from '../../license/index.js';
 import { LICENSE_FILE } from '../../paths.js';
 import { ArchiveError, fetchCatalogArchive } from './archive.js';
 import type { FetchLike } from './client.js';

@@ -16,8 +16,7 @@ import { closeUserConnections } from './users/live-connections.js';
 import { pluginActive } from './plugins/plugin-activity.js';
 import { isReadOnlySource } from './read-only-mark.js';
 import Database from 'better-sqlite3';
-import { mutationLicenseState } from './license/runtime.js';
-import { assertAccountWrite } from './license/capabilities.js';
+import { assertAccountWrite, mutationLicenseState } from './license/index.js';
 import { randomUUID } from 'node:crypto';
 import {
   DuplicateEmailError,

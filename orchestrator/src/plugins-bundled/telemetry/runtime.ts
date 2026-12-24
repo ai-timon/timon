@@ -17,7 +17,7 @@ import { config } from '../../config/load.js';
 import { dbApi } from '../../db.js';
 import { timonVersion, packagedDaemon } from '../../data-version.js';
 import { daemonMode, stdoutIsJournal } from '../../system-info.js';
-import { licenseState } from '../../license/runtime.js';
+import { licenseState } from '../../license/index.js';
 import { agentModelOn, loadConfig } from '../../agent-config.js';
 import { implicitBackendName } from '../../backends/index.js';
 import { catalogBackend } from '../../backends/catalog.js';

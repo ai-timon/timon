@@ -14,8 +14,7 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
-import { assertCompositionMutable, LicenseCapabilityError } from '../../license/capabilities.js';
-import { mutationLicenseState } from '../../license/runtime.js';
+import { assertCompositionMutable, LicenseCapabilityError, mutationLicenseState } from '../../license/index.js';
 import { removePlugin, type InstallOptions, type RemoveResult } from '../../plugins/install.js';
 import { loaderFromApp } from '../../plugins/runtime.js';
 import { planUninstall, UninstallRefusal, type UninstallPlan, type UninstallPlanOptions } from '../../plugins/uninstall-plan.js';
