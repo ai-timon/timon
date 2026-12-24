@@ -1,4 +1,4 @@
-import '../../test-home.js';
+import '../test-home.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -6,9 +6,9 @@ import type { AddressInfo } from 'node:net';
 import { mock, test } from 'node:test';
 import express from 'express';
 
-const { dbApi } = await import('../../db.js');
-const { registerRoutes } = await import('./routes.js');
-const { advance } = await import('../../workflows/engine.js');
+const { dbApi } = await import('../db.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
+const { advance } = await import('../workflows/engine.js');
 const insertRun = dbApi.insertWorkflowRun.bind(dbApi);
 // Route runs are supervised. Give the fixture an already-started coordinator
 // so the real engine can advance without starting a model.
@@ -45,6 +45,9 @@ app.use((req, _res, next) => {
   if (req.header('x-test-operator') === 'yes') req.auth = { kind: 'daemon-token', isSuperadmin: true };
   next();
 });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

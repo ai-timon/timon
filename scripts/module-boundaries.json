@@ -1,8 +1,6 @@
 {
   "daemon": {
     "imports": [
-      "machines/computer-host.ts -> plugins-bundled/computer-use/routes.ts",
-      "plugins-bundled/agents/routes.ts -> plugins-bundled/computer-use/hosts.ts",
       "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/routes.ts",
       "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/task-create-body.ts",
       "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/todo-api.ts",
@@ -24,9 +22,6 @@
       "plugins/tasks-facade.ts -> plugins-bundled/kanban/routes.ts",
       "plugins/tasks-facade.ts -> plugins-bundled/kanban/task-field-guards.ts",
       "plugins/tasks-facade.ts -> plugins-bundled/kanban/todo-api.ts",
-      "plugins/ui-document-events.ts -> plugins-bundled/ui-documents/model.ts",
-      "plugins/ui-documents-facade.ts -> plugins-bundled/ui-documents/model.ts",
-      "plugins/ui-documents-facade.ts -> plugins-bundled/ui-documents/requests.ts",
       "system-api/workers.ts -> plugins-bundled/web-app/index.ts",
       "workflows/nodes/kanban-pipeline.ts -> plugins-bundled/kanban/routes.ts"
     ],
@@ -127,7 +122,6 @@
   },
   "app": {
     "imports": [
-      "app/(main)/missions/missions-client.tsx -> plugins-client/workflows/mission-trace.tsx",
       "app/agents/notification-rail.tsx -> plugins-client/notifications/copy-notification-button.tsx",
       "app/agents/notification-rail.tsx -> plugins-client/notifications/notification-icon.tsx",
       "app/layout.tsx -> plugins-client/kanban/forge-proposal-host.tsx",
@@ -143,7 +137,6 @@
       "components/agent-editor/reporting-line.tsx -> plugins-client/agent-chat/agent-avatar.tsx",
       "components/agent-editor/reporting-line.tsx -> plugins-client/agent-chat/use-agents.ts",
       "components/chat/chat-rails.tsx -> plugins-client/git/git-panel.tsx",
-      "components/chat/chat-rails.tsx -> plugins-client/workflows/chat-trace-widget.tsx",
       "components/chat/composer.tsx -> plugins-client/git/git-branch-picker.tsx",
       "components/chat/glass-bubbles.ts -> plugins-client/ui-theme-variants.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-model.ts",
@@ -177,6 +170,8 @@
       "lib/error-to-agent.ts -> plugins-client/agent-chat/instances.ts",
       "lib/glass-profiles.ts -> plugins-client/ui-theme-variants.ts",
       "lib/plugin-host/slot-root.tsx -> plugins-client/ui-layout.tsx",
+      "lib/plugin-host/system-kit.ts -> plugins-client/agent-chat/use-agents.ts",
+      "lib/plugin-host/system-kit.ts -> plugins-client/kanban/pipeline-types.ts",
       "lib/plugin-host/theme-floor-timon.tsx -> plugins-client/theme-timon-floor.ts",
       "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-tokens.ts",
       "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-variants.ts",
@@ -198,7 +193,6 @@
       "plugins-client/activity/activity-page.tsx -> plugins-client/memory/memory-page.tsx",
       "plugins-client/agent-injections/agent-injections-card.tsx -> plugins-client/agent-chat/use-agents.ts",
       "plugins-client/kanban/pipeline-step-editing.tsx -> plugins-client/agent-chat/use-agents.ts",
-      "plugins-client/kanban/pipelines-page.tsx -> plugins-client/workflows/workflow-return-link.tsx",
       "plugins-client/kanban/step-library.tsx -> plugins-client/agent-chat/use-agents.ts",
       "plugins-client/missions/chat-tab-icon.tsx -> plugins-client/agent-chat/agent-avatar.tsx",
       "plugins-client/missions/chat-tab-icon.tsx -> plugins-client/agent-chat/use-agents.ts",
@@ -215,10 +209,7 @@
       "plugins-client/settings/timon-preamble-settings.tsx -> plugins-client/agent-chat/instances.ts",
       "plugins-client/todo-outcomes/outcome-block.tsx -> plugins-client/kanban/project-todo-tag-chips.tsx",
       "plugins-client/todo-outcomes/outcome-block.tsx -> plugins-client/kanban/todo-detail-slot.tsx",
-      "plugins-client/triggers/triggers-page.tsx -> plugins-client/routines/routines-page.tsx",
-      "plugins-client/workflows/pipeline-block-model.ts -> plugins-client/kanban/pipeline-types.ts",
-      "plugins-client/workflows/pipeline-block-settings.tsx -> plugins-client/agent-chat/use-agents.ts",
-      "plugins-client/workflows/pipeline-block-settings.tsx -> plugins-client/kanban/pipeline-types.ts"
+      "plugins-client/triggers/triggers-page.tsx -> plugins-client/routines/routines-page.tsx"
     ],
     "cycles": [
       [

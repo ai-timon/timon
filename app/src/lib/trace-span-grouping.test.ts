@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spansByNode, type TraceSpan } from './types';
+import { spansByNode, type TraceSpan } from '../../../plugins/workflows/src/types';
 
 let seq = 0;
 function span(kind: string, node: string | null): TraceSpan {

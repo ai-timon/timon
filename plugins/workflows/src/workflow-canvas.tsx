@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The one canvas of the workflow plugin: builder (editable) and run view
  * (read-only, with per-node status) share it — PRD §2.4 "one graph".
@@ -9,7 +7,7 @@
  * canvas bails out on equality (`sameJson`) — an inline callback here re-renders
  * the flow on each frame and the page silently loops.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -34,11 +32,12 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import { Clock3 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useColorScheme } from '@/components/theme-provider';
-import { t } from '@/lib/i18n';
-import { CATEGORY_TONE, nodeTypeLabel, presentationFor } from './node-catalog';
-import { formatDuration, formatTokens, outPortsFor, placeUnpositioned, removeEdges, removeNodes, sameJson, type NodeType, type RunNode, type WorkflowDefinition, type WorkflowNode } from './types';
+import { useColorScheme } from '@timon/system';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
+import { useCanvasStyles } from './canvas-styles.js';
+import { CATEGORY_TONE, nodeTypeLabel, presentationFor } from './node-catalog.js';
+import { formatDuration, formatTokens, outPortsFor, placeUnpositioned, removeEdges, removeNodes, sameJson, type NodeType, type RunNode, type WorkflowDefinition, type WorkflowNode } from './types.js';
 
 const MINIMAP_STYLE = { height: 90, width: 150 } as const;
 const FIT_VIEW_OPTIONS = { padding: 0.25, duration: 300 } as const;
@@ -221,6 +220,7 @@ const NO_RUN_NODES: RunNode[] = [];
 
 function CanvasInner({ definition, nodeTypes, runNodes = NO_RUN_NODES, issues, readOnly = false, selection = null, fitKey = 0, onChange, onSelect, onAddNode, children }: WorkflowCanvasProps) {
   const { scheme } = useColorScheme();
+  useCanvasStyles();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const [hover, setHover] = useState(false);
   const specs = useMemo(() => new Map(nodeTypes.map((item) => [item.type, item])), [nodeTypes]);

@@ -1,11 +1,7 @@
-'use client';
-
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { useStoredLayout } from '@/hooks/use-stored-layout';
-import { workspaceRowHandover } from '@/lib/workspace-route';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { createElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useStoredLayout, useWorkspaceLayout, workspaceRowHandover } from '@timon/system';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
 
 const DEFAULT_WIDTH = 320;
 const MIN_WIDTH = 280;

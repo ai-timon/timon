@@ -207,7 +207,7 @@ test('a refused start fails the node: unknown pipeline, unavailable in the proje
 });
 
 test('the end of the chain resumes the node from the task events, once its chaining ran', async () => {
-  // What `@timon/workflows` listens to (`plugins-bundled/workflows/index.ts`).
+  // What the workflows package listens to (`plugins/workflows/src/index.ts`).
   const onEvent = (event: BusEvent) => { if (event.kind === 'task_done' || event.kind === 'task_blocked') scheduleKanbanPipelineCheck(); };
   bus.on('event', onEvent);
   try {

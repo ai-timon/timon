@@ -214,10 +214,6 @@
         "label": "Wyzwalacze",
         "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
       },
-      "@timon/workflows": {
-        "label": "Przepływy",
-        "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
-      },
       "@timon/dreams": {
         "label": "Sny",
         "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
+      },
+      "workflows": {
+        "label": "Przepływy",
+        "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
       }
     }
   },

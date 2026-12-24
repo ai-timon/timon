@@ -223,7 +223,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // `@timon/triggers` is off.
   '@timon/triggers': page('/triggers'),
   '@timon/routines': page('/routines'),
-  '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
   '@timon/agent-chat': widget(),
   '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),

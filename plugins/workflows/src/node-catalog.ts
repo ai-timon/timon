@@ -30,8 +30,8 @@ import {
   Webhook,
   Wand2,
 } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { formatDuration } from './types';
+import { t } from './strings.js';
+import { formatDuration } from './types.js';
 
 export type NodeCategory = 'trigger' | 'agent' | 'logic' | 'action' | 'human' | 'memory' | 'end';
 

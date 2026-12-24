@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BackendCatalog } from '@/lib/backends';
 import { taskModelPick } from '@/lib/task-model-pick';
-import { nodeModelPatch } from './node-settings';
+import { nodeModelPatch } from '../../../plugins/workflows/src/node-model';
 
 const CATALOG: BackendCatalog = {
   defaultBackend: 'claude',

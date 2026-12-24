@@ -214,10 +214,6 @@
         "label": "Triggers",
         "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
       },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
-      },
       "@timon/dreams": {
         "label": "Dromen",
         "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Bewaker van middelen",
         "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
       }
     }
   },

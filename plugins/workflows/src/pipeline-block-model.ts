@@ -7,8 +7,8 @@
  * person left are kept in the tab's session storage: a new pipeline is the
  * one the list did not hold then. Nothing of a pipeline travels in a URL.
  */
-import { machineSessionStorage } from '@/lib/machines/machine-storage';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
+
+import { type KanbanPipelineView, machineSessionStorage } from '@timon/system';
 
 /** The Pipelines page, on a pipeline or on the list, with a way back. */
 export function pipelinesPageHref(opts: { pipeline?: string | null; project?: string | null; returnTo: string }): string {
@@ -22,17 +22,6 @@ export function pipelinesPageHref(opts: { pipeline?: string | null; project?: st
 /** The builder of `slug`, its node `nodeId` selected. */
 export function workflowNodeHref(slug: string, nodeId: string): string {
   return `/workflows/${encodeURIComponent(slug)}?node=${encodeURIComponent(nodeId)}`;
-}
-
-/**
- * The way back the Pipelines page offers, from its `?return=`: only a page of
- * the workflows, on this origin. Anything else (another site, `//host`, a
- * scheme) is no way back.
- */
-export function workflowReturnOf(search: string): string | null {
-  const raw = new URLSearchParams(search).get('return');
-  if (!raw || !raw.startsWith('/workflows/') || raw.includes('//') || raw.includes('\\')) return null;
-  return raw;
 }
 
 /** The node `?node=` asks the builder to select. */

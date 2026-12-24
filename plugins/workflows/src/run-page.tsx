@@ -1,28 +1,20 @@
-'use client';
-
 /**
  * Run view (`/workflows/[slug]/runs/[runId]`, PRD §8.3): the frozen version
  * the run executed, read-only, each node with its status, duration and
  * tokens; the trace of the selected node (or the whole run) on the left.
  * Live through the `workflow_run` bus event, with a slow poll as a net.
  */
-import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Ban, ExternalLink, Layers, LoaderCircle, UserCheck } from 'lucide-react';
-import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { SegControl } from '@/components/seg-control';
-import { t } from '@/lib/i18n';
-import { formatDateTime } from '@/lib/intl';
-import { sseOn } from '@/lib/sse-stream';
-import { cn } from '@/lib/utils';
-import { AgentFacets } from './agent-facets';
-import { nodeTypeLabel } from './node-catalog';
-import { PipelineRunCards, pipelineRunViews } from './pipeline-run-card';
-import { RunStatusBadge, TraceTimeline, type TraceGroup } from './trace-panel';
-import { WorkflowCanvas, type CanvasSelection } from './workflow-canvas';
-import { formatDuration, formatRelative, formatTokens, parseDefinition, runDuration, safeJson, sameJson, spansByNode, type NodeType, type RunNode, type TraceSpan, type Workflow, type WorkflowDefinition, type WorkflowRun } from './types';
+import { Badge, Link, RunStatusBadge, SegControl, sseOn, toast, type TraceGroup, TraceTimeline } from '@timon/system';
+import { Button, cn, formatDateTime } from '@timon/ui';
+import { formatRelative } from './relative.js';
+import { t } from './strings.js';
+import { AgentFacets } from './agent-facets.js';
+import { nodeTypeLabel } from './node-catalog.js';
+import { PipelineRunCards, pipelineRunViews } from './pipeline-run-card.js';
+import { WorkflowCanvas, type CanvasSelection } from './workflow-canvas.js';
+import { formatDuration, formatTokens, parseDefinition, runDuration, safeJson, sameJson, spansByNode, type NodeType, type RunNode, type TraceSpan, type Workflow, type WorkflowDefinition, type WorkflowRun } from './types.js';
 
 const ACTIVE = new Set(['pending', 'running', 'waiting']);
 

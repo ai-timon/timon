@@ -177,6 +177,10 @@
       "resources-guard": {
         "label": "资源守卫",
         "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
+      },
+      "workflows": {
+        "label": "工作流",
+        "description": "可视化自动化工作流、运行记录及完整的执行轨迹。"
       }
     },
     "modules": {
@@ -263,10 +267,6 @@
       "@timon/triggers": {
         "label": "触发器",
         "description": "原生触发器：通过定时计划、Webhook 或内部事件处理待办想法、运行智能体任务或发送通知。"
-      },
-      "@timon/workflows": {
-        "label": "工作流",
-        "description": "可视化自动化工作流、运行记录及完整的执行轨迹。"
       },
       "@timon/dreams": {
         "label": "梦境",

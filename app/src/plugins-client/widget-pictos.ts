@@ -19,7 +19,6 @@ export const WIDGET_PICTOS: Readonly<Record<string, string>> = Object.freeze({
   projectTodo: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9 13.3l2.2 2.2 4-4.2"/>',
   pullRequests: '<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="18.5" r="2"/><path d="M6 7.5v9M18 16.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7l2.5 2.5"/>',
   jobs: '<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="18.5" r="2"/><path d="M6 7.5v9"/><path d="M18 16.5V10a3 3 0 0 0-3-3h-4.5"/><path d="M12.5 4.8L10.5 7l2 2.2"/>',
-  workflowRuns: '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.6v6.8l5.3-3.4z"/>',
   projects: '<path d="M3.5 9a2 2 0 0 1 2-2H9l2 2h7.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M6.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H18a1.5 1.5 0 0 1 1.5 1.5V9"/>',
   workingAgents: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5.5"/><circle cx="12" cy="4.2" r="1.2"/><circle cx="9.5" cy="12.8" r=".9"/><circle cx="14.5" cy="12.8" r=".9"/><path d="M10 16h4"/><path d="M3 12.5v2.5M21 12.5v2.5"/>',
   notificationCenter: '<path d="M3.5 13.5l2.5-8h12l2.5 8v5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5"/>',
@@ -37,7 +36,6 @@ export const WIDGET_PICTOS: Readonly<Record<string, string>> = Object.freeze({
   missionDetails: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M12 10.8v5.2"/><path d="M12 7.7h.01" stroke-width="2.6"/>',
   agentSkills: '<path d="M11 3.5l2.2 5.3 5.3 2.2-5.3 2.2L11 18.5l-2.2-5.3L3.5 11l5.3-2.2z"/><path d="M18.5 15.5v5M16 18h5"/>',
   mcpServers: '<path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16v4.5"/>',
-  trace: '<path d="M3 12h4l2.5-6.5 5 13 2.5-6.5h4"/>',
   botsRail: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16"/><circle cx="6.25" cy="8" r=".9"/><circle cx="6.25" cy="12" r=".9"/><circle cx="6.25" cy="16" r=".9"/><path d="M12 9h5.5M12 12.5h4"/>',
 });
 

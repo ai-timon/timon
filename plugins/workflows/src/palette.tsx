@@ -1,16 +1,13 @@
-'use client';
-
 /**
  * "Add" panel of the builder: the daemon's node registry, grouped by family,
  * searchable, draggable onto the canvas (or click to add at a free spot).
  */
-import { useMemo, useState } from 'react';
+import { createElement, useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { CATEGORY_ORDER, CATEGORY_TONE, categoryLabel, nodeTypeDescription, nodeTypeLabel, presentationFor, type NodeCategory } from './node-catalog';
-import type { NodeType } from './types';
+import { cn, Input } from '@timon/ui';
+import { t } from './strings.js';
+import { CATEGORY_ORDER, CATEGORY_TONE, categoryLabel, nodeTypeDescription, nodeTypeLabel, presentationFor, type NodeCategory } from './node-catalog.js';
+import type { NodeType } from './types.js';
 
 export function NodePalette({ nodeTypes, onAdd }: { nodeTypes: NodeType[]; onAdd: (type: string) => void }) {
   const [query, setQuery] = useState('');

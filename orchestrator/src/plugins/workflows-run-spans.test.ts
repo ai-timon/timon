@@ -2,19 +2,19 @@
  * TODO #547: the run view reads at most a window of span summaries, never
  * their payloads; one span's payloads come from a route scoped to its run.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import type { RequestAuth } from '../../users/identity.js';
+import type { RequestAuth } from '../users/identity.js';
 
-const { dbApi } = await import('../../db.js');
-const { registerRoutes, RUN_SPANS_MAX } = await import('./routes.js');
+const { dbApi } = await import('../db.js');
+const { registerRoutes, RUN_SPANS_MAX } = await import('../../../plugins/workflows/src/routes.js');
 
 const alice = createTestAccount(dbApi, { email: 'run-spans-alice@example.com', name: 'Alice', passwordHash: 'x', isSuperadmin: false });
 const bob = createTestAccount(dbApi, { email: 'run-spans-bob@example.com', name: 'Bob', passwordHash: 'x', isSuperadmin: false });
@@ -25,6 +25,9 @@ const IDENTITIES: Record<string, RequestAuth> = {
 
 const app = express();
 app.use((req, _res, next) => { req.auth = IDENTITIES[req.header('x-test-as') ?? 'alice']; next(); });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

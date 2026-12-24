@@ -23,7 +23,7 @@ test('an opened span without payload fetches it from its payload_url, then shows
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { SpanDetail } = await import('./trace-panel');
+  const { SpanDetail } = await import('@/components/trace/trace-panel');
   const root = createRoot(document.getElementById('root')!);
   const span = {
     id: 'tool:1', trace_id: 'r', mission_id: 'system', parent_span_id: null, workflow_run_id: 'r', workflow_node_id: 'n1',

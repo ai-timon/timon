@@ -2,10 +2,12 @@
  * The run view follows a run through its `workflow_run` events: a burst of
  * events reads the run once more, not once per event; an older read never
  * paints over a newer one; a passing failure keeps the run on screen.
- * Real `WorkflowRunPage`, jsdom, a fake event stream, a fetch the test answers.
+ * The page of the shipped package, jsdom, a fake event stream, a fetch the test answers.
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { packageClient } from '@/lib/package-client-test-dom';
+import { waitUntil } from '@/lib/test-wait';
 
 type Answer = { status: number; revision: number };
 
@@ -75,6 +77,7 @@ async function mount(ctx: TestContext) {
         });
       });
     }
+    if (url === '/api/ui/capabilities') return Response.json({ error: 'unavailable' }, { status: 503 });
     if (url.startsWith('/api/ui/workflows/node-types')) return Response.json({ nodeTypes: [] });
     return Response.json({});
   });
@@ -86,23 +89,29 @@ async function mount(ctx: TestContext) {
   setLocale('en');
   const { PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { ThemeProvider } = await import('@/components/theme-provider');
-  const { WorkflowRunPage } = await import('./run-page');
+  const slots = await import('@/lib/plugin-host/slots');
+  slots.resetSlotsForTests();
+  (await import('@/lib/plugin-host/client-plugin-host')).declareLayoutSlots();
+  const { mountBundledClients } = await import('@/plugins-client/mount');
+  const unmountPackage = mountBundledClients(null, [await packageClient('workflows')]);
+  const WorkflowRoutePage = slots.slotEntry('page', '/workflows/*')!.Component;
   const root = createRoot(dom.window.document.getElementById('root')!);
   const settle = async () => {
     for (let i = 0; i < 8; i += 1) await React.act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   };
   ctx.after(async () => {
     await React.act(async () => { root.unmount(); });
+    unmountPackage();
     await new Promise((r) => setTimeout(r, 10));
     dom.window.close();
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   const show = (runId: string) => React.act(async () => {
     root.render(React.createElement(PathnameContext.Provider, { value: `/workflows/sable/runs/${runId}` },
-      React.createElement(ThemeProvider, { initialScheme: 'dark', children: React.createElement(WorkflowRunPage, { slug: 'sable', runId }) })));
+      React.createElement(ThemeProvider, { initialScheme: 'dark', children: React.createElement(WorkflowRoutePage) })));
   });
   await show('run-1');
-  await settle();
+  await waitUntil(React.act, () => reads.length > 0, 'the page to load and read its run');
   return {
     reads, settle,
     maxInFlight: () => maxInFlight,

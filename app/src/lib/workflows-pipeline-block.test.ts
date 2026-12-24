@@ -6,21 +6,31 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getLocale, setLocale, t } from '@/lib/i18n';
+import type { JSX } from 'react';
+import { getLocale, setLocale } from '@/lib/i18n';
 import '@/lib/i18n-test-locales';
 import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
-import { nodeTypeDescription, nodeTypeLabel, presentationFor, defaultConfig } from './node-catalog';
+import { workflowReturnOf } from '@/plugins-client/kanban/workflow-return-link';
+import { t } from '../../../plugins/workflows/src/strings';
 import {
-  nodeOfSearch, pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref, workflowReturnOf,
-} from './pipeline-block-model';
-import { pipelineRunViews } from './pipeline-run-card';
-import type { RunNode, Workflow, WorkflowDefinition, WorkflowNode } from './types';
+  nodeOfSearch, pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref,
+} from '../../../plugins/workflows/src/pipeline-block-model';
+import { packageSource } from './package-client-test-dom';
+import type { RunNode, Workflow, WorkflowDefinition, WorkflowNode } from '../../../plugins/workflows/src/types';
+
+type RunView = { nodeId: string; label: string; state: string; taskId: string | null; reason: string | null; mergedSha: string | null };
+type Named = (type: string) => string;
+const nodeCatalog = () => packageSource<{
+  nodeTypeDescription: Named; nodeTypeLabel: Named; presentationFor(type: string): { category: string }; defaultConfig(type: string): Record<string, unknown>;
+}>('workflows', 'node-catalog.ts');
+const runCard = () => packageSource<{ pipelineRunViews(definition: WorkflowDefinition, nodes: RunNode[]): RunView[] }>('workflows', 'pipeline-run-card.tsx');
 
 const view = (id: string, extra: Partial<KanbanPipelineView> = {}): KanbanPipelineView => ({
   id, name: id, version: 1, builtin: false, steps: [], owner_user_id: null, created_at: 1, updated_at: 1, ...extra,
 });
 
-test('the palette offers "Pipeline" in the agents section, next to Agent and Skill', () => {
+test('the palette offers "Pipeline" in the agents section, next to Agent and Skill', async () => {
+  const { nodeTypeDescription, nodeTypeLabel, presentationFor, defaultConfig } = await nodeCatalog();
   const previous = getLocale();
   try {
     assert.equal(presentationFor('kanban.pipeline').category, 'agent');
@@ -65,7 +75,8 @@ test('back from "New pipeline…", the block takes the pipeline created meanwhil
   assert.equal(takePipelineReturn('wf', 'pipe', session, 2 * 60 * 60 * 1000), null, 'an errand of hours ago is stale');
 });
 
-test('the run page shows the root task and the outcome; a cancelled run says the chain keeps running', () => {
+test('the run page shows the root task and the outcome; a cancelled run says the chain keeps running', async () => {
+  const { pipelineRunViews } = await runCard();
   const definition = {
     schemaVersion: 1, variables: [], settings: { maxParallel: 3, onError: 'fail', overlap: 'skip' }, edges: [],
     nodes: [
@@ -131,7 +142,7 @@ test('the inspector lists the project\'s pipelines, the unavailable ones disable
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { PipelineBlockSettings } = await import('./pipeline-block-settings');
+  const { PipelineBlockSettings } = await packageSource<{ PipelineBlockSettings(props: { workflow: Workflow; node: WorkflowNode; onChange(config: Record<string, unknown>): void }): JSX.Element }>('workflows', 'pipeline-block-settings.tsx');
   // The person left to create a pipeline when the list held `full`, `note` and `designed`.
   rememberPipelineReturn({ workflowId: 'wf-1', nodeId: 'pipe', known: ['full', 'note', 'designed'] });
   const changes: Record<string, unknown>[] = [];

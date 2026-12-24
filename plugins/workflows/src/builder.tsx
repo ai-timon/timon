@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Builder page (`/workflows/[slug]`, PRD §8.2): palette or node settings on
  * the left, the canvas in the middle, the chat with the workflow's orchestrator on
@@ -8,10 +6,7 @@
  * The draft is saved on a debounce; publish and run flush it first so the
  * daemon never freezes a version older than what the screen shows.
  */
-import { useAgentLabels } from '@/lib/agent-label';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bot,
@@ -30,31 +25,21 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
-import { apiErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { ArchitectChat } from './architect-chat';
-import { WorkflowWorkspace } from './workspace';
-import { defaultConfig, defaultLabel } from './node-catalog';
-import { NodePalette } from './palette';
-import { NodeSettings } from './node-settings';
-import { nodeOfSearch } from './pipeline-block-model';
-import { BrowserProfileSelect } from '@/components/browser-profile-select';
-import { RunStatusBadge } from './trace-panel';
-import { WorkflowCanvas, type CanvasSelection } from './workflow-canvas';
+import { Badge, BrowserProfileSelect, Link, RunStatusBadge, sharedGet, Sheet, SheetContent, SheetHeader, SheetTitle, Textarea, toast, useAgentLabels, useRouter } from '@timon/system';
+import { apiErrorMessage, Button, cn, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, Switch } from '@timon/ui';
+import { PackageScope } from './scope.js';
+import { formatRelative } from './relative.js';
+import { t } from './strings.js';
+import { ArchitectChat } from './architect-chat.js';
+import { WorkflowWorkspace } from './workspace.js';
+import { defaultConfig, defaultLabel } from './node-catalog.js';
+import { NodePalette } from './palette.js';
+import { NodeSettings } from './node-settings.js';
+import { nodeOfSearch } from './pipeline-block-model.js';
+import { WorkflowCanvas, type CanvasSelection } from './workflow-canvas.js';
 import {
   MAX_LOOP_ITERATIONS,
   formatDuration,
-  formatRelative,
   formatTokens,
   newNodeId,
   parseDefinition,
@@ -70,8 +55,7 @@ import {
   type WorkflowIssue,
   type WorkflowRun,
   type WorkflowVariable,
-} from './types';
-import { sharedGet } from '@/lib/shared-read';
+} from './types.js';
 
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -184,7 +168,7 @@ function VariablesDialog({ open, definition, onChange, onClose }: { open: boolea
   const set = (next: WorkflowVariable[]) => onChange({ ...definition, variables: next });
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg"><PackageScope>
         <DialogHeader><DialogTitle>{t('workflows.variables')}</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">{t('workflows.variablesHint')}</p>
         <div className="space-y-2">
@@ -206,7 +190,7 @@ function VariablesDialog({ open, definition, onChange, onClose }: { open: boolea
           <Button variant="outline" size="sm" onClick={() => set([...variables, { name: `var${variables.length + 1}`, type: 'string' }])}>{t('workflows.addVariable')}</Button>
           <Button size="sm" onClick={onClose}>{t('common.close')}</Button>
         </DialogFooter>
-      </DialogContent>
+      </PackageScope></DialogContent>
     </Dialog>
   );
 }
@@ -244,7 +228,7 @@ function SettingsDialog({ open, workflow, definition, onChange, onWorkflow, onCl
   };
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg"><PackageScope>
         <DialogHeader><DialogTitle>{t('workflows.settings')}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1"><Label className="text-xs">{t('workflows.name')}</Label><Input value={name} onChange={(event) => setName(event.target.value)} className="h-8 text-xs" /></div>
@@ -282,7 +266,7 @@ function SettingsDialog({ open, workflow, definition, onChange, onWorkflow, onCl
             <Button size="sm" onClick={() => void save()}>{t('common.save')}</Button>
           </div>
         </DialogFooter>
-      </DialogContent>
+      </PackageScope></DialogContent>
     </Dialog>
   );
 }
@@ -301,7 +285,7 @@ function RunsSheet({ open, workflow, slug, onClose, onRun }: { open: boolean; wo
   }, [open, workflow.id]);
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <SheetContent className="flex w-[420px] flex-col gap-0 p-0 sm:max-w-[420px]">
+      <SheetContent className="flex flex-col gap-0 p-0" style={{ width: 420, maxWidth: '100vw' }}><PackageScope>
         <SheetHeader className="px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <SheetTitle className="text-sm">{t('workflows.runs')}</SheetTitle>
@@ -335,7 +319,7 @@ function RunsSheet({ open, workflow, slug, onClose, onRun }: { open: boolean; wo
             })}
           </ul>
         </div>
-      </SheetContent>
+      </PackageScope></SheetContent>
     </Sheet>
   );
 }
@@ -585,14 +569,14 @@ export function WorkflowBuilder({ slug }: { slug: string }) {
       <VariablesDialog open={dialog === 'variables'} definition={definition} onChange={update} onClose={() => setDialog(null)} />
       <SettingsDialog open={dialog === 'settings'} workflow={workflow} definition={definition} onChange={update} onWorkflow={setWorkflow} onClose={() => setDialog(null)} onDelete={() => setDialog('delete')} />
       <Dialog open={dialog === 'delete'} onOpenChange={(next) => { if (!next) setDialog(null); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md"><PackageScope>
           <DialogHeader><DialogTitle>{t('workflows.deleteWorkflow')}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">{t('workflows.deleteConfirm', { name: workflow.name })}</p>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setDialog(null)}>{t('common.cancel')}</Button>
             <Button variant="destructive" size="sm" onClick={() => void remove()}><Trash2 className="mr-1 size-3.5" />{t('workflows.deleteWorkflow')}</Button>
           </DialogFooter>
-        </DialogContent>
+        </PackageScope></DialogContent>
       </Dialog>
       <RunsSheet open={runsOpen} workflow={workflow} slug={slug} onClose={() => setRunsOpen(false)} onRun={() => { setRunsOpen(false); void run(false); }} />
     </main>

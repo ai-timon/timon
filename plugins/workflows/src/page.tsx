@@ -1,25 +1,15 @@
-'use client';
-
 /**
  * `/workflows` gallery: one card per workflow with its published version,
  * trigger state and last run. The builder lives in `builder.tsx`.
  */
-import { useAgentLabels } from '@/lib/agent-label';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useState } from 'react';
 import { Bot, ChevronRight, Plus, Workflow as WorkflowIcon } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { apiErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { RunStatusBadge } from './trace-panel';
-import { EMPTY_DEFINITION, formatRelative, type Workflow } from './types';
-import { sharedGet } from '@/lib/shared-read';
+import { Link, RunStatusBadge, sharedGet, toast, useAgentLabels, useRouter } from '@timon/system';
+import { apiErrorMessage, Button, cn, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from '@timon/ui';
+import { PackageScope } from './scope.js';
+import { formatRelative } from './relative.js';
+import { t } from './strings.js';
+import { EMPTY_DEFINITION, type Workflow } from './types.js';
 
 const SLUG_RE = /^[a-z0-9._-]{1,64}$/;
 
@@ -150,7 +140,7 @@ export function WorkflowsPage() {
         </div>
       )}
       <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) resetDialog(); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md"><PackageScope>
           <form onSubmit={(event) => { void create(event); }}>
             <DialogHeader><DialogTitle>{t('workflows.createTitle')}</DialogTitle></DialogHeader>
             <div className="space-y-4 py-4">
@@ -178,7 +168,7 @@ export function WorkflowsPage() {
               <Button type="submit" disabled={saving || name.trim().length === 0 || !agent}>{saving ? t('workflows.creating') : t('workflows.create')}</Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </PackageScope></DialogContent>
       </Dialog>
     </main>
   );

@@ -13,6 +13,7 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
+import dynamic from 'next/dynamic';
 import { createElement, type ComponentProps, type ComponentType } from 'react';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
@@ -21,10 +22,39 @@ import {
   isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
 } from '@/lib/capabilities';
 import { useAfterConversation } from '@/lib/load-priority';
+import { hasKey, t } from '@/lib/i18n';
 import { nameNavPage } from '@/lib/nav-labels';
+import { unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 import type { ClientContext } from './loader';
 import type { WidgetOptions } from './slots';
 
+export { default as Link } from 'next/link';
+export { usePathname, useRouter } from 'next/navigation';
+export { useChatRail } from '@/components/chat/chat-rails';
+export { ChatLink } from '@/components/chat/chat-link';
+export type { ModelPick } from '@/components/model-picker';
+export { SegControl } from '@/components/seg-control';
+export { useColorScheme } from '@/components/theme-provider';
+export { formatDuration, formatTokens, safeJson, type TraceSpan } from '@/components/trace/format';
+export { RunStatusBadge } from '@/components/trace/run-status-badge';
+export type { TraceGroup } from '@/components/trace/trace-panel';
+export { Badge } from '@/components/ui/badge';
+export { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+export { Textarea } from '@/components/ui/textarea';
+export { useWorkspaceLayout } from '@/components/workspace-layout-provider';
+export { useStoredLayout } from '@/hooks/use-stored-layout';
+export { pickableServers, type AccountConnectorsState } from '@/lib/account-connectors';
+export { useAgentLabels } from '@/lib/agent-label';
+export type { BackendCatalog } from '@/lib/backends';
+export { chatMissionHref } from '@/lib/chat-island-params';
+export { machineSessionStorage } from '@/lib/machines/machine-storage';
+export { planPipelineOptions, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
+export { sharedGet } from '@/lib/shared-read';
+export { taskModelPick } from '@/lib/task-model-pick';
+export { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
+export { workspaceRowHandover } from '@/lib/workspace-route';
+export { useProjects } from '@/plugins-client/agent-chat/use-agents';
+export type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
 export { annotationPageLabel } from '@/lib/annotation-card';
@@ -51,6 +81,16 @@ export type { ProjectSignalLineTone } from '@/components/project-signal/signal-l
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+
+// Loaded on demand: every page of the app loads this kit.
+/** A conversation, as the chat page shows it, inside a screen of the package. */
+export const ConversationView = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+/** The model of one step, and the browser profile it may use. */
+export const ModelPickerPopover = dynamic(() => import('@/components/model-picker').then((m) => m.ModelPickerPopover), { ssr: false });
+export const BrowserProfileSelect = dynamic(() => import('@/components/browser-profile-select').then((m) => m.BrowserProfileSelect), { ssr: false });
+/** What agents did, step by step: spans already read, or those of one mission, read as it goes. */
+export const TraceTimeline = dynamic(() => import('@/components/trace/trace-panel').then((m) => m.TraceTimeline), { ssr: false });
+export const MissionSpansTimeline = dynamic(() => import('@/components/trace/mission-spans-timeline').then((m) => m.MissionSpansTimeline), { ssr: false });
 
 const SCOPE = 'data-timon-plugin';
 
@@ -102,6 +142,19 @@ function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () 
  */
 export function whileZoneVisible(zone: string, show: () => () => void): () => void {
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
+}
+
+/** A pipeline's name: a built-in's in the person's language, a person's own as they wrote it. */
+export function pipelineOptionName(option: Pick<PlanPipelineOption, 'id' | 'name' | 'builtin'>): string {
+  const key = `kanbanPipelines.builtinName.${option.id}`;
+  return option.builtin && hasKey(key) ? t(key) : option.name;
+}
+
+/** Why a pipeline cannot run in the project it was judged for; `null` when it can. */
+export function pipelineRefusal(option: PlanPipelineOption): string | null {
+  if (!option.unavailable) return null;
+  const { key, vars } = unavailableText(option.unavailable);
+  return t(key, vars);
 }
 
 /** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */

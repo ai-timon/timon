@@ -1,19 +1,17 @@
-'use client';
-
 /**
  * "Agent" display mode (PRD §5.3, §8.3 — capture 1): the selected agent node
  * in the middle, its facets around it. Same data as the graph, another layout:
  * facets are projections of the node and its neighbours, never nodes of the
  * definition.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { Background, BackgroundVariant, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react';
 import { AlertTriangle, BookOpen, Bot, CalendarClock, ChevronDown, GitFork, MessageSquare, Radio, Wand2, Wrench } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { useColorScheme } from '@/components/theme-provider';
-import { formatDuration, formatTokens, type RunNode, type TraceSpan, type WorkflowDefinition, type WorkflowNode } from './types';
-import { sharedGet } from '@/lib/shared-read';
+import { sharedGet, useColorScheme } from '@timon/system';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
+import { useCanvasStyles } from './canvas-styles.js';
+import { formatDuration, formatTokens, type RunNode, type TraceSpan, type WorkflowDefinition, type WorkflowNode } from './types.js';
 
 type FacetRow = { text: string; sub?: string };
 type FacetData = { title: string; icon: React.ComponentType<{ className?: string }>; rows: FacetRow[]; empty: string; warning?: string; side: 'left' | 'right' };
@@ -158,6 +156,7 @@ export function buildFacets(definition: WorkflowDefinition, node: WorkflowNode, 
 
 export function AgentFacets({ definition, nodeId, runNodes, spans }: { definition: WorkflowDefinition; nodeId: string; runNodes: RunNode[]; spans: TraceSpan[] }) {
   const { scheme } = useColorScheme();
+  useCanvasStyles();
   const agents = useAgents();
   const node = definition.nodes.find((item) => item.id === nodeId);
   const { nodes, edges } = useMemo(() => {

@@ -8,7 +8,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { PipelineEditorHost } from './pipeline-editor-host';
 import { StepLibrary } from './step-library';
-import { WorkflowReturnLink } from '@/plugins-client/workflows/workflow-return-link';
+import { WorkflowReturnLink } from './workflow-return-link';
 
 type Tab = 'pipelines' | 'steps';
 

@@ -8,12 +8,17 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel',
-  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
-  'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen',
-  'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useIslandBus',
-  'whileZoneVisible',
+  'Badge', 'BrowserProfileSelect', 'ChatLink', 'ConversationView', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'Link', 'MissionSpansTimeline',
+  'ModelPickerPopover', 'RunStatusBadge', 'SegControl', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle', 'TERMINAL_SHOWN_EVENT', 'Textarea',
+  'TraceTimeline', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
+  'apiErrorMessage', 'chatMissionHref', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform',
+  'fetchTerminalStatus', 'formatDuration', 'formatTokens', 'humanAge', 'installPackageStyles', 'islandTabOf', 'machineSessionStorage',
+  'newestBrowserAnnotation', 'onTerminalOpen', 'openTerminalWindow', 'pickableServers', 'pipelineOptionName', 'pipelineRefusal',
+  'planPipelineOptions', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant',
+  'registerProductPage', 'safeJson', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'taskModelPick',
+  'thinkingBarFor', 'thinkingValues', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useChatRail',
+  'useColorScheme', 'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useStoredLayout', 'useWorkspaceLayout', 'whileZoneVisible',
+  'workspaceRowHandover',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

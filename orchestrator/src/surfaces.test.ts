@@ -193,7 +193,7 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
 test('every card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const modules = ['@timon/missions', '@timon/workflows', '@timon/git'];
+  const modules = ['@timon/missions', '@timon/git'];
   const gallery = modules.map((id) => toPublicBundled(row(id)));
   for (const id of modules) {
     const short = id.slice('@timon/'.length);

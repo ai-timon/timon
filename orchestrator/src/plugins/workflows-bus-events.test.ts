@@ -4,18 +4,19 @@
  * node whose mission ended stayed `running` until the 30 s reconcile, which
  * then blamed a restart.
  */
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { Context } from '@deepseek-ai/cordis';
 
-const { createHttpPlugin } = await import('../../kernel/http-service.js');
-const workflows = await import('./index.js');
-const { bus } = await import('../../bus.js');
-const { dbApi } = await import('../../db.js');
+const { createHttpPlugin } = await import('../kernel/http-service.js');
+const workflows = await import('../../../plugins/workflows/src/index.js');
+const { bus } = await import('../bus.js');
+const { dbApi } = await import('../db.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
 
 const definition = { schemaVersion: 1 as const, nodes: [
   { id: 'start', type: 'trigger.manual', config: {} },
@@ -43,7 +44,8 @@ test('a failed or terminated workflow mission fails its node at once; a complete
   const root = new Context();
   await root.plugin(createHttpPlugin(express()));
   await root.plugin({ name: 'stub-db', apply(ctx: Context) { ctx.provide('db', {}); } });
-  await root.plugin(workflows);
+  const timon = await systemApi('workflows', root);
+  workflows.apply({ timon, effect: (setup) => root.effect(setup) });
   try {
     for (const status of ['failed', 'terminated'] as const) {
       const { runId, missionId } = agentRun();

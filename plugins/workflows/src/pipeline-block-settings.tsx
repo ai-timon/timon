@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The inspector of the workflow's Pipeline block (`kanban.pipeline`): the
  * project, the pipeline among those that can run there (the others offered
@@ -9,18 +7,13 @@
  * Nothing about the pipeline's steps is set here: the pipeline, its project
  * adjustments and the agent types decide.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Plus } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { hasKey, t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { planPipelineOptions, unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
-import { useProjects } from '@/plugins-client/agent-chat/use-agents';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
-import { pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref } from './pipeline-block-model';
-import type { Workflow, WorkflowNode } from './types';
+import { type KanbanPipelineView, pipelineOptionName, pipelineRefusal, planPipelineOptions, Textarea, useProjects } from '@timon/system';
+import { cn, Input, Label } from '@timon/ui';
+import { t } from './strings.js';
+import { pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref } from './pipeline-block-model.js';
+import type { Workflow, WorkflowNode } from './types.js';
 
 const INPUT = 'h-8 text-xs [@media_(pointer:coarse)]:text-[16px]';
 const SELECT = 'h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]';
@@ -35,18 +28,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {hint && <p className="text-[10px] leading-snug text-muted-foreground/70">{hint}</p>}
     </div>
   );
-}
-
-/** A built-in's name in the person's language, a person's pipeline by its own. */
-export function pipelineOptionName(option: Pick<PlanPipelineOption, 'id' | 'name' | 'builtin'>): string {
-  const key = `kanbanPipelines.builtinName.${option.id}`;
-  return option.builtin && hasKey(key) ? t(key) : option.name;
-}
-
-function reasonText(option: PlanPipelineOption): string | null {
-  if (!option.unavailable) return null;
-  const { key, vars } = unavailableText(option.unavailable);
-  return t(key, vars);
 }
 
 /** The pipelines the account sees, judged for `project` (none: not judged). */
@@ -114,7 +95,7 @@ export function PipelineBlockSettings({ workflow, node, onChange }: {
         <select className={SELECT} value={pipeline} onChange={(event) => set({ pipeline: event.target.value })} disabled={!listed}>
           <option value="">{listed ? '—' : t('common.loading')}</option>
           {options.map((option) => {
-            const reason = reasonText(option);
+            const reason = pipelineRefusal(option);
             return (
               <option key={option.id} value={option.id} disabled={!!reason && option.id !== pipeline}>
                 {reason ? t('workflows.pipelineBlock.optionUnavailable', { name: pipelineOptionName(option), reason }) : pipelineOptionName(option)}
@@ -123,7 +104,7 @@ export function PipelineBlockSettings({ workflow, node, onChange }: {
           })}
           {pipeline && listed && !chosen && <option value={pipeline}>{t('workflows.pipelineBlock.missing', { id: pipeline })}</option>}
         </select>
-        {chosen && reasonText(chosen) && <p className="text-[10.5px] leading-snug text-destructive" data-pipeline-unavailable="">{reasonText(chosen)}</p>}
+        {chosen && pipelineRefusal(chosen) && <p className="text-[10.5px] leading-snug text-destructive" data-pipeline-unavailable="">{pipelineRefusal(chosen)}</p>}
         {pipeline && listed && !chosen && <p className="text-[10.5px] leading-snug text-destructive">{t('workflows.pipelineBlock.missingHint')}</p>}
       </Field>
       <div className="flex flex-wrap gap-x-3 gap-y-1">

@@ -214,10 +214,6 @@
         "label": "Trigger",
         "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
       },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
-      },
       "@timon/dreams": {
         "label": "Träume",
         "description": "Der nächtliche Durchgang: Verbesserungsansätze und Chancen, die der Orchestrator vorschlägt, und die Projektbewertung, die sie ordnet."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Ressourcenwächter",
         "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
       }
     }
   },

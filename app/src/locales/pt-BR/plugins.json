@@ -214,10 +214,6 @@
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
       },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Fluxos de automação visuais, execuções e seu rastro completo."
-      },
       "@timon/dreams": {
         "label": "Sonhos",
         "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Guarda de recursos",
         "description": "Evita que os cgroups das missões se acumulem. Exige o systemd; sem ele, dois daemons na mesma máquina se encerram mutuamente."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Fluxos de automação visuais, execuções e seu rastro completo."
       }
     }
   },

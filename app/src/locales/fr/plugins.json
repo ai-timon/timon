@@ -269,6 +269,10 @@
       "resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
       }
     },
     "modules": {
@@ -359,10 +363,6 @@
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Lance du travail à une heure donnée ou quand un événement survient."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
       },
       "@timon/dreams": {
         "label": "Rêves",

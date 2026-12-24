@@ -117,6 +117,10 @@
     {
       "pkg": "@timon-ai/plugin-resources-guard",
       "source": "../plugins/resources-guard"
+    },
+    {
+      "pkg": "@timon-ai/plugin-workflows",
+      "source": "../plugins/workflows"
     }
   ]
 }

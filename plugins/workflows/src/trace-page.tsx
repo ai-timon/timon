@@ -1,20 +1,14 @@
-'use client';
-
 /**
  * `/trace/[traceId]` (PRD §8.4): the causal tree of a trace — missions, tasks,
  * agent messages — and the spans of every mission, in one screen.
  */
-import { useAgentLabels } from '@/lib/agent-label';
-import Link from 'next/link';
-import { ChatLink } from '@/components/chat/chat-link';
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, Fragment, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Bot, ExternalLink, ListChecks, Send } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { chatMissionHref } from '@/lib/chat-island-params';
-import { cn } from '@/lib/utils';
-import { MissionSpansTimeline } from './mission-spans-timeline';
-import { RunStatusBadge, TraceTimeline, type TraceGroup } from './trace-panel';
-import { formatDuration, formatRelative, formatTokens, type TraceSpan } from './types';
+import { ChatLink, chatMissionHref, Link, MissionSpansTimeline, RunStatusBadge, type TraceGroup, TraceTimeline, useAgentLabels } from '@timon/system';
+import { cn } from '@timon/ui';
+import { formatRelative } from './relative.js';
+import { t } from './strings.js';
+import { formatDuration, formatTokens, type TraceSpan } from './types.js';
 
 type TraceMission = { id: string; agent_name: string; status: string; started_at: number; ended_at?: number | null; parent_mission_id?: string | null; mission?: string | null; workflow_run_id?: string | null; workflow_node_id?: string | null; task_id?: string | null };
 type TraceTask = { id: string; title: string; status: string; type?: string; agent_name?: string | null; created_at?: number };

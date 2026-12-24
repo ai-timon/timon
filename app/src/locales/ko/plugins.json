@@ -214,10 +214,6 @@
         "label": "트리거",
         "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
       },
-      "@timon/workflows": {
-        "label": "워크플로",
-        "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
-      },
       "@timon/dreams": {
         "label": "드림",
         "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "리소스 가드",
         "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
+      },
+      "workflows": {
+        "label": "워크플로",
+        "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
       }
     }
   },

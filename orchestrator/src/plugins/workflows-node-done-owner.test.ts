@@ -1,4 +1,4 @@
-import '../../test-home.js';
+import '../test-home.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -6,8 +6,8 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import express from 'express';
 
-const { dbApi } = await import('../../db.js');
-const { registerRoutes } = await import('./routes.js');
+const { dbApi } = await import('../db.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 const wid = randomUUID();
 const now = Date.now();
@@ -26,6 +26,9 @@ app.use((req, _res, next) => {
   if (missionId) req.auth = { kind: 'mission', missionId } as typeof req.auth;
   next();
 });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

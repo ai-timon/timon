@@ -77,7 +77,6 @@ const FileBrowser = dynamic(() => import('./file-browser').then((m) => m.FileBro
 const GitBranchesPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitBranchesPanel), { ssr: false });
 const GitGraphPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitGraphPanel), { ssr: false });
 const GitPublishPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitPublishPanel), { ssr: false });
-const ChatTraceWidget = dynamic(() => import('@/plugins-client/workflows/chat-trace-widget').then((m) => m.ChatTraceWidget), { ssr: false });
 
 /**
  * The two chat columns, as widget zones (§10.12).
@@ -441,13 +440,6 @@ const REGISTRATIONS: Registration[] = [
     widget: card('mcpServers', { height: 220, minHeight: 120, formerIds: ['plugin:@timon/agents:mcp'] }),
     Component: McpWidget,
     uiZone: 'chat.panel.mcp',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/workflows',
-    key: 'trace',
-    widget: card('trace', { height: 300, minHeight: 160 }),
-    Component: () => <ChatTraceWidget />,
   },
 ];
 

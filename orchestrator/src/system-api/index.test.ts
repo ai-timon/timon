@@ -23,6 +23,7 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
   agents: ['RevealUnavailableError', 'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName', 'normalizeAgentNameParam', 'revealAgentPath'],
+  automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -69,6 +70,18 @@ const SURFACE: Record<string, string[]> = {
   workers: [
     'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
     'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+  ],
+  workflows: [
+    'SCRIPT_NODE_AGENT_REFUSAL', 'abortPluginExecutors', 'acceptWorkflowProposal', 'answerWorkflowHuman', 'armWorkflowTriggers',
+    'assertHttpNodesAllowed', 'assertScriptNodesAllowed', 'cancelRun', 'changedScriptNodes', 'checkWorkflowTriggers', 'completeWorkflowNode',
+    'completeWorkflowTurn', 'convertRoutine', 'deleteWorkflowScriptPins', 'describeWorkflowError', 'disarmWorkflowTriggers',
+    'dropWorkflowTriggers', 'ensureWorkflowCoordinator', 'entryNodes', 'failWorkflowMission', 'flushWorkflowReports', 'importAgent',
+    'importPipeline', 'listWorkflowProposals', 'migrateLegacyWorkflowTriggers', 'nativeBindings', 'nodeConfigJsonSchema',
+    'parseStoredWorkflowDefinition', 'parseStoredWorkflowDraft', 'parseWorkflowDefinition', 'parseWorkflowDraft', 'pinWorkflowScripts',
+    'pluginNodeReference', 'proposeWorkflow', 'provisionInlineWorkflowAgents', 'purgeLegacyWorkflowCoordinators', 'reconcile',
+    'rejectWorkflowProposal', 'removeInlineWorkflowAgents', 'removeWorkflowCoordinator', 'scheduleKanbanPipelineCheck', 'scriptNodeDenied',
+    'seedWorkflowArchitect', 'serveTriggerAction', 'splitCardMessage', 'startPluginWorkflowTriggers', 'startRun', 'store',
+    'thirdPartyPluginVisible', 'tickWorkflowTriggers', 'visibleTo', 'whenProvidersLoaded', 'workflowNodeSpecs', 'workflowNodeTriggers',
   ],
 };
 

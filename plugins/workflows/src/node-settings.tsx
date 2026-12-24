@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "Node settings" panel of the builder: label, per-type form (from the
  * presentation catalog), agent identity, trigger state, connections.
@@ -8,27 +6,16 @@
  * live catalogues (`/api/ui/backends/catalog`, `/api/ui/agents`,
  * `/api/ui/skills`, `/api/ui/mcp`) — PRD invariant §12.9.
  */
-import { useAgentLabels } from '@/lib/agent-label';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, Copy, RefreshCw, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
-import { SegControl } from '@/components/seg-control';
-import { t } from '@/lib/i18n';
-import { BrowserProfileSelect } from '@/components/browser-profile-select';
-import { ModelPickerPopover, type ModelPick } from '@/components/model-picker';
-import { useBackendCatalog, type BackendCatalog } from '@/lib/backends';
-import { taskModelPick } from '@/lib/task-model-pick';
-import { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
-import { cn } from '@/lib/utils';
-import { pickableServers, type AccountConnectorsState } from '@/lib/account-connectors';
-import { CATEGORY_TONE, nodeTypeLabel, presentationFor, type FieldSpec } from './node-catalog';
-import { PipelineBlockSettings } from './pipeline-block-settings';
-import { formatRelative, outPortsFor, removeEdges, updateEdge, updateNode, type NodeType, type Workflow, type WorkflowDefinition, type WorkflowEdge, type WorkflowNode, type WorkflowNativeTrigger, type WorkflowTrigger } from './types';
+import { type AccountConnectorsState, type BackendCatalog, BrowserProfileSelect, type ModelPick, ModelPickerPopover, pickableServers, SegControl, taskModelPick, Textarea, thinkingBarFor, thinkingValues, toast, useAgentLabels } from '@timon/system';
+import { Button, cn, Input, Label, Switch, useBackendCatalog } from '@timon/ui';
+import { formatRelative } from './relative.js';
+import { nodeModelPatch } from './node-model.js';
+import { t } from './strings.js';
+import { CATEGORY_TONE, nodeTypeLabel, presentationFor, type FieldSpec } from './node-catalog.js';
+import { PipelineBlockSettings } from './pipeline-block-settings.js';
+import { outPortsFor, removeEdges, updateEdge, updateNode, type NodeType, type Workflow, type WorkflowDefinition, type WorkflowEdge, type WorkflowNode, type WorkflowNativeTrigger, type WorkflowTrigger } from './types.js';
 
 const CRON_PRESETS: { key: string; expr: string }[] = [
   { key: 'hourly', expr: '0 * * * *' },
@@ -182,17 +169,6 @@ function useCatalogues(): Catalogues {
     return () => { cancelled = true; };
   }, []);
   return value;
-}
-
-/**
- * What a pick writes on an agent node: both halves, or none for "inherit"
- * (the referenced agent's pair, else the pilot's). The thinking setting
- * follows the model: kept when the new model knows it, dropped otherwise.
- */
-export function nodeModelPatch(catalog: BackendCatalog, effort: unknown, next: ModelPick | null): Record<string, unknown> {
-  if (!next) return { backend: undefined, model: undefined, reasoningEffort: undefined };
-  const kept = typeof effort === 'string' && thinkingValues(thinkingBarFor(catalog, next.backend, next.model)).includes(effort);
-  return { backend: next.backend, model: next.model, reasoningEffort: kept ? effort : undefined };
 }
 
 function AgentIdentity({ config, onChange }: { config: Record<string, unknown>; onChange: (config: Record<string, unknown>) => void }) {

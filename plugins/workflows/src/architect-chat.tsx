@@ -1,19 +1,11 @@
-'use client';
-
 /** The workflow's own orchestrator, with the ordinary chat and proposal review. */
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Sparkles, SquarePen, X } from 'lucide-react';
-import { toast } from 'sonner';
-import dynamic from 'next/dynamic';
-import { Button } from '@/components/ui/button';
-import { t } from '@/lib/i18n';
-import { sseOn } from '@/lib/sse-stream';
-import { cn } from '@/lib/utils';
-import { resolveArchitectAgent } from './architect-agent';
-import { diffWorkflow, type Workflow, type WorkflowDefinition } from './types';
-
-// Loaded on demand: statically imported, it weighed on every page of the app.
-const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+import { ConversationView, sseOn, toast } from '@timon/system';
+import { Button, cn } from '@timon/ui';
+import { t } from './strings.js';
+import { resolveArchitectAgent } from './architect-agent.js';
+import { diffWorkflow, type Workflow, type WorkflowDefinition } from './types.js';
 
 type Proposal = { id: string; definition: WorkflowDefinition; rationale: string; created_at: number; mission_id?: string };
 
@@ -54,7 +46,7 @@ export function ArchitectChat({ workflow, current, onAccept }: { workflow: Workf
   const newestRun = useRef(0);
   const [runMission, setRunMission] = useState<string | undefined>();
   const agent = identity?.workflowId === workflow.id ? identity.agent : null;
-  // Bumped by "new conversation": it keys `ChatClient`, so a click opens a
+  // Bumped by "new conversation": it keys `ConversationView`, so a click opens a
   // blank thread even several times in a row.
   const [thread, setThread] = useState(0);
 
@@ -125,7 +117,7 @@ export function ArchitectChat({ workflow, current, onAccept }: { workflow: Workf
 
   const diff = useMemo(() => (proposal ? diffWorkflow(current, proposal.definition) : null), [current, proposal]);
   // The context describes the draft at the moment the thread opens, so it must
-  // not be rebuilt on every canvas edit — that would change `ChatClient`'s prop
+  // not be rebuilt on every canvas edit — that would change `ConversationView`'s prop
   // on each keystroke for a block only the first turn ever carries.
   const context = useMemo(() => contextFor(workflow, current), [workflow, thread]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -169,7 +161,7 @@ export function ArchitectChat({ workflow, current, onAccept }: { workflow: Workf
           the next. */}
       <div className="min-h-0 flex-1">
         {agent ? <Suspense fallback={null}>
-          <ChatClient
+          <ConversationView
             key={`${agent}:${workflow.id}:${runMission ?? thread}`}
             forcedAgent={agent}
             forcedMission={runMission}

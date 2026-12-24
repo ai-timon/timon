@@ -1,18 +1,14 @@
-'use client';
-
 /**
  * Cockpit widget `workflow-runs` (PRD §8.1): the latest runs across every
  * workflow, live on the `workflow_run` bus event.
  */
-import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Workflow as WorkflowIcon } from 'lucide-react';
-import { Tile } from '@/components/tile';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { t } from '@/lib/i18n';
-import { sseOn } from '@/lib/sse-stream';
-import { RunStatusBadge } from './trace-panel';
-import { formatDuration, formatRelative, runDuration, sameJson, type WorkflowRun } from './types';
+import { Link, RunStatusBadge, sseOn, type WidgetProps } from '@timon/system';
+import { Tile } from '@timon/ui';
+import { formatRelative } from './relative.js';
+import { t } from './strings.js';
+import { formatDuration, runDuration, sameJson, type WorkflowRun } from './types.js';
 
 export function WorkflowRunsWidget({ handle, className }: WidgetProps) {
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);

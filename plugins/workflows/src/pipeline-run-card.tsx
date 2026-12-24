@@ -1,15 +1,14 @@
-'use client';
-
 /**
  * On a run's page, what each Pipeline block of the run started: its root task
  * on the board, and how the chain ended. A run cancelled while a chain ran
  * did not stop it: the card says so, the chain is stopped on the board.
  */
-import Link from 'next/link';
 import { SquareKanban } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { safeJson, type RunNode, type WorkflowDefinition } from './types';
+import { createElement } from 'react';
+import { Link } from '@timon/system';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
+import { safeJson, type RunNode, type WorkflowDefinition } from './types.js';
 
 type PipelineNodeOutput = { taskId?: unknown; pipeline?: unknown; outcome?: unknown; reason?: unknown; mergedSha?: unknown };
 

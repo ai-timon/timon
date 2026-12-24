@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sseOn } from '@/lib/sse-stream';
-import type { TraceSpan } from './types';
+import type { TraceSpan } from './format';
 
 export const SPAN_PAGE_SIZE = 100;
 const MAX_CATCH_UP_PAGES = 5;

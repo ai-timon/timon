@@ -11,12 +11,17 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel',
-  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
-  'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation', 'onTerminalOpen',
-  'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
-  'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useChatProject', 'useIslandBus',
-  'whileZoneVisible',
+  'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'Badge',
+  'BrowserProfileSelect', 'ChatLink', 'chatMissionHref', 'ConversationView', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
+  'detectTerminalPlatform', 'fetchTerminalStatus', 'FileContextMenu', 'formatDuration', 'formatTokens', 'humanAge', 'installPackageStyles',
+  'ISLAND_ICON_TERMINAL', 'islandTabOf', 'Link', 'machineSessionStorage', 'MissionSpansTimeline', 'ModelPickerPopover',
+  'newestBrowserAnnotation', 'onTerminalOpen', 'openTerminalWindow', 'pickableServers', 'pipelineOptionName', 'pipelineRefusal',
+  'planPipelineOptions', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant',
+  'registerProductPage', 'RunStatusBadge', 'safeJson', 'scopedToPackage', 'scopeFromKey', 'scopeKey', 'SegControl', 'settingsPath', 'sharedGet',
+  'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle', 'sseOn', 'taskModelPick', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'thinkingBarFor',
+  'thinkingValues', 'toast', 'TraceTimeline', 'UiDocumentNote', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject',
+  'useChatRail', 'useColorScheme', 'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useStoredLayout', 'useWorkspaceLayout',
+  'whileZoneVisible', 'workspaceRowHandover',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

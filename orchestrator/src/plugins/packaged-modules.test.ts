@@ -88,6 +88,16 @@ const channelConfig = () => {
   writeFileSync(file, '{"type":"telegram"}');
   return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
 };
+/** A workflow as it is drawn: its draft, before any version. */
+const workflowRow = () => {
+  const id = randomUUID();
+  const now = Date.now();
+  dbApi.insertWorkflow({
+    id, slug: `cycle-${id.slice(0, 8)}`, name: 'Cycle', description: null, project: null, owner_user_id: null,
+    draft: '{"schemaVersion":1,"nodes":[],"edges":[],"variables":[],"settings":{}}', published_version: null, enabled: 1, created_at: now, updated_at: now, agent_name: null,
+  });
+  return () => assert.equal(dbApi.getWorkflow(id)?.name, 'Cycle', 'the workflow is still there');
+};
 const PACKAGES: Package[] = [
   {
     module: '@timon/browser-annotations',
@@ -117,6 +127,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
+  { module: '@timon/workflows', route: '/api/workflows', seed: workflowRow },
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },

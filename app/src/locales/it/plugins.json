@@ -214,10 +214,6 @@
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
       },
-      "@timon/workflows": {
-        "label": "Workflow",
-        "description": "Flussi di automazione visuali, esecuzioni e la loro traccia completa."
-      },
       "@timon/dreams": {
         "label": "Sogni",
         "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Guardia delle risorse",
         "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
+      },
+      "workflows": {
+        "label": "Workflow",
+        "description": "Flussi di automazione visuali, esecuzioni e la loro traccia completa."
       }
     }
   },

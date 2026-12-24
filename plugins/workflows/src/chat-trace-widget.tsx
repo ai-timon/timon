@@ -1,15 +1,12 @@
-'use client';
-
 /**
  * "Trace" card of the chat's right rail (PRD §8.4): the spans of the mission
  * currently open, paged and refreshed incrementally as its events stream in
  * (`mission-spans.ts`).
  */
-import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
-import { useChatRail } from '@/components/chat/chat-rails';
-import { t } from '@/lib/i18n';
-import { MissionSpansTimeline } from './mission-spans-timeline';
+import { createElement } from 'react';
+import { Link, MissionSpansTimeline, useChatRail } from '@timon/system';
+import { t } from './strings.js';
 
 export function ChatTraceWidget() {
   const chat = useChatRail();

@@ -269,6 +269,10 @@
       "resources-guard": {
         "label": "Resource guard",
         "description": "Stops missions from overloading the machine."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Draw a chain of steps and follow each run."
       }
     },
     "modules": {
@@ -359,10 +363,6 @@
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Starts work on a schedule or when something happens."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Draw a chain of steps and follow each run."
       },
       "@timon/dreams": {
         "label": "Dreams",
