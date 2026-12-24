@@ -226,10 +226,6 @@
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
       },
-      "@timon/resources-guard": {
-        "label": "Ressourcenwächter",
-        "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Obsidian-Vault: die Graph-Kachel im Cockpit und die Scheibe /brain."
@@ -610,6 +606,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
+      },
+      "resources-guard": {
+        "label": "Ressourcenwächter",
+        "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
       }
     }
   },

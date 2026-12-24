@@ -257,6 +257,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Talk to an agent from Telegram."
+      },
+      "resources-guard": {
+        "label": "Resource guard",
+        "description": "Stops missions from overloading the machine."
       }
     },
     "modules": {
@@ -359,10 +363,6 @@
       "@timon/agent-chat": {
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
-      },
-      "@timon/resources-guard": {
-        "label": "Resource guard",
-        "description": "Stops missions from overloading the machine."
       },
       "@timon/vault": {
         "label": "Vault",

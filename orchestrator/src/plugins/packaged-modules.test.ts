@@ -20,6 +20,9 @@ import { Context } from '@deepseek-ai/cordis';
 import type { ModuleSetting } from '../config/schema.js';
 import type { PluginPublicKey } from './pubkey.js';
 
+// The guard's package mounts here: it must not write the machine's systemd units.
+process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { CATALOG } = await import('../kernel/catalog.js');
 const { PACKAGED_MODULES } = await import('../kernel/legacy-ids.js');
@@ -103,6 +106,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
+  { module: '@timon/resources-guard', route: null, seed: nothingStored },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
 ];
 

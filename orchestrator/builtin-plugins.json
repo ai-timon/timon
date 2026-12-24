@@ -105,6 +105,10 @@
       "pkg": "@timon-ai/plugin-telegram",
       "source": "../plugins/telegram",
       "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-resources-guard",
+      "source": "../plugins/resources-guard"
     }
   ]
 }

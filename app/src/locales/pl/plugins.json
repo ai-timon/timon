@@ -226,10 +226,6 @@
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
       },
-      "@timon/resources-guard": {
-        "label": "Strażnik zasobów",
-        "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
-      },
       "@timon/vault": {
         "label": "Sejf",
         "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
@@ -610,6 +606,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
+      },
+      "resources-guard": {
+        "label": "Strażnik zasobów",
+        "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
       }
     }
   },

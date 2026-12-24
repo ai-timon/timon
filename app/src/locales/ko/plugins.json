@@ -226,10 +226,6 @@
         "label": "에이전트 채팅",
         "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
       },
-      "@timon/resources-guard": {
-        "label": "리소스 가드",
-        "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
-      },
       "@timon/vault": {
         "label": "볼트",
         "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
@@ -610,6 +606,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
+      },
+      "resources-guard": {
+        "label": "리소스 가드",
+        "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
       }
     }
   },

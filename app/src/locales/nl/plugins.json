@@ -226,10 +226,6 @@
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
       },
-      "@timon/resources-guard": {
-        "label": "Bewaker van middelen",
-        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
@@ -610,6 +606,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
+      },
+      "resources-guard": {
+        "label": "Bewaker van middelen",
+        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
       }
     }
   },

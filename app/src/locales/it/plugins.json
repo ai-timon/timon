@@ -226,10 +226,6 @@
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
       },
-      "@timon/resources-guard": {
-        "label": "Guardia delle risorse",
-        "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
-      },
       "@timon/vault": {
         "label": "Vault",
         "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
@@ -610,6 +606,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Canale Telegram in ingresso: parla con un agente da una chat."
+      },
+      "resources-guard": {
+        "label": "Guardia delle risorse",
+        "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
       }
     }
   },

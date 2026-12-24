@@ -63,7 +63,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
   { id: '@timon/dreams', name: './plugins-bundled/dreams/index.js', tier: 'std', licensed: true, dependsOn: ['@timon/memory'] },
   { id: '@timon/agent-chat', name: './plugins-bundled/agent-chat/client.js', tier: 'std', clientOnly: true },
-  { id: '@timon/resources-guard', name: './plugins-bundled/resources-guard/index.js', tier: 'std', requires: ['systemd'] },
   { id: '@timon/vault', name: './plugins-bundled/vault/index.js', tier: 'opt' },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   // Recording a flow in the built-in browser and turning it into a skill (TODO #461).

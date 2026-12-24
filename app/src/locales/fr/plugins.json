@@ -257,6 +257,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "Parlez à un agent depuis Telegram."
+      },
+      "resources-guard": {
+        "label": "Garde-fous ressources",
+        "description": "Empêche les missions de saturer la machine."
       }
     },
     "modules": {
@@ -359,10 +363,6 @@
       "@timon/agent-chat": {
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
-      },
-      "@timon/resources-guard": {
-        "label": "Garde-fous ressources",
-        "description": "Empêche les missions de saturer la machine."
       },
       "@timon/vault": {
         "label": "Vault",

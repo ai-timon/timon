@@ -169,6 +169,10 @@
       "telegram": {
         "label": "Telegram",
         "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
+      },
+      "resources-guard": {
+        "label": "资源守卫",
+        "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
       }
     },
     "modules": {
@@ -267,10 +271,6 @@
       "@timon/agent-chat": {
         "label": "智能体聊天",
         "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
-      },
-      "@timon/resources-guard": {
-        "label": "资源守卫",
-        "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
       },
       "@timon/vault": {
         "label": "知识库",
