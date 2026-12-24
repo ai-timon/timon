@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageLabel, agoLabel } from './git-format';
+import { ageLabel, agoLabel } from '../../../plugins/git/src/git-format';
 import { setLocale } from '@/lib/i18n';
 
 const NOW = 1_000_000_000_000;

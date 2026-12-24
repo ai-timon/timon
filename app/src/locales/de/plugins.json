@@ -194,10 +194,6 @@
         "label": "Code-Pipeline",
         "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht das Plugin Git."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
@@ -610,6 +606,10 @@
       "routines": {
         "label": "Routinen",
         "description": "Geplante Jobs: Cron-artige Routinen, die selbstständig Missionen starten."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
       }
     }
   },

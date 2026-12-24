@@ -1,23 +1,14 @@
-'use client';
-
 /**
  * The Branches tab of the Git widget: the project checkout's working tree,
  * then its branches, with a checkout on click. A branch held by a worktree
  * cannot be switched to (git refuses it), and says so.
  */
 
-import { useState } from 'react';
+import { createElement, useState } from 'react';
 import { GitBranch, GitMerge } from 'lucide-react';
-import { toast } from 'sonner';
-
-import { useAccess } from '@/hooks/use-me';
-import { cn } from '@/lib/utils';
-import { apiErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { fileViewer } from '@/lib/file-viewer';
-import type { GitDashboard, GitRemote } from '@/lib/git-store';
-import type { FileBody } from '@/components/chat/chat-types';
-import { checkoutBranch } from './git-checkout';
+import { checkoutBranch, openTextFile, toast, useAccess, type FileBody, type GitDashboard, type GitRemote } from '@timon/system';
+import { apiErrorMessage, cn } from '@timon/ui';
+import { t } from './strings.js';
 
 const SECTION_TITLE = 'mb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60';
 
@@ -57,10 +48,10 @@ export function GitBranches({
       );
       const j = await r.json();
       if (!r.ok || j.kind !== 'file') {
-        toast.error(apiErrorMessage(j, t('chatPage.cannotOpen', { path: rel })));
+        toast.error(apiErrorMessage(j, t('branches.cannotOpen', { path: rel })));
         return;
       }
-      fileViewer.openText(agentId, j as FileBody);
+      openTextFile(agentId, j as FileBody);
     } catch (e) { toast.error(String(e)); }
     finally { setOpeningFile(null); }
   }
@@ -74,9 +65,9 @@ export function GitBranches({
   return (
     <div className="flex flex-col gap-3 px-2.5 py-2">
       <section>
-        <div className={SECTION_TITLE}>{t('gitWidget.branches.workingTree')}</div>
+        <div className={SECTION_TITLE}>{t('branches.workingTree')}</div>
         {totalChanges === 0 ? (
-          <div className="text-[11px] text-muted-foreground/50">{t('chatPage.clean')}</div>
+          <div className="text-[11px] text-muted-foreground/50">{t('branches.clean')}</div>
         ) : (
           <div className="flex flex-col gap-px">
             {data.staged.map((f) => (
@@ -96,7 +87,7 @@ export function GitBranches({
       </section>
 
       <section>
-        <div className={SECTION_TITLE}>{t('gitWidget.branches.title')}</div>
+        <div className={SECTION_TITLE}>{t('branches.title')}</div>
         {manage.denied && <p className="mb-1 text-[10.5px] leading-snug text-muted-foreground">{manage.denied}</p>}
         <div className="flex flex-col gap-0.5">
           {data.branches.map((b) => {
@@ -109,10 +100,10 @@ export function GitBranches({
                 disabled={!canSwitch || !!checkingOut}
                 onClick={() => canSwitch && void checkout(b.name)}
                 title={b.worktree
-                  ? t('chatPage.occupiedByWorktree')
+                  ? t('branches.occupied')
                   : b.current
-                    ? t('chatPage.currentBranch')
-                    : manage.denied ?? t('gitWidget.branches.checkout', { branch: b.name })}
+                    ? t('branches.current')
+                    : manage.denied ?? t('branches.checkout', { branch: b.name })}
                 className={cn(
                   'flex w-full items-start gap-1.5 rounded px-1 py-0.5 text-left',
                   b.current && 'bg-primary/10',
@@ -136,15 +127,15 @@ export function GitBranches({
                     </span>
                     {b.worktree && (
                       <span className="shrink-0 rounded bg-sky-500/20 px-1 text-[9px] font-semibold text-sky-400">
-                        {t('gitWidget.branches.worktree')}
+                        {t('branches.worktree')}
                       </span>
                     )}
                     {unpublished.has(b.name) && (
                       <span
                         className="shrink-0 rounded bg-amber-500/15 px-1 text-[9px] font-semibold text-amber-400"
-                        title={t('gitWidget.branches.localOnlyTitle')}
+                        title={t('branches.localOnlyTitle')}
                       >
-                        {t('gitWidget.branches.localOnly')}
+                        {t('branches.localOnly')}
                       </span>
                     )}
                   </div>

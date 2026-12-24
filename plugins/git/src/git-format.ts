@@ -1,4 +1,4 @@
-import { formatAgeShort, formatRelativeTime } from '@/lib/intl';
+import { formatAgeShort, formatRelativeTime } from '@timon/ui';
 
 /** "3d", "just now": a commit's age in the interface language; a clock ahead of the commit reads as now. */
 export function ageLabel(ts: number, now: number): string {

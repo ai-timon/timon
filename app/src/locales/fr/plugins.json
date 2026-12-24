@@ -269,6 +269,10 @@
       "routines": {
         "label": "Routines",
         "description": "Lance du travail à heures fixes."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
       }
     },
     "modules": {
@@ -339,10 +343,6 @@
       "@timon/kanban-code": {
         "label": "Pipeline code",
         "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
       },
       "@timon/triggers": {
         "label": "Triggers",

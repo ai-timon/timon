@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { remoteFormIssue, urlCarriesCredentials, validRemoteName } from './git-remotes-form';
+import { remoteFormIssue, urlCarriesCredentials, validRemoteName } from '../../../plugins/git/src/git-remotes-form';
 
 test('remote names: what a person types, never an option', () => {
   for (const name of ['origin', 'gitea', 'my.fork', 'up_stream-2']) assert.equal(validRemoteName(name), true, name);

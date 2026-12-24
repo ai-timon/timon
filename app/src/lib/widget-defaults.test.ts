@@ -12,7 +12,7 @@ const ids = [
   'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks', 'plugin:@timon/ui-layout:clock',
   'plugin:@timon/missions:Missions', 'plugin:@timon/workflows:trace', 'plugin:@timon/files-widget:Files',
   'plugin:@timon/kanban:project-todo', 'plugin:@timon/kanban:todo',
-  'plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish',
+  'plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish',
   'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
   'plugin:docker-supervision:docker', 'plugin:@timon/skills-widget:skills', 'plugin:@timon/mcp-widget:mcp',
@@ -85,7 +85,7 @@ test('a starter never places a widget this install does not have', () => {
   const chat = mergeWorkspaceWidgets(null, partial, '/chat').filter(w => !w.removed);
   assert.ok(chat.every(w => !w.id.includes('docker')));
   const right = chat.filter(w => w.rail === 'chat.right.widget');
-  assert.deepEqual(right.map(w => w.id), ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish']);
+  assert.deepEqual(right.map(w => w.id), ['plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish']);
   assert.equal(right.filter(w => w.activeTab).length, 1, 'the Git stack keeps its front tab without the Kanban');
 });
 
@@ -196,7 +196,7 @@ test('the Skills and MCP cards take over their places and their tab stack under 
 
 test('TODO #278: the Git widgets take over the place of the former publication card, else of the Git panel', () => {
   const former = ['plugin:@timon/git:repository', 'plugin:@timon/git:git-remote', 'plugin:@timon/git:Git'];
-  const parts = ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish'];
+  const parts = ['plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish'];
   const withFormer = constraints.map(c => parts.includes(c.id) ? { ...c, formerIds: former } : c);
   const both = [
     { id: 'plugin:@timon/git:Git', rail: 'chat.left.widget', rang: 3, hauteur: 300 },
@@ -212,7 +212,7 @@ test('TODO #278: the Git widgets take over the place of the former publication c
 
 test('the Git card of a stored chat becomes the Git stack, at its place and height, with the pull requests and jobs', () => {
   const former = ['plugin:@timon/git:repository', 'plugin:@timon/git:git-remote', 'plugin:@timon/git:Git'];
-  const parts = ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish'];
+  const parts = ['plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish'];
   const kanban = ['plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues'];
   const docker = 'plugin:docker-supervision:docker';
   const withFormer = constraints.map(c => parts.includes(c.id) ? { ...c, formerIds: former } : c);
@@ -252,7 +252,7 @@ test('a widget added to the Git stack later joins it where the person moved it',
   // the jobs widget unknown to the row.
   const stored = mergeWorkspaceWidgets(null, constraints, '/chat')
     .filter(w => w.id !== 'plugin:@timon/kanban:landings')
-    .map(w => (w.id.startsWith('plugin:@timon/git:') || w.id === 'plugin:@timon/kanban:pull-requests' || w.id === 'plugin:github-issues:issues' || w.id === docker
+    .map(w => (w.id.startsWith('plugin:git:') || w.id === 'plugin:@timon/kanban:pull-requests' || w.id === 'plugin:github-issues:issues' || w.id === docker
       ? { ...w, rail: 'chat.left.widget', group: stack, activeTab: w.id === docker ? true : undefined, rang: 10 + w.rang }
       : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat');

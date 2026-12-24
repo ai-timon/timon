@@ -12,7 +12,7 @@ useSourceLocaleLoader();
 
 test('collects the fragments of the English locale', () => {
   setLocale('en');
-  assert.equal(t('agentsGrid.gitPush', { count: 2 }), 'git push — 2 commits');
+  assert.equal(t('agentsGrid.card.moreAgents', { count: 2 }), '2 more agents');
   assert.equal(t('taskForm.create'), 'Create task');
   assert.equal(t('browserPanel.native.profile'), 'Browser profile');
   assert.equal(t('llm.confirmTitle'), 'Switch LLM?');

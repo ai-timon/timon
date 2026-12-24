@@ -3,8 +3,7 @@
  * integration. Tier `dev`, requires the `git` binary.
  *
  * Routes extracted verbatim from `index.ts` (step 1.4). The project's git
- * routes (status, checkout, remote, an agent's repo) moved to `@timon/git`
- * (TODO #275).
+ * routes (status, checkout, remote, an agent's repo) are the package `git`.
  *
  * Every route here writes (TODO #787): identity 401, `kanban:write` 403, a
  * strict body 400, then a task the caller cannot see 404 — the order of the

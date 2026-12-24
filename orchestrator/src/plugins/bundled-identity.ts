@@ -205,12 +205,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     slots: ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings'],
   }),
   // Worktrees, review and merge of code tasks: no surface left. Its `/git`
-  // page is gone (c69d708b), its Git cards moved to `@timon/git` (TODO #275)
+  // page is gone (c69d708b), its Git cards are the package `git`
   // and its Files card to `@timon/files-widget` (TODO #311, #356).
   '@timon/kanban-code': identity('behavior'),
-  // Git status and Git remote cards of the chat rails (TODO #275), and the
-  // git line of a project's card and panel (`project.signal`).
-  '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
   // The Triggers page (TODO #216) is the former Routines page, renamed:
   // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
   // page stands in for the `routines` package when `@timon/triggers` is off.

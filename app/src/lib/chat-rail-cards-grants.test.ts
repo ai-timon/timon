@@ -26,7 +26,6 @@ const restricted = (widgets: string[], plugins: string[] = []): Capabilities['su
 const CARDS: readonly { plugin: string; short: string; keys: readonly string[] }[] = [
   { plugin: '@timon/missions', short: 'missions', keys: ['Missions', 'agent-todos', 'mission'] },
   { plugin: '@timon/files-widget', short: 'files-widget', keys: ['Files'] },
-  { plugin: '@timon/git', short: 'git', keys: ['branches', 'graph', 'publish'] },
   { plugin: '@timon/skills-widget', short: 'skills-widget', keys: ['skills'] },
   { plugin: '@timon/mcp-widget', short: 'mcp-widget', keys: ['mcp'] },
   { plugin: '@timon/workflows', short: 'workflows', keys: ['trace'] },
@@ -72,5 +71,6 @@ test('the composer\'s branch bar follows the Git card, whose reads it shares (TO
   assert.equal(composerGitAllowed(on({ surfaces: restricted(['git'], ['@timon/git']) })), true, 'widget:git');
   assert.equal(composerGitAllowed(on({ surfaces: restricted([], ['@timon/git']) })), true, 'plugin:@timon/git');
   assert.equal(composerGitAllowed(on({ surfaces: { all: true } })), true, 'unrestricted');
-  assert.equal(composerGitAllowed(caps({ modules: git(false), surfaces: { all: true } })), false, 'module off');
+  assert.equal(composerGitAllowed(caps({ modules: git(false), surfaces: { all: true } })), false, 'package off');
+  assert.equal(composerGitAllowed(caps({ modules: [], surfaces: { all: true } })), false, 'package uninstalled: no capability names it');
 });

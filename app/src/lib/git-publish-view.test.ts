@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultPushRemote, publishTone, publishView, pushConfirmation, remotePending } from './git-publish-view';
+import { defaultPushRemote, publishTone, publishView, pushConfirmation, remotePending } from '../../../plugins/git/src/git-publish-view';
 import type { GitRemote } from '@/lib/git-store';
 
 const base: GitRemote = {

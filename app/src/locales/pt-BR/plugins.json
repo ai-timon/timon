@@ -194,10 +194,6 @@
         "label": "Pipeline de código",
         "description": "Dá a cada tarefa de código seu próprio worktree e branch git, depois a revisa e faz o merge. Exige o plugin Git."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
-      },
       "@timon/triggers": {
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
@@ -610,6 +606,10 @@
       "routines": {
         "label": "Rotinas",
         "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
       }
     }
   },

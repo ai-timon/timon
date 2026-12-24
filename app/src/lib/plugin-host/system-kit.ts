@@ -30,6 +30,9 @@ import { useAfterConversation } from '@/lib/load-priority';
 import { nameNavPage } from '@/lib/nav-labels';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
+import { useCapabilities } from '@/lib/capabilities';
+import { fileViewer } from '@/lib/file-viewer';
+import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
 import type { WidgetOptions } from './slots';
 
@@ -44,8 +47,18 @@ export { createProjectStatusStore, postProjectAction } from '@/lib/project-statu
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
-export { apiErrorMessage } from '@/lib/api-error';
+export { apiErrorMessage, apiErrorMessageOrNull } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
+export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
+export { useAccess } from '@/hooks/use-me';
+export { responseErrorText } from '@/lib/permission-refusal';
+export type { FileBody } from '@/components/chat/chat-types';
+// The page's one state of each repository: the composer's branch reads it too.
+export { checkoutBranch } from '@/lib/git-checkout';
+export {
+  gitRepoId, invalidateGit, refreshGit, setGitRemote, useGit,
+  type GitCommit, type GitDashboard, type GitRef, type GitRemote, type GitRemoteChange, type GitRemoteEntry, type GitRemoteTarget, type GitRepo, type GitWorktree,
+} from '@/lib/git-store';
 export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
 export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
 export type { DropRegion, IslandParams } from '@/lib/island-tree';
@@ -93,6 +106,16 @@ export function useChatProject(): { agentId: string; slug: string | null } | nul
   const chat = useChatRail();
   const later = useAfterConversation();
   return chat && later ? { agentId: chat.agentId, slug: chat.slug } : null;
+}
+
+/** Opens a text file already read, where the Files card opens them. */
+export function openTextFile(agentId: string, file: FileBody): void {
+  fileViewer.openText(agentId, file);
+}
+
+/** Whether the installation shows a zone, for a piece of a card that follows another one's. */
+export function useZoneVisible(zone: string): boolean {
+  return isZoneVisible(useCapabilities(), zone);
 }
 
 /** A conversation in the chat: a floating island where the workspace can host one, the chat page otherwise. */

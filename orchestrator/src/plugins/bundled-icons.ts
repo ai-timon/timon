@@ -61,8 +61,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z"/><path d="M3.5 12l8.5 4.5 8.5-4.5"/><path d="M3.5 16l8.5 4.5 8.5-4.5"/>',
   '@timon/kanban':
     '<rect x="3.5" y="4" width="4.5" height="12" rx="1"/><rect x="9.75" y="4" width="4.5" height="8" rx="1"/><rect x="16" y="4" width="4.5" height="15.5" rx="1"/>',
-  '@timon/git':
-    '<circle cx="6.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="2"/><circle cx="17.5" cy="7.5" r="2"/><path d="M6.5 7.5v9"/><path d="M17.5 9.5c0 3.5-2 5-5.5 5H9.5a3 3 0 0 0-3 2"/>',
   '@timon/kanban-code':
     '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M10 9.5L7.5 12l2.5 2.5"/><path d="M14 9.5l2.5 2.5-2.5 2.5"/>',
   '@timon/triggers':

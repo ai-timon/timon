@@ -1,24 +1,16 @@
-'use client';
-
 /**
- * The git line of a project (`project.signal`, client half of `@timon/git`):
+ * The git line of a project (`project.signal`):
  * the branch and its state on one row, then push, fetch, publish and the way
  * to the repository. Nothing for a folder that is not a repository.
  */
 
-import { useEffect, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
+import { Fragment, createElement, useEffect, useState, type ReactElement } from 'react';
 import { CloudUpload, ExternalLink, GitBranch, RefreshCw, Upload } from 'lucide-react';
-import { GithubIcon } from '@/components/brand-icons';
-import { GitRemoteCreateDialog, type CreateRemoteOptions } from '@/components/git-remote-create-dialog';
-import { useProjectSignal } from '@/components/project-signal/project-signal';
-import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-signal/signal-line';
-import { useAccess } from '@/hooks/use-me';
-import { setGitRemote, useGit, type GitRemote } from '@/lib/git-store';
-import { t } from '@/lib/i18n';
-import { responseErrorText } from '@/lib/permission-refusal';
-import { gitDetail, gitLineText, gitProblems, gitTone, hasRemote } from './git-readings';
-import { lineTone } from './signal';
+import { responseErrorText, setGitRemote, toast, useAccess, useGit, type GitRemote } from '@timon/system';
+import { BrandMark, ProjectSignalAction, ProjectSignalLine, useProjectSignal } from '@timon/ui';
+import { gitDetail, gitLineText, gitProblems, gitTone, hasRemote } from './git-readings.js';
+import { GitRemoteCreateDialog, type CreateRemoteOptions } from './git-remote-create-dialog.js';
+import { t } from './strings.js';
 
 type GitAction = 'push' | 'fetch' | 'create-remote';
 
@@ -73,7 +65,7 @@ export function GitSignalLine(): ReactElement | null {
   };
   const pushRefusal = manage.denied ?? null;
   const publishRefusal = manage.denied
-    ?? (!git?.gh_available ? t('agentsGrid.ghCliMissing') : !git?.has_commits ? t('agentsGrid.noCommitToPublish') : null);
+    ?? (!git?.gh_available ? t('line.ghMissing') : !git?.has_commits ? t('line.noCommit') : null);
 
   const problems = gitProblems(git, {
     push: () => act('push'),
@@ -94,15 +86,15 @@ export function GitSignalLine(): ReactElement | null {
   return (
     <>
       <ProjectSignalLine
-        icon={github ? <GithubIcon /> : <GitBranch aria-hidden />}
-        label={t('agentsGrid.signal.git')}
+        icon={github ? <BrandMark brand="github" /> : <GitBranch aria-hidden />}
+        label={t('line.label')}
         text={gitLineText(git)}
         detail={gitDetail(git)}
-        tone={lineTone(gitTone(git))}
+        tone={gitTone(git)}
       >
         {remote && ahead > 0 && (
           <ProjectSignalAction
-            label={pushRefusal ?? t('agentsGrid.gitPush', { count: ahead })}
+            label={pushRefusal ?? t('line.push', { count: ahead })}
             tone="attention"
             disabled={pushRefusal !== null}
             busy={busy === 'push'}
@@ -113,7 +105,7 @@ export function GitSignalLine(): ReactElement | null {
         )}
         {remote && (
           <ProjectSignalAction
-            label={pushRefusal ?? t('agentsGrid.gitFetch')}
+            label={pushRefusal ?? t('line.fetch')}
             disabled={pushRefusal !== null}
             busy={busy === 'fetch'}
             onClick={() => void act('fetch')}
@@ -123,7 +115,7 @@ export function GitSignalLine(): ReactElement | null {
         )}
         {git.state === 'no-remote' && git.has_commits && (
           <ProjectSignalAction
-            label={publishRefusal ?? t('agentsGrid.createRemoteAndPush')}
+            label={publishRefusal ?? t('line.createAndPush')}
             tone="broken"
             disabled={publishRefusal !== null}
             busy={busy === 'create-remote'}
@@ -133,7 +125,7 @@ export function GitSignalLine(): ReactElement | null {
           </ProjectSignalAction>
         )}
         {git.remote_web && (
-          <ProjectSignalAction label={t('agentsGrid.card.openCode')} href={git.remote_web}>
+          <ProjectSignalAction label={t('line.open')} href={git.remote_web}>
             <ExternalLink aria-hidden />
           </ProjectSignalAction>
         )}

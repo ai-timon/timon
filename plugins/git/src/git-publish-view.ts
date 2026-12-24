@@ -5,9 +5,11 @@
  * published whatever its gap to the default branch.
  */
 
-import type { ConfirmRequest } from '@/components/confirm-dialog/confirm-dialog-context';
-import type { GitRemote, GitRemoteTarget } from '@/lib/git-store';
-import { t } from '@/lib/i18n';
+import type { GitRemote, GitRemoteTarget } from '@timon/system';
+import { t } from './strings.js';
+
+/** What the kit's `confirmAction` is asked. */
+type ConfirmRequest = { title: string; description?: string; confirmLabel?: string; destructive?: boolean };
 
 /** What the card says about one branch's publication. */
 export type PublishView = {
@@ -63,7 +65,7 @@ export function defaultPushRemote(g: GitRemote, branch: string | null): string |
   const upstream = g.branches.find((b) => b.name === branch)?.upstream ?? null;
   if (upstream) {
     // The longest name wins: `a/b` and `a` can both prefix `a/b/main`.
-    const owner = remotes.filter((r) => upstream.startsWith(`${r.name}/`))
+    const owner = remotes.filter((r) => upstream.startsWith(`${r.name}/`)) // portability: git ref
       .sort((x, y) => y.name.length - x.name.length)[0];
     if (owner) return owner.name;
   }
@@ -105,28 +107,28 @@ export type PushPlan = {
 export function pushConfirmation(p: PushPlan): ConfirmRequest {
   const vars = { branch: p.branch, remote: p.remote, url: p.url };
   const title = !p.published
-    ? t('gitWidget.publish.confirmPublishTitle', vars)
+    ? t('publish.confirmPublishTitle', vars)
     : p.ahead === null
-      ? t('gitWidget.publish.confirmPushTitle', vars)
-      : t('gitWidget.publish.confirmPushCountTitle', { ...vars, count: p.ahead });
+      ? t('publish.confirmPushTitle', vars)
+      : t('publish.confirmPushCountTitle', { ...vars, count: p.ahead });
   const body = p.upstream
     ? !p.published
-      ? t('gitWidget.publish.confirmUpstreamAbsent', vars)
+      ? t('publish.confirmUpstreamAbsent', vars)
       : p.ahead === null
-        ? t('gitWidget.publish.confirmUpstreamUnknown', vars)
-        : t('gitWidget.publish.confirmUpstream', vars)
+        ? t('publish.confirmUpstreamUnknown', vars)
+        : t('publish.confirmUpstream', vars)
     : !p.published
-      ? t('gitWidget.publish.confirmPushAbsent', vars)
+      ? t('publish.confirmPushAbsent', vars)
       : p.ahead === null
-        ? t('gitWidget.publish.confirmPushUnknown', vars)
-        : t('gitWidget.publish.confirmPushCount', { ...vars, count: p.ahead });
-  const where = p.repo ? `${t('gitWidget.publish.confirmRepo', { repo: p.repo })} ` : '';
+        ? t('publish.confirmPushUnknown', vars)
+        : t('publish.confirmPushCount', { ...vars, count: p.ahead });
+  const where = p.repo ? `${t('publish.confirmRepo', { repo: p.repo })} ` : '';
   return {
     title,
-    description: where + (p.upstream ? body : `${t('gitWidget.publish.confirmNotUpstream', vars)} ${body}`),
+    description: where + (p.upstream ? body : `${t('publish.confirmNotUpstream', vars)} ${body}`),
     confirmLabel: p.upstream
-      ? t(p.published ? 'gitWidget.publish.push' : 'gitWidget.publish.publishBranch')
-      : t('gitWidget.publish.pushTo', { remote: p.remote }),
+      ? t(p.published ? 'publish.push' : 'publish.publishBranch')
+      : t('publish.pushTo', { remote: p.remote }),
     destructive: !p.upstream,
   };
 }

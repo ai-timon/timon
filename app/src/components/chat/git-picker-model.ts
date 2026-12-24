@@ -11,8 +11,12 @@
  * the project's branches are then not even the agent's.
  */
 
-import { pathTail } from '@/lib/git-graph';
 import type { AgentGitInfo, GitDashboard, GitWorktreeList } from '@/lib/git-store';
+
+/** The last folder of a path, Windows' or not. */
+function pathTail(path: string): string {
+  return path.split(/[\\/]+/).filter(Boolean).pop() ?? path;
+}
 
 /** Why a branch row cannot be switched to; null = it can. */
 export type BlockReason = 'current' | 'worktree' | 'elsewhere' | null;

@@ -21,11 +21,15 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 // then refuses them as remotes (`git-neutral.test.ts`).
 writeFileSync(join(process.env.TIMON_HOME, 'timon.config.json'), JSON.stringify({ host: { isolation: { filesystem: 'off' } } }));
 
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes } = await import('./routes.js');
-const { writeMeta } = await import('../../projects.js');
-const { agentConfig, agentDir } = await import('../../paths.js');
-const { getHost } = await import('../../host/index.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes } = await import('../../../plugins/git/src/routes.js');
+const { writeMeta } = await import('../projects.js');
+const { agentConfig, agentDir } = await import('../paths.js');
+const { getHost } = await import('../host/index.js');
+const { useTimon } = await import('../../../plugins/git/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+
+useTimon(await systemApi('git'));
 
 const TOKEN = 'witness-daemon-token';
 
@@ -400,7 +404,9 @@ async function witness(permissions: string[]): Promise<string> {
 const readerBase = await witness(['projects:read', 'page:/chat']);
 // The Git card of the chat, and nothing else (TODO #689).
 const cardBase = await witness(['widget:git']);
-const pluginBase = await witness(['plugin:@timon/git']);
+const pluginBase = await witness(['plugin:git']);
+// The grant written while Git was a module.
+const formerPluginBase = await witness(['plugin:@timon/git']);
 // The project cards of `/agents` show the publication state, nothing more.
 const agentsPageBase = await witness(['page:/agents']);
 
@@ -550,14 +556,14 @@ test('a signed-in account without the Git card reads nothing of the repository (
     const text = await r.text();
     const refusal = JSON.parse(text) as { error: string; permission: string[] };
     assert.equal(refusal.error, 'forbidden');
-    assert.deepEqual(refusal.permission.slice(0, 3), ['projects:manage', 'widget:git', 'plugin:@timon/git'], path);
+    assert.deepEqual(refusal.permission.slice(0, 4), ['projects:manage', 'widget:git', 'plugin:@timon/git', 'plugin:git'], path);
     // The refusal carries none of what the read would have shown.
     assert.ok(!text.includes(head) && !text.includes(work) && !text.includes(`"${branch}"`), `GET ${path} leaks the repository`);
   }
 });
 
 test('the Git card, its plugin and projects:manage each open every read', async () => {
-  for (const b of [cardBase, pluginBase, managerBase]) {
+  for (const b of [cardBase, pluginBase, formerPluginBase, managerBase]) {
     for (const path of READS) assert.equal((await send('GET', path, undefined, b)).status, 200, `GET ${path} on ${b}`);
   }
 });

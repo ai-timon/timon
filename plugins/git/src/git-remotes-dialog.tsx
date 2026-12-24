@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The remotes of a project, from the Publish tab of the Git widget (TODO #278).
  *
@@ -12,24 +10,13 @@
  * the same, and hiding which one it is would leave nothing to fix.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, createElement, useCallback, useEffect, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { useAccess } from '@/hooks/use-me';
-import { gitRepoId, invalidateGit, setGitRemote, type GitRemoteChange, type GitRemoteEntry } from '@/lib/git-store';
-import { t } from '@/lib/i18n';
-import { responseErrorText } from '@/lib/permission-refusal';
-import { cn } from '@/lib/utils';
-import { remoteFormIssue, validRemoteName } from './git-remotes-form';
+import { gitRepoId, invalidateGit, responseErrorText, setGitRemote, useAccess, type GitRemoteChange, type GitRemoteEntry } from '@timon/system';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, cn } from '@timon/ui';
+import { DialogScope } from './dialog-scope.js';
+import { remoteFormIssue, validRemoteName } from './git-remotes-form.js';
+import { t } from './strings.js';
 
 type Props = {
   open: boolean;
@@ -135,10 +122,10 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
       if (j.check && !j.check.ok) {
         // Saved but unreachable: stay on it, the URL is what usually needs fixing.
         setEditing(target);
-        setNotice({ tone: 'warn', text: t('gitWidget.remotes.unreached', { name: target }), detail: j.check.error });
+        setNotice({ tone: 'warn', text: t('remotes.unreached', { name: target }), detail: j.check.error });
       } else {
         backToAdd();
-        setNotice({ tone: 'ok', text: t(j.check ? 'gitWidget.remotes.reached' : 'gitWidget.remotes.saved', { name: target }) });
+        setNotice({ tone: 'ok', text: t(j.check ? 'remotes.reached' : 'remotes.saved', { name: target }) });
       }
     } catch (e) {
       setError(String(e));
@@ -160,7 +147,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
       }
       apply({ git: j.git, remotes: j.remotes, check: null });
       if (editing === target) backToAdd();
-      setNotice({ tone: 'ok', text: t('gitWidget.remotes.removed', { name: target }) });
+      setNotice({ tone: 'ok', text: t('remotes.removed', { name: target }) });
     } catch (e) {
       setError(String(e));
     } finally {
@@ -175,20 +162,21 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
 
   return (
     <Dialog open={open} onOpenChange={(o) => busy === null && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent style={{ maxWidth: 480 }}>
+        <DialogScope>
         <DialogHeader>
-          <DialogTitle className="text-[15px]">{t('gitWidget.remotes.title')}</DialogTitle>
-          <DialogDescription className="text-[12px]">{t('gitWidget.remotes.intro')}</DialogDescription>
+          <DialogTitle className="text-[15px]">{t('remotes.title')}</DialogTitle>
+          <DialogDescription className="text-[12px]">{t('remotes.intro')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="space-y-1">
             {remotes === null && !loadError && (
-              <p className="text-[12px] text-muted-foreground">{t('gitWidget.remotes.loading')}</p>
+              <p className="text-[12px] text-muted-foreground">{t('remotes.loading')}</p>
             )}
             {loadError && <p className="break-words text-[11.5px] text-red-400">{loadError}</p>}
             {remotes?.length === 0 && (
-              <p className="text-[12px] text-muted-foreground">{t('gitWidget.remotes.empty')}</p>
+              <p className="text-[12px] text-muted-foreground">{t('remotes.empty')}</p>
             )}
             {remotes?.map((r) => (
               <div
@@ -203,7 +191,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                     <span className="truncate font-medium">{r.name}</span>
                     {r.name === publication && (
                       <span className="shrink-0 rounded-full bg-primary/15 px-1.5 text-[10px] text-primary">
-                        {t('gitWidget.remotes.publication')}
+                        {t('remotes.publication')}
                       </span>
                     )}
                   </div>
@@ -212,7 +200,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                   </div>
                   {r.push_url && (
                     <div className="truncate text-[11px] text-muted-foreground/80" title={r.push_url}>
-                      {t('gitWidget.remotes.pushUrl', { url: r.push_url })}
+                      {t('remotes.pushUrl', { url: r.push_url })}
                     </div>
                   )}
                 </div>
@@ -225,7 +213,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                       disabled={busy !== null}
                       onClick={() => void remove(r.name)}
                     >
-                      {busy === `remove:${r.name}` ? t('gitWidget.remotes.removing') : t('gitWidget.remotes.confirmRemove')}
+                      {busy === `remove:${r.name}` ? t('remotes.removing') : t('remotes.confirmRemove')}
                     </Button>
                     <Button
                       variant="ghost"
@@ -234,7 +222,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                       disabled={busy !== null}
                       onClick={() => setConfirming(null)}
                     >
-                      {t('common.cancel')}
+                      {t('cancel')}
                     </Button>
                   </>
                 ) : (
@@ -244,8 +232,8 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                       size="icon"
                       className="size-6 shrink-0"
                       disabled={busy !== null || !manage.allowed}
-                      title={manage.denied ?? t('gitWidget.remotes.edit')}
-                      aria-label={t('gitWidget.remotes.edit')}
+                      title={manage.denied ?? t('remotes.edit')}
+                      aria-label={t('remotes.edit')}
                       onClick={() => startEdit(r)}
                     >
                       <Pencil className="size-3" />
@@ -255,8 +243,8 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                       size="icon"
                       className="size-6 shrink-0 text-muted-foreground hover:text-red-400"
                       disabled={busy !== null || !manage.allowed}
-                      title={manage.denied ?? t('gitWidget.remotes.remove')}
-                      aria-label={t('gitWidget.remotes.remove')}
+                      title={manage.denied ?? t('remotes.remove')}
+                      aria-label={t('remotes.remove')}
                       onClick={() => { setNotice(null); setConfirming(r.name); }}
                     >
                       <Trash2 className="size-3" />
@@ -269,12 +257,12 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
 
           <div className="space-y-2 rounded-md bg-muted/20 p-2.5">
             <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-              {editing ? t('gitWidget.remotes.editTitle', { name: editing }) : t('gitWidget.remotes.addTitle')}
+              {editing ? t('remotes.editTitle', { name: editing }) : t('remotes.addTitle')}
             </div>
             {!editing && (
               <div className="space-y-1">
                 <label className="text-[11px] text-muted-foreground" htmlFor="git-remote-name">
-                  {t('gitWidget.remotes.name')}
+                  {t('remotes.name')}
                 </label>
                 <Input
                   id="git-remote-name"
@@ -289,7 +277,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
             )}
             <div className="space-y-1">
               <label className="text-[11px] text-muted-foreground" htmlFor="git-remote-url">
-                {t('gitWidget.remotes.url')}
+                {t('remotes.url')}
               </label>
               <Input
                 id="git-remote-url"
@@ -297,7 +285,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
                 onChange={(e) => setUrl(e.target.value)}
                 disabled={!manage.allowed}
                 onKeyDown={(e) => { if (e.key === 'Enter' && canSave) void save(); }}
-                placeholder={t('gitWidget.remotes.urlPlaceholder')}
+                placeholder={t('remotes.urlPlaceholder')}
                 className="h-8 text-[12px]"
                 autoComplete="off"
                 spellCheck={false}
@@ -305,7 +293,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
               />
             </div>
             <p className={cn('text-[11px]', issue && !manage.denied ? 'text-amber-400' : 'text-muted-foreground/70')}>
-              {manage.denied ?? (issue ? t(`gitWidget.remotes.issue.${issue}`) : t('gitWidget.remotes.urlHint'))}
+              {manage.denied ?? (issue ? t(`remotes.issue.${issue}`) : t('remotes.urlHint'))}
             </p>
           </div>
 
@@ -334,7 +322,7 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
             disabled={busy !== null}
             onClick={() => (editing ? backToAdd() : onOpenChange(false))}
           >
-            {editing ? t('gitWidget.remotes.cancelEdit') : t('gitWidget.remotes.close')}
+            {editing ? t('remotes.cancelEdit') : t('remotes.close')}
           </Button>
           <Button
             size="sm"
@@ -344,12 +332,13 @@ export function GitRemotesDialog({ open, onOpenChange, slug, repo = null, public
             onClick={() => void save()}
           >
             {busy === 'save'
-              ? t('gitWidget.remotes.saving')
+              ? t('remotes.saving')
               : editing
-                ? t('gitWidget.remotes.save')
-                : t('gitWidget.remotes.add')}
+                ? t('remotes.save')
+                : t('remotes.add')}
           </Button>
         </DialogFooter>
+        </DialogScope>
       </DialogContent>
     </Dialog>
   );

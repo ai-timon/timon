@@ -1,7 +1,5 @@
-'use client';
-
 /**
- * The three widgets of `@timon/git`: Branches (working tree, checkout), Graph
+ * The three widgets of a project's repository: Branches (working tree, checkout), Graph
  * (commit history) and Publish (remote, push, fetch).
  *
  * They were the three hard-coded tabs of one card (TODO #278); each is now a
@@ -11,7 +9,7 @@
  * changes and where its publication stands. Publish follows the
  * `chat.panel.git-remote` zone: the `lite` preset hides it and keeps the rest.
  *
- * Every read goes through the shared Git store (`lib/git-store.ts`): the
+ * Every read goes through the shared Git store (`app/src/lib/git-store.ts`): the
  * composer's branch and these widgets move together, and the history is only
  * read while the Graph is on screen.
  *
@@ -20,21 +18,17 @@
  * beside it flags another repository with commits to push.
  */
 
-import { useSyncExternalStore } from 'react';
+import { createElement, useSyncExternalStore } from 'react';
 import { GitBranch, RefreshCw } from 'lucide-react';
+import { WIDGET_SELECT, WidgetButton, apiErrorMessageOrNull, gitRepoId, refreshGit, useGit, useZoneVisible, type GitRemote, type GitRepo } from '@timon/system';
+import { cn } from '@timon/ui';
+import { GitBranches } from './git-branches.js';
+import { GitGraphView } from './git-graph-view.js';
+import { publishTone, publishView, TONE_DOT } from './git-publish-view.js';
+import { GitPublish } from './git-remote-panel.js';
+import { t } from './strings.js';
 
-import { cn } from '@/lib/utils';
-import { apiErrorMessageOrNull } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { isZoneVisible, useCapabilities } from '@/lib/capabilities';
-import { gitRepoId, refreshGit, useGit, type GitRemote, type GitRepo } from '@/lib/git-store';
-import { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
-import { GitBranches } from './git-branches';
-import { GitGraphView } from './git-graph-view';
-import { GitPublish } from './git-remote-panel';
-import { publishTone, publishView, TONE_DOT } from './git-publish-view';
-
-type GitWidgetProps = { agentId: string; slug: string | null };
+export type GitWidgetProps = { agentId: string; slug: string | null };
 
 /** The repository picked per project, shared by the three widgets: picking
  *  one in Branches shows the same one in Graph and Publish. `''` = the root. */
@@ -62,12 +56,12 @@ function useRepoChoice(slug: string | null): { repos: GitRepo[]; repo: string; r
 
 /** The header's word on publication, beside its dot. */
 function publishSummary(g: GitRemote): string {
-  if (g.state === 'no-remote') return t('gitWidget.status.noRemote');
+  if (g.state === 'no-remote') return t('status.noRemote');
   const v = publishView(g, g.branch);
-  if (v.detached || v.ahead === null) return t('gitWidget.status.unknown');
-  if (!v.branchPublished) return t('gitWidget.status.unpublished');
-  if (v.ahead > 0) return t('gitWidget.status.toPush', { count: v.ahead });
-  return t('gitWidget.status.synced');
+  if (v.detached || v.ahead === null) return t('status.unknown');
+  if (!v.branchPublished) return t('status.unpublished');
+  if (v.ahead > 0) return t('status.toPush', { count: v.ahead });
+  return t('status.synced');
 }
 
 /** Commits waiting on the current branch, as the header counts them; null
@@ -83,7 +77,7 @@ function toPush(g: GitRemote | null): number | null {
 function PendingRepoMark({ slug, repo, name }: { slug: string; repo: string; name: string }) {
   const count = toPush(useGit('remote', gitRepoId(slug, repo)).data);
   if (count === null) return null;
-  const label = t('gitWidget.repos.otherToPush', { name, count });
+  const label = t('repos.otherToPush', { name, count });
   return (
     <button
       type="button"
@@ -109,11 +103,11 @@ function RepoPicker({ slug, repos, repo, marks }: { slug: string; repos: GitRepo
         value={repo}
         onChange={(e) => pickRepo(slug, e.target.value)}
         className={cn(WIDGET_SELECT, 'min-w-0 flex-1 truncate')}
-        title={t('gitWidget.repos.label')}
-        aria-label={t('gitWidget.repos.label')}
+        title={t('repos.label')}
+        aria-label={t('repos.label')}
       >
         {repos.map((r) => (
-          <option key={r.path} value={r.path}>{r.path ? r.name : t('gitWidget.repos.root', { name: r.name })}</option>
+          <option key={r.path} value={r.path}>{r.path ? r.name : t('repos.root', { name: r.name })}</option>
         ))}
       </select>
     </div>
@@ -123,7 +117,7 @@ function RepoPicker({ slug, repos, repo, marks }: { slug: string; repos: GitRepo
 function NoProject() {
   return (
     <div className="flex flex-1 items-center justify-center px-4 text-center text-[11px] text-muted-foreground">
-      {t('gitWidget.noProject')}
+      {t('noProject')}
     </div>
   );
 }
@@ -154,12 +148,12 @@ function HeadLine({ repoId, remote, publishOn }: { repoId: string | null; remote
     <div data-git-head="" className="flex h-8 min-w-0 shrink-0 items-center gap-1.5 pl-3 pr-1.5 text-[11px]">
       <GitBranch className={cn('size-3.5 shrink-0', detached ? 'text-amber-400' : 'text-primary')} aria-hidden />
       <span className={cn('min-w-0 truncate font-semibold', detached ? 'text-amber-400' : 'text-foreground')}>
-        {detached ? t('gitWidget.detached') : branch ?? (loading ? '…' : '—')}
+        {detached ? t('detached') : branch ?? (loading ? '…' : '—')}
       </span>
       {changes > 0 && (
         <span
           className="shrink-0 rounded-full bg-amber-500/25 px-1.5 text-[10px] font-bold tabular-nums text-amber-400"
-          title={t('gitWidget.status.changes', { count: changes })}
+          title={t('status.changes', { count: changes })}
         >
           {changes}
         </span>
@@ -174,8 +168,8 @@ function HeadLine({ repoId, remote, publishOn }: { repoId: string | null; remote
         onClick={refreshGit}
         disabled={loading}
         className={showRemote ? undefined : 'ml-auto'}
-        title={t('chatPage.refresh')}
-        aria-label={t('chatPage.refresh')}
+        title={t('refresh')}
+        aria-label={t('refresh')}
         icon={<RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />}
       />
     </div>
@@ -184,7 +178,7 @@ function HeadLine({ repoId, remote, publishOn }: { repoId: string | null; remote
 
 /** The repository's working tree and branches, with a checkout on click. */
 export function GitBranchesPanel({ agentId, slug }: GitWidgetProps) {
-  const publishOn = isZoneVisible(useCapabilities(), 'chat.panel.git-remote');
+  const publishOn = useZoneVisible('chat.panel.git-remote');
   const { repos, repo, repoId } = useRepoChoice(slug);
   const dash = useGit('dashboard', repoId);
   const remote = useGit('remote', publishOn ? repoId : null).data;
@@ -205,7 +199,7 @@ export function GitBranchesPanel({ agentId, slug }: GitWidgetProps) {
 
 /** The repository's commit history, read only while it is on screen. */
 export function GitGraphPanel({ slug }: GitWidgetProps) {
-  const publishOn = isZoneVisible(useCapabilities(), 'chat.panel.git-remote');
+  const publishOn = useZoneVisible('chat.panel.git-remote');
   const { repos, repo, repoId } = useRepoChoice(slug);
   const dash = useGit('dashboard', repoId);
   if (!slug) return <NoProject />;

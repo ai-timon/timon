@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Remote repo creation modal, opened from the "Git publishing" block.
  *
@@ -10,13 +8,11 @@
  * other two possible surprises.
  */
 
-import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { createElement, useEffect, useState } from 'react';
 import { Lock, Globe } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from '@timon/ui';
+import { DialogScope } from './dialog-scope.js';
+import { t } from './strings.js';
 
 export type CreateRemoteOptions = {
   name: string;
@@ -63,15 +59,16 @@ export function GitRemoteCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent style={{ maxWidth: 440 }}>
+        <DialogScope>
         <DialogHeader>
-          <DialogTitle className="text-[15px]">{t('gitRemoteCreate.title')}</DialogTitle>
+          <DialogTitle className="text-[15px]">{t('create.title')}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="space-y-1">
             <label className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground" htmlFor="repo-name">
-              {t('gitRemoteCreate.repoName')}
+              {t('create.repoName')}
             </label>
             <Input
               id="repo-name"
@@ -82,13 +79,13 @@ export function GitRemoteCreateDialog({
             />
             <p className="text-[11px] text-muted-foreground/70">
               {ghAccount ? `${ghAccount}/${clean || '…'}` : clean || '…'}
-              {clean && clean !== name.trim() && ` · ${t('gitRemoteCreate.charsReplaced')}`}
+              {clean && clean !== name.trim() && ` · ${t('create.charsReplaced')}`}
             </p>
           </div>
 
           <div className="space-y-1">
             <span className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-              {t('gitRemoteCreate.visibility')}
+              {t('create.visibility')}
             </span>
             <div className="flex gap-1.5">
               <Button
@@ -98,7 +95,7 @@ export function GitRemoteCreateDialog({
                 className="h-7 flex-1 gap-1 text-[11px]"
                 onClick={() => setIsPrivate(true)}
               >
-                <Lock className="size-3" /> {t('gitRemoteCreate.private')}
+                <Lock className="size-3" /> {t('create.private')}
               </Button>
               <Button
                 type="button"
@@ -107,42 +104,42 @@ export function GitRemoteCreateDialog({
                 className="h-7 flex-1 gap-1 text-[11px]"
                 onClick={() => setIsPrivate(false)}
               >
-                <Globe className="size-3" /> {t('gitRemoteCreate.public')}
+                <Globe className="size-3" /> {t('create.public')}
               </Button>
             </div>
             {!isPrivate && (
               <p className="text-[11px] text-amber-400">
-                {t('gitRemoteCreate.publicWarning')}{' '}
-                <code /* code-font: file name */ className="font-mono">.gitignore</code> {t('gitRemoteCreate.publicWarningEnd')}
+                {t('create.publicWarning')}{' '}
+                <code /* code-font: file name */ className="font-mono">.gitignore</code> {t('create.publicWarningEnd')}
               </p>
             )}
           </div>
 
           <div className="space-y-1">
             <label className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground" htmlFor="repo-desc">
-              {t('gitRemoteCreate.description')} <span className="normal-case tracking-normal">({t('gitRemoteCreate.optional')})</span>
+              {t('create.description')} <span className="normal-case tracking-normal">({t('create.optional')})</span>
             </label>
-            <Textarea
+            <textarea
               id="repo-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              className="resize-none text-[12px]"
+              className="flex w-full resize-none rounded-md border border-input bg-field/40 px-3 py-2 text-[12px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
             />
           </div>
 
           <div className="rounded border border-border/60 bg-muted/30 p-2 text-[11px] text-muted-foreground">
             <div>
-              {t('gitRemoteCreate.branchPushed')} : <span className="text-foreground/90">{branch ?? '—'}</span>
-              {branch && ` — ${t('gitRemoteCreate.becomesDefault')}`}
+              {t('create.branchPushed')} : <span className="text-foreground/90">{branch ?? '—'}</span>
+              {branch && ` — ${t('create.becomesDefault')}`}
             </div>
             {commits !== null && (
               <div>
-                {t('gitRemoteCreate.commitsWillLeave', { count: commits })}
+                {t('create.commitsWillLeave', { count: commits })}
               </div>
             )}
             <div>
-              {t('gitRemoteCreate.account')} : <span className="text-foreground/90">{ghAccount ?? t('gitRemoteCreate.unknown')}</span>
+              {t('create.account')} : <span className="text-foreground/90">{ghAccount ?? t('create.unknown')}</span>
             </div>
           </div>
 
@@ -151,7 +148,7 @@ export function GitRemoteCreateDialog({
 
         <DialogFooter>
           <Button variant="ghost" size="sm" className="h-7 text-[11px]" disabled={busy} onClick={() => onOpenChange(false)}>
-            {t('common.cancel')}
+            {t('cancel')}
           </Button>
           <Button
             size="sm"
@@ -159,9 +156,10 @@ export function GitRemoteCreateDialog({
             disabled={busy || !valid}
             onClick={() => onSubmit({ name: clean, private: isPrivate, description: description.trim() })}
           >
-            {busy ? t('gitRemoteCreate.creating') : t('gitRemoteCreate.createAndPush')}
+            {busy ? t('create.creating') : t('create.createAndPush')}
           </Button>
         </DialogFooter>
+        </DialogScope>
       </DialogContent>
     </Dialog>
   );

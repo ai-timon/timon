@@ -144,6 +144,7 @@ const PACKAGES: Package[] = [
       return () => assert.equal(dbApi.getRoutine(row.id)?.name, 'Weekly review');
     },
   },
+  { module: '@timon/git', route: '/api/git-remote/cycle', seed: nothingStored },
 ];
 
 const allShipped = resolveBuiltins({ release: null });

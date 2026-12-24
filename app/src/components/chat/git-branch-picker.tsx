@@ -25,7 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { checkoutBranch } from './git-checkout';
+import { checkoutBranch } from '@/lib/git-checkout';
 import { folderOf, pickerModel, type PickerBranch, type PickerWorktree } from './git-picker-model';
 
 const SECTION_TITLE = 'px-1.5 pb-1 pt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60';

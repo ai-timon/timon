@@ -1216,25 +1216,6 @@
     "close": "关闭",
     "save": "保存"
   },
-  "gitRemoteCreate": {
-    "title": "创建远程仓库",
-    "repoName": "仓库名称",
-    "charsReplaced": "不允许的字符已替换为「-」",
-    "visibility": "可见性",
-    "private": "私有",
-    "public": "公开",
-    "publicWarning": "公开仓库会立即变得可被索引，任何人都可以克隆。请检查",
-    "publicWarningEnd": "，并确认提交历史中没有密钥等敏感信息。",
-    "description": "描述",
-    "optional": "选填",
-    "branchPushed": "要推送的分支",
-    "becomesDefault": "此分支将成为仓库的默认分支。",
-    "commitsWillLeave": "首次推送将上传 {count} 个提交。",
-    "account": "账号",
-    "unknown": "未知",
-    "creating": "正在创建…",
-    "createAndPush": "创建并推送"
-  },
   "browserToggle": {
     "close": "收起浏览器",
     "open": "打开浏览器"
@@ -2189,11 +2170,9 @@
     "openRootInExplorer": "在系统文件管理器中打开根目录",
     "revealNoDesktop": "此文件位于运行 Timon 守护进程的计算机上，但该计算机没有可显示文件的桌面会话。请在该计算机上使用 Timon 桌面应用打开它。",
     "refreshFiles": "刷新文件列表",
-    "cannotOpen": "无法打开 {path}",
     "dirtyWorkingTreeConfirm": "工作树中有 {count} 个文件存在未提交的更改。仍要切换到“{branch}”吗？",
     "checkoutFailed": "切换分支失败",
     "refresh": "刷新",
-    "clean": "无未提交的更改",
     "occupiedByWorktree": "已被工作树占用",
     "currentBranch": "当前分支",
     "openInSystemExplorer": "在系统文件管理器中打开 — {name}",
@@ -2646,18 +2625,6 @@
     "files": {
       "title": "文件",
       "description": "浏览和编辑项目工作目录中的文件。"
-    },
-    "gitBranches": {
-      "title": "分支",
-      "description": "仓库的工作区和分支：查看更改，切换分支。"
-    },
-    "gitGraph": {
-      "title": "提交图",
-      "description": "仓库的提交关系图，以及其分支和工作树。"
-    },
-    "gitPublish": {
-      "title": "发布",
-      "description": "仓库的发布状态：远程、待推送的提交、推送和拉取。"
     },
     "agentTasks": {
       "title": "智能体任务清单",

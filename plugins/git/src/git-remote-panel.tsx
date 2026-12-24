@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The Publish tab of the Git widget: is the project published, and is work
  * waiting locally?
@@ -23,26 +21,15 @@
  * own remote by default, any other one under a stronger warning.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, createElement, useCallback, useEffect, useState } from 'react';
 import { CloudDownload, CloudUpload, GitBranch, Link2, Settings2, Upload } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { GitRemoteCreateDialog, type CreateRemoteOptions } from '@/components/git-remote-create-dialog';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { useAccess } from '@/hooks/use-me';
-import { gitRepoId, invalidateGit, setGitRemote, type GitRemote } from '@/lib/git-store';
-import { t } from '@/lib/i18n';
-import { responseErrorText } from '@/lib/permission-refusal';
-import { cn } from '@/lib/utils';
-import { agoLabel } from './git-format';
-import { defaultPushRemote, publishTone, publishView, pushConfirmation, remotePending } from './git-publish-view';
-import { GitRemotesDialog } from './git-remotes-dialog';
+import { gitRepoId, invalidateGit, responseErrorText, setGitRemote, useAccess, type GitRemote } from '@timon/system';
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, confirmAction } from '@timon/ui';
+import { agoLabel } from './git-format.js';
+import { defaultPushRemote, publishTone, publishView, pushConfirmation, remotePending } from './git-publish-view.js';
+import { GitRemoteCreateDialog, type CreateRemoteOptions } from './git-remote-create-dialog.js';
+import { GitRemotesDialog } from './git-remotes-dialog.js';
+import { t } from './strings.js';
 
 /** The repository as one reads it, `owner/name`, not the whole url. */
 function shortRepo(url: string): string {
@@ -60,9 +47,9 @@ function remoteLabel(g: GitRemote): string {
 
 /** What a remote of the picker lacks of the branch to push. */
 function pendingLabel(p: ReturnType<typeof remotePending>): string {
-  if (!p || (p.published && p.ahead === null)) return t('gitWidget.publish.unknown');
-  if (!p.published) return t('gitWidget.publish.remoteAbsent');
-  return p.ahead === 0 ? t('gitWidget.publish.upToDate') : t('gitWidget.publish.remotePending', { count: p.ahead ?? 0 });
+  if (!p || (p.published && p.ahead === null)) return t('publish.unknown');
+  if (!p.published) return t('publish.remoteAbsent');
+  return p.ahead === 0 ? t('publish.upToDate') : t('publish.remotePending', { count: p.ahead ?? 0 });
 }
 
 
@@ -109,7 +96,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
         });
         const j = (await r.json()) as { git?: GitRemote; error?: string };
         if (r.ok && j.git) { setGitRemote(gitRepoId(g.slug, repo), j.git); ok = true; }
-        else if (!r.ok || j.error) setErr(responseErrorText(j, t('apiErrors.http_status', { status: r.status })));
+        else if (!r.ok || j.error) setErr(responseErrorText(j, t('httpStatus', { status: r.status })));
       } catch (e) {
         setErr(String(e));
       } finally {
@@ -140,21 +127,21 @@ export function GitPublish({ g, repo = null, repoName = null }: {
   const warn = publishTone(view) !== 'green';
 
   const countText = !branchPublished && !detached
-    ? (ahead ? t('gitWidget.publish.notPublishedCount', { count: ahead }) : t('gitWidget.publish.notPublished'))
+    ? (ahead ? t('publish.notPublishedCount', { count: ahead }) : t('publish.notPublished'))
     : ahead === null
-      ? t('gitWidget.publish.unknown')
+      ? t('publish.unknown')
       : ahead === 0
-        ? t('gitWidget.publish.upToDate')
-        : t('gitWidget.publish.commits', { count: ahead });
+        ? t('publish.upToDate')
+        : t('publish.commits', { count: ahead });
   const countTitle = ahead === null
-    ? t('gitWidget.publish.unknownTitle')
+    ? t('publish.unknownTitle')
     : !compareRef
-      ? t('gitWidget.publish.nothingPublished')
+      ? t('publish.nothingPublished')
       : branchPublished
-        ? t('gitWidget.publish.comparedTo', { ref: compareRef })
-        : t('gitWidget.publish.neverPushedVs', { ref: compareRef });
+        ? t('publish.comparedTo', { ref: compareRef })
+        : t('publish.neverPushedVs', { ref: compareRef });
 
-  const [beforeCmd, afterCmd] = t('gitWidget.publish.notVersioned').split('{cmd}');
+  const [beforeCmd, afterCmd] = t('publish.notVersioned').split('{cmd}');
   // A branch never pushed stays pushable at zero gap with the default branch:
   // what the remote lacks is the branch itself.
   const remotes = g.remotes ?? [];
@@ -171,7 +158,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
     if (!target) return;
     // The url of the destination, as the picker reads it; a single remote is
     // only known through `g.remote`, the url of the branch's own.
-    const name = pushRemote ?? g.remote_name ?? t('gitWidget.publish.remote');
+    const name = pushRemote ?? g.remote_name ?? t('publish.remote');
     const url = remotes.find((r) => r.name === name)?.url ?? (elsewhere ? null : g.remote);
     const yes = await confirmAction(pushConfirmation({
       repo: repoName,
@@ -191,7 +178,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
       {/* `minmax(0, 1fr)`: a plain `1fr` grows to its longest value (a branch
           and its "no upstream" tag), past a 300 px card. */}
       <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-        <span className="text-muted-foreground">{t('gitWidget.publish.remote')}</span>
+        <span className="text-muted-foreground">{t('publish.remote')}</span>
         {g.remote ? (
           g.remote_web ? (
             <a
@@ -208,13 +195,13 @@ export function GitPublish({ g, repo = null, repoName = null }: {
           )
         ) : (
           <span className="text-red-400">
-            {g.state === 'not-a-repo' ? t('gitWidget.publish.notRepo') : t('gitWidget.publish.none')}
+            {g.state === 'not-a-repo' ? t('publish.notRepo') : t('publish.none')}
           </span>
         )}
 
         {(g.branch || detached) && (
           <>
-            <span className="text-muted-foreground">{t('gitWidget.publish.branch')}</span>
+            <span className="text-muted-foreground">{t('publish.branch')}</span>
             {g.branches.length > 1 || (detached && g.branches.length > 0) ? (
               <Select
                 value={selectedBranch ?? ''}
@@ -223,13 +210,13 @@ export function GitPublish({ g, repo = null, repoName = null }: {
               >
                 <SelectTrigger title={selectedBranch ?? undefined} className="h-6 min-w-0 gap-1 border-none bg-transparent px-0 text-[12px] shadow-none focus:ring-0 [&>span]:!block [&>span]:min-w-0 [&>span]:truncate [&>svg]:size-3">
                   <GitBranch className="size-3 shrink-0 text-muted-foreground/70" />
-                  <SelectValue placeholder={t('gitWidget.detached')} />
+                  <SelectValue placeholder={t('detached')} />
                 </SelectTrigger>
                 <SelectContent>
                   {g.branches.map((b) => (
                     <SelectItem key={b.name} value={b.name} className="text-[12px]">
                       {b.name}
-                      {!b.upstream && <span className="ml-1 text-[10px] text-amber-400">{t('gitWidget.publish.noUpstream')}</span>}
+                      {!b.upstream && <span className="ml-1 text-[10px] text-amber-400">{t('publish.noUpstream')}</span>}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -237,9 +224,9 @@ export function GitPublish({ g, repo = null, repoName = null }: {
             ) : (
               <span className="flex min-w-0 items-center gap-1">
                 <GitBranch className="size-3 shrink-0 text-muted-foreground/70" />
-                <span className={cn('truncate', detached && 'text-amber-400')}>{g.branch ?? t('gitWidget.detached')}</span>
+                <span className={cn('truncate', detached && 'text-amber-400')}>{g.branch ?? t('detached')}</span>
                 {published && !g.upstream && g.branch && (
-                  <span className="shrink-0 text-[10px] text-amber-400">· {t('gitWidget.publish.noUpstream')}</span>
+                  <span className="shrink-0 text-[10px] text-amber-400">· {t('publish.noUpstream')}</span>
                 )}
               </span>
             )}
@@ -249,7 +236,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
         {published && (
           <>
             <span className="text-muted-foreground">
-              {detached ? t('gitWidget.publish.ahead') : t('gitWidget.publish.toPush')}
+              {detached ? t('publish.ahead') : t('publish.toPush')}
             </span>
             <span className={cn('tabular-nums', warn && 'text-amber-400')} title={countTitle}>
               {countText}
@@ -259,21 +246,21 @@ export function GitPublish({ g, repo = null, repoName = null }: {
 
         {!!behind && (
           <>
-            <span className="text-muted-foreground">{t('gitWidget.publish.behind')}</span>
-            <span className="tabular-nums">{t('gitWidget.publish.commits', { count: behind })}</span>
+            <span className="text-muted-foreground">{t('publish.behind')}</span>
+            <span className="tabular-nums">{t('publish.commits', { count: behind })}</span>
           </>
         )}
 
         {!!g.dirty && (
           <>
-            <span className="text-muted-foreground">{t('gitWidget.publish.dirty')}</span>
-            <span className="tabular-nums text-muted-foreground/80">{t('gitWidget.publish.files', { count: g.dirty })}</span>
+            <span className="text-muted-foreground">{t('publish.dirty')}</span>
+            <span className="tabular-nums text-muted-foreground/80">{t('publish.files', { count: g.dirty })}</span>
           </>
         )}
 
         {g.last_commit_at !== null && (
           <>
-            <span className="text-muted-foreground">{t('gitWidget.publish.last')}</span>
+            <span className="text-muted-foreground">{t('publish.last')}</span>
             <span className="tabular-nums" suppressHydrationWarning>{agoLabel(g.last_commit_at, Date.now())}</span>
           </>
         )}
@@ -290,16 +277,16 @@ export function GitPublish({ g, repo = null, repoName = null }: {
 
       {g.state === 'no-remote' && (
         <p className="mt-2 text-[11.5px] text-muted-foreground/70">
-          {g.has_commits ? t('gitWidget.publish.noRemote') : t('gitWidget.publish.noRemoteNoCommit')}
+          {g.has_commits ? t('publish.noRemote') : t('publish.noRemoteNoCommit')}
         </p>
       )}
 
       {published && detached && !onOther && (
-        <p className="mt-2 text-[11.5px] text-muted-foreground/70">{t('gitWidget.publish.detachedHint')}</p>
+        <p className="mt-2 text-[11.5px] text-muted-foreground/70">{t('publish.detachedHint')}</p>
       )}
 
       {published && !detached && !view.upstream && (
-        <p className="mt-2 text-[11.5px] text-muted-foreground/70">{t('gitWidget.publish.neverPushed')}</p>
+        <p className="mt-2 text-[11.5px] text-muted-foreground/70">{t('publish.neverPushed')}</p>
       )}
 
       {manage.denied && (g.state === 'no-remote' || published) && (
@@ -320,26 +307,26 @@ export function GitPublish({ g, repo = null, repoName = null }: {
                 manage.denied
                   ? manage.denied
                   : !g.gh_available
-                    ? t('gitWidget.publish.ghMissing')
+                    ? t('publish.ghMissing')
                     : !g.has_commits
-                      ? t('gitWidget.publish.noCommit')
+                      ? t('publish.noCommit')
                       : `gh repo create ${g.default_repo_name ?? ''} + push`
               }
               onClick={() => { setErr(null); setCreateOpen(true); }}
             >
               <CloudUpload className="size-3" />
-              {t('gitWidget.publish.createRemote')}
+              {t('publish.createRemote')}
             </Button>
             <Button
               variant="outline"
               size="sm"
               className="h-7 gap-1 px-2 text-[11px]"
               disabled={busy !== null || !manage.allowed}
-              title={manage.denied ?? t('gitWidget.publish.addRemoteTitle')}
+              title={manage.denied ?? t('publish.addRemoteTitle')}
               onClick={() => setRemotesOpen(true)}
             >
               <Link2 className="size-3" />
-              {t('gitWidget.publish.addRemote')}
+              {t('publish.addRemote')}
             </Button>
           </>
         )}
@@ -353,8 +340,8 @@ export function GitPublish({ g, repo = null, repoName = null }: {
               >
                 <SelectTrigger
                   className="h-7 w-auto max-w-[160px] gap-1 px-2 text-[11px] [&>svg]:size-3"
-                  aria-label={t('gitWidget.publish.destination')}
-                  title={t('gitWidget.publish.destination')}
+                  aria-label={t('publish.destination')}
+                  title={t('publish.destination')}
                 >
                   <SelectValue>{pushRemote}</SelectValue>
                 </SelectTrigger>
@@ -365,7 +352,7 @@ export function GitPublish({ g, repo = null, repoName = null }: {
                         <span className="flex items-center gap-1">
                           <span>{r.name}</span>
                           {r.name === defaultRemote && (
-                            <span className="text-[10px] text-muted-foreground">{t('gitWidget.publish.upstreamTag')}</span>
+                            <span className="text-[10px] text-muted-foreground">{t('publish.upstreamTag')}</span>
                           )}
                           <span className="text-[10px] tabular-nums text-muted-foreground">
                             · {pendingLabel(remotePending(g, r.name, target))}
@@ -388,19 +375,19 @@ export function GitPublish({ g, repo = null, repoName = null }: {
             >
               <Upload className="size-3 shrink-0" />
               <span className="truncate">{busy === 'push'
-                ? t('gitWidget.publish.pushing')
+                ? t('publish.pushing')
                 : elsewhere
                   ? there?.published && there.ahead === 0
-                    ? t('gitWidget.publish.upToDate')
+                    ? t('publish.upToDate')
                     : [
-                        t('gitWidget.publish.pushTo', { remote: pushRemote ?? '' }),
+                        t('publish.pushTo', { remote: pushRemote ?? '' }),
                         onOther ? selectedBranch : null,
                         there?.ahead ? `(${there.ahead})` : null,
                       ].filter(Boolean).join(' ')
                 : target && ahead === 0 && branchPublished
-                  ? t('gitWidget.publish.upToDate')
+                  ? t('publish.upToDate')
                   : [
-                      t(branchPublished || !target ? 'gitWidget.publish.push' : 'gitWidget.publish.publishBranch'),
+                      t(branchPublished || !target ? 'publish.push' : 'publish.publishBranch'),
                       onOther ? selectedBranch : null,
                       ahead ? `(${ahead})` : null,
                     ].filter(Boolean).join(' ')}</span>
@@ -412,8 +399,8 @@ export function GitPublish({ g, repo = null, repoName = null }: {
               size="sm"
               className="size-7 shrink-0 p-0"
               disabled={busy !== null || !manage.allowed}
-              title={manage.denied ?? t('gitWidget.publish.fetchTitle')}
-              aria-label={t('gitWidget.publish.fetch')}
+              title={manage.denied ?? t('publish.fetchTitle')}
+              aria-label={t('publish.fetch')}
               onClick={() => act('fetch')}
             >
               <CloudDownload className={cn('size-3.5', busy === 'fetch' && 'animate-pulse')} />
@@ -423,8 +410,8 @@ export function GitPublish({ g, repo = null, repoName = null }: {
               size="sm"
               className="size-7 shrink-0 p-0"
               disabled={busy !== null}
-              title={t('gitWidget.publish.remotesTitle')}
-              aria-label={t('gitWidget.publish.remotes')}
+              title={t('publish.remotesTitle')}
+              aria-label={t('publish.remotes')}
               onClick={() => setRemotesOpen(true)}
             >
               <Settings2 className="size-3.5" />

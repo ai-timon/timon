@@ -51,6 +51,11 @@ const SURFACE: Record<string, string[]> = {
     'projectUiDocument', 'purge', 'readHtml', 'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
   ],
   events: ['on', 'publish'],
+  git: [
+    'GIT_LOG_MAX', 'GitNoAnswerError', 'REMOTE_URL_MAX', 'REMOTE_URL_MESSAGES', 'REPO_PATH', 'addRemote', 'checkRemoteUrl', 'createRemote',
+    'discoverRepos', 'fetchRemote', 'gitCheckout', 'gitDashboard', 'gitDeleteBranch', 'gitInfo', 'gitLog', 'gitWorktrees', 'invalidateGitReads',
+    'listRemotes', 'projectCwd', 'pushRemote', 'remoteStatus', 'removeRemote', 'resolveRepoCwd', 'setRemoteUrl', 'validBranchName',
+  ],
   host: ['getHost'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [

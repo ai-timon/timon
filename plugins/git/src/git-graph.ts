@@ -13,7 +13,7 @@
  * node, or leaving it towards a parent, bends in its half.
  */
 
-import type { GitCommit, GitWorktree } from './git-store';
+import type { GitCommit, GitWorktree } from '@timon/system';
 
 export type GraphEdge = {
   half: 'top' | 'bottom';

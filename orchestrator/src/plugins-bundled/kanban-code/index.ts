@@ -1,7 +1,8 @@
 /**
  * Module `kanban-code` — the "code" half of the Kanban: per-task git
  * worktrees, integration. Tier `dev`, requires the `git` binary. The
- * project's git routes live in `@timon/git`, which this module depends on.
+ * routes that show and move a project's repository belong to the package `git`;
+ * this module calls git itself, and works without them.
  *
  * Routes extracted verbatim from `index.ts` (step 1.4).
  */

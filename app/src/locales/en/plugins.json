@@ -269,6 +269,10 @@
       "routines": {
         "label": "Routines",
         "description": "Starts work at set times."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Your project's Git branches and GitHub repository, next to the chat."
       }
     },
     "modules": {
@@ -339,10 +343,6 @@
       "@timon/kanban-code": {
         "label": "Code pipeline",
         "description": "Each code task works on its own copy of the project, then is reviewed and merged."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Your project's Git branches and GitHub repository, next to the chat."
       },
       "@timon/triggers": {
         "label": "Triggers",

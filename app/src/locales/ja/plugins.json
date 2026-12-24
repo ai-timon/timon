@@ -194,10 +194,6 @@
         "label": "コードパイプライン",
         "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。Git プラグインが必要です。"
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
-      },
       "@timon/triggers": {
         "label": "トリガー",
         "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
@@ -610,6 +606,10 @@
       "routines": {
         "label": "ルーティン",
         "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
+      },
+      "git": {
+        "label": "Git",
+        "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
       }
     }
   },

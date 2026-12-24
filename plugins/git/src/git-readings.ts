@@ -3,34 +3,26 @@
  */
 
 import type { ReactNode } from 'react';
-import type { ProjectSignalProblem } from '@/components/project-signal/problems';
-import { t } from '@/lib/i18n';
-import type { GitRemote } from '@/lib/git-store';
-import { cwdValue } from '@/app/agents-grid/cwd-value';
-import type { PastilleTone, Signal } from './signal';
+import type { GitRemote, ProjectSignalProblem } from '@timon/system';
+import { t } from './strings.js';
 
-export function gitSignal(git: GitRemote | null): Signal {
-  if (!git) return { tone: 'idle', text: '…' };
-  if (git.state === 'no-cwd') return { tone: git.cwd_error ? 'warn' : 'idle', text: cwdValue(git) };
-  if (git.state === 'not-a-repo') return { tone: 'idle', text: t('agentsGrid.notGitRepository') };
-  if (git.state === 'no-remote') {
-    return { tone: 'alert', text: git.has_commits ? t('agentsGrid.unpublishedLocalOnly') : t('agentsGrid.unpublishedNoCommits') };
+/** What a project without a usable folder says: the reason and the path, or that none is set. */
+function folderText(git: GitRemote): string {
+  const path = git.cwd_path ?? '';
+  switch (git.cwd_error) {
+    case 'missing': return t('line.folderMissing', { path });
+    case 'denied': return t('line.folderDenied', { path, code: git.cwd_code ?? '' });
+    case 'not-a-directory': return t('line.folderNotDirectory', { path });
+    default: return t('line.noFolder');
   }
-  const pending = git.ahead ?? 0;
-  const text = [
-    git.branch ?? '—',
-    pending > 0 ? t('agentsGrid.pendingPush', { count: pending }) : t('agentsGrid.upToDate', { age: '' }),
-    git.dirty ? t('agentsGrid.uncommitted', { count: git.dirty }) : null,
-  ].filter(Boolean).join(' · ');
-  return { tone: pending > 0 ? 'warn' : 'ok', text };
 }
 
 export function gitDetail(git: GitRemote | null): string {
   if (!git) return '…';
-  if (git.state === 'no-cwd') return cwdValue(git);
-  if (git.state === 'not-a-repo') return t('agentsGrid.notGitRepository');
+  if (git.state === 'no-cwd') return folderText(git);
+  if (git.state === 'not-a-repo') return t('line.notRepository');
   if (git.state === 'no-remote') {
-    return git.has_commits ? t('agentsGrid.unpublishedLocalOnly') : t('agentsGrid.unpublishedNoCommits');
+    return git.has_commits ? t('line.unpublishedLocalOnly') : t('line.unpublishedNoCommits');
   }
   const pending = git.ahead ?? 0;
   // The remote is only named when there is room for confusion.
@@ -38,37 +30,29 @@ export function gitDetail(git: GitRemote | null): string {
     git.remote_name && (git.remote_count > 1 || git.remote_name !== 'origin') ? git.remote_name : null;
   return [
     git.branch ?? '—',
-    pending > 0 ? t('agentsGrid.pendingPush', { count: pending }) : t('agentsGrid.upToDate', { age: '' }),
+    pending > 0 ? t('line.pendingPush', { count: pending }) : t('line.upToDate', { age: '' }),
     namedRemote,
-    git.dirty ? t('agentsGrid.uncommitted', { count: git.dirty }) : null,
+    git.dirty ? t('line.uncommitted', { count: git.dirty }) : null,
   ].filter(Boolean).join(' · ');
 }
 
-/** The short text of the git pastille: the branch and what it has to push, or "unpublished". */
-export function gitShort(git: GitRemote | null): string | null {
-  if (!git) return null;
-  if (git.state === 'no-remote' && git.has_commits) return t('agentsGrid.card.unpublished');
-  if (git.state !== 'ahead' && git.state !== 'synced' && git.state !== 'no-upstream') return null;
-  const ahead = git.ahead ?? 0;
-  return [git.branch, ahead > 0 ? `↑${ahead}` : null].filter(Boolean).join(' ') || null;
-}
-
-export function gitTone(git: GitRemote | null): PastilleTone {
+/** The colour of the line's picto: only what waits for someone stands out. */
+export function gitTone(git: GitRemote | null): 'ok' | 'neutral' | 'attention' | 'broken' {
   if (!git || git.state === 'not-a-repo') return 'neutral';
-  if (git.state === 'no-cwd') return git.cwd_error ? 'warn' : 'neutral';
-  if (git.state === 'no-remote') return git.has_commits ? 'alert' : 'neutral';
-  return (git.ahead ?? 0) > 0 ? 'warn' : 'ok';
+  if (git.state === 'no-cwd') return git.cwd_error ? 'attention' : 'neutral';
+  if (git.state === 'no-remote') return git.has_commits ? 'broken' : 'neutral';
+  return (git.ahead ?? 0) > 0 ? 'attention' : 'ok';
 }
 
 /** The state a git line says on one row: the branch, then up to date, `↑N` or unpublished, then the files changed. */
 export function gitLineText(git: GitRemote): string {
-  if (git.state === 'no-cwd') return cwdValue(git);
-  const dirty = git.dirty ? t('agentsGrid.uncommitted', { count: git.dirty }) : null;
+  if (git.state === 'no-cwd') return folderText(git);
+  const dirty = git.dirty ? t('line.uncommitted', { count: git.dirty }) : null;
   if (git.state === 'no-remote') {
-    return [git.branch, git.has_commits ? t('agentsGrid.card.unpublished') : t('agentsGrid.unpublishedNoCommits'), dirty].filter(Boolean).join(' · ');
+    return [git.branch, git.has_commits ? t('line.unpublished') : t('line.unpublishedNoCommits'), dirty].filter(Boolean).join(' · ');
   }
   const ahead = git.ahead ?? 0;
-  return [git.branch ?? '—', ahead > 0 ? `↑${ahead}` : t('agentsGrid.upToDate', { age: '' }), dirty].filter(Boolean).join(' · ');
+  return [git.branch ?? '—', ahead > 0 ? `↑${ahead}` : t('line.upToDate', { age: '' }), dirty].filter(Boolean).join(' · ');
 }
 
 /** A repository with a remote: push and fetch are offered. */
@@ -100,18 +84,18 @@ export function gitProblems(git: GitRemote | null, gestures: GitGestures): Proje
   if (hasRemote(git) && ahead > 0) {
     problems.push({
       kind: 'push', tone: 'attention', count: ahead, order: 20, icon: gestures.icons.push,
-      label: t('agentsGrid.card.problem.gitPush', { count: ahead }),
-      action: { label: t('agentsGrid.gitPush', { count: ahead }), run: gestures.push, refusal: gestures.pushRefusal },
-      groupLabel: (projects, total) => `${t('agentsGrid.band.box.gitPush', { count: projects })} · ${t('agentsGrid.band.box.commits', { count: total })}`,
+      label: t('line.problem.push', { count: ahead }),
+      action: { label: t('line.push', { count: ahead }), run: gestures.push, refusal: gestures.pushRefusal },
+      groupLabel: (projects, total) => `${t('line.projectsToPush', { count: projects })} · ${t('line.commitsAcross', { count: total })}`,
     });
   }
   // Nothing to publish before the first commit: an empty repository is not a gap.
   if (git.state === 'no-remote' && git.has_commits) {
     problems.push({
       kind: 'unpublished', tone: 'broken', order: 40, icon: gestures.icons.publish,
-      label: t('agentsGrid.card.problem.gitUnpublished'),
-      action: { label: t('agentsGrid.createRemoteAndPush'), run: gestures.publish, refusal: gestures.publishRefusal },
-      groupLabel: (projects) => t('agentsGrid.band.box.gitUnpublished', { count: projects }),
+      label: t('line.problem.unpublished'),
+      action: { label: t('line.createAndPush'), run: gestures.publish, refusal: gestures.publishRefusal },
+      groupLabel: (projects) => t('line.projectsUnpublished', { count: projects }),
     });
   }
   return problems;

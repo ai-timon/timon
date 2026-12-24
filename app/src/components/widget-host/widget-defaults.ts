@@ -25,17 +25,16 @@ const [ADD_WIDGET, ADD_WIDGET_2] = ADD_WIDGET_IDS as [string, string];
 
 /**
  * The "Git" stack: one card, one tab per widget, Branches in front. Each
- * widget stays its plugin's own (`@timon/git`, `@timon/kanban`, and Issues,
- * the browser half of the built-in `github-issues` plugin, which any plugin's
- * widget could be): the stack is an arrangement, not a merge, and any of them
+ * widget stays its plugin's own (the packages `git` and `github-issues`, the module
+ * `@timon/kanban`; any plugin's widget could be there): the stack is an arrangement, not a merge, and any of them
  * can be moved out or removed like any widget. A widget added to this list
  * later joins the stack as its last tab on the views stored before it
  * (`joinedStarterStack`); one whose plugin is off simply never registers.
  */
 const GIT_STACK = [
-  'plugin:@timon/git:branches',
-  'plugin:@timon/git:graph',
-  'plugin:@timon/git:publish',
+  'plugin:git:branches',
+  'plugin:git:graph',
+  'plugin:git:publish',
   'plugin:@timon/kanban:pull-requests',
   'plugin:@timon/kanban:landings',
   'plugin:github-issues:issues',

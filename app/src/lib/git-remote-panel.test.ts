@@ -6,7 +6,11 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { FunctionComponent } from 'react';
 import type { GitRemote } from '@/lib/git-store';
+import { packageSource } from '@/lib/package-client-test-dom';
+
+const publishTab = () => packageSource<{ GitPublish: FunctionComponent<{ g: GitRemote }> }>('git', 'git-remote-panel.tsx');
 
 type Call = { url: string; method: string; body?: string };
 
@@ -79,7 +83,7 @@ async function render(
 ): Promise<void> {
   const React = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { GitPublish } = await import('./git-remote-panel');
+  const { GitPublish } = await publishTab();
   const host = document.getElementById('root')!;
   const root = createRoot(host);
   const act = async (fn: () => void | Promise<void>) => { await React.act(async () => { await fn(); }); };
@@ -207,7 +211,7 @@ test('another remote is confirmed with its name and count, and a no sends nothin
   const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
   const React = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { GitPublish } = await import('./git-remote-panel');
+  const { GitPublish } = await publishTab();
   const asked: Array<{ title: string; description?: string; destructive?: boolean }> = [];
   let answer = false;
   answerConfirmsForTests((r) => { asked.push(r); return answer; });

@@ -139,7 +139,6 @@ test('without git the Kanban runs, warns, and its git half is off', () => {
   assert.equal(kanban.disabled, false);
   assert.match(kanban.warning ?? '', /^git not found on this host: code, review and merge tasks of a git project are refused/);
   assert.equal(decisions.get('@timon/triggers')?.disabled, false);
-  assert.equal(decisions.get('@timon/git')?.disabled, true);
   assert.equal(decisions.get('@timon/kanban-code')?.disabled, true);
 
   const withGit = planEntries(CATALOG, { config: config(), capabilities: ['git'] }).find((d) => d.id === '@timon/kanban')!;
@@ -181,7 +180,7 @@ test('without git the machine has no global blocker: git is optional in the repo
 
 test('timon doctor names what the missing git costs', () => {
   const notes = moduleNotes([]);
-  assert.ok(notes.includes('@timon/git off: host capability unavailable: git'), notes.join('\n'));
+  assert.ok(notes.includes('@timon/kanban-code off: host capability unavailable: git'), notes.join('\n'));
   assert.ok(notes.some((n) => n.startsWith('@timon/kanban reduced: git not found on this host')), notes.join('\n'));
   assert.equal(moduleNotes(['git', 'grepai', 'systemd', 'uvx', 'containers', 'gui']).length, 0);
   assert.match(formatDoctor(diagnose()), /modules limited by this machine:\n(?:.*\n)*\s+- @timon\/kanban reduced: git not found/);

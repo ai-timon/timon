@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * The product's lines of a project's state (`project.signal`): git and
- * the code index, each the client half of the module that owns the route it
- * reads. The containers line comes with the `docker-supervision` package. A module switched off takes its line with it.
+ * The product's line of a project's state (`project.signal`): the code index,
+ * the client half of the module that owns the route it reads. The git and
+ * containers lines come with the packages `git` and `docker-supervision`.
  *
  * grepai is a tool of its own, not part of Timon: its line waits for the
  * capabilities to say `@timon/grepai` runs, rather than show on a guess
@@ -16,17 +16,9 @@ import { PROJECT_SIGNAL_SLOT } from '@/lib/plugin-host/slots';
 import type { BundledClientPlugin } from './types';
 
 // Loaded on demand (docs/BUNDLE-SIZE.md): only a page that shows a project paints them.
-const GitSignalLine = dynamic(() => import('./project-signals/git-line').then((m) => m.GitSignalLine), { ssr: false });
 const GrepaiSignalLine = dynamic(() => import('./project-signals/grepai-line').then((m) => m.GrepaiSignalLine), { ssr: false });
 
 export const GREPAI_MODULE = '@timon/grepai';
-
-export const gitSignalClient: BundledClientPlugin = {
-  module: '@timon/git',
-  apply(ctx) {
-    ctx.register({ slot: PROJECT_SIGNAL_SLOT, key: 'git', order: 10 }, GitSignalLine);
-  },
-};
 
 export const grepaiSignalClient: BundledClientPlugin = {
   module: GREPAI_MODULE,

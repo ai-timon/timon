@@ -45,6 +45,7 @@ const AREAS = {
   database: () => import('./database.js'),
   documents: () => import('./documents.js'),
   events: () => import('./events.js'),
+  git: () => import('./git.js'),
   host: () => import('./host.js'),
   http: () => import('./http.js'),
   identity: () => import('./identity.js'),

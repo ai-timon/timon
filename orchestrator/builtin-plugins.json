@@ -116,6 +116,10 @@
     {
       "pkg": "@timon-ai/plugin-routines",
       "source": "../plugins/routines"
+    },
+    {
+      "pkg": "@timon-ai/plugin-git",
+      "source": "../plugins/git"
     }
   ]
 }

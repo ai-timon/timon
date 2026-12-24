@@ -1,27 +1,21 @@
-'use client';
-
 /**
  * The commit graph of the Git widget: one commit per row, a column of linked
  * nodes on the left, the branch pills, hash, author and age on the right.
  *
  * "GitKraken, the light version": the lanes come from `layoutGraph`, the SVG
- * only draws them, the log is bounded (`GIT_LOG_LIMIT`) and nothing here
+ * only draws them, the log is bounded (`GIT_LOG_LIMIT` in the app) and nothing here
  * edits history. Rows have one fixed height so a single SVG lines up with the
  * HTML list; the selected commit's details sit below the list rather than
  * inside it, which would shift every row under it.
  */
 
-import { useMemo, useState } from 'react';
+import { Fragment, createElement, useMemo, useState } from 'react';
 import { Cloud, Copy, FolderGit2, Tag, X } from 'lucide-react';
-import { toast } from 'sonner';
-
-import { cn } from '@/lib/utils';
-import { apiErrorMessageOrNull } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { formatDateTime } from '@/lib/intl';
-import { GIT_LOG_LIMIT, useGit, type GitCommit, type GitWorktree } from '@/lib/git-store';
-import { layoutGraph, pillsFor, type GraphEdge, type GraphPill } from '@/lib/git-graph';
-import { ageLabel } from './git-format';
+import { apiErrorMessageOrNull, toast, useGit, type GitCommit, type GitWorktree } from '@timon/system';
+import { cn, formatDateTime } from '@timon/ui';
+import { ageLabel } from './git-format.js';
+import { layoutGraph, pillsFor, type GraphEdge, type GraphPill } from './git-graph.js';
+import { t } from './strings.js';
 
 const ROW_H = 34;
 const LANE_W = 12;
@@ -50,11 +44,11 @@ function edgePath(e: GraphEdge, row: number): string {
 
 function pillTitle(p: GraphPill): string {
   if (p.kind === 'head') return 'HEAD';
-  if (p.kind === 'worktree') return t('gitWidget.graph.detachedWorktree', { path: p.path });
+  if (p.kind === 'worktree') return t('graph.detachedWorktree', { path: p.path });
   if (p.kind === 'branch') {
     const notes = [p.name];
-    if (p.synced) notes.push(t('gitWidget.graph.synced'));
-    if (p.worktree) notes.push(t('gitWidget.graph.held', { path: p.worktree }));
+    if (p.synced) notes.push(t('graph.synced'));
+    if (p.worktree) notes.push(t('graph.held', { path: p.worktree }));
     return notes.join(' · ');
   }
   return p.name;
@@ -63,7 +57,7 @@ function pillTitle(p: GraphPill): string {
 function Pill({ pill }: { pill: GraphPill }) {
   const base = 'inline-flex min-w-0 max-w-[9rem] shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[10px] leading-4';
   if (pill.kind === 'head') {
-    return <span className={cn(base, 'bg-amber-500/20 font-semibold text-amber-500')} title={pillTitle(pill)}>{t('gitWidget.detached')}</span>;
+    return <span className={cn(base, 'bg-amber-500/20 font-semibold text-amber-500')} title={pillTitle(pill)}>{t('detached')}</span>;
   }
   if (pill.kind === 'worktree') {
     return (
@@ -106,7 +100,7 @@ function Pills({ pills }: { pills: GraphPill[] }) {
       {shown.map((p, i) => <Pill key={i} pill={p} />)}
       {rest.length > 0 && (
         <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground" title={rest.map(pillTitle).join('\n')}>
-          {t('gitWidget.graph.more', { count: rest.length })}
+          {t('graph.more', { count: rest.length })}
         </span>
       )}
     </>
@@ -129,7 +123,7 @@ function CommitDetails({
   async function copy() {
     try {
       await navigator.clipboard.writeText(commit.hash);
-      toast.success(t('gitWidget.graph.copied'));
+      toast.success(t('graph.copied'));
     } catch (e) { toast.error(String(e)); }
   }
   return (
@@ -139,8 +133,8 @@ function CommitDetails({
         <button
           type="button"
           onClick={onClose}
-          title={t('gitWidget.graph.close')}
-          aria-label={t('gitWidget.graph.close')}
+          title={t('graph.close')}
+          aria-label={t('graph.close')}
           className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="size-3" />
@@ -154,8 +148,8 @@ function CommitDetails({
         <button
           type="button"
           onClick={() => void copy()}
-          title={t('gitWidget.graph.copyHash')}
-          aria-label={t('gitWidget.graph.copyHash')}
+          title={t('graph.copyHash')}
+          aria-label={t('graph.copyHash')}
           className="shrink-0 rounded p-0.5 hover:bg-muted hover:text-foreground"
         >
           <Copy className="size-3" />
@@ -166,7 +160,7 @@ function CommitDetails({
       </div>
       {commit.parents.length > 0 && (
         <div className="mt-0.5 flex flex-wrap items-center gap-1 text-muted-foreground">
-          <span>{t('gitWidget.graph.parents')}</span>
+          <span>{t('graph.parents')}</span>
           {commit.parents.map((p) => (known.has(p) ? (
             <button
               key={p}
@@ -209,10 +203,10 @@ export function GitGraphView({ repoId }: { repoId: string }) {
     );
   }
   if (!log.data) {
-    return <div className="px-3 py-2 text-[11px] text-muted-foreground">{t('gitWidget.graph.loading')}</div>;
+    return <div className="px-3 py-2 text-[11px] text-muted-foreground">{t('graph.loading')}</div>;
   }
   if (layout.rows.length === 0) {
-    return <div className="px-3 py-2 text-[11px] text-muted-foreground">{t('gitWidget.graph.empty')}</div>;
+    return <div className="px-3 py-2 text-[11px] text-muted-foreground">{t('graph.empty')}</div>;
   }
 
   const width = Math.min(layout.lanes, MAX_LANES) * LANE_W;
@@ -227,7 +221,7 @@ export function GitGraphView({ repoId }: { repoId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="relative px-2 py-1" role="group" aria-label={t('gitWidget.graph.label')}>
+        <div className="relative px-2 py-1" role="group" aria-label={t('graph.label')}>
           <svg
             className="pointer-events-none absolute left-2 top-1"
             width={width}
@@ -293,7 +287,7 @@ export function GitGraphView({ repoId }: { repoId: string }) {
         </div>
         {log.data.truncated && (
           <p className="px-3 pb-2 text-[10.5px] tabular-nums text-muted-foreground/70">
-            {t('gitWidget.graph.truncated', { count: layout.rows.length })}
+            {t('graph.truncated', { count: layout.rows.length })}
           </p>
         )}
       </div>

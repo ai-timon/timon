@@ -332,6 +332,8 @@ export const UI_KIT = {
  * A few members by name, as the served `ui.js` hands them to a third-party
  * bundle: a bundled half that holds itself to the public surface
  * (`local-dictation`, TODO #484 §3.5) imports them from `@timon/ui` the same
- * way. Values of `UI_KIT`, never other ones.
+ * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
-export { Button, createTranslator, formatNumber, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t };
+export {
+  Button, createTranslator, formatAgeShort, formatNumber, formatRelativeTime, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t,
+};

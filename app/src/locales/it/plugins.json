@@ -194,10 +194,6 @@
         "label": "Pipeline di codice",
         "description": "Dà a ogni attività di codice il suo worktree e branch git, poi la revisiona e la integra. Richiede il plugin Git."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
@@ -610,6 +606,10 @@
       "routines": {
         "label": "Routine",
         "description": "Job pianificati: routine in stile cron che avviano missioni da sole."
+      },
+      "git": {
+        "label": "Git",
+        "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
       }
     }
   },

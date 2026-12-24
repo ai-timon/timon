@@ -194,10 +194,6 @@
         "label": "Potok kodu",
         "description": "Daje każdemu zadaniu kodu własne worktree git i gałąź, a następnie je przegląda i scala. Wymaga wtyczki Git."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
-      },
       "@timon/triggers": {
         "label": "Wyzwalacze",
         "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
@@ -610,6 +606,10 @@
       "routines": {
         "label": "Rutyny",
         "description": "Zaplanowane zadania: rutyny w stylu cron, które same uruchamiają misje."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
       }
     }
   },

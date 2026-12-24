@@ -129,9 +129,10 @@ test('turning off a module that can be disabled leaves no PENDING fiber', () => 
 /**
  * TODO #275: the project's git routes lived in `kanban-code` (licensed,
  * dependent on the board), so switching Kanban off killed the Git cards.
- * They now belong to `@timon/git`, which nothing about the board can switch off.
+ * They now ship as the package `git`, which nothing about the board can switch
+ * off, and which a person can uninstall without losing the code tasks.
  */
-test('@timon/git survives the Kanban switched off; kanban-code follows git', () => {
+test('kanban-code follows the board and the git binary, never the package that shows a repository', () => {
   const base = config();
   const byId = (modules: Record<string, boolean>) => new Map(
     planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, ...modules } }, capabilities: ['git'] })
@@ -139,11 +140,11 @@ test('@timon/git survives the Kanban switched off; kanban-code follows git', () 
   );
 
   const kanbanOff = byId({ '@timon/kanban': false });
-  assert.equal(kanbanOff.get('@timon/git')?.disabled, false, 'git must not depend on the board');
   assert.equal(kanbanOff.get('@timon/kanban-code')?.disabled, true);
 
+  assert.ok(CATALOG.every((module) => module.id !== '@timon/git'), 'a package, no module of the catalogue');
   const gitOff = byId({ '@timon/git': false });
-  assert.equal(gitOff.get('@timon/kanban-code')?.reason, 'depends on @timon/git, which is disabled');
+  assert.notEqual(gitOff.get('@timon/kanban-code')?.reason, 'depends on @timon/git, which is disabled');
   assert.equal(gitOff.get('@timon/kanban')?.disabled, false);
 });
 
