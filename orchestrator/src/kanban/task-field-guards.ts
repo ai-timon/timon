@@ -9,12 +9,12 @@
  * at dispatch (a review that never ran, a backend that fell back to the
  * agent's default).
  */
-import { asBackendName, backendCatalog } from '../../backends/index.js';
-import { TASK_LANDINGS, dbApi, type DbViewer } from '../../db.js';
-import { isBuiltinPipelineId, PIPELINES } from '../../pipeline-modes.js';
-import { getKanbanPipeline } from '../../kanban-pipelines.js';
-import { visibleProjectSlugs } from '../../users/project-access.js';
-import { parsePlanGroup } from '../../series-service.js';
+import { asBackendName, backendCatalog } from '../backends/index.js';
+import { TASK_LANDINGS, dbApi, type DbViewer } from '../db.js';
+import { isBuiltinPipelineId, PIPELINES } from '../pipeline-modes.js';
+import { getKanbanPipeline } from '../kanban-pipelines.js';
+import { visibleProjectSlugs } from '../users/project-access.js';
+import { parsePlanGroup } from '../series-service.js';
 
 /** A group of volets is a label: non-empty, bounded, never interpreted. */
 export function planGroupRefusal(planGroup: unknown): string | null {
@@ -100,4 +100,4 @@ export function projectRefusal(project: string | null | undefined, viewer?: DbVi
   return null;
 }
 
-export { isPlausibleGitRef } from '../../task-git.js';
+export { isPlausibleGitRef } from '../task-git.js';

@@ -9,15 +9,15 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { dbApi, isTaskType, type DbViewer, type ProjectTodoRow, type TaskType } from '../../db.js';
-import { PIPELINES } from '../../pipeline-modes.js';
-import { loadConfig } from '../../agent-config.js';
-import { gitTaskRefusal, isPlausibleGitRef } from '../../task-git.js';
-import { taskIntegrationBaseRefusal } from '../../task-landing.js';
-import { scopedDb } from '../../users/scoped-db.js';
-import { withTodoOrigin } from '../../todo-origin.js';
-import { copyTodoAttachmentsToTask } from '../../attachments.js';
-import { apiError } from '../../api-error.js';
+import { dbApi, isTaskType, type DbViewer, type ProjectTodoRow, type TaskType } from '../db.js';
+import { PIPELINES } from '../pipeline-modes.js';
+import { loadConfig } from '../agent-config.js';
+import { gitTaskRefusal, isPlausibleGitRef } from '../task-git.js';
+import { taskIntegrationBaseRefusal } from '../task-landing.js';
+import { scopedDb } from '../users/scoped-db.js';
+import { withTodoOrigin } from '../todo-origin.js';
+import { copyTodoAttachmentsToTask } from '../attachments.js';
+import { apiError } from '../api-error.js';
 import {
   TodoLinkError, publishTodoChanged, withLinksOne, type TodoCallerScope, type TodoWithLinks,
 } from './todo-api.js';

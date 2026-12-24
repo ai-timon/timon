@@ -13,7 +13,7 @@ import express from 'express';
 const kanbanRoutes = await import('./routes.js');
 await import('../../../tests/helpers/claude-provider.js');
 const { dbApi } = await import('../../db.js');
-const { landingRefusal } = await import('./task-field-guards.js');
+const { landingRefusal } = await import('../../kanban/task-field-guards.js');
 
 async function post(body: unknown): Promise<Response> {
   const app = express();

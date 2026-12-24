@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { apiError } from '../../api-error.js';
 import { dbApi } from '../../db.js';
 import { isPersonAuth, rejectIfDenied, requireAuth } from '../../users/identity.js';
-import { kanbanProposalOutcome, proposePipeline, proposeStepTemplate, registerKanbanProposalKinds } from './kanban-proposals.js';
+import { kanbanProposalOutcome, proposePipeline, proposeStepTemplate, registerKanbanProposalKinds } from '../../kanban/proposals.js';
 
 const ProposalId = z.uuid();
 

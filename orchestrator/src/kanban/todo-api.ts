@@ -21,20 +21,20 @@
 import { z } from 'zod';
 import {
   db, dbApi, type DbViewer, type ProjectTodoRow, type ProjectTodoEditableStatus, type ProjectTodoStatus, type TodoExternalRefRow,
-} from '../../db.js';
-import { publishPluginRealtime } from '../../plugins/realtime.js';
+} from '../db.js';
+import { publishPluginRealtime } from '../plugins/realtime.js';
 import {
   prepareTodoExtensions, registerTodoExtension, todoExtensionFields, TodoExtensionError, type TodoExtension,
-} from '../../project-todo-extensions.js';
-import { withTodoOrigin } from '../../todo-origin.js';
+} from '../project-todo-extensions.js';
+import { withTodoOrigin } from '../todo-origin.js';
 import { projectRoleDenial } from './project-role.js';
-import { TODO_PROGRESSES, TODO_URGENCIES, type TodoProgress, type TodoUrgency } from '../../project-todo-tags.js';
+import { TODO_PROGRESSES, TODO_URGENCIES, type TodoProgress, type TodoUrgency } from '../project-todo-tags.js';
 import {
   AttachmentError, countTodoAttachments, deleteTodoAttachment, getTodoAttachment, listTodoAttachments,
   publicTodoAttachment, saveTodoAttachmentBytes, type StoredTodoAttachment, type TodoAttachment,
-} from '../../attachments.js';
+} from '../attachments.js';
 import { readFileSync } from 'node:fs';
-import { aggregateTodoLandings, TODO_LANDING_STATES, type TodoLanding } from '../../todo-landing.js';
+import { aggregateTodoLandings, TODO_LANDING_STATES, type TodoLanding } from '../todo-landing.js';
 
 export type TodoCoreFields = {
   text?: string;

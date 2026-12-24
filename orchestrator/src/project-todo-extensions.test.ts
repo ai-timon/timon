@@ -10,7 +10,7 @@ const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
 const routes = await import('./plugins-bundled/kanban/project-todo-routes.js');
 const { registerTodoExtension, TodoExtensionError } = await import('./project-todo-extensions.js');
-const { todoApi } = await import('./plugins-bundled/kanban/todo-api.js');
+const { todoApi } = await import('./kanban/todo-api.js');
 
 const CLI: RequestAuth = { kind: 'daemon-token', user: null, isSuperadmin: true };
 

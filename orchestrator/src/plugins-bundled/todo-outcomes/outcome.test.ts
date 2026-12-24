@@ -10,7 +10,7 @@ import type { RequestAuth } from '../../users/identity.js';
 const { dbApi } = await import('../../db.js');
 const kanbanRoutes = await import('../kanban/project-todo-routes.js');
 const routes = await import('./routes.js');
-const { patchTodo } = await import('../kanban/todo-api.js');
+const { patchTodo } = await import('../../kanban/todo-api.js');
 const { registerTodoExtension, TodoExtensionError } = await import('../../project-todo-extensions.js');
 const { outcomeExtension } = await import('./outcome.js');
 const { ensureOutcomeTable, getOutcome } = await import('./store.js');

@@ -9,7 +9,7 @@
  * not what it is: trusting them would let any token close any mission's task.
  */
 import type { Request } from 'express';
-import { dbApi } from '../../db.js';
+import { dbApi } from '../db.js';
 
 /** The task the caller's own mission runs, if its token is bound to one. */
 export function ownMissionTaskId(req: Request): string | null {

@@ -169,7 +169,7 @@ test('Ada does not see the superadmin\'s project-todo items', async () => {
 });
 
 test('external links of an idea follow its visibility; an anonymous caller is refused', async () => {
-  const { todoApi } = await import('../kanban/todo-api.js');
+  const { todoApi } = await import('../../kanban/todo-api.js');
   todoApi.links.set(adaPending.id, { provider: 'gh', ref: 'ada-issue', url: 'https://example.com/ada' });
   todoApi.links.set(adminTodo.id, { provider: 'gh', ref: 'admin-issue', url: 'https://example.com/admin' });
   const system = todoApi.create({ text: 'system ticket' }, [{ provider: 'gh', ref: 'system-issue' }]).item;

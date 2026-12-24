@@ -17,12 +17,12 @@ import { orchestratorForProject } from '../../main-agent.js';
 import { dbApi, PROJECT_TODO_LIST_DEFAULT_LIMIT, type ProjectTodoRow, type ProjectTodoEditableStatus, type ProjectTodoStatus } from '../../db.js';
 import { rejectIfDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
 import { createTaskFromBody } from './routes.js';
-import { rejectProjectRole } from './project-role.js';
+import { rejectProjectRole } from '../../kanban/project-role.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { TodoExtensionError } from '../../project-todo-extensions.js';
 import { systemMissionId } from '../../notify.js';
-import { CORE_FIELDS, patchTodo, publishTodoChanged, withLinks, withLinksOne } from './todo-api.js';
-import { alreadyPromoted, promoteTodoItem } from './todo-promote.js';
+import { CORE_FIELDS, patchTodo, publishTodoChanged, withLinks, withLinksOne } from '../../kanban/todo-api.js';
+import { alreadyPromoted, promoteTodoItem } from '../../kanban/todo-promote.js';
 import { todoOriginFromRequest, withTodoOrigin } from '../../todo-origin.js';
 import {
   parseTodoProgress, parseTodoUrgency, TODO_PROGRESSES, TODO_URGENCIES,

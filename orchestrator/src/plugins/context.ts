@@ -62,8 +62,8 @@ import { PLUGIN_OWN_SECRET_KV_PREFIX } from '../secrets/store.js';
 import { systemEnv } from '../secrets/env.js';
 import { credentialDirProblem } from '../backends/provider-declarations.js';
 import { scopedDb } from '../users/scoped-db.js';
-import { TodoLinkError, todosFor, type ScopedTodoApi, type TodoCallerScope } from '../plugins-bundled/kanban/todo-api.js';
-import { promoteTodoFor } from '../plugins-bundled/kanban/todo-promote.js';
+import { TodoLinkError, todosFor, type ScopedTodoApi, type TodoCallerScope } from '../kanban/todo-api.js';
+import { promoteTodoFor } from '../kanban/todo-promote.js';
 import {
   collectBackendUsage, collectUsage, registerUsageCollector,
   type UsageCollector, type UsageEntry,

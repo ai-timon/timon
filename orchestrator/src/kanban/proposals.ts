@@ -29,25 +29,25 @@ import { z } from 'zod';
 import {
   dbApi, type DbViewer, type KanbanPipelineRow, type KanbanStepTemplateRow, type LayoutProposalRow, type LayoutProposalStatus, type MissionRow,
   type UserRow,
-} from '../../db.js';
-import type { PipelineDefinition } from '../../pipeline-definition.js';
-import { isBuiltinTemplateId, parseTemplateRef } from '../../step-template-definition.js';
-import { apiError } from '../../api-error.js';
+} from '../db.js';
+import type { PipelineDefinition } from '../pipeline-definition.js';
+import { isBuiltinTemplateId, parseTemplateRef } from '../step-template-definition.js';
+import { apiError } from '../api-error.js';
 import {
   createKanbanPipeline, getKanbanPipeline, KanbanPipelineError, remoteWritingSteps, updateKanbanPipeline, type KanbanPipelineIssue,
-} from '../../kanban-pipelines.js';
-import { createStepTemplate, getStepTemplate, updateStepTemplate } from '../../kanban-step-templates.js';
-import { emitKanbanPipelineEvent } from '../../kanban-pipeline-events.js';
-import { auditRequest } from '../../users/audit-actor.js';
-import { isSessionAuth, requestHasPermission, viewerFromRequest } from '../../users/identity.js';
-import { scopedDb } from '../../users/scoped-db.js';
-import { writeOriginFromRequest } from '../../write-origin.js';
-import { createLayoutProposal, layoutProposalView, registerProposalKind, type ProposalKind } from '../settings/layout-proposals.js';
-import { splitCardMessage, type CardTool } from '../../chat-post.js';
+} from '../kanban-pipelines.js';
+import { createStepTemplate, getStepTemplate, updateStepTemplate } from '../kanban-step-templates.js';
+import { emitKanbanPipelineEvent } from '../kanban-pipeline-events.js';
+import { auditRequest } from '../users/audit-actor.js';
+import { isSessionAuth, requestHasPermission, viewerFromRequest } from '../users/identity.js';
+import { scopedDb } from '../users/scoped-db.js';
+import { writeOriginFromRequest } from '../write-origin.js';
+import { createLayoutProposal, layoutProposalView, registerProposalKind, type ProposalKind } from '../plugins-bundled/settings/layout-proposals.js';
+import { splitCardMessage, type CardTool } from '../chat-post.js';
 import {
   describeIssues, KANBAN_PIPELINES_MANAGE, locatedIssues, writeOptions as pipelineWriteOptions,
-} from './kanban-pipeline-routes.js';
-import { writeOptions as stepWriteOptions } from './kanban-step-template-routes.js';
+} from '../plugins-bundled/kanban/kanban-pipeline-routes.js';
+import { writeOptions as stepWriteOptions } from '../plugins-bundled/kanban/kanban-step-template-routes.js';
 
 export const KANBAN_PIPELINE_PROPOSAL_KIND = 'kanban-pipeline';
 export const KANBAN_STEP_PROPOSAL_KIND = 'kanban-step';

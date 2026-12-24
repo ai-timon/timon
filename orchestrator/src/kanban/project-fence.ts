@@ -23,14 +23,14 @@
  * Reads are untouched: `kanban_list` with `project: "*"` still lists them.
  */
 import type { Request, Response } from 'express';
-import { loadConfig } from '../../agent-config.js';
-import { apiError } from '../../api-error.js';
-import { registeredProjects } from '../../browser-project.js';
-import { dbApi, setTaskProjectResolver, type TaskRow } from '../../db.js';
-import { delegatingAgent, UNKNOWN_CALLER } from '../../delegation-guard.js';
-import { mainAgentName } from '../../main-agent.js';
-import { projectFromRegisteredCwd, taskProjectSlug, type RegisteredProject } from '../../task-project.js';
-import { auditRequest } from '../../users/audit-actor.js';
+import { loadConfig } from '../agent-config.js';
+import { apiError } from '../api-error.js';
+import { registeredProjects } from '../browser-project.js';
+import { dbApi, setTaskProjectResolver, type TaskRow } from '../db.js';
+import { delegatingAgent, UNKNOWN_CALLER } from '../delegation-guard.js';
+import { mainAgentName } from '../main-agent.js';
+import { projectFromRegisteredCwd, taskProjectSlug, type RegisteredProject } from '../task-project.js';
+import { auditRequest } from '../users/audit-actor.js';
 import { ownMissionTaskId } from './own-task.js';
 
 /**

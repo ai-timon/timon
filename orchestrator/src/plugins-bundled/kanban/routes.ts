@@ -60,15 +60,15 @@ import { gitTaskRefusal, isPlausibleGitRef } from '../../task-git.js';
 import { taskBaseInUse, taskIntegrationBaseRefusal } from '../../task-landing.js';
 import { taskWorkspaceRefusal } from '../../task-workspace.js';
 import { taskOriginFromRequest, withTaskOrigin } from '../../task-origin.js';
-import { backendRefusal, landingRefusal, planGroupRefusal, projectRefusal, taskPipelineRefusal } from './task-field-guards.js';
-import { checkStepClose, stepCloseErrorBody, withVerdictLine } from './step-output-close.js';
-import { isClosingOnly, parseTaskUpdateBody } from './task-update-body.js';
-import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskRetryBody } from './task-write-bodies.js';
+import { backendRefusal, landingRefusal, planGroupRefusal, projectRefusal, taskPipelineRefusal } from '../../kanban/task-field-guards.js';
+import { checkStepClose, stepCloseErrorBody, withVerdictLine } from '../../kanban/step-output-close.js';
+import { isClosingOnly, parseTaskUpdateBody } from '../../kanban/task-update-body.js';
+import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskRetryBody } from '../../kanban/task-write-bodies.js';
 import { parsePipelineCreateBody, parsePipelineRunBody, parsePipelineUpdateBody } from './pipeline-body.js';
-import { isOwnMissionTask, ownMissionTaskId } from './own-task.js';
-import { crossProjectRefusal, installTaskProjectResolver, rejectCrossProject } from './project-fence.js';
-import { projectRoleRefusal, rejectProjectRole, rejectTaskLaunch, rejectTaskProjectRole, taskLaunchRefusal } from './project-role.js';
-import { parseTaskCreateBody, type TaskCreateBody } from './task-create-body.js';
+import { isOwnMissionTask, ownMissionTaskId } from '../../kanban/own-task.js';
+import { crossProjectRefusal, installTaskProjectResolver, rejectCrossProject } from '../../kanban/project-fence.js';
+import { projectRoleRefusal, rejectProjectRole, rejectTaskLaunch, rejectTaskProjectRole, taskLaunchRefusal } from '../../kanban/project-role.js';
+import { parseTaskCreateBody, type TaskCreateBody } from '../../kanban/task-create-body.js';
 import { countTaskAttachments, publicTaskAttachment, taskAttachmentsWithInherited } from '../../attachments.js';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
 import { pendingPermissionSummaries, type PendingPermissionSummary } from '../../permissions.js';
@@ -77,7 +77,7 @@ import { dispatchWaitOf, type DispatchWait } from '../../dispatch-wait.js';
 import {
   listLinkRows, listQueuedTasks, listScopedTaskHeads, listScopedTasks, listTasksCut, listTaskWindow,
   type LinkRow, type ProjectMatch, type QueryRow, type TaskListScope,
-} from './task-list-query.js';
+} from '../../kanban/task-list-query.js';
 
 /** `:id` of a series route, resolved by the shared rule (`series-service.ts`). */
 function resolveSeriesParam(req: express.Request): string | null {
@@ -613,7 +613,7 @@ function stopClosedTaskMission(getTask: ScopedTaskReader, missionId: string, tas
   if (!missionTurnActive(missionId)) armGrace();
 }
 
-export type { TaskCreateBody } from './task-create-body.js';
+export type { TaskCreateBody } from '../../kanban/task-create-body.js';
 
 type TaskUpdateOverrides = TaskOverrides & {
   clear_fallback?: boolean;

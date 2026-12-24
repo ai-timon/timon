@@ -15,10 +15,10 @@ import { dbApi } from '../../db.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { createTaskWorktree, detachTaskWorktree, disposeTaskWorktree, WorktreeServiceError } from '../../worktree-service.js';
 import { rejectIfDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
-import { isOwnMissionTask } from '../kanban/own-task.js';
-import { crossProjectRefusal, rejectCrossProject } from '../kanban/project-fence.js';
+import { isOwnMissionTask } from '../../kanban/own-task.js';
+import { crossProjectRefusal, rejectCrossProject } from '../../kanban/project-fence.js';
 import { mergeCloseRefusal, pullRequestCloseRefusal } from '../kanban/routes.js';
-import { parseMergedShaBody, parseWorktreeCreateBody, parseWorktreeDetachBody } from '../kanban/task-write-bodies.js';
+import { parseMergedShaBody, parseWorktreeCreateBody, parseWorktreeDetachBody } from '../../kanban/task-write-bodies.js';
 import { apiError } from '../../api-error.js';
 
 export function registerRoutes(app: Router): void {

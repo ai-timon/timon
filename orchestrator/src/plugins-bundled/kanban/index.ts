@@ -24,7 +24,7 @@ import { startPluginJobSteps } from '../../plugin-job-steps.js';
 import { watchIssueOutcomes } from '../../issue-outcome.js';
 import { watchLocalLandings } from '../../local-landing.js';
 import { settingInt } from '../../settings.js';
-import { todoApi, type TodoApi } from './todo-api.js';
+import { todoApi, type TodoApi } from '../../kanban/todo-api.js';
 import { registerAttachmentRoutes } from './attachment-routes.js';
 import { registerIntegrationRoutes } from './integration-routes.js';
 import { registerPrRoutes } from './pr-routes.js';

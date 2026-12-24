@@ -24,7 +24,7 @@ const { registerRoutes: registerUserRoutes } = await import('../users/routes.js'
 const { registerRoutes: registerTodo } = await import('./project-todo-routes.js');
 const { dbApi } = await import('../../db.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
-const { todosFor } = await import('./todo-api.js');
+const { todosFor } = await import('../../kanban/todo-api.js');
 const { aggregateTodoLandings, landingStateOf } = await import('../../todo-landing.js');
 
 const TOKEN = 'witness-daemon-token';

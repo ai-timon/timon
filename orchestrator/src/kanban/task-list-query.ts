@@ -10,7 +10,7 @@
  * no column for counts as DONE (`boardStatusRow`), unfinished tasks come in
  * the list order, closed ones latest first.
  */
-import { db, taskScopeSql, type DbViewer, type TaskRow, type TaskStatus } from '../../db.js';
+import { db, taskScopeSql, type DbViewer, type TaskRow, type TaskStatus } from '../db.js';
 
 type Clause = { sql: string; params: unknown[] };
 

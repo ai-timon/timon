@@ -33,7 +33,7 @@ import { delegatingAgent, UNKNOWN_CALLER } from '../../delegation-guard.js';
 import { mainAgentName } from '../../main-agent.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { defaultPipelineWriteRefusal, storedDefaultPipeline, viewerPipelineLookup, writeDefaultPipeline } from '../../project-default-pipeline.js';
-import { agentProject } from '../kanban/project-fence.js';
+import { agentProject } from '../../kanban/project-fence.js';
 
 const HEX_COLOR = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const AGENT_NAME = z.string().trim().min(1).max(120);

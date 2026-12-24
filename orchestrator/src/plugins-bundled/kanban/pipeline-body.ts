@@ -7,7 +7,7 @@
  * messages of `validateDefinition` (`pipelines.ts`).
  */
 import { z } from 'zod';
-import { parseStrictBody } from './task-update-body.js';
+import { parseStrictBody } from '../../kanban/task-update-body.js';
 
 const names = z.array(z.string().max(512)).max(256);
 

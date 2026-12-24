@@ -25,14 +25,14 @@
  *    who does send an `output` gets it checked like an agent's.
  */
 import type express from 'express';
-import { isPersonAuth } from '../../users/identity.js';
-import type { TaskRow } from '../../db.js';
-import { describeStepOutputIssues, readUserStepOutput, type StepOutputIssue } from '../../pipeline-step-output.js';
-import { userPipelineStepOf } from '../../user-pipeline-step.js';
-import { parseReviewVerdict } from '../../review-verdict.js';
-import type { PipelineStep } from '../../pipeline-definition.js';
-import { humanStepCloseRefusal } from '../../human-step.js';
-import { apiError } from '../../api-error.js';
+import { isPersonAuth } from '../users/identity.js';
+import type { TaskRow } from '../db.js';
+import { describeStepOutputIssues, readUserStepOutput, type StepOutputIssue } from '../pipeline-step-output.js';
+import { userPipelineStepOf } from '../user-pipeline-step.js';
+import { parseReviewVerdict } from '../review-verdict.js';
+import type { PipelineStep } from '../pipeline-definition.js';
+import { humanStepCloseRefusal } from '../human-step.js';
+import { apiError } from '../api-error.js';
 
 export type StepCloseCheck =
   | {

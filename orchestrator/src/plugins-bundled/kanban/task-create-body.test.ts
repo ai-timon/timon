@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseTaskCreateBody } from './task-create-body.js';
+import { parseTaskCreateBody } from '../../kanban/task-create-body.js';
 
 const base = { title: 't', agent_name: 'a.b' };
 

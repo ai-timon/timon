@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const { dbApi } = await import('../../db.js');
-const { todoApi, TodoLinkError } = await import('./todo-api.js');
+const { todoApi, TodoLinkError } = await import('../../kanban/todo-api.js');
 const routes = await import('./project-todo-routes.js');
 
 const { links } = todoApi;

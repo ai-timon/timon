@@ -25,9 +25,9 @@ import {
 } from '../../attachments.js';
 import { apiError } from '../../api-error.js';
 // The notebook's tile shows the count: tell the client the idea moved.
-import { publishTodoChanged } from './todo-api.js';
-import { agentProject, rejectCrossProject } from './project-fence.js';
-import { rejectProjectRole, rejectTaskProjectRole } from './project-role.js';
+import { publishTodoChanged } from '../../kanban/todo-api.js';
+import { agentProject, rejectCrossProject } from '../../kanban/project-fence.js';
+import { rejectProjectRole, rejectTaskProjectRole } from '../../kanban/project-role.js';
 
 const READ_PERMISSIONS = ['kanban:read', 'kanban:write'] as const;
 

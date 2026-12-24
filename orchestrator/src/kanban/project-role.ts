@@ -19,11 +19,11 @@
  * not tell them which project that agent works for.
  */
 import type { Request, Response } from 'express';
-import { apiError, type ApiErrorBody } from '../../api-error.js';
-import { dbApi, taskProjectOf, type DbViewer, type TaskRow } from '../../db.js';
-import { auditRequest } from '../../users/audit-actor.js';
-import { forbiddenBody, viewerFromRequest, type ForbiddenBody } from '../../users/identity.js';
-import { projectAccess, type ProjectAction } from '../../users/project-access.js';
+import { apiError, type ApiErrorBody } from '../api-error.js';
+import { dbApi, taskProjectOf, type DbViewer, type TaskRow } from '../db.js';
+import { auditRequest } from '../users/audit-actor.js';
+import { forbiddenBody, viewerFromRequest, type ForbiddenBody } from '../users/identity.js';
+import { projectAccess, type ProjectAction } from '../users/project-access.js';
 import { agentProject } from './project-fence.js';
 
 export type ProjectRoleRefusal = { status: 403 | 404; json: ApiErrorBody | ForbiddenBody };

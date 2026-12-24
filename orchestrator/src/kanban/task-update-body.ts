@@ -14,7 +14,7 @@
  * `TASK_UPDATE_FIELDS`.
  */
 import { z } from 'zod';
-import { PreambleModeSchema } from '../../preamble-mode.js';
+import { PreambleModeSchema } from '../preamble-mode.js';
 
 /** Free text a client may send as `null`: the route reads `null` as "unchanged". */
 const text = z.string().nullable();

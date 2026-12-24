@@ -17,7 +17,7 @@
  * `Number('x')` reaches the wire as `null`.
  */
 import { z } from 'zod';
-import { PreambleModeSchema } from '../../preamble-mode.js';
+import { PreambleModeSchema } from '../preamble-mode.js';
 import { parseStrictBody } from './task-update-body.js';
 
 const absent = <T extends z.ZodTypeAny>(schema: T) => schema.nullable().transform((v) => v ?? undefined);
