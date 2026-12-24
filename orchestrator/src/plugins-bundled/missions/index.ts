@@ -18,6 +18,8 @@ import { handleReadOnlyMessage } from '../../read-only-messages.js';
 import { READ_ONLY_MESSAGE_PATH } from '../../read-only-mission.js';
 import { startPermissionExpiry } from '../../permissions.js';
 import { startElicitationExpiry } from '../../elicitations.js';
+import { startCommandRequestExpiry } from '../../command-requests/requests.js';
+import { registerProposalRoute } from '../../command-requests/routes.js';
 import { startStdioBridgeLifecycle } from '../../mcp-stdio-bridges.js';
 import { startMissionTitles } from '../../mission-titles.js';
 import { purgeChatAttachmentsSteps } from '../../chat-attachments.js';
@@ -134,6 +136,7 @@ export function apply(ctx: Context): void {
   registerMissionShareRoutes(ctx.http.router());
   registerRoutes(ctx.http.router());
   registerSubagentRoutes(ctx.http.router());
+  registerProposalRoute(ctx.http.router());
   // Authenticated by the credential of the mission's message server, before any other (`http/auth.ts`).
   ctx.http.router().post(READ_ONLY_MESSAGE_PATH, handleReadOnlyMessage);
   registerEgressRoutes(ctx.http.router());
@@ -145,6 +148,7 @@ export function apply(ctx: Context): void {
   ctx.effect(() => startPermissionExpiry());
   // Same for the MCP elicitations a mission left open.
   ctx.effect(() => startElicitationExpiry());
+  ctx.effect(() => startCommandRequestExpiry());
 
   // The stdio MCP servers the daemon runs for a mission end with it (TODO #1071).
   ctx.effect(() => startStdioBridgeLifecycle());

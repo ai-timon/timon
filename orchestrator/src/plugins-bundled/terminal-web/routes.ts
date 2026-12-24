@@ -5,7 +5,6 @@
  *   GET    /api/terminal/web                    status, persistence (host / in-process / not-started), the caller's sessions
  *   POST   /api/terminal/web/sessions           { cwd?, cols?, rows? }
  *   DELETE /api/terminal/web/sessions/:id
- *   POST   /api/terminal/web/proposals          an agent proposes a command (command-requests/routes.ts)
  *   GET    /api/terminal/web/sessions/:id/ws    WebSocket upgrade
  *
  * Wire protocol (JSON text frames):
@@ -32,7 +31,6 @@ import type { UpgradeRoute } from '../../kernel/http-service.js';
 import { TerminalLimitError, type ServerMessage } from '../../terminal-host/sessions.js';
 import { loadNodePty } from '../../terminal-host/pty.js';
 import { defaultCwd, resolveShell, shellEnv } from './shell.js';
-import { registerProposalRoute } from '../../command-requests/routes.js';
 import type { AttachHandle, SessionStore } from './store.js';
 import { apiError } from '../../api-error.js';
 
@@ -67,7 +65,6 @@ export function matchTerminalWsPath(url: string | undefined): string | null {
 const PING_MS = 30_000;
 
 export function registerRoutes(app: Router, sessions: SessionStore): void {
-  registerProposalRoute(app);
   app.get('/api/terminal/web', async (req, res) => {
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     const access = decideAccess(req.auth);
