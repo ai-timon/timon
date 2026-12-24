@@ -4,7 +4,7 @@
  * first-run loopback, where the middleware lets anonymous through), never a
  * browser session, never a mission token. The middleware is the real one.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,12 +22,12 @@ writeFileSync(join(home, 'timon.config.json'), JSON.stringify({
   app: { enabled: true, listen: { host: '127.0.0.1', port: 3101 } },
 }));
 
-const { authIsRequired, createDaemonAuthMiddleware } = await import('../http/auth.js');
+const { authIsRequired, createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes, rearmResponse } = await import('./routes.js');
-const { config } = await import('../../config/load.js');
-const { dbApi } = await import('../../db.js');
-const { issueSessionToken, hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
-type WakeResult = import('../../kernel/child-supervisor.js').WakeResult;
+const { config } = await import('../config/load.js');
+const { dbApi } = await import('../db.js');
+const { issueSessionToken, hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
+type WakeResult = import('../kernel/child-supervisor.js').WakeResult;
 
 const TOKEN = 'witness-daemon-token';
 const woken: string[] = [];

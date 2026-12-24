@@ -14,9 +14,9 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { config } from '../../config/load.js';
-import type { TimonConfig } from '../../config/schema.js';
-import { childPidFile } from '../../paths.js';
+import { config } from '../config/load.js';
+import type { TimonConfig } from '../config/schema.js';
+import { childPidFile } from '../paths.js';
 
 /** Label of the child, as the supervisor names it in its logs and its pidfile.
  *  Deliberately distinct from `MODULE_ID`: the id now carries a `/`, which

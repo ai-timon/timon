@@ -11,8 +11,8 @@
  * a process on the host is not a gesture a web page or an agent makes.
  */
 import type { Router } from 'express';
-import { rejectIfNotDaemonToken } from '../../users/identity.js';
-import { wakeSupervisor, type WakeResult } from '../../kernel/child-supervisor.js';
+import { rejectIfNotDaemonToken } from '../users/identity.js';
+import { wakeSupervisor, type WakeResult } from '../kernel/child-supervisor.js';
 import { appStatus, LABEL, type AppStatus } from './control.js';
 
 export type RearmResponse = {

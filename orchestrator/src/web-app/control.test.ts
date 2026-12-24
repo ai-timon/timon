@@ -24,7 +24,7 @@ const HOME = mkdtempSync(join(tmpdir(), 'timon-app-control-test-'));
 process.env.TIMON_HOME = HOME;
 
 const { appStatus, restartApp, readAppPid, APP_PID_FILE } = await import('./control.js');
-const { TimonConfigSchema } = await import('../../config/schema.js');
+const { TimonConfigSchema } = await import('../config/schema.js');
 
 /** A fake install folder: `<installDir>/../app` is what the
  *  status inspects, built or not depending on the test. */
