@@ -258,10 +258,6 @@
         "label": "Documenten in de chat",
         "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
       },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
-      },
       "@timon/web-app": {
         "label": "Webapp",
         "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
@@ -277,10 +273,6 @@
       "@timon/gpt-live": {
         "label": "GPT-Live-stem",
         "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Videofabriek",
-        "description": "Rendert video's uit een stilstaand beeld en een prompt."
       },
       "@timon/marketplace": {
         "label": "Plugincatalogus",
@@ -610,6 +602,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "Containerstatus per project en starten/stoppen. Vereist een container-engine."
+      },
+      "video-factory": {
+        "label": "Videofabriek",
+        "description": "Rendert video's uit een stilstaand beeld en een prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
       }
     }
   },

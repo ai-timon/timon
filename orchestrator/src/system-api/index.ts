@@ -40,6 +40,7 @@ const AREAS = {
   agents: () => import('./agents.js'),
   browser: () => import('./browser.js'),
   'browser-annotations': () => import('./browser-annotations.js'),
+  database: () => import('./database.js'),
   events: () => import('./events.js'),
   host: () => import('./host.js'),
   http: () => import('./http.js'),
@@ -47,6 +48,8 @@ const AREAS = {
   kit: () => import('./kit.js'),
   missions: () => import('./missions.js'),
   projects: () => import('./projects.js'),
+  service: () => import('./service.js'),
+  settings: () => import('./settings.js'),
   upkeep: () => import('./upkeep.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;
 

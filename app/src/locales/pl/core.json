@@ -1185,20 +1185,6 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "stan",
-    "rebuilding": "przebudowa…",
-    "since": "od",
-    "mem": "pam.",
-    "build": "build",
-    "restartTitle": "Uruchamia ponownie proces orkiestratora — zabija wszystkie trwające misje. Wymaga potwierdzenia.",
-    "rebuildTitle": "npm run build, a następnie restart, jeśli build się powiedzie — zabija wszystkie trwające misje. Wymaga potwierdzenia.",
-    "confirm": "Potwierdzić?",
-    "restarting": "Ponowne uruchamianie…",
-    "restart": "Restartuj",
-    "building": "Build…",
-    "rebuild": "Przebuduj"
-  },
   "common": {
     "cancel": "Anuluj",
     "loading": "Wczytywanie…",
@@ -2619,14 +2605,6 @@
     "agentTasks": {
       "title": "Lista zadań agenta",
       "description": "Lista kontrolna, którą agent prowadzi dla bieżącej misji."
-    },
-    "videoFactory": {
-      "title": "Fabryka wideo",
-      "description": "Postęp każdego zadania wideo w jego bieżącym kroku."
-    },
-    "timonDaemon": {
-      "title": "Demon Timon",
-      "description": "Stan samego Timon, dla projektu timon."
     },
     "missionDetails": {
       "title": "Szczegóły misji",

@@ -258,10 +258,6 @@
         "label": "Documentos no chat",
         "description": "Documentos HTML interativos que um agente, você ou um plugin exibe em uma conversa, isolados do Timon em um frame em sandbox."
       },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Reinicie e reconstrua o orquestrador pela UI. Exige o systemd."
-      },
       "@timon/web-app": {
         "label": "Aplicativo web",
         "description": "Inicia a UI em Next.js como processo filho do daemon, em vez do Compose."
@@ -277,10 +273,6 @@
       "@timon/gpt-live": {
         "label": "Voz GPT-Live",
         "description": "Conversa por voz ao vivo com uma missão, com tecnologia OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Fábrica de vídeos",
-        "description": "Gera vídeos a partir de uma imagem e de um prompt."
       },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
@@ -610,6 +602,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "Estado dos contêineres por projeto e iniciar/parar. Exige um motor de contêineres."
+      },
+      "video-factory": {
+        "label": "Fábrica de vídeos",
+        "description": "Gera vídeos a partir de uma imagem e de um prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Reinicie e reconstrua o orquestrador pela UI. Exige o systemd."
       }
     }
   },

@@ -258,10 +258,6 @@
         "label": "チャット内のドキュメント",
         "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
       },
-      "@timon/orchestrator-self": {
-        "label": "デーモン",
-        "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
@@ -277,10 +273,6 @@
       "@timon/gpt-live": {
         "label": "GPT-Live 音声",
         "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
-      },
-      "@timon/video-factory": {
-        "label": "動画ファクトリー",
-        "description": "静止画とプロンプトから動画をレンダリングします。"
       },
       "@timon/marketplace": {
         "label": "プラグインカタログ",
@@ -610,6 +602,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "プロジェクトごとのコンテナの状態と起動/停止。コンテナエンジンが必要です。"
+      },
+      "video-factory": {
+        "label": "動画ファクトリー",
+        "description": "静止画とプロンプトから動画をレンダリングします。"
+      },
+      "orchestrator-self": {
+        "label": "デーモン",
+        "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
       }
     }
   },

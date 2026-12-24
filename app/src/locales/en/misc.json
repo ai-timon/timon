@@ -93,10 +93,6 @@
     "generic": "Your account is not allowed to do this.",
     "projectRole": "Your role on this project does not allow this. Ask a manager of the project."
   },
-  "videoFactoryPanel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
-  },
   "slotRoot": {
     "noLayout": "No layout mounted — enable ui-layout"
   }

@@ -73,8 +73,6 @@ import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-colum
 
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
-const VideoFactoryPanel = dynamic(() => import('@/components/video-factory-panel').then((m) => m.VideoFactoryPanel), { ssr: false });
-const OrchestratorSelfPanel = dynamic(() => import('@/components/orchestrator-self-panel').then((m) => m.OrchestratorSelfPanel), { ssr: false });
 const FileBrowser = dynamic(() => import('./file-browser').then((m) => m.FileBrowser), { ssr: false });
 const GitBranchesPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitBranchesPanel), { ssr: false });
 const GitGraphPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitGraphPanel), { ssr: false });
@@ -245,22 +243,6 @@ function FilesWidget() {
   return <FileBrowser agentId={chat.agentId} />;
 }
 
-/** Video production in progress: the client half of `video-factory`. */
-function VideoFactoryWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <VideoFactoryPanel slug={chat.slug} />;
-}
-
-/** Daemon self-supervision: the client half of `orchestrator-self`. */
-function OrchestratorSelfWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <OrchestratorSelfPanel slug={chat.slug} />;
-}
-
 /** The current mission's sheet: the client half of `@timon/missions`. */
 function MissionCardWidget() {
   const chat = useContext(ChatRailContext);
@@ -408,14 +390,6 @@ const REGISTRATIONS: Registration[] = [
     widget: card('agentTasks', { height: 200, minHeight: 110 }),
     Component: AgentTodosWidget,
   },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/video-factory',
-    key: 'video',
-    widget: card('videoFactory', { height: 240, minHeight: 130 }),
-    Component: VideoFactoryWidget,
-    uiZone: 'chat.panel.video-factory',
-  },
   // Three widgets since the "Git" stack, split out of the single card of
   // TODO #278 and stacked with the pull requests and jobs by default
   // (`widget-defaults.ts`). Publish alone follows `chat.panel.git-remote`: the
@@ -441,14 +415,6 @@ const REGISTRATIONS: Registration[] = [
     widget: card('gitPublish', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
     Component: GitPublishWidget,
     uiZone: 'chat.panel.git-remote',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/orchestrator-self',
-    key: 'orchestrator',
-    widget: card('timonDaemon', { height: 240, minHeight: 130 }),
-    Component: OrchestratorSelfWidget,
-    uiZone: 'chat.panel.orchestrator-self',
   },
   {
     zone: CHAT_RIGHT_ZONE,

@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "~{duration} left",
+    "stalledFor": "stalled for {duration}"
+  },
+  "widget": {
+    "title": "Videofabriek",
+    "description": "De voortgang van elke videojob binnen zijn huidige stap."
+  }
+}

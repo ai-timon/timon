@@ -21,11 +21,14 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./plugins-bundled/users/routes.js');
-const { registerRoutes: registerDocker } = await import('./plugins-bundled/docker-supervision/routes.js');
 const { registerRoutes: registerGrepai } = await import('./plugins-bundled/grepai/routes.js');
-const { registerRoutes: registerSelf } = await import('./plugins-bundled/orchestrator-self/routes.js');
-const { registerRoutes: registerVideo } = await import('./plugins-bundled/video-factory/routes.js');
 const { registerRoutes: registerGit } = await import('./plugins-bundled/git/routes.js');
+const docker = await import('../../plugins/docker-supervision/src/index.js');
+const self = await import('../../plugins/orchestrator-self/src/index.js');
+const video = await import('../../plugins/video-factory/src/index.js');
+const { Context } = await import('@deepseek-ai/cordis');
+const { createHttpPlugin } = await import('./kernel/http-service.js');
+const { systemApi } = await import('../tests/helpers/system-api.js');
 const { dbApi } = await import('./db.js');
 const { SESSION_COOKIE } = await import('./users/session.js');
 const { SETUP_ROLE_PRESETS } = await import('../tests/helpers/presets.js');
@@ -37,10 +40,14 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerDocker(app);
+// The cards that ship as packages, mounted as the loader does, the daemon's own gestures replaced by spies.
+const ctx = new Context();
+await ctx.plugin(createHttpPlugin(app));
+const timon = await systemApi('rail-cards', ctx);
+docker.apply({ timon });
+self.apply({ timon: { ...timon, service: { ...timon.service, restart: () => { controlled.restart += 1; }, rebuild: () => { controlled.rebuild += 1; } } } });
+video.apply({ timon });
 registerGrepai(app);
-registerSelf(app, { restart: () => { controlled.restart += 1; }, rebuild: () => { controlled.rebuild += 1; } });
-registerVideo(app);
 registerGit(app);
 
 const server = app.listen(0, '127.0.0.1');

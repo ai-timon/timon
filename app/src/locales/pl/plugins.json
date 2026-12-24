@@ -258,10 +258,6 @@
         "label": "Dokumenty w czacie",
         "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
       },
-      "@timon/orchestrator-self": {
-        "label": "Demon",
-        "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
-      },
       "@timon/web-app": {
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
@@ -277,10 +273,6 @@
       "@timon/gpt-live": {
         "label": "Głos GPT-Live",
         "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Fabryka wideo",
-        "description": "Renderuje filmy z obrazu i promptu."
       },
       "@timon/marketplace": {
         "label": "Katalog wtyczek",
@@ -610,6 +602,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "Stan kontenerów projektu oraz uruchamianie i zatrzymywanie. Wymaga silnika kontenerów."
+      },
+      "video-factory": {
+        "label": "Fabryka wideo",
+        "description": "Renderuje filmy z obrazu i promptu."
+      },
+      "orchestrator-self": {
+        "label": "Demon",
+        "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
       }
     }
   },

@@ -1001,20 +1001,6 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "state",
-    "rebuilding": "rebuild…",
-    "since": "since",
-    "mem": "mem",
-    "build": "build",
-    "restartTitle": "Restarts the orchestrator process — kills all in-flight missions. Confirmation required.",
-    "rebuildTitle": "npm run build then restart if the build passes — kills all in-flight missions. Confirmation required.",
-    "confirm": "Confirm?",
-    "restarting": "Restarting…",
-    "restart": "Restart",
-    "building": "Build…",
-    "rebuild": "Rebuild"
-  },
   "common": {
     "cancel": "Cancel",
     "loading": "Loading…",
@@ -2605,14 +2591,6 @@
     "agentTasks": {
       "title": "Agent task list",
       "description": "The checklist the agent keeps for the mission in progress."
-    },
-    "videoFactory": {
-      "title": "Video factory",
-      "description": "The progress of each video job inside its current step."
-    },
-    "timonDaemon": {
-      "title": "Timon daemon",
-      "description": "The state of Timon itself, for the timon project."
     },
     "missionDetails": {
       "title": "Mission details",

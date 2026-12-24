@@ -1212,20 +1212,6 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "状态",
-    "rebuilding": "正在重新构建…",
-    "since": "启动时间",
-    "mem": "内存",
-    "build": "构建",
-    "restartTitle": "重启协调器进程会终止所有运行中的任务会话。需要确认。",
-    "rebuildTitle": "运行 npm run build，构建成功后重启。这会终止所有运行中的任务会话。需要确认。",
-    "confirm": "确定？",
-    "restarting": "正在重启…",
-    "restart": "重启",
-    "building": "正在构建…",
-    "rebuild": "重新构建"
-  },
   "common": {
     "cancel": "取消",
     "loading": "正在加载…",
@@ -2678,14 +2664,6 @@
     "agentTasks": {
       "title": "智能体任务清单",
       "description": "查看智能体为当前任务会话维护的清单。"
-    },
-    "videoFactory": {
-      "title": "视频工厂",
-      "description": "查看每项视频作业在当前步骤的进度。"
-    },
-    "timonDaemon": {
-      "title": "Timon 守护进程",
-      "description": "在 timon 项目中查看 Timon 自身的状态。"
     },
     "missionDetails": {
       "title": "任务会话详情",

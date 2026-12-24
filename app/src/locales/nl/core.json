@@ -1185,20 +1185,6 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "status",
-    "rebuilding": "rebuild…",
-    "since": "sinds",
-    "mem": "geh.",
-    "build": "build",
-    "restartTitle": "Herstart het orchestratorproces — beëindigt alle lopende missies. Bevestiging vereist.",
-    "rebuildTitle": "npm run build en herstart als de build slaagt — beëindigt alle lopende missies. Bevestiging vereist.",
-    "confirm": "Bevestigen?",
-    "restarting": "Herstarten…",
-    "restart": "Herstarten",
-    "building": "Build…",
-    "rebuild": "Opnieuw bouwen"
-  },
   "common": {
     "cancel": "Annuleren",
     "loading": "Laden…",
@@ -2619,14 +2605,6 @@
     "agentTasks": {
       "title": "Takenlijst van de agent",
       "description": "De checklist die de agent bijhoudt voor de lopende missie."
-    },
-    "videoFactory": {
-      "title": "Videofabriek",
-      "description": "De voortgang van elke videojob binnen zijn huidige stap."
-    },
-    "timonDaemon": {
-      "title": "Timon-daemon",
-      "description": "De toestand van Timon zelf, voor het project timon."
     },
     "missionDetails": {
       "title": "Missiedetails",

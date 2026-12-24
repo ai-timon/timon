@@ -75,6 +75,8 @@ const PACKAGES: Package[] = [
     route: '/api/docker/cycle',
     seed: nothingStored,
   },
+  { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
+  { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
 ];
 
 const allShipped = resolveBuiltins({ release: null });

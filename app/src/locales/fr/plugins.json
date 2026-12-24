@@ -229,6 +229,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
+      },
+      "video-factory": {
+        "label": "Usine vidéo",
+        "description": "Rend une vidéo à partir d'une image et d'un prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Redémarrer et reconstruire Timon depuis l'interface."
       }
     },
     "modules": {
@@ -368,10 +376,6 @@
         "label": "Documents dans le chat",
         "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
       },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Redémarrer et reconstruire Timon depuis l'interface."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Fait tourner l'interface web de Timon."
@@ -387,10 +391,6 @@
       "@timon/gpt-live": {
         "label": "Voix GPT-Live",
         "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Usine vidéo",
-        "description": "Rend une vidéo à partir d'une image et d'un prompt."
       },
       "@timon/updates": {
         "label": "Mises à jour de Timon",

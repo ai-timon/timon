@@ -271,6 +271,5 @@
     "accountLacks": "你的账号没有 {permission} 权限。请联系管理员，将该权限添加到你的角色。",
     "generic": "你的账号无权执行此操作。"
   },
-  "videoFactoryPanel": { "remaining": "约剩 {duration}", "stalledFor": "已停滞 {duration}" },
   "slotRoot": { "noLayout": "尚未加载布局，请启用 ui-layout" }
 }

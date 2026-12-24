@@ -73,12 +73,10 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/computer-use', name: './plugins-bundled/computer-use/index.js', tier: 'opt', requires: [] },
   { id: '@timon/terminal-native', name: './plugins-bundled/terminal-native/index.js', tier: 'opt', requires: ['gui'] },
   { id: '@timon/terminal-web', name: './plugins-bundled/terminal-web/index.js', tier: 'opt' },
-  { id: '@timon/orchestrator-self', name: './plugins-bundled/orchestrator-self/index.js', tier: 'opt', requires: ['systemd'] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   { id: '@timon/telegram', name: './plugins-bundled/telegram/index.js', tier: 'opt' },
   { id: '@timon/tts', name: './plugins-bundled/tts/index.js', tier: 'opt' },
   { id: '@timon/gpt-live', name: './plugins-bundled/gpt-live/index.js', tier: 'opt' },
-  { id: '@timon/video-factory', name: './plugins-bundled/video-factory/index.js', tier: 'opt' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },
   // The online plugin catalog (docs/MARKETPLACE-CDC.md §6.1): off, nothing contacts the site.

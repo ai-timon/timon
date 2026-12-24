@@ -258,10 +258,6 @@
         "label": "채팅 속 문서",
         "description": "에이전트, 나 또는 플러그인이 대화에 표시하는 대화형 HTML 문서로, 샌드박스 프레임에서 Timon과 격리됩니다."
       },
-      "@timon/orchestrator-self": {
-        "label": "데몬",
-        "description": "UI에서 오케스트레이터를 다시 시작하고 다시 빌드합니다. systemd가 필요합니다."
-      },
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
@@ -277,10 +273,6 @@
       "@timon/gpt-live": {
         "label": "GPT-Live 음성",
         "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
-      },
-      "@timon/video-factory": {
-        "label": "비디오 팩토리",
-        "description": "정지 이미지와 프롬프트로 동영상을 렌더링합니다."
       },
       "@timon/marketplace": {
         "label": "플러그인 카탈로그",
@@ -610,6 +602,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "프로젝트별 컨테이너 상태와 시작/중지. 컨테이너 엔진이 필요합니다."
+      },
+      "video-factory": {
+        "label": "비디오 팩토리",
+        "description": "정지 이미지와 프롬프트로 동영상을 렌더링합니다."
+      },
+      "orchestrator-self": {
+        "label": "데몬",
+        "description": "UI에서 오케스트레이터를 다시 시작하고 다시 빌드합니다. systemd가 필요합니다."
       }
     }
   },

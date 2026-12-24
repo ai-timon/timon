@@ -141,6 +141,14 @@
       "docker-supervision": {
         "label": "Docker",
         "description": "按项目查看容器状态、启动或停止容器。需要容器引擎。"
+      },
+      "video-factory": {
+        "label": "视频工厂",
+        "description": "根据静态图片和提示词生成视频。"
+      },
+      "orchestrator-self": {
+        "label": "守护进程",
+        "description": "在界面中重启和重新构建协调器。需要 systemd。"
       }
     },
     "modules": {
@@ -272,10 +280,6 @@
         "label": "聊天文档",
         "description": "智能体、你或插件可以在对话中展示交互式 HTML 文档。文档在沙箱框架中运行，与 Timon 隔离。"
       },
-      "@timon/orchestrator-self": {
-        "label": "守护进程",
-        "description": "在界面中重启和重新构建协调器。需要 systemd。"
-      },
       "@timon/web-app": {
         "label": "Web 应用",
         "description": "将 Next.js 界面作为守护进程的子进程启动，而不使用 Compose。"
@@ -291,10 +295,6 @@
       "@timon/gpt-live": {
         "label": "GPT-Live 语音",
         "description": "由 OpenAI GPT-Live 提供支持，可在任务会话中进行实时语音对话。"
-      },
-      "@timon/video-factory": {
-        "label": "视频工厂",
-        "description": "根据静态图片和提示词生成视频。"
       },
       "@timon/updates": {
         "label": "Timon 更新",

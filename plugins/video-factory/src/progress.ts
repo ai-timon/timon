@@ -14,11 +14,10 @@
  * than keeping them aligned.
  */
 
-import Database from 'better-sqlite3';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { settingStr } from './settings.js';
+import { timon, type Timon } from './timon.js';
+
+type Database = ReturnType<Timon['database']['openReadOnly']>;
 
 /** Beyond this, the row describes a dead or frozen process — no longer progress. */
 export const VF_STALE_MS = 2 * 60 * 1000;
@@ -55,16 +54,13 @@ export type VfProgressSnapshot = {
 };
 
 export function vfDbPath(): string {
-  return (
-    settingStr('VF_DB_PATH')
-
-  );
+  return timon.settings.settingStr('VF_DB_PATH');
 }
 
 /** Handle reused between two polls (the rail queries every second), closed
  *  as soon as a read fails so that a recreated file is reopened on the next
  *  one rather than serving a dead handle. */
-let handle: Database.Database | null = null;
+let handle: Database | null = null;
 let handlePath: string | null = null;
 
 function closeHandle(): void {
@@ -73,16 +69,16 @@ function closeHandle(): void {
   handlePath = null;
 }
 
-function openDb(): Database.Database | null {
+function openDb(): Database | null {
   const path = vfDbPath();
   if (handle && handlePath === path) return handle;
   if (handle) closeHandle();
   if (!path || !existsSync(path)) return null;
   try {
-    // readonly + fileMustExist: no file creation, no write
-    // possible even by accident. The video-factory WAL makes this read
+    // Read-only, and the file must exist: nothing is created or written
+    // even by accident. The video-factory WAL makes this read
     // non-blocking while a production writes.
-    handle = new Database(path, { readonly: true, fileMustExist: true });
+    handle = timon.database.openReadOnly(path);
     handlePath = path;
     return handle;
   } catch {

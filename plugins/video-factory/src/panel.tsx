@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The "Video production" block of the chat's right rail.
  *
@@ -19,9 +17,10 @@
  * two productions, not a failure.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { cn } from '@timon/ui';
+import { useChatProject } from '@timon/system';
+import { t } from './strings.js';
 
 type VfJob = {
   job_id: string;
@@ -112,10 +111,10 @@ function JobRow({ job, tick }: { job: VfJob; tick: number }) {
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 text-[10.5px] text-muted-foreground/70">
         <span>{stepLabel}</span>
-        {job.eta_ms !== null && !job.stale && <span>{t('videoFactoryPanel.remaining', { duration: formatDuration(job.eta_ms) })}</span>}
+        {job.eta_ms !== null && !job.stale && <span>{t('panel.remaining', { duration: formatDuration(job.eta_ms) })}</span>}
         {job.stale && (
           <span className="text-amber-400/90">
-            {t('videoFactoryPanel.stalledFor', { duration: formatDuration(Math.max(0, tick - job.updated_at)) })}
+            {t('panel.stalledFor', { duration: formatDuration(Math.max(0, tick - job.updated_at)) })}
           </span>
         )}
       </div>
@@ -128,7 +127,8 @@ function JobRow({ job, tick }: { job: VfJob; tick: number }) {
   );
 }
 
-export function VideoFactoryPanel({ slug }: { slug: string | null }) {
+export function VideoFactoryWidget() {
+  const slug = useChatProject()?.slug ?? null;
   const [snap, setSnap] = useState<Snapshot | null>(null);
   // Local clock: slides the indeterminate cursor and ages the "stalled" label
   // between two polls, without waiting for a server answer to move.

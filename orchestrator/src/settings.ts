@@ -734,7 +734,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_ALLOW_HTTP', type: 'bool', default: false, group: 'Infra', advanced: true,
     label: 'Allow remote access over HTTP',
     description: "Local development only: without HTTPS, the remote token travels in the clear. Applied when the app restarts. An app served by Docker Compose ignores this setting: it reads TIMON_ALLOW_HTTP from its .env." },
-  { key: 'VF_DB_PATH', type: 'string', default: '', group: 'Infra', owner: '@timon/video-factory', advanced: true,
+  { key: 'VF_DB_PATH', type: 'string', default: '', group: 'Infra', owner: 'video-factory', advanced: true,
     label: 'video-factory database',
     description: "Empty disables the Video Factory connection." },
   { key: 'DISPATCHER_INTERVAL_MS', type: 'int', default: 60_000, group: 'Infra', unit: 'ms', advanced: true,

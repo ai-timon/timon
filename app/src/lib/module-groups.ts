@@ -17,7 +17,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
     'agents', 'missions', 'company', 'agents-projects', 'bots', 'projects', 'memory', 'kanban', 'git',
     'kanban-code', 'todo-outcomes', 'triggers', 'routines', 'workflows', 'dreams', 'vault',
   ],
-  chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'tts', 'gpt-live', 'video-factory'],
+  chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'tts', 'gpt-live'],
   connections: [
     'backends', 'mcp-apps', 'google-connector', 'notifications', 'web-push', 'chrome-extension', 'telegram',
     'machines', 'marketplace',
@@ -27,7 +27,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
     'computer-use', 'terminal-native', 'terminal-web',
   ],
   foundation: [
-    'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme', 'orchestrator-self',
+    'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
     'web-app', 'updates', 'telemetry',
   ],
 };

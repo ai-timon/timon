@@ -31,6 +31,7 @@ const SURFACE: Record<string, string[]> = {
     'readBrowserAnnotation', 'readBrowserAnnotationThumbnail', 'resolveBrowserAnnotation', 'saveBrowserAnnotations',
     'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
   ],
+  database: ['openReadOnly'],
   events: ['on'],
   host: ['getHost'],
   http: ['router'],
@@ -38,6 +39,8 @@ const SURFACE: Record<string, string[]> = {
   kit: ['apiError', 'z'],
   missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
+  service: ['rebuild', 'restart', 'status'],
+  settings: ['settingInt', 'settingStr'],
   upkeep: ['rule', 'settingInt'],
 };
 

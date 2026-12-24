@@ -1,24 +1,9 @@
-/**
- * Module `video-factory` — video factory progress.
- * Tier `opt`: side project, absent from most installations.
- *
- * Route extracted verbatim from `index.ts` (step 1.4).
- */
-import type { Context } from '@deepseek-ai/cordis';
-import type { ModuleManifest } from '../../kernel/registry.js';
+/** The progress of the video productions of the neighbouring `video-factory` project, read from its own database. */
 import { registerRoutes } from './routes.js';
+import { useTimon, type Timon } from './timon.js';
 
-export const manifest: ModuleManifest = {
-  name: '@timon/video-factory',
-  tier: 'opt',
-  inject: ['http', 'db'],
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
-  // Mounted at the root: the routes already carry their public prefix,
-  // moving them would break the front proxy, the CLI and the agents.
-  registerRoutes(ctx.http.router());
+export function apply(ctx: { timon: Timon }): void {
+  useTimon(ctx.timon);
+  // Mounted at the root: the routes carry their public prefix, the one the front proxy and the CLI call.
+  registerRoutes(ctx.timon.http.router());
 }

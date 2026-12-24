@@ -1,28 +1,21 @@
-/**
- * Module `orchestrator-self` — the daemon driving itself (state, restart,
- * rebuild). Tier `opt`, requires `systemd`: without a service manager, these
- * routes have nothing to drive.
- *
- * Routes extracted verbatim from `index.ts` (step 1.4).
- */
+/** The state of the daemon's own service, and the two gestures that end this process. */
 import type { Router } from 'express';
-import { getOrchestratorStatus, rebuildOrchestrator, restartOrchestrator } from '../../orchestrator-self.js';
-import { rejectIfDenied, rejectUnlessAny } from '../../users/identity.js';
+import { timon } from './timon.js';
 
 /**
  * Restarting takes every live mission with it, so it is `settings:write`, which
  * the mission token cap does not hold. Reading follows the card (TODO #645).
  * `control` is a parameter for the test: the real ones would stop the daemon.
  */
-const READ_SELF = ['settings:write', 'widget:orchestrator-self', 'plugin:@timon/orchestrator-self'];
+const READ_SELF = ['settings:write', 'widget:orchestrator-self', 'plugin:orchestrator-self', 'plugin:@timon/orchestrator-self'];
 
-export function registerRoutes(
-  app: Router,
-  control: { restart: () => void; rebuild: () => void } = { restart: restartOrchestrator, rebuild: rebuildOrchestrator },
-): void {
+export function registerRoutes(app: Router): void {
+  const { rejectIfDenied, rejectUnlessAny } = timon.identity;
+  const { service } = timon;
+
   app.get('/api/orchestrator/self', (req, res) => {
     if (rejectUnlessAny(req, res, READ_SELF)) return;
-    try { res.json({ orchestrator: getOrchestratorStatus() }); }
+    try { res.json({ orchestrator: service.status() }); }
     catch (err) { res.status(500).json({ error: (err as Error).message }); }
   });
 
@@ -30,13 +23,13 @@ export function registerRoutes(
     if (rejectIfDenied(req, res, 'settings:write')) return;
     // Answers BEFORE triggering the restart: the restart kills this process.
     res.json({ restarting: true });
-    control.restart();
+    service.restart();
   });
 
   app.post('/api/orchestrator/self/rebuild', (req, res) => {
     if (rejectIfDenied(req, res, 'settings:write')) return;
     try {
-      control.rebuild();
+      service.rebuild();
       res.json({ started: true });
     } catch (err) { res.status(400).json({ error: (err as Error).message }); }
   });
