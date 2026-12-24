@@ -11,7 +11,7 @@ import type { PluginView } from './plugin-view';
 /** The daemon's `skipped:<code>` refusals that have a sentence of their own. */
 const REFUSALS = new Set([
   'unsigned', 'tampered', 'unlicensed', 'api-version', 'node-engine', 'manifest', 'duplicate-id',
-  'forbidden-inject', 'import', 'migration',
+  'forbidden-inject', 'import', 'migration', 'dependency',
 ]);
 
 /**

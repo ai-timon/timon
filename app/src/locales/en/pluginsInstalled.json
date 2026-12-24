@@ -34,6 +34,7 @@
       "forbidden-inject": "It asks for access that plugins cannot have.",
       "import": "Its code could not start.",
       "migration": "Its data could not be prepared.",
+      "dependency": "A plugin it needs is missing, switched off or too old.",
       "failed": "It stopped with an error."
     },
     "group": {
