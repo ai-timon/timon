@@ -104,6 +104,10 @@
     {
       "pkg": "@timon-ai/plugin-web-push",
       "source": "../plugins/web-push"
+    },
+    {
+      "pkg": "@timon-ai/plugin-mcp-apps",
+      "source": "../plugins/mcp-apps"
     }
   ]
 }

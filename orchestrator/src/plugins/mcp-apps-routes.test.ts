@@ -3,9 +3,9 @@
  * The refusals are asserted first: an anonymous caller, a mission, a person
  * without `mcp:manage`.
  */
-import { createTestAccount, grantTestPermissions } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -14,15 +14,18 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { MCP_DIR, deleteMcp, getMcp, mcpRelayUpstream, resolveLaunchServers, setMcpScope, upsertMcp } from '../../mcp.js';
-import { getSecret } from '../../secrets/store.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { registerMcpAppsRoutes } from './routes.js';
+import { dbApi } from '../db.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { MCP_DIR, deleteMcp, getMcp, mcpRelayUpstream, resolveLaunchServers, setMcpScope, upsertMcp } from '../mcp.js';
+import { getSecret } from '../secrets/store.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { registerMcpAppsRoutes } from '../../../plugins/mcp-apps/src/routes.js';
+import { useTimon } from '../../../plugins/mcp-apps/src/timon.js';
 
+useTimon(await systemApi('mcp-apps'));
 resolveMasterKey({ keyring: null });
 const admin = createTestAccount(dbApi, { email: 'apps-admin@example.test', name: 'Admin', passwordHash: 'unused', isSuperadmin: true });
 const viewer = createTestAccount(dbApi, { email: 'apps-viewer@example.test', name: 'Viewer', passwordHash: 'unused' });

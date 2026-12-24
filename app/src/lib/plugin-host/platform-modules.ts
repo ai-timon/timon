@@ -11,8 +11,9 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
+  'ConnectorCards', 'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'connectorCategories',
+  'createProjectStatusStore', 'installPackageStyles',
+  'newestBrowserAnnotation', 'onConnectorsChanged', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
   'replaceBrowserRecording', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject',
   'whileZoneVisible',
 ] as const;

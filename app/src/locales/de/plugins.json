@@ -289,10 +289,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
-      },
-      "@timon/mcp-apps": {
-        "label": "Offizielle Konnektoren",
-        "description": "Die offiziellen Konnektoren des MCP-Tabs: die entfernten MCP-Server von GitHub, Linear, Notion und anderen Anbietern mit einem Klick verbinden."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "web-push": {
         "label": "Web-Push",
         "description": "Systembenachrichtigungen auf deinem Telefon, über Web Push. Braucht das Benachrichtigungscenter und VAPID-Schlüssel."
+      },
+      "mcp-apps": {
+        "label": "Offizielle Konnektoren",
+        "description": "Die offiziellen Konnektoren des MCP-Tabs: die entfernten MCP-Server von GitHub, Linear, Notion und anderen Anbietern mit einem Klick verbinden."
       }
     }
   },

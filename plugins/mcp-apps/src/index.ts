@@ -1,29 +1,19 @@
 /**
- * Module `@timon/mcp-apps` — the Apps catalogue: remote MCP servers hosted by
- * their own publisher, connected in one click (docs/MCP-APPS.md).
+ * The Apps catalogue: remote MCP servers hosted by their own publisher,
+ * connected in one click.
  *
  * What it owns: the reviewed entries (`catalog/`), the routes that list them
- * and turn one into an MCP server, and the `/apps` page (client half). What it
- * does not: the MCP storage, the OAuth flow and the launch, which stay in the
- * core (`mcp.ts`, `oauth.ts`, the routes of `@timon/agents`) — hence
- * `dependsOn: ['@timon/agents']` in the catalogue. Switching the module off
- * takes the page and its routes away; servers already connected stay, as
- * ordinary MCP servers of the MCP tab.
+ * and turn one into an MCP server, and their cards in the Connectors space.
+ * What it does not: the MCP storage, the OAuth flow and the launch, which stay
+ * in the daemon and in the routes of `@timon/agents`, hence `requires`.
+ * Uninstalling it takes the cards and the routes away; servers already
+ * connected stay, as ordinary MCP servers.
  */
-import type { Context } from '@deepseek-ai/cordis';
-import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerMcpAppsRoutes } from './routes.js';
+import { useTimon, type Timon } from './timon.js';
 
-export const manifest: ModuleManifest = {
-  name: '@timon/mcp-apps',
-  tier: 'std',
-  inject: ['http'],
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
+export function apply(ctx: { timon: Timon }): void {
+  useTimon(ctx.timon);
   // Mounted at the root: the routes carry their public prefix, the one the front proxy relays.
-  registerMcpAppsRoutes(ctx.http.router());
+  registerMcpAppsRoutes(ctx.timon.http.router());
 }

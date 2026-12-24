@@ -289,10 +289,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
-      },
-      "@timon/mcp-apps": {
-        "label": "Oficjalne konektory",
-        "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "web-push": {
         "label": "Web push",
         "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."
+      },
+      "mcp-apps": {
+        "label": "Oficjalne konektory",
+        "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
       }
     }
   },

@@ -169,6 +169,10 @@
       "web-push": {
         "label": "Web 推送",
         "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"
+      },
+      "mcp-apps": {
+        "label": "官方连接器",
+        "description": "MCP 标签页中的官方连接器，可一键连接 GitHub、Linear、Notion 等发布方的远程 MCP 服务器。"
       }
     },
     "modules": {
@@ -335,10 +339,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
-      },
-      "@timon/mcp-apps": {
-        "label": "官方连接器",
-        "description": "MCP 标签页中的官方连接器，可一键连接 GitHub、Linear、Notion 等发布方的远程 MCP 服务器。"
       }
     },
     "install": {

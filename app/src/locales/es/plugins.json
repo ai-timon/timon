@@ -289,10 +289,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
-      },
-      "@timon/mcp-apps": {
-        "label": "Conectores oficiales",
-        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "web-push": {
         "label": "Web push",
         "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiales",
+        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
       }
     }
   },

@@ -14,20 +14,26 @@
  * a whole module. `system-kit.test.ts` pins them.
  */
 import { createElement, type ComponentProps, type ComponentType } from 'react';
+import dynamic from 'next/dynamic';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
   isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
 } from '@/lib/capabilities';
+import type { AppCardCategory } from '@/components/app-card/app-card-context';
+import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/catalogue';
 import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
+import { t } from '@/lib/i18n';
 import { openInIsland } from '@/lib/island-bus';
 import { useAfterConversation } from '@/lib/load-priority';
 import { nameNavPage } from '@/lib/nav-labels';
 import { requestNavigation } from '@/lib/navigate-proposals';
+import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import type { ClientContext } from './loader';
 import type { WidgetOptions } from './slots';
 
+export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
 export { replaceBrowserRecording } from '@/lib/browser-recording';
@@ -79,6 +85,20 @@ export function useChatProject(): { agentId: string; slug: string | null } | nul
 /** A conversation in the chat: a floating island where the workspace can host one, the chat page otherwise. */
 export function openChat(agent: string, missionId: string): void {
   if (!openInIsland(chatIslandContent(agent, missionId), { edge: 'float', pinned: true })) requestNavigation(chatHref(agent, missionId));
+}
+
+/** Official connectors as cards of the Connectors space. Loaded on demand: every page of the app loads this kit. */
+export const ConnectorCards = dynamic(() => import('@/components/plugins-area/connectors/connector-cards').then((m) => m.ConnectorCards), { ssr: false });
+
+/** The categories of the official connectors, named and ordered as the Connectors space's column does. */
+export function connectorCategories(): { id: AppCardCategory; label: string }[] {
+  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)) }));
+}
+
+/** Runs when a server is added, changed or removed, and while a consent runs elsewhere. Returns the way out. */
+export function onConnectorsChanged(handler: () => void): () => void {
+  window.addEventListener(CONNECTORS_CHANGED, handler);
+  return () => window.removeEventListener(CONNECTORS_CHANGED, handler);
 }
 
 /** Keeps a surface up while the capabilities allow it. Shown until they are known, as everywhere in the app. */

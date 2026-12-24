@@ -257,6 +257,10 @@
       "web-push": {
         "label": "Push web",
         "description": "Envoie vos notifications sur votre téléphone."
+      },
+      "mcp-apps": {
+        "label": "Connecteurs officiels",
+        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
       }
     },
     "modules": {
@@ -431,10 +435,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
-      },
-      "@timon/mcp-apps": {
-        "label": "Connecteurs officiels",
-        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
       },
       "@timon/google-connector": {
         "label": "Google pour les agents",

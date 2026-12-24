@@ -1,10 +1,10 @@
 /**
- * The Apps catalogue: the reviewed entries of `catalog/`, validated once at
- * load. Imported rather than read from disk so that the compiler ships the
- * files next to this module and the release inventory signs them with it.
+ * The Apps catalogue: the reviewed entries of `catalog/`, validated once, when
+ * the package is applied. Imported rather than read from disk, so that they
+ * ship inside the built file and are signed with it.
  *
  * Adding a publisher (docs/MCP-APPS.md §5): its JSON file in `catalog/`, one
- * import line here — `catalog.test.ts` refuses a file left out.
+ * import line here — `mcp-apps-catalog.test.ts` refuses a file left out.
  */
 import airtable from './catalog/airtable.json' with { type: 'json' };
 import atlassian from './catalog/atlassian.json' with { type: 'json' };
@@ -34,7 +34,7 @@ function load(raw: readonly unknown[]): readonly AppEntry[] {
   const seen = new Set<string>();
   const out: AppEntry[] = [];
   for (const item of raw) {
-    const entry = appEntrySchema.parse(item);
+    const entry = appEntrySchema().parse(item);
     if (seen.has(entry.slug)) throw new Error(`mcp-apps: duplicate slug ${entry.slug}`);
     seen.add(entry.slug);
     out.push(Object.freeze(entry));
@@ -42,10 +42,14 @@ function load(raw: readonly unknown[]): readonly AppEntry[] {
   return Object.freeze(out.sort((a, b) => a.name.localeCompare(b.name)));
 }
 
-export const APP_CATALOG: readonly AppEntry[] = load(RAW);
+let catalog: readonly AppEntry[] | null = null;
+
+export function appCatalog(): readonly AppEntry[] {
+  return (catalog ??= load(RAW));
+}
 
 export function appEntry(slug: string): AppEntry | undefined {
-  return APP_CATALOG.find((entry) => entry.slug === slug);
+  return appCatalog().find((entry) => entry.slug === slug);
 }
 
 /** The MCP server id an app is connected under: `app-<slug>`. */

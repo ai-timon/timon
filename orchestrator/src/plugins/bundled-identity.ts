@@ -185,9 +185,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The chat's Skills and MCP cards, same reasoning (TODO #357).
   '@timon/skills-widget': widget(['chat.right.widget']),
   '@timon/mcp-widget': widget(['chat.right.widget']),
-  // The official connectors: a section at the head of the MCP tab, and the
-  // `apps.card` slot its cards are painted by. `/apps` is gone (it redirects).
-  '@timon/mcp-apps': identity('behavior', { slots: ['mcp.featured', 'apps.card'] }),
   // Accounts and tokens only for now: its page comes with the interface step.
   '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),

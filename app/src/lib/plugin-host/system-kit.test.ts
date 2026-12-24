@@ -8,8 +8,9 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
+  'ConnectorCards', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'connectorCategories',
+  'createProjectStatusStore', 'installPackageStyles',
+  'newestBrowserAnnotation', 'onConnectorsChanged', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
   'replaceBrowserRecording', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject',
   'whileZoneVisible',
 ];

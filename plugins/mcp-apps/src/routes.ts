@@ -12,18 +12,10 @@
  * at a host of the caller's choosing.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { deleteMcp, getMcp, listMcp, upsertMcp, type McpSummary } from '../../mcp.js';
-import { vaultEnabled } from '../../secrets/availability.js';
-import { createSecret, deleteSecret } from '../../secrets/store.js';
-import { rejectIfDenied, requireAuth } from '../../users/identity.js';
-import { isMissionToken } from '../../users/conversion-mission.js';
-import { rejectOverride } from '../../users/privileged-overrides.js';
-import { mcpGlobalRefusal } from '../../users/skills-mcp-guard.js';
-import { auditRequest } from '../../users/audit-actor.js';
-import { APP_CATALOG, appEntry, appServerId } from './catalog.js';
+import type { McpSummary } from '../../../orchestrator/src/mcp.js';
+import { appCatalog, appEntry, appServerId } from './catalog.js';
 import type { AppEntry } from './schema.js';
-import { apiError } from '../../api-error.js';
+import { timon } from './timon.js';
 
 /** What a card shows: the reviewed entry and where its server stands. */
 export type AppView = AppEntry & {
@@ -55,13 +47,13 @@ function viewOf(entry: AppEntry, servers: ReadonlyMap<string, McpSummary>): AppV
 }
 
 export function listAppViews(): AppView[] {
-  const servers = new Map(listMcp().map((s) => [s.id, s]));
-  return APP_CATALOG.map((entry) => viewOf(entry, servers));
+  const servers = new Map(timon.mcp.listMcp().map((s) => [s.id, s]));
+  return appCatalog().map((entry) => viewOf(entry, servers));
 }
 
 // A header value: no line break (header injection), a bound that no real key reaches.
-const connectBody = z.object({
-  key: z.string().trim().min(8).max(4_096).regex(/^[\x21-\x7E]+$/, 'printable characters without spaces').optional(),
+const connectBody = () => timon.kit.z.object({
+  key: timon.kit.z.string().trim().min(8).max(4_096).regex(/^[\x21-\x7E]+$/, 'printable characters without spaces').optional(),
 }).strict();
 
 /** `MCP_APP_GITHUB_KEY`: the vault names secrets like environment variables. */
@@ -71,6 +63,8 @@ export function appSecretName(slug: string): string {
 
 /** Admits a person or the CLI holding `mcp:manage`; answers and returns `true` otherwise. */
 function rejectAppWrite(req: Request, res: Response): boolean {
+  const { apiError } = timon.kit;
+  const { isMissionToken, rejectIfDenied, requireAuth } = timon.identity;
   if (!requireAuth(req, res)) return true;
   if (isMissionToken(req)) {
     const reason = 'Connecting an app is a gesture of the user, not of an agent.';
@@ -81,6 +75,14 @@ function rejectAppWrite(req: Request, res: Response): boolean {
 }
 
 export function registerMcpAppsRoutes(router: Router): void {
+  const { apiError } = timon.kit;
+  const { auditRequest, rejectOverride, requireAuth } = timon.identity;
+  const { deleteMcp, getMcp, globalRefusal, upsertMcp } = timon.mcp;
+  const { createSecret, deleteSecret, vaultEnabled } = timon.secrets;
+  const connect = connectBody();
+  // A reviewed entry that no longer validates stops the package here, not a request later.
+  appCatalog();
+
   router.get('/api/mcp-apps', (req, res) => {
     if (!requireAuth(req, res)) return;
     res.json({ apps: listAppViews(), vault: vaultEnabled() });
@@ -90,7 +92,7 @@ export function registerMcpAppsRoutes(router: Router): void {
     if (rejectAppWrite(req, res)) return;
     const entry = appEntry(req.params.slug ?? '');
     if (!entry) { res.status(404).json(apiError('mcp_app_unknown', 'unknown app')); return; }
-    const parsed = connectBody.safeParse(req.body ?? {});
+    const parsed = connect.safeParse(req.body ?? {});
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message);
       res.status(400).json({ ...apiError('invalid_detail', 'invalid body', { detail: issues.join('; ') }), issues }); return; }
     const id = appServerId(entry.slug);
@@ -102,7 +104,7 @@ export function registerMcpAppsRoutes(router: Router): void {
     }
     // Connected again, the server keeps its scope: the new key is the one every agent will use.
     if (existing?.scope === 'all') {
-      const refused = mcpGlobalRefusal(req, id);
+      const refused = globalRefusal(req, id);
       if (refused) { rejectOverride(req, res, 'mcp.write_denied', `mcp:${id}`, refused); return; }
     }
     const auth = entry.auth;

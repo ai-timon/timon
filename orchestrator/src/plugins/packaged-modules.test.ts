@@ -39,6 +39,7 @@ const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
 const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
+const { getMcp, upsertMcp } = await import('../mcp.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -111,6 +112,14 @@ const PACKAGES: Package[] = [
     seed() {
       const device = dbApi.upsertPushSubscription({ id: randomUUID(), endpoint: `https://push.example.test/${randomUUID()}`, p256dh: 'key', auth: 'auth', deviceLabel: 'Phone' });
       return () => assert.equal(dbApi.getPushSubscriptionByEndpoint(device.endpoint)?.device_label, 'Phone', 'the device is still subscribed');
+    },
+  },
+  {
+    module: '@timon/mcp-apps',
+    route: '/api/mcp-apps',
+    seed() {
+      upsertMcp({ id: 'app-linear', name: 'app-linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp' }, appSlug: 'linear' });
+      return () => assert.equal(getMcp('app-linear')?.app_slug, 'linear', 'the connected server is still there');
     },
   },
 ];

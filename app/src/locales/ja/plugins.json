@@ -289,10 +289,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
-      },
-      "@timon/mcp-apps": {
-        "label": "公式コネクタ",
-        "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "web-push": {
         "label": "Web プッシュ",
         "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"
+      },
+      "mcp-apps": {
+        "label": "公式コネクタ",
+        "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
       }
     }
   },

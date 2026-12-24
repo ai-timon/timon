@@ -95,7 +95,7 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // lines, Kanban TO DO column, detail). Declared at boot for the same reason.
   'kanban.todo.badge': 'list',
   // Sections a plugin adds at the head of the Connectors space of Plugins, above
-  // the user's own servers (the official connectors of `@timon/mcp-apps`).
+  // the user's own servers (the official connectors of the `mcp-apps` package).
   // Declared at boot for the same reason: the space opens much later.
   'mcp.featured': 'list',
   // The built-in browser's chrome (`components/browser-chrome.tsx`): controls

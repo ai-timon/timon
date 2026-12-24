@@ -9,10 +9,17 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { APP_CATALOG, appServerId } from './catalog.js';
-import { APP_CATEGORIES, appEntrySchema } from './schema.js';
+import '../test-home.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { appCatalog, appServerId } from '../../../plugins/mcp-apps/src/catalog.js';
+import { APP_CATEGORIES, appEntrySchema as entrySchema } from '../../../plugins/mcp-apps/src/schema.js';
+import { useTimon } from '../../../plugins/mcp-apps/src/timon.js';
 
-const DIR = fileURLToPath(new URL('./catalog/', import.meta.url));
+useTimon(await systemApi('mcp-apps'));
+const appEntrySchema = entrySchema();
+const APP_CATALOG = appCatalog();
+
+const DIR = fileURLToPath(new URL('../../../plugins/mcp-apps/src/catalog/', import.meta.url));
 const files = readdirSync(DIR).filter((f) => f.endsWith('.json')).sort();
 
 test('every file of catalog/ is loaded, under its own slug', () => {

@@ -289,10 +289,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
-      },
-      "@timon/mcp-apps": {
-        "label": "Officiële connectors",
-        "description": "De officiële connectors van het tabblad MCP: de externe MCP-servers van GitHub, Linear, Notion en andere uitgevers met één klik koppelen."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "web-push": {
         "label": "Webpush",
         "description": "Systeemmeldingen op je telefoon, via Web Push. Vereist het meldingencentrum en VAPID-sleutels."
+      },
+      "mcp-apps": {
+        "label": "Officiële connectors",
+        "description": "De officiële connectors van het tabblad MCP: de externe MCP-servers van GitHub, Linear, Notion en andere uitgevers met één klik koppelen."
       }
     }
   },

@@ -153,14 +153,8 @@
       "components/glass-profiles.tsx -> plugins-client/ui-theme-variants.ts",
       "components/glass-scope.tsx -> plugins-client/ui-theme-variants.ts",
       "components/notification-bell.tsx -> plugins-client/notifications/notification-feed.tsx",
-      "components/plugins-area/connectors/actions-context.ts -> plugins-client/mcp-apps/connectors-section.tsx",
-      "components/plugins-area/connectors/actions.tsx -> plugins-client/mcp-apps/connectors-section.tsx",
-      "components/plugins-area/connectors/model.ts -> plugins-client/mcp-apps/connectors-section.tsx",
       "components/plugins-area/connectors/parts.tsx -> plugins-client/google-connector/model.ts",
-      "components/plugins-area/connectors/parts.tsx -> plugins-client/mcp-apps/connectors-section.tsx",
       "components/plugins-area/connectors/screens/item-screen.tsx -> plugins-client/google-connector/model.ts",
-      "components/plugins-area/connectors/screens/item-screen.tsx -> plugins-client/mcp-apps/connectors-section.tsx",
-      "components/plugins-area/connectors/source.ts -> plugins-client/mcp-apps/connectors-section.tsx",
       "components/project-panel/project-panel.tsx -> plugins-client/secrets-vault/sheets/project-secrets-section.tsx",
       "components/series-plan-form.tsx -> plugins-client/kanban/inspector-select.tsx",
       "components/series-plan-form.tsx -> plugins-client/kanban/pipeline-api.ts",
@@ -218,11 +212,6 @@
       "plugins-client/workflows/pipeline-block-settings.tsx -> plugins-client/agent-chat/use-agents.ts",
       "plugins-client/workflows/pipeline-block-settings.tsx -> plugins-client/kanban/pipeline-types.ts"
     ],
-    "cycles": [
-      [
-        "components/plugins-area/connectors/source.ts",
-        "plugins-client/mcp-apps/connectors-section.tsx"
-      ]
-    ]
+    "cycles": []
   }
 }
