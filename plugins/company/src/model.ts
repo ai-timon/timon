@@ -1,5 +1,4 @@
-import { mainAgentOf } from '@/lib/main-agent';
-import { resolveHierarchy, type HierarchyWorkspace } from '@/lib/hierarchy';
+import { mainAgentOf, resolveHierarchy, type HierarchyWorkspace } from '@timon/system';
 
 export type Agent = { name: string; main?: boolean; role?: string | null; project?: string | null; reports_to?: string | null };
 export type Position = { title?: string; manager?: string | null };
@@ -28,7 +27,7 @@ export function readOrganization(raw: unknown): Organization {
 }
 
 /** Use actual agents only. Reporting lines come from the shared hierarchy
- * (`reports_to`, else the project / pole default — lib/hierarchy.ts), the
+ * (`reports_to`, else the project / pole default, `resolveHierarchy`), the
  * same one the Agents graph draws; job titles stay Company's own. A pole
  * without a lead agent has no card here: its projects report to the main
  * agent. */

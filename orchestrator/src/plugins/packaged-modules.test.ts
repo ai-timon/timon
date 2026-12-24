@@ -49,10 +49,18 @@ type Package = {
   route: string | null;
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
+  /** Shipped switched off: the cycle runs it switched on. */
+  offByDefault?: true;
 };
 
 /** The package only reads and acts: it leaves nothing of the user's behind. */
 const nothingStored = () => () => {};
+
+/** The job titles of the chart, a layout row of the account. */
+const orgChart = () => {
+  dbApi.uiLayoutSet('', 'company.hierarchy', JSON.stringify({ version: 1, positions: { Nova: { title: 'CEO' } } }));
+  return () => assert.match(dbApi.uiLayoutGetOwn('', 'company.hierarchy')?.value ?? '', /"CEO"/, 'the titles are still there');
+};
 
 /** The list of the cockpit's chat cards, a layout row the daemon also writes at the end of the onboarding. */
 const agentChatCards = () => {
@@ -84,6 +92,7 @@ const PACKAGES: Package[] = [
   },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/company', route: null, seed: orgChart, offByDefault: true },
   { module: '@timon/agent-chat', route: null, seed: agentChatCards },
   { module: '@timon/files-widget', route: null, seed: nothingStored },
   { module: '@timon/skills-widget', route: null, seed: nothingStored },
@@ -162,14 +171,16 @@ test('every packaged module is shipped, out of the catalog, and passes the cycle
   for (const module of Object.keys(PACKAGED_MODULES)) assert.ok(!CATALOG.some((m) => m.id === module), module);
 });
 
-for (const { module, route, seed } of PACKAGES) {
+for (const { module, route, seed, offByDefault } of PACKAGES) {
   const id = PACKAGED_MODULES[module]!;
+  const wanted = offByDefault ? { plugins: { [id]: true } } : {};
   const builtin = allShipped.find((b) => (JSON.parse(readFileSync(join(b.dir, 'package.json'), 'utf8')) as { timon: { id: string } }).timon.id === id)!;
   // Alone: the others register process-wide things a second boot would trip on.
   const shipped = [builtin];
 
   test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
     const install = home(t);
+    install.write(wanted);
     const stillThere = seed();
 
     const first = await boot(t, install, shipped);
@@ -200,6 +211,7 @@ for (const { module, route, seed } of PACKAGES) {
 
   test(`${id}: removed, then installed from the marketplace, signed by Timon`, async (t) => {
     const install = home(t);
+    install.write(wanted);
     const stillThere = seed();
     markBuiltinRemoved(id, install.config);
     const keys = installSigned(install.root, builtin);
@@ -230,7 +242,7 @@ for (const { module, route, seed } of PACKAGES) {
     t.after(() => setLicenseState(paid));
     const fixed = { ...paid, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), capabilities: { version: 1, plugins: 'fixed', accounts: 'single-superadmin' } } as typeof paid;
     setLicenseState({ ...fixed, modules: ['@timon/missions'] });
-    install.write({});
+    install.write(wanted);
     assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
     setLicenseState({ ...fixed, modules: [module] });
     const included = await daemon.record(id);
@@ -244,4 +256,15 @@ test('the preset of an edition decides for a packaged module, and the user wins 
   assert.equal(configuredPlugins(install.config)['browser-annotations'], false);
   install.write({ edition: 'lite', modules: { '@timon/browser-annotations': true } });
   assert.equal(configuredPlugins(install.config)['browser-annotations'], undefined);
+});
+
+test('the org chart ships switched off, and the option that showed it as a module turns it on', async (t) => {
+  const install = home(t);
+  const daemon = await boot(t, install, allShipped.filter((b) => b.pkg === '@timon-ai/plugin-company'));
+  const state = async (module: unknown) => { install.write({ modules: { '@timon/company': module } }); return (await daemon.record('company'))?.state; };
+  assert.equal((await daemon.record('company'))?.state, 'disabled');
+  assert.equal(await state(true), 'disabled', 'the module ran, and showed nothing');
+  assert.equal(await state({ enabled: true }), 'disabled');
+  assert.equal(await state({ ui: true }), 'active');
+  assert.equal(await state({ ui: true, enabled: false }), 'disabled');
 });

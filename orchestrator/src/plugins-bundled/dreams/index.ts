@@ -25,7 +25,7 @@ export const inject = manifest.inject;
 
 /**
  * Module options. `ui` is the key the client half already reads to decide
- * whether the surfaces exist (same lever as `@timon/company`); it governs the
+ * whether the surfaces exist; it governs the
  * two background passes here TOO. One key to flip, and above all no overnight
  * pass burning credits to produce proposals no screen displays any more.
  *

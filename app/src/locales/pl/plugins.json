@@ -274,10 +274,6 @@
         "label": "Maszyny",
         "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
       },
-      "@timon/company": {
-        "label": "Firma",
-        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
-      },
       "@timon/agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
@@ -610,6 +606,10 @@
       "agent-chat": {
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
+      },
+      "company": {
+        "label": "Firma",
+        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
       }
     }
   },

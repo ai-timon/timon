@@ -18,8 +18,7 @@ const DreamsClient = dynamic(() => import('./dreams/dreams-page').then((m) => m.
 export const dreamsClient: BundledClientPlugin = {
   module: '@timon/dreams',
   apply(ctx) {
-    // Withdrawn from the beta on 12/09/2026, like `@timon/company` and through
-    // the same lever: the surfaces are held back as long as the `ui` option is
+    // Withdrawn from the beta on 12/09/2026: the surfaces are held back as long as the `ui` option is
     // not explicitly true. The module keeps its data and its routes; the
     // nightly pass is cut on the same key on the daemon side (otherwise we
     // would burn credits every night for proposals nobody can read any more).

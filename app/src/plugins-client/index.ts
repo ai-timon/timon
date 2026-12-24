@@ -10,7 +10,6 @@ import type { BundledClientPlugin } from './types';
 import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
 import { vaultClient } from './vault';
-import { companyClient } from './company';
 import { agentsProjectsClient } from './agents-projects';
 import { botsClient } from './bots';
 import { coreAgentsClient } from './agents';
@@ -55,7 +54,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreAgentsClient,
   agentsProjectsClient,
   botsClient,
-  companyClient,
   coreMissionsClient,
   projectsClient,
   gitSignalClient,

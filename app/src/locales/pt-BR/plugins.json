@@ -274,10 +274,6 @@
         "label": "Máquinas",
         "description": "Pareie outras máquinas Timon com esta e guarde o acesso a elas no cofre, para alternar a interface de uma máquina para outra. Desligado até você ativá-lo."
       },
-      "@timon/company": {
-        "label": "Empresa",
-        "description": "Organize seus agentes em um organograma editável."
-      },
       "@timon/agents-projects": {
         "label": "Agentes · Projetos",
         "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
@@ -610,6 +606,10 @@
       "agent-chat": {
         "label": "Chat do agente",
         "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
+      },
+      "company": {
+        "label": "Empresa",
+        "description": "Organize seus agentes em um organograma editável."
       }
     }
   },

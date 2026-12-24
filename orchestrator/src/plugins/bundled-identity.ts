@@ -172,7 +172,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     // `skills.*`: who receives a skill, and the agents it can be given to.
     slots: ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access'],
   }),
-  '@timon/company': page('/company', ['page', 'agents.view']),
   // The Projects view of `/agents`, picked in the page's view selector.
   '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
   // The view and its rail of bots, a card `/bots` shows in an island of its

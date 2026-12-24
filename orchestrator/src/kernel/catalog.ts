@@ -29,7 +29,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   // HTML documents shown in a conversation (MCPUI, docs/ADR-MCPUI.md).
   { id: '@timon/ui-documents', name: './plugins-bundled/ui-documents/index.js', tier: 'std', dependsOn: ['@timon/missions'] },
-  { id: '@timon/company', name: './plugins-bundled/company/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
   { id: '@timon/bots', name: './plugins-bundled/bots/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   // The Apps catalogue: remote MCP servers of their publishers, connected in one click (TODO #832).

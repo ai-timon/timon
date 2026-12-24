@@ -274,10 +274,6 @@
         "label": "머신",
         "description": "다른 Timon 머신을 이 머신과 페어링하고 접근 권한을 볼트에 보관해, 인터페이스를 머신 간에 전환합니다. 켤 때까지 꺼져 있습니다."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
-      },
       "@timon/agents-projects": {
         "label": "에이전트 · 프로젝트",
         "description": "프로젝트별로 묶은 에이전트. 캔버스와 별도로 끌 수 있습니다."
@@ -610,6 +606,10 @@
       "agent-chat": {
         "label": "에이전트 채팅",
         "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
+      },
+      "company": {
+        "label": "Company",
+        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
       }
     }
   },

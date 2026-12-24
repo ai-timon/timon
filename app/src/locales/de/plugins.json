@@ -274,10 +274,6 @@
         "label": "Rechner",
         "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
-      },
       "@timon/agents-projects": {
         "label": "Agenten · Projekte",
         "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
@@ -610,6 +606,10 @@
       "agent-chat": {
         "label": "Agenten-Chat",
         "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
       }
     }
   },

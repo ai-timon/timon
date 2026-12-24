@@ -274,10 +274,6 @@
         "label": "Máquinas",
         "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
       },
-      "@timon/company": {
-        "label": "Empresa",
-        "description": "Organiza tus agentes en un organigrama editable."
-      },
       "@timon/agents-projects": {
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
@@ -610,6 +606,10 @@
       "agent-chat": {
         "label": "Chat del agente",
         "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
+      },
+      "company": {
+        "label": "Empresa",
+        "description": "Organiza tus agentes en un organigrama editable."
       }
     }
   },

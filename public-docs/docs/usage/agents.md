@@ -11,6 +11,7 @@ sidebar_position: 2
 |---|---|
 | **Canvas** | The map of your workspaces, projects and agents. The page opens on it. |
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
+| **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
 The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
 

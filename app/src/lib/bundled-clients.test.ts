@@ -450,8 +450,8 @@ test('pages extracted into the `page` slot are not in PAGE_MODULE: they disappea
 test('extracted product pages occupy the `page` slot at their own route, and only while on', () => {
   mountLayout();
   mountBundledClients(null);
-  // Dreams is withheld for the beta: its surfaces need `ui: true` (same lever
-  // as `@timon/company`), so nothing claims the key by default.
+  // Dreams is withheld for the beta: its surfaces need `ui: true`, so
+  // nothing claims the key by default.
   assert.equal(slotEntry('page', '/dreams'), null);
   assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
   assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');

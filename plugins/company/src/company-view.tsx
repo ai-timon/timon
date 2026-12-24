@@ -1,31 +1,8 @@
-import { useAgentLabels } from '@/lib/agent-label';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createTranslator } from '@timon/ui';
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
-import { ChatLink } from '@/components/chat/chat-link';
-import { chatHref } from '@/lib/chat-island-params';
-import type { HierarchyWorkspace } from '@/lib/hierarchy';
-import { sharedGet } from '@/lib/shared-read';
-import { CARD_HEIGHT, CARD_WIDTH, canReportTo, companyMembers, layoutCompany, legacyManagers, readOrganization, setTitle, withoutManagers, type Agent, type Organization } from './model';
-
-const t = createTranslator({
-  en: {
-    count: '{count} agents', search: 'Find an agent or role…', fit: 'Fit chart', zoomIn: 'Zoom in', zoomOut: 'Zoom out', refresh: 'Refresh agents',
-    loading: 'Loading your organization…', loadError: 'Could not load the organization.', retry: 'Try again', empty: 'No agents yet. Create an agent to start your organization.', create: 'Create an agent',
-    title: 'Job title', manager: 'Reports to', root: 'Default · project lead or main agent', save: 'Save position', saving: 'Saving…', saved: 'Position saved', cancel: 'Cancel',
-    edit: 'Edit {name}', chat: 'Open chat', saveError: 'Could not save. Your changes are still in the form.', invalid: 'Choose a manager outside this agent’s own team.',
-    hint: 'Select an agent to edit its role and reporting line.', noMatch: 'No matching agent or role.', repaired: 'Some reporting lines were invalid. These agents are shown at the top level; select them to choose a manager.',
-    report: '1 direct report', reports: '{count} direct reports', reportingTo: 'Reports to {manager}', diagram: 'Agent organization chart', stale: 'The agent list could not be refreshed.', close: 'Close position editor', heading: 'Company',
-  },
-  fr: {
-    count: '{count} agents', search: 'Chercher un agent ou un rôle…', fit: 'Ajuster la vue', zoomIn: 'Zoom avant', zoomOut: 'Zoom arrière', refresh: 'Actualiser les agents', // i18n-exempt: the plugin's own French table
-    loading: 'Chargement de votre organisation…', loadError: 'Impossible de charger l’organisation.', retry: 'Réessayer', empty: 'Aucun agent pour le moment. Créez un agent pour commencer votre organisation.', create: 'Créer un agent', // i18n-exempt: the plugin's own French table
-    title: 'Poste', manager: 'Responsable', root: 'Par défaut · lead du projet ou agent principal', save: 'Enregistrer le poste', saving: 'Enregistrement…', saved: 'Poste enregistré', cancel: 'Annuler', // i18n-exempt: the plugin's own French table
-    edit: 'Modifier {name}', chat: 'Ouvrir le chat', saveError: 'Enregistrement impossible. Vos modifications restent dans le formulaire.', invalid: 'Choisissez un responsable en dehors de l’équipe de cet agent.', // i18n-exempt: the plugin's own French table
-    hint: 'Sélectionnez un agent pour modifier son poste et son responsable.', noMatch: 'Aucun agent ou rôle correspondant.', repaired: 'Certains liens hiérarchiques étaient invalides. Ces agents apparaissent au premier niveau ; sélectionnez-les pour choisir leur responsable.', // i18n-exempt: the plugin's own French table
-    report: '1 collaborateur direct', reports: '{count} collaborateurs directs', reportingTo: 'Responsable : {manager}', diagram: 'Organigramme des agents', stale: 'La liste des agents n’a pas pu être actualisée.', close: 'Fermer l’éditeur de poste', heading: 'Entreprise', // i18n-exempt: the plugin's own French table
-  },
-});
+/** The org chart of the agents: who reports to whom, and each one's job title. */
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ChatLink, chatHref, openAgentEditor, sharedGet, useAgentLabels, type HierarchyWorkspace } from '@timon/system';
+import { CARD_HEIGHT, CARD_WIDTH, canReportTo, companyMembers, layoutCompany, legacyManagers, readOrganization, setTitle, withoutManagers, type Agent, type Organization } from './model.js';
+import { t } from './strings.js';
 
 const ENDPOINT = '/api/ui/layout?scope=company.hierarchy';
 const ROLES = ['CEO', 'CTO', 'COO', 'CFO', 'Sales', 'Marketing', 'SEO Expert', 'Product Manager', 'Developer', 'Designer'];
@@ -39,7 +16,7 @@ const CSS = `
 .timon-company :is(button,input,select,a):focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
 .timon-company .co-primary { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); border-color:transparent; }
 .timon-company .co-primary:hover { background:hsl(var(--primary)); filter:brightness(.95); }
-.timon-company .co-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid hsl(var(--border)); }
+.timon-company .co-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 0; }
 .timon-company h1 { font-size:16px; font-weight:600; margin:0; }
 .timon-company .co-muted { color:hsl(var(--muted-foreground)); }
 .timon-company .co-search { margin-left:auto; width:220px; min-width:120px; }
@@ -51,7 +28,7 @@ const CSS = `
 .timon-company .co-hint { margin:10px 0; font-size:12px; color:hsl(var(--muted-foreground)); }
 .timon-company .co-notice { margin:8px 0; font-size:12px; color:hsl(var(--warning)); }
 .timon-company .co-error { color:hsl(var(--destructive)); margin:8px 0; }
-.timon-company .co-editor { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:12px 0; border-bottom:1px solid hsl(var(--border)); }
+.timon-company .co-editor { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:12px 0; }
 .timon-company .co-editor fieldset { display:contents; border:0; padding:0; margin:0; }
 .timon-company .co-editor label { display:flex; flex:1; min-width:140px; flex-direction:column; gap:5px; font-size:12px; }
 .timon-company .co-editor strong { flex-basis:100%; overflow-wrap:anywhere; font-weight:600; }
@@ -181,7 +158,7 @@ export function CompanyView() {
     return () => observer.disconnect();
   }, [fit, organization !== null]);
 
-  async function save(event: React.FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault();
     if (!selected || !organization || pendingSave.current) return;
     const manager = draft.manager || null;
@@ -248,11 +225,4 @@ export function CompanyView() {
         </div>
       </>}
   </section>;
-}
-
-type ClientContext = { slots: { register(options: { slot: string; key: string }, Component: React.ComponentType): () => void } };
-export function apply(ctx: ClientContext) {
-  const disposePage = ctx.slots.register({ slot: 'page', key: '/company' }, CompanyView);
-  const disposeView = ctx.slots.register({ slot: 'agents.view', key: 'company' }, CompanyView);
-  return () => { disposeView(); disposePage(); };
 }

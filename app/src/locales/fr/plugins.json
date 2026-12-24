@@ -261,6 +261,10 @@
       "agent-chat": {
         "label": "Chat d'agent",
         "description": "Une carte avec la conversation d'un agent."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organisez vos agents dans un organigramme modifiable."
       }
     },
     "modules": {
@@ -419,10 +423,6 @@
       "@timon/machines": {
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
-      },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Organisez vos agents dans un organigramme modifiable."
       },
       "@timon/agents-projects": {
         "label": "Agents · Projects",

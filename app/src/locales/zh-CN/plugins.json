@@ -173,6 +173,10 @@
       "agent-chat": {
         "label": "智能体聊天",
         "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
+      },
+      "company": {
+        "label": "组织",
+        "description": "在可编辑的组织架构图中管理你的智能体。"
       }
     },
     "modules": {
@@ -323,10 +327,6 @@
       "@timon/machines": {
         "label": "设备",
         "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
-      },
-      "@timon/company": {
-        "label": "组织",
-        "description": "在可编辑的组织架构图中管理你的智能体。"
       },
       "@timon/agents-projects": {
         "label": "智能体 · 项目",

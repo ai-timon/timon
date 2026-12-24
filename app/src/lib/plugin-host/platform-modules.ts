@@ -11,12 +11,13 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'DuplicateAgentDialog', 'FaceAgent',
+  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'ChatLink', 'DuplicateAgentDialog', 'FaceAgent',
   'FramedFace', 'Link', 'LogoField', 'RenameAgentDialog', 'agentFace', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel',
-  'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'faceFrame', 'findAgent', 'findProject', 'foldText', 'installPackageStyles',
-  'loadLayout', 'mainAgentOf', 'newestBrowserAnnotation', 'openAgentEditor', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard',
-  'registerProductPage', 'saveLayout', 'scopedToPackage', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgents', 'useCan',
-  'useChatMcp', 'useChatProject', 'useChatSkills', 'useProjects', 'whileZoneVisible', 'widgetButtonClass',
+  'announceBrowserAnnotationsPosted', 'chatHref', 'createProjectStatusStore', 'faceFrame', 'findAgent', 'findProject', 'foldText',
+  'installPackageStyles', 'loadLayout', 'mainAgentOf', 'newestBrowserAnnotation', 'openAgentEditor', 'postProjectAction', 'readAnnotationAttachment',
+  'registerCockpitCard', 'registerProductPage', 'resolveHierarchy', 'saveLayout', 'scopedToPackage', 'sharedGet', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useAgentLabels', 'useAgents', 'useCan', 'useChatMcp', 'useChatProject', 'useChatSkills', 'useProjects',
+  'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

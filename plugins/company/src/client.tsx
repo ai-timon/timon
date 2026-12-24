@@ -1,21 +1,11 @@
-'use client';
+/** The browser half of the Company package: its page, and the same chart as a view of the Agents page. */
+import { createElement, lazy, Suspense } from 'react';
+import { registerProductPage, whilePageAllowed, type ClientContext } from '@timon/system';
 
-import { apply } from './company/client';
-import { isPageSurfaceAllowed } from '@/lib/capabilities';
-import type { BundledClientPlugin } from './types';
+const Chart = lazy(() => import('./company-view.js').then((m) => ({ default: m.CompanyView })));
+const CompanyView = () => <Suspense fallback={null}><Chart /></Suspense>;
 
-export const companyClient: BundledClientPlugin = {
-  module: '@timon/company',
-  apply(ctx) {
-    if (!isPageSurfaceAllowed(ctx.caps, '/agents')) return;
-    // Hidden by default for the 12/09/2026 beta: the org chart isn't a story
-    // we can tell yet, and an unfinished view costs more than an absent one.
-    // The module keeps running and its data are untouched — only its surfaces
-    // are withheld. Bringing them back is one line of `timon.config.json`:
-    // `modules: { "@timon/company": { "ui": true } }`. A licence freezes the
-    // module composition but not its options, so this is the only switch that
-    // reaches the browser here.
-    if (ctx.options.ui !== true) return;
-    ctx.onDispose(apply({ slots: { register: ctx.register } }));
-  },
-};
+export function apply(ctx: ClientContext): void {
+  registerProductPage(ctx, { route: '/company', Component: CompanyView });
+  ctx.effect(() => whilePageAllowed('/agents', () => ctx.slots.register({ slot: 'agents.view', key: 'company' }, CompanyView)));
+}

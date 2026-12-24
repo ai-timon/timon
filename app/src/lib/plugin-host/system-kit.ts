@@ -46,7 +46,10 @@ export const AgentFiles = dynamic(() => import('@/components/chat/file-browser')
 export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
 export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
 export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
-export { agentLabel } from '@/lib/agent-label';
+export { agentLabel, useAgentLabels } from '@/lib/agent-label';
+export { resolveHierarchy, type HierarchyWorkspace } from '@/lib/hierarchy';
+export { chatHref } from '@/lib/chat-island-params';
+export { ChatLink } from '@/components/chat/chat-link';
 export { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
 export { foldText } from '@/lib/multichat-rail';
 export { sharedGet } from '@/lib/shared-read';
@@ -117,6 +120,11 @@ function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () 
  */
 export function whileZoneVisible(zone: string, show: () => () => void): () => void {
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
+}
+
+/** Keeps a surface up while the person's roles open a page of the app: for a view painted inside that page. */
+export function whilePageAllowed(route: string, show: () => () => void): () => void {
+  return whileAllowed((caps) => isPageSurfaceAllowed(caps, route), show);
 }
 
 /** A page of the product and its entry in the side menu. */

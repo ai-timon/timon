@@ -108,6 +108,11 @@
     {
       "pkg": "@timon-ai/plugin-agent-chat",
       "source": "../plugins/agent-chat"
+    },
+    {
+      "pkg": "@timon-ai/plugin-company",
+      "source": "../plugins/company",
+      "enabledByDefault": false
     }
   ]
 }

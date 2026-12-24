@@ -274,10 +274,6 @@
         "label": "Macchine",
         "description": "Abbina altre macchine Timon a questa e conserva il loro accesso nel vault, per passare l’interfaccia da una macchina all’altra. Disattivato finché non lo attivi."
       },
-      "@timon/company": {
-        "label": "Azienda",
-        "description": "Organizza i tuoi agenti in un organigramma modificabile."
-      },
       "@timon/agents-projects": {
         "label": "Agenti · Progetti",
         "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
@@ -610,6 +606,10 @@
       "agent-chat": {
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
+      },
+      "company": {
+        "label": "Azienda",
+        "description": "Organizza i tuoi agenti in un organigramma modificabile."
       }
     }
   },
