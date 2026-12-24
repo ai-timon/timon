@@ -13,7 +13,7 @@
  * ordinary npm package (§10.3). No dependency added.
  */
 import { assertCompositionMutable, entitledTo, fixedComposition, LicenseCapabilityError, type LicenseState, mutationLicenseState, whiteLabelAllowed, withCompositionWrite } from '../license/index.js';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, win32 } from 'node:path';
 import { CONFIG_FILE, config, loadConfig, setConfig } from '../config/load.js';
 import { BRAND } from '../brand.js';
@@ -24,6 +24,8 @@ import { getHost } from '../host/index.js';
 import { PLUGINS_DIR, TIMON_HOME } from '../paths.js';
 import { marketplaceCacheDir } from './marketplace/store.js';
 import { UpdateStore } from './marketplace/update-store.js';
+import { builtinNamed } from './builtin-names.js';
+import { readJson, writeJson, type Json } from './config-json.js';
 import { discoverPlugins, engineRefusal, hasHostHalf, installedPackages, isPureTeamPack } from './loader.js';
 import { readManifest, type PluginManifest, type PluginPermission } from './manifest.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed, type PluginPublicKey } from './pubkey.js';
@@ -58,21 +60,6 @@ export type InventoryEntry = {
   /** Shipped with the product: disable-only. */
   builtin?: true;
 };
-
-type Json = Record<string, unknown>;
-
-function readJson(file: string): Json {
-  if (!existsSync(file)) return {};
-  const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`${file}: the root must be a JSON object`);
-  }
-  return parsed as Json;
-}
-
-function writeJson(file: string, data: Json): void {
-  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
-}
 
 /**
  * Marker written into `plugins[<child-id>]` when a bundle brought that child in
@@ -315,19 +302,6 @@ export class BuiltinPluginError extends Error {
     super(`\`${id}\` is built into Timon and cannot be removed — disable it instead: timon plugin disable ${id}`);
     this.name = 'BuiltinPluginError';
   }
-}
-
-/** Manifest id of the built-in that `idOrPkg` names (id or npm name), if any. */
-export function builtinNamed(idOrPkg: string, builtins: readonly ResolvedBuiltin[]): string | null {
-  for (const b of builtins) {
-    let id: string | null = null;
-    try {
-      const res = readManifest(JSON.parse(readFileSync(join(b.dir, 'package.json'), 'utf8')));
-      if (res.ok) id = res.manifest.id;
-    } catch { /* unreadable: still matched by its npm name below */ }
-    if (b.pkg === idOrPkg || id === idOrPkg) return id ?? b.pkg;
-  }
-  return null;
 }
 
 /**

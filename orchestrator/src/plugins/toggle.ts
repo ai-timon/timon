@@ -12,7 +12,8 @@ import { canonicalModuleId } from '../kernel/legacy-ids.js';
 import { setModuleEnabled } from '../kernel/module-config.js';
 import { assertCompositionMutable, licenseState } from '../license/index.js';
 import { resolveBuiltins } from './builtin.js';
-import { builtinNamed, setPluginEnabled } from './install.js';
+import { builtinNamed } from './builtin-names.js';
+import { setPluginEnabled } from './install.js';
 import { loaderFromApp } from './runtime.js';
 
 type AppStore = { get(key: string): unknown; set(key: string, value: unknown): unknown };
