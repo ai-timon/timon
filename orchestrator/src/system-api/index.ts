@@ -48,6 +48,7 @@ const AREAS = {
   http: () => import('./http.js'),
   identity: () => import('./identity.js'),
   kit: () => import('./kit.js'),
+  memory: () => import('./memory.js'),
   missions: () => import('./missions.js'),
   projects: () => import('./projects.js'),
   service: () => import('./service.js'),

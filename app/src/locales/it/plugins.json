@@ -186,10 +186,6 @@
         "label": "Web push",
         "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
       },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Regole di memoria a lungo termine e audit di ciò che viene iniettato nelle missioni."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Bacheca delle attività: codice, revisione, merge e il resto della pipeline. La sua colonna « TO DO » contiene le idee che metti da parte — l’orchestratore non vi prende mai lavoro."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sogni",
         "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Regole di memoria a lungo termine e audit di ciò che viene iniettato nelle missioni."
       }
     }
   },

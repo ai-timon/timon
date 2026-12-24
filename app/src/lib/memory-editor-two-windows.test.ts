@@ -1,6 +1,6 @@
 /**
  * The same project memory file open in two windows. Each window is one
- * `MemoryClient` root, as the browser would hold one per tab; both talk to a
+ * the memory page root, as the browser would hold one per tab; both talk to a
  * daemon stand-in that keeps the file and its version the way the real route
  * does (an `ETag` on read and write, `If-Match` honoured on write, 409 when it
  * no longer matches). The last save must never erase the other window's text
@@ -8,6 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { memoryPage } from '@/lib/memory-page-test';
+import { waitUntil } from '@/lib/test-wait';
 
 const FILE = '/api/ui/projects/sable/memory/instructions.md';
 
@@ -60,7 +62,7 @@ async function mountTwo(ctx: TestContext, opts: { versioned?: boolean } = {}) {
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
   const { SearchParamsContext, PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { MemoryClient } = await import('./memory-page');
+  const MemoryPage = await memoryPage();
   const doc = dom.window.document;
   const roots = (['a', 'b'] as const).map((id) => createRoot(doc.getElementById(id)!));
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
@@ -74,9 +76,10 @@ async function mountTwo(ctx: TestContext, opts: { versioned?: boolean } = {}) {
     for (const root of roots) {
       root.render(React.createElement(PathnameContext.Provider, { value: '/memory' },
         React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('project=sable') as never },
-          React.createElement(MemoryClient))));
+          React.createElement(MemoryPage))));
     }
   });
+  await waitUntil(React.act, () => dom.window.document.querySelectorAll('h1').length === 2, 'the page');
   await flush();
   const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')?.set;
   const windowOf = (id: 'a' | 'b') => {

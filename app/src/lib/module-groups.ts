@@ -14,7 +14,7 @@ export type ModuleGroup = (typeof MODULE_GROUPS)[number];
 
 const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   work: [
-    'agents', 'missions', 'company', 'agents-projects', 'bots', 'projects', 'memory', 'kanban', 'git',
+    'agents', 'missions', 'company', 'agents-projects', 'bots', 'projects', 'kanban', 'git',
     'kanban-code', 'todo-outcomes', 'triggers', 'routines', 'workflows',
   ],
   chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat'],

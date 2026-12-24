@@ -186,10 +186,6 @@
         "label": "Web push",
         "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
       },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sueños",
         "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
       }
     }
   },

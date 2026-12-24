@@ -20,7 +20,6 @@ import { kanbanClient } from './kanban';
 import { todoOutcomesClient } from './todo-outcomes';
 import { routinesClient } from './routines';
 import { triggersClient } from './triggers';
-import { memoryClient } from './memory';
 import { mcpAppsClient } from './mcp-apps';
 import { remoteAccessClient } from './mcp-remote-access';
 import { googleConnectorClient } from './google-connector';
@@ -61,7 +60,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   todoOutcomesClient,
   triggersClient,
   routinesClient,
-  memoryClient,
   remoteAccessClient,
   mcpAppsClient,
   googleConnectorClient,

@@ -257,6 +257,10 @@
       "dreams": {
         "label": "Rêves",
         "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
+      },
+      "memory": {
+        "label": "Mémoire",
+        "description": "Ce que vos agents retiennent d'une conversation à l'autre."
       }
     },
     "modules": {
@@ -319,10 +323,6 @@
       "@timon/web-push": {
         "label": "Push web",
         "description": "Envoie vos notifications sur votre téléphone."
-      },
-      "@timon/memory": {
-        "label": "Mémoire",
-        "description": "Ce que vos agents retiennent d'une conversation à l'autre."
       },
       "@timon/kanban": {
         "label": "Kanban",

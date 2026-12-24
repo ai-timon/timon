@@ -10,7 +10,7 @@
  * operator, a superadmin and an install that never went members-only see
  * everything.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,19 +18,22 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import express from 'express';
-import type { DbViewer } from '../../db.js';
-import type { RequestAuth } from '../../users/identity.js';
+import type { DbViewer } from '../db.js';
+import type { RequestAuth } from '../users/identity.js';
 
-await import('../../../tests/helpers/paid-license.js');
-await import('../../../tests/helpers/claude-provider.js');
-const { createTestAccount, grantTestPermissions } = await import('../../../tests/helpers/accounts.js');
-const { dbApi } = await import('../../db.js');
-const { AGENTS_DIR } = await import('../../paths.js');
-const { createProject } = await import('../../projects.js');
-const { registerProjectMembershipSource } = await import('../../users/project-access.js');
-const { createProjectSharingGate } = await import('../../users/sharing-gate.js');
-const { memoryFor, PluginMemoryError } = await import('../../plugins/memory-facade.js');
-const { registerRoutes } = await import('./routes.js');
+await import('../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/claude-provider.js');
+const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
+const { dbApi } = await import('../db.js');
+const { AGENTS_DIR } = await import('../paths.js');
+const { createProject } = await import('../projects.js');
+const { registerProjectMembershipSource } = await import('../users/project-access.js');
+const { createProjectSharingGate } = await import('../users/sharing-gate.js');
+const { memoryFor, PluginMemoryError } = await import('./memory-facade.js');
+const { registerRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 
 const root = createTestAccount(dbApi, { email: 'memory-share-root@test.local', name: 'Root', passwordHash: 'unused', isSuperadmin: true });
 const alice = createTestAccount(dbApi, { email: 'memory-share-alice@test.local', name: 'Alice', passwordHash: 'unused' });

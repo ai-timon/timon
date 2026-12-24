@@ -186,10 +186,6 @@
         "label": "웹 푸시",
         "description": "Web Push를 통한 휴대폰 시스템 알림. 알림 센터와 VAPID 키가 필요합니다."
       },
-      "@timon/memory": {
-        "label": "메모리",
-        "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "작업 보드: code, review, merge 및 나머지 파이프라인. « TO DO » 열에는 보류한 아이디어가 있으며, 오케스트레이터는 거기서 작업을 가져가지 않습니다."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "드림",
         "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
+      },
+      "memory": {
+        "label": "메모리",
+        "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
       }
     }
   },

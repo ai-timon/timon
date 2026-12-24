@@ -186,10 +186,6 @@
         "label": "Web push",
         "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."
       },
-      "@timon/memory": {
-        "label": "Pamięć",
-        "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Tablica zadań: code, review, merge i reszta potoku. Jej kolumna „TO DO” przechowuje odłożone pomysły — orkiestrator nigdy nie bierze stamtąd pracy."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sny",
         "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
+      },
+      "memory": {
+        "label": "Pamięć",
+        "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
       }
     }
   },

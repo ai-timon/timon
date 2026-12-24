@@ -12,15 +12,18 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-rule-origin-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const OPERATOR = 'rule-origin-operator-token';
-const { dbApi } = await import('../../db.js');
-const { agentDir } = await import('../../paths.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { createBodyParser } = await import('../../kernel/body-parser.js');
-const { registerRoutes: memory } = await import('./routes.js');
+const { dbApi } = await import('../db.js');
+const { agentDir } = await import('../paths.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { createBodyParser } = await import('../kernel/body-parser.js');
+const { registerRoutes: memory } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 
 mkdirSync(agentDir('lead'), { recursive: true });
 writeFileSync(join(agentDir('lead'), 'system-prompt.md'), 'test');

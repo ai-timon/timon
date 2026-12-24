@@ -7,7 +7,7 @@
  * Access stays decided first: no version check answers a caller who may not
  * read or write.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,14 +15,17 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import express from 'express';
-import type { RequestAuth } from '../../users/identity.js';
+import type { RequestAuth } from '../users/identity.js';
 
-await import('../../../tests/helpers/paid-license.js');
-const { createTestAccount, grantTestPermissions } = await import('../../../tests/helpers/accounts.js');
-const { dbApi } = await import('../../db.js');
-const { createProject } = await import('../../projects.js');
-const { projectMemoryDir, projectMemoryFile } = await import('../../paths.js');
-const { registerRoutes } = await import('./routes.js');
+await import('../../tests/helpers/paid-license.js');
+const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
+const { dbApi } = await import('../db.js');
+const { createProject } = await import('../projects.js');
+const { projectMemoryDir, projectMemoryFile } = await import('../paths.js');
+const { registerRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 
 const writer = createTestAccount(dbApi, { email: 'memory-version-writer@test.local', name: 'Alex', passwordHash: 'unused' });
 const reader = createTestAccount(dbApi, { email: 'memory-version-reader@test.local', name: 'Prune', passwordHash: 'unused' });

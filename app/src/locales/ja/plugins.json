@@ -186,10 +186,6 @@
         "label": "Web プッシュ",
         "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"
       },
-      "@timon/memory": {
-        "label": "メモリ",
-        "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "ドリーム",
         "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
+      },
+      "memory": {
+        "label": "メモリ",
+        "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
       }
     }
   },

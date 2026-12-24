@@ -257,6 +257,10 @@
       "dreams": {
         "label": "Dreams",
         "description": "Overnight, suggests what to improve in your projects."
+      },
+      "memory": {
+        "label": "Memory",
+        "description": "What your agents remember from one conversation to the next."
       }
     },
     "modules": {
@@ -319,10 +323,6 @@
       "@timon/web-push": {
         "label": "Web push",
         "description": "Sends your notifications to your phone."
-      },
-      "@timon/memory": {
-        "label": "Memory",
-        "description": "What your agents remember from one conversation to the next."
       },
       "@timon/kanban": {
         "label": "Kanban",

@@ -7,7 +7,7 @@ import { mdToSafeHtml } from '@/lib/markdown';
 
 // A memory file is written by agents and by anyone who can edit a project:
 // the page that shows it must not run what the file holds.
-const PAGE = readFileSync(join(process.cwd(), 'src', 'plugins-client', 'memory', 'memory-page.tsx'), 'utf8');
+const PAGE = readFileSync(join(process.cwd(), '..', 'plugins', 'memory', 'src', 'page.tsx'), 'utf8');
 
 function render(md: string): Document {
   return new JSDOM(`<div class="memory-md">${mdToSafeHtml(md)}</div>`).window.document;

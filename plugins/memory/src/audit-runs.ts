@@ -2,7 +2,9 @@
  * The curator's latest passes, summed up from its decision lines: what the
  * memory page lists, without shipping every line's text and rationale.
  */
-import type { MemoryAuditRow } from '../../db.js';
+import type { Timon } from './timon.js';
+
+type MemoryAuditRow = ReturnType<Timon['memory']['listAudit']>[number];
 
 export type AuditRunSummary = {
   runId: string | null;

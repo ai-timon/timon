@@ -186,10 +186,6 @@
         "label": "Web push",
         "description": "Notificações do sistema no seu celular, via Web Push. Exige a central de notificações e chaves VAPID."
       },
-      "@timon/memory": {
-        "label": "Memória",
-        "description": "Regras de memória de longo prazo e a auditoria do que é injetado nas missões."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Quadro de tarefas: código, revisão, merge e o restante do pipeline. A coluna « TO DO » guarda as ideias que você deixa de lado — o orquestrador nunca pega trabalho ali."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sonhos",
         "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
+      },
+      "memory": {
+        "label": "Memória",
+        "description": "Regras de memória de longo prazo e a auditoria do que é injetado nas missões."
       }
     }
   },

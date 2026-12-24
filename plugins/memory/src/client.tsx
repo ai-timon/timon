@@ -1,15 +1,17 @@
-'use client';
+/** Browser half of the memory: its page, which the Activity page also shows in a tab. */
+import { createElement, lazy, Suspense } from 'react';
+import { installPackageStyles, registerProductPage, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
 
-import dynamic from 'next/dynamic';
-import { registerPage } from './page';
-import type { BundledClientPlugin } from './types';
+const PLUGIN = 'memory';
 
-// Loaded on demand: statically imported, it weighed on every page of the app.
-const MemoryClient = dynamic(() => import('./memory/memory-page').then((m) => m.MemoryClient), { ssr: false });
+const MemoryPage = lazy(() => import('./page.js'));
 
-export const memoryClient: BundledClientPlugin = {
-  module: '@timon/memory',
-  apply(ctx) {
-    registerPage(ctx, { route: '/memory', Component: MemoryClient });
-  },
-};
+function Page() {
+  return <Suspense fallback={null}><MemoryPage /></Suspense>;
+}
+
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  registerProductPage(ctx, { route: '/memory', Component: scopedToPackage(PLUGIN, Page) });
+}

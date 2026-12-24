@@ -1,5 +1,5 @@
 /**
- * The project memory editor (`MarkdownEditor` in memory-page.tsx) must never
+ * The project memory editor (`MarkdownEditor` of the memory package) must never
  * lose what the person typed, nor save over a file it could not read. Each
  * gesture runs the real component under jsdom, with no signed-in account and
  * a fetch the test controls:
@@ -10,6 +10,8 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { memoryPage } from '@/lib/memory-page-test';
+import { waitUntil } from '@/lib/test-wait';
 
 type Pending = { resolve: (body: string) => void };
 
@@ -65,7 +67,7 @@ async function mount(ctx: TestContext, opts: { slowFirstRead?: boolean; failRead
   const { setLocale } = await import('@/lib/i18n');
   setLocale('en');
   const { SearchParamsContext, PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { MemoryClient } = await import('./memory-page');
+  const MemoryPage = await memoryPage();
   const root = createRoot(dom.window.document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   ctx.after(async () => {
@@ -77,8 +79,9 @@ async function mount(ctx: TestContext, opts: { slowFirstRead?: boolean; failRead
   await act(() => {
     root.render(React.createElement(PathnameContext.Provider, { value: '/memory' },
       React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('project=sable') as never },
-        React.createElement(MemoryClient))));
+        React.createElement(MemoryPage))));
   });
+  await waitUntil(React.act, () => dom.window.document.querySelectorAll('h1').length === 1, 'the page');
   await flush();
   const doc = dom.window.document;
   const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')?.set;

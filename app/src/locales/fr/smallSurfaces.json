@@ -36,19 +36,6 @@
   "pluginsPage": {
     "galleryRole": "carrousel"
   },
-  "memoryPage": {
-    "scopeOf": "portée {scope}",
-    "kind": {
-      "decision": "décision",
-      "pitfall": "piège",
-      "preference": "préférence"
-    },
-    "kinds": {
-      "decision": "décisions",
-      "pitfall": "pièges",
-      "preference": "préférences"
-    }
-  },
   "agentsGrid": {
     "age": {
       "seconds": "{n} s",

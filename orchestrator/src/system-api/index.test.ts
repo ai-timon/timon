@@ -22,7 +22,10 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
-  agents: ['canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'normalizeAgentName'],
+  agents: [
+    'canonicalAgentName', 'delegatingAgent', 'exists', 'getAgent', 'isValidAgentName', 'loadConfig', 'normalizeAgentName',
+    'normalizeAgentNameParam', 'promptRewriteRefusal', 'recordWriteOrigin', 'rejectOverride',
+  ],
   backends: ['BackendAccountError', 'signInFolder'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
@@ -41,10 +44,17 @@ const SURFACE: Record<string, string[]> = {
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'stopProcessGroup', 'systemEnv'],
   http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
   identity: [
-    'auditRequest', 'forbidden', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
-    'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
+    'auditRequest', 'forbidden', 'isPersonAuth', 'placesVisibleTo', 'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied',
+    'rejectIfProjectDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'teamPlaceVisibility', 'trackDeviceConnection',
+    'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
+  memory: [
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory',
+    'listRules', 'memoryOverview', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill', 'runSynthesisNow',
+    'searchMemoryHits', 'start', 'writeDoc', 'writeMemory', 'writeProjectMemory',
+  ],
   missions: ['BackendExhaustedError', 'events', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
   projects: ['autoColorFor', 'listProjectRows', 'listProjects', 'readMeta', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   service: ['rebuild', 'restart', 'status'],

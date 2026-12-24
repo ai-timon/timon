@@ -1,25 +1,10 @@
-'use client';
-
-import { useAgentLabels } from '@/lib/agent-label';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Badge, mdToSafeHtml, responseErrorMessage, sharedGet, toast, useAgentLabels, useSearchParams } from '@timon/system';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
-import { mdToSafeHtml } from '@/lib/markdown';
-import { t } from '@/lib/i18n';
-import { formatDateTime, formatRelativeTime } from '@/lib/intl';
-import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
-import { ACTION_CLASS, actionLabel, missingTextKey } from './audit-labels';
-import { sharedGet } from '@/lib/shared-read';
+  apiErrorMessage, Button, cn, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, formatDateTime, formatRelativeTime,
+} from '@timon/ui';
+import { ACTION_CLASS, actionLabel, missingTextKey } from './audit-labels.js';
+import { t } from './strings.js';
 
 /* ───────── types ───────── */
 type Kind = 'decision' | 'pitfall' | 'preference';
@@ -89,21 +74,21 @@ function CurationRunDialog({ runId, onClose }: { runId: string; onClose: () => v
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden">
         <DialogHeader>
           <DialogTitle className="text-sm">
-            {t('memoryPage.curationRun')} {label && <span className="text-muted-foreground">— {label}</span>}
+            {t('ui.curationRun')} {label && <span className="text-muted-foreground">— {label}</span>}
           </DialogTitle>
           <DialogDescription className="tabular-nums text-[11px]">
-            {rows === null ? t('memoryPage.loading') : t('memoryPage.decisionsRun', { count: rows.length, run: runId.slice(0, 8) })}
+            {rows === null ? t('ui.loading') : t('ui.decisionsRun', { count: rows.length, run: runId.slice(0, 8) })}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {error && (
             <p className="py-6 text-center text-[12px] text-destructive">
-              {t('memoryPage.detailError')}: {error}
+              {t('ui.detailError')}: {error}
             </p>
           )}
           {rows !== null && rows.length === 0 && (
             <p className="py-6 text-center text-[12px] text-muted-foreground">
-              {t('memoryPage.noAudit')}
+              {t('ui.noAudit')}
             </p>
           )}
           <ul className="flex flex-col gap-2">
@@ -119,14 +104,14 @@ function CurationRunDialog({ runId, onClose }: { runId: string; onClose: () => v
                       {actionLabel(r.action)}
                     </span>
                     <span className="text-[10px] text-muted-foreground/70">
-                      {t('memoryPage.scopeOf', { scope: r.scope })}
+                      {t('ui.scopeOf', { scope: r.scope })}
                       {r.agent ? ` · ${r.agent}` : ''}
                       {r.rule_id ? ` · #${r.rule_id}` : ''}
                       {r.target_rule_id ? ` → #${r.target_rule_id}` : ''}
                     </span>
                     {r.reverted === 1 && (
                       <span className="rounded border border-destructive/40 px-1.5 py-0.5 text-[10px] text-destructive">
-                        {t('memoryPage.reverted')}
+                        {t('ui.reverted')}
                       </span>
                     )}
                   </div>
@@ -155,7 +140,7 @@ function CurationRunDialog({ runId, onClose }: { runId: string; onClose: () => v
 /* ───────── root ───────── */
 type Mode = 'dashboard' | 'browse';
 
-export function MemoryClient() {
+export default function MemoryPage() {
   const params = useSearchParams();
   const deepAgent = params.get('agent');
   const deepProject = params.get('project');
@@ -169,7 +154,7 @@ export function MemoryClient() {
     <div className="flex h-full min-h-0 flex-col bg-background">
       {runId && <CurationRunDialog runId={runId} onClose={() => setRunId(null)} />}
       <div className="flex items-center gap-2 bg-background px-4 py-2.5">
-        <h1 className="mr-2 text-sm font-semibold">🧠 {t('memoryPage.title')}</h1>
+        <h1 className="mr-2 text-sm font-semibold">🧠 {t('ui.title')}</h1>
         <div className="inline-flex gap-0.5 rounded-md border border-border bg-muted/30 p-0.5">
           {(['dashboard', 'browse'] as const).map((m) => (
             <button
@@ -180,7 +165,7 @@ export function MemoryClient() {
                 mode === m ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {m === 'dashboard' ? t('memoryPage.dashboard') : t('memoryPage.browse')}
+              {m === 'dashboard' ? t('ui.dashboard') : t('ui.browse')}
             </button>
           ))}
         </div>
@@ -219,7 +204,7 @@ function Dashboard({ onBrowse, onOpenRun }: { onBrowse: () => void; onOpenRun: (
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),
       });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(apiErrorMessage(j, { status: r.status })); }
-      toast.success(action === 'accept' ? t('memoryPage.promoted', { target: p.target || t('memoryPage.projectFile') }) : t('memoryPage.rejected'));
+      toast.success(action === 'accept' ? t('ui.promoted', { target: p.target || t('ui.projectFile') }) : t('ui.rejected'));
       fetchOverview();
     } catch (e) { toast.error((e as Error).message); }
   }, [fetchOverview]);
@@ -228,14 +213,14 @@ function Dashboard({ onBrowse, onOpenRun }: { onBrowse: () => void; onOpenRun: (
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label={t('memoryPage.facts')} value={c?.facts} />
-        <StatCard label={t('memoryPage.pitfalls')} value={c?.pitfalls} />
-        <StatCard label={t('memoryPage.pending')} value={c?.pending} accent={!!c?.pending} />
-        <StatCard label={t('memoryPage.projects')} value={c?.projects} />
+        <StatCard label={t('ui.facts')} value={c?.facts} />
+        <StatCard label={t('ui.pitfalls')} value={c?.pitfalls} />
+        <StatCard label={t('ui.pending')} value={c?.pending} accent={!!c?.pending} />
+        <StatCard label={t('ui.projects')} value={c?.projects} />
       </div>
 
       <div className="mt-6 flex items-center gap-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">{t('memoryPage.pendingPromotions')}</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">{t('ui.pendingPromotions')}</h2>
         <Button size="sm" variant="ghost" className="ml-auto h-6 text-[11px]" onClick={fetchOverview} disabled={loading}>
           {loading ? '…' : '↻'}
         </Button>
@@ -243,7 +228,7 @@ function Dashboard({ onBrowse, onOpenRun }: { onBrowse: () => void; onOpenRun: (
 
       {!ov || ov.proposals.length === 0 ? (
         <div className="mt-3 rounded-lg border border-dashed border-border px-4 py-8 text-center text-[12.5px] text-muted-foreground">
-          {loading ? t('memoryPage.loading') : t('memoryPage.noProposals')}
+          {loading ? t('ui.loading') : t('ui.noProposals')}
         </div>
       ) : (
         <ul className="mt-3 flex flex-col gap-2">
@@ -256,7 +241,7 @@ function Dashboard({ onBrowse, onOpenRun }: { onBrowse: () => void; onOpenRun: (
       <CurationRuns onOpenRun={onOpenRun} />
 
       <button onClick={onBrowse} className="mt-6 text-[12px] text-muted-foreground hover:text-primary">
-        {t('memoryPage.browseByProject')} →
+        {t('ui.browseByProject')} →
       </button>
     </div>
   );
@@ -318,14 +303,14 @@ function CurationRuns({ onOpenRun }: { onOpenRun: (runId: string) => void }) {
     <>
       <div className="mt-8 flex items-center gap-2">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
-          {t('memoryPage.latestRuns')}
+          {t('ui.latestRuns')}
         </h2>
       </div>
       {runs === null ? (
-        <div className="mt-3 px-1 text-[12.5px] text-muted-foreground">{t('memoryPage.loading')}</div>
+        <div className="mt-3 px-1 text-[12.5px] text-muted-foreground">{t('ui.loading')}</div>
       ) : runs.length === 0 ? (
         <div className="mt-3 rounded-lg border border-dashed border-border px-4 py-8 text-center text-[12.5px] text-muted-foreground">
-          {t('memoryPage.noRuns')}
+          {t('ui.noRuns')}
         </div>
       ) : (
         <ul className="mt-3 flex flex-col gap-1.5">
@@ -383,17 +368,17 @@ function ProposalRow({ p, onAccept, onReject }: { p: Proposal; onAccept: () => v
   return (
     <li className="rounded-lg border border-border bg-panel-card/30 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <Badge variant={k.variant} className="h-5 px-1.5 text-[10px]">{k.icon} {t(`memoryPage.kind.${p.kind}`)}</Badge>
+        <Badge variant={k.variant} className="h-5 px-1.5 text-[10px]">{k.icon} {t(`ui.kind.${p.kind}`)}</Badge>
         <span className="tabular-nums text-muted-foreground">×{p.count}</span>
         {p.slug && <span className="text-muted-foreground/70">{p.slug}</span>}
         {p.agent && <span className="text-muted-foreground/50">{p.agent}</span>}
         <span className="ml-auto flex items-center gap-1.5">
-          <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" disabled={busy} onClick={wrap(onAccept)}>✓ {t('memoryPage.promote')}</Button>
-          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-muted-foreground" disabled={busy} onClick={wrap(onReject)}>✗ {t('memoryPage.reject')}</Button>
+          <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" disabled={busy} onClick={wrap(onAccept)}>✓ {t('ui.promote')}</Button>
+          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-muted-foreground" disabled={busy} onClick={wrap(onReject)}>✗ {t('ui.reject')}</Button>
         </span>
       </div>
       <p className="mt-1.5 text-[13px] leading-snug text-foreground/90">{p.text}</p>
-      {p.target && <p className="mt-0.5 text-[10.5px] text-muted-foreground/60">→ {t('memoryPage.target')}: <code>{p.target}</code></p>}
+      {p.target && <p className="mt-0.5 text-[10.5px] text-muted-foreground/60">→ {t('ui.target')}: <code>{p.target}</code></p>}
     </li>
   );
 }
@@ -431,7 +416,7 @@ function Browse({ deepAgent, deepProject }: { deepAgent: string | null; deepProj
             {(['project', 'agent'] as const).map((s) => (
               <button key={s} onClick={() => setScope(s)}
                 className={cn('flex-1 rounded px-2 py-1 text-[12px]', scope === s ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-                {s === 'project' ? t('memoryPage.projects') : t('memoryPage.agents')}
+                {s === 'project' ? t('ui.projects') : t('ui.agents')}
               </button>
             ))}
           </div>
@@ -443,20 +428,20 @@ function Browse({ deepAgent, deepProject }: { deepAgent: string | null; deepProj
                     <SidebarItem key={p.slug} active={p.slug === project} onClick={() => setProject(p.slug)}
                       label={p.name || p.slug} sub={p.slug !== (p.name || p.slug) ? p.slug : undefined} color={p.color || undefined} />
                   ))
-                : <SidebarEmpty>{t('memoryPage.noProjects')}</SidebarEmpty>)
+                : <SidebarEmpty>{t('ui.noProjects')}</SidebarEmpty>)
             : (agents.length
                 ? agents.map((a) => (
                     <SidebarItem key={a.name} active={a.name === agent} onClick={() => setAgent(a.name)}
                       label={labelOf(a.name)} sub={a.role || undefined} />
                   ))
-                : <SidebarEmpty>{t('memoryPage.noAgents')}</SidebarEmpty>)}
+                : <SidebarEmpty>{t('ui.noAgents')}</SidebarEmpty>)}
         </div>
       </aside>
 
       <section className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
         {scope === 'project'
-          ? (project ? <ProjectView slug={project} /> : <Empty>{t('memoryPage.chooseProject')}</Empty>)
-          : (agent ? <AgentView agent={agent} /> : <Empty>{t('memoryPage.chooseAgent')}</Empty>)}
+          ? (project ? <ProjectView slug={project} /> : <Empty>{t('ui.chooseProject')}</Empty>)
+          : (agent ? <AgentView agent={agent} /> : <Empty>{t('ui.chooseAgent')}</Empty>)}
       </section>
     </div>
   );
@@ -498,10 +483,10 @@ function ProjectView({ slug }: { slug: string }) {
       {CURATED.map((f) => (
         <MarkdownEditor
           key={`${slug}/${f}`}
-          title={f === 'instructions.md' ? t('memoryPage.permanentInstructions') : t('memoryPage.technicalDecisions')}
+          title={f === 'instructions.md' ? t('ui.permanentInstructions') : t('ui.technicalDecisions')}
           getUrl={`/api/ui/projects/${encodeURIComponent(slug)}/memory/${f}`}
           putUrl={`/api/ui/projects/${encodeURIComponent(slug)}/memory/${f}`}
-          placeholder={t('memoryPage.editorPlaceholder', { file: f, slug })}
+          placeholder={t('ui.editorPlaceholder', { file: f, slug })}
         />
       ))}
     </div>
@@ -535,9 +520,9 @@ function AgentView({ agent }: { agent: string }) {
   // injected pitfalls: strip the capture markers for a clean render
   const piegesClean = useMemo(() => pieges.replace(/<!--[^>]*-->/g, '').trim(), [pieges]);
 
-  if (facts === null) return <Empty>{t('memoryPage.loading')}</Empty>;
+  if (facts === null) return <Empty>{t('ui.loading')}</Empty>;
   if ((facts.length === 0) && !piegesClean) {
-    return <Empty>{t('memoryPage.noCapturedMemory', { agent })}</Empty>;
+    return <Empty>{t('ui.noCapturedMemory', { agent })}</Empty>;
   }
 
   return (
@@ -545,7 +530,7 @@ function AgentView({ agent }: { agent: string }) {
       {(['pitfall', 'decision', 'preference'] as const).map((k) => byKind[k].length > 0 && (
         <section key={k}>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-[12px] font-semibold">{KIND[k].icon} {t(`memoryPage.kinds.${k}`)}</span>
+            <span className="text-[12px] font-semibold">{KIND[k].icon} {t(`ui.kinds.${k}`)}</span>
             <span className="tabular-nums text-[11px] text-muted-foreground">{byKind[k].length}</span>
           </div>
           <div className="grid gap-2">
@@ -565,7 +550,7 @@ function AgentView({ agent }: { agent: string }) {
       {piegesClean && (
         <section>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-[12px] font-semibold">⚠️ {t('memoryPage.injectedPitfalls')}</span>
+            <span className="text-[12px] font-semibold">⚠️ {t('ui.injectedPitfalls')}</span>
           </div>
           <div className="memory-md rounded-lg border border-border bg-panel-card/20 px-4 py-3"
             dangerouslySetInnerHTML={{ __html: mdToSafeHtml(piegesClean) }} />
@@ -640,10 +625,10 @@ function MarkdownEditor({ title, getUrl, putUrl, placeholder }: {
         const r = await fetch(getUrl, { cache: 'no-store' });
         // 404: the file does not exist yet, an empty editor creates it.
         if (!r.ok && r.status !== 404) throw new Error(String(r.status));
-        const t = r.ok ? await r.text() : '';
+        const text = r.ok ? await r.text() : '';
         if (cancelled) return;
         version.current = fileVersion(r);
-        setContent(t); setOriginal(t); setSaved('idle'); setRead('ready');
+        setContent(text); setOriginal(text); setSaved('idle'); setRead('ready');
       } catch {
         if (!cancelled) setRead('failed');
       }
@@ -659,7 +644,7 @@ function MarkdownEditor({ title, getUrl, putUrl, placeholder }: {
     pending.current = null;
     if (!left) return;
     void put(left.url, left.body)
-      .then(async (r) => { if (!r.ok) throw new Error(t('memoryPage.saveError', { title: titleRef.current, error: await responseErrorMessage(r) })); })
+      .then(async (r) => { if (!r.ok) throw new Error(t('ui.saveError', { title: titleRef.current, error: await responseErrorMessage(r) })); })
       .catch((e) => { toast.error(String((e as Error).message || e)); });
   }, [put]);
 
@@ -701,7 +686,7 @@ function MarkdownEditor({ title, getUrl, putUrl, placeholder }: {
           setConflict({ theirs: fileVersion(r) }); setSaved('idle');
           return;
         }
-        if (!r.ok) throw new Error(t('memoryPage.saveError', { title, error: await responseErrorMessage(r) }));
+        if (!r.ok) throw new Error(t('ui.saveError', { title, error: await responseErrorMessage(r) }));
         setOriginal(content); setSaved('saved');
       } catch (e) { setSaved('error'); toast.error(String((e as Error).message || e)); }
     }, 1200);
@@ -716,7 +701,7 @@ function MarkdownEditor({ title, getUrl, putUrl, placeholder }: {
     try {
       const r = await put(putUrl, body, conflict.theirs);
       if (r.status === 409) { setConflict({ theirs: fileVersion(r) }); return; }
-      if (!r.ok) throw new Error(t('memoryPage.saveError', { title, error: await responseErrorMessage(r) }));
+      if (!r.ok) throw new Error(t('ui.saveError', { title, error: await responseErrorMessage(r) }));
       setConflict(null); setOriginal(body); setSaved('saved');
     } catch (e) {
       toast.error(String((e as Error).message || e));
@@ -737,22 +722,22 @@ function MarkdownEditor({ title, getUrl, putUrl, placeholder }: {
         <span className="text-[12px] font-semibold">{title}</span>
         <span role={read === 'failed' || conflict ? 'alert' : undefined}
           className={cn('text-[10.5px]', read === 'failed' || conflict ? 'text-destructive' : 'text-muted-foreground')}>
-          {read === 'loading' ? t('memoryPage.loading') : read === 'failed' ? t('memoryPage.readFailed')
-            : conflict ? t('memoryPage.conflict')
-            : saved === 'saving' ? t('memoryPage.saving') : saved === 'saved' ? t('memoryPage.saved') : saved === 'error' ? t('memoryPage.saveFailed') : ''}
+          {read === 'loading' ? t('ui.loading') : read === 'failed' ? t('ui.readFailed')
+            : conflict ? t('ui.conflict')
+            : saved === 'saving' ? t('ui.saving') : saved === 'saved' ? t('ui.saved') : saved === 'error' ? t('ui.saveFailed') : ''}
         </span>
         {read === 'failed' && (
           <Button type="button" variant="ghost" size="sm" className="h-6 px-2" onClick={() => setAttempt((n) => n + 1)}>
-            {t('memoryPage.retryRead')}
+            {t('ui.retryRead')}
           </Button>
         )}
         {conflict && read === 'ready' && (
           <>
             <Button type="button" variant="outline" size="sm" className="h-6 px-2" disabled={resolving} onClick={reload}>
-              {t('memoryPage.conflictReload')}
+              {t('ui.conflictReload')}
             </Button>
             <Button type="button" variant="outline" size="sm" className="h-6 px-2" disabled={resolving} onClick={() => { void overwrite(); }}>
-              {t('memoryPage.conflictOverwrite')}
+              {t('ui.conflictOverwrite')}
             </Button>
           </>
         )}

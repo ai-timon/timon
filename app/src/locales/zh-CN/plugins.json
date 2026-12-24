@@ -169,6 +169,10 @@
       "dreams": {
         "label": "梦境",
         "description": "协调器在夜间寻找并提出改进线索和机会，再根据项目评分对其排序。"
+      },
+      "memory": {
+        "label": "记忆",
+        "description": "管理长期记忆规则，并审计注入任务会话的内容。"
       }
     },
     "modules": {
@@ -227,10 +231,6 @@
       "@timon/web-push": {
         "label": "Web 推送",
         "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"
-      },
-      "@timon/memory": {
-        "label": "记忆",
-        "description": "管理长期记忆规则，并审计注入任务会话的内容。"
       },
       "@timon/kanban": {
         "label": "看板",
