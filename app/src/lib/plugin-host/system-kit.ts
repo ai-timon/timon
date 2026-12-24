@@ -32,6 +32,7 @@ export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
+export { UiDocumentNote } from '@/components/chat/ui-document-block';
 export { apiErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
@@ -98,6 +99,13 @@ function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () 
  */
 export function whileZoneVisible(zone: string, show: () => () => void): () => void {
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
+}
+
+/** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */
+export function registerDefaultOccupant(ctx: ClientContext, slot: string, Component: ComponentType): void {
+  // `fallback` is the product's word, absent from the options a plugin is offered.
+  const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
+  ctx.slots.register(options, Component);
 }
 
 /** A page of the product and its entry in the side menu. */

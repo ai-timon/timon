@@ -2,13 +2,13 @@
  * The `ui_documents` table (ADR-MCPUI D2): masked at write time, settled
  * once, counted per mission for the caps, purged by mission only.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-const { dbApi } = await import('../../db.js');
-const { setRedactionSource } = await import('../../secrets/redact.js');
+const { dbApi } = await import('../db.js');
+const { setRedactionSource } = await import('../secrets/redact.js');
 
 const SECRET = 'sk-live-ui-document-secret-0001';
 

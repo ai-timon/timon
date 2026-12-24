@@ -7,16 +7,16 @@
  * an event that built its own view would be the place a reply leaks; there is
  * none.
  */
-import { daemonMessage } from '../../daemon-message.js';
+import { daemonMessage } from '../daemon-message.js';
 import { z } from 'zod';
-import { bus } from '../../bus.js';
-import { postCardMessage } from '../../chat-post.js';
-import { createNotification } from '../../notifications.js';
-import { dbApi, type MissionRow, type UiDocumentBridge, type UiDocumentOriginKind, type UiDocumentRow } from '../../db.js';
-import { proposalOrigin } from '../../command-requests/requests.js';
+import { bus } from '../bus.js';
+import { postCardMessage } from '../chat-post.js';
+import { createNotification } from '../notifications.js';
+import { dbApi, type MissionRow, type UiDocumentBridge, type UiDocumentOriginKind, type UiDocumentRow } from '../db.js';
+import { proposalOrigin } from '../command-requests/requests.js';
 import { UI_DOCUMENT_BOOTSTRAP } from './bootstrap.js';
-import type { UiDocumentView, UiDocumentActor } from '../../plugins/sdk-contract/ui-documents.js';
-export type { UiDocumentView, UiDocumentActor } from '../../plugins/sdk-contract/ui-documents.js';
+import type { UiDocumentView, UiDocumentActor } from '../plugins/sdk-contract/ui-documents.js';
+export type { UiDocumentView, UiDocumentActor } from '../plugins/sdk-contract/ui-documents.js';
 
 export const MAX_HTML_BYTES = 512 * 1024;
 export const MAX_TITLE_CHARS = 120;

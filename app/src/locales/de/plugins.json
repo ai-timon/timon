@@ -250,10 +250,6 @@
         "label": "Host-Terminal",
         "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
       },
-      "@timon/ui-documents": {
-        "label": "Dokumente im Chat",
-        "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Sprachausgabe",
         "description": "Text-to-Speech für die Ausgabe von Missionen."
+      },
+      "ui-documents": {
+        "label": "Dokumente im Chat",
+        "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
       }
     }
   },

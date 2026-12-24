@@ -92,6 +92,10 @@
     {
       "pkg": "@timon-ai/plugin-tts",
       "source": "../plugins/tts"
+    },
+    {
+      "pkg": "@timon-ai/plugin-ui-documents",
+      "source": "../plugins/ui-documents"
     }
   ]
 }

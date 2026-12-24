@@ -4,8 +4,8 @@
  * are all turned away, the HTML leaves to a session only, under the host's
  * CSP, and the reply never leaves to someone who may not read it (D8).
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -17,13 +17,16 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
-await import('../../../tests/helpers/paid-license.js');
-const { registerRoutes } = await import('./routes.js');
-const { createUiDocument, MAX_HTML_BYTES, MAX_DOCUMENTS_PER_MISSION, UI_DOCUMENT_EVENT } = await import('./model.js');
-const { purgeUiDocumentsOnce } = await import('./index.js');
-const { db, dbApi } = await import('../../db.js');
-const { setRedactionSource } = await import('../../secrets/redact.js');
-const { scopedDb } = await import('../../users/scoped-db.js');
+await import('../../tests/helpers/paid-license.js');
+const { registerRoutes } = await import('../../../plugins/ui-documents/src/routes.js');
+const { useTimon: useDocuments } = await import('../../../plugins/ui-documents/src/timon.js');
+const { systemApi: documentsApi } = await import('../../tests/helpers/system-api.js');
+useDocuments(await documentsApi('ui-documents'));
+const { createUiDocument, MAX_HTML_BYTES, MAX_DOCUMENTS_PER_MISSION, UI_DOCUMENT_EVENT } = await import('../ui-documents/model.js');
+const { purgeUiDocumentsOnce } = await import('../ui-documents/purge.js');
+const { db, dbApi } = await import('../db.js');
+const { setRedactionSource } = await import('../secrets/redact.js');
+const { scopedDb } = await import('../users/scoped-db.js');
 
 const owner = createTestAccount(dbApi, { email: 'owner@example.com', name: 'owner', passwordHash: 'x', isSuperadmin: false });
 const stranger = createTestAccount(dbApi, { email: 'other@example.com', name: 'other', passwordHash: 'x', isSuperadmin: false });

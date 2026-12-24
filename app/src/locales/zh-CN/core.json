@@ -4327,8 +4327,6 @@
   "uiDocument": {
     "unavailable": "此 Timon 实例未启用文档功能，无法显示此文档。",
     "expired": "此文档已不再保留，因为所属对话已结束一段时间。",
-    "dismissed": "此文档已关闭。",
-    "answered": "已回答",
     "enter": "与文档交互",
     "arm": "点击操作文档",
     "neutralized": "此文档试图抢占焦点。文档仍然可见，但已无法操作。",
@@ -4336,7 +4334,6 @@
     "focusTaken": "此文档试图抢占焦点。",
     "loadFailed": "无法加载此文档。",
     "left": "此文档已离开原页面，不再显示。",
-    "pending": "等待回答",
     "fullscreen": "全屏",
     "exitFullscreen": "退出全屏",
     "dismissPending": "不回答并关闭",

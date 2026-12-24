@@ -250,10 +250,6 @@
         "label": "Terminal del host",
         "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
       },
-      "@timon/ui-documents": {
-        "label": "Documentos en el chat",
-        "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voz",
         "description": "Síntesis de voz para la salida de las misiones."
+      },
+      "ui-documents": {
+        "label": "Documentos en el chat",
+        "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
       }
     }
   },

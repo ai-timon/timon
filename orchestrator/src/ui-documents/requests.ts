@@ -12,8 +12,8 @@
  * construction, either waited for or promised one. Reading that from the row
  * keeps the promise across a daemon restart.
  */
-import { agentStillListening, deliverLate } from '../../late-delivery.js';
-import { dbApi, type UiDocumentRow } from '../../db.js';
+import { agentStillListening, deliverLate } from '../late-delivery.js';
+import { dbApi, type UiDocumentRow } from '../db.js';
 import { answerUiDocument, dismissUiDocument, type UiDocumentActor } from './model.js';
 
 const WAITERS = new Map<string, (row: UiDocumentRow) => void>();

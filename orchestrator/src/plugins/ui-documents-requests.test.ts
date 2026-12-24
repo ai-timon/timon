@@ -4,8 +4,8 @@
  * mission does not wait; the owner's session alone answers, once; a plugin's
  * document is answered to the plugin, never to the agent.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -14,12 +14,15 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
-await import('../../../tests/helpers/paid-license.js');
-const { registerRoutes } = await import('./routes.js');
-const { createUiDocument, MAX_REPLY_BYTES, UI_DOCUMENT_RESOLVED_EVENT } = await import('./model.js');
-const { documentReplyText, resolveUiDocument } = await import('./requests.js');
-const { db, dbApi } = await import('../../db.js');
-const { startNotificationResolver } = await import('../../notifications.js');
+await import('../../tests/helpers/paid-license.js');
+const { registerRoutes } = await import('../../../plugins/ui-documents/src/routes.js');
+const { useTimon: useDocuments } = await import('../../../plugins/ui-documents/src/timon.js');
+const { systemApi: documentsApi } = await import('../../tests/helpers/system-api.js');
+useDocuments(await documentsApi('ui-documents'));
+const { createUiDocument, MAX_REPLY_BYTES, UI_DOCUMENT_RESOLVED_EVENT } = await import('../ui-documents/model.js');
+const { documentReplyText, resolveUiDocument } = await import('../ui-documents/requests.js');
+const { db, dbApi } = await import('../db.js');
+const { startNotificationResolver } = await import('../notifications.js');
 
 const stopResolver = startNotificationResolver();
 

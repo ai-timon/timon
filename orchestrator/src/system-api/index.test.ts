@@ -32,11 +32,17 @@ const SURFACE: Record<string, string[]> = {
     'sendBrowserAnnotations', 'setBrowserAnnotationComment', 'withdrawBrowserAnnotations',
   ],
   database: ['openReadOnly'],
+  documents: [
+    'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES', 'MAX_REPLY_DEPTH',
+    'PENDING_REPLY', 'ReplyBody', 'UNATTENDED_REPLY', 'createUiDocument', 'defaultProposalWaitMs', 'documentHeaders', 'documentReplyText', 'get',
+    'injectBootstrap', 'isAutonomousMission', 'list', 'mission', 'missionPermissionModel', 'nestingDepth', 'projectUiDocument', 'purge', 'readHtml',
+    'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
+  ],
   events: ['on'],
   host: ['getHost'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [
-    'auditRequest', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
+    'auditRequest', 'forbidden', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
     'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],

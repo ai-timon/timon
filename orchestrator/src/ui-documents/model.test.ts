@@ -2,10 +2,10 @@
  * The single exit of a document (ADR-MCPUI D8), the host's headers (D4) and
  * where the bridge's bootstrap lands in the HTML.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { UiDocumentRow } from '../../db.js';
+import type { UiDocumentRow } from '../db.js';
 
 const { projectUiDocument, readerSeesReply, documentHeaders, injectBootstrap, DOCUMENT_CSP } = await import('./model.js');
 const { UI_DOCUMENT_BOOTSTRAP } = await import('./bootstrap.js');

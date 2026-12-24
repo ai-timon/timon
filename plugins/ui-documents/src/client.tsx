@@ -1,17 +1,16 @@
-'use client';
+/**
+ * Browser half of the documents: the product's card for one, as the default
+ * occupant of `chat.document`. Registered with the package and not with the
+ * cards, so a plugin's replacement keeps the slot however many conversations
+ * come and go.
+ */
+import { installPackageStyles, registerDefaultOccupant, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
+import { UiDocumentCard } from './card.js';
 
-import { UiDocumentCard } from '@/components/chat/ui-document-block';
-import { CHAT_DOCUMENT_SLOT } from '@/lib/plugin-host/slots';
-import { UI_DOCUMENTS_MODULE } from '@/lib/ui-documents';
-import type { BundledClientPlugin } from './types';
+const PLUGIN = 'ui-documents';
 
-/** Client half of `@timon/ui-documents`: the product's document card, as the
- *  default occupant of `chat.document`. Mounted with the modules, not with
- *  the cards, so a plugin's replacement keeps the slot however many
- *  conversations come and go; switching the module off takes the card away. */
-export const uiDocumentsClient: BundledClientPlugin = {
-  module: UI_DOCUMENTS_MODULE,
-  apply(ctx) {
-    ctx.register({ slot: CHAT_DOCUMENT_SLOT, fallback: true }, UiDocumentCard);
-  },
-};
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  registerDefaultOccupant(ctx, 'chat.document', scopedToPackage(PLUGIN, UiDocumentCard));
+}
