@@ -17,7 +17,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
     'agents', 'missions', 'company', 'agents-projects', 'bots', 'projects', 'memory', 'kanban', 'git',
     'kanban-code', 'triggers', 'routines', 'workflows', 'dreams', 'vault',
   ],
-  chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'gpt-live'],
+  chat: [ 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'gpt-live'],
   connections: [
     'backends', 'google-connector', 'notifications', 'chrome-extension', 'telegram',
     'machines', 'marketplace',

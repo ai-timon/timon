@@ -4239,8 +4239,6 @@
   "uiDocument": {
     "unavailable": "이 Timon에서는 문서가 꺼져 있어 이 문서를 표시할 수 없습니다.",
     "expired": "이 문서는 더 이상 보관되지 않습니다: 대화가 끝난 지 오래되었습니다.",
-    "dismissed": "이 문서는 닫혔습니다.",
-    "answered": "응답함",
     "enter": "문서와 상호작용",
     "arm": "클릭해서 문서 사용",
     "neutralized": "이 문서가 포커스를 가져가려 했습니다. 계속 표시되지만 더 이상 사용할 수 없습니다.",
@@ -4248,7 +4246,6 @@
     "focusTaken": "이 문서가 포커스를 가져가려 했습니다.",
     "loadFailed": "이 문서를 불러올 수 없습니다.",
     "left": "이 문서가 페이지를 벗어나 더 이상 표시되지 않습니다.",
-    "pending": "응답 필요",
     "fullscreen": "전체 화면",
     "exitFullscreen": "전체 화면 종료",
     "dismissPending": "응답하지 않고 닫기",

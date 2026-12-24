@@ -238,10 +238,6 @@
         "label": "ホストのターミナル",
         "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
       },
-      "@timon/ui-documents": {
-        "label": "チャット内のドキュメント",
-        "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
@@ -610,6 +606,10 @@
       "mcp-apps": {
         "label": "公式コネクタ",
         "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
+      },
+      "ui-documents": {
+        "label": "チャット内のドキュメント",
+        "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
       }
     }
   },

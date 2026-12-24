@@ -238,10 +238,6 @@
         "label": "Terminal hosta",
         "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
       },
-      "@timon/ui-documents": {
-        "label": "Dokumenty w czacie",
-        "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
-      },
       "@timon/web-app": {
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
@@ -610,6 +606,10 @@
       "mcp-apps": {
         "label": "Oficjalne konektory",
         "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
+      },
+      "ui-documents": {
+        "label": "Dokumenty w czacie",
+        "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
       }
     }
   },

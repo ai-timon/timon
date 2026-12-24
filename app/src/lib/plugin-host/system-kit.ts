@@ -42,6 +42,19 @@ export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { toast } from 'sonner';
+export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
+export { UiDocumentNote } from '@/components/chat/ui-document-block';
+export { apiErrorMessage } from '@/lib/api-error';
+export { copyToClipboard } from '@/lib/clipboard';
+export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
+export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
+export type { DropRegion, IslandParams } from '@/lib/island-tree';
+export { settingsPath } from '@/lib/settings-path';
+export { detectTerminalPlatform, type TerminalKeyEvent, type TerminalPlatform } from '@/lib/terminal-keys';
+export {
+  TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
+  type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
+} from '@/lib/terminal-web';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
@@ -116,6 +129,13 @@ function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () 
  */
 export function whileZoneVisible(zone: string, show: () => () => void): () => void {
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
+}
+
+/** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */
+export function registerDefaultOccupant(ctx: ClientContext, slot: string, Component: ComponentType): void {
+  // `fallback` is the product's word, absent from the options a plugin is offered.
+  const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
+  ctx.slots.register(options, Component);
 }
 
 /** A page of the product and its entry in the side menu. */

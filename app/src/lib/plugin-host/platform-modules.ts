@@ -11,10 +11,12 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'ConnectorCards', 'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'connectorCategories',
-  'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'onConnectorsChanged', 'openChat', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage',
-  'replaceBrowserRecording', 'scopedToPackage', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject',
+  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'connectorCategories', 'copyToClipboard',
+  'createProjectStatusStore', 'detectTerminalPlatform', 'fetchTerminalStatus', 'installPackageStyles', 'islandTabOf', 'newestBrowserAnnotation',
+  'onConnectorsChanged', 'onTerminalOpen', 'openChat', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard',
+  'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn',
+  'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useIslandBus',
   'whileZoneVisible',
 ] as const;
 

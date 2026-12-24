@@ -38,11 +38,17 @@ const SURFACE: Record<string, string[]> = {
     'revertBrowserRecordingLearning', 'stopBrowserRecording',
   ],
   database: ['openReadOnly'],
+  documents: [
+    'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES', 'MAX_REPLY_DEPTH',
+    'PENDING_REPLY', 'ReplyBody', 'UNATTENDED_REPLY', 'createUiDocument', 'defaultProposalWaitMs', 'documentHeaders', 'documentReplyText', 'get',
+    'injectBootstrap', 'isAutonomousMission', 'list', 'mission', 'missionPermissionModel', 'nestingDepth', 'projectUiDocument', 'purge', 'readHtml',
+    'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
+  ],
   events: ['on', 'publish'],
   host: ['getHost'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [
-    'auditRequest', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride', 'rejectUnlessAny',
+    'auditRequest', 'forbidden', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride', 'rejectUnlessAny',
     'requestHasPermission', 'requireAuth', 'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],

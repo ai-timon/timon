@@ -25,9 +25,6 @@
       "plugins/tasks-facade.ts -> plugins-bundled/kanban/routes.ts",
       "plugins/tasks-facade.ts -> plugins-bundled/kanban/task-field-guards.ts",
       "plugins/tasks-facade.ts -> plugins-bundled/kanban/todo-api.ts",
-      "plugins/ui-document-events.ts -> plugins-bundled/ui-documents/model.ts",
-      "plugins/ui-documents-facade.ts -> plugins-bundled/ui-documents/model.ts",
-      "plugins/ui-documents-facade.ts -> plugins-bundled/ui-documents/requests.ts",
       "workflows/nodes/kanban-pipeline.ts -> plugins-bundled/kanban/routes.ts"
     ],
     "cycles": [

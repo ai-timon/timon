@@ -173,6 +173,10 @@
       "mcp-apps": {
         "label": "官方连接器",
         "description": "MCP 标签页中的官方连接器，可一键连接 GitHub、Linear、Notion 等发布方的远程 MCP 服务器。"
+      },
+      "ui-documents": {
+        "label": "聊天文档",
+        "description": "智能体、你或插件可以在对话中展示交互式 HTML 文档。文档在沙箱框架中运行，与 Timon 隔离。"
       }
     },
     "modules": {
@@ -283,10 +287,6 @@
       "@timon/terminal-native": {
         "label": "主机终端",
         "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
-      },
-      "@timon/ui-documents": {
-        "label": "聊天文档",
-        "description": "智能体、你或插件可以在对话中展示交互式 HTML 文档。文档在沙箱框架中运行，与 Timon 隔离。"
       },
       "@timon/web-app": {
         "label": "Web 应用",

@@ -40,7 +40,10 @@ const { registerIslandRoutes } = await import('./plugins-bundled/settings/island
 const { registerComputerRoutes } = await import('./plugins-bundled/computer-use/routes.js');
 const { registerProposalRoute } = await import('./command-requests/routes.js');
 const { registerRoutes: registerSecretRoutes } = await import('./plugins-bundled/secrets-vault/routes.js');
-const { registerRoutes: registerUiDocumentRoutes } = await import('./plugins-bundled/ui-documents/routes.js');
+const { registerRoutes: registerUiDocumentRoutes } = await import('../../plugins/ui-documents/src/routes.js');
+const { useTimon: useDocuments } = await import('../../plugins/ui-documents/src/timon.js');
+const { systemApi: documentsApi } = await import('../tests/helpers/system-api.js');
+useDocuments(await documentsApi('ui-documents'));
 const { registerRoutes: registerWorkflowRoutes } = await import('./plugins-bundled/workflows/routes.js');
 const { registerRoutes: registerTriggerRoutes } = await import('./plugins-bundled/triggers/routes.js');
 const { registerKanbanProposalRoutes } = await import('./plugins-bundled/kanban/kanban-proposal-routes.js');

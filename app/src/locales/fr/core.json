@@ -4515,8 +4515,6 @@
   "uiDocument": {
     "unavailable": "Les documents sont désactivés sur ce Timon : celui-ci ne peut pas s'afficher.",
     "expired": "Ce document n'est plus conservé : sa conversation est terminée depuis un moment.",
-    "dismissed": "Ce document a été fermé.",
-    "answered": "répondu",
     "enter": "Interagir avec le document",
     "arm": "Cliquer pour utiliser le document",
     "neutralized": "Ce document a tenté de prendre le focus. Il reste affiché, mais n'est plus utilisable.",
@@ -4524,7 +4522,6 @@
     "focusTaken": "Ce document a tenté de prendre le focus.",
     "loadFailed": "Ce document n'a pas pu être chargé.",
     "left": "Ce document a quitté sa page : il n'est plus affiché.",
-    "pending": "réponse attendue",
     "fullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
     "dismissPending": "Fermer sans répondre",

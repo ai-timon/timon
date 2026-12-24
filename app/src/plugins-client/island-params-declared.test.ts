@@ -98,8 +98,13 @@ test('a skill opens even where a layout hides the Skills entry of the nav', asyn
   assert.deepEqual(keys, ['skill'], 'the permission is the curtain, not the nav zone');
 });
 
-test('a terminal declares the params of both its forms: an open session, or a fresh one', async () => {
-  const { terminalWebClient } = await import('./terminal-web');
+test('a terminal declares the params of both its forms: an open session, or a fresh one', async (t) => {
+  // A package lays its styles down when it starts.
+  const { JSDOM } = await import('jsdom');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: new JSDOM('').window.document });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'document'); });
+  const { packageClient } = await import('@/lib/package-client-test-dom');
+  const terminalWebClient = await packageClient('terminal-web');
   const { params, parseParams } = await registered(terminalWebClient);
   assert.ok(params);
   const open = parseParams({ sessionId: 'abc-123', scope: 'project:timon' });

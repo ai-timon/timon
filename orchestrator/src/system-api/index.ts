@@ -42,6 +42,7 @@ const AREAS = {
   'browser-annotations': () => import('./browser-annotations.js'),
   'browser-recordings': () => import('./browser-recordings.js'),
   database: () => import('./database.js'),
+  documents: () => import('./documents.js'),
   events: () => import('./events.js'),
   host: () => import('./host.js'),
   http: () => import('./http.js'),

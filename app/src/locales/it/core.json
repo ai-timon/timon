@@ -4239,8 +4239,6 @@
   "uiDocument": {
     "unavailable": "I documenti sono disattivati su questo Timon: questo non può essere mostrato.",
     "expired": "Questo documento non è più conservato: la sua conversazione è terminata da un po’.",
-    "dismissed": "Questo documento è stato chiuso.",
-    "answered": "risposto",
     "enter": "Interagisci con il documento",
     "arm": "Clicca per usare il documento",
     "neutralized": "Questo documento ha tentato di prendere il focus. È ancora mostrato, ma non può più essere usato.",
@@ -4248,7 +4246,6 @@
     "focusTaken": "Questo documento ha tentato di prendere il focus.",
     "loadFailed": "Impossibile caricare questo documento.",
     "left": "Questo documento ha lasciato la sua pagina: non viene più mostrato.",
-    "pending": "risposta attesa",
     "fullscreen": "Schermo intero",
     "exitFullscreen": "Esci dallo schermo intero",
     "dismissPending": "Chiudi senza rispondere",

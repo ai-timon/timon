@@ -108,6 +108,10 @@
     {
       "pkg": "@timon-ai/plugin-mcp-apps",
       "source": "../plugins/mcp-apps"
+    },
+    {
+      "pkg": "@timon-ai/plugin-ui-documents",
+      "source": "../plugins/ui-documents"
     }
   ]
 }

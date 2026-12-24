@@ -56,6 +56,18 @@ type Package = {
 /** The package only reads and acts: it leaves nothing of the user's behind. */
 const nothingStored = () => () => {};
 
+/** A document of a running mission: the package's own purge leaves it alone. */
+function aDocument(): () => void {
+  const missionId = randomUUID();
+  dbApi.createMission(missionId, 'timon.coder', 'work');
+  const id = randomUUID();
+  dbApi.insertUiDocument({
+    id, mission_id: missionId, owner_user_id: 'cycle-owner', origin_kind: 'agent', origin_id: 'cycle', title: 'Plan', html: '<p>plan</p>', bridge: 'timon',
+    height: null, expects_reply: 0, ref_provider: null, ref: null, project: null, mission_title: 'Cycle', task_id: null,
+  });
+  return () => assert.equal(dbApi.getUiDocument(id)?.html, '<p>plan</p>', 'the document is still there');
+}
+
 const PACKAGES: Package[] = [
   {
     module: '@timon/browser-annotations',
@@ -95,6 +107,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
+  { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/tts', route: null, seed: nothingStored },
   {
     module: '@timon/todo-outcomes',

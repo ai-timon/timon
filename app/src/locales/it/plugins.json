@@ -238,10 +238,6 @@
         "label": "Terminale dell’host",
         "description": "Apre il terminale o il file manager della macchina in una finestra desktop. Richiede una sessione grafica."
       },
-      "@timon/ui-documents": {
-        "label": "Documenti nella chat",
-        "description": "Documenti HTML interattivi che un agente, tu o un plugin mostrate in una conversazione, isolati da Timon in un frame in sandbox."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Avvia l’interfaccia Next.js come processo figlio del daemon, invece di Compose."
@@ -610,6 +606,10 @@
       "mcp-apps": {
         "label": "Connettori ufficiali",
         "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
+      },
+      "ui-documents": {
+        "label": "Documenti nella chat",
+        "description": "Documenti HTML interattivi che un agente, tu o un plugin mostrate in una conversazione, isolati da Timon in un frame in sandbox."
       }
     }
   },

@@ -37,7 +37,7 @@ const fromApp = createRequire(join(ROOT, 'app', 'package.json'));
 const PLATFORM = ['react', 'react-dom', '@timon/ui', '@timon/api', '@timon/theme', '@timon/navigate', '@timon/system'];
 
 /** Libraries of the app a package may bundle, the parts it uses only. */
-const FROM_APP = ['lucide-react', 'three', 'd3-force-3d'];
+const FROM_APP = ['lucide-react', 'three', 'd3-force-3d', '@xterm/xterm', '@xterm/addon-fit'];
 
 /** What a part loaded on demand is called in `lib/`; the daemon serves these names only. */
 const isPart = (name) => /^client-.+-[A-Z0-9]{8}\.js$/.test(name);

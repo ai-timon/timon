@@ -261,6 +261,10 @@
       "mcp-apps": {
         "label": "Official connectors",
         "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
+      },
+      "ui-documents": {
+        "label": "Documents in the chat",
+        "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
       }
     },
     "modules": {
@@ -379,10 +383,6 @@
       "@timon/terminal-native": {
         "label": "Host terminal",
         "description": "Opens a terminal or the file manager on this machine."
-      },
-      "@timon/ui-documents": {
-        "label": "Documents in the chat",
-        "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
       },
       "@timon/web-app": {
         "label": "Web app",

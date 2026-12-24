@@ -3,13 +3,13 @@ import { reauthenticate } from '../plugins-bundled/http/auth.js';
 import { auditRequest } from '../users/audit-actor.js';
 import { isMissionToken } from '../users/conversion-mission.js';
 import { trackDeviceConnection } from '../users/device-connections.js';
-import { isPersonAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest } from '../users/identity.js';
+import { forbidden, isPersonAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest } from '../users/identity.js';
 import { trackLiveConnection } from '../users/live-connections.js';
 import { rejectOverride } from '../users/privileged-overrides.js';
 
 export function open() {
   return {
-    isPersonAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
+    forbidden, isPersonAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
     auditRequest,
     /** Whether a mission speaks, for a gesture kept to people; and the logged refusal of a write beyond the caller's rights. */
     isMissionToken, rejectOverride,
