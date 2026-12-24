@@ -253,6 +253,10 @@
       "tts": {
         "label": "Speech",
         "description": "Reads answers aloud."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Sends your notifications to your phone."
       }
     },
     "modules": {
@@ -311,10 +315,6 @@
       "@timon/chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
-      },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Sends your notifications to your phone."
       },
       "@timon/memory": {
         "label": "Memory",

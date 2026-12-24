@@ -1,85 +1,28 @@
 /**
  * Native Web Push — a system notification on the phone when a decision is
- * waiting, without going through Telegram.
+ * waiting, without going through a chat app.
  *
  * ── Where sending lives, and why here ───────────────────────────────────────
- * Sending starts from the ORCHESTRATOR (the host daemon), not from the Next
- * app. The alternative "the orchestrator POSTs to the app, which pushes" was
- * ruled out:
- *   - the orchestrator already owns the database exclusively — subscriptions
- *     and the delivery trace live there, and purging a dead subscription (410)
- *     is a database write, so the app would need one more round trip per
- *     deletion;
- *   - `createNotification` is the single chokepoint, and it is here; routing
+ * Sending starts from the DAEMON, not from the Next app. The alternative "the
+ * daemon POSTs to the app, which pushes" was ruled out:
+ *   - the daemon already owns the database exclusively — subscriptions and the
+ *     delivery trace live there, and purging a dead subscription (410) is a
+ *     database write, so the app would need one more round trip per deletion;
+ *   - `createNotification` is the single chokepoint, and it is there; routing
  *     through the app would add a network hop, an auth surface and one more
- *     failure mode (app down = no push while the orchestrator still runs);
+ *     failure mode (app down = no push while the daemon still runs);
  *   - the lifecycle (closing the notification once the permission is
- *     resolved) is driven by the event resolver, on the orchestrator side too.
- * The app keeps a single role: same-origin proxy of the subscription routes,
- * like every other `/api/ui/*` route.
+ *     resolved) is driven by the event resolver, on the daemon side too.
+ * The app keeps two roles: same-origin proxy of the subscription routes, like
+ * every other `/api/ui/*` route, and the service worker that shows the message.
  *
- * ── VAPID keys ──────────────────────────────────────────────────────────────
- * Never in the repository.
- *   TIMON_VAPID_PUBLIC_KEY   public key (base64url) — served to the browser;
- *                            env, then the setting of the same name
- *   TIMON_VAPID_PRIVATE_KEY  private key (base64url) — never leaves the host;
- *                            `daemonSecret`: env, then the vault (no recipient), then `secrets.env`
- *   TIMON_VAPID_SUBJECT      `mailto:…` or service URL; env, then the setting
- *                            (default mailto:timon@localhost)
- * Generate the pair once: `node orchestrator/scripts/generate-vapid.mjs`.
- * Without the keys the whole module is inert (nothing sent, no loud error).
+ * The VAPID pair stays with the daemon (`push` area): this package asks for a
+ * message to be sent, and never holds the private key.
  */
 import { randomUUID } from 'node:crypto';
-import webpush from 'web-push';
-import { dbApi, type NotificationRow, type PushSubscriptionRow } from '../../db.js';
-import { settingStr } from '../../settings.js';
-import type { PushFanoutResult } from '../../notifications.js';
-import { relayedMachineId } from '../../machines/relayed.js';
-import { daemonSecret } from '../../secrets/daemon-secret.js';
-
-export type VapidKeys = { publicKey: string; privateKey: string; subject: string };
-
-/** The VAPID material, or null when the pair is incomplete. */
-export function resolveVapidKeys(): VapidKeys | null {
-  const publicKey = (process.env.TIMON_VAPID_PUBLIC_KEY ?? settingStr('TIMON_VAPID_PUBLIC_KEY') ?? '').trim();
-  const privateKey = daemonSecret('TIMON_VAPID_PRIVATE_KEY');
-  if (!publicKey || !privateKey) return null;
-  const subject = (process.env.TIMON_VAPID_SUBJECT ?? settingStr('TIMON_VAPID_SUBJECT') ?? '').trim() || 'mailto:timon@localhost';
-  return { publicKey, privateKey, subject };
-}
-
-let configured: boolean | null = null;
-let publicKey = '';
-
-function ensureConfigured(): boolean {
-  if (configured !== null) return configured;
-  const keys = resolveVapidKeys();
-  if (!keys) {
-    configured = false;
-    console.log('[push] disabled — TIMON_VAPID_PUBLIC_KEY / TIMON_VAPID_PRIVATE_KEY missing');
-    return false;
-  }
-  try {
-    webpush.setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
-  } catch (err) {
-    configured = false;
-    console.warn('[push] invalid VAPID keys:', (err as Error).message);
-    return false;
-  }
-  publicKey = keys.publicKey;
-  configured = true;
-  console.log('[push] active (VAPID configured)');
-  return true;
-}
-
-export function isPushConfigured(): boolean {
-  return ensureConfigured();
-}
-
-/** Public key served to the browser for `pushManager.subscribe()`. */
-export function getVapidPublicKey(): string | null {
-  return ensureConfigured() ? publicKey : null;
-}
+import type { NotificationRow, PushSubscriptionRow } from '../../../orchestrator/src/db.js';
+import type { PushFanoutResult } from '../../../orchestrator/src/notifications.js';
+import { timon } from './timon.js';
 
 /**
  * A notification's deep link, RELATIVE to the origin.
@@ -121,7 +64,7 @@ export function notificationHref(n: Pick<NotificationRow, 'mission_id' | 'task_i
 const PLUGIN_SPAWN_ANCHOR = /^plugin-spawn:(.+)$/;
 
 /**
- * A new outbound host for a mission (`egress/service.ts`, TODO #590): the card
+ * A new outbound host for a mission (`egress/service.ts`): the card
  * opens the mission's chat with its Network view. Not `&highlight=`: that one
  * names a card of the thread, and the chat would page through the whole
  * history looking for it.
@@ -138,7 +81,7 @@ const HUMAN_STEP_ANCHOR = /^human-step:([0-9a-f-]{36})$/i;
 
 /**
  * A third-party launch refused because its program is not the file authorized
- * (`backends/launch-card.ts`, TODO #598): the card opens Settings › AI models ›
+ * (`backends/launch-card.ts`): the card opens Settings › AI models ›
  * Backends on that provider, where the re-authorization is confirmed.
  */
 const PROVIDER_LAUNCH_ANCHOR = /^provider-launch:(.+)$/;
@@ -153,7 +96,7 @@ const FORGE_PROPOSAL_ANCHOR = /^forge-proposal:([a-z0-9][a-z0-9._-]*):([0-9a-f-]
 
 /**
  * The consent card a plugin raises when a secret it asks for is only shared
- * `global` (`secrets/plugins.ts`, TODO #531/#597): it opens the Secrets page
+ * `global` (`secrets/plugins.ts`): it opens the Secrets page
  * with the grant pre-filled, for the operator to confirm. The anchor itself
  * stays as is — it is what closes the card once the grant exists. A secret
  * name never holds `:`, so the last one splits the plugin id from it.
@@ -174,10 +117,6 @@ export function pushTagForAnchor(anchor: string): string {
   return `timon-anchor-${anchor}`;
 }
 
-function toWebPushSubscription(row: PushSubscriptionRow): webpush.PushSubscription {
-  return { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } };
-}
-
 /** 404/410 = the subscription no longer exists on the browser's push service.
  *  Keeping it would retry a dead endpoint forever, on every notification. */
 function isGone(statusCode: number | undefined): boolean {
@@ -192,19 +131,19 @@ const EMPTY_FANOUT: PushFanoutResult = {
 
 async function sendRaw(row: PushSubscriptionRow, payload: unknown): Promise<SendResult> {
   try {
-    await webpush.sendNotification(toWebPushSubscription(row), JSON.stringify(payload), { TTL: 900 });
-    dbApi.setPushSubscriptionError(row.id, null);
+    await timon.push.send(row, payload);
+    timon.push.setSubscriptionError(row.id, null);
     return { status: 'sent', error: null };
   } catch (err) {
     const e = err as { statusCode?: number; message?: string };
     const label = row.device_label ?? row.id.slice(0, 8);
     if (isGone(e.statusCode)) {
-      dbApi.deletePushSubscription(row.id);
+      timon.push.deleteSubscription(row.id);
       console.log(`[push] subscription purged (${e.statusCode}) — ${label}`);
       return { status: 'gone', error: null };
     }
     const detail = `${e.statusCode ?? '?'} ${e.message ?? 'unknown error'}`;
-    dbApi.setPushSubscriptionError(row.id, detail);
+    timon.push.setSubscriptionError(row.id, detail);
     console.warn(`[push] send failed — ${label}: ${detail}`);
     return { status: 'failed', error: detail };
   }
@@ -230,9 +169,9 @@ export async function pushNotification(
   },
 ): Promise<PushFanoutResult> {
   if (n.type !== 'action_required') return { ...EMPTY_FANOUT };
-  if (!ensureConfigured()) return { ...EMPTY_FANOUT };
+  if (!timon.push.isConfigured()) return { ...EMPTY_FANOUT };
 
-  const subs = dbApi.listPushSubscriptions();
+  const subs = timon.push.listSubscriptions();
   const result: PushFanoutResult = {
     ...EMPTY_FANOUT, configured: true, targeted: subs.length,
   };
@@ -249,19 +188,19 @@ export async function pushNotification(
     permissionId: opts?.permissionId ?? null,
     // A card relayed from another machine of the fleet: the service worker
     // answers it and opens it on THAT machine, not on the active one.
-    machineId: relayedMachineId(n.source),
+    machineId: timon.push.relayedMachineId(n.source),
   };
 
   await Promise.all(
     subs.map(async (sub) => {
       // Idempotent per (notification, subscription) PAIR: a device already
       // served is not notified again, a failing device does not stop the others.
-      if (dbApi.wasPushDelivered(n.id, sub.id)) { result.skipped += 1; return; }
+      if (timon.push.wasDelivered(n.id, sub.id)) { result.skipped += 1; return; }
       const { status, error } = await sendRaw(sub, payload);
       if (status === 'gone') { result.gone += 1; return; } // row deleted, nothing to record
       if (status === 'sent') result.delivered += 1;
       else result.failed += 1;
-      dbApi.recordPushDelivery(n.id, sub.id, status, error);
+      timon.push.recordDelivery(n.id, sub.id, status, error);
     }),
   );
   return result;
@@ -274,8 +213,8 @@ export async function pushNotification(
  * No delivery trace here: it is a transient order, not a notification.
  */
 export async function pushCloseTag(tag: string): Promise<void> {
-  if (!ensureConfigured()) return;
-  const subs = dbApi.listPushSubscriptions();
+  if (!timon.push.isConfigured()) return;
+  const subs = timon.push.listSubscriptions();
   if (subs.length === 0) return;
   const payload = { kind: 'close' as const, tag };
   await Promise.all(subs.map((sub) => sendRaw(sub, payload)));
@@ -288,8 +227,8 @@ export function subscribeDevice(input: {
   auth: string;
   deviceLabel?: string | null;
 }): PushSubscriptionRow {
-  const existing = dbApi.getPushSubscriptionByEndpoint(input.endpoint);
-  return dbApi.upsertPushSubscription({
+  const existing = timon.push.findSubscription(input.endpoint);
+  return timon.push.saveSubscription({
     id: existing?.id ?? randomUUID(),
     endpoint: input.endpoint,
     p256dh: input.p256dh,
@@ -299,5 +238,5 @@ export function subscribeDevice(input: {
 }
 
 export function unsubscribeDevice(endpoint: string): boolean {
-  return dbApi.deletePushSubscriptionByEndpoint(endpoint);
+  return timon.push.deleteSubscriptionByEndpoint(endpoint);
 }

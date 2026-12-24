@@ -182,10 +182,6 @@
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
-      },
       "@timon/memory": {
         "label": "Memoria",
         "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voz",
         "description": "Síntesis de voz para la salida de las misiones."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
       }
     }
   },

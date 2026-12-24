@@ -4,10 +4,10 @@
  * card opens one page on the phone and another in the rail.
  */
 // Isolates TIMON_HOME BEFORE any module touching Timon state (see test-home.ts).
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { notificationHref } from './push.js';
+import { notificationHref } from '../../../plugins/web-push/src/push.js';
 
 const none = { mission_id: null, task_id: null };
 

@@ -1,18 +1,18 @@
 /**
- * Where the VAPID keys come from (TODO #545). The private key is read from the
+ * Where the VAPID keys come from. The private key is read from the
  * env, then from the vault where SECRETS.md tells the operator to store it —
  * never from whatever `.env` sits next to the daemon's working directory.
  */
 // Isolates TIMON_HOME BEFORE any module touching Timon state (see test-home.ts).
-import '../../test-home.js';
+import './test-home.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveVapidKeys } from './push.js';
-import { createSecret } from '../../secrets/store.js';
-import { setActiveModules, resetActiveModules } from '../../kernel/module-state.js';
+import { resolveVapidKeys } from './web-push-sender.js';
+import { createSecret } from './secrets/store.js';
+import { setActiveModules, resetActiveModules } from './kernel/module-state.js';
 
 const KEYS = ['TIMON_VAPID_PUBLIC_KEY', 'TIMON_VAPID_PRIVATE_KEY', 'TIMON_VAPID_SUBJECT'] as const;
 for (const key of KEYS) delete process.env[key];

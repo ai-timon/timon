@@ -105,6 +105,14 @@ const PACKAGES: Package[] = [
       return () => assert.equal(getOutcome(todo.id).public_note, 'Next version.', 'the outcome is still there');
     },
   },
+  {
+    module: '@timon/web-push',
+    route: '/api/push/config',
+    seed() {
+      const device = dbApi.upsertPushSubscription({ id: randomUUID(), endpoint: `https://push.example.test/${randomUUID()}`, p256dh: 'key', auth: 'auth', deviceLabel: 'Phone' });
+      return () => assert.equal(dbApi.getPushSubscriptionByEndpoint(device.endpoint)?.device_label, 'Phone', 'the device is still subscribed');
+    },
+  },
 ];
 
 const allShipped = resolveBuiltins({ release: null });

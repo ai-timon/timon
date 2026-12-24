@@ -4324,22 +4324,6 @@
     "nudgeBody": "Compacta ahora para seguir con un contexto más corto.",
     "nudgeAction": "Compactar"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push no está disponible aquí: requiere un origen HTTPS (por ejemplo, una dirección de Tailscale) o localhost.",
-    "disabled": "Push no está configurado en el servidor: faltan las claves VAPID (TIMON_VAPID_PUBLIC_KEY y TIMON_VAPID_PRIVATE_KEY en el almacén de secretos). Reinicia el servicio una vez definidas.",
-    "denied": "Las notificaciones están bloqueadas para este sitio. Vuelve a permitirlas en los ajustes del navegador y recarga la página.",
-    "serverRefused": "El servidor rechazó la suscripción.",
-    "enabled": "Notificaciones activadas en este dispositivo.",
-    "disabledHere": "Notificaciones desactivadas en este dispositivo.",
-    "sent": "Enviado a {count, plural, one {# dispositivo} other {# dispositivos}}.",
-    "failed": "error",
-    "on": "Las notificaciones están activadas en este dispositivo",
-    "off": "Las notificaciones están desactivadas en este dispositivo",
-    "test": "Probar",
-    "turnOff": "Desactivar",
-    "turnOn": "Activar las notificaciones en este dispositivo"
-  },
   "telemetrySettings": {
     "tab": "Privacidad",
     "title": "Estadísticas de uso anónimas",

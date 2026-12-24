@@ -165,6 +165,10 @@
       "tts": {
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
+      },
+      "web-push": {
+        "label": "Web 推送",
+        "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"
       }
     },
     "modules": {
@@ -219,10 +223,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/web-push": {
-        "label": "Web 推送",
-        "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"
       },
       "@timon/memory": {
         "label": "记忆",

@@ -1,11 +1,7 @@
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useState } from 'react';
 import { BellRing, BellOff, Loader2, Send } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { isZoneVisible, useCapabilities } from '@/lib/capabilities';
-import { t } from '@/lib/i18n';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, cn } from '@timon/ui';
+import { t } from './strings.js';
 
 /**
  * Web Push opt-in, per DEVICE.
@@ -31,7 +27,7 @@ function urlBase64ToBytes(base64: string): ArrayBuffer {
 
 /** A readable label to tell devices apart in the subscriptions table. */
 function deviceLabel(): string {
-  if (typeof navigator === 'undefined') return 'inconnu';
+  if (typeof navigator === 'undefined') return 'unknown';
   const ua = navigator.userAgent;
   const os = /Android/i.test(ua)
     ? 'Android'
@@ -43,7 +39,7 @@ function deviceLabel(): string {
     ? 'macOS'
     : /Linux/i.test(ua)
     ? 'Linux'
-    : 'autre';
+    : 'other';
   const browser = /Edg\//.test(ua)
     ? 'Edge'
     : /OPR\//.test(ua)
@@ -56,17 +52,13 @@ function deviceLabel(): string {
     ? 'Firefox'
     : /Safari\//.test(ua)
     ? 'Safari'
-    : 'navigateur';
+    : 'browser';
   return `${os} · ${browser}`;
 }
 
 type State = 'loading' | 'unsupported' | 'disabled' | 'off' | 'on' | 'denied';
 
 export function PushToggle() {
-  // `web-push` module off: `/api/ui/push/config` no longer exists. The fetch
-  // would fall back to the `disabled` state ("VAPID not configured"), a
-  // message that would lie about the cause: here there is no push at all.
-  const caps = useCapabilities();
   const [state, setState] = useState<State>('loading');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -136,12 +128,12 @@ export function PushToggle() {
         // The browser subscription exists but the server does not know it: undo
         // it, or the UI would show "enabled" for a dead channel.
         await sub.unsubscribe().catch(() => {});
-        setMessage(t('pushToggle.serverRefused'));
+        setMessage(t('serverRefused'));
         setState('off');
         return;
       }
       setState('on');
-      setMessage(t('pushToggle.enabled'));
+      setMessage(t('enabled'));
     } catch (err) {
       setMessage((err as Error).message);
     } finally {
@@ -165,7 +157,7 @@ export function PushToggle() {
         await sub.unsubscribe().catch(() => {});
       }
       setState('off');
-      setMessage(t('pushToggle.disabledHere'));
+      setMessage(t('disabledHere'));
     } finally {
       setBusy(false);
     }
@@ -177,7 +169,7 @@ export function PushToggle() {
     try {
       const r = await fetch('/api/ui/push/test', { method: 'POST', cache: 'no-store' });
       const j = (await r.json()) as { devices?: number; error?: string };
-      setMessage(r.ok ? t('pushToggle.sent', { count: j.devices ?? 0 }) : (apiErrorMessage(j, t('pushToggle.failed'))));
+      setMessage(r.ok ? t('sent', { count: j.devices ?? 0 }) : (apiErrorMessage(j, t('failed'))));
     } catch (err) {
       setMessage((err as Error).message);
     } finally {
@@ -187,14 +179,11 @@ export function PushToggle() {
 
   const box = 'rounded-xl border border-border/60 bg-panel-card/80 px-4 py-3';
 
-  // After the hooks, never before.
-  if (!isZoneVisible(caps, 'settings.push')) return null;
-
   if (state === 'loading') {
     return (
       <div className={cn(box, 'flex items-center gap-2 text-muted-foreground')}>
         <Loader2 className="size-4 animate-spin" />
-        <span className="text-xs">{t('pushToggle.loading')}</span>
+        <span className="text-xs">{t('loading')}</span>
       </div>
     );
   }
@@ -202,7 +191,7 @@ export function PushToggle() {
   if (state === 'unsupported') {
     return (
       <div className={cn(box, 'text-muted-foreground')}>
-        <p className="text-xs">{t('pushToggle.unsupported')}</p>
+        <p className="text-xs">{t('unsupported')}</p>
       </div>
     );
   }
@@ -210,7 +199,7 @@ export function PushToggle() {
   if (state === 'disabled') {
     return (
       <div className={cn(box, 'text-muted-foreground')}>
-        <p className="text-xs">{t('pushToggle.disabled')}</p>
+        <p className="text-xs">{t('disabled')}</p>
       </div>
     );
   }
@@ -218,7 +207,7 @@ export function PushToggle() {
   if (state === 'denied') {
     return (
       <div className={cn(box, 'text-muted-foreground')}>
-        <p className="text-xs">{t('pushToggle.denied')}</p>
+        <p className="text-xs">{t('denied')}</p>
       </div>
     );
   }
@@ -232,7 +221,7 @@ export function PushToggle() {
             state === 'on' ? 'bg-emerald-400' : 'bg-muted-foreground/40',
           )}
         />
-        {state === 'on' ? t('pushToggle.on') : t('pushToggle.off')}
+        {state === 'on' ? t('on') : t('off')}
       </span>
       <div className="ml-auto flex items-center gap-2">
         {state === 'on' ? (
@@ -243,7 +232,7 @@ export function PushToggle() {
               onClick={sendTest}
               className="flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             >
-              <Send className="size-3" /> {t('pushToggle.test')}
+              <Send className="size-3" /> {t('test')}
             </button>
             <button
               type="button"
@@ -251,7 +240,7 @@ export function PushToggle() {
               onClick={disable}
               className="flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             >
-              <BellOff className="size-3" /> {t('pushToggle.turnOff')}
+              <BellOff className="size-3" /> {t('turnOff')}
             </button>
           </>
         ) : (
@@ -262,7 +251,7 @@ export function PushToggle() {
             className="flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/15 px-2.5 py-1 text-[11.5px] text-primary transition-colors hover:bg-primary/25 disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-3 animate-spin" /> : <BellRing className="size-3" />}
-            {t('pushToggle.turnOn')}
+            {t('turnOn')}
           </button>
         )}
       </div>

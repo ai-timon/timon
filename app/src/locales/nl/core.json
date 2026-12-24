@@ -4324,22 +4324,6 @@
     "nudgeBody": "Comprimeer nu om verder te gaan met een kortere context.",
     "nudgeAction": "Comprimeren"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
-    "disabled": "Push is niet ingesteld op de server: de VAPID-sleutels ontbreken (TIMON_VAPID_PUBLIC_KEY, en TIMON_VAPID_PRIVATE_KEY in de kluis). Herstart de dienst zodra ze zijn ingesteld.",
-    "denied": "Meldingen zijn geblokkeerd voor deze site. Sta ze opnieuw toe in de browserinstellingen en herlaad de pagina.",
-    "serverRefused": "De server weigerde het abonnement.",
-    "enabled": "Meldingen ingeschakeld voor dit apparaat.",
-    "disabledHere": "Meldingen uitgeschakeld voor dit apparaat.",
-    "sent": "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
-    "failed": "mislukt",
-    "on": "Meldingen staan aan voor dit apparaat",
-    "off": "Meldingen staan uit voor dit apparaat",
-    "test": "Testen",
-    "turnOff": "Uitschakelen",
-    "turnOn": "Meldingen inschakelen voor dit apparaat"
-  },
   "telemetrySettings": {
     "tab": "Privacy",
     "title": "Anonieme gebruiksstatistieken",

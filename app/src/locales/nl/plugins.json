@@ -182,10 +182,6 @@
         "label": "Meldingen",
         "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
       },
-      "@timon/web-push": {
-        "label": "Webpush",
-        "description": "Systeemmeldingen op je telefoon, via Web Push. Vereist het meldingencentrum en VAPID-sleutels."
-      },
       "@timon/memory": {
         "label": "Geheugen",
         "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Spraak",
         "description": "Tekst-naar-spraak voor de uitvoer van missies."
+      },
+      "web-push": {
+        "label": "Webpush",
+        "description": "Systeemmeldingen op je telefoon, via Web Push. Vereist het meldingencentrum en VAPID-sleutels."
       }
     }
   },

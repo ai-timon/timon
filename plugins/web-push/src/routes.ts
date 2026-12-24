@@ -1,25 +1,22 @@
-/**
- * Module `web-push` — the Web Push subscription routes.
- *
- * Bodies extracted verbatim from `plugins-bundled/notifications/routes.ts`.
- */
-import { daemonMessage } from '../../daemon-message.js';
+/** The Web Push subscription routes: this device's opt-in, and a test message. */
 import type { Router } from 'express';
-import { dbApi } from '../../db.js';
-import { createNotification } from '../../notifications.js';
-import { getVapidPublicKey, isPushConfigured, subscribeDevice, unsubscribeDevice } from './push.js';
-import { apiError } from '../../api-error.js';
+import { subscribeDevice, unsubscribeDevice } from './push.js';
+import { timon } from './timon.js';
 
 export function registerRoutes(app: Router): void {
+  const { apiError } = timon.kit;
+  const { create: createNotification, daemonMessage } = timon.notifications;
+  const { isConfigured: isPushConfigured, listSubscriptions, publicKey } = timon.push;
+
   app.get('/api/push/config', (_req, res) => {
     // The PUBLIC key is meant to be exposed: the browser needs it for
     // `pushManager.subscribe()`. The private one never leaves the host.
-    res.json({ enabled: isPushConfigured(), public_key: getVapidPublicKey() });
+    res.json({ enabled: isPushConfigured(), public_key: publicKey() });
   });
 
   app.get('/api/push/subscriptions', (_req, res) => {
     // No keys in the response: the UI only needs the device's identity.
-    const subs = dbApi.listPushSubscriptions().map((s) => ({
+    const subs = listSubscriptions().map((s) => ({
       id: s.id,
       endpoint: s.endpoint,
       device_label: s.device_label,
@@ -72,6 +69,6 @@ export function registerRoutes(app: Router): void {
       message: daemonMessage('push_test'),
     });
     if (!n) { res.status(503).json(apiError('notifications_disabled', 'notifications module disabled')); return; }
-    res.json({ ok: true, id: n.id, devices: dbApi.listPushSubscriptions().length });
+    res.json({ ok: true, id: n.id, devices: listSubscriptions().length });
   });
 }

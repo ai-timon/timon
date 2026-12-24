@@ -182,10 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
-      },
       "@timon/memory": {
         "label": "Memoria",
         "description": "Regole di memoria a lungo termine e audit di ciò che viene iniettato nelle missioni."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voce",
         "description": "Sintesi vocale per l’output delle missioni."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
       }
     }
   },

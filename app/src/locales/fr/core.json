@@ -4598,22 +4598,6 @@
     "nudgeBody": "Compacte maintenant pour continuer avec un contexte réduit.",
     "nudgeAction": "Compacter"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost.",
-    "disabled": "Push non configuré côté serveur : les clés VAPID manquent (TIMON_VAPID_PUBLIC_KEY, et TIMON_VAPID_PRIVATE_KEY dans le coffre). Redémarre le service une fois qu'elles sont posées.",
-    "denied": "Notifications refusées pour ce site. Réautorise-les dans les réglages du navigateur, puis recharge la page.",
-    "serverRefused": "Le serveur a refusé l'abonnement.",
-    "enabled": "Notifications activées sur cet appareil.",
-    "disabledHere": "Notifications désactivées sur cet appareil.",
-    "sent": "Envoyé à {count, plural, one {# appareil} other {# appareils}}.",
-    "failed": "échec",
-    "on": "Notifications actives sur cet appareil",
-    "off": "Notifications inactives sur cet appareil",
-    "test": "Tester",
-    "turnOff": "Désactiver",
-    "turnOn": "Activer les notifications sur cet appareil"
-  },
   "privacySettings": {
     "section": "Conservé sur cet ordinateur",
     "history": {

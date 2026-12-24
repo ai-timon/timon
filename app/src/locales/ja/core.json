@@ -4324,22 +4324,6 @@
     "nudgeBody": "今すぐ圧縮すると、短いコンテキストで続けられます。",
     "nudgeAction": "圧縮"
   },
-  "pushToggle": {
-    "loading": "プッシュ…",
-    "unsupported": "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。",
-    "disabled": "サーバーでプッシュが設定されていません: VAPID キーがありません (TIMON_VAPID_PUBLIC_KEY と、保管庫の TIMON_VAPID_PRIVATE_KEY)。設定したらサービスを再起動してください。",
-    "denied": "このサイトの通知はブロックされています。ブラウザーの設定で再度許可してから、ページを再読み込みしてください。",
-    "serverRefused": "サーバーがサブスクリプションを拒否しました。",
-    "enabled": "このデバイスの通知をオンにしました。",
-    "disabledHere": "このデバイスの通知をオフにしました。",
-    "sent": "{count} 台のデバイスに送信しました。",
-    "failed": "失敗",
-    "on": "このデバイスの通知はオンです",
-    "off": "このデバイスの通知はオフです",
-    "test": "テスト",
-    "turnOff": "オフにする",
-    "turnOn": "このデバイスの通知をオンにする"
-  },
   "telemetrySettings": {
     "tab": "プライバシー",
     "title": "匿名の使用状況統計",

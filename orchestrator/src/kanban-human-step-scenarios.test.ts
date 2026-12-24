@@ -49,7 +49,7 @@ import { HUMAN_STEP_TIMEOUT_LINE } from './pipeline-evaluator.js';
 import { closeTask, registerRoutes } from './plugins-bundled/kanban/routes.js';
 import { PluginTaskError, tasksFor } from './plugins/tasks-facade.js';
 import { registerHumanStepRoutes } from './plugins-bundled/kanban/human-step-routes.js';
-import { notificationHref } from './plugins-bundled/web-push/push.js';
+import { notificationHref } from '../../plugins/web-push/src/push.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import type { RequestAuth } from './users/identity.js';
 import { createTestAccount } from '../tests/helpers/accounts.js';

@@ -253,6 +253,10 @@
       "tts": {
         "label": "Voix",
         "description": "Lit les réponses à voix haute."
+      },
+      "web-push": {
+        "label": "Push web",
+        "description": "Envoie vos notifications sur votre téléphone."
       }
     },
     "modules": {
@@ -311,10 +315,6 @@
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/web-push": {
-        "label": "Push web",
-        "description": "Envoie vos notifications sur votre téléphone."
       },
       "@timon/memory": {
         "label": "Mémoire",

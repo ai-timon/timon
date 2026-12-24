@@ -100,6 +100,10 @@
     {
       "pkg": "@timon-ai/plugin-todo-outcomes",
       "source": "../plugins/todo-outcomes"
+    },
+    {
+      "pkg": "@timon-ai/plugin-web-push",
+      "source": "../plugins/web-push"
     }
   ]
 }

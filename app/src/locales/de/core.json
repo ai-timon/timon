@@ -4324,22 +4324,6 @@
     "nudgeBody": "Kompaktiere jetzt, um mit kürzerem Kontext weiterzumachen.",
     "nudgeAction": "Kompaktieren"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost.",
-    "disabled": "Push ist auf dem Server nicht konfiguriert: Die VAPID-Schlüssel fehlen (TIMON_VAPID_PUBLIC_KEY und TIMON_VAPID_PRIVATE_KEY im Tresor). Starte den Dienst neu, sobald sie gesetzt sind.",
-    "denied": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browsereinstellungen wieder und lade die Seite neu.",
-    "serverRefused": "Der Server hat das Abonnement abgelehnt.",
-    "enabled": "Benachrichtigungen für dieses Gerät eingeschaltet.",
-    "disabledHere": "Benachrichtigungen für dieses Gerät ausgeschaltet.",
-    "sent": "An {count, plural, one {# Gerät} other {# Geräte}} gesendet.",
-    "failed": "fehlgeschlagen",
-    "on": "Benachrichtigungen sind für dieses Gerät an",
-    "off": "Benachrichtigungen sind für dieses Gerät aus",
-    "test": "Testen",
-    "turnOff": "Ausschalten",
-    "turnOn": "Benachrichtigungen für dieses Gerät einschalten"
-  },
   "telemetrySettings": {
     "tab": "Datenschutz",
     "title": "Anonyme Nutzungsstatistik",

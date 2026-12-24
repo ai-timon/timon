@@ -182,10 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/web-push": {
-        "label": "Web-Push",
-        "description": "Systembenachrichtigungen auf deinem Telefon, über Web Push. Braucht das Benachrichtigungscenter und VAPID-Schlüssel."
-      },
       "@timon/memory": {
         "label": "Gedächtnis",
         "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Sprachausgabe",
         "description": "Text-to-Speech für die Ausgabe von Missionen."
+      },
+      "web-push": {
+        "label": "Web-Push",
+        "description": "Systembenachrichtigungen auf deinem Telefon, über Web Push. Braucht das Benachrichtigungscenter und VAPID-Schlüssel."
       }
     }
   },

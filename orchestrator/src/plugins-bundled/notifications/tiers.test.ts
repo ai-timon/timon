@@ -15,6 +15,7 @@ import '../../test-home.js';
 import '../../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const { createNotification, notificationsEnabled, registerPushSink,
         closePushFor, closePushForAnchor } = await import('../../notifications.js');
@@ -24,16 +25,14 @@ const { CATALOG } = await import('../../kernel/catalog.js');
 const { planEntries } = await import('../../kernel/registry.js');
 const { config } = await import('../../config/load.js');
 
-test('notifications is std, web-push is opt, and web-push injects notifications', async () => {
+test('notifications is std, and the web-push package requires it', () => {
   const notifications = CATALOG.find((m) => m.id === '@timon/notifications');
-  const webPush = CATALOG.find((m) => m.id === '@timon/web-push');
   assert.equal(notifications?.tier, 'std');
-  assert.equal(webPush?.tier, 'opt');
 
   // Without a notification centre, push has nothing to relay: the dependency
-  // is declared to Cordis, not only documented.
-  const mod = await import('../web-push/index.js');
-  assert.ok(mod.inject?.includes('notifications'));
+  // is declared to the loader, not only documented.
+  const manifest = JSON.parse(readFileSync(new URL('../../../../plugins/web-push/package.json', import.meta.url), 'utf8')) as { timon: { requires?: Record<string, string> } };
+  assert.ok(manifest.timon.requires?.['@timon/notifications']);
 });
 
 test('the catalogue lets notifications be turned off', () => {

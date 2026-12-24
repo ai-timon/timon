@@ -182,10 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."
-      },
       "@timon/memory": {
         "label": "Pamięć",
         "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."
       }
     }
   },

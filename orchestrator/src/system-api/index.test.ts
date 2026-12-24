@@ -47,7 +47,12 @@ const SURFACE: Record<string, string[]> = {
   ],
   kit: ['apiError', 'z'],
   missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
+  notifications: ['create', 'daemonMessage'],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
+  push: [
+    'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey',
+    'recordDelivery', 'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
+  ],
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingBool', 'settingInt', 'settingStr'],
   speech: ['service'],
