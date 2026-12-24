@@ -1771,6 +1771,9 @@ export function readManifest(
   if (manifest.system !== undefined && manifest.apiVersion < REQUIRES_API_VERSION) {
     return fail('manifest', `\`system\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
   }
+  if (manifest.client?.external.includes('@timon/system') && manifest.system === undefined) {
+    return fail('manifest', '`@timon/system` in `client.external` is reserved to packages signed by Timon, which declare `system`');
+  }
   if (manifest.license.features !== undefined && manifest.apiVersion < LICENSE_FEATURES_API_VERSION) {
     return fail('manifest', `\`license.features\` needs \`apiVersion: ${LICENSE_FEATURES_API_VERSION}\` or later`);
   }

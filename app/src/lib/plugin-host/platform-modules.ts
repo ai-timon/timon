@@ -54,6 +54,8 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
   'api.js': 'export const api=globalThis.__TIMON_PLATFORM__.api;',
   'theme.js': 'export const theme=globalThis.__TIMON_PLATFORM__.theme;',
   'navigate.js': 'export const navigate=globalThis.__TIMON_PLATFORM__.navigate;',
+  // `@timon/system` (`system-kit.ts`): not part of the contract, so never in its snapshot.
+  'system.js': 'const s=globalThis.__TIMON_PLATFORM__.system;export const announceBrowserAnnotationsPosted=s.announceBrowserAnnotationsPosted,annotationElementLabel=s.annotationElementLabel,newestBrowserAnnotation=s.newestBrowserAnnotation,updateBrowserAnnotationState=s.updateBrowserAnnotationState,annotationPageLabel=s.annotationPageLabel,readAnnotationAttachment=s.readAnnotationAttachment,sseOn=s.sseOn,installPackageStyles=s.installPackageStyles,scopedToPackage=s.scopedToPackage;',
 };
 
 /** Names a module exports, read from its source — the snapshot test compares

@@ -1186,3 +1186,9 @@ test('team: the document is a JSON file of the package, never out of it', () => 
   const nested = readManifest(teamPkg({ team: { manifest: 'pack/team.json' } }));
   assert.ok(nested.ok, nested.ok ? '' : nested.message);
 });
+
+test('`@timon/system` in the browser half is refused to a manifest without `system`', () => {
+  const client = { slots: ['page'], external: ['react', '@timon/system'] };
+  assert.match(refusal(pkg({ apiVersion: 38, client })), /`@timon\/system` .* reserved to packages signed by Timon/);
+  assert.ok(readManifest(pkg({ apiVersion: 38, client, system: ['http'] })).ok);
+});
