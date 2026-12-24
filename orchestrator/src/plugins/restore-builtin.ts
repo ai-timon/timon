@@ -1,6 +1,7 @@
 /** Puts back a shipped plugin the person removed (`removed-builtins.ts`). */
 import { CONFIG_FILE } from '../config/load.js';
 import { PLUGINS_DIR } from '../paths.js';
+import { resolveBuiltins } from './builtin.js';
 import { discoverPlugins } from './loader.js';
 import { editSetting, removedBuiltins, type BuiltinOptions } from './removed-builtins.js';
 
@@ -19,9 +20,12 @@ export function restoreBuiltin(idOrPkg: string, { root = PLUGINS_DIR, ...opts }:
   if (discoverPlugins(root).some((d) => !('refusal' in d) && d.manifest.id === found.id)) {
     throw new RestoreRefusal('installed', `another copy of \`${found.id}\` is installed — remove it first`);
   }
+  const offByDefault = (opts.builtins ?? resolveBuiltins()).find((b) => b.pkg === found.pkg)?.enabledByDefault === false;
   editSetting(found.id, opts.config ?? CONFIG_FILE, (setting) => {
     delete setting.removed;
-    setting.enabled = true;
+    // `true` would also overrule what the machine lacks (`hostCapabilities`): only where it is what turns it on.
+    if (offByDefault) setting.enabled = true;
+    else delete setting.enabled;
   });
   return found.id;
 }

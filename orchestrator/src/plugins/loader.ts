@@ -40,6 +40,7 @@ import type { Context, Fiber } from '@deepseek-ai/cordis';
 import { z } from 'zod';
 import { CONFIG_FILE, editionPreset } from '../config/load.js';
 import { ModuleSettingSchema, type ModuleSetting } from '../config/schema.js';
+import { getHost } from '../host/index.js';
 import { PLUGINS_DIR } from '../paths.js';
 import type { Assert } from '../type-equality.js';
 import { fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
@@ -63,7 +64,7 @@ import { verifyPluginDirectory, type PluginSignature } from './signature.js';
 import { marketplaceKeys } from './marketplace/envelope.js';
 import type { RevocationSubject, RevocationVerdict } from './marketplace/revocation.js';
 import type { BuiltinTrust, ResolvedBuiltin } from './builtin.js';
-import { dependencyOrder, unmetDependency, type RunningVersions } from './dependencies.js';
+import { dependencyOrder, unmetDependency, unmetHost, type RunningVersions } from './dependencies.js';
 import { mountProviderPack, type PackProfileStatus } from './provider-pack.js';
 import { entryUrl, evictRequireCache, treeStamp } from './hot-reload.js';
 import { setPluginSource } from '../kernel/rejection-guard.js';
@@ -469,6 +470,8 @@ function settingOf(v: ModuleSetting | undefined, offByDefault = false): { enable
   return { enabled: offByDefault ? enabled === true : enabled !== false, config: rest };
 }
 
+const isForcedOn = (v: ModuleSetting | undefined): boolean => v === true || (typeof v === 'object' && v !== null && v.enabled === true);
+
 /** What the loader asks of the revocation list in force (`marketplace/revocation-watch.ts`). */
 export type RevocationChecker = { isRevoked(subject: RevocationSubject): RevocationVerdict };
 
@@ -605,6 +608,8 @@ export type PluginLoaderOptions = {
    * part of: what `requires` finds under `@timon/…`. Absent: none.
    */
   modules?: () => RunningVersions;
+  /** What the machine offers, read against `hostCapabilities`. The host adapter's own unless a test injects one. */
+  hostCapabilities?: () => readonly string[];
   /** The Node host halves run on, read against `engines.node`. This process's own unless a test injects one. */
   runtime?: NodeRuntimeFacts;
 };
@@ -873,7 +878,10 @@ export class PluginLoader {
 
       // After the switch on purpose: a plugin nobody wants on is "disabled",
       // whatever it lacks. Its data and its grants wait, as for a revoked one.
-      const unmet = unmetDependency(d.manifest, records, modules, loops.get(id));
+      // As for a module, a person who switched it on by hand knows better than the detection.
+      const forced = isForcedOn(wanted[id]);
+      const unmet = unmetDependency(d.manifest, records, modules, loops.get(id))
+        ?? (forced || !d.manifest.hostCapabilities ? null : unmetHost(d.manifest, (this.opts.hostCapabilities ?? (() => getHost().capabilities()))()));
       if (unmet) {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: 'skipped:dependency', error: unmet });

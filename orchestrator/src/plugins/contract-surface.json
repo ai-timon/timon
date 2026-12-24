@@ -4596,6 +4596,7 @@
         "modifies": "string[]",
         "contains": "string[]",
         "requires?": "Record<string, string> | undefined",
+        "hostCapabilities?": "(\"systemd\" | \"containers\" | \"gui\" | \"git\" | \"grepai\" | \"uvx\" | \"keyring\")[] | undefined",
         "system?": "string[] | undefined",
         "settings": "PluginSetting[]",
         "webhooks?": "PluginWebhookDecl[] | undefined",

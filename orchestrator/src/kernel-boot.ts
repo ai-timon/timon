@@ -45,7 +45,7 @@ import { DB_PATH, TIMON_HOME } from './paths.js';
 import { recordHomeLockPort } from './home-lock.js';
 import { createDataUpdate, ensureUpdateToken, mountDataUpdateRoutes } from './data-update.js';
 import { packagedDaemon, timonVersion } from './data-version.js';
-import { activeModuleIds } from './kernel/module-state.js';
+import { activeModuleIds, setPackagedStates } from './kernel/module-state.js';
 import { createBodyParser } from './kernel/body-parser.js';
 import { createRequestObserver } from './kernel/request-observer.js';
 import { Context } from '@deepseek-ai/cordis';
@@ -94,7 +94,7 @@ import { setLiveDecisions } from './kernel/capabilities.js';
 import { SECRETS_MODULE_ID, VAULT_DISABLED_NOTICE } from './secrets/availability.js';
 import { closePluginSecretCards } from './secrets/plugins.js';
 import { attachBundledReconciler, createBundledReconciler } from './kernel/bundled-reload.js';
-import { PluginLoader, fromMarketplace } from './plugins/loader.js';
+import { PluginLoader, configuredPlugins, fromMarketplace } from './plugins/loader.js';
 import { marketplaceCacheDir } from './plugins/marketplace/store.js';
 import { sharedMarketplaceStore } from './plugins/marketplace/shared.js';
 import { MarketplaceClient } from './plugins/marketplace/client.js';
@@ -111,7 +111,7 @@ import { closePluginLaunchCard } from './backends/launch-card.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed } from './plugins/pubkey.js';
 import { presentBuiltins } from './plugins/removed-builtins.js';
 import { daemonHost } from './plugins/context.js';
-import { attachPluginLoader, galleryPlugins, loaderFromApp, publicPlugins, setGallerySource } from './plugins/runtime.js';
+import { attachPluginLoader, galleryPlugins, loaderFromApp, packagedStatesOf, publicPlugins, setGallerySource } from './plugins/runtime.js';
 import { mascotPartsOf } from './plugins/mascot-packs.js';
 import { setMascotPartSource } from './agent-look.js';
 import { applyLicensedSurfaces } from './kernel/routes/license.js';
@@ -314,6 +314,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       // against the verified release manifest) on every recomposition.
       builtins: () => presentBuiltins(),
       // Modules ship with the product: their version is Timon's.
+      hostCapabilities: () => capabilities,
       modules: () => new Map((activeModuleIds() ?? []).map((id) => [id, timonVersion()])),
       // A provider's update waits until no mission is running on its backends.
       backendsInFlight: () => liveMissionBackends(),
@@ -361,6 +362,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
         }
       },
       onChange: (records) => {
+        setPackagedStates(packagedStatesOf(records, configuredPlugins()));
         // The daemon publishes, not the plugins: the bus is read-only to them.
         bus.publish({ kind: 'plugins_changed', plugins: publicPlugins(loader) });
         const wave = revocationWatch.observe(records);
@@ -379,6 +381,8 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   } catch (err) {
     console.warn('[plugins] cannot load plugins:', (err as Error).message);
   }
+  // Whatever happened above, a former module without a record is not running.
+  setPackagedStates(packagedStatesOf(loaderFromApp(app)?.list() ?? [], configuredPlugins()));
   // No pass ended: no plugin is active, and its work must not wait forever.
   if (!pluginTreeSettled()) settlePluginTree([], []);
   traceBootStep('third-party plugins loaded');

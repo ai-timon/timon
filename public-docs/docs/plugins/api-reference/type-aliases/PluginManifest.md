@@ -100,6 +100,16 @@ API 38 — the plugin's website, an `https://` address.
 
 ***
 
+### hostCapabilities?
+
+> `optional` **hostCapabilities?**: (`"systemd"` \| `"containers"` \| `"gui"` \| `"git"` \| `"grepai"` \| `"uvx"` \| `"keyring"`)[]
+
+API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+switches it on by hand.
+
+***
+
 ### http?
 
 > `optional` **http?**: [`PluginHttpDecl`](PluginHttpDecl.md)

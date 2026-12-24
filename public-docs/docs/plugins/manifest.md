@@ -25,6 +25,7 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 | `modifies` | Informational list of affected surfaces; default `[]` |
 | `contains` | Child manifest IDs for bundles only |
 | `requires` | The plugins, by ID, and Timon modules (`@timon/kanban`) this plugin cannot run without, each with the oldest version that will do. Needs `apiVersion: 38` ([below](#dependencies)) |
+| `hostCapabilities` | What the machine must offer for this plugin to run, as `timon doctor` names it: `systemd`, `containers`, `gui`, `git`, `grepai`, `uvx`, `keyring`. Needs `apiVersion: 38` ([below](#dependencies)) |
 | `system` | Reserved for packages signed by Timon. Any other plugin that sets it is refused |
 | `team.manifest` | Package-relative path of the `timon-agent-import` document of a [team pack](team.md); required for `kind: team`, refused otherwise. Needs `apiVersion: 21` |
 | `settings` | Declarative fields: `key`, `type`, `label`, optional `default`. On the **Settings** tab of the plugin's page, each field is one row: the first sentence of its `label` is the title, the rest shows below it as secondary text, then the value and one action to change it, so keep the first sentence short |
@@ -57,6 +58,14 @@ A plugin that cannot run without another one names it in `requires`, with the ol
 - Nothing is installed for the user. The app refuses to uninstall a plugin another one requires, and names it.
 
 `contains` is something else: it lists the plugins a [bundle](bundle.md) brings with it.
+
+What the machine itself must offer goes in `hostCapabilities`:
+
+```json
+"hostCapabilities": ["git"]
+```
+
+On a machine without it, the plugin stays installed in the state `skipped:dependency`, unless the person switches it on by hand.
 
 ## Presentation
 

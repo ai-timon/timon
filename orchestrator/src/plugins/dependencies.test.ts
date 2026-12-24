@@ -15,21 +15,22 @@ const { daemonHost } = await import('./context.js');
 const { dependencyOrder, versionAtLeast } = await import('./dependencies.js');
 const { PluginLoader } = await import('./loader.js');
 const { readManifest } = await import('./manifest.js');
+const { PACKAGED_MODULES } = await import('../kernel/legacy-ids.js');
 const { planUninstall, UninstallRefusal } = await import('./uninstall-plan.js');
 
-type Fake = { id: string; version?: string; requires?: Record<string, string> };
+type Fake = { id: string; version?: string; requires?: Record<string, string>; hostCapabilities?: string[] };
 
 /** A plugins folder holding packages whose `apply` records that it ran, in order. */
 function installed(t: TestContext, plugins: readonly Fake[]): string {
   const root = mkdtempSync(join(tmpdir(), 'timon-requires-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dependencies: Record<string, string> = {};
-  for (const { id, version = '1.0.0', requires } of plugins) {
+  for (const { id, version = '1.0.0', requires, hostCapabilities } of plugins) {
     const dir = join(root, 'node_modules', id);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
       name: id, version, type: 'module', main: 'index.js',
-      timon: { id, apiVersion: 38, kind: 'behavior', permissions: [], ...(requires ? { requires } : {}) },
+      timon: { id, apiVersion: 38, kind: 'behavior', permissions: [], ...(requires ? { requires } : {}), ...(hostCapabilities ? { hostCapabilities } : {}) },
     }));
     writeFileSync(join(dir, 'index.js'), `export function apply() { (globalThis.__requiresTrace ??= []).push(${JSON.stringify(id)}); }\n`);
     dependencies[id] = 'file:fake';
@@ -38,7 +39,7 @@ function installed(t: TestContext, plugins: readonly Fake[]): string {
   return root;
 }
 
-async function loaderOn(t: TestContext, dir: string, opts: { plugins?: () => Record<string, ModuleSetting>; modules?: () => Map<string, string> } = {}) {
+async function loaderOn(t: TestContext, dir: string, opts: { plugins?: () => Record<string, ModuleSetting>; modules?: () => Map<string, string>; hostCapabilities?: () => string[] } = {}) {
   const ctx = new Context();
   await ctx.plugin(createHttpPlugin(express()));
   const loader = new PluginLoader(ctx, { dir, host: daemonHost(ctx), allowUnsigned: () => true, plugins: () => ({}), ...opts });
@@ -145,4 +146,33 @@ test('a plugin another one requires is not uninstalled', (t) => {
   assert.throws(() => planUninstall('bbb', { root, config, builtins: [] }), (err) =>
     err instanceof UninstallRefusal && err.code === 'required' && err.requiredBy.join() === 'aaa');
   assert.equal(planUninstall('aaa', { root, config, builtins: [] }).id, 'aaa');
+});
+
+test('a machine without what the manifest asks of it leaves the plugin stopped, unless a person switches it on', async (t) => {
+  let plugins: Record<string, ModuleSetting> = {};
+  let offered: string[] = [];
+  const dir = installed(t, [{ id: 'aaa', hostCapabilities: ['git', 'gui'] }]);
+  const loader = await loaderOn(t, dir, { plugins: () => plugins, hostCapabilities: () => offered });
+  offered = ['git'];
+  const [record] = await loader.update();
+  assert.equal(record?.reason, 'skipped:dependency');
+  assert.equal(record?.error, 'host capability unavailable: gui');
+  plugins = { aaa: true };
+  assert.equal(states(await loader.update()).aaa, 'active');
+  plugins = {};
+  offered = ['git', 'gui'];
+  assert.equal(states(await loader.update()).aaa, 'active');
+  const read = (hostCapabilities: unknown, apiVersion = 38) => readManifest({ timon: { id: 'acme-crm', apiVersion, kind: 'behavior', hostCapabilities } }).ok;
+  assert.equal(read(['git']), true);
+  assert.equal(read(['git'], 37), false);
+  assert.equal(read(['git', 'git']), false);
+  assert.equal(read(['time-machine']), false);
+});
+
+test('a module that became a package is still found under its module name', async (t) => {
+  trace();
+  const [module, id] = Object.entries(PACKAGED_MODULES)[0]!;
+  const loader = await loaderOn(t, installed(t, [{ id: 'aaa', requires: { [module]: '0.1.18' } }, { id }]));
+  assert.deepEqual(states(await loader.update()), { aaa: 'active', [id]: 'active' });
+  assert.deepEqual(trace(), [id, 'aaa']);
 });

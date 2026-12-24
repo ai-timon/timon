@@ -32,6 +32,7 @@ import {
   STANDALONE_MIN_SIZE, STANDALONE_PERMISSIONS, STANDALONE_ROUTE_RE, standaloneAppNameProblem,
 } from '../standalone-apps/format.js';
 import { classifyAddress } from './net-guard.js';
+import type { Capability } from '../host/types.js';
 
 /**
  * Version of the `PluginContext` contract (§10.4) this daemon implements.
@@ -313,7 +314,8 @@ import { classifyAddress } from './net-guard.js';
  * And `scope` on the servers of `ctx.mcpServers`, read only: `all` when a
  * person gave the server to every agent.
  * And `system`, reserved for packages signed by Timon, and `requires`, the plugins and Timon modules a plugin cannot run without,
- * each with the oldest version it works with, and the loader's
+ * each with the oldest version it works with, `hostCapabilities`, what the
+ * machine must offer, and the loader's
  * `skipped:dependency` state when one is missing (docs/SDK-COMPAT.md §192).
  */
 export const PLUGIN_API_VERSION = 38;
@@ -1244,6 +1246,9 @@ const PluginRequiresSchema = z.record(
   z.string().regex(/^\d{1,9}\.\d{1,9}\.\d{1,9}$/, 'invalid version (expected the oldest one that will do, `1.4.0`)'),
 ).refine((map) => Object.keys(map).length <= 20, 'at most 20 dependencies');
 
+/** What a machine may offer, as `timon doctor` names it (`host/types.ts`). */
+const HOST_CAPABILITIES = ['systemd', 'containers', 'gui', 'git', 'grepai', 'uvx', 'keyring'] as const satisfies readonly Capability[];
+
 const PluginClientSchema = z.object({
   /**
    * Slots the browser half has the right to fill. The admission is
@@ -1321,6 +1326,9 @@ export const PluginManifestSchema = z.object({
   contains: z.array(z.string().regex(/^[a-z0-9-]{3,40}$/, 'invalid `contains` id')).default([]),
   /** API 38 — what must run for this plugin to run; see `PluginRequiresSchema`. */
   requires: PluginRequiresSchema.optional(),
+  /** API 38 — what the machine must offer for this plugin to run. */
+  hostCapabilities: z.array(z.enum(HOST_CAPABILITIES)).min(1)
+    .refine((list) => new Set(list).size === list.length, 'duplicate host capability').optional(),
   /** API 38 — areas of the system API, for packages signed by Timon (`system-api/index.ts`). */
   system: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,39}$/, 'invalid system area')).min(1).max(40).optional(),
   settings: z.array(PluginSettingSchema).default([]),
@@ -1767,6 +1775,9 @@ export function readManifest(
       return fail('manifest', `\`requires\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
     }
     if (Object.hasOwn(manifest.requires, manifest.id)) return fail('manifest', `plugin \`${manifest.id}\`: \`requires\` names the plugin itself`);
+  }
+  if (manifest.hostCapabilities !== undefined && manifest.apiVersion < REQUIRES_API_VERSION) {
+    return fail('manifest', `\`hostCapabilities\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
   }
   if (manifest.system !== undefined && manifest.apiVersion < REQUIRES_API_VERSION) {
     return fail('manifest', `\`system\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);

@@ -213,6 +213,12 @@ export type PluginManifest = {
      * `skipped:dependency`; it starts on its own once the dependency runs.
      */
     requires?: Record<string, string> | undefined;
+    /**
+     * API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+     * whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+     * switches it on by hand.
+     */
+    hostCapabilities?: ('systemd' | 'containers' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring')[] | undefined;
     /** API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused. */
     system?: string[] | undefined;
     settings: PluginSetting[];
