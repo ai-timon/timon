@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Restart and rebuild Timon from the interface."
+      },
+      "terminal-web": {
+        "label": "Built-in terminal",
+        "description": "A terminal inside Timon, for the accounts allowed to open one."
       }
     },
     "modules": {
@@ -367,10 +371,6 @@
       "@timon/terminal-native": {
         "label": "Host terminal",
         "description": "Opens a terminal or the file manager on this machine."
-      },
-      "@timon/terminal-web": {
-        "label": "Built-in terminal",
-        "description": "A terminal inside Timon, for the accounts allowed to open one."
       },
       "@timon/ui-documents": {
         "label": "Documents in the chat",

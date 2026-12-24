@@ -250,10 +250,6 @@
         "label": "Host-Terminal",
         "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
       },
-      "@timon/terminal-web": {
-        "label": "Eingebautes Terminal",
-        "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
-      },
       "@timon/ui-documents": {
         "label": "Dokumente im Chat",
         "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
+      },
+      "terminal-web": {
+        "label": "Eingebautes Terminal",
+        "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
       }
     }
   },

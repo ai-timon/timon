@@ -250,10 +250,6 @@
         "label": "호스트 터미널",
         "description": "컴퓨터의 터미널이나 파일 관리자를 데스크톱 창에서 엽니다. 그래픽 세션이 필요합니다."
       },
-      "@timon/terminal-web": {
-        "label": "내장 터미널",
-        "description": "Timon 안의 터미널(데스크톱, 브라우저, 휴대폰)로, 이 컴퓨터에서 셸을 실행합니다. 열 수 있는 권한이 있는 계정 전용입니다."
-      },
       "@timon/ui-documents": {
         "label": "채팅 속 문서",
         "description": "에이전트, 나 또는 플러그인이 대화에 표시하는 대화형 HTML 문서로, 샌드박스 프레임에서 Timon과 격리됩니다."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "데몬",
         "description": "UI에서 오케스트레이터를 다시 시작하고 다시 빌드합니다. systemd가 필요합니다."
+      },
+      "terminal-web": {
+        "label": "내장 터미널",
+        "description": "Timon 안의 터미널(데스크톱, 브라우저, 휴대폰)로, 이 컴퓨터에서 셸을 실행합니다. 열 수 있는 권한이 있는 계정 전용입니다."
       }
     }
   },

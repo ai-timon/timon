@@ -237,6 +237,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
+      },
+      "terminal-web": {
+        "label": "Terminal intégré",
+        "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
       }
     },
     "modules": {
@@ -367,10 +371,6 @@
       "@timon/terminal-native": {
         "label": "Terminal hôte",
         "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
-      },
-      "@timon/terminal-web": {
-        "label": "Terminal intégré",
-        "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
       },
       "@timon/ui-documents": {
         "label": "Documents dans le chat",

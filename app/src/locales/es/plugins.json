@@ -250,10 +250,6 @@
         "label": "Terminal del host",
         "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
       },
-      "@timon/terminal-web": {
-        "label": "Terminal integrado",
-        "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
-      },
       "@timon/ui-documents": {
         "label": "Documentos en el chat",
         "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
+      },
+      "terminal-web": {
+        "label": "Terminal integrado",
+        "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
       }
     }
   },

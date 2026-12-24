@@ -605,13 +605,13 @@ export const SETTINGS: SettingDef[] = [
     label: 'Terminal command',
     description: "Executable launched with the folder as its only argument (hyper, gnome-terminal, x-terminal-emulator…). No shell is interposed." },
 
-  { key: 'TIMON_TERMINAL_WEB_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: '@timon/terminal-web',
+  { key: 'TIMON_TERMINAL_WEB_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: 'terminal-web',
     label: 'Built-in terminal',
     description: "A terminal emulator inside Timon (desktop, browser, phone) running a shell on this machine as the daemon's user. Only accounts holding the \"terminal:open\" permission can open one (the superadmin always can). Disabling it refuses new sessions and attachments." },
-  { key: 'TIMON_TERMINAL_WEB_IDLE_MIN', type: 'int', default: 30, group: 'Terminal', owner: '@timon/terminal-web', unit: 'min',
+  { key: 'TIMON_TERMINAL_WEB_IDLE_MIN', type: 'int', default: 30, group: 'Terminal', owner: 'terminal-web', unit: 'min',
     label: 'Close a detached terminal after',
     description: "A built-in terminal keeps running when its window closes or the phone locks, so a long command finishes. With no window attached for this long, its shell is killed." },
-  { key: 'TIMON_TERMINAL_WEB_SHELL', type: 'string', default: '', group: 'Terminal', owner: '@timon/terminal-web', advanced: true,
+  { key: 'TIMON_TERMINAL_WEB_SHELL', type: 'string', default: '', group: 'Terminal', owner: 'terminal-web', advanced: true,
     label: 'Built-in terminal shell',
     description: "Executable started in each built-in terminal. Empty: your login shell (PowerShell on Windows)." },
 

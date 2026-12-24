@@ -24,7 +24,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   ],
   machine: [
     'resources-guard', 'grepai', 'browser-embedded', 'browser-recording',
-    'computer-use', 'terminal-native', 'terminal-web',
+    'computer-use', 'terminal-native',
   ],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',

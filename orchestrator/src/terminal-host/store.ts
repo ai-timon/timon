@@ -11,7 +11,7 @@
  * here: the routes decide who may act, the store only refuses an owner
  * mismatch.
  */
-import type { PtySpawnOptions, TerminalClient, TerminalSessionInfo, TerminalSessions } from '../../terminal-host/sessions.js';
+import type { PtySpawnOptions, TerminalClient, TerminalSessionInfo, TerminalSessions } from './sessions.js';
 
 export type AttachHandle = {
   input(data: string): void;

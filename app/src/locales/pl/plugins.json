@@ -250,10 +250,6 @@
         "label": "Terminal hosta",
         "description": "Otwiera terminal lub menedżer plików maszyny w oknie pulpitu. Wymaga sesji graficznej."
       },
-      "@timon/terminal-web": {
-        "label": "Wbudowany terminal",
-        "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
-      },
       "@timon/ui-documents": {
         "label": "Dokumenty w czacie",
         "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
+      },
+      "terminal-web": {
+        "label": "Wbudowany terminal",
+        "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
       }
     }
   },

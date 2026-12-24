@@ -149,6 +149,10 @@
       "orchestrator-self": {
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"
+      },
+      "terminal-web": {
+        "label": "内置终端",
+        "description": "在 Timon 的桌面端、浏览器或手机端使用终端，在此设备上运行 shell。仅限有权打开终端的账户使用。"
       }
     },
     "modules": {
@@ -271,10 +275,6 @@
       "@timon/terminal-native": {
         "label": "主机终端",
         "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
-      },
-      "@timon/terminal-web": {
-        "label": "内置终端",
-        "description": "在 Timon 的桌面端、浏览器或手机端使用终端，在此设备上运行 shell。仅限有权打开终端的账户使用。"
       },
       "@timon/ui-documents": {
         "label": "聊天文档",

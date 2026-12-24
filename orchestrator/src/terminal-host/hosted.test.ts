@@ -6,7 +6,7 @@
  * daemon and says so. The last test runs the real host entry as a separate
  * process with a real shell.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -14,11 +14,11 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnInNewSession } from '../../host/detached.js';
-import { hostFiles, readFrames, sendFrame, type HostFiles } from '../../terminal-host/protocol.js';
-import { loadNodePty } from '../../terminal-host/pty.js';
-import { createHostServer, type HostServer } from '../../terminal-host/server.js';
-import { TerminalSessions, type Pty, type PtySpawnOptions, type ServerMessage } from '../../terminal-host/sessions.js';
+import { spawnInNewSession } from '../host/detached.js';
+import { hostFiles, readFrames, sendFrame, type HostFiles } from './protocol.js';
+import { loadNodePty } from './pty.js';
+import { createHostServer, type HostServer } from './server.js';
+import { TerminalSessions, type Pty, type PtySpawnOptions, type ServerMessage } from './sessions.js';
 import { HostedSessions, type HostedOptions } from './hosted.js';
 
 type FakePty = Pty & { written: string[]; emit(data: string): void };
@@ -226,7 +226,7 @@ test('the real host process keeps a running command across a daemon restart', { 
   // would outgrow its 104 bytes. Removed at the end, the runner does not.
   const home = mkdtempSync(join(process.env.TIMON_TEST_REAL_TMPDIR || tmpdir(), 'hosted-real-'));
   const files = hostFiles(home);
-  const entry = fileURLToPath(new URL('../../terminal-host/main.ts', import.meta.url));
+  const entry = fileURLToPath(new URL('./main.ts', import.meta.url));
   let hostPid: number | null = null;
   const launch: HostedOptions['launch'] = async () => {
     const started = await spawnInNewSession({
@@ -234,7 +234,7 @@ test('the real host process keeps a running command across a daemon restart', { 
       cmd: process.execPath,
       args: ['--import', 'tsx', entry],
       env: { ...process.env, TIMON_HOME: home, TIMON_TERMINAL_HOST_EXIT_MS: '5000' },
-      cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+      cwd: fileURLToPath(new URL('../../', import.meta.url)),
       logFile: files.log,
     });
     hostPid = started.pid;
@@ -276,7 +276,7 @@ function readLog(file: string): string {
 }
 
 test('the host runs on the daemon runtime, without the daemon secrets, and Electron runs it as Node', async () => {
-  const { hostEnv, hostEntry } = await import('./index.js');
+  const { hostEnv, hostEntry } = await import('./open.js');
   const env = hostEnv({ PATH: '/usr/bin', TIMON_DAEMON_TOKEN: 'secret', TIMON_HOME: '/elsewhere', NODE_ENV: 'production' }, '38.0.0');
   assert.equal(env.TIMON_DAEMON_TOKEN, undefined);
   assert.equal(env.TIMON_HOME, process.env.TIMON_HOME, 'the home this daemon serves, not an inherited one');

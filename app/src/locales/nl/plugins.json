@@ -250,10 +250,6 @@
         "label": "Hostterminal",
         "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
       },
-      "@timon/terminal-web": {
-        "label": "Ingebouwde terminal",
-        "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
-      },
       "@timon/ui-documents": {
         "label": "Documenten in de chat",
         "description": "Interactieve HTML-documenten die een agent, jij of een plug-in in een gesprek toont, geïsoleerd van Timon in een sandboxframe."
@@ -610,6 +606,10 @@
       "orchestrator-self": {
         "label": "Daemon",
         "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
+      },
+      "terminal-web": {
+        "label": "Ingebouwde terminal",
+        "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
       }
     }
   },

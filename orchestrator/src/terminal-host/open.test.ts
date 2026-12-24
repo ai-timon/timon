@@ -7,7 +7,7 @@
  * The module runs as in the daemon, through the kernel; the host it reconnects
  * to is an in-process host server listening on the test home's endpoint.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -15,16 +15,18 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import express from 'express';
 import { Context } from '@deepseek-ai/cordis';
-import { installDaemonShutdown } from '../../daemon-shutdown.js';
-import { timonVersion } from '../../data-version.js';
-import type { Host } from '../../host/index.js';
-import { createHostPlugin } from '../../kernel/host-service.js';
-import { createHttpPlugin } from '../../kernel/http-service.js';
-import { TIMON_HOME } from '../../paths.js';
-import { hostFiles, newToken } from '../../terminal-host/protocol.js';
-import { createHostServer, type HostServer } from '../../terminal-host/server.js';
-import type { Pty } from '../../terminal-host/sessions.js';
-import * as terminalWeb from './index.js';
+import { installDaemonShutdown } from '../daemon-shutdown.js';
+import { timonVersion } from '../data-version.js';
+import type { Host } from '../host/index.js';
+import { createHostPlugin } from '../kernel/host-service.js';
+import { createHttpPlugin } from '../kernel/http-service.js';
+import { TIMON_HOME } from '../paths.js';
+import { hostFiles, newToken } from './protocol.js';
+import { createHostServer, type HostServer } from './server.js';
+import type { Pty } from './sessions.js';
+import { loadSystemAreas, type SystemApi } from '../system-api/index.js';
+import * as terminalWeb from '../../../plugins/terminal-web/src/index.js';
+import { releaseSessions } from './open.js';
 
 function fakePty(): Pty {
   let onExit: (e: { exitCode: number }) => void = () => {};
@@ -72,8 +74,14 @@ async function startModule(host: HostServer): Promise<{ dispose: () => Promise<v
   const root = new Context();
   await root.plugin(createHttpPlugin(express()));
   await root.plugin(createHostPlugin(fakeHost));
-  await root.plugin({ name: 'stub-db', apply(ctx: Context) { ctx.provide('db', {}); } });
-  const fiber = await root.plugin(terminalWeb);
+  const areas = await loadSystemAreas(['http', 'identity', 'kit', 'terminal']);
+  // As the loader does: the package runs in a fiber of its own.
+  const fiber = await root.plugin({
+    name: 'terminal-web',
+    apply(ctx: Context) {
+      terminalWeb.apply({ timon: areas.open({ pluginId: 'terminal-web', root, ctx }) as SystemApi, effect: (fn) => { ctx.effect(fn); } });
+    },
+  });
   await until(async () => (await connections(host)) > 0);
   return { dispose: async () => { await fiber.dispose(); } };
 }
@@ -118,9 +126,9 @@ test.describe('terminal-web release', { concurrency: false }, () => {
     const store = {
       dispose: async () => { calls.push('dispose'); },
       disconnect: () => { calls.push('disconnect'); },
-    } as unknown as Parameters<typeof terminalWeb.releaseSessions>[0];
-    await terminalWeb.releaseSessions(store, () => true);
-    await terminalWeb.releaseSessions(store, () => false);
+    } as unknown as Parameters<typeof releaseSessions>[0];
+    await releaseSessions(store, () => true);
+    await releaseSessions(store, () => false);
     assert.deepEqual(calls, ['disconnect', 'dispose']);
   });
 });
