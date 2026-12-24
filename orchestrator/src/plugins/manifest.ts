@@ -312,7 +312,7 @@ import { classifyAddress } from './net-guard.js';
  * the `cover` of the items' page value (`ItemPageValue.cover`).
  * And `scope` on the servers of `ctx.mcpServers`, read only: `all` when a
  * person gave the server to every agent.
- * And `requires`, the plugins and Timon modules a plugin cannot run without,
+ * And `system`, reserved for packages signed by Timon, and `requires`, the plugins and Timon modules a plugin cannot run without,
  * each with the oldest version it works with, and the loader's
  * `skipped:dependency` state when one is missing (docs/SDK-COMPAT.md §192).
  */
@@ -1321,6 +1321,8 @@ export const PluginManifestSchema = z.object({
   contains: z.array(z.string().regex(/^[a-z0-9-]{3,40}$/, 'invalid `contains` id')).default([]),
   /** API 38 — what must run for this plugin to run; see `PluginRequiresSchema`. */
   requires: PluginRequiresSchema.optional(),
+  /** API 38 — areas of the system API, for packages signed by Timon (`system-api/index.ts`). */
+  system: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,39}$/, 'invalid system area')).min(1).max(40).optional(),
   settings: z.array(PluginSettingSchema).default([]),
   /** Incoming webhooks, permission `webhooks:receive`. Optional, not
    *  defaulted: manifests built in code before it existed stay valid. */
@@ -1764,7 +1766,10 @@ export function readManifest(
     if (manifest.apiVersion < REQUIRES_API_VERSION) {
       return fail('manifest', `\`requires\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
     }
-    if (manifest.id in manifest.requires) return fail('manifest', `plugin \`${manifest.id}\`: \`requires\` names the plugin itself`);
+    if (Object.hasOwn(manifest.requires, manifest.id)) return fail('manifest', `plugin \`${manifest.id}\`: \`requires\` names the plugin itself`);
+  }
+  if (manifest.system !== undefined && manifest.apiVersion < REQUIRES_API_VERSION) {
+    return fail('manifest', `\`system\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
   }
   if (manifest.license.features !== undefined && manifest.apiVersion < LICENSE_FEATURES_API_VERSION) {
     return fail('manifest', `\`license.features\` needs \`apiVersion: ${LICENSE_FEATURES_API_VERSION}\` or later`);

@@ -246,6 +246,8 @@ export type PluginManifest = {
    * `skipped:dependency`; it starts on its own once the dependency runs.
    */
   requires?: Record<string, string> | undefined;
+  /** API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused. */
+  system?: string[] | undefined;
   settings: PluginSetting[];
   webhooks?: PluginWebhookDecl[] | undefined;
   backends?: unknown[] | undefined;

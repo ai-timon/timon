@@ -56,6 +56,7 @@ import { settlePluginTree } from './plugin-activity.js';
 import type { PluginInactiveCause } from './plugin-standby.js';
 import { closePluginMcpAttachRequests, reconcilePluginMcpConsents } from './mcp-attach.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, type NodeRuntimeFacts } from './node-engine.js';
+import { loadSystemAreas, systemAccess, systemRefusal } from '../system-api/index.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory, type PluginSignature } from './signature.js';
 import { marketplaceKeys } from './marketplace/envelope.js';
@@ -793,6 +794,16 @@ export class PluginLoader {
         continue;
       }
 
+      // Read from who vouches for the files, never from the manifest: neither an
+      // ordinary signature nor developer mode opens the daemon's internals.
+      const internal = systemRefusal(id, d.manifest.system, systemAccess({ shipped: trusted, keyId: base.signature?.keyId ?? null }, keys));
+      if (internal) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:forbidden-inject', error: internal });
+        console.warn(`[plugins] ${id} ignored (forbidden-inject): ${internal}`);
+        continue;
+      }
+
       // Its engines.node excludes the Node it would run on: refused before it
       // settles, so it takes nothing from the package on record (TODO #763).
       const engine = engineRefusal(d, this.opts.runtime ?? currentNodeRuntime());
@@ -1170,12 +1181,22 @@ export class PluginLoader {
       httpHosts: manifest.permissions.includes('http:outbound') ? manifest.http?.hosts.map(({ host }) => host) : undefined,
       mcpServers: manifest.permissions.includes('mcp:attach') ? manifest.mcpServers : undefined,
     });
+    let system: Awaited<ReturnType<typeof loadSystemAreas>> | undefined;
+    try {
+      // Admission granted them (`systemRefusal`).
+      if (manifest.system) system = await loadSystemAreas(manifest.system);
+    } catch (err) {
+      setPluginSpawnStanding(id, null);
+      closeSql?.close();
+      closePublicPaths?.();
+      return this.fail(id, 'failed', `system API not ready: ${(err as Error).message}`);
+    }
     // Isolated context: even an `inject` that escaped the check resolves no
     // internal service (second line of defense, see P.2).
     const fiber = isolateForPlugin(this.root).plugin({
       name: `plugin:${id}`,
       apply: (ctx: Context) => apply(
-        createPluginContext(ctx, { manifest, version, config, builtin, publisher, developer, sqlDb: sqlFacade }, this.opts.host),
+        createPluginContext(ctx, { manifest, version, config, builtin, publisher, developer, sqlDb: sqlFacade, system: system?.open({ pluginId: id, root: this.root, ctx }) }, this.opts.host),
         config,
       ),
     });

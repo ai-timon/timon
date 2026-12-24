@@ -146,11 +146,18 @@ export class HttpService extends Service {
    * the app directly.
    */
   router(prefix = '/'): Router {
+    return this.routerFor(this.ctx, this.ctx.fiber?.name ?? 'unknown', prefix);
+  }
+
+  /**
+   * `router()` for a caller whose own context does not see this service: a
+   * package that holds the system API (`system-api/http.ts`) runs isolated.
+   */
+  routerFor(caller: Context, owner: string, prefix = '/'): Router {
     const router = express.Router();
-    const owner = this.ctx.fiber?.name ?? 'unknown';
     const release = this.claimRoutesOf(router, prefix, owner);
     const remove = this.mount(prefix, router, owner);
-    this.ctx.effect(() => () => { remove(); release(); });
+    caller.effect(() => () => { remove(); release(); });
     return router;
   }
 

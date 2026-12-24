@@ -4596,6 +4596,7 @@
         "modifies": "string[]",
         "contains": "string[]",
         "requires?": "Record<string, string> | undefined",
+        "system?": "string[] | undefined",
         "settings": "PluginSetting[]",
         "webhooks?": "PluginWebhookDecl[] | undefined",
         "backends?": "unknown[] | undefined",

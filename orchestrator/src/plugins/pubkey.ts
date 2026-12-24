@@ -14,6 +14,12 @@ export type PluginPublicKey = {
    * maintainers' own plugin key never speaks for the marketplace.
    */
   marketplace?: true;
+  /**
+   * A key that signs Timon's own removable packages and nothing else: what it
+   * signs may hold the system API (`system-api/index.ts`). Never set on a key
+   * that also signs a third party's package, nor on a marketplace key.
+   */
+  system?: true;
 };
 
 /**

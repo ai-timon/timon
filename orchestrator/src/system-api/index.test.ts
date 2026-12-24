@@ -1,0 +1,112 @@
+/** The system API: which names it opens, and who is refused. */
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { test, type TestContext } from 'node:test';
+import { Context } from '@deepseek-ai/cordis';
+import express from 'express';
+import type { ModuleSetting } from '../config/schema.js';
+import type { PluginPublicKey } from '../plugins/pubkey.js';
+
+const { createHttpPlugin } = await import('../kernel/http-service.js');
+const { daemonHost } = await import('../plugins/context.js');
+const { PluginLoader } = await import('../plugins/loader.js');
+const { PLUGIN_PUBLIC_KEYS } = await import('../plugins/pubkey.js');
+const { hashPluginDirectory } = await import('../plugins/signature.js');
+const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.js');
+
+/** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
+const SURFACE: Record<string, string[]> = {
+  http: ['router'],
+};
+
+test('the system API opens these names and no other', async () => {
+  const root = new Context();
+  const api = (await loadSystemAreas(SYSTEM_AREAS)).open({ pluginId: 'witness', root, ctx: root });
+  assert.deepEqual(Object.fromEntries(Object.entries(api).map(([area, names]) => [area, Object.keys(names).sort()])), SURFACE);
+  await root.fiber.dispose();
+});
+
+const ID = 'internal-witness';
+
+function packaged(t: TestContext, system = ['http']): { root: string; dir: string } {
+  const root = mkdtempSync(join(tmpdir(), 'timon-system-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, 'node_modules', ID);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { [ID]: 'file:fake' } }));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    name: ID, version: '1.0.0', type: 'module', main: 'index.js',
+    timon: { id: ID, apiVersion: 38, kind: 'behavior', system },
+  }));
+  writeFileSync(join(dir, 'index.js'), `export function apply(ctx) {
+    ctx.timon.http.router().get('/api/internal-witness', (_req, res) => res.json({ areas: Object.keys(ctx.timon) }));
+  }\n`);
+  return { root, dir };
+}
+
+function signed(dir: string, flags: Pick<PluginPublicKey, 'system' | 'marketplace'>): PluginPublicKey[] {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const hash = hashPluginDirectory(dir);
+  writeFileSync(join(dir, 'SIGNATURE'), JSON.stringify({ alg: 'ed25519', keyId: 'witness-key', hash, sig: sign(null, Buffer.from(hash, 'hex'), privateKey).toString('base64') }));
+  return [{ keyId: 'witness-key', publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(), ...flags }];
+}
+
+async function daemon(t: TestContext, dir: string, opts: { keys?: PluginPublicKey[]; unsigned?: boolean; plugins?: () => Record<string, ModuleSetting> }) {
+  const app = express();
+  const ctx = new Context();
+  await ctx.plugin(createHttpPlugin(app));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const loader = new PluginLoader(ctx, {
+    dir, host: daemonHost(ctx), publicKeys: opts.keys ?? [], allowUnsigned: () => opts.unsigned === true, plugins: opts.plugins ?? (() => ({})),
+  });
+  t.after(async () => { await loader.dispose(); server.close(); await ctx.fiber.dispose(); });
+  return { loader, get: () => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/internal-witness`) };
+}
+
+test('a third party never holds it: unsigned in developer mode, signed by an ordinary key, or by the marketplace', async (t) => {
+  const cases: Array<[string, (dir: string) => { keys?: PluginPublicKey[]; unsigned?: boolean }]> = [
+    ['developer mode', () => ({ unsigned: true })],
+    ['ordinary key', (dir) => ({ keys: signed(dir, {}) })],
+    ['marketplace key', (dir) => ({ keys: signed(dir, { marketplace: true }) })],
+    ['marketplace key flagged by mistake', (dir) => ({ keys: signed(dir, { marketplace: true, system: true }) })],
+  ];
+  for (const [label, how] of cases) {
+    const { root, dir } = packaged(t);
+    const { loader, get } = await daemon(t, root, how(dir));
+    const [record] = await loader.update();
+    assert.equal(record?.reason, 'skipped:forbidden-inject', label);
+    assert.match(record?.error ?? '', /reserved for packages signed by Timon/, label);
+    assert.equal((await get()).status, 404, `${label}: nothing of it ran`);
+  }
+});
+
+test('a package signed by a system key holds the areas it names, and its routes leave with it', async (t) => {
+  const { root, dir } = packaged(t);
+  let plugins: Record<string, ModuleSetting> = {};
+  const { loader, get } = await daemon(t, root, { keys: signed(dir, { system: true }), plugins: () => plugins });
+  assert.equal((await loader.update())[0]?.state, 'active');
+  assert.deepEqual(await (await get()).json(), { areas: ['http'] });
+  plugins = { [ID]: false };
+  await loader.update();
+  assert.equal((await get()).status, 404);
+  plugins = {};
+  await loader.update();
+  assert.equal((await get()).status, 200, 'its paths are free again when it comes back');
+});
+
+test('an area this Timon does not have is refused by name', () => {
+  assert.match(systemRefusal(ID, ['http', 'time-machine'], true) ?? '', /time-machine/);
+  assert.equal(systemRefusal(ID, undefined, false), null, 'a plugin that asks for nothing is not concerned');
+});
+
+test('no key of the registry that signs third-party packages opens the system API', () => {
+  assert.equal(PLUGIN_PUBLIC_KEYS.find((key) => key.keyId === 'timon-plugins-2026-11')?.system, undefined);
+  assert.ok(PLUGIN_PUBLIC_KEYS.every((key) => !(key.system && key.marketplace)));
+});

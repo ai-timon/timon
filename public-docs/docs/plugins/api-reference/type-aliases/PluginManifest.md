@@ -307,6 +307,14 @@ API 38 — where a user asks for help: an `https://` address or an e-mail addres
 
 ***
 
+### system?
+
+> `optional` **system?**: `string`[]
+
+API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused.
+
+***
+
 ### team?
 
 > `optional` **team?**: `object`
