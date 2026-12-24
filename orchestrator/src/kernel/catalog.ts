@@ -93,3 +93,16 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   // (the maintainer, 25/10/2026): never part of the Free composition.
   { id: '@timon/machines', name: './plugins-bundled/machines/index.js', tier: 'opt', offByDefault: true, licensed: true, dependsOn: ['@timon/users', '@timon/secrets-vault'] },
 ];
+
+/**
+ * The socle: the modules that never become removable packages. Without one of
+ * them Timon cannot run, cannot put a removed package back (`marketplace`),
+ * cannot repair itself (`updates`) or loses the keys the packages rely on
+ * (`secrets-vault`). Every other module of the catalog is meant to leave it for
+ * a package. This is about removal only: what can be switched off is `tier`.
+ */
+export const SOCLE_MODULES: readonly string[] = [
+  '@timon/db', '@timon/settings', '@timon/http', '@timon/users', '@timon/plugins',
+  '@timon/backends', '@timon/agents', '@timon/missions',
+  '@timon/marketplace', '@timon/updates', '@timon/secrets-vault',
+];
