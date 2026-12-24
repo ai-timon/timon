@@ -56,7 +56,7 @@ const { CATALOG } = await import('./kernel/catalog.js');
 const { planEntries } = await import('./kernel/registry.js');
 const { config } = await import('./config/load.js');
 const { diagnose, formatDoctor, moduleNotes, BINARIES } = await import('./doctor.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 
 test('the pinned dead git really leaves the host without the capability', () => {

@@ -37,7 +37,7 @@ import { writeRoles } from './projects.js';
 import { startTaskChain } from './task-chain.js';
 import { VERIFICATION_MAX_ITERATIONS } from './verification-loop.js';
 import { decodeDaemonMessage } from './daemon-message.js';
-import { registerRoutes } from './plugins-bundled/kanban/routes.js';
+import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { assertCanStart, childrenOf, depsOf, git, mkAgent } from '../tests/helpers/kanban-chain.js';
 await import('../tests/helpers/claude-provider.js');

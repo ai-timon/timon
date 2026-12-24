@@ -21,7 +21,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { db, dbApi } = await import('./db.js');
 const { agentDir } = await import('./paths.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
-const { registerRoutes: kanban } = await import('./plugins-bundled/kanban/routes.js');
+const { registerRoutes: kanban } = await import('../../plugins/kanban/src/routes.js');
 const { landingBranchLocked, withLandingBranchLock } = await import('./landing-lock.js');
 
 const OPERATOR = 'landing-lock-operator-token';

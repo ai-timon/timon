@@ -28,7 +28,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-task-close-test-'));
 
 const { dbApi } = await import('./db.js');
 const { parseReviewVerdict } = await import('./review-verdict.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { CLOSED_TASK_STOP_DELAY_MS } = await import('./kanban/close-task.js');
 const { bus } = await import('./bus.js');
 

@@ -17,7 +17,7 @@ await mountOfficialProviders();
 
 const { dbApi } = await import('../db.js');
 const accounts = await import('../backends/accounts.js');
-const kanbanRoutes = await import('../plugins-bundled/kanban/routes.js');
+const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
 const projectRoutes = await import('../plugins-bundled/projects/routes.js');
 const { writeMeta, readRoles } = await import('../projects.js');
 const { agentConfigRefusal, RESTRICTED } = await import('./privileged-overrides.js');

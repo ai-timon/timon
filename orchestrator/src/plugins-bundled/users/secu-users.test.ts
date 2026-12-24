@@ -50,7 +50,7 @@ registerHttp(app);
 registerNotifs(app);
 registerAgents(app);
 registerMemory(app);
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
 registerKanban(app);
 
 const server = app.listen(0, '127.0.0.1');

@@ -35,7 +35,7 @@ import { maybeCreateDocTask } from './doc-task.js';
 import { taskDepsGate } from './task-deps-gate.js';
 import { decodeDaemonMessage } from './daemon-message.js';
 import { createKanbanPipeline } from './kanban-pipelines.js';
-import { registerRoutes } from './plugins-bundled/kanban/routes.js';
+import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { assertCanStart, childrenOf, git, mkAgent } from '../tests/helpers/kanban-chain.js';
 await import('../tests/helpers/claude-provider.js');

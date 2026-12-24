@@ -17,7 +17,7 @@ import express from 'express';
 import { dbApi } from './db.js';
 import { ensureIntegrationBranch } from './git-integration.js';
 import { agentDir } from './paths.js';
-import { registerPrRoutes } from './plugins-bundled/kanban/pr-routes.js';
+import { registerPrRoutes } from '../../plugins/kanban/src/pr-routes.js';
 import { updateProjectIntegration } from './project-integration.js';
 import { prepareSeriesBranch, SERIES_WORKTREES_ROOT } from './series-integration.js';
 

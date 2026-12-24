@@ -22,9 +22,9 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./routes.js');
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
 const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
-const { registerRoutes: registerBacklog } = await import('../kanban/project-todo-routes.js');
+const { registerRoutes: registerBacklog } = await import('../../../../plugins/kanban/src/project-todo-routes.js');
 const { systemApi } = await import('../../../tests/helpers/system-api.js');
 const { useTimon: useMemory } = await import('../../../../plugins/memory/src/timon.js');
 useMemory(await systemApi('memory'));
