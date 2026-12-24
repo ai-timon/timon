@@ -53,6 +53,7 @@ const AREAS = {
   speech: () => import('./speech.js'),
   terminal: () => import('./terminal.js'),
   upkeep: () => import('./upkeep.js'),
+  workers: () => import('./workers.js'),
 } satisfies Record<string, () => Promise<SystemArea>>;
 
 export type SystemAreaName = keyof typeof AREAS;

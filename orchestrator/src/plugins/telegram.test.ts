@@ -1,8 +1,8 @@
 /**
- * The `telegram` module: what decides to launch (or not) the two workers.
+ * The `telegram` package: what decides to launch (or not) the two workers.
  *
  * In the order of risk:
- *   1. The module is disabled by default. Two pollers on the same bot would
+ *   1. The package is shipped switched off. Two pollers on the same bot would
  *      steal each other's Telegram updates: an active default would silence the channel
  *      the first time the daemon restarts next to the compose stack.
  *   2. Without a configured channel, a silent no-op: no throw, no child.
@@ -13,7 +13,7 @@
  * No test opens a port or reaches Telegram: the host is fake.
  */
 // Isolates TIMON_HOME BEFORE any module that touches TIMON state (see test-home.ts).
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -24,11 +24,18 @@ import { Context } from '@deepseek-ai/cordis';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { setConfig } = await import('../../config/load.js');
-const { createHostPlugin } = await import('../../kernel/host-service.js');
-const { TimonConfigSchema } = await import('../../config/schema.js');
-const telegram = await import('./index.js');
-const web = await import('../web-app/index.js');
+const { setConfig } = await import('../config/load.js');
+const { createHostPlugin } = await import('../kernel/host-service.js');
+const { TimonConfigSchema } = await import('../config/schema.js');
+const telegram = await import('../../../plugins/telegram/src/workers.js');
+const { apply } = await import('../../../plugins/telegram/src/index.js');
+const { useTimon } = await import('../../../plugins/telegram/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { packagedSettings } = await import('../kernel/legacy-ids.js');
+const { resolveBuiltins } = await import('./builtin.js');
+const web = await import('../plugins-bundled/web-app/index.js');
+
+useTimon(await systemApi('telegram'));
 
 type FakeChild = EventEmitter & { pid?: number; kill: () => boolean; killed: boolean };
 
@@ -83,26 +90,22 @@ function configFor(root: string, modules: Record<string, unknown>) {
 async function applyWith(host: unknown) {
   const root = new Context();
   await root.plugin(createHostPlugin(host as never));
-  return root.plugin({ name: telegram.name, inject: telegram.inject, apply: telegram.apply });
+  const timon = await systemApi('telegram', root);
+  return root.plugin({ name: 'telegram', apply: (ctx: Context) => apply({ timon, effect: (setup) => { ctx.effect(setup); } }) });
 }
 
-test('the module is disabled by default: no spawn at boot', async () => {
-  const root = appRoot();
-  const cfg = configFor(root, {});
-  assert.equal(telegram.isEnabled(cfg), false, "a module missing from the table is 'auto', hence disabled here");
-
-  const { host, calls } = fakeHost();
-  await applyWith(host);
-  assert.deepEqual(calls, []);
+test('the package ships switched off: a daemon beside the compose stack takes no update', () => {
+  assert.equal(resolveBuiltins({ release: null }).find((b) => b.pkg === '@timon-ai/plugin-telegram')?.enabledByDefault, false);
 });
 
-test("only an explicit `enabled: true` enables the module: 'auto' and false are not enough", () => {
-  const root = appRoot();
-  assert.equal(telegram.isEnabled(configFor(root, { '@timon/telegram': 'auto' })), false);
-  assert.equal(telegram.isEnabled(configFor(root, { '@timon/telegram': false })), false);
-  assert.equal(telegram.isEnabled(configFor(root, { '@timon/telegram': {} })), false);
-  assert.equal(telegram.isEnabled(configFor(root, { '@timon/telegram': true })), true);
-  assert.equal(telegram.isEnabled(configFor(root, { '@timon/telegram': { enabled: true } })), true);
+test("only an explicit yes of an old config carries over: 'auto', false and an empty object do not enable it", () => {
+  const carried = (setting: unknown) => packagedSettings({ '@timon/telegram': setting }).telegram;
+  assert.equal(carried('auto'), undefined);
+  assert.equal(carried(false), false);
+  assert.deepEqual(carried({}), {}, 'and the loader reads no `enabled: true` in it');
+  assert.equal(carried(true), true);
+  assert.deepEqual(carried({ enabled: true }), { enabled: true });
+  assert.equal(packagedSettings({ telegram: true }).telegram, true, 'the short id of the first configs too');
 });
 
 test('enabled without a configured channel: log and no-op, no throw', async () => {

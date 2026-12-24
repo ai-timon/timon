@@ -50,6 +50,10 @@ const SURFACE: Record<string, string[]> = {
     'isKnownCwd', 'isSameOriginUpgrade', 'openSessions', 'scopeCwd', 'shell',
   ],
   upkeep: ['rule', 'settingInt'],
+  workers: [
+    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
+    'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+  ],
 };
 
 test('the system API opens these names and no other', async () => {

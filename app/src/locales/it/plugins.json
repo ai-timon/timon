@@ -250,10 +250,6 @@
         "label": "App web",
         "description": "Avvia l’interfaccia Next.js come processo figlio del daemon, invece di Compose."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Canale Telegram in ingresso: parla con un agente da una chat."
-      },
       "@timon/gpt-live": {
         "label": "Voce GPT-Live",
         "description": "Conversazione vocale dal vivo con una missione, basata su OpenAI GPT-Live."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Voce",
         "description": "Sintesi vocale per l’output delle missioni."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Canale Telegram in ingresso: parla con un agente da una chat."
       }
     }
   },

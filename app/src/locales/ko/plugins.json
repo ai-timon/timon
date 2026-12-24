@@ -250,10 +250,6 @@
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
-      },
       "@timon/gpt-live": {
         "label": "GPT-Live 음성",
         "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "음성",
         "description": "미션 출력을 음성으로 읽어 줍니다."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
       }
     }
   },

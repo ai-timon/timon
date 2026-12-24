@@ -253,6 +253,10 @@
       "tts": {
         "label": "Voix",
         "description": "Lit les réponses à voix haute."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Parlez à un agent depuis Telegram."
       }
     },
     "modules": {
@@ -383,10 +387,6 @@
       "@timon/web-app": {
         "label": "App web",
         "description": "Fait tourner l'interface web de Timon."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Parlez à un agent depuis Telegram."
       },
       "@timon/gpt-live": {
         "label": "Voix GPT-Live",

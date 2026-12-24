@@ -100,6 +100,11 @@
     {
       "pkg": "@timon-ai/plugin-tts",
       "source": "../plugins/tts"
+    },
+    {
+      "pkg": "@timon-ai/plugin-telegram",
+      "source": "../plugins/telegram",
+      "enabledByDefault": false
     }
   ]
 }

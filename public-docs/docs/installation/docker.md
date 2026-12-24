@@ -21,6 +21,8 @@ The messages of one Telegram chat continue the same mission, so a conversation o
 
 The link between a chat and its mission is stored in `channels.db` in the Timon home, so a restart of the workers or the daemon keeps the conversation. Webhook channels are unchanged: one mission per message.
 
+To run the workers without Compose, stop `telegram-poll` and `reply-worker` first, then enable the **Telegram** plugin: it is installed with Timon, switched off, because two pollers on one bot take each other's messages.
+
 1. Copy `.env.example` to `.env` and configure the values for your installation without committing credentials. The remote API refuses plain HTTP unless you [allow it](#plain-http-on-the-remote-api).
 2. Set `TIMON_HOST_HOME` to the host daemon's data directory; Compose mounts it at `/data/.timon`.
 3. Set the app and reply worker's `ORCHESTRATOR_URL` to the daemon address reachable from containers. The supplied file uses `http://host.docker.internal:3001`; this must match your daemon. The schema's default daemon port is 3000.

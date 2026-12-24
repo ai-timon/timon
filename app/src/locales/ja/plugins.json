@@ -250,10 +250,6 @@
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
-      },
       "@timon/gpt-live": {
         "label": "GPT-Live 音声",
         "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
@@ -610,6 +606,10 @@
       "tts": {
         "label": "読み上げ",
         "description": "ミッションの出力のテキスト読み上げ。"
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
       }
     }
   },

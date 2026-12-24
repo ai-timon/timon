@@ -165,6 +165,10 @@
       "tts": {
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
       }
     },
     "modules": {
@@ -287,10 +291,6 @@
       "@timon/web-app": {
         "label": "Web 应用",
         "description": "将 Next.js 界面作为守护进程的子进程启动，而不使用 Compose。"
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
       },
       "@timon/gpt-live": {
         "label": "GPT-Live 语音",

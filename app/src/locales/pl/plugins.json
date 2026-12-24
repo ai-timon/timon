@@ -250,10 +250,6 @@
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
-      },
       "@timon/gpt-live": {
         "label": "Głos GPT-Live",
         "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
@@ -610,6 +606,10 @@
       "tts": {
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
       }
     }
   },

@@ -37,6 +37,9 @@ const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
+const { CHANNELS_DIR } = await import('../paths.js');
+const { setConfig } = await import('../config/load.js');
+const { TimonConfigSchema } = await import('../config/schema.js');
 const { readMeta, writeMeta } = await import('../projects.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
@@ -49,6 +52,8 @@ type Package = {
   route: string | null;
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
+  /** Shipped switched off: the user turns it on first, and a config that says nothing leaves it off. */
+  offByDefault?: true;
 };
 
 /** The package only reads and acts: it leaves nothing of the user's behind. */
@@ -59,6 +64,15 @@ const watcherIntent = () => {
   const slug = `grepai-${randomUUID()}`;
   writeMeta(slug, { grepai_watch: 'off' });
   return () => assert.equal(readMeta(slug).grepai_watch, 'off');
+};
+
+/** The channel's settings belong to the app. No app beside this config: the workers must not start from a test. */
+const channelConfig = () => {
+  setConfig(TimonConfigSchema.parse({ daemon: { installDir: join(mkdtempSync(join(tmpdir(), 'timon-no-app-')), 'orchestrator') } }));
+  const file = join(CHANNELS_DIR, 'telegram.json');
+  mkdirSync(CHANNELS_DIR, { recursive: true });
+  writeFileSync(file, '{"type":"telegram"}');
+  return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
 };
 
 const PACKAGES: Package[] = [
@@ -89,6 +103,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
+  { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
 ];
 
 const allShipped = resolveBuiltins({ release: null });
@@ -155,14 +170,16 @@ test('every packaged module is shipped, out of the catalog, and passes the cycle
   for (const module of Object.keys(PACKAGED_MODULES)) assert.ok(!CATALOG.some((m) => m.id === module), module);
 });
 
-for (const { module, route, seed } of PACKAGES) {
+for (const { module, route, seed, offByDefault } of PACKAGES) {
   const id = PACKAGED_MODULES[module]!;
   const builtin = allShipped.find((b) => (JSON.parse(readFileSync(join(b.dir, 'package.json'), 'utf8')) as { timon: { id: string } }).timon.id === id)!;
   // Alone: the others register process-wide things a second boot would trip on.
   const shipped = [builtin];
+  const on = offByDefault ? { plugins: { [id]: true } } : {};
 
   test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
     const install = home(t);
+    install.write(on);
     const stillThere = seed();
 
     const first = await boot(t, install, shipped);
@@ -191,6 +208,7 @@ for (const { module, route, seed } of PACKAGES) {
 
   test(`${id}: removed, then installed from the marketplace, signed by Timon`, async (t) => {
     const install = home(t);
+    install.write(on);
     const stillThere = seed();
     markBuiltinRemoved(id, install.config);
     const keys = installSigned(install.root, builtin);
@@ -210,6 +228,12 @@ for (const { module, route, seed } of PACKAGES) {
     const daemon = await boot(t, install, shipped);
     const state = async (config: Record<string, unknown>) => { install.write(config); return (await daemon.record(id))?.state; };
 
+    if (offByDefault) {
+      assert.equal(await state({}), 'disabled');
+      assert.equal(await state({ modules: { [module]: {} } }), 'disabled');
+      assert.equal(await state({ modules: { [module]: true } }), 'active', 'an old config that turned it on');
+      assert.equal(await state({ modules: { [module]: { enabled: true } } }), 'active');
+    }
     assert.equal(await state({ modules: { [module]: false } }), 'disabled');
     assert.equal(inventory(install.root, install.config, shipped).find((p) => p.id === id)?.enabled, false, 'and offline too');
     assert.equal(await state({ modules: { [module]: { enabled: false } } }), 'disabled');
@@ -221,7 +245,7 @@ for (const { module, route, seed } of PACKAGES) {
     t.after(() => setLicenseState(paid));
     const fixed = { ...paid, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), capabilities: { version: 1, plugins: 'fixed', accounts: 'single-superadmin' } } as typeof paid;
     setLicenseState({ ...fixed, modules: ['@timon/missions'] });
-    install.write({});
+    install.write(on);
     assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
     setLicenseState({ ...fixed, modules: [module] });
     const included = await daemon.record(id);

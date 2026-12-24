@@ -18,6 +18,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Context } from '@deepseek-ai/cordis';
 import type { Host } from '../../host/index.js';
+// Declares `ctx.host`, for a program that reaches this file without the kernel (a package's types).
+import type {} from '../../kernel/host-service.js';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import type { TimonConfig } from '../../config/schema.js';
 import { config } from '../../config/load.js';
