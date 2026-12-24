@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/**
+ * Builds a package signed by Timon: `src/index.ts` → `lib/index.js` (the daemon
+ * half) and `src/client.tsx` → `lib/client.js` (the browser half, its strings
+ * and its styles inside). The result is committed: a package is installed as it
+ * is, without a build.
+ *
+ *   node scripts/build-package.mjs plugins/<name>          # writes lib/
+ *   node scripts/build-package.mjs plugins/<name> --check  # fails when lib/ is not the build of src/
+ *
+ * Styles: the app compiles only the utility classes its own sources use, so a
+ * package brings those it uses, compiled with the app's theme (Tailwind and
+ * PostCSS come from app/, esbuild too: no dependency of its own). `src/client.tsx`
+ * reads them as `import css from 'timon:styles'` and hands them to
+ * `installPackageStyles`, which puts them before the app's sheet.
+ *
+ * Each rule applies inside the package only (`scopedToPackage`). A plain rule
+ * weighs what the app's weighs, so the app wins inside its own components; a
+ * rule under a media query weighs more, or the app's plain `grid-cols-1` would
+ * beat the package's `md:grid-cols-7`.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const fromApp = createRequire(join(ROOT, 'app', 'package.json'));
+
+/** What the platform serves: never bundled. */
+const PLATFORM = ['react', 'react-dom', '@timon/ui', '@timon/api', '@timon/theme', '@timon/navigate', '@timon/system'];
+
+/** Tailwind reads its config through a bundle: the file is TypeScript. */
+async function tailwindConfig() {
+  const { build } = fromApp('esbuild');
+  const { outputFiles } = await build({
+    entryPoints: [join(ROOT, 'app', 'tailwind.config.ts')], bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', logLevel: 'silent',
+  });
+  const module = { exports: {} };
+  new Function('module', 'exports', 'require', outputFiles[0].text)(module, module.exports, fromApp);
+  return module.exports.default ?? module.exports;
+}
+
+export async function packageStyles(dir, id) {
+  const postcss = fromApp('postcss');
+  const tailwind = fromApp('tailwindcss');
+  const scope = `[data-timon-plugin="${id}"]`;
+  const config = await tailwindConfig();
+  const content = [join(dir, 'src').split('\\').join('/') + '/**/*.{ts,tsx}'];
+  const { root } = await postcss([tailwind({ ...config, content, important: scope })]).process('@tailwind utilities;', { from: undefined });
+  const underMedia = (rule) => {
+    for (let node = rule.parent; node && node.type !== 'root'; node = node.parent) if (node.type === 'atrule' && node.name === 'media') return true;
+    return false;
+  };
+  root.walkRules((rule) => {
+    if (rule.parent?.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
+    // The defaults of the `--tw-*` variables: the app's sheet already lays them on every element.
+    if (!rule.selector.includes(scope)) { rule.remove(); return; }
+    if (!underMedia(rule)) rule.selector = rule.selector.replaceAll(scope, `:where(${scope})`);
+  });
+  root.walkComments((comment) => { comment.remove(); });
+  return root.toString().split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
+}
+
+/** Output path, relative to the package → content. */
+export async function buildPackage(dir) {
+  const { build } = fromApp('esbuild');
+  const { timon } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  const outputs = {};
+  // Same bytes from any folder: esbuild names each source by its path from here, links not followed.
+  const common = { absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent', legalComments: 'none', preserveSymlinks: true };
+  if (existsSync(join(dir, 'src', 'index.ts'))) {
+    const { outputFiles } = await build({ ...common, entryPoints: ['src/index.ts'], platform: 'node' });
+    outputs['lib/index.js'] = outputFiles[0].text;
+  }
+  if (existsSync(join(dir, 'src', 'client.tsx'))) {
+    const styles = {
+      name: 'timon-styles',
+      setup(b) {
+        b.onResolve({ filter: /^timon:styles$/ }, () => ({ path: 'styles', namespace: 'timon' }));
+        b.onLoad({ filter: /.*/, namespace: 'timon' }, async () => ({ contents: await packageStyles(dir, timon.id), loader: 'text' }));
+      },
+    };
+    const { outputFiles } = await build({
+      ...common, entryPoints: ['src/client.tsx'], platform: 'browser', external: PLATFORM, plugins: [styles],
+      jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
+      // The icons the app draws with, the ones used only.
+      alias: { 'lucide-react': join(ROOT, 'app', 'node_modules', 'lucide-react') },
+    });
+    outputs['lib/client.js'] = outputFiles[0].text;
+  }
+  return outputs;
+}
+
+/** The outputs whose committed file is not what `src/` builds. */
+export async function staleOutputs(dir) {
+  const stale = [];
+  for (const [file, text] of Object.entries(await buildPackage(dir))) {
+    const path = join(dir, file);
+    // Git may check a text file out with CRLF.
+    if (!existsSync(path) || readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== text) stale.push(file);
+  }
+  return stale;
+}
+
+async function main([folder, flag]) {
+  if (!folder || (flag !== undefined && flag !== '--check')) {
+    process.stderr.write('usage: node scripts/build-package.mjs plugins/<name> [--check]\n');
+    process.exit(64);
+  }
+  const dir = resolve(folder);
+  if (flag === '--check') {
+    const stale = await staleOutputs(dir);
+    if (stale.length) { process.stderr.write(`not the build of src/: ${stale.join(', ')}\n`); process.exit(1); }
+    return;
+  }
+  for (const [file, text] of Object.entries(await buildPackage(dir))) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), text);
+    process.stdout.write(`${file}  ${Math.round(text.length / 1024)} kB\n`);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));
