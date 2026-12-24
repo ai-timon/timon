@@ -206,17 +206,9 @@
         "label": "Workflows",
         "description": "Fluxos de automação visuais, execuções e seu rastro completo."
       },
-      "@timon/dreams": {
-        "label": "Sonhos",
-        "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
-      },
       "@timon/agent-chat": {
         "label": "Chat do agente",
         "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
       },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
@@ -225,10 +217,6 @@
       "@timon/web-app": {
         "label": "Aplicativo web",
         "description": "Inicia a UI em Next.js como processo filho do daemon, em vez do Compose."
-      },
-      "@timon/gpt-live": {
-        "label": "Voz GPT-Live",
-        "description": "Conversa por voz ao vivo com uma missão, com tecnologia OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
@@ -610,6 +598,18 @@
       "routines": {
         "label": "Rotinas",
         "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
+      },
+      "gpt-live": {
+        "label": "Voz GPT-Live",
+        "description": "Conversa por voz ao vivo com uma missão, com tecnologia OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sonhos",
+        "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
       }
     }
   },

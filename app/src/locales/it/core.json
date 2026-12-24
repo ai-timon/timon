@@ -231,7 +231,6 @@
   "agentsMobile": {"all": "Tutte", "menu": "Opzioni", "help": "Aiuto", "workspace": "Area di lavoro: {name}. Scegline un'altra", "close": "Chiudi", "expandWorkspaces": "Apri la pagina Aree di lavoro", "collapseWorkspaces": "Torna alla ruota delle aree di lavoro", "carousel": "carosello", "slide": "scheda", "slidePosition": "{index} di {count}"},
   "agentsSearch": {"label": "Trova un agente", "placeholder": "Nome, progetto o workspace", "results": "Agenti corrispondenti", "empty": "Nessun agente corrisponde", "working": "Al lavoro", "needsYou": "Ha bisogno di te", "resting": "A riposo"},
   "agentsHelp": {"searchCanvas": "Premi F3, Ctrl+F, Ctrl+K o / per trovare un agente (Cmd su Mac).", "searchProjects": "Premi F3, Ctrl+F, Ctrl+K o / per cercare tra i progetti (Cmd su Mac).", "workspaceWheel": "Scegli un'area di lavoro facendo girare le carte in basso (rotellina, trascinamento, frecce) o cliccandone una; la loro freccia le comprime.", "workspaceMenu": "Clic destro su un'area di lavoro per cambiarne il colore, rinominarla o mostrarla da sola.", "emptyWorkspace": "Un'area di lavoro vuota appare come un globo che ruota.", "label": "Guida della pagina Agenti", "title": "Come funziona questa pagina", "workspace": "Un'area di lavoro raggruppa progetti.", "workspaceLead": "L'agente responsabile di un'area di lavoro coordina i suoi progetti.", "project": "Un progetto ha uno o più agenti.", "projectLead": "L'orchestratore di un progetto coordina i suoi agenti.", "free": "Un agente può essere libero, senza progetto.", "main": "Un agente senza responsabile riporta all'orchestratore principale.", "drag": "Trascina un agente su un altro nodo per collegarlo.", "menuCanvas": "Clic destro su un nodo o sullo sfondo per le azioni.", "menu": "Clic destro sullo sfondo, o il pulsante +, per le azioni.", "diagram": "Un'area di lavoro contiene due progetti e i loro agenti; un agente libero resta fuori.", "diagramWorkspace": "Area di lavoro", "diagramProject": "Progetto", "diagramAgents": "Agenti", "diagramFree": "Agente libero"},
-  "vaultNotConfigured": "Scegli il tuo vault nelle Impostazioni per mostrare le tue note.",
   "bots": {
     "back": "Indietro",
     "botMenu": "Menu di {name}",
@@ -292,7 +291,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agenti",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -303,7 +301,6 @@
     "triggers": "Trigger",
     "workflows": "Workflow",
     "memory": "Memoria",
-    "dreams": "Sogni",
     "settings": "Impostazioni",
     "stats": "Statistiche",
     "missions": "Missioni",
@@ -1667,45 +1664,6 @@
     "clear": "Rimuovi",
     "saveFailed": "Impossibile salvare il modello di riserva"
   },
-  "dreamsPage": {
-    "improve": "miglioramento",
-    "opportunity": "opportunità",
-    "loadInstrError": "impossibile caricare le istruzioni",
-    "instrSaved": "istruzioni salvate — applicate al prossimo sogno",
-    "loadError": "impossibile caricare i sogni",
-    "kept": "tenuto",
-    "rejected": "rifiutato",
-    "snoozed": "rimandato",
-    "dreamStatus": "sogno {label}",
-    "dreamingToast": "Sto sognando… (fino a qualche minuto)",
-    "failed": "fallito",
-    "dreamDone": "Sogno completato: {improve, plural, one {# miglioramento} other {# miglioramenti}} + {opportunity} opportunità",
-    "dreamingEnabled": "Sogni attivati — un passaggio verrà eseguito stanotte",
-    "dreamingDisabled": "Sogni disattivati (es. vacanza) — nessun passaggio notturno",
-    "tabActive": "Da rivedere",
-    "tabAccepted": "Tenuti",
-    "tabSnoozed": "Rimandati",
-    "tabRejected": "Rifiutati",
-    "toggleOnTitle": "Sogni attivi — clicca per disattivare (es. vacanza)",
-    "toggleOffTitle": "Sogni disattivati — clicca per riattivare",
-    "dreamingOn": "Sogni ON",
-    "dreamingOff": "Sogni OFF",
-    "instructions": "Istruzioni",
-    "dreaming": "Sto sognando…",
-    "dreamNow": "Sogna ora",
-    "instrHelp1": "Istruzioni lette ogni notte — guidano il contenuto dei sogni (focus attuale, angolazioni, cosa evitare). Sezioni",
-    "instrHelp2": "Il formato di output resta fisso.",
-    "saving": "Salvataggio…",
-    "activeHelp": "Idee sognate ogni notte. Tieni = trasformala tu in un’attività (nulla parte da solo). Rimanda = torna tra 14 g. Rifiuta = non verrà più suggerita.",
-    "noneActive": "Nessuna idea da rivedere. I sogni girano stanotte (oppure clicca \"Sogna ora\").",
-    "nothingHere": "Niente qui.",
-    "effort": "sforzo",
-    "conviction": "convinzione",
-    "source": "fonte",
-    "keep": "Tieni",
-    "snooze": "Rimanda",
-    "reject": "Rifiuta"
-  },
   "llmDialog": {
     "missingModel": "Modello mancante",
     "switchFailed": "Impossibile cambiare l’LLM",
@@ -2515,14 +2473,6 @@
     "clock": {
       "title": "Orologio",
       "description": "L’ora e la data."
-    },
-    "dreams": {
-      "title": "Sogni",
-      "description": "Ciò che gli agenti hanno sognato durante la notte: miglioramenti e opportunità in attesa della tua revisione."
-    },
-    "vault": {
-      "title": "Grafo del vault",
-      "description": "Le note del tuo vault di conoscenza e i collegamenti tra loro, come grafo."
     },
     "recentMissions": {
       "title": "Missioni recenti",

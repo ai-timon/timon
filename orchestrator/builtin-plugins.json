@@ -137,6 +137,18 @@
     {
       "pkg": "@timon-ai/plugin-routines",
       "source": "../plugins/routines"
+    },
+    {
+      "pkg": "@timon-ai/plugin-vault",
+      "source": "../plugins/vault"
+    },
+    {
+      "pkg": "@timon-ai/plugin-gpt-live",
+      "source": "../plugins/gpt-live"
+    },
+    {
+      "pkg": "@timon-ai/plugin-dreams",
+      "source": "../plugins/dreams"
     }
   ]
 }

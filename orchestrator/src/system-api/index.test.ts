@@ -27,6 +27,7 @@ const SURFACE: Record<string, string[]> = {
     'normalizeAgentNameParam', 'projectAccess', 'readSkillsAllowedTools', 'revealAgentPath',
   ],
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
+  backends: ['BackendAccountError', 'signInFolder'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -56,9 +57,13 @@ const SURFACE: Record<string, string[]> = {
     'documentReplyText', 'get', 'injectBootstrap', 'isAutonomousMission', 'list', 'mission', 'missionPermissionModel', 'nestingDepth',
     'projectUiDocument', 'purge', 'readHtml', 'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
   ],
+  dreams: [
+    'decide', 'isDreamEnabled', 'list', 'readDreamInstructionsRaw', 'runDreamNow', 'runScoringNow', 'setDreamEnabled', 'startNightly',
+    'writeDreamInstructions',
+  ],
   events: ['on', 'publish'],
-  host: ['getHost', 'processImage'],
-  http: ['WebSocketServer', 'router', 'upgrade'],
+  host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
+  http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
   identity: [
     'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride',
     'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'trackDeviceConnection', 'trackLiveConnection',
@@ -66,9 +71,12 @@ const SURFACE: Record<string, string[]> = {
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
-  missions: ['BackendExhaustedError', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn'],
+  missions: ['BackendExhaustedError', 'events', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn'],
   notifications: ['create', 'daemonMessage'],
-  projects: ['isKnownCwd', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs', 'writeMeta'],
+  projects: [
+    'autoColorFor', 'isKnownCwd', 'listProjectRows', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd',
+    'visibleProjectSlugs', 'writeMeta',
+  ],
   push: [
     'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey', 'recordDelivery',
     'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
@@ -88,6 +96,9 @@ const SURFACE: Record<string, string[]> = {
   ],
   todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
   upkeep: ['rule', 'settingInt'],
+  vault: [
+    'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
+  ],
   workers: [
     'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
     'daemonMessage', 'home', 'nodeRuntime', 'supervise',

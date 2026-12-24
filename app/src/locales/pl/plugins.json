@@ -206,17 +206,9 @@
         "label": "Przepływy",
         "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
       },
-      "@timon/dreams": {
-        "label": "Sny",
-        "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
-      },
       "@timon/agent-chat": {
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
-      },
-      "@timon/vault": {
-        "label": "Sejf",
-        "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
       },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
@@ -225,10 +217,6 @@
       "@timon/web-app": {
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
-      },
-      "@timon/gpt-live": {
-        "label": "Głos GPT-Live",
-        "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Katalog wtyczek",
@@ -610,6 +598,18 @@
       "routines": {
         "label": "Rutyny",
         "description": "Zaplanowane zadania: rutyny w stylu cron, które same uruchamiają misje."
+      },
+      "vault": {
+        "label": "Sejf",
+        "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
+      },
+      "gpt-live": {
+        "label": "Głos GPT-Live",
+        "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sny",
+        "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
       }
     }
   },

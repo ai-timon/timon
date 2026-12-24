@@ -216,12 +216,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // page stands in for the `routines` package when `@timon/triggers` is off.
   '@timon/triggers': page('/triggers'),
   '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
-  '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
   '@timon/agent-chat': widget(),
-  '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
   '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),
-  '@timon/gpt-live': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.
   '@timon/updates': identity('behavior', { slots: ['notices', 'updates.dialog'] }),

@@ -19,7 +19,8 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
+  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  type Capabilities,
 } from '@/lib/capabilities';
 import type { AppCardCategory } from '@/components/app-card/app-card-context';
 import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/catalogue';
@@ -43,10 +44,13 @@ export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { cwdValue } from '@/app/agents-grid/cwd-value';
 export { humanAge, type CwdReport } from '@/app/agents-grid/types';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
+export { default as Link } from 'next/link';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
-export { apiErrorMessage } from '@/lib/api-error';
+export { Badge } from '@/components/ui/badge';
+export { Textarea } from '@/components/ui/textarea';
+export { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
 export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
 export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
@@ -57,6 +61,10 @@ export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
+export { useColorScheme } from '@/components/theme-provider';
+export { machineScopedStorage } from '@/lib/machines/machine-storage';
+export { mdToSafeHtml } from '@/lib/markdown';
+export { useSettingsNavigation } from '@/lib/settings-navigation';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
@@ -139,6 +147,18 @@ export function registerDefaultOccupant(ctx: ClientContext, slot: string, Compon
   // `fallback` is the product's word, absent from the options a plugin is offered.
   const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
   ctx.slots.register(options, Component);
+}
+
+/**
+ * Keeps surfaces up while the configuration turns on `option` of the package,
+ * read under the id it had as a module. Held back until that is known.
+ */
+export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+    const leaves: Array<() => void> = [];
+    surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
+    return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
+  }));
 }
 
 /** A page of the product and its entry in the side menu. */

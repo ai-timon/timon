@@ -366,7 +366,7 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes.
+**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. Voice calls are a plugin of Timon: remove it in **Plugins** and the button and its settings go away; install it again from there.
 
 1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
 2. Turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.

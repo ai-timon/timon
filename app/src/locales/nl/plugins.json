@@ -206,17 +206,9 @@
         "label": "Workflows",
         "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
       },
-      "@timon/dreams": {
-        "label": "Dromen",
-        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
-      },
       "@timon/agent-chat": {
         "label": "Agentchat",
         "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
       },
       "@timon/browser-embedded": {
         "label": "Ingebouwde browser",
@@ -225,10 +217,6 @@
       "@timon/web-app": {
         "label": "Webapp",
         "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live-stem",
-        "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Plugincatalogus",
@@ -610,6 +598,18 @@
       "routines": {
         "label": "Routines",
         "description": "Geplande jobs: cron-achtige routines die zelf missies starten."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
+      },
+      "gpt-live": {
+        "label": "GPT-Live-stem",
+        "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dromen",
+        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
       }
     }
   },

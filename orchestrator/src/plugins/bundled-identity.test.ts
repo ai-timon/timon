@@ -32,12 +32,8 @@ test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
   assert.equal(bundledIdentity('@timon/ui-layout').slots[0], 'root');
   assert.deepEqual(bundledIdentity('@timon/ui-theme').kind, ['theme']);
   assert.deepEqual(bundledIdentity('@timon/ui-theme').slots, ['theme', 'settings.section']);
-  // The /dreams page follows `@timon/dreams`, the "TO DO" notebook follows
-  // `@timon/kanban`.
-  assert.deepEqual(bundledIdentity('@timon/dreams').kind, ['widget', 'page']);
-  assert.equal(bundledIdentity('@timon/dreams').route, '/dreams');
   // Part 4/4: the notebook took over a tile, so the Kanban is ALSO a
-  // widget: two `kind`s, like dreams.
+  // widget: two `kind`s.
   assert.deepEqual(bundledIdentity('@timon/kanban').kind, ['page', 'widget']);
   assert.deepEqual(bundledIdentity('@timon/kanban').slots, ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings']);
   // TODO #311: the code pipeline paints nothing any more. TODO #356, #357:

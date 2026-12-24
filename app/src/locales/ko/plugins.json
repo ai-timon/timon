@@ -206,17 +206,9 @@
         "label": "워크플로",
         "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
       },
-      "@timon/dreams": {
-        "label": "드림",
-        "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
-      },
       "@timon/agent-chat": {
         "label": "에이전트 채팅",
         "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
-      },
-      "@timon/vault": {
-        "label": "볼트",
-        "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
       },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
@@ -225,10 +217,6 @@
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live 음성",
-        "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
       },
       "@timon/marketplace": {
         "label": "플러그인 카탈로그",
@@ -610,6 +598,18 @@
       "routines": {
         "label": "루틴",
         "description": "예약된 작업: 스스로 미션을 생성하는 cron 방식의 루틴."
+      },
+      "vault": {
+        "label": "볼트",
+        "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
+      },
+      "gpt-live": {
+        "label": "GPT-Live 음성",
+        "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
+      },
+      "dreams": {
+        "label": "드림",
+        "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
       }
     }
   },

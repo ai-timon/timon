@@ -13,9 +13,10 @@ import type { BundledClientPlugin } from '@/plugins-client/types';
 type PackageModule = { apply(ctx: unknown): void | (() => void) };
 type Manifest = { timon: { id: string; permissions?: string[]; client: { slots: string[] } } };
 
-const loaded = new Map<string, Promise<BundledClientPlugin>>();
+type Loaded = { client: BundledClientPlugin; files: string };
+const loaded = new Map<string, Promise<Loaded>>();
 
-export function packageClient(name: string): Promise<BundledClientPlugin> {
+function loadOnce(name: string): Promise<Loaded> {
   const known = loaded.get(name);
   if (known) return known;
   const loading = load(name);
@@ -23,7 +24,19 @@ export function packageClient(name: string): Promise<BundledClientPlugin> {
   return loading;
 }
 
-async function load(name: string): Promise<BundledClientPlugin> {
+export async function packageClient(name: string): Promise<BundledClientPlugin> {
+  return (await loadOnce(name)).client;
+}
+
+/** A part the package loads on demand, by the name of the source file it comes from. */
+export async function packagePart<T>(name: string, part: string): Promise<T> {
+  const { files } = await loadOnce(name);
+  const file = readdirSync(files).find((entry) => entry.startsWith(`client-${part}-`));
+  if (!file) throw new Error(`${name}: no part \`${part}\` in lib/`);
+  return await import(pathToFileURL(join(files, file)).href) as T;
+}
+
+async function load(name: string): Promise<Loaded> {
   const dir = resolve(process.cwd(), '..', 'plugins', name);
   const { timon } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
@@ -38,7 +51,7 @@ async function load(name: string): Promise<BundledClientPlugin> {
   const bound = (file: string) => readFileSync(join(dir, 'lib', file), 'utf8')
     // A part is asked for by its address on the app: here, the file beside this one.
     .replaceAll(`"/api/ui/plugin-bundles/${timon.id}/`, '"./')
-    .replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line, names: string, module: string) => {
+    .replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line: string, names: string, module: string) => {
       // A chunk two parts share.
       if (module.startsWith('./')) return line;
       if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
@@ -50,7 +63,7 @@ async function load(name: string): Promise<BundledClientPlugin> {
   writeFileSync(join(tmp, 'package.json'), '{"type":"module"}');
   for (const file of readdirSync(join(dir, 'lib')).filter((entry) => /^client.*\.js$/.test(entry))) writeFileSync(join(tmp, file), bound(file));
   const module = await import(pathToFileURL(join(tmp, 'client.js')).href) as PackageModule;
-  return {
+  const client: BundledClientPlugin = {
     module: timon.id,
     permissions: timon.permissions as BundledClientPlugin['permissions'],
     apply(ctx) {
@@ -62,4 +75,5 @@ async function load(name: string): Promise<BundledClientPlugin> {
       if (dispose) ctx.onDispose(dispose);
     },
   };
+  return { client, files: tmp };
 }

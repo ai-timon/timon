@@ -8,12 +8,13 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'activateIslandTab',
-  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'connectorCategories', 'copyToClipboard',
-  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles', 'islandTabOf',
-  'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat', 'openTerminalWindow', 'postProjectAction',
-  'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'scopeFromKey',
-  'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useIslandBus',
+  'Badge', 'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'Link', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'UiDocumentNote',
+  'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'connectorCategories',
+  'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'humanAge', 'installPackageStyles',
+  'islandTabOf', 'machineScopedStorage', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat',
+  'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
+  'replaceBrowserRecording', 'responseErrorMessage', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject', 'useColorScheme', 'useIslandBus', 'useSettingsNavigation', 'whileModuleOption',
   'whileZoneVisible',
 ];
 

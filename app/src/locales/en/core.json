@@ -60,7 +60,6 @@
   "agentsMobile": {"all": "All", "menu": "Options", "help": "Help", "workspace": "Workspace: {name}. Choose another", "close": "Close", "expandWorkspaces": "Open the Workspaces page", "collapseWorkspaces": "Back to the workspace wheel", "carousel": "carousel", "slide": "card", "slidePosition": "{index} of {count}"},
   "agentsSearch": {"label": "Find an agent", "placeholder": "Name, project or workspace", "results": "Matching agents", "empty": "No agent matches", "working": "At work", "needsYou": "Needs you", "resting": "Resting"},
   "agentsHelp": {"searchCanvas": "Press F3, Ctrl+F, Ctrl+K or / to find an agent (Cmd on a Mac).", "searchProjects": "Press F3, Ctrl+F, Ctrl+K or / to search the projects (Cmd on a Mac).", "workspaceWheel": "Choose a workspace by turning the cards at the bottom (wheel, drag, arrow keys) or clicking one; their arrow folds them away.", "workspaceMenu": "Right-click a workspace to recolour it, rename it or show it alone.", "emptyWorkspace": "An empty workspace shows as a turning globe.", "label": "Help for the Agents page", "title": "How this page works", "workspace": "A workspace groups projects.", "workspaceLead": "A workspace's lead agent coordinates its projects.", "project": "A project has one or more agents.", "projectLead": "A project's orchestrator coordinates its agents.", "free": "An agent can be free, with no project.", "main": "An agent with no manager reports to the main orchestrator.", "drag": "Drag an agent onto another node to attach it.", "menuCanvas": "Right-click a node or the background for actions.", "menu": "Right-click the background, or use +, for actions.", "diagram": "A workspace holds two projects and their agents; a free agent stands outside.", "diagramWorkspace": "Workspace", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Free agent"},
-  "vaultNotConfigured": "Choose your vault in Settings to display your notes.",
   "bots": {
     "back": "Back",
     "botMenu": "Menu of {name}",
@@ -125,7 +124,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -137,7 +135,6 @@
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Memory",
-    "dreams": "Dreams",
     "settings": "Settings",
     "stats": "Stats",
     "missions": "Missions",
@@ -1529,45 +1526,6 @@
     "clear": "Remove",
     "saveFailed": "Could not save the fallback model"
   },
-  "dreamsPage": {
-    "improve": "improvement",
-    "opportunity": "opportunity",
-    "loadInstrError": "could not load instructions",
-    "instrSaved": "instructions saved — applied on the next dream",
-    "loadError": "could not load dreams",
-    "kept": "kept",
-    "rejected": "rejected",
-    "snoozed": "snoozed",
-    "dreamStatus": "dream {label}",
-    "dreamingToast": "Dreaming… (up to a few min)",
-    "failed": "failed",
-    "dreamDone": "Dream done: {improve, plural, one {# improvement} other {# improvements}} + {opportunity, plural, one {# opportunity} other {# opportunities}}",
-    "dreamingEnabled": "Dreaming enabled — a pass will run tonight",
-    "dreamingDisabled": "Dreaming disabled (e.g. vacation) — no nightly pass",
-    "tabActive": "To review",
-    "tabAccepted": "Kept",
-    "tabSnoozed": "Snoozed",
-    "tabRejected": "Rejected",
-    "toggleOnTitle": "Dreaming active — click to disable (e.g. vacation)",
-    "toggleOffTitle": "Dreaming disabled — click to re-enable",
-    "dreamingOn": "Dreaming ON",
-    "dreamingOff": "Dreaming OFF",
-    "instructions": "Instructions",
-    "dreaming": "Dreaming…",
-    "dreamNow": "Dream now",
-    "instrHelp1": "Instructions read every night — steer the content of the dreams (current focus, angles, what to avoid). Sections",
-    "instrHelp2": "The output format stays fixed.",
-    "saving": "Saving…",
-    "activeHelp": "Ideas dreamed up every night. Keep = turn into a task yourself (nothing runs on its own). Snooze = comes back in 14 d. Reject = it will not be suggested again.",
-    "noneActive": "No idea to review. Dreaming runs tonight (or click \"Dream now\").",
-    "nothingHere": "Nothing here.",
-    "effort": "effort",
-    "conviction": "conviction",
-    "source": "source",
-    "keep": "Keep",
-    "snooze": "Snooze",
-    "reject": "Reject"
-  },
   "llmDialog": {
     "missingModel": "Missing model",
     "switchFailed": "Could not change the LLM",
@@ -2494,14 +2452,6 @@
     "clock": {
       "title": "Clock",
       "description": "The time and date."
-    },
-    "dreams": {
-      "title": "Dreams",
-      "description": "What the agents dreamed up overnight: improvements and opportunities waiting for your review."
-    },
-    "vault": {
-      "title": "Vault graph",
-      "description": "The notes of your knowledge vault and the links between them, as a graph."
     },
     "recentMissions": {
       "title": "Recent missions",

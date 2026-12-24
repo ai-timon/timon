@@ -9,7 +9,6 @@
 import type { BundledClientPlugin } from './types';
 import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
-import { vaultClient } from './vault';
 import { companyClient } from './company';
 import { agentsProjectsClient } from './agents-projects';
 import { botsClient } from './bots';
@@ -21,7 +20,6 @@ import { kanbanClient } from './kanban';
 import { routinesClient } from './triggers/stand-in';
 import { triggersClient } from './triggers';
 import { memoryClient } from './memory';
-import { dreamsClient } from './dreams';
 import { remoteAccessClient } from './mcp-remote-access';
 import { googleConnectorClient } from './google-connector';
 import { agentChatClient } from './agent-chat';
@@ -47,7 +45,6 @@ import { updatesClient } from './updates';
 export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   uiThemeClient,
   uiLayoutClient,
-  vaultClient,
   coreAgentsClient,
   agentsProjectsClient,
   botsClient,
@@ -59,7 +56,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   triggersClient,
   routinesClient,
   memoryClient,
-  dreamsClient,
   remoteAccessClient,
   googleConnectorClient,
   agentChatClient,

@@ -53,12 +53,9 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   // No `dependsOn`: workflows only inject core services and spawn their own
   // missions; the trigger action follows `triggers` through an optional sub-fiber.
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
-  { id: '@timon/dreams', name: './plugins-bundled/dreams/index.js', tier: 'std', licensed: true, dependsOn: ['@timon/memory'] },
   { id: '@timon/agent-chat', name: './plugins-bundled/agent-chat/client.js', tier: 'std', clientOnly: true },
-  { id: '@timon/vault', name: './plugins-bundled/vault/index.js', tier: 'opt' },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
-  { id: '@timon/gpt-live', name: './plugins-bundled/gpt-live/index.js', tier: 'opt' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },
   // The online plugin catalog (docs/MARKETPLACE-CDC.md §6.1): off, nothing contacts the site.

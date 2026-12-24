@@ -206,17 +206,9 @@
         "label": "ワークフロー",
         "description": "視覚的な自動化フロー、実行、その完全な実行トレース。"
       },
-      "@timon/dreams": {
-        "label": "ドリーム",
-        "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
-      },
       "@timon/agent-chat": {
         "label": "エージェントチャット",
         "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
-      },
-      "@timon/vault": {
-        "label": "ボールト",
-        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
       },
       "@timon/browser-embedded": {
         "label": "埋め込みブラウザー",
@@ -225,10 +217,6 @@
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live 音声",
-        "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
       },
       "@timon/marketplace": {
         "label": "プラグインカタログ",
@@ -610,6 +598,18 @@
       "routines": {
         "label": "ルーティン",
         "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
+      },
+      "vault": {
+        "label": "ボールト",
+        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
+      },
+      "gpt-live": {
+        "label": "GPT-Live 音声",
+        "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
+      },
+      "dreams": {
+        "label": "ドリーム",
+        "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
       }
     }
   },

@@ -289,6 +289,18 @@
       "routines": {
         "label": "Routines",
         "description": "Starts work at set times."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Shows your Obsidian notes as a graph."
+      },
+      "gpt-live": {
+        "label": "GPT-Live voice",
+        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dreams",
+        "description": "Overnight, suggests what to improve in your projects."
       }
     },
     "modules": {
@@ -372,17 +384,9 @@
         "label": "Workflows",
         "description": "Draw a chain of steps and follow each run."
       },
-      "@timon/dreams": {
-        "label": "Dreams",
-        "description": "Overnight, suggests what to improve in your projects."
-      },
       "@timon/agent-chat": {
         "label": "Agent chat",
         "description": "A card with one agent's conversation."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Shows your Obsidian notes as a graph."
       },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
@@ -391,10 +395,6 @@
       "@timon/web-app": {
         "label": "Web app",
         "description": "Runs the web interface of Timon."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live voice",
-        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
       },
       "@timon/updates": {
         "label": "Timon updates",

@@ -25,7 +25,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { CATALOG } = await import('../kernel/catalog.js');
-const { PACKAGED_MODULES } = await import('../kernel/legacy-ids.js');
+const { PACKAGED_MODULES, SOLD_PACKAGES } = await import('../kernel/legacy-ids.js');
 const { setModuleEnabled } = await import('../kernel/module-config.js');
 const { resolveBuiltins } = await import('./builtin.js');
 const { timonVersion } = await import('../data-version.js');
@@ -48,6 +48,7 @@ const { getBrowserRecording, saveBrowserRecording } = await import('../browser-r
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
 const { createRoutine } = await import('../routines.js');
+const { addVault, declaredVaults } = await import('../vault-root.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -131,10 +132,22 @@ const PACKAGES: Package[] = [
   { module: '@timon/grepai', route: '/api/grepai/cycle', seed: watcherIntent },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/terminal-native', route: '/api/terminal', seed: nothingStored },
+  {
+    module: '@timon/vault',
+    route: '/api/vault/vaults',
+    seed() {
+      const path = mkdtempSync(join(tmpdir(), 'timon-packaged-vault-'));
+      const added = addVault({ name: 'Cycle', path });
+      assert.ok(added.ok);
+      return () => assert.ok(declaredVaults().some((v) => v.id === (added.ok && added.vault.id)), 'the vault is still declared');
+    },
+  },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
+  { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
+  { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
@@ -287,6 +300,14 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     assert.notEqual(record?.builtin, true, 'the installed copy, not the shipped one');
     assert.equal(await daemon.mounted(route, id), true);
     stillThere();
+    if (SOLD_PACKAGES.includes(module)) {
+      const paid = licenseState();
+      t.after(() => setLicenseState(paid));
+      setLicenseState({ ...paid, modules: ['@timon/missions'] });
+      assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed', 'its signature is not a licence');
+      setLicenseState(paid);
+      assert.equal((await daemon.record(id))?.state, 'active');
+    }
     assert.throws(() => restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped }), RestoreRefusal);
     await daemon.stop();
   });
@@ -318,6 +339,12 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     setLicenseState({ ...fixed, modules: [module] });
     const included = await daemon.record(id);
     assert.equal(included?.state, 'active', included?.error ?? '');
+
+    // A licence without a fixed composition only says no to what is sold.
+    setLicenseState({ ...paid, modules: ['@timon/missions'] });
+    assert.equal((await daemon.record(id))?.reason, SOLD_PACKAGES.includes(module) ? 'skipped:unlicensed' : null);
+    setLicenseState({ ...paid, modules: [module] });
+    assert.equal((await daemon.record(id))?.state, 'active');
   });
 }
 

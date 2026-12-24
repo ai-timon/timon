@@ -231,7 +231,6 @@
   "agentsMobile": {"all": "Todos", "menu": "Opciones", "help": "Ayuda", "workspace": "Espacio de trabajo: {name}. Elegir otro", "close": "Cerrar", "expandWorkspaces": "Abrir la página Espacios de trabajo", "collapseWorkspaces": "Volver a la rueda de espacios de trabajo", "carousel": "carrusel", "slide": "tarjeta", "slidePosition": "{index} de {count}"},
   "agentsSearch": {"label": "Buscar un agente", "placeholder": "Nombre, proyecto o workspace", "results": "Agentes que coinciden", "empty": "Ningún agente coincide", "working": "Trabajando", "needsYou": "Te necesita", "resting": "En reposo"},
   "agentsHelp": {"searchCanvas": "Pulsa F3, Ctrl+F, Ctrl+K o / para buscar un agente (Cmd en Mac).", "searchProjects": "Pulsa F3, Ctrl+F, Ctrl+K o / para buscar en los proyectos (Cmd en Mac).", "workspaceWheel": "Elige un espacio de trabajo girando las tarjetas de abajo (rueda, arrastre, flechas) o haciendo clic en una; su flecha las pliega.", "workspaceMenu": "Clic derecho en un espacio de trabajo para cambiar su color, renombrarlo o mostrarlo solo.", "emptyWorkspace": "Un espacio de trabajo vacío aparece como un globo que gira.", "label": "Ayuda de la página Agentes", "title": "Cómo funciona esta página", "workspace": "Un espacio de trabajo agrupa proyectos.", "workspaceLead": "El agente líder de un espacio de trabajo coordina sus proyectos.", "project": "Un proyecto tiene uno o varios agentes.", "projectLead": "El orquestador de un proyecto coordina sus agentes.", "free": "Un agente puede estar libre, sin proyecto.", "main": "Un agente sin responsable depende del orquestador principal.", "drag": "Arrastra un agente sobre otro nodo para vincularlo.", "menuCanvas": "Clic derecho en un nodo o en el fondo para ver las acciones.", "menu": "Clic derecho en el fondo, o el botón +, para ver las acciones.", "diagram": "Un espacio de trabajo contiene dos proyectos y sus agentes; un agente libre queda fuera.", "diagramWorkspace": "Espacio de trabajo", "diagramProject": "Proyecto", "diagramAgents": "Agentes", "diagramFree": "Agente libre"},
-  "vaultNotConfigured": "Elige tu vault en Configuración para mostrar tus notas.",
   "bots": {
     "back": "Atrás",
     "botMenu": "Menú de {name}",
@@ -292,7 +291,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agentes",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -303,7 +301,6 @@
     "triggers": "Disparadores",
     "workflows": "Workflows",
     "memory": "Memoria",
-    "dreams": "Sueños",
     "settings": "Configuración",
     "stats": "Estadísticas",
     "missions": "Misiones",
@@ -1667,45 +1664,6 @@
     "clear": "Quitar",
     "saveFailed": "No se pudo guardar el modelo de respaldo"
   },
-  "dreamsPage": {
-    "improve": "mejora",
-    "opportunity": "oportunidad",
-    "loadInstrError": "no se pudieron cargar las instrucciones",
-    "instrSaved": "instrucciones guardadas — se aplican en el próximo sueño",
-    "loadError": "no se pudieron cargar los sueños",
-    "kept": "conservada",
-    "rejected": "rechazada",
-    "snoozed": "pospuesta",
-    "dreamStatus": "sueño {label}",
-    "dreamingToast": "Soñando… (hasta unos minutos)",
-    "failed": "fallido",
-    "dreamDone": "Sueño terminado: {improve, plural, one {# mejora} other {# mejoras}} + {opportunity, plural, one {# oportunidad} other {# oportunidades}}",
-    "dreamingEnabled": "Sueños activados — esta noche se ejecutará una pasada",
-    "dreamingDisabled": "Sueños desactivados (p. ej., vacaciones) — sin pasada nocturna",
-    "tabActive": "Por revisar",
-    "tabAccepted": "Conservadas",
-    "tabSnoozed": "Pospuestas",
-    "tabRejected": "Rechazadas",
-    "toggleOnTitle": "Sueños activos — haz clic para desactivarlos (p. ej., vacaciones)",
-    "toggleOffTitle": "Sueños desactivados — haz clic para volver a activarlos",
-    "dreamingOn": "Sueños activados",
-    "dreamingOff": "Sueños desactivados",
-    "instructions": "Instrucciones",
-    "dreaming": "Soñando…",
-    "dreamNow": "Soñar ahora",
-    "instrHelp1": "Instrucciones que se leen cada noche — orientan el contenido de los sueños (foco actual, enfoques, qué evitar). Secciones",
-    "instrHelp2": "El formato de salida permanece fijo.",
-    "saving": "Guardando…",
-    "activeHelp": "Ideas soñadas cada noche. Conservar = convertirla tú mismo en una tarea (nada se ejecuta por sí solo). Posponer = vuelve en 14 d. Rechazar = no se volverá a sugerir.",
-    "noneActive": "Ninguna idea por revisar. Los sueños se ejecutan esta noche (o haz clic en «Soñar ahora»).",
-    "nothingHere": "Aquí no hay nada.",
-    "effort": "esfuerzo",
-    "conviction": "convicción",
-    "source": "origen",
-    "keep": "Conservar",
-    "snooze": "Posponer",
-    "reject": "Rechazar"
-  },
   "llmDialog": {
     "missingModel": "Falta el modelo",
     "switchFailed": "No se pudo cambiar el LLM",
@@ -2515,14 +2473,6 @@
     "clock": {
       "title": "Reloj",
       "description": "La hora y la fecha."
-    },
-    "dreams": {
-      "title": "Sueños",
-      "description": "Lo que los agentes soñaron durante la noche: mejoras y oportunidades a la espera de tu revisión."
-    },
-    "vault": {
-      "title": "Grafo del vault",
-      "description": "Las notas de tu vault de conocimiento y los vínculos entre ellas, como un grafo."
     },
     "recentMissions": {
       "title": "Misiones recientes",

@@ -308,10 +308,10 @@ test('legacy ?group= slugs map to their new home', () => {
 });
 
 test('the GPT-Live switch lives in the Voice pane, not in a tab of its own under Plugins', () => {
-  const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: '@timon/gpt-live' };
+  const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: 'gpt-live' };
   assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'voice' });
   const layout = buildSettingsLayout(input({ rows: [...ROWS, row] }));
-  assert.ok(!tabIds(layout, 'plugins').includes('@timon/gpt-live'));
+  assert.ok(!tabIds(layout, 'plugins').includes('gpt-live'));
   const voice = layout.find((c) => c.id === 'interface')?.tabs.find((t) => t.id === 'voice');
   assert.equal(voice?.kind, 'native');
 });
