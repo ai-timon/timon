@@ -284,7 +284,9 @@ export function thirdPartyAssetVisible(
   // The card of a former module opens on its own; its page needs its code just as much.
   if (formerModuleId(id) !== null) {
     if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
-    if (kinds.some((entry) => entry.startsWith('page:') && viewerAllows(viewer, entry))) return true;
+    const routes = kinds.filter((entry) => entry.startsWith('page:'));
+    // Its menu entry is painted by the same code.
+    if (routes.some((entry) => viewerAllows(viewer, entry) || viewerAllows(viewer, `nav:${navSlug(entry.slice('page:'.length))}`))) return true;
   }
   return false;
 }

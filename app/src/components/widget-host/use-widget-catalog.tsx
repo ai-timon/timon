@@ -91,6 +91,7 @@ function widgetRegistrations(): Array<{ entry: WidgetSlotEntry; component: SlotE
           pluginId: slotEntry.pluginId,
           key: slotEntry.key,
           slot,
+          official: slotEntry.official,
           options: slotEntry.widget,
         },
         component: slotEntry,
