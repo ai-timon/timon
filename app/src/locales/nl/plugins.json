@@ -222,10 +222,6 @@
         "label": "Dromen",
         "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
       },
-      "@timon/agent-chat": {
-        "label": "Agentchat",
-        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
-      },
       "@timon/resources-guard": {
         "label": "Bewaker van middelen",
         "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
@@ -610,6 +606,10 @@
       "files-widget": {
         "label": "Bestanden",
         "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
+      },
+      "agent-chat": {
+        "label": "Agentchat",
+        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
       }
     }
   },

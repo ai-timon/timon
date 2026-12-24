@@ -1,18 +1,10 @@
-'use client';
-
-import { useId, useMemo, useState } from 'react';
+import { createElement, Fragment, useId, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
-
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { FramedFace } from '@/components/agent-face';
-import { AgentPicker } from './agent-picker';
-import {
-  newInstanceId,
-  type AgentChatInstance,
-  type SubAgent,
-} from './instances';
-import { useAgents, useProjects, agentFace, type PickableAgent } from '@/lib/installed-agents';
+import { cn } from '@timon/ui';
+import { agentFace, FramedFace, useAgents, useProjects, type PickableAgent } from '@timon/system';
+import { AgentPicker } from './agent-picker.js';
+import { newInstanceId, type AgentChatInstance, type SubAgent } from './instances.js';
+import { t } from './strings.js';
 
 const CHAMP =
   'w-full rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-[12px] outline-none focus:border-primary/60 [@media_(pointer:coarse)]:text-[16px]';
@@ -175,7 +167,7 @@ export function InstanceConfig({
         <AgentPicker agents={agents} projects={projets} excluded={onCard} onPick={ajouterSousAgent} />
       </div>
 
-      {saveError && <p role="alert" className="text-xs text-destructive">{t('widgets.saveError')}</p>}
+      {saveError && <p role="alert" className="text-xs text-destructive">{t('agentChat.config.saveError')}</p>}
       <div className="flex items-center gap-2 pt-1">
         <button
           type="submit"

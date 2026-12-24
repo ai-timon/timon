@@ -1,12 +1,8 @@
-'use client';
-
+import { createElement } from 'react';
 import { CircleUserRound, Copy, Crown, OctagonX, Settings2, Trash2, UserPen } from 'lucide-react';
-
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
-import { useCan } from '@/hooks/use-me';
-import { t } from '@/lib/i18n';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/agent-menu';
+import { DropdownMenuItem } from '@timon/ui';
+import { AgentMenuActions, AgentPointerMenu, openAgentEditor, useCan } from '@timon/system';
+import { t } from './strings.js';
 
 export type AgentMenuTarget = { agent: string; x: number; y: number };
 

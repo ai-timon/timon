@@ -2556,14 +2556,6 @@
       "title": "Cloche de notifications",
       "description": "Une cloche avec le nombre de notifications actives ; la liste s'ouvre au clic."
     },
-    "newAgentChat": {
-      "title": "Nouveau chat d'agent",
-      "description": "Une carte vierge pour créer la carte de chat d'un agent de plus."
-    },
-    "agentChat": {
-      "title": "Chat d'agent",
-      "description": "Discutez avec {agent} depuis le cockpit ; ajoutez d'autres avatars d'agents en haut pour passer de l'un à l'autre."
-    },
     "missionsList": {
       "title": "Liste des missions",
       "description": "Les missions de l'agent ouvert dans le chat : en choisir une, en démarrer une ou en arrêter une."

@@ -2629,14 +2629,6 @@
       "title": "通知铃",
       "description": "在铃铛上显示当前通知数量；点击可打开列表。"
     },
-    "newAgentChat": {
-      "title": "新建智能体聊天",
-      "description": "用一张空白卡片为另一个智能体打开聊天。"
-    },
-    "agentChat": {
-      "title": "智能体聊天",
-      "description": "在控制台与 {agent} 聊天；可在顶部添加其他智能体的头像，方便切换。"
-    },
     "missionsList": {
       "title": "任务会话列表",
       "description": "查看当前聊天中智能体的任务会话；可选择、新建或停止会话。"

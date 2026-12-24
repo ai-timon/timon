@@ -2556,14 +2556,6 @@
       "title": "Notification bell",
       "description": "A bell with the number of active notifications; the list opens on click."
     },
-    "newAgentChat": {
-      "title": "New agent chat",
-      "description": "A blank card to start a chat card for one more agent."
-    },
-    "agentChat": {
-      "title": "Agent chat",
-      "description": "Chat with {agent} from the cockpit; add other agents' avatars along the top to switch between them."
-    },
     "missionsList": {
       "title": "Missions list",
       "description": "The missions of the agent open in the chat; pick one, start a new one or stop one."

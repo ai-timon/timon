@@ -104,6 +104,10 @@
     {
       "pkg": "@timon-ai/plugin-files-widget",
       "source": "../plugins/files-widget"
+    },
+    {
+      "pkg": "@timon-ai/plugin-agent-chat",
+      "source": "../plugins/agent-chat"
     }
   ]
 }

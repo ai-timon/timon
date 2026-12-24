@@ -1,14 +1,9 @@
-'use client';
-
-import { useState } from 'react';
-
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { LogoField } from '@/components/logo-field';
-import { t } from '@/lib/i18n';
-import type { Customization } from './instances';
-import type { Visage } from '@/lib/installed-agents';
+import { createElement, useState } from 'react';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input } from '@timon/ui';
+import { LogoField, type Visage } from '@timon/system';
+import type { Customization } from './instances.js';
+import { Scope } from './scope.js';
+import { t } from './strings.js';
 
 /**
  * Nickname and photo of one agent, on this card only: the agent itself is not
@@ -34,12 +29,12 @@ export function CustomizeAgentDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      {/* Wide enough for the photo buttons to share one row, and told not to wrap. */}
-      <DialogContent className="max-w-md [&_.flex-wrap]:flex-nowrap">
+      {/* Wide enough for the photo buttons to share one row, which the form tells not to wrap. */}
+      <DialogContent className="max-w-md">
         <DialogTitle>{t('agentChat.customize.title')}</DialogTitle>
         <DialogDescription>{t('agentChat.customize.description', { name: agent })}</DialogDescription>
-        <form
-          className="flex flex-col gap-4"
+        <Scope><form
+          className="flex flex-col gap-4 [&_.flex-wrap]:flex-nowrap"
           onSubmit={(e) => {
             e.preventDefault();
             onSave({ label, avatar });
@@ -77,7 +72,7 @@ export function CustomizeAgentDialog({
               {t('agentChat.customize.reset')}
             </Button>
           </div>
-        </form>
+        </form></Scope>
       </DialogContent>
     </Dialog>
   );

@@ -257,6 +257,10 @@
       "files-widget": {
         "label": "Fichiers",
         "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
+      },
+      "agent-chat": {
+        "label": "Chat d'agent",
+        "description": "Une carte avec la conversation d'un agent."
       }
     },
     "modules": {
@@ -355,10 +359,6 @@
       "@timon/dreams": {
         "label": "Rêves",
         "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat d'agent",
-        "description": "Une carte avec la conversation d'un agent."
       },
       "@timon/resources-guard": {
         "label": "Garde-fous ressources",

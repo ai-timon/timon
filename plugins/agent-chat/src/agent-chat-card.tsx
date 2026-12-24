@@ -1,42 +1,24 @@
-'use client';
-
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
-
-import dynamic from 'next/dynamic';
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
-import { Tile } from '@/components/tile';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { apiErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { AgentAdd } from './agent-add';
-import { AgentShortcuts } from './agent-shortcuts';
-import { AgentContextMenu, useChangeAvatar, type AgentMenuTarget } from './agent-context-menu';
-import { DuplicateAgentDialog } from '@/components/duplicate-agent-dialog';
-import { RenameAgentDialog } from '@/components/agent-editor/rename-agent-dialog';
-import { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
-import { CustomizeAgentDialog } from './customize-agent-dialog';
+import { createElement, useCallback, useEffect, useMemo, useState } from 'react';
+import { apiErrorMessage, cn, confirmAction, Tile } from '@timon/ui';
 import {
-  shownAgent,
-  instanceModes,
-  customizationOf,
-  customizeAgent,
-  removeAgent,
-  type AgentChatInstance,
-} from './instances';
-import { useAgents, useProjects, agentFace, findAgent } from '@/lib/installed-agents';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-
-// Loaded on demand: statically imported, it weighed on every page of the app.
-const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+  AgentConversation, agentFace, AGENTS_CHANGED_EVENT, DuplicateAgentDialog, findAgent, openAgentEditor, RenameAgentDialog, toast, useAgents, useProjects,
+  type AgentRename, type WidgetProps,
+} from '@timon/system';
+import { AgentAdd } from './agent-add.js';
+import { AgentContextMenu, useChangeAvatar, type AgentMenuTarget } from './agent-context-menu.js';
+import { AgentShortcuts } from './agent-shortcuts.js';
+import { CustomizeAgentDialog } from './customize-agent-dialog.js';
+import {
+  customizationOf, customizeAgent, instanceModes, removeAgent, shownAgent, type AgentChatInstance,
+} from './instances.js';
+import { t } from './strings.js';
 
 type StopReport = { missions: unknown[]; messages: unknown[]; tasks: unknown[]; triggers: unknown[]; workflow_runs?: unknown[]; workflows?: unknown[] };
 
 /** Technical stop of one agent (`POST /api/stop`), confirmed first: it kills
  *  missions and blocks tasks, which a mis-click must not do. */
 async function arreterAgent(nom: string): Promise<void> {
-  if (!(await confirmAction({ title: t('agentChat.menu.stopConfirm', { name: nom }), confirmLabel: t('confirmDialog.stop'), destructive: true }))) return;
+  if (!(await confirmAction({ title: t('agentChat.menu.stopConfirm', { name: nom }), confirmLabel: t('agentChat.menu.stopNow'), destructive: true }))) return;
   try {
     const res = await fetch('/api/ui/stop', {
       method: 'POST',
@@ -93,7 +75,7 @@ async function definirOrchestratrice(nom: string): Promise<void> {
  *
  * This is what the cockpit's hard-coded medallion became once made generic: a
  * row of agent avatars on top — the current one larger, standing for the
- * medallion — and the same `ChatClient` below. Nothing of the thread is
+ * medallion — and the app's own chat below. Nothing of the thread is
  * reimplemented — resuming the last conversation, the model picker, the context
  * gauge, the tools in flight all come from `/chat` itself, and a second chat
  * kept in parallel would be an endless rewrite of what it already does.
@@ -183,14 +165,7 @@ export function AgentChatCard({
             internal state (mission, messages, stream) would leak from one
             agent to the next. */}
         <div className="min-h-0 flex-1">
-          <Suspense fallback={null}>
-            <ChatClient
-              key={agent}
-              forcedAgent={agent}
-              compact
-              chromeComplet
-            />
-          </Suspense>
+          <AgentConversation key={agent} agent={agent} />
         </div>
       </div>
 

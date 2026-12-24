@@ -11,9 +11,12 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'AgentFiles', 'Link', 'announceBrowserAnnotationsPosted', 'annotationElementLabel', 'annotationPageLabel', 'createProjectStatusStore', 'installPackageStyles',
-  'newestBrowserAnnotation', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerProductPage', 'scopedToPackage', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useChatMcp', 'useChatProject', 'useChatSkills', 'whileZoneVisible', 'widgetButtonClass',
+  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'DuplicateAgentDialog', 'FaceAgent',
+  'FramedFace', 'Link', 'LogoField', 'RenameAgentDialog', 'agentFace', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel',
+  'announceBrowserAnnotationsPosted', 'createProjectStatusStore', 'faceFrame', 'findAgent', 'findProject', 'foldText', 'installPackageStyles',
+  'loadLayout', 'mainAgentOf', 'newestBrowserAnnotation', 'openAgentEditor', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard',
+  'registerProductPage', 'saveLayout', 'scopedToPackage', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgents', 'useCan',
+  'useChatMcp', 'useChatProject', 'useChatSkills', 'useProjects', 'whileZoneVisible', 'widgetButtonClass',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

@@ -1,12 +1,8 @@
-'use client';
-
-import { useRef, type KeyboardEvent, type MouseEvent } from 'react';
-
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { FaceAgent, faceFrame } from '@/components/agent-face';
-import type { ModeAgent } from './instances';
-import { agentFace, type PickableAgent, type KnownProject } from '@/lib/installed-agents';
+import { createElement, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { cn } from '@timon/ui';
+import { agentFace, FaceAgent, faceFrame, type KnownProject, type PickableAgent } from '@timon/system';
+import type { ModeAgent } from './instances.js';
+import { t } from './strings.js';
 
 /**
  * The row of agents on top of the card — the card's only picture of who it

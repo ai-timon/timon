@@ -2570,14 +2570,6 @@
       "title": "Campanella delle notifiche",
       "description": "Una campanella con il numero di notifiche attive; l’elenco si apre al clic."
     },
-    "newAgentChat": {
-      "title": "Nuova chat con un agente",
-      "description": "Una scheda vuota per avviare una scheda di chat per un altro agente."
-    },
-    "agentChat": {
-      "title": "Chat con l’agente",
-      "description": "Chatta con {agent} dal cockpit; aggiungi gli avatar di altri agenti in alto per passare da uno all’altro."
-    },
     "missionsList": {
       "title": "Elenco delle missioni",
       "description": "Le missioni dell’agente aperto nella chat; sceglierne una, avviarne una nuova o fermarne una."

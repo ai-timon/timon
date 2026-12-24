@@ -1,14 +1,11 @@
-'use client';
-
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createElement, Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
-
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { AgentPicker } from './agent-picker';
-import type { PickableAgent, KnownProject } from '@/lib/installed-agents';
-import { NativeViewCover } from '@/lib/native-view-cover';
+import { cn, NativeViewCover } from '@timon/ui';
+import type { KnownProject, PickableAgent } from '@timon/system';
+import { AgentPicker } from './agent-picker.js';
+import { Scope } from './scope.js';
+import { t } from './strings.js';
 
 const LARGEUR = 264;
 const MARGE = 8;
@@ -107,7 +104,7 @@ export function AgentAdd({
         <Plus className="size-3.5" />
       </button>
       {ouvert && createPortal(
-        <div
+        <Scope><div
           ref={panneau}
           role="dialog"
           aria-label={t('agentChat.addAgent')}
@@ -130,7 +127,7 @@ export function AgentAdd({
             }}
             onEscape={refermer}
           />
-        </div>,
+        </div></Scope>,
         document.body,
       )}
     </>

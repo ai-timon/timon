@@ -37,6 +37,7 @@ const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
+const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -52,6 +53,12 @@ type Package = {
 
 /** The package only reads and acts: it leaves nothing of the user's behind. */
 const nothingStored = () => () => {};
+
+/** The list of the cockpit's chat cards, a layout row the daemon also writes at the end of the onboarding. */
+const agentChatCards = () => {
+  seedMainAgentCard('Nova', '', null);
+  return () => assert.match(dbApi.uiLayoutGetOwn('', 'agent-chat')?.value ?? '', /"agent":"Nova"/, 'the card is still listed');
+};
 
 const PACKAGES: Package[] = [
   {
@@ -77,6 +84,7 @@ const PACKAGES: Package[] = [
   },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/agent-chat', route: null, seed: agentChatCards },
   { module: '@timon/files-widget', route: null, seed: nothingStored },
   { module: '@timon/skills-widget', route: null, seed: nothingStored },
   { module: '@timon/mcp-widget', route: null, seed: nothingStored },

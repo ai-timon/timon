@@ -6,6 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ComponentType } from 'react';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 async function setup(can: Record<string, boolean>) {
   const { JSDOM } = await import('jsdom');
@@ -54,7 +56,7 @@ const HIERARCHY = {
 test('the chat card\'s menu shows "Change avatar" only when given the gesture, and runs it', async () => {
   const env = await setup({ 'agents:manage': true });
   try {
-    const { AgentContextMenu } = await import('./agent-context-menu');
+    const { AgentContextMenu } = await packagePart<{ AgentContextMenu: ComponentType<Record<string, unknown>> }>('agent-chat', ['agent-context-menu.tsx']);
     const noop = () => {};
     const base = { target: { agent: 'alice', x: 10, y: 10 }, onCustomize: noop, onEdit: noop, onDuplicate: noop, onRemove: noop, onStop: noop, onMakeMain: noop };
     let closed = 0;
@@ -74,7 +76,7 @@ for (const [allowed, shown] of [[true, true], [false, false]] as const) {
   test(`the Agents graph's menu ${shown ? 'shows' : 'hides'} "Change avatar" ${allowed ? 'with' : 'without'} agents:manage`, async () => {
     const env = await setup({ 'agents:manage': allowed });
     try {
-      const { NodeMenu } = await import('../../app/agents/node-menu');
+      const { NodeMenu } = await import('@/app/agents/node-menu');
       const noop = () => {};
       await env.mount(env.React.createElement(NodeMenu, {
         target: { id: 'alice', x: 10, y: 10 },
@@ -94,7 +96,7 @@ for (const [allowed, shown] of [[true, true], [false, false]] as const) {
   test(`the chat card ${shown ? 'offers' : 'withholds'} "Change avatar" ${allowed ? 'with' : 'without'} agents:manage`, async () => {
     const env = await setup({ 'agents:manage': allowed });
     try {
-      const { AgentContextMenu, useChangeAvatar } = await import('./agent-context-menu');
+      const { AgentContextMenu, useChangeAvatar } = await packagePart<{ AgentContextMenu: ComponentType<Record<string, unknown>>; useChangeAvatar: () => ((agent: string) => void) | undefined }>('agent-chat', ['agent-context-menu.tsx']);
       const noop = () => {};
       // Wired exactly as `agent-chat-card.tsx` wires its menu.
       function CardMenu() {

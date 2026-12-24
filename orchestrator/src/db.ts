@@ -6898,7 +6898,7 @@ export function renameAgentInPipelineDefinition(definition: unknown, oldName: st
 /**
  * The agent-chat cards (`{ instances: [{ agent, subAgents: [{ agent }] }] }`)
  * and the multichat templates (`{ templates: [{ agents: (string|null)[] }] }`),
- * shapes owned by the front (`agent-chat/instances.ts`, `multichat-templates.ts`).
+ * shapes owned by the front (`plugins/agent-chat/src/instances.ts`, `multichat-templates.ts`).
  * Exact names only: that is how the front compares them. In place.
  */
 export function renameAgentInLayout(scope: string, value: unknown, oldName: string, newName: string): boolean {

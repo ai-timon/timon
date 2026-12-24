@@ -2570,14 +2570,6 @@
       "title": "Benachrichtigungsglocke",
       "description": "Eine Glocke mit der Zahl aktiver Benachrichtigungen; die Liste öffnet sich per Klick."
     },
-    "newAgentChat": {
-      "title": "Neuer Agenten-Chat",
-      "description": "Eine leere Karte, um eine Chatkarte für einen weiteren Agenten zu beginnen."
-    },
-    "agentChat": {
-      "title": "Agenten-Chat",
-      "description": "Chatte mit {agent} aus dem Cockpit; füge oben Avatare anderer Agenten hinzu, um zwischen ihnen zu wechseln."
-    },
     "missionsList": {
       "title": "Missionsliste",
       "description": "Die Missionen des im Chat geöffneten Agenten; wähle eine, starte eine neue oder stoppe eine."

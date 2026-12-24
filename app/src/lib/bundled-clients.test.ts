@@ -19,23 +19,6 @@ import {
   PAGE_MODULE,
   type Capabilities,
 } from './capabilities';
-import {
-  currentInstances,
-  renameInstanceAgents,
-  saveInstance,
-  seedForAgent,
-  resetInstancesForTests,
-  deleteInstance,
-  type AgentChatInstance,
-} from '@/plugins-client/agent-chat/instances';
-
-const instance = (over: Partial<AgentChatInstance> & Pick<AgentChatInstance, 'id' | 'agent'>): AgentChatInstance => ({
-  title: '',
-  avatar: '',
-  zone: '',
-  subAgents: [],
-  ...over,
-});
 
 const Empty = () => React.createElement('div');
 
@@ -175,7 +158,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/kanban:landings', 'Jobs', 'droite', 320, 160],
       // No Dreams tile: the module holds back its surfaces for the beta
       // as long as its `ui` option is not true (see the dedicated test below).
-      ['plugin:@timon/agent-chat:new', 'New agent chat', 'gauche', 520, 280],
       ['plugin:@timon/workflows:workflow-runs', 'Workflow runs', 'gauche', 240, 140],
       // The bell: one widget, first placed on the top bar's line; a button in
       // a sidebar, a card of the dropdown's list in a wide zone.
@@ -218,7 +200,7 @@ test('a tile hidden by config, or whose module is off, never registers', () => {
   mountLayout();
   mountBundledClients(capabilities({ ui: { hidden: ['cockpit.vault-graph'], home: '/' } }));
   assert.equal(slotEntries('cockpit.widget').some((e) => e.key === 'vault-graph'), false);
-  assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/agent-chat'), true);
+  assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/missions'), true);
 
   mountLayout();
   mountBundledClients(capabilities({
@@ -532,104 +514,6 @@ test('a grant written for the former Routines page still opens the Triggers page
   mountBundledClients(restricted([], []));
   assert.equal(slotEntry('page', '/triggers'), null);
 });
-
-// ── @timon/agent-chat: one card per instance ────────────────────────────────
-
-test('the agent-chat half offers its creation card even with no instance', () => {
-  resetInstancesForTests();
-  mountLayout();
-  mountBundledClients(null);
-  const cards = slotEntries('cockpit.widget').filter((e) => e.pluginId === '@timon/agent-chat');
-  assert.deepEqual(cards.map((e) => e.key), ['new']);
-});
-
-test('each instance gets its own registration, keyed by its id', async () => {
-  resetInstancesForTests();
-  mountLayout();
-  mountBundledClients(null);
-
-  await saveInstance(instance({
-    id: 'alice', agent: 'alice.main', title: 'Alice',
-    subAgents: [{ agent: 'Alice.helper' }],
-  }));
-  await saveInstance(instance({ id: 'coder', agent: 'initech.coder' }));
-
-  const cards = slotEntries('cockpit.widget').filter((e) => e.pluginId === '@timon/agent-chat');
-  assert.deepEqual(cards.map((e) => e.key), ['new', 'alice', 'coder']);
-  // Placement is the couple (plugin, key): two cards of the same widget must
-  // not share a spot, or the second would sit on the first at every reload.
-  const catalog = tileCatalog().map((e) => e.id);
-  assert.ok(catalog.includes('plugin:@timon/agent-chat:alice'));
-  assert.ok(catalog.includes('plugin:@timon/agent-chat:coder'));
-  // An untitled card is named after its agent, in the header AND the palette.
-  assert.equal(cards.find((e) => e.key === 'coder')?.widget?.title, 'initech.coder');
-});
-
-test('renaming a card keeps its placement; removing it takes the card away', async () => {
-  resetInstancesForTests();
-  mountLayout();
-  mountBundledClients(null);
-
-  await saveInstance(instance({ id: 'alice', agent: 'alice.main', title: 'Alice' }));
-  await saveInstance(instance({ id: 'alice', agent: 'alice.main', title: 'Pilote' }));
-
-  const card = slotEntries('cockpit.widget').find((e) => e.key === 'alice');
-  assert.equal(card?.widget?.title, 'Pilote');
-  assert.equal(
-    slotEntries('cockpit.widget').filter((e) => e.key === 'alice').length,
-    1,
-    'a re-registration replaces the card, it does not add a second one',
-  );
-
-  await deleteInstance('alice');
-  assert.equal(slotEntries('cockpit.widget').some((e) => e.key === 'alice'), false);
-});
-
-test('a renamed agent follows its cards without replacing their placement keys', async () => {
-  resetInstancesForTests();
-  mountLayout();
-  const unmount = mountBundledClients(null);
-  try {
-    await saveInstance(instance({ id: 'lead', agent: 'alice.main' }));
-    await saveInstance(instance({
-      id: 'helper', agent: 'other', subAgents: [{ agent: 'alice.main', label: 'Lead' }],
-    }));
-    renameInstanceAgents({ oldName: 'alice.main', newName: 'atlas.lead' });
-    assert.equal(slotEntries('cockpit.widget').find((e) => e.key === 'lead')?.widget?.title, 'atlas.lead');
-    assert.deepEqual(currentInstances().map(({ id, agent, subAgents }) => ({ id, agent, subAgents })), [
-      { id: 'lead', agent: 'atlas.lead', subAgents: [] },
-      { id: 'helper', agent: 'other', subAgents: [{ agent: 'atlas.lead', label: 'Lead' }] },
-    ]);
-  } finally {
-    unmount();
-    resetInstancesForTests();
-  }
-});
-
-test('unmounting the halves stops the instance store from putting cards back', async () => {
-  resetInstancesForTests();
-  mountLayout();
-  const unmount = mountBundledClients(null);
-  await saveInstance(instance({ id: 'alice', agent: 'alice.main' }));
-  unmount();
-  await saveInstance(instance({ id: 'autre', agent: 'other.main' }));
-  assert.deepEqual(slotEntries('cockpit.widget'), []);
-});
-
-test('the seeded card opens in the cockpit centre, and removing it takes the card away', async () => {
-  resetInstancesForTests();
-  mountLayout();
-  mountBundledClients(null);
-  const seed = seedForAgent('Nova');
-  await saveInstance(seed);
-  const registered = slotEntries('cockpit.widget').find((e) => e.key === seed.id);
-  assert.equal(registered?.widget?.zone, 'centre');
-  const placedEntry = tileCatalog().find((e) => e.id === `plugin:@timon/agent-chat:${seed.id}`);
-  assert.equal(placedEntry?.defaultZone, 'centre');
-  await deleteInstance(seed.id);
-  assert.equal(slotEntries('cockpit.widget').some((e) => e.key === seed.id), false);
-});
-
 
 test('the retired mail placement is ignored without a gap or a transfer to the third-party widget', () => {
   mountLayout();

@@ -222,10 +222,6 @@
         "label": "Sueños",
         "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
       },
-      "@timon/agent-chat": {
-        "label": "Chat del agente",
-        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
-      },
       "@timon/resources-guard": {
         "label": "Guardián de recursos",
         "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
@@ -610,6 +606,10 @@
       "files-widget": {
         "label": "Archivos",
         "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
+      },
+      "agent-chat": {
+        "label": "Chat del agente",
+        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
       }
     }
   },

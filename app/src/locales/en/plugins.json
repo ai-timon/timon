@@ -257,6 +257,10 @@
       "files-widget": {
         "label": "Files",
         "description": "The chat's Files card: browse and edit the files of the agent's working folder."
+      },
+      "agent-chat": {
+        "label": "Agent chat",
+        "description": "A card with one agent's conversation."
       }
     },
     "modules": {
@@ -355,10 +359,6 @@
       "@timon/dreams": {
         "label": "Dreams",
         "description": "Overnight, suggests what to improve in your projects."
-      },
-      "@timon/agent-chat": {
-        "label": "Agent chat",
-        "description": "A card with one agent's conversation."
       },
       "@timon/resources-guard": {
         "label": "Resource guard",

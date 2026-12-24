@@ -222,10 +222,6 @@
         "label": "Sny",
         "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
       },
-      "@timon/agent-chat": {
-        "label": "Czat z agentem",
-        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
-      },
       "@timon/resources-guard": {
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
@@ -610,6 +606,10 @@
       "files-widget": {
         "label": "Pliki",
         "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
+      },
+      "agent-chat": {
+        "label": "Czat z agentem",
+        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
       }
     }
   },

@@ -169,6 +169,10 @@
       "files-widget": {
         "label": "文件",
         "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
+      },
+      "agent-chat": {
+        "label": "智能体聊天",
+        "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
       }
     },
     "modules": {
@@ -263,10 +267,6 @@
       "@timon/dreams": {
         "label": "梦境",
         "description": "协调器在夜间寻找并提出改进线索和机会，再根据项目评分对其排序。"
-      },
-      "@timon/agent-chat": {
-        "label": "智能体聊天",
-        "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
       },
       "@timon/resources-guard": {
         "label": "资源守卫",

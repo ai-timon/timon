@@ -1,20 +1,8 @@
-'use client';
-
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createElement, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Search } from 'lucide-react';
-
-import { t } from '@/lib/i18n';
-import { compareText } from '@/lib/intl';
-import { foldText } from '@/lib/multichat-rail';
-import { cn } from '@/lib/utils';
-import { FramedFace } from '@/components/agent-face';
-import {
-  findProject,
-  agentFace,
-  type PickableAgent,
-  type KnownProject,
-} from '@/lib/installed-agents';
-import { agentLabel } from '@/lib/agent-label';
+import { cn, compareText } from '@timon/ui';
+import { agentFace, agentLabel, findProject, foldText, FramedFace, type KnownProject, type PickableAgent } from '@timon/system';
+import { t } from './strings.js';
 
 /**
  * The agents a query finds, sorted by name. Every word of the query must appear

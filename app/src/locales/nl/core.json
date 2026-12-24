@@ -2570,14 +2570,6 @@
       "title": "Meldingenbel",
       "description": "Een bel met het aantal actieve meldingen; de lijst opent bij een klik."
     },
-    "newAgentChat": {
-      "title": "Nieuwe agentchat",
-      "description": "Een lege kaart om een chatkaart voor nog een agent te beginnen."
-    },
-    "agentChat": {
-      "title": "Agentchat",
-      "description": "Chat met {agent} vanuit de cockpit; voeg bovenaan avatars van andere agents toe om tussen hen te wisselen."
-    },
     "missionsList": {
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."

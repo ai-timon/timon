@@ -2570,14 +2570,6 @@
       "title": "Sino de notificações",
       "description": "Um sino com o número de notificações ativas; a lista abre ao clicar."
     },
-    "newAgentChat": {
-      "title": "Novo chat de agente",
-      "description": "Um cartão em branco para iniciar um cartão de chat para mais um agente."
-    },
-    "agentChat": {
-      "title": "Chat do agente",
-      "description": "Converse com {agent} pelo cockpit; adicione os avatares de outros agentes no topo para alternar entre eles."
-    },
     "missionsList": {
       "title": "Lista de missões",
       "description": "As missões do agente aberto no chat; escolha uma, inicie uma nova ou pare uma."

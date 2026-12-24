@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The instances of the agent-chat widget: which agent each card shows, and the
  * sub-agents of its avatar row.
@@ -8,7 +6,7 @@
  * code renders the main agent, a helper agent, or any agent yet to be created, and the
  * user is expected to want several at once. What distinguishes two cards is
  * therefore data, not code — hence an instance list, and one registration per
- * instance keyed by its id (`plugin:@timon/agent-chat:<id>`, the couple the
+ * instance keyed by its id (`plugin:agent-chat:<id>`, the couple the
  * host persists a placement under).
  *
  * Persistence goes to the daemon under its own layout scope. `ui_layout` is an
@@ -17,12 +15,13 @@
  * `timon export`, exactly like the placement it is meaningless without.
  */
 
-import { COCKPIT_CENTER } from '@/components/cockpit/cockpit-zones';
-import { MAIN_AGENT_CARD_ID } from '@/lib/main-agent-card';
-import { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
-import { loadLayout, saveLayout } from '@/lib/ui-layout-store';
-import type { AgentRename } from '@/lib/agents-changed';
-import { sharedGet } from '@/lib/shared-read';
+import { loadLayout, mainAgentOf, saveLayout, sharedGet, type AgentRename, type MainAgentCandidate } from '@timon/system';
+
+/** The card a fresh install opens on. The app's starter placement names it too (`app/src/lib/main-agent-card.ts`). */
+const MAIN_AGENT_CARD_ID = 'main';
+
+/** The middle zone of the cockpit (`COCKPIT_CENTER` in the app). */
+const COCKPIT_CENTER = 'centre';
 
 /** Layout scope holding the instance list. Must match `^[a-z0-9][a-z0-9._-]*$`
  *  (the daemon's scope grammar), so it can't be the `@timon/…` module id. */
@@ -79,12 +78,6 @@ export function seedForAgent(agent: string): AgentChatInstance {
 
 /** Summary of an installed agent, as `/api/agents` gives it. */
 export type InstalledAgent = MainAgentCandidate;
-
-/** The main agent: flagged by the daemon, found by role on an older one
- *  (`@/lib/main-agent`). */
-export function findMainAgent(agents: readonly InstalledAgent[]): string | null {
-  return mainAgentOf(agents);
-}
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -327,14 +320,14 @@ async function installedAgents(): Promise<readonly InstalledAgent[] | undefined>
  *
  * The rule applies to the SEED ONLY. A card the user configured keeps its
  * thread even if its agent was deleted since — that is a deliberate choice
- * (see `use-agents.ts`), and nobody chose the seed.
+ * (see `useAgents`), and nobody chose the seed.
  */
 export function instancesOnLoad(
   raw: unknown,
   agents?: readonly InstalledAgent[],
 ): AgentChatInstance[] {
   if (raw !== null) return normalizeInstances(raw);
-  const main = findMainAgent(agents ?? []);
+  const main = mainAgentOf(agents ?? []);
   return main ? [seedForAgent(main)] : [];
 }
 

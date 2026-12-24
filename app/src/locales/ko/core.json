@@ -2570,14 +2570,6 @@
       "title": "알림 종",
       "description": "활성 알림 수를 보여 주는 종. 클릭하면 목록이 열립니다."
     },
-    "newAgentChat": {
-      "title": "새 에이전트 채팅",
-      "description": "에이전트 하나를 더 위한 채팅 카드를 시작하는 빈 카드."
-    },
-    "agentChat": {
-      "title": "에이전트 채팅",
-      "description": "콕핏에서 {agent}와(과) 채팅합니다. 위쪽에 다른 에이전트의 아바타를 추가해 전환할 수 있습니다."
-    },
     "missionsList": {
       "title": "미션 목록",
       "description": "채팅에 열린 에이전트의 미션. 선택하거나, 새로 시작하거나, 중지할 수 있습니다."

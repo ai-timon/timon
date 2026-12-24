@@ -3,7 +3,7 @@
  *
  * What this locks: a module added to the catalog without an identity would
  * show up as `behavior` again, which is exactly the lie the gallery used to
- * tell about Agent chat (a widget) and Settings (a page).
+ * tell about the agent chats (a widget) and Settings (a page).
  */
 import '../test-home.js';
 import { packagedPlugin } from '../../tests/helpers/packaged-plugin.js';
@@ -22,9 +22,8 @@ test('every catalogue module has a gallery identity', () => {
   assert.deepEqual(identityIds, catalogIds);
 });
 
-test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
-  assert.deepEqual(bundledIdentity('@timon/agent-chat').kind, ['widget']);
-  assert.deepEqual(bundledIdentity('@timon/agent-chat').slots, ['cockpit.widget']);
+test('Grepai is a widget, Settings a page, the kernel a backend', () => {
+  assert.deepEqual(bundledIdentity('@timon/grepai').kind, ['widget']);
   assert.equal(bundledIdentity('@timon/settings').route, '/settings');
   assert.deepEqual(bundledIdentity('@timon/settings').kind, ['page']);
   assert.deepEqual(bundledIdentity('@timon/db').kind, ['behavior']);
@@ -59,15 +58,15 @@ test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
 });
 
 test('toPublicBundled sets the real kind, plus Timon as the author', () => {
-  const agentChat = toPublicBundled({
-    id: '@timon/agent-chat', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
+  const grepai = toPublicBundled({
+    id: '@timon/grepai', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
   });
-  assert.deepEqual(agentChat.kind, ['widget']);
-  assert.deepEqual(agentChat.slots, ['cockpit.widget']);
-  assert.equal(agentChat.author, BUNDLED_AUTHOR);
-  assert.equal(agentChat.signed, null, 'a bundled module has no signature: the catalogue is the trust');
-  assert.equal(agentChat.label, null, 'the translated label lives in the front end, not here');
-  assert.deepEqual(agentChat.screenshots, []);
+  assert.deepEqual(grepai.kind, ['widget']);
+  assert.deepEqual(grepai.slots, ['project.signal']);
+  assert.equal(grepai.author, BUNDLED_AUTHOR);
+  assert.equal(grepai.signed, null, 'a bundled module has no signature: the catalogue is the trust');
+  assert.equal(grepai.label, null, 'the translated label lives in the front end, not here');
+  assert.deepEqual(grepai.screenshots, []);
 
   const core = toPublicBundled({
     id: '@timon/db', tier: 'core', active: true, reason: null, missing: [], wanted: 'auto',
@@ -118,7 +117,7 @@ test('every catalogue module has a gallery picto, served as an SVG data URL', ()
     assert.doesNotMatch(body, /<script|href|url\(|<text|on\w+=/i, id);
     assert.equal(toPublicBundled({ id, tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' }).icon, bundledIconUrl(id));
   }
-  assert.match(bundledIconUrl('@timon/agent-chat') ?? '', /^data:image\/svg\+xml,%3Csvg/);
+  assert.match(bundledIconUrl('@timon/projects') ?? '', /^data:image\/svg\+xml,%3Csvg/);
   assert.equal(bundledIconUrl('@timon/absent'), null);
 });
 

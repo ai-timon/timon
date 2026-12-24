@@ -14,7 +14,7 @@
  * a whole module. `system-kit.test.ts` pins them.
  */
 import dynamic from 'next/dynamic';
-import { createElement, type ComponentProps, type ComponentType } from 'react';
+import { createElement, Suspense, type ComponentProps, type ComponentType } from 'react';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
@@ -42,6 +42,30 @@ export { sseOn } from '@/lib/sse-stream';
 
 /** The file tree of an agent's folder, fetched when it first paints. Its files open in the app's viewer. */
 export const AgentFiles = dynamic(() => import('@/components/chat/file-browser').then((m) => m.FileBrowser), { ssr: false });
+
+export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
+export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
+export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
+export { agentLabel } from '@/lib/agent-label';
+export { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
+export { foldText } from '@/lib/multichat-rail';
+export { sharedGet } from '@/lib/shared-read';
+export { loadLayout, saveLayout } from '@/lib/ui-layout-store';
+export { useCan } from '@/hooks/use-me';
+export { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
+export { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/agent-menu';
+
+// The app's own dialogs and fields, fetched when one opens.
+export const DuplicateAgentDialog = dynamic(() => import('@/components/duplicate-agent-dialog').then((m) => m.DuplicateAgentDialog), { ssr: false });
+export const RenameAgentDialog = dynamic(() => import('@/components/agent-editor/rename-agent-dialog').then((m) => m.RenameAgentDialog), { ssr: false });
+export const LogoField = dynamic(() => import('@/components/logo-field').then((m) => m.LogoField), { ssr: false });
+
+const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComplet: boolean }>(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+
+/** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
+export function AgentConversation({ agent }: { agent: string }) {
+  return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
+}
 
 const SCOPE = 'data-timon-plugin';
 
