@@ -8,10 +8,12 @@
  * from the connector's routes, and dropped with the account.
  *
  * One `plugin_kv` row per account and plugin, key `<account id>/<plugin id>`.
- * Not sealed: it holds scope names and an account digest, never a token.
+ * Not sealed: it holds scope names and an account digest, never a token. Kept by
+ * the daemon, which drops a plugin's grants when it is uninstalled or another
+ * package takes its id, with the connector there or not.
  */
 import { z } from 'zod';
-import { dbApi } from '../../db.js';
+import { dbApi } from './db.js';
 
 export const GOOGLE_PLUGIN_GRANTS_STORE = '@timon/google-plugin-grants';
 

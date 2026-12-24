@@ -9,7 +9,7 @@ Open **Marketplace**, then the **MCP connectors** type at the top of the page. M
 
 Click a connector to open its page. **Overview** shows examples of requests, how it connects, what it does, and links to the publisher's website, privacy policy and terms of use. **Agents** says who can use it. **Tools** lists the tool names Timon read the last time an agent started with the server, and says so when it has none yet.
 
-The official connectors are provided by the **Official connectors** plugin, on by default (**Settings → Plugins**). It can be uninstalled and reinstalled later: the connectors you connected stay, as ordinary MCP servers.
+The official connectors are provided by the **Official connectors** plugin, on by default (**Settings → Plugins**). It can be uninstalled and reinstalled later: the connectors you connected stay, as ordinary MCP servers. When your Timon offers Google accounts for agents, they come from the **Google for agents** plugin: uninstalling it keeps the accounts, unused, so disconnect an account first if you want to end its access.
 
 ## Connect a connector
 

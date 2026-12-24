@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   completeLevels, grantedLevels, levelsCovered, NO_LEVELS, parseGrantedScopes, scopesForLevels, serviceScopes,
-} from './scopes.js';
+} from '../../../plugins/google-connector/src/scopes.js';
 
 const A = 'https://www.googleapis.com/auth/';
 

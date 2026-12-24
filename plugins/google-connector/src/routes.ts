@@ -9,64 +9,59 @@
  * accounts exist. No route answers a token.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError, type ApiErrorBody } from '../../api-error.js';
-import { oauthReturnPath, OAUTH_RETURN_PATHS } from '../../oauth.js';
-import { isPersonAuth, rejectIfDenied, requireAuth } from '../../users/identity.js';
-import { isMissionToken } from '../../users/conversion-mission.js';
-import { isLoopbackHost } from '../../users/setup-token.js';
-import { trustedReturnOrigin } from '../agents/routes.js';
-import { googleAgentClientState } from './client.js';
+import type { GooglePluginConsentRequest } from '../../../orchestrator/src/google-plugin-consents.js';
+import { timon } from './timon.js';
 import {
-  getGoogleAccount, googleAccountIdentity, GoogleAccountError, googleAccountsStorable, listGoogleAccounts,
+  getGoogleAccount, googleAccountIdentity, GoogleAccountError, listGoogleAccounts,
   setGoogleAccountLevels, type GoogleAccountErrorCode, type GoogleAccountView,
 } from './accounts.js';
 import { startGoogleConsent } from './flow.js';
 import { disconnectGoogleAccount } from './disconnect.js';
 import { googleAccountServers, syncGoogleMcpServers } from './servers.js';
-import { listGooglePluginGrants } from './plugin-grants.js';
 import { approveGooglePluginConsent, withdrawGooglePluginGrant } from './plugin-api.js';
-import { closeGooglePluginConsent, getGooglePluginConsent, type GooglePluginConsentRequest } from './plugin-consents.js';
 import { shortScope } from './tools.js';
 import { CONNECT_ALL_LEVELS, anyService, completeLevels, levelsCovered, levelsSchema, type GoogleService } from './scopes.js';
 
-const returnPathSchema = z.enum(OAUTH_RETURN_PATHS).optional();
-
-const connectBody = z.object({
-  /** Omitted: every service at its highest level, the account keeping what Google grants. */
-  levels: levelsSchema.optional(),
-  return_path: returnPathSchema,
-}).strict();
-
-const approveBody = z.object({ return_path: returnPathSchema }).strict();
-
-const scopesBody = z.object({
-  /** Omitted: the account's current levels, i.e. a reconnect. */
-  levels: levelsSchema.optional(),
-  return_path: returnPathSchema,
-}).strict();
+/** What each route accepts. Built when the package loads: zod is the daemon's, handed over with the API. */
+function schemas() {
+  const { z } = timon.kit;
+  const return_path = z.enum(timon.oauth.OAUTH_RETURN_PATHS).optional();
+  return {
+    connectBody: z.object({
+      /** Omitted: every service at its highest level, the account keeping what Google grants. */
+      levels: levelsSchema().optional(),
+      return_path,
+    }).strict(),
+    approveBody: z.object({ return_path }).strict(),
+    scopesBody: z.object({
+      /** Omitted: the account's current levels, i.e. a reconnect. */
+      levels: levelsSchema().optional(),
+      return_path,
+    }).strict(),
+  };
+}
 
 const ACCOUNT_ID = /^[0-9a-f]{16}$/;
 const PLUGIN_ID = /^[a-z0-9-]{3,40}$/;
 
 // Literal codes on purpose: the webview's message check only reads a literal.
-const ACCOUNT_ERRORS: Record<GoogleAccountErrorCode, { status: number; body: (message: string) => ApiErrorBody }> = {
-  unavailable: { status: 409, body: (message) => apiError('google_unavailable', message) },
-  misconfigured: { status: 409, body: (message) => apiError('google_client_misconfigured', message) },
-  not_connected: { status: 404, body: (message) => apiError('google_not_connected', message) },
-  reconnect_required: { status: 409, body: (message) => apiError('google_reconnect_required', message) },
-  upstream: { status: 502, body: (message) => apiError('google_upstream', message) },
+const ACCOUNT_ERRORS: Record<GoogleAccountErrorCode, { status: number; body: (message: string) => ReturnType<typeof timon.kit.apiError> }> = {
+  unavailable: { status: 409, body: (message) => timon.kit.apiError('google_unavailable', message) },
+  misconfigured: { status: 409, body: (message) => timon.kit.apiError('google_client_misconfigured', message) },
+  not_connected: { status: 404, body: (message) => timon.kit.apiError('google_not_connected', message) },
+  reconnect_required: { status: 409, body: (message) => timon.kit.apiError('google_reconnect_required', message) },
+  upstream: { status: 502, body: (message) => timon.kit.apiError('google_upstream', message) },
 };
 
 /** Answers and returns true unless the caller is a person (or the CLI) holding `mcp:manage`. */
 function refuse(req: Request, res: Response): boolean {
-  if (!requireAuth(req, res)) return true;
-  if (isMissionToken(req)) {
+  if (!timon.identity.requireAuth(req, res)) return true;
+  if (timon.identity.isMissionToken(req)) {
     const reason = 'Google accounts are connected by their owner in the browser, not by an agent.';
-    res.status(403).json({ ...apiError('mission_refused', reason), reason });
+    res.status(403).json({ ...timon.kit.apiError('mission_refused', reason), reason });
     return true;
   }
-  return rejectIfDenied(req, res, 'mcp:manage');
+  return timon.identity.rejectIfDenied(req, res, 'mcp:manage');
 }
 
 /**
@@ -76,25 +71,25 @@ function refuse(req: Request, res: Response): boolean {
  */
 function refuseUnlessPerson(req: Request, res: Response): boolean {
   if (refuse(req, res)) return true;
-  if (isPersonAuth(req.auth)) return false;
+  if (timon.identity.isPersonAuth(req.auth)) return false;
   const reason = 'Only a person signed in to Timon can grant a Google account to a plugin.';
-  res.status(403).json({ ...apiError('person_required', reason), reason });
+  res.status(403).json({ ...timon.kit.apiError('person_required', reason), reason });
   return true;
 }
 
 /** A live request this person may answer: the plugin acted for them, or acted alone. */
 function consentFor(req: Request, res: Response): GooglePluginConsentRequest | null {
-  const request = getGooglePluginConsent(String(req.params.id ?? ''));
+  const request = timon.google.getGooglePluginConsent(String(req.params.id ?? ''));
   if (!request || (request.owner_user_id !== null && request.owner_user_id !== (req.auth?.user?.id ?? null))) {
-    res.status(404).json(apiError('google_consent_not_found', 'This request is unknown, expired or already answered.'));
+    res.status(404).json(timon.kit.apiError('google_consent_not_found', 'This request is unknown, expired or already answered.'));
     return null;
   }
   return request;
 }
 
-function invalid(res: Response, error: z.ZodError): void {
-  const issues = error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`);
-  res.status(400).json({ ...apiError('invalid_detail', 'invalid body', { detail: issues.join('; ') }), issues });
+function invalid(res: Response, error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] }): void {
+  const issues = error.issues.map((i) => `${i.path.map(String).join('.') || 'body'}: ${i.message}`);
+  res.status(400).json({ ...timon.kit.apiError('invalid_detail', 'invalid body', { detail: issues.join('; ') }), issues });
 }
 
 function sendAccountError(res: Response, err: unknown): void {
@@ -105,14 +100,14 @@ function sendAccountError(res: Response, err: unknown): void {
   }
   // Anything else may quote what it failed on: a generic word, the name in the log.
   console.warn(`[google-connector] request failed (${(err as Error).name})`);
-  res.status(500).json(apiError('google_failed', 'The Google connector could not complete the request.'));
+  res.status(500).json(timon.kit.apiError('google_failed', 'The Google connector could not complete the request.'));
 }
 
 /** The app origin the browser came from, when it is one the daemon knows. */
 function returnOrigin(req: Request): string | undefined {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
   const referer = typeof req.headers.referer === 'string' ? req.headers.referer : '';
-  return trustedReturnOrigin(origin) ?? trustedReturnOrigin(referer) ?? undefined;
+  return timon.oauth.trustedReturnOrigin(origin) ?? timon.oauth.trustedReturnOrigin(referer) ?? undefined;
 }
 
 /**
@@ -125,7 +120,7 @@ function browsingRemotely(req: Request): boolean {
     : typeof req.headers.referer === 'string' ? req.headers.referer : '';
   if (!raw) return false;
   try {
-    return !isLoopbackHost(new URL(raw).hostname);
+    return !timon.oauth.isLoopbackHost(new URL(raw).hostname);
   } catch {
     return false;
   }
@@ -143,14 +138,14 @@ type ConnectorAnswer = {
 };
 
 function connector(): ConnectorAnswer {
-  const state = googleAgentClientState();
+  const state = timon.google.googleAgentClientState();
   const client = state.kind === 'ready' ? state.client : null;
   return {
     available: client !== null,
     client: state.kind,
     misconfigured_setting: state.kind === 'misconfigured' ? state.setting : null,
     testing: client?.testing ?? false,
-    vault: googleAccountsStorable(),
+    vault: timon.google.googleAccountsStorable(),
     redirect_host: '127.0.0.1',
   };
 }
@@ -165,6 +160,8 @@ function connectedBy(req: Request): string | null {
 }
 
 export function registerGoogleRoutes(router: Router): void {
+  const { connectBody, approveBody, scopesBody } = schemas();
+
   router.get('/api/google/accounts', (req, res) => {
     if (refuse(req, res)) return;
     res.json({ connector: connector(), accounts: listGoogleAccounts().map(withServers) });
@@ -174,7 +171,7 @@ export function registerGoogleRoutes(router: Router): void {
     if (refuse(req, res)) return;
     const id = req.params.id ?? '';
     const account = ACCOUNT_ID.test(id) ? getGoogleAccount(id) : null;
-    if (!account) { res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.')); return; }
+    if (!account) { res.status(404).json(timon.kit.apiError('google_not_connected', 'This Google account is not connected.')); return; }
     res.json({ connector: connector(), account: withServers(account) });
   });
 
@@ -187,13 +184,13 @@ export function registerGoogleRoutes(router: Router): void {
     const offer = asked === undefined;
     const levels = asked === undefined ? CONNECT_ALL_LEVELS : completeLevels(asked);
     if (!anyService(levels)) {
-      res.status(400).json(apiError('google_no_service', 'Choose at least one service to connect.'));
+      res.status(400).json(timon.kit.apiError('google_no_service', 'Choose at least one service to connect.'));
       return;
     }
     try {
       const started = startGoogleConsent({
         levels, fitToGrant: offer, anyAccount: true, connectedBy: connectedBy(req), returnTo: returnOrigin(req),
-        returnPath: oauthReturnPath(parsed.data.return_path),
+        returnPath: timon.oauth.oauthReturnPath(parsed.data.return_path),
       });
       res.json({ authorize_url: started.authorize_url, remote: browsingRemotely(req) });
     } catch (err) {
@@ -234,7 +231,7 @@ export function registerGoogleRoutes(router: Router): void {
       const out = approveGooglePluginConsent(request, {
         connectedBy: connectedBy(req),
         ...(returnTo ? { returnTo } : {}),
-        returnPath: oauthReturnPath(parsed.data.return_path),
+        returnPath: timon.oauth.oauthReturnPath(parsed.data.return_path),
       });
       res.json({ authorize_url: out.authorize_url, remote: browsingRemotely(req) });
     } catch (err) {
@@ -247,7 +244,7 @@ export function registerGoogleRoutes(router: Router): void {
     if (refuseUnlessPerson(req, res)) return;
     const request = consentFor(req, res);
     if (!request) return;
-    closeGooglePluginConsent(request.id);
+    timon.google.closeGooglePluginConsent(request.id);
     res.json({ ok: true });
   });
 
@@ -256,10 +253,10 @@ export function registerGoogleRoutes(router: Router): void {
     if (refuse(req, res)) return;
     const id = req.params.id ?? '';
     if (!ACCOUNT_ID.test(id) || !getGoogleAccount(id)) {
-      res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.'));
+      res.status(404).json(timon.kit.apiError('google_not_connected', 'This Google account is not connected.'));
       return;
     }
-    const plugins = listGooglePluginGrants(id).map((g) => ({
+    const plugins = timon.google.listGooglePluginGrants(id).map((g) => ({
       plugin: g.plugin,
       scopes: g.scopes.map((s) => shortScope(s) ?? s),
       granted_at: g.granted_at,
@@ -273,7 +270,7 @@ export function registerGoogleRoutes(router: Router): void {
     const id = req.params.id ?? '';
     const plugin = req.params.plugin ?? '';
     if (!ACCOUNT_ID.test(id) || !PLUGIN_ID.test(plugin) || !withdrawGooglePluginGrant(id, plugin)) {
-      res.status(404).json(apiError('google_grant_not_found', 'This plugin was not granted this Google account.'));
+      res.status(404).json(timon.kit.apiError('google_grant_not_found', 'This plugin was not granted this Google account.'));
       return;
     }
     res.json({ ok: true });
@@ -291,10 +288,10 @@ export function registerGoogleRoutes(router: Router): void {
     const id = req.params.id ?? '';
     const account = ACCOUNT_ID.test(id) ? getGoogleAccount(id) : null;
     const identity = account ? googleAccountIdentity(id) : null;
-    if (!account || !identity) { res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.')); return; }
+    if (!account || !identity) { res.status(404).json(timon.kit.apiError('google_not_connected', 'This Google account is not connected.')); return; }
     const levels = parsed.data.levels ? completeLevels(parsed.data.levels) : account.levels;
     if (!anyService(levels)) {
-      res.status(400).json(apiError('google_no_service', 'Keep at least one service, or disconnect the account.'));
+      res.status(400).json(timon.kit.apiError('google_no_service', 'Keep at least one service, or disconnect the account.'));
       return;
     }
     try {
@@ -306,7 +303,7 @@ export function registerGoogleRoutes(router: Router): void {
       }
       const started = startGoogleConsent({
         levels, loginHint: identity.email, accountId: id, connectedBy: connectedBy(req), returnTo: returnOrigin(req),
-        returnPath: oauthReturnPath(parsed.data.return_path),
+        returnPath: timon.oauth.oauthReturnPath(parsed.data.return_path),
       });
       res.json({ authorize_url: started.authorize_url, remote: browsingRemotely(req), account });
     } catch (err) {
@@ -323,7 +320,7 @@ export function registerGoogleRoutes(router: Router): void {
   router.delete('/api/google/accounts/:id', async (req, res) => {
     if (refuse(req, res)) return;
     const id = req.params.id ?? '';
-    if (!ACCOUNT_ID.test(id)) { res.status(404).json(apiError('google_not_connected', 'This Google account is not connected.')); return; }
+    if (!ACCOUNT_ID.test(id)) { res.status(404).json(timon.kit.apiError('google_not_connected', 'This Google account is not connected.')); return; }
     try {
       res.json(await disconnectGoogleAccount(id));
     } catch (err) {

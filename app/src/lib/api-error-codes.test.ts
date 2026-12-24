@@ -65,9 +65,12 @@ function daemonUses(): { uses: Use[]; dynamic: string[] } {
     if (!text.includes('apiError(') && !text.includes('sendApiError(')) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
-        && (node.expression.text === 'apiError' || node.expression.text === 'sendApiError')) {
-        const offset = node.expression.text === 'sendApiError' ? 2 : 0;
+      // A package reaches the helper through the system API: `timon.kit.apiError(…)`.
+      const called = !ts.isCallExpression(node) ? null
+        : ts.isIdentifier(node.expression) ? node.expression.text
+          : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : null;
+      if (ts.isCallExpression(node) && (called === 'apiError' || called === 'sendApiError')) {
+        const offset = called === 'sendApiError' ? 2 : 0;
         const codeArg = node.arguments[offset];
         const where = `${relative(ORCHESTRATOR_SRC, file).split(sep).join('/')}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
         if (codeArg && ts.isStringLiteral(codeArg)) {

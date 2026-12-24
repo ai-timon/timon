@@ -5,12 +5,12 @@
  * `invalid_client` after a whole consent. Nothing anywhere: the connector is
  * absent, not "misconfigured".
  */
-import '../../test-home.js';
+import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setConfig, resetConfig } from '../../config/load.js';
-import { TimonConfigSchema } from '../../config/schema.js';
-import { googleAgentClient, googleAgentClientState, resetGoogleAgentClientForTests } from './client.js';
+import { setConfig, resetConfig } from './config/load.js';
+import { TimonConfigSchema } from './config/schema.js';
+import { googleAgentClient, googleAgentClientState, resetGoogleAgentClientForTests } from './google-agent-client.js';
 
 const GOOD_ID = '423194139957-abcdefghij0123456789.apps.googleusercontent.com';
 const GOOD_SECRET = 'GOCSPX-not-a-real-secret';

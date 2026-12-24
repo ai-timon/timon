@@ -15,16 +15,10 @@
  *    its provider answers MCP elicitations; then `/mcp/v1`. Chosen once per
  *    mission, at its first request: a CLI keeps the tool list it read at start.
  */
-import { config } from '../../config/load.js';
-import { dbApi } from '../../db.js';
-import { loadConfig } from '../../agent-config.js';
-import { isAutonomousMission } from '../../agent.js';
-import { defaultBackendName, getBackend } from '../../backends/index.js';
-import {
-  type GoogleMcpBinding, type GoogleMcpCaller, type GoogleMcpCredentials, type GoogleMcpGrant, type GoogleMcpRefusal,
-  type GoogleMcpVariant,
-} from '../../mcp-google.js';
-import { deleteMcp, listGoogleMcpServers, putGoogleMcpServer } from '../../mcp.js';
+import type {
+  GoogleMcpBinding, GoogleMcpCaller, GoogleMcpCredentials, GoogleMcpGrant, GoogleMcpRefusal, GoogleMcpVariant,
+} from '../../../orchestrator/src/mcp-google.js';
+import { timon } from './timon.js';
 import {
   getGoogleAccount, googleAccessToken, GoogleAccountError, listGoogleAccounts, markGoogleReconnectRequired,
   type GoogleAccountView,
@@ -34,7 +28,7 @@ import { toolsHiddenAtLevel, unknownTools } from './tools.js';
 
 const SERVICE_NAMES: Record<GoogleService, string> = { gmail: 'Gmail', calendar: 'Google Calendar', drive: 'Google Drive' };
 
-type DeclaredServers = ReturnType<typeof listGoogleMcpServers>;
+type DeclaredServers = ReturnType<typeof timon.google.listGoogleMcpServers>;
 
 /**
  * The server id of one account's service: stable, derived from the whole
@@ -44,7 +38,7 @@ type DeclaredServers = ReturnType<typeof listGoogleMcpServers>;
  * list it in their `mcp_servers` and past transcripts name it, so no migration
  * is needed; only a server declared from now on takes the long form.
  */
-export function googleServerId(accountId: string, service: GoogleService, declared: DeclaredServers = listGoogleMcpServers()): string {
+export function googleServerId(accountId: string, service: GoogleService, declared: DeclaredServers = timon.google.listGoogleMcpServers()): string {
   const known = declared.find((s) => s.binding.account === accountId && s.binding.service === service);
   return known?.id ?? `google-${service}-${accountId}`;
 }
@@ -62,7 +56,7 @@ function served(view: GoogleAccountView, service: GoogleService): boolean {
  */
 export function syncGoogleMcpServers(): { declared: string[]; removed: string[] } {
   const wanted = new Map<string, { binding: GoogleMcpBinding; name: string; description: string }>();
-  const declaredBefore = listGoogleMcpServers();
+  const declaredBefore = timon.google.listGoogleMcpServers();
   for (const view of listGoogleAccounts()) {
     for (const service of GOOGLE_SERVICES) {
       if (!served(view, service)) continue;
@@ -77,11 +71,11 @@ export function syncGoogleMcpServers(): { declared: string[]; removed: string[] 
   const removed: string[] = [];
   for (const { id } of declaredBefore) {
     if (wanted.has(id)) continue;
-    if (deleteMcp(id)) removed.push(id);
+    if (timon.mcp.deleteMcp(id)) removed.push(id);
   }
   for (const [id, entry] of wanted) {
     try {
-      if (putGoogleMcpServer({ id, ...entry })) declared.push(id);
+      if (timon.google.putGoogleMcpServer({ id, ...entry })) declared.push(id);
       else console.warn(`[google-connector] MCP server ${id} already exists and is not the connector's: left as it is`);
     } catch (err) {
       console.warn(`[google-connector] MCP server ${id} could not be written (${(err as Error).name})`);
@@ -96,7 +90,7 @@ export function syncGoogleMcpServers(): { declared: string[]; removed: string[] 
  */
 export function googleAccountServers(accountId: string): Partial<Record<GoogleService, string>> {
   const out: Partial<Record<GoogleService, string>> = {};
-  for (const { id, binding } of listGoogleMcpServers()) {
+  for (const { id, binding } of timon.google.listGoogleMcpServers()) {
     if (binding.account === accountId) out[binding.service] = id;
   }
   return out;
@@ -105,8 +99,8 @@ export function googleAccountServers(accountId: string): Partial<Record<GoogleSe
 /** The servers of one account, removed: what a disconnect does first. Returns their ids. */
 export function removeGoogleAccountServers(accountId: string): string[] {
   const removed: string[] = [];
-  for (const { id, binding } of listGoogleMcpServers()) {
-    if (binding.account === accountId && deleteMcp(id)) removed.push(id);
+  for (const { id, binding } of timon.google.listGoogleMcpServers()) {
+    if (binding.account === accountId && timon.mcp.deleteMcp(id)) removed.push(id);
   }
   return removed;
 }
@@ -116,32 +110,11 @@ export function removeGoogleAccountServers(accountId: string): string[] {
 const MAX_PINNED = 2_000;
 const pinned = new Map<string, GoogleMcpVariant>();
 
-/** The backend the mission runs on: its override, else its agent's, else the default. */
-function missionBackend(mission: { backend_override: string | null; agent_name: string }): string {
-  if (mission.backend_override) return mission.backend_override;
-  try {
-    return loadConfig(mission.agent_name).backend ?? defaultBackendName();
-  } catch {
-    return defaultBackendName();
-  }
-}
-
-/** Whether the provider can carry Google's confirmation to a person (`answerHostRequest`, MCP elicitation). */
-function answersElicitations(backend: string): boolean {
-  try {
-    const answer = (getBackend(backend) as { answerHostRequest?: unknown }).answerHostRequest;
-    return typeof answer === 'function';
-  } catch {
-    return false;
-  }
-}
-
 function chooseVariant(missionId: string): GoogleMcpVariant {
-  if (!config().google.confirmedActions) return 'v1self';
-  const mission = dbApi.getMission(missionId);
+  if (!timon.google.confirmedActions()) return 'v1self';
   // Nobody to confirm a send: an unattended mission stays on v1self in every case.
-  if (!mission || isAutonomousMission(mission)) return 'v1self';
-  return answersElicitations(missionBackend(mission)) ? 'v1' : 'v1self';
+  if (timon.missions.attended(missionId) !== true) return 'v1self';
+  return timon.missions.answersElicitations(missionId) ? 'v1' : 'v1self';
 }
 
 /** The variant of a mission, chosen at its first request and kept for its life. */

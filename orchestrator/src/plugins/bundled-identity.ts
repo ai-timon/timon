@@ -185,8 +185,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The chat's Skills and MCP cards, same reasoning (TODO #357).
   '@timon/skills-widget': widget(['chat.right.widget']),
   '@timon/mcp-widget': widget(['chat.right.widget']),
-  // Accounts and tokens only for now: its page comes with the interface step.
-  '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
   // No menu entry of its own any more: `/projects` redirects to the Projects
   // view of `/agents`. The route stays named, so a grant written for it

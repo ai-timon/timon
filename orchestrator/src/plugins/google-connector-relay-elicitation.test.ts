@@ -16,7 +16,7 @@
  * mission on a provider that can carry the answer (claude), never for an
  * unattended one.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -27,25 +27,36 @@ import { dirname } from 'node:path';
 import { PassThrough } from 'node:stream';
 import express from 'express';
 
-const { mountOfficialProviders, stubCliBinaries } = await import('../../../tests/helpers/official-providers.js');
+const { mountOfficialProviders, stubCliBinaries } = await import('../../tests/helpers/official-providers.js');
 await stubCliBinaries('claude');
 assert.ok((await mountOfficialProviders()).includes('provider-claude'));
 
-const { dbApi } = await import('../../db.js');
-const { agentConfig } = await import('../../paths.js');
-const { resolveMasterKey } = await import('../../secrets/key.js');
-const { config, setConfig } = await import('../../config/load.js');
-const { registerGoogleMcpCredentials, setGoogleMcpOriginsForTests } = await import('../../mcp-google.js');
-const { resolveLaunchServers } = await import('../../mcp.js');
-const { createMcpRelayMiddleware } = await import('../../mcp-relay-server.js');
-const { mcpRelayLaunchTarget } = await import('../../mcp-relay.js');
-const { getBackend } = await import('../../backends/index.js');
-const { HOST_REQUEST } = await import('../../backends/types.js');
-const { isAutonomousMission } = await import('../../agent.js');
-const { answerElicitation, listElicitations, routeHostRequest } = await import('../../elicitations.js');
-const { clearGoogleAccountsForTests, saveGoogleConsent } = await import('./accounts.js');
-const { resetGoogleAgentClientForTests } = await import('./client.js');
-const { googleMcpProvider, googleMcpVariant, googleServerId, resetGoogleMcpVariantsForTests, syncGoogleMcpServers } = await import('./servers.js');
+const { dbApi } = await import('../db.js');
+const { agentConfig } = await import('../paths.js');
+const { resolveMasterKey } = await import('../secrets/key.js');
+const { config, setConfig } = await import('../config/load.js');
+const { registerGoogleMcpCredentials, setGoogleMcpOriginsForTests } = await import('../mcp-google.js');
+const { resolveLaunchServers } = await import('../mcp.js');
+const { createMcpRelayMiddleware } = await import('../mcp-relay-server.js');
+const { mcpRelayLaunchTarget } = await import('../mcp-relay.js');
+const { getBackend } = await import('../backends/index.js');
+const { HOST_REQUEST } = await import('../backends/types.js');
+const { isAutonomousMission } = await import('../agent.js');
+const { answerElicitation, listElicitations, routeHostRequest } = await import('../elicitations.js');
+const { forgetGoogleRefreshesForTests, saveGoogleConsent } = await import('../../../plugins/google-connector/src/accounts.js');
+const { clearGoogleAccountRowsForTests } = await import('../google-accounts-store.js');
+const { useTimon } = await import('../../../plugins/google-connector/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { resetGoogleAgentClientForTests } = await import('../google-agent-client.js');
+const { googleMcpProvider, googleMcpVariant, googleServerId, resetGoogleMcpVariantsForTests, syncGoogleMcpServers } = await import('../../../plugins/google-connector/src/servers.js');
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';

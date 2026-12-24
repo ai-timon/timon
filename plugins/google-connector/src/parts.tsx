@@ -1,17 +1,14 @@
-'use client';
-
 /**
  * Pieces shared by the views of the Google connector's page: Google's mark,
  * the service icons, the level menu of a service, and the breadcrumb.
  */
 
-import type { ReactElement, ReactNode } from 'react';
+import { createElement, type ReactElement, type ReactNode } from 'react';
 import { CalendarDays, Check, ChevronDown, ChevronRight, HardDrive, Mail } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { levelKey, serviceLevels, shownLevel, type GoogleLevel, type GoogleService } from './model';
+import { Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@timon/ui';
+import { PortalScope } from './portal-scope.js';
+import { t } from './strings.js';
+import { levelKey, serviceLevels, shownLevel, type GoogleLevel, type GoogleService } from './model.js';
 
 /** Google's "G", in its own colours: the one logo a person recognises at Google's sign-in. */
 export function GoogleMark({ className }: { className?: string }): ReactElement {
@@ -33,7 +30,7 @@ export function ServiceIcon({ service, className }: { service: GoogleService; cl
 }
 
 export function serviceName(service: GoogleService): string {
-  return t(`googleConnector.service.${service}`);
+  return t(`service.${service}`);
 }
 
 export function levelName(service: GoogleService, level: GoogleLevel): string {
@@ -43,7 +40,7 @@ export function levelName(service: GoogleService, level: GoogleLevel): string {
 /** What a level lets agents do, one short line under its name in the menu. */
 function levelHint(service: GoogleService, level: GoogleLevel): string {
   const shown = shownLevel(service, level);
-  return t(`googleConnector.levelHint.${service}.${shown}`);
+  return t(`levelHint.${service}.${shown}`);
 }
 
 /**
@@ -58,7 +55,7 @@ export function LevelMenu({ service, value, disabled, onChoose }: {
   onChoose: (level: GoogleLevel) => void;
 }): ReactElement {
   const current = shownLevel(service, value);
-  const label = t('googleConnector.levelFor', { service: serviceName(service) });
+  const label = t('levelFor', { service: serviceName(service) });
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -68,7 +65,8 @@ export function LevelMenu({ service, value, disabled, onChoose }: {
           <ChevronDown aria-hidden className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
+      <DropdownMenuContent align="end" style={{ minWidth: '14rem' }}>
+        <PortalScope>
         {serviceLevels(service).map((level) => (
           <DropdownMenuItem key={level} data-level={level} onSelect={() => { if (level !== current) onChoose(level); }}
             className="items-start">
@@ -80,6 +78,7 @@ export function LevelMenu({ service, value, disabled, onChoose }: {
             </span>
           </DropdownMenuItem>
         ))}
+        </PortalScope>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -88,7 +87,7 @@ export function LevelMenu({ service, value, disabled, onChoose }: {
 /** "Connectors › Google › <account>": the way back, as on a provider's page. */
 export function GoogleBreadcrumb({ trail }: { trail: { label: string; onClick?: () => void }[] }): ReactElement {
   return (
-    <nav aria-label={t('googleConnector.breadcrumb')} className="flex min-w-0 items-center gap-1 text-[13px]">
+    <nav aria-label={t('breadcrumb')} className="flex min-w-0 items-center gap-1 text-[13px]">
       {trail.map((step, i) => {
         const last = i === trail.length - 1;
         return (

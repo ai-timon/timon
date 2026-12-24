@@ -35,10 +35,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   // The chat's Skills and MCP cards (TODO #357). Their routes stay in the core agents module.
   { id: '@timon/skills-widget', name: './plugins-bundled/skills-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   { id: '@timon/mcp-widget', name: './plugins-bundled/mcp-widget/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
-  // Agents' Google accounts (Gmail, Calendar, Drive through Google's own MCP servers,
-  // docs/ADR-GOOGLE-AGENTS-CONNECTOR.md). Its consent comes back on the OAuth callback of
-  // the agents module; its tokens live in the vault and nowhere else.
-  { id: '@timon/google-connector', name: './plugins-bundled/google-connector/index.js', tier: 'std', dependsOn: ['@timon/agents', '@timon/secrets-vault'] },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },

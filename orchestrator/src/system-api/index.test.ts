@@ -23,8 +23,8 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
   agents: [
-    'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName', 'projectAccess',
-    'readSkillsAllowedTools',
+    'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName', 'patchConfig',
+    'projectAccess', 'readSkillsAllowedTools',
   ],
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
   browser: [
@@ -56,6 +56,17 @@ const SURFACE: Record<string, string[]> = {
     'discoverRepos', 'fetchRemote', 'gitCheckout', 'gitDashboard', 'gitDeleteBranch', 'gitInfo', 'gitLog', 'gitWorktrees', 'invalidateGitReads',
     'listRemotes', 'projectCwd', 'pushRemote', 'remoteStatus', 'removeRemote', 'resolveRepoCwd', 'setRemoteUrl', 'validBranchName',
   ],
+  google: [
+    'GOOGLE_ISSUERS', 'GOOGLE_OAUTH_METADATA', 'PLUGIN_GOOGLE_SCOPES', 'PluginGoogleError', 'addGooglePluginGrant', 'clientIdHash',
+    'closeGooglePluginConsent', 'confirmedActions', 'consentPagePath', 'createGooglePluginConsent', 'defaultPurgeDeps', 'deleteGoogleAccountRow',
+    'deleteGoogleTouch', 'deliverPluginGoogleEvent', 'dropGooglePluginGrants', 'emitGoogleAccountChanged', 'getGoogleAccountRow',
+    'getGooglePluginConsent', 'getGooglePluginGrant', 'googleAccountPlugins', 'googleAccountsStorable', 'googleAgentClient',
+    'googleAgentClientState', 'googleContentMark', 'googleOff', 'googlePluginScopesInUse', 'googleTouches', 'listGoogleAccountRows',
+    'listGoogleMcpServers', 'listGooglePluginGrants', 'noteGoogleTouch', 'oauthClientOf', 'onGoogleAccountChanged', 'onGoogleRetentionDue',
+    'purgeGoogleContent', 'putGoogleMcpServer', 'registerGoogleAccountList', 'registerGoogleAccountResolver', 'registerGoogleMcpCredentials',
+    'registerGooglePluginApi', 'revocationAnchor', 'revokeGooglePluginGrant', 'revokeSealedGoogleTokens', 'saveGoogleAccountRow',
+    'sealGoogleRevocation', 'setGoogleTouchPurgePending', 'transaction',
+  ],
   host: ['getHost'],
   http: ['WebSocketServer', 'router', 'upgrade'],
   identity: [
@@ -65,8 +76,13 @@ const SURFACE: Record<string, string[]> = {
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
-  missions: ['BackendExhaustedError', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
-  notifications: ['create', 'daemonMessage'],
+  missions: ['BackendExhaustedError', 'answersElicitations', 'attended', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
+  notifications: ['create', 'daemonMessage', 'resolveAnchor'],
+  oauth: [
+    'OAUTH_RETURN_PATHS', 'OAuthFlowError', 'OAuthRefreshError', 'buildAuthorizeUrl', 'exchangeCodeWithIdToken', 'forgetOAuthFlows',
+    'isLoopbackHost', 'loopbackRedirect', 'oauthReturnPath', 'oauthState', 'pkcePair', 'putPending', 'refreshTokens',
+    'registerOAuthFlowCompletion', 'trustedReturnOrigin',
+  ],
   projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
   push: [
     'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey', 'recordDelivery',
@@ -78,7 +94,7 @@ const SURFACE: Record<string, string[]> = {
   ],
   secrets: ['createSecret', 'deleteSecret', 'vaultEnabled'],
   service: ['rebuild', 'restart', 'status'],
-  settings: ['settingBool', 'settingInt', 'settingStr'],
+  settings: ['settingBool', 'settingInt', 'settingNum', 'settingStr'],
   speech: ['service'],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus', 'isKnownCwd', 'isSameOriginUpgrade',

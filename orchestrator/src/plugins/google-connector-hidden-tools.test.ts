@@ -7,22 +7,33 @@
  * launch gets name the server by its id (the key a CLI knows it by), for
  * Google's servers only.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { missionToolRules } from '../../agent.js';
-import { dbApi } from '../../db.js';
-import { agentConfig } from '../../paths.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { registerGoogleMcpCredentials, type GoogleMcpCredentials } from '../../mcp-google.js';
-import { getMcp, googleHiddenToolRules, refreshToolsCacheFromInit, upsertMcp } from '../../mcp.js';
-import { clearGoogleAccountsForTests, saveGoogleConsent } from './accounts.js';
-import { resetGoogleAgentClientForTests } from './client.js';
-import { googleMcpProvider, googleServerId, syncGoogleMcpServers } from './servers.js';
-import { resetGoogleMcpVariantsForTests } from './servers.js';
-import { toolsHiddenAtLevel } from './tools.js';
+import { missionToolRules } from '../agent.js';
+import { dbApi } from '../db.js';
+import { agentConfig } from '../paths.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { registerGoogleMcpCredentials, type GoogleMcpCredentials } from '../mcp-google.js';
+import { getMcp, googleHiddenToolRules, refreshToolsCacheFromInit, upsertMcp } from '../mcp.js';
+import { forgetGoogleRefreshesForTests, saveGoogleConsent } from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resetGoogleAgentClientForTests } from '../google-agent-client.js';
+import { googleMcpProvider, googleServerId, syncGoogleMcpServers } from '../../../plugins/google-connector/src/servers.js';
+import { resetGoogleMcpVariantsForTests } from '../../../plugins/google-connector/src/servers.js';
+import { toolsHiddenAtLevel } from '../../../plugins/google-connector/src/tools.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 

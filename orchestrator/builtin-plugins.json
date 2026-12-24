@@ -120,6 +120,10 @@
     {
       "pkg": "@timon-ai/plugin-git",
       "source": "../plugins/git"
+    },
+    {
+      "pkg": "@timon-ai/plugin-google-connector",
+      "source": "../plugins/google-connector"
     }
   ]
 }

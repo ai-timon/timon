@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * A plugin asks for a Google account (`ctx.google.requestScopes`): before
  * anything reaches Google, the person sees which plugin, which account and
@@ -8,15 +6,13 @@
  * scopes alone.
  */
 
-import { useEffect, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { TonePill } from '@/components/provider-page/provider-status-pill';
-import { t } from '@/lib/i18n';
-import { GoogleCallError, googleApi, openConsent } from './api';
-import { scopesByService, type GooglePluginConsent } from './model';
-import { GoogleHeader, GoogleMark, ServiceIcon, serviceName } from './parts';
+import { createElement, useEffect, useState, type ReactElement } from 'react';
+import { toast, TonePill } from '@timon/system';
+import { Button, ProviderSection, ProviderSettingRow } from '@timon/ui';
+import { t } from './strings.js';
+import { GoogleCallError, googleApi, openConsent } from './api.js';
+import { scopesByService, type GooglePluginConsent } from './model.js';
+import { GoogleHeader, GoogleMark, ServiceIcon, serviceName } from './parts.js';
 
 type Loaded = { kind: 'loading' } | { kind: 'gone' } | { kind: 'failed'; message: string } | { kind: 'ready'; request: GooglePluginConsent };
 
@@ -35,13 +31,13 @@ export function PluginConsentView({ requestId, onDone }: { requestId: string; on
     return () => { live = false; };
   }, [requestId]);
 
-  if (loaded.kind === 'loading') return <p className="m-0 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
+  if (loaded.kind === 'loading') return <p className="m-0 text-[13px] text-muted-foreground">{t('loading')}</p>;
   if (loaded.kind === 'failed') return <p role="alert" className="m-0 text-[13px] text-destructive">{loaded.message}</p>;
   if (loaded.kind === 'gone') {
     return (
       <div className="space-y-3" data-plugin-consent="gone">
-        <p className="m-0 text-[13px] text-muted-foreground">{t('googleConnector.consent.gone')}</p>
-        <Button type="button" variant="outline" size="sm" onClick={onDone}>{t('googleConnector.consent.back')}</Button>
+        <p className="m-0 text-[13px] text-muted-foreground">{t('consent.gone')}</p>
+        <Button type="button" variant="outline" size="sm" onClick={onDone}>{t('consent.back')}</Button>
       </div>
     );
   }
@@ -55,9 +51,9 @@ export function PluginConsentView({ requestId, onDone }: { requestId: string; on
       const started = await googleApi.authorize(requestId);
       if (started.authorize_url) {
         openConsent(started.authorize_url);
-        toast.info(started.remote ? t('googleConnector.connect.remote') : t('googleConnector.toast.consentOpened'));
+        toast.info(started.remote ? t('connect.remote') : t('toast.consentOpened'));
       } else {
-        toast.success(t('googleConnector.toast.granted', { plugin }));
+        toast.success(t('toast.granted', { plugin }));
       }
       onDone();
     } catch (err) {
@@ -70,7 +66,7 @@ export function PluginConsentView({ requestId, onDone }: { requestId: string; on
     setBusy(true);
     try {
       await googleApi.decline(requestId);
-      toast.success(t('googleConnector.toast.declined', { plugin }));
+      toast.success(t('toast.declined', { plugin }));
     } catch {
       // Already gone: declining it again changes nothing.
     }
@@ -81,15 +77,15 @@ export function PluginConsentView({ requestId, onDone }: { requestId: string; on
     <div className="space-y-6" data-plugin-consent={request.plugin.id}>
       <GoogleHeader
         mark={<GoogleMark className="size-7" />}
-        title={t('googleConnector.consent.title', { plugin })}
-        status={<TonePill tone="action">{t('googleConnector.consent.waiting')}</TonePill>}
+        title={t('consent.title', { plugin })}
+        status={<TonePill tone="action">{t('consent.waiting')}</TonePill>}
       />
-      <ProviderSection title={t('googleConnector.consent.request')}>
-        <ProviderSettingRow title={t('googleConnector.consent.plugin')} status={plugin} />
-        <ProviderSettingRow title={t('googleConnector.consent.account')}
-          status={request.email ?? t('googleConnector.consent.anyAccount')} />
+      <ProviderSection title={t('consent.request')}>
+        <ProviderSettingRow title={t('consent.plugin')} status={plugin} />
+        <ProviderSettingRow title={t('consent.account')}
+          status={request.email ?? t('consent.anyAccount')} />
       </ProviderSection>
-      <ProviderSection title={t('googleConnector.section.access')}>
+      <ProviderSection title={t('section.access')}>
         {scopesByService(request.scopes).map(({ service, scopes }) => (
           <ProviderSettingRow key={service} data-consent-service={service}
             leading={<ServiceIcon service={service} className="text-muted-foreground" />}
@@ -97,13 +93,13 @@ export function PluginConsentView({ requestId, onDone }: { requestId: string; on
             status={scopes.join(', ')} />
         ))}
       </ProviderSection>
-      {request.remote ? <p className="m-0 text-xs text-muted-foreground" data-google-remote>{t('googleConnector.connect.remote')}</p> : null}
+      {request.remote ? <p className="m-0 text-xs text-muted-foreground" data-google-remote>{t('connect.remote')}</p> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={() => void decline()} disabled={busy} data-consent-decline>
-          {t('googleConnector.action.decline')}
+          {t('action.decline')}
         </Button>
         <Button type="button" onClick={() => void authorize()} disabled={busy} data-consent-authorize>
-          {t('googleConnector.action.authorize')}
+          {t('action.authorize')}
         </Button>
       </div>
     </div>

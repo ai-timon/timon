@@ -9,7 +9,7 @@
  * refused (at launch and at the relay), an agent's token unable to grant it,
  * a reconnect answered in words, never as a 401, and no token in the logs.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -18,24 +18,35 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { agentConfig } from '../../paths.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { config, setConfig } from '../../config/load.js';
-import { registerGoogleMcpCredentials, setGoogleMcpOriginsForTests } from '../../mcp-google.js';
+import { dbApi } from '../db.js';
+import { agentConfig } from '../paths.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { config, setConfig } from '../config/load.js';
+import { registerGoogleMcpCredentials, setGoogleMcpOriginsForTests } from '../mcp-google.js';
 import {
   getMcp, isGoogleMcpServer, listGoogleMcpServers, McpManagedServerError, putGoogleMcpServer, resolveLaunchServers,
   upsertMcp, upsertPluginRouteMcp,
-} from '../../mcp.js';
-import { createMcpRelayMiddleware, missionHasServer } from '../../mcp-relay-server.js';
-import { mcpRelayLaunchTarget } from '../../mcp-relay.js';
-import { agentWideningRefusal } from '../../users/privileged-overrides.js';
-import { clearGoogleAccountsForTests, getGoogleAccount, saveGoogleConsent } from './accounts.js';
-import { resetGoogleAgentClientForTests } from './client.js';
+} from '../mcp.js';
+import { createMcpRelayMiddleware, missionHasServer } from '../mcp-relay-server.js';
+import { mcpRelayLaunchTarget } from '../mcp-relay.js';
+import { agentWideningRefusal } from '../users/privileged-overrides.js';
+import { forgetGoogleRefreshesForTests, getGoogleAccount, saveGoogleConsent } from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resetGoogleAgentClientForTests } from '../google-agent-client.js';
 import {
   googleMcpProvider, googleMcpVariant, googleServerId, removeGoogleAccountServers, resetGoogleMcpVariantsForTests,
   syncGoogleMcpServers,
-} from './servers.js';
+} from '../../../plugins/google-connector/src/servers.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 

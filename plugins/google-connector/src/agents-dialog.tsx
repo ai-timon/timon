@@ -1,20 +1,17 @@
-'use client';
-
 /**
  * The agents given one service of one account: a switch per agent. Saving
  * writes the `mcp_servers` of the agents whose answer changed, through the
  * agent's own config route (its guards, its respawn), and nothing else.
  */
 
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
-import { t } from '@/lib/i18n';
-import { googleApi } from './api';
-import { agentsWithServer, assignableAgents, serverAssignments, type AgentEntry, type GoogleService } from './model';
-import { serviceName } from './parts';
+import { createElement, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { toast } from '@timon/system';
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Switch } from '@timon/ui';
+import { t } from './strings.js';
+import { googleApi } from './api.js';
+import { agentsWithServer, assignableAgents, serverAssignments, type AgentEntry, type GoogleService } from './model.js';
+import { PortalScope } from './portal-scope.js';
+import { serviceName } from './parts.js';
 
 export function AgentsDialog({ open, service, email, serverId, agents, onOpenChange, onSaved }: {
   open: boolean;
@@ -52,21 +49,22 @@ export function AgentsDialog({ open, service, email, serverId, agents, onOpenCha
       }
     }
     setSaving(false);
-    if (failed.length > 0) toast.error(t('googleConnector.toast.agentsFailed', { error: failed.join(' · ').slice(0, 200) }));
-    else if (changes.length > 0) toast.success(t('googleConnector.toast.agentsSaved', { service: serviceName(service) }));
+    if (failed.length > 0) toast.error(t('toast.agentsFailed', { error: failed.join(' · ').slice(0, 200) }));
+    else if (changes.length > 0) toast.success(t('toast.agentsSaved', { service: serviceName(service) }));
     onSaved();
     if (failed.length === 0) onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent className="max-w-md" data-google-agents={service}>
+      <DialogContent style={{ maxWidth: '28rem' }} data-google-agents={service}>
+        <PortalScope>
         <DialogHeader>
           {/* An address is long: the title wraps before the close button. */}
-          <DialogTitle className="break-words pr-6">{t('googleConnector.agents.title', { service: serviceName(service), email })}</DialogTitle>
+          <DialogTitle className="break-words pr-6">{t('agents.title', { service: serviceName(service), email })}</DialogTitle>
         </DialogHeader>
         {list.length === 0
-          ? <p className="m-0 text-[13px] text-muted-foreground">{t('googleConnector.agents.noAgent')}</p>
+          ? <p className="m-0 text-[13px] text-muted-foreground">{t('agents.noAgent')}</p>
           : (
             <div className="flex max-h-80 flex-col gap-0.5 overflow-auto rounded-xl bg-muted p-1">
               {list.map((agent) => (
@@ -81,11 +79,12 @@ export function AgentsDialog({ open, service, email, serverId, agents, onOpenCha
             </div>
           )}
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>{t('common.cancel')}</Button>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>{t('action.cancel')}</Button>
           <Button type="button" onClick={() => void save()} disabled={saving || list.length === 0} data-google-agents-save>
-            {t('common.save')}
+            {t('action.save')}
           </Button>
         </DialogFooter>
+        </PortalScope>
       </DialogContent>
     </Dialog>
   );

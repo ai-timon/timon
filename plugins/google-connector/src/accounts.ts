@@ -7,8 +7,8 @@
  * model of `mcp-oauth-store.ts`: never a file an agent's shell could read,
  * never a `secrets` row a mission could be granted.
  *
- *  - Key `@settings/accounts/<client id hash>/<sub>`: `@settings/` is the
- *    prefix a master-key rotation carries over, and the client id hash keeps
+ *  - The daemon seals and opens the rows (`google-accounts-store.ts`); the key
+ *    is `<client id hash>/<sub>`, and the client id hash keeps
  *    the dev and the prod client's tokens apart (switching asks to reconnect,
  *    it never sends one client's token to the other). The envelope is bound to
  *    its key: a row cannot be moved under another account.
@@ -24,24 +24,13 @@
  *    "unavailable", never a token written in clear.
  */
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
-import { dbApi } from '../../db.js';
-import { isSealed } from '../../secrets/box.js';
-import { vaultEnabled } from '../../secrets/availability.js';
-import { openWithVault, pluginKvIdentity, sealWithVault } from '../../secrets/store.js';
-import { createNotification, resolveAnchor } from '../../notifications.js';
-import { OAuthRefreshError, refreshTokens, type OAuthTokens } from '../../oauth.js';
-import { GOOGLE_ACCOUNTS_STORE } from '../../google-revocations.js';
-import { clientIdHash, googleAgentClient, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
+import type { OAuthTokens } from '../../../orchestrator/src/oauth.js';
+import { timon } from './timon.js';
 import {
   GOOGLE_LEVELS, GOOGLE_SERVICES, fitLevels, grantedLevels, minLevel, parseGrantedScopes,
   type GoogleLevels, type GoogleService,
 } from './scopes.js';
 import type { GoogleIdentity } from './id-token.js';
-import { emitGoogleAccountChanged } from '../../google-events.js';
-
-export { GOOGLE_ACCOUNTS_STORE };
-const PREFIX = '@settings/accounts/';
 
 export type GoogleAccountState = 'connected' | 'reconnect_required';
 
@@ -52,27 +41,42 @@ export type GoogleAccountState = 'connected' | 'reconnect_required';
  */
 export type ReconnectReason = 'invalid_grant' | 'no_refresh_token' | 'unauthorized' | 'client_changed';
 
-const levelSchema = z.enum(GOOGLE_LEVELS);
-const storedSchema = z.object({
-  sub: z.string().min(1),
-  email: z.string(),
-  tokens: z.object({
-    access_token: z.string(),
-    token_type: z.string().optional(),
-    refresh_token: z.string().optional(),
-    expires_at: z.number().optional(),
-    scope: z.string().optional(),
-  }),
-  granted_scopes: z.array(z.string()),
-  levels: z.object({ gmail: levelSchema, calendar: levelSchema, drive: levelSchema }),
-  state: z.enum(['connected', 'reconnect_required']),
-  reconnect_reason: z.enum(['invalid_grant', 'no_refresh_token', 'unauthorized', 'client_changed']).optional(),
-  connected_at: z.number(),
-  updated_at: z.number(),
-  connected_by: z.string().nullable(),
-});
+/** What a row holds. Built when it is read: zod is the daemon's, handed over with the API. */
+function storedSchema() {
+  const { z } = timon.kit;
+  const levelSchema = z.enum(GOOGLE_LEVELS);
+  return z.object({
+    sub: z.string().min(1),
+    email: z.string(),
+    tokens: z.object({
+      access_token: z.string(),
+      token_type: z.string().optional(),
+      refresh_token: z.string().optional(),
+      expires_at: z.number().optional(),
+      scope: z.string().optional(),
+    }),
+    granted_scopes: z.array(z.string()),
+    levels: z.object({ gmail: levelSchema, calendar: levelSchema, drive: levelSchema }),
+    state: z.enum(['connected', 'reconnect_required']),
+    reconnect_reason: z.enum(['invalid_grant', 'no_refresh_token', 'unauthorized', 'client_changed']).optional(),
+    connected_at: z.number(),
+    updated_at: z.number(),
+    connected_by: z.string().nullable(),
+  });
+}
 
-type StoredAccount = z.infer<typeof storedSchema>;
+type StoredAccount = {
+  sub: string;
+  email: string;
+  tokens: OAuthTokens;
+  granted_scopes: string[];
+  levels: GoogleLevels;
+  state: GoogleAccountState;
+  reconnect_reason?: ReconnectReason;
+  connected_at: number;
+  updated_at: number;
+  connected_by: string | null;
+};
 
 /** What the routes and the other modules see of an account: no token. */
 export type GoogleAccountView = {
@@ -107,59 +111,45 @@ export function accountId(sub: string): string {
 }
 
 function keyOf(hash: string, sub: string): string {
-  return `${PREFIX}${hash}/${sub}`;
+  return `${hash}/${sub}`;
 }
 
-function seal(key: string, account: StoredAccount): string {
+function parseRow(value: string | null): StoredAccount | null {
+  if (value === null) return null;
   try {
-    return sealWithVault(JSON.stringify(account), pluginKvIdentity(GOOGLE_ACCOUNTS_STORE, key));
-  } catch {
-    throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
-  }
-}
-
-// Every read opens the row: an unopenable one is reported once per key and process.
-const openWarned = new Set<string>();
-
-function openRow(key: string, value: string): StoredAccount | null {
-  if (!isSealed(value)) return null;
-  try {
-    const parsed = storedSchema.safeParse(JSON.parse(openWithVault(value, pluginKvIdentity(GOOGLE_ACCOUNTS_STORE, key))));
-    openWarned.delete(key);
+    const parsed = storedSchema().safeParse(JSON.parse(value));
     return parsed.success ? parsed.data : null;
-  } catch (error) {
-    if (!openWarned.has(key)) {
-      openWarned.add(key);
-      // A vault error names no value; the key holds a digest and a sub, no secret.
-      console.warn(`[google-connector] an account row cannot be opened (${(error as Error).message})`);
-    }
+  } catch {
     return null;
   }
 }
 
+function readRow(key: string): StoredAccount | null {
+  return parseRow(timon.google.getGoogleAccountRow(key));
+}
+
 function write(hash: string, account: StoredAccount): void {
-  const key = keyOf(hash, account.sub);
-  dbApi.pluginKvSet(GOOGLE_ACCOUNTS_STORE, key, seal(key, account));
+  if (!timon.google.saveGoogleAccountRow(keyOf(hash, account.sub), JSON.stringify(account))) {
+    throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  }
 }
 
 type Row = { hash: string; account: StoredAccount };
 
 function allRows(): Row[] {
-  if (!vaultEnabled()) return [];
   const out: Row[] = [];
-  for (const row of dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, PREFIX)) {
-    const rest = row.key.slice(PREFIX.length);
-    const slash = rest.indexOf('/');
+  for (const { key, value } of timon.google.listGoogleAccountRows()) {
+    const slash = key.indexOf('/');
     if (slash <= 0) continue;
-    const account = openRow(row.key, row.value);
-    if (account) out.push({ hash: rest.slice(0, slash), account });
+    const account = parseRow(value);
+    if (account) out.push({ hash: key.slice(0, slash), account });
   }
   return out;
 }
 
 function currentHash(): string | null {
-  const client = googleAgentClient();
-  return client ? clientIdHash(client.clientId) : null;
+  const client = timon.google.googleAgentClient();
+  return client ? timon.google.clientIdHash(client.clientId) : null;
 }
 
 function viewOf(account: StoredAccount, otherClient: boolean): GoogleAccountView {
@@ -179,11 +169,6 @@ function viewOf(account: StoredAccount, otherClient: boolean): GoogleAccountView
     connected_at: account.connected_at,
     updated_at: account.updated_at,
   };
-}
-
-/** Whether accounts can be read and stored: the vault holds them and nothing else does. */
-export function googleAccountsStorable(): boolean {
-  return vaultEnabled();
 }
 
 /**
@@ -249,10 +234,9 @@ export function saveGoogleConsent(input: {
 }): GoogleAccountView {
   const hash = currentHash();
   if (!hash) throw new GoogleAccountError('unavailable', 'This build has no Google client.');
-  if (!vaultEnabled()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  if (!timon.google.googleAccountsStorable()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   const key = keyOf(hash, input.identity.sub);
-  const stored = dbApi.pluginKvGet(GOOGLE_ACCOUNTS_STORE, key);
-  const previous = stored ? openRow(key, stored) : null;
+  const previous = readRow(key);
   const granted = parseGrantedScopes(input.tokens.scope);
   const grantedScopes = granted.length > 0 ? granted : parseGrantedScopes(input.requestedScopes.join(' '));
   const now = Date.now();
@@ -270,7 +254,7 @@ export function saveGoogleConsent(input: {
     connected_by: input.connectedBy ?? previous?.connected_by ?? null,
   };
   write(hash, account);
-  if (account.state === 'connected') resolveAnchor(reconnectAnchor(account.sub));
+  if (account.state === 'connected') timon.notifications.resolveAnchor(reconnectAnchor(account.sub));
   return viewOf(account, false);
 }
 
@@ -288,7 +272,7 @@ export function setGoogleAccountLevels(id: string, levels: GoogleLevels): Google
 function ownRow(id: string): Row {
   const hash = currentHash();
   if (!hash) throw new GoogleAccountError('unavailable', 'This build has no Google client.');
-  if (!vaultEnabled()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  if (!timon.google.googleAccountsStorable()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   const found = allRows().find((r) => accountId(r.account.sub) === id);
   if (!found) throw new GoogleAccountError('not_connected', 'This Google account is not connected.');
   if (found.hash !== hash) throw new GoogleAccountError('reconnect_required', 'This Google account must be reconnected.');
@@ -309,9 +293,9 @@ export function markGoogleReconnectRequired(id: string, reason: Exclude<Reconnec
   }
   if (row.account.state === 'reconnect_required') return;
   write(row.hash, { ...row.account, state: 'reconnect_required', reconnect_reason: reason, updated_at: Date.now() });
-  emitGoogleAccountChanged({ account: id, change: 'reconnect_required' });
-  const client = googleAgentClient();
-  createNotification({
+  timon.google.emitGoogleAccountChanged({ account: id, change: 'reconnect_required' });
+  const client = timon.google.googleAgentClient();
+  timon.notifications.create({
     type: 'action_required',
     title: `Reconnect the Google account ${row.account.email}`,
     body: client?.testing
@@ -355,7 +339,7 @@ export async function googleAccessToken(id: string, opts: { force?: boolean; rej
 }
 
 async function refreshAccount(id: string, row: Row): Promise<string> {
-  const client = googleAgentClient();
+  const client = timon.google.googleAgentClient();
   if (!client) throw new GoogleAccountError('unavailable', 'This build has no Google client.');
   const refreshToken = row.account.tokens.refresh_token;
   if (!refreshToken) {
@@ -364,34 +348,32 @@ async function refreshAccount(id: string, row: Row): Promise<string> {
   }
   let next: OAuthTokens;
   try {
-    next = await refreshTokens(GOOGLE_OAUTH_METADATA, oauthClientOf(client), refreshToken);
+    next = await timon.oauth.refreshTokens(timon.google.GOOGLE_OAUTH_METADATA, timon.google.oauthClientOf(client), refreshToken);
   } catch (err) {
-    if (err instanceof OAuthRefreshError && err.code === 'invalid_grant') {
+    if (err instanceof timon.oauth.OAuthRefreshError && err.code === 'invalid_grant') {
       // The refresh token this call sent may have been replaced while Google
       // answered (a consent landed): its refusal says nothing of the new one.
       const key = keyOf(row.hash, row.account.sub);
-      const stored = dbApi.pluginKvGet(GOOGLE_ACCOUNTS_STORE, key);
-      const current = stored ? openRow(key, stored) : null;
+      const current = readRow(key);
       if (!current) throw new GoogleAccountError('not_connected', 'This Google account is not connected.');
       if (current.tokens.refresh_token !== refreshToken) return current.tokens.access_token;
       markGoogleReconnectRequired(id, 'invalid_grant');
       throw new GoogleAccountError('reconnect_required', 'This Google account must be reconnected.');
     }
     // Opaque on purpose: a parse error quotes Google's body, a network error its url.
-    const why = err instanceof OAuthRefreshError ? `HTTP ${err.status}${err.code ? ` ${err.code}` : ''}` : (err as Error).name;
+    const why = err instanceof timon.oauth.OAuthRefreshError ? `HTTP ${err.status}${err.code ? ` ${err.code}` : ''}` : (err as Error).name;
     console.warn(`[google-connector] refresh failed for account ${id} (${why})`);
     throw new GoogleAccountError('upstream', 'Google could not be reached to refresh the access. Try again.');
   }
   // A consent or a disconnect may have landed while Google answered: only the
   // row this refresh started from is updated, never one stored since.
   const key = keyOf(row.hash, row.account.sub);
-  const stored = dbApi.pluginKvGet(GOOGLE_ACCOUNTS_STORE, key);
-  const current = stored ? openRow(key, stored) : null;
+  const current = readRow(key);
   if (!current) throw new GoogleAccountError('not_connected', 'This Google account is not connected.');
   if (current.tokens.refresh_token !== refreshToken) return current.tokens.access_token;
   const granted = next.scope ? parseGrantedScopes(next.scope) : current.granted_scopes;
   write(row.hash, { ...current, tokens: next, granted_scopes: granted, updated_at: Date.now() });
-  if ([...granted].sort().join(' ') !== [...current.granted_scopes].sort().join(' ')) emitGoogleAccountChanged({ account: id, change: 'scopes_changed' });
+  if ([...granted].sort().join(' ') !== [...current.granted_scopes].sort().join(' ')) timon.google.emitGoogleAccountChanged({ account: id, change: 'scopes_changed' });
   return next.access_token;
 }
 
@@ -412,7 +394,7 @@ export type RemovedGoogleAccount = { email: string; connectedBy: string | null; 
  * no row to write back to. Null when no row is this account's.
  */
 export function removeGoogleAccount(id: string): RemovedGoogleAccount | null {
-  if (!vaultEnabled()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
+  if (!timon.google.googleAccountsStorable()) throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   const rows = allRows().filter((r) => accountId(r.account.sub) === id);
   const first = rows[0];
   if (!first) return null;
@@ -421,21 +403,14 @@ export function removeGoogleAccount(id: string): RemovedGoogleAccount | null {
     const token = row.account.tokens.refresh_token ?? row.account.tokens.access_token;
     if (token) tokens.add(token);
     const key = keyOf(row.hash, row.account.sub);
-    dbApi.pluginKvDelete(GOOGLE_ACCOUNTS_STORE, key);
+    timon.google.deleteGoogleAccountRow(key);
     refreshing.delete(key);
   }
-  resolveAnchor(reconnectAnchor(first.account.sub));
+  timon.notifications.resolveAnchor(reconnectAnchor(first.account.sub));
   return { email: first.account.email, connectedBy: first.account.connected_by, tokens: [...tokens] };
 }
 
-/** Tests: the raw rows, to prove they are sealed. */
-export function googleAccountRowsForTests(): { key: string; value: string }[] {
-  return dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, PREFIX).map(({ key, value }) => ({ key, value }));
-}
-
-/** Tests: an empty store, as a fresh install has. */
-export function clearGoogleAccountsForTests(): void {
-  for (const row of dbApi.pluginKvList(GOOGLE_ACCOUNTS_STORE, PREFIX)) dbApi.pluginKvDelete(GOOGLE_ACCOUNTS_STORE, row.key);
+/** Tests: the refreshes under way, forgotten with the rows they belong to. */
+export function forgetGoogleRefreshesForTests(): void {
   refreshing.clear();
-  openWarned.clear();
 }

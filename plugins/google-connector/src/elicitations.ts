@@ -16,15 +16,15 @@
  * the call waiting on them dies with it.
  */
 import { randomUUID } from 'node:crypto';
-import { settingNum } from '../../settings.js';
-import type { PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleService } from '../../plugins/sdk-contract/google.js';
+import type { PluginGoogleElicitation, PluginGoogleElicitationAnswer, PluginGoogleService } from '../../../orchestrator/src/plugins/sdk-contract/google.js';
+import { timon } from './timon.js';
 import type { McpElicitAnswer, McpElicitRequest } from './mcp-call.js';
 
 const DEFAULT_TIMEOUT_MS = 15 * 60_000;
 
 /** The same delay as the daemon's own confirmation cards, set on the same settings line. */
 function timeoutMs(): number {
-  const v = settingNum('TIMON_ELICITATION_TIMEOUT_MS');
+  const v = timon.settings.settingNum('TIMON_ELICITATION_TIMEOUT_MS');
   return Number.isFinite(v) && v > 0 ? v : DEFAULT_TIMEOUT_MS;
 }
 

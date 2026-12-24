@@ -8,31 +8,42 @@
  * ledger, the endpoint gate, and the confirmation invariants: decline at once
  * with nobody to ask, accept only from a person's request on this very id.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
-import { db, dbApi } from '../../db.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { googleTouches } from '../../google-content.js';
+import { db, dbApi } from '../db.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { googleTouches } from '../google-content.js';
 import {
   PluginGoogleError, subscribePluginGoogleEvent, type GoogleCallerScope,
-} from '../../plugins/google-facade.js';
+} from './google-facade.js';
 import type {
   PluginGoogleAccountChangedEvent, PluginGoogleElicitation, PluginGoogleScope,
-} from '../../plugins/sdk-contract/google.js';
-import { accountId, clearGoogleAccountsForTests, getGoogleAccount, saveGoogleConsent } from './accounts.js';
-import { resetGoogleAgentClientForTests } from './client.js';
-import { pendingPluginGoogleElicitationsForTests } from './elicitations.js';
-import { emitGoogleAccountChanged } from '../../google-events.js';
+} from './sdk-contract/google.js';
+import { accountId, forgetGoogleRefreshesForTests, getGoogleAccount, saveGoogleConsent } from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resetGoogleAgentClientForTests } from '../google-agent-client.js';
+import { pendingPluginGoogleElicitationsForTests } from '../../../plugins/google-connector/src/elicitations.js';
+import { emitGoogleAccountChanged } from '../google-events.js';
 import {
   googlePluginApi, relayGoogleEventsToPlugins, setGoogleMcpBaseForTests, withdrawGooglePluginGrant,
-} from './plugin-api.js';
-import { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } from './plugin-grants.js';
-import { NO_LEVELS } from './scopes.js';
+} from '../../../plugins/google-connector/src/plugin-api.js';
+import { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } from '../google-plugin-grants.js';
+import { NO_LEVELS } from '../../../plugins/google-connector/src/scopes.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';

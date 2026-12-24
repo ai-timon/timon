@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The Google connector's calls, through the app's proxy (`/api/ui/google/...`,
  * session cookie only), and the hook the page and the Connectors row read the
@@ -9,11 +7,11 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage } from '@timon/system';
 import type {
   AgentEntry, GoogleAccount, GoogleAccountsAnswer, GoogleLevels, GooglePluginConsent, GooglePluginGrant,
-} from './model';
-import { GOOGLE_CONNECTOR_ROUTE } from './model';
+} from './model.js';
+import { GOOGLE_CONNECTOR_ROUTE } from './model.js';
 
 /** A refusal worded for the person: the daemon's code translated, or its sentence. */
 export class GoogleCallError extends Error {

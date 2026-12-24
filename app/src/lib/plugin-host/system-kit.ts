@@ -13,8 +13,9 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import { createElement, type ComponentProps, type ComponentType } from 'react';
+import { createElement, useCallback, type ComponentProps, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
@@ -49,6 +50,9 @@ export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-conte
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
 export { apiErrorMessage, apiErrorMessageOrNull } from '@/lib/api-error';
 export { copyToClipboard } from '@/lib/clipboard';
+export { TonePill } from '@/components/provider-page/provider-status-pill';
+// The chat names the account behind a Google result: read again after one is connected or removed.
+export { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';
@@ -159,6 +163,16 @@ export function registerDefaultOccupant(ctx: ClientContext, slot: string, Compon
   // `fallback` is the product's word, absent from the options a plugin is offered.
   const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
   ctx.slots.register(options, Component);
+}
+
+/** What a page reads from its address, and how it moves: `push` leaves a step to come back to. */
+export function usePageAddress(): { params: URLSearchParams; go: (href: string, push?: boolean) => void } {
+  const router = useRouter();
+  const params = useSearchParams();
+  const go = useCallback((href: string, push = true) => {
+    if (push) router.push(href, { scroll: false }); else router.replace(href, { scroll: false });
+  }, [router]);
+  return { params, go };
 }
 
 /** A page of the product and its entry in the side menu. */

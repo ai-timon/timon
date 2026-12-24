@@ -11,11 +11,12 @@
  * Google already granted every scope). Without that click no grant exists.
  *
  * One `plugin_kv` row per request, single use, kept a day. Not sealed: a
- * plugin id, an address, scope names.
+ * plugin id, an address, scope names. Kept by the daemon, which drops a plugin's
+ * requests when it is uninstalled, with the connector there or not.
  */
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { dbApi } from '../../db.js';
+import { dbApi } from './db.js';
 
 export const GOOGLE_PLUGIN_CONSENTS_STORE = '@timon/google-plugin-consents';
 

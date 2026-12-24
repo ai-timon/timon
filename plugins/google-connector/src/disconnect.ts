@@ -25,19 +25,9 @@
  * app's whole grant for the account, the fresh token included. The old
  * refresh token is only forgotten locally (`saveGoogleConsent`).
  */
-import { db } from '../../db.js';
-import { forgetOAuthFlows } from '../../oauth.js';
-import { listGoogleMcpServers } from '../../mcp.js';
-import { loadConfig } from '../../agent-config.js';
-import { listAgents, patchAgentConfig } from '../../agent.js';
-import { createNotification } from '../../notifications.js';
-import { deleteGoogleTouch, googleTouches, setGoogleTouchPurgePending } from '../../google-content.js';
-import { emitGoogleAccountChanged } from '../../google-events.js';
-import { purgeGoogleContent, type GooglePurgeCounts, type GooglePurgeDeps } from '../../google-purge.js';
-import { defaultPurgeDeps } from '../../google-retention.js';
-import {
-  revocationAnchor, revokeSealedGoogleTokens, sealGoogleRevocation, type RevocationError,
-} from '../../google-revocations.js';
+import type { GooglePurgeCounts, GooglePurgeDeps } from '../../../orchestrator/src/google-purge.js';
+import type { RevocationError } from '../../../orchestrator/src/google-revocations.js';
+import { timon } from './timon.js';
 import { GoogleAccountError, removeGoogleAccount } from './accounts.js';
 import { GOOGLE_FLOW_ID } from './flow.js';
 import { removeGoogleAccountServers } from './servers.js';
@@ -50,15 +40,15 @@ import { removeGoogleAccountServers } from './servers.js';
  * list would name a server that no longer exists.
  */
 function removeServers(account: string): { servers: number; agents: number } {
-  const gone = new Set(listGoogleMcpServers().filter((s) => s.binding.account === account).map((s) => s.id));
+  const gone = new Set(timon.google.listGoogleMcpServers().filter((s) => s.binding.account === account).map((s) => s.id));
   let agents = 0;
   if (gone.size) {
-    for (const { name } of listAgents()) {
+    for (const name of timon.agents.names()) {
       let servers: string[] | undefined;
-      try { servers = loadConfig(name).mcp_servers; } catch { continue; }
+      try { servers = timon.agents.loadConfig(name).mcp_servers; } catch { continue; }
       if (!servers?.some((id) => gone.has(id))) continue;
       try {
-        patchAgentConfig(name, { mcp_servers: servers.filter((id) => !gone.has(id)) });
+        timon.agents.patchConfig(name, { mcp_servers: servers.filter((id) => !gone.has(id)) });
         agents++;
       } catch (err) {
         console.warn(`[google-connector] agent ${name} kept a Google server: ${(err as Error).message}`);
@@ -84,25 +74,25 @@ export type GoogleDisconnectOutcome = {
  * `GoogleAccountError` `not_connected` for an unknown account and
  * `unavailable` with the vault off (its tokens cannot be read to revoke).
  */
-export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps = defaultPurgeDeps): Promise<GoogleDisconnectOutcome> {
-  forgetOAuthFlows(GOOGLE_FLOW_ID);
+export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps = timon.google.defaultPurgeDeps): Promise<GoogleDisconnectOutcome> {
+  timon.oauth.forgetOAuthFlows(GOOGLE_FLOW_ID);
   // One transaction: the tokens leave the account only to land in the entry that owes their revocation.
-  const removed = db.transaction(() => {
+  const removed = timon.google.transaction(() => {
     const account = removeGoogleAccount(id);
     if (account?.tokens.length) {
-      sealGoogleRevocation({ account: id, email: account.email, connected_by: account.connectedBy, tokens: account.tokens });
+      timon.google.sealGoogleRevocation({ account: id, email: account.email, connected_by: account.connectedBy, tokens: account.tokens });
     }
     return account;
-  })();
+  });
   if (!removed) throw new GoogleAccountError('not_connected', 'This Google account is not connected.');
 
-  const { left, error } = await revokeSealedGoogleTokens(id);
+  const { left, error } = await timon.google.revokeSealedGoogleTokens(id);
   if (left.length) {
-    createNotification({
+    timon.notifications.create({
       type: 'alert',
       title: `Google could not be reached to revoke ${removed.email}`,
       body: 'The account is disconnected and its data removed from Timon. Timon keeps trying to revoke its access at Google.',
-      anchor: revocationAnchor(id),
+      anchor: timon.google.revocationAnchor(id),
       ownerUserId: removed.connectedBy,
     });
     console.warn(`[google-connector] revocation of account ${id} failed (${error ?? 'unknown'}): retried later`);
@@ -110,7 +100,7 @@ export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps 
 
   const { servers, agents } = removeServers(id);
   const purge = purgeAccountContent(id, deps);
-  emitGoogleAccountChanged({ account: id, email: removed.email, change: 'removed' });
+  timon.google.emitGoogleAccountChanged({ account: id, email: removed.email, change: 'removed' });
   return {
     account: id,
     email: removed.email,
@@ -123,13 +113,13 @@ export async function disconnectGoogleAccount(id: string, deps: GooglePurgeDeps 
 
 /** Erases the content of every mission that read the account; plugins learn it from the event. */
 function purgeAccountContent(account: string, deps: GooglePurgeDeps): GooglePurgeCounts {
-  const rows = googleTouches(account);
+  const rows = timon.google.googleTouches(account);
   const missions = rows.filter((r) => r.mission_id).map((r) => r.mission_id as string);
-  const { counts, pending } = purgeGoogleContent(missions, { account, reason: 'disconnected', now: Date.now() }, deps, { allFiles: true });
+  const { counts, pending } = timon.google.purgeGoogleContent(missions, { account, reason: 'disconnected', now: Date.now() }, deps, { allFiles: true });
   for (const row of rows) {
     // Its files wait for the CLI to stop: the sweep finishes it and drops the row.
-    if (row.mission_id && pending.has(row.mission_id)) setGoogleTouchPurgePending(row.account, row.holder, true);
-    else deleteGoogleTouch(row.account, row.holder);
+    if (row.mission_id && pending.has(row.mission_id)) timon.google.setGoogleTouchPurgePending(row.account, row.holder, true);
+    else timon.google.deleteGoogleTouch(row.account, row.holder);
   }
   return counts;
 }

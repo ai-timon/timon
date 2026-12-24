@@ -15,7 +15,6 @@
  * The bearer goes in the header only. Nothing the server writes is quoted in
  * an outcome: a status, a JSON-RPC code, or the result itself.
  */
-import { BRAND } from '../../brand.js';
 
 const PROTOCOL_VERSION = '2025-06-18';
 
@@ -210,7 +209,7 @@ export async function callMcpTool(input: McpCallInput): Promise<McpCallOutcome> 
       params: {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: input.onElicitation ? { elicitation: {} } : {},
-        clientInfo: { name: BRAND.id, version: '1' },
+        clientInfo: { name: 'timon', version: '1' },
       },
     });
     if (!init.ok) {

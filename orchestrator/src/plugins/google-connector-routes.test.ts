@@ -6,28 +6,39 @@
  * code exchanged on the shared callback, the account stored with the scopes
  * Google really granted, and a level change with or without a new consent.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerRoutes as registerAgentRoutes } from '../agents/routes.js';
-import { apiPort } from '../../api-url.js';
-import { OAUTH_CALLBACK_PATH, registerOAuthFlowCompletion, resetOAuthFlowsForTests } from '../../oauth.js';
-import { registerGoogleRoutes } from './routes.js';
-import { completeGoogleConsent } from './flow.js';
-import { clearGoogleAccountsForTests, googleAccountRowsForTests, listGoogleAccounts, saveGoogleConsent } from './accounts.js';
-import { resetGoogleAgentClientForTests } from './client.js';
-import { addGooglePluginGrant, revokeGooglePluginGrant } from './plugin-grants.js';
+import { dbApi } from '../db.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerRoutes as registerAgentRoutes } from '../plugins-bundled/agents/routes.js';
+import { apiPort } from '../api-url.js';
+import { OAUTH_CALLBACK_PATH, registerOAuthFlowCompletion, resetOAuthFlowsForTests } from '../oauth.js';
+import { registerGoogleRoutes } from '../../../plugins/google-connector/src/routes.js';
+import { completeGoogleConsent } from '../../../plugins/google-connector/src/flow.js';
+import { forgetGoogleRefreshesForTests, listGoogleAccounts, saveGoogleConsent } from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests, googleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resetGoogleAgentClientForTests } from '../google-agent-client.js';
+import { addGooglePluginGrant, revokeGooglePluginGrant } from '../google-plugin-grants.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 process.env.TIMON_PUBLIC_API_URL = 'https://timon.example.com';

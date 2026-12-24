@@ -7,19 +7,20 @@
  * Core §3.1.3.7, point 6). What is checked is that it was issued by Google
  * for our client: `iss` and `aud`.
  */
-import { z } from 'zod';
-import { OAuthFlowError } from '../../oauth.js';
-import { GOOGLE_ISSUERS } from './client.js';
+import { timon } from './timon.js';
 
 export type GoogleIdentity = { sub: string; email: string };
 
-const claimsSchema = z.object({
-  iss: z.string(),
-  aud: z.union([z.string(), z.array(z.string())]),
-  sub: z.string().min(1).max(255),
-  email: z.string().min(3).max(320),
-  exp: z.number().optional(),
-});
+function claimsSchema() {
+  const { z } = timon.kit;
+  return z.object({
+    iss: z.string(),
+    aud: z.union([z.string(), z.array(z.string())]),
+    sub: z.string().min(1).max(255),
+    email: z.string().min(3).max(320),
+    exp: z.number().optional(),
+  });
+}
 
 /** Clock skew tolerated between this machine and Google. */
 const SKEW_S = 300;
@@ -36,16 +37,16 @@ function payloadOf(idToken: string): unknown {
 
 /** The identity an id_token names, or an `OAuthFlowError` worded for the callback page. */
 export function identityFromIdToken(idToken: string | undefined, clientId: string, now = Date.now()): GoogleIdentity {
-  if (!idToken) throw new OAuthFlowError('Google did not say which account consented. Start again from Timon.');
-  const parsed = claimsSchema.safeParse(payloadOf(idToken));
-  if (!parsed.success) throw new OAuthFlowError('Google did not say which account consented. Start again from Timon.');
+  if (!idToken) throw new timon.oauth.OAuthFlowError('Google did not say which account consented. Start again from Timon.');
+  const parsed = claimsSchema().safeParse(payloadOf(idToken));
+  if (!parsed.success) throw new timon.oauth.OAuthFlowError('Google did not say which account consented. Start again from Timon.');
   const claims = parsed.data;
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!GOOGLE_ISSUERS.includes(claims.iss) || !audiences.includes(clientId)) {
-    throw new OAuthFlowError('The answer did not come from Google for this Timon. Start again from Timon.');
+  if (!timon.google.GOOGLE_ISSUERS.includes(claims.iss) || !audiences.includes(clientId)) {
+    throw new timon.oauth.OAuthFlowError('The answer did not come from Google for this Timon. Start again from Timon.');
   }
   if (claims.exp !== undefined && claims.exp + SKEW_S < now / 1000) {
-    throw new OAuthFlowError('The answer from Google has expired. Start again from Timon.');
+    throw new timon.oauth.OAuthFlowError('The answer from Google has expired. Start again from Timon.');
   }
   return { sub: claims.sub, email: claims.email };
 }

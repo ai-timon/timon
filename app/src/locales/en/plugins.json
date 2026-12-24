@@ -273,6 +273,10 @@
       "git": {
         "label": "Git",
         "description": "Your project's Git branches and GitHub repository, next to the chat."
+      },
+      "google-connector": {
+        "label": "Google for agents",
+        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       }
     },
     "modules": {
@@ -435,10 +439,6 @@
       "@timon/mcp-widget": {
         "label": "MCP",
         "description": "The chat's MCP card: switch the agent's MCP servers on and off."
-      },
-      "@timon/google-connector": {
-        "label": "Google for agents",
-        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       }
     },
     "install": {

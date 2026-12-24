@@ -8,8 +8,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waitUntil } from '../../lib/test-wait';
-import type { GoogleAccount, GoogleAccountsAnswer } from './model';
+import { waitUntil } from './test-wait';
+import type { FunctionComponent } from 'react';
+import { packageSource } from './package-client-test-dom';
+import type { GoogleAccount, GoogleAccountsAnswer } from '../../../plugins/google-connector/src/model.js';
+
+type PageProps = { params: URLSearchParams; go: (href: string) => void };
 
 function account(over: Partial<GoogleAccount> = {}): GoogleAccount {
   return {
@@ -26,7 +30,7 @@ function account(over: Partial<GoogleAccount> = {}): GoogleAccount {
 const READY = { available: true, testing: false, vault: true };
 
 test('a service reads its level, or the lower level Google granted, never an error', async () => {
-  const { serviceState, accountTone, shownLevel, serviceLevels } = await import('./model');
+  const { serviceState, accountTone, shownLevel, serviceLevels } = await import('../../../plugins/google-connector/src/model.js');
   const partial = account({ levels: { gmail: 'organize', calendar: 'draft', drive: 'read' }, granted: { gmail: 'read', calendar: 'organize', drive: 'none' } });
   assert.deepEqual(serviceState(partial, 'gmail'), { kind: 'partial', level: 'read', asked: 'organize' });
   assert.deepEqual(serviceState(partial, 'calendar'), { kind: 'on', level: 'draft' }, 'Calendar\'s organize is its draft');
@@ -41,7 +45,7 @@ test('a service reads its level, or the lower level Google granted, never an err
 });
 
 test('choosing the agents of a server rewrites only the agents whose answer changed', async () => {
-  const { serverAssignments, agentsWithServer, assignableAgents } = await import('./model');
+  const { serverAssignments, agentsWithServer, assignableAgents } = await import('../../../plugins/google-connector/src/model.js');
   const agents = [
     { name: 'zeus', mcp_servers: ['github', 'google-gmail-01234567'] },
     { name: 'athena', mcp_servers: ['github'] },
@@ -59,7 +63,7 @@ test('choosing the agents of a server rewrites only the agents whose answer chan
 });
 
 test('the page groups a request\'s scopes by service', async () => {
-  const { scopeService, scopesByService } = await import('./model');
+  const { scopeService, scopesByService } = await import('../../../plugins/google-connector/src/model.js');
   assert.equal(scopeService('https://www.googleapis.com/auth/gmail.compose'), 'gmail');
   assert.equal(scopeService('calendar.events'), 'calendar');
   assert.equal(scopeService('https://www.googleapis.com/auth/userinfo.email'), null);
@@ -106,7 +110,7 @@ async function mount(answer: Answer) {
   const confirm = await import('@/components/confirm-dialog/confirm-dialog-context');
   const confirmed: string[] = [];
   confirm.answerConfirmsForTests((request) => { confirmed.push(request.title); return true; });
-  const page = await import('./google-page');
+  const page = await packageSource<{ GoogleConnectorView: FunctionComponent<PageProps> }>('google-connector', 'google-page.tsx');
 
   const root = createRoot(document.getElementById('root')!);
   const moves: string[] = [];
@@ -192,7 +196,7 @@ test('the list: one row per account, a reconnect where Google ended the access, 
 });
 
 test('a build without a Google client: the page is an unknown route, and the row is not there', async () => {
-  const { connectorAbsent } = await import('./model');
+  const { connectorAbsent } = await import('../../../plugins/google-connector/src/model.js');
   assert.equal(connectorAbsent({ available: false, client: 'none', testing: false, vault: true }), true);
   assert.equal(connectorAbsent({ available: false, testing: false, vault: true }), true, 'a daemon older than `client`');
   assert.equal(connectorAbsent({ available: false, client: 'misconfigured', misconfigured_setting: 'TIMON_GOOGLE_AGENT_CLIENT_SECRET', testing: false, vault: true }), false);
@@ -357,7 +361,7 @@ test('a plugin\'s request: shown with its plugin, account and scopes; only Autho
 });
 
 test('the Connectors tab row matches its name and services, in English and in the viewer\'s words', async () => {
-  const { googleRowMatches } = await import('./connector-row');
+  const { googleRowMatches } = await packageSource<{ googleRowMatches: (query: string) => boolean }>('google-connector', 'connector-row.tsx');
   for (const q of ['', 'goo', 'GMAIL', 'drive', 'Calendar']) assert.equal(googleRowMatches(q), true, q);
   assert.equal(googleRowMatches('github'), false);
 });

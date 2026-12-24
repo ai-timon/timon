@@ -10,7 +10,7 @@
  *   1. environment `TIMON_GOOGLE_AGENT_CLIENT_ID` + `TIMON_GOOGLE_AGENT_CLIENT_SECRET`
  *      (a maintainer running from source sets the dev pair there);
  *   2. `google.agentClient` in `timon.config.json` (a fork's own client);
- *   3. `agent-client.generated.json` beside this module, which the release
+ *   3. `google-agent-client.generated.json` beside this module, which the release
  *      build writes from its secrets and git ignores;
  *   4. none: the connector is absent (no row, no page, `ctx.google` off),
  *      which is what a build carrying no pair shows its testers.
@@ -22,15 +22,18 @@
  * hidden: it was set on purpose, so the connector stays visible as
  * misconfigured, and a single warning names the setting, never its value.
  *
- * Never logged, never in an error, never in a URL, never handed to a plugin or
- * an agent; and not a vault secret either, which a mission could be granted.
+ * It stays in the daemon: the connector is a package, and what a release signs
+ * must not depend on who built it.
+ *
+ * Never logged, never in an error, never in a URL, never handed to a third-party
+ * plugin or an agent; and not a vault secret either, which a mission could be granted.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { config } from '../../config/load.js';
-import type { OAuthClient, OAuthMetadata } from '../../oauth.js';
+import { config } from './config/load.js';
+import type { OAuthClient, OAuthMetadata } from './oauth.js';
 
 /** Google's OAuth endpoints: fixed, not discovered (the agent client has no DCR either). */
 export const GOOGLE_OAUTH_METADATA: OAuthMetadata = {
@@ -64,7 +67,7 @@ const generatedSchema = z.object({
   testing: z.boolean().optional(),
 });
 
-const GENERATED_FILE = fileURLToPath(new URL('./agent-client.generated.json', import.meta.url));
+const GENERATED_FILE = fileURLToPath(new URL('./google-agent-client.generated.json', import.meta.url));
 
 // The shapes `desktop/scripts/google-agent-client.mjs` checks before a build carries a pair.
 const CLIENT_ID_SHAPE = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;

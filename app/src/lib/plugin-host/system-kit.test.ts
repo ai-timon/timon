@@ -8,14 +8,15 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'WIDGET_SELECT', 'WidgetButton',
-  'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage',
+  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'TonePill', 'UiDocumentNote', 'WIDGET_SELECT',
+  'WidgetButton', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage',
   'apiErrorMessageOrNull', 'checkoutBranch', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore', 'detectTerminalPlatform',
   'fetchTerminalStatus', 'gitRepoId', 'installPackageStyles', 'invalidateGit', 'islandTabOf', 'newestBrowserAnnotation', 'onConnectorsChanged',
   'onTerminalOpen', 'openChat', 'openTerminalWindow', 'openTextFile', 'postProjectAction', 'readAnnotationAttachment', 'refreshGit',
-  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'responseErrorText', 'scopeFromKey', 'scopeKey',
-  'scopedToPackage', 'setGitRemote', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAccess', 'useAgentLabels',
-  'useChatProject', 'useGit', 'useIslandBus', 'useZoneVisible', 'whileZoneVisible',
+  'refreshGoogleAccountNames', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording',
+  'responseErrorText', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setGitRemote', 'settingsPath', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useAccess', 'useAgentLabels', 'useChatProject', 'useGit', 'useIslandBus', 'usePageAddress', 'useZoneVisible',
+  'whileZoneVisible',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

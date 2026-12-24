@@ -1,6 +1,6 @@
 /**
  * What the Google connector's page reads from the daemon
- * (`@timon/google-connector`, routes `/api/google/...`), and the pure rules it
+ * (routes `/api/google/...`), and the pure rules it
  * paints them with: one status line per account and per service, the levels a
  * service offers, which agents hold a service's server.
  */
@@ -104,8 +104,8 @@ export function shownLevel(service: GoogleService, level: GoogleLevel): GoogleLe
 /** The i18n key of a level's name, per service (Calendar and Drive say "edit"). */
 export function levelKey(service: GoogleService, level: GoogleLevel): string {
   const shown = shownLevel(service, level);
-  if (service !== 'gmail' && shown === 'draft') return 'googleConnector.level.edit';
-  return `googleConnector.level.${shown}`;
+  if (service !== 'gmail' && shown === 'draft') return 'level.edit';
+  return `level.${shown}`;
 }
 
 function rank(level: GoogleLevel): number {

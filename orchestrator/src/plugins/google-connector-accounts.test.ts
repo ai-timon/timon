@@ -4,19 +4,29 @@
  * notification), nothing changed by a passing failure, another client's
  * tokens never used, and nothing stored with the vault off.
  */
-import '../../test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dbApi } from '../../db.js';
-import { isSealed } from '../../secrets/box.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { resetActiveModules, setActiveModules } from '../../kernel/module-state.js';
+import { dbApi } from '../db.js';
+import { isSealed } from '../secrets/box.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { resetActiveModules, setActiveModules } from '../kernel/module-state.js';
 import {
-  accountId, clearGoogleAccountsForTests, getGoogleAccount, googleAccessToken, GoogleAccountError,
-  googleAccountRowsForTests, listGoogleAccounts, saveGoogleConsent, servedServices,
-} from './accounts.js';
-import { clientIdHash, resetGoogleAgentClientForTests } from './client.js';
-import { identityFromIdToken } from './id-token.js';
+  accountId, forgetGoogleRefreshesForTests, getGoogleAccount, googleAccessToken, GoogleAccountError, listGoogleAccounts, saveGoogleConsent, servedServices,
+} from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests, googleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { clientIdHash, resetGoogleAgentClientForTests } from '../google-agent-client.js';
+import { identityFromIdToken } from '../../../plugins/google-connector/src/id-token.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 

@@ -8,40 +8,49 @@
  * cannot be reached for does not hold the purge back and is retried; a
  * running mission keeps its files until it stops.
  */
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
-import '../../../tests/helpers/claude-provider.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
+import '../../tests/helpers/claude-provider.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { db, dbApi } from '../../db.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { isSealed } from '../../secrets/box.js';
-import { TIMON_HOME, agentLog } from '../../paths.js';
-import { missionTmpDir } from '../../host/isolation.js';
-import { getMcp, putGoogleMcpServer, upsertMcp } from '../../mcp.js';
-import { loadConfig, patchAgentConfig, upsertAgent } from '../../agent.js';
+import { db, dbApi } from '../db.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { isSealed } from '../secrets/box.js';
+import { TIMON_HOME, agentLog } from '../paths.js';
+import { missionTmpDir } from '../host/isolation.js';
+import { getMcp, putGoogleMcpServer, upsertMcp } from '../mcp.js';
+import { loadConfig, patchAgentConfig, upsertAgent } from '../agent.js';
 import {
   GOOGLE_CONTENT_EXPIRED, googleTouches, markGoogleToolResults, noteGoogleToolUses, noteGoogleTouch,
   registerGoogleAccountList, registerGoogleAccountResolver, resetGoogleContentForTests,
-} from '../../google-content.js';
+} from '../google-content.js';
+import { accountId, forgetGoogleRefreshesForTests, listGoogleAccounts, saveGoogleConsent } from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resetGoogleAgentClientForTests } from '../google-agent-client.js';
+import { disconnectGoogleAccount } from '../../../plugins/google-connector/src/disconnect.js';
+import { relayGoogleEventsToPlugins } from '../../../plugins/google-connector/src/plugin-api.js';
+import { addGooglePluginGrant, getGooglePluginGrant } from '../google-plugin-grants.js';
+import { subscribePluginGoogleEvent } from './google-facade.js';
 import {
-  accountId, clearGoogleAccountsForTests, GOOGLE_ACCOUNTS_STORE, listGoogleAccounts, saveGoogleConsent,
-} from './accounts.js';
-import { resetGoogleAgentClientForTests } from './client.js';
-import { disconnectGoogleAccount } from './disconnect.js';
-import { relayGoogleEventsToPlugins } from './plugin-api.js';
-import { addGooglePluginGrant, getGooglePluginGrant } from './plugin-grants.js';
-import { subscribePluginGoogleEvent } from '../../plugins/google-facade.js';
-import {
-  GOOGLE_REVOKE_ENDPOINT, resetGoogleRevocationsForTests, retryGoogleRevocations, sealGoogleRevocation,
-} from '../../google-revocations.js';
-import { onGoogleAccountChanged, onGoogleRetentionDue, type GoogleAccountChangedEvent, type GoogleRetentionDueEvent } from '../../google-events.js';
-import { finishPendingGooglePurges, runGoogleRetention, runGoogleSweep } from '../../google-retention.js';
-import type { GooglePurgeDeps } from '../../google-purge.js';
+  GOOGLE_ACCOUNTS_STORE, GOOGLE_REVOKE_ENDPOINT, resetGoogleRevocationsForTests, retryGoogleRevocations, sealGoogleRevocation,
+} from '../google-revocations.js';
+import { onGoogleAccountChanged, onGoogleRetentionDue, type GoogleAccountChangedEvent, type GoogleRetentionDueEvent } from '../google-events.js';
+import { finishPendingGooglePurges, runGoogleRetention, runGoogleSweep } from '../google-retention.js';
+import type { GooglePurgeDeps } from '../google-purge.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';

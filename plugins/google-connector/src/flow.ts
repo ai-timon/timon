@@ -15,16 +15,9 @@
  *  - The shared callback route (`@timon/agents`) checks the state and replays,
  *    then hands the code here (`completeGoogleConsent`).
  */
-import { z } from 'zod';
-import { apiPort } from '../../api-url.js';
-import {
-  buildAuthorizeUrl, exchangeCodeWithIdToken, loopbackRedirectUri, OAuthFlowError, oauthState, pkcePair, putPending,
-  type OAuthReturnPath, type PendingAuth,
-} from '../../oauth.js';
-import { googleAgentClient, googleAgentClientState, GOOGLE_OAUTH_METADATA, oauthClientOf } from './client.js';
-import { accountId, getGoogleAccount, GoogleAccountError, googleAccountsStorable, saveGoogleConsent } from './accounts.js';
-import { emitGoogleAccountChanged } from '../../google-events.js';
-import { addGooglePluginGrant, getGooglePluginGrant, googlePluginScopesInUse } from './plugin-grants.js';
+import type { OAuthReturnPath, PendingAuth } from '../../../orchestrator/src/oauth.js';
+import { timon } from './timon.js';
+import { accountId, getGoogleAccount, GoogleAccountError, saveGoogleConsent } from './accounts.js';
 import { identityFromIdToken } from './id-token.js';
 import { syncGoogleMcpServers } from './servers.js';
 import { GOOGLE_LEVELS, GOOGLE_SERVICES, scopesForLevels, type GoogleLevels, type GoogleService } from './scopes.js';
@@ -39,17 +32,20 @@ export const GOOGLE_FLOW_ID = 'google:connector';
 /** Where the browser goes back after the consent, unless the caller names another known page. */
 const DEFAULT_RETURN_PATH: OAuthReturnPath = '/apps';
 
-const levelSchema = z.enum(GOOGLE_LEVELS);
-const payloadSchema = z.object({
-  levels: z.object({ gmail: levelSchema, calendar: levelSchema, drive: levelSchema }),
-  scopes: z.array(z.string()),
-  connected_by: z.string().nullable(),
-  /** "Connect an account" asked everything: the account keeps what Google granted, and nothing reads as missing. */
-  fit_to_grant: z.boolean().optional(),
-  /** A plugin opened this consent (`ctx.google.requestScopes`): the account is granted to it for these scopes. */
-  plugin_grant: z.object({ plugin: z.string(), scopes: z.array(z.string()) }).optional(),
-});
-type GooglePayload = z.infer<typeof payloadSchema>;
+function payloadSchema() {
+  const { z } = timon.kit;
+  const level = z.enum(GOOGLE_LEVELS);
+  return z.object({
+    levels: z.object({ gmail: level, calendar: level, drive: level }),
+    scopes: z.array(z.string()),
+    connected_by: z.string().nullable(),
+    /** "Connect an account" asked everything: the account keeps what Google granted, and nothing reads as missing. */
+    fit_to_grant: z.boolean().optional(),
+    /** A plugin opened this consent (`ctx.google.requestScopes`): the account is granted to it for these scopes. */
+    plugin_grant: z.object({ plugin: z.string(), scopes: z.array(z.string()) }).optional(),
+  });
+}
+type GooglePayload = ReturnType<ReturnType<typeof payloadSchema>['parse']>;
 
 export type StartConsent = {
   levels: GoogleLevels;
@@ -79,34 +75,34 @@ export type StartConsent = {
 
 /** Starts a consent and returns the URL the browser opens. */
 export function startGoogleConsent(input: StartConsent): { authorize_url: string; redirect_uri: string } {
-  const found = googleAgentClientState();
+  const found = timon.google.googleAgentClientState();
   if (found.kind === 'misconfigured') {
     // Refused here, before Google: a malformed pair would only come back as `invalid_client`.
     throw new GoogleAccountError('misconfigured', `The Google client of this Timon is misconfigured: check ${found.setting}.`);
   }
   if (found.kind === 'none') throw new GoogleAccountError('unavailable', 'Google is not available in this build: it has no Google client.');
   const client = found.client;
-  if (!googleAccountsStorable()) {
+  if (!timon.google.googleAccountsStorable()) {
     throw new GoogleAccountError('unavailable', 'The secrets vault is unavailable: Google tokens are stored nowhere else.');
   }
-  const redirectUri = loopbackRedirectUri(apiPort());
+  const redirectUri = timon.oauth.loopbackRedirect();
   const scopes = [...new Set([
     ...scopesForLevels(input.levels),
-    ...(input.accountId ? googlePluginScopesInUse(input.accountId) : input.anyAccount ? googlePluginScopesInUse() : []),
+    ...(input.accountId ? timon.google.googlePluginScopesInUse(input.accountId) : input.anyAccount ? timon.google.googlePluginScopesInUse() : []),
     ...(input.pluginGrant?.scopes ?? []),
   ])];
-  const { verifier, challenge } = pkcePair();
-  const state = oauthState(GOOGLE_FLOW_ID);
+  const { verifier, challenge } = timon.oauth.pkcePair();
+  const state = timon.oauth.oauthState(GOOGLE_FLOW_ID);
   const payload: GooglePayload = {
     levels: { ...input.levels }, scopes, connected_by: input.connectedBy,
     ...(input.fitToGrant ? { fit_to_grant: true } : {}),
     ...(input.pluginGrant ? { plugin_grant: { plugin: input.pluginGrant.pluginId, scopes: [...input.pluginGrant.scopes] } } : {}),
   };
-  putPending(state, {
+  timon.oauth.putPending(state, {
     mcp_id: GOOGLE_FLOW_ID,
     code_verifier: verifier,
     redirect_uri: redirectUri,
-    metadata: GOOGLE_OAUTH_METADATA,
+    metadata: timon.google.GOOGLE_OAUTH_METADATA,
     // The id only: the secret is read again at the exchange, never kept with the flow.
     client: { client_id: client.clientId },
     created_at: Date.now(),
@@ -121,8 +117,8 @@ export function startGoogleConsent(input: StartConsent): { authorize_url: string
     include_granted_scopes: 'true',
     ...(input.loginHint ? { login_hint: input.loginHint } : {}),
   };
-  const authorize_url = buildAuthorizeUrl(
-    GOOGLE_OAUTH_METADATA, { client_id: client.clientId }, redirectUri, state, challenge, scopes.join(' '), extra,
+  const authorize_url = timon.oauth.buildAuthorizeUrl(
+    timon.google.GOOGLE_OAUTH_METADATA, { client_id: client.clientId }, redirectUri, state, challenge, scopes.join(' '), extra,
   );
   return { authorize_url, redirect_uri: redirectUri };
 }
@@ -131,15 +127,15 @@ const SERVICE_NAMES: Record<GoogleService, string> = { gmail: 'Gmail', calendar:
 
 /** Finishes a consent once Google sent the code back: exchange, identity, storage. */
 export async function completeGoogleConsent(flow: PendingAuth, code: string): Promise<{ message: string }> {
-  const parsed = payloadSchema.safeParse(flow.payload);
-  if (!parsed.success) throw new OAuthFlowError('This authorization is unreadable. Start it again from Timon.');
+  const parsed = payloadSchema().safeParse(flow.payload);
+  if (!parsed.success) throw new timon.oauth.OAuthFlowError('This authorization is unreadable. Start it again from Timon.');
   const payload = parsed.data;
-  const client = googleAgentClient();
+  const client = timon.google.googleAgentClient();
   if (!client || client.clientId !== flow.client.client_id) {
-    throw new OAuthFlowError('The Google client of this Timon changed since the authorization began. Start it again from Timon.');
+    throw new timon.oauth.OAuthFlowError('The Google client of this Timon changed since the authorization began. Start it again from Timon.');
   }
-  const { tokens, id_token } = await exchangeCodeWithIdToken(
-    GOOGLE_OAUTH_METADATA, oauthClientOf(client), flow.redirect_uri, code, flow.code_verifier,
+  const { tokens, id_token } = await timon.oauth.exchangeCodeWithIdToken(
+    timon.google.GOOGLE_OAUTH_METADATA, timon.google.oauthClientOf(client), flow.redirect_uri, code, flow.code_verifier,
   );
   const identity = identityFromIdToken(id_token, client.clientId);
   const before = getGoogleAccount(accountId(identity.sub));
@@ -150,7 +146,7 @@ export async function completeGoogleConsent(flow: PendingAuth, code: string): Pr
       fitToGrant: payload.fit_to_grant === true,
     });
   } catch (err) {
-    if (err instanceof GoogleAccountError) throw new OAuthFlowError(`${err.message} Start again from Timon.`);
+    if (err instanceof GoogleAccountError) throw new timon.oauth.OAuthFlowError(`${err.message} Start again from Timon.`);
     throw err;
   }
   syncGoogleMcpServers();
@@ -173,14 +169,14 @@ export async function completeGoogleConsent(flow: PendingAuth, code: string): Pr
 function announceConsent(before: GoogleAccountView | null, view: GoogleAccountView, payload: GooglePayload): void {
   let grantMoved = false;
   if (payload.plugin_grant) {
-    const previous = getGooglePluginGrant(view.id, payload.plugin_grant.plugin);
-    const after = addGooglePluginGrant(view.id, payload.plugin_grant.plugin, payload.plugin_grant.scopes, payload.connected_by);
+    const previous = timon.google.getGooglePluginGrant(view.id, payload.plugin_grant.plugin);
+    const after = timon.google.addGooglePluginGrant(view.id, payload.plugin_grant.plugin, payload.plugin_grant.scopes, payload.connected_by);
     grantMoved = previous === null || previous.scopes.join(' ') !== after.scopes.join(' ');
   }
   if (view.state !== 'connected') return;
   if (!before || before.state !== 'connected') {
-    emitGoogleAccountChanged({ account: view.id, change: 'connected' });
+    timon.google.emitGoogleAccountChanged({ account: view.id, change: 'connected' });
   } else if (grantMoved || before.granted_scopes.join(' ') !== view.granted_scopes.join(' ')) {
-    emitGoogleAccountChanged({ account: view.id, change: 'scopes_changed' });
+    timon.google.emitGoogleAccountChanged({ account: view.id, change: 'scopes_changed' });
   }
 }

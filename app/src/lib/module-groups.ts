@@ -19,7 +19,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   ],
   chat: [ 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'gpt-live'],
   connections: [
-    'backends', 'google-connector', 'notifications', 'chrome-extension', 'telegram',
+    'backends', 'notifications', 'chrome-extension', 'telegram',
     'machines', 'marketplace',
   ],
   machine: [

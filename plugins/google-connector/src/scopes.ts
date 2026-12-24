@@ -8,7 +8,7 @@
  * Only the scopes declared on the consent screen appear here: never Gmail's
  * `mail.google.com/` nor `gmail.settings.basic`, never Drive's `drive`.
  */
-import { z } from 'zod';
+import { timon } from './timon.js';
 
 export const GOOGLE_SERVICES = ['gmail', 'calendar', 'drive'] as const;
 export type GoogleService = typeof GOOGLE_SERVICES[number];
@@ -135,12 +135,15 @@ export function anyService(levels: GoogleLevels): boolean {
 }
 
 /** The levels a request body may carry: a service left out stays at `none`. */
-export const levelsSchema = z.object({
-  gmail: z.enum(GOOGLE_LEVELS).optional(),
-  calendar: z.enum(GOOGLE_LEVELS).optional(),
-  drive: z.enum(GOOGLE_LEVELS).optional(),
-}).strict();
+export function levelsSchema() {
+  const { z } = timon.kit;
+  return z.object({
+    gmail: z.enum(GOOGLE_LEVELS).optional(),
+    calendar: z.enum(GOOGLE_LEVELS).optional(),
+    drive: z.enum(GOOGLE_LEVELS).optional(),
+  }).strict();
+}
 
-export function completeLevels(partial: z.infer<typeof levelsSchema>): GoogleLevels {
+export function completeLevels(partial: Partial<Record<GoogleService, GoogleLevel | undefined>>): GoogleLevels {
   return { gmail: partial.gmail ?? 'none', calendar: partial.calendar ?? 'none', drive: partial.drive ?? 'none' };
 }

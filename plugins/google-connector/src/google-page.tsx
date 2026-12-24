@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The Google connector's page (`/connectors/google`), where everything about
  * the agents' Google accounts lives: the list of accounts, one account
@@ -7,23 +5,20 @@
  * finished consent comes back here (`?oauth=success|error`).
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { createElement, Fragment, useEffect, useState, type ReactElement } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { TonePill } from '@/components/provider-page/provider-status-pill';
-import { t } from '@/lib/i18n';
-import { AccountView, accountStatus, applyLevels } from './account-view';
-import { googleApi, openConsent, useGoogleAccounts } from './api';
+import { toast, TonePill, usePageAddress } from '@timon/system';
+import { Button, ProviderSection, ProviderSettingRow } from '@timon/ui';
+import { t } from './strings.js';
+import { AccountView, accountStatus, applyLevels } from './account-view.js';
+import { googleApi, openConsent, useGoogleAccounts } from './api.js';
 import {
   GOOGLE_CONNECTOR_ROUTE, accountHref, accountTone, connectorAbsent, servicesAsked,
   type GoogleAccount, type GoogleAccountsAnswer,
-} from './model';
-import { AccountInitial, GoogleBreadcrumb, GoogleHeader, GoogleMark, serviceName } from './parts';
-import { PluginConsentView } from './plugin-consent';
-import { connectorStatus } from './status';
+} from './model.js';
+import { AccountInitial, GoogleBreadcrumb, GoogleHeader, GoogleMark, serviceName } from './parts.js';
+import { PluginConsentView } from './plugin-consent.js';
+import { connectorStatus } from './status.js';
 
 /** The flow id the daemon labels the connector's consents with (`GOOGLE_FLOW_ID`). */
 const GOOGLE_FLOW = 'google:connector';
@@ -32,7 +27,7 @@ const GOOGLE_FLOW = 'google:connector';
 function accountLine(account: GoogleAccount): string {
   if (account.state === 'reconnect_required') return accountStatus(account);
   const services = servicesAsked(account).map(serviceName);
-  return services.length > 0 ? services.join(', ') : t('googleConnector.account.noService');
+  return services.length > 0 ? services.join(', ') : t('account.noService');
 }
 
 function AccountRow({ account, busy, onOpen, onReconnect }: {
@@ -54,7 +49,7 @@ function AccountRow({ account, busy, onOpen, onReconnect }: {
         {reconnect ? null : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
       </button>
       {reconnect
-        ? <Button type="button" size="sm" className="h-8" onClick={onReconnect} disabled={busy} data-row-reconnect>{t('googleConnector.action.reconnect')}</Button>
+        ? <Button type="button" size="sm" className="h-8" onClick={onReconnect} disabled={busy} data-row-reconnect>{t('action.reconnect')}</Button>
         : null}
     </div>
   );
@@ -78,7 +73,7 @@ function AccountsList({ answer, refresh, open }: {
     try {
       const started = await googleApi.connect();
       if (started.authorize_url) openConsent(started.authorize_url);
-      toast.info(started.remote ? t('googleConnector.connect.remote') : t('googleConnector.toast.consentOpened'));
+      toast.info(started.remote ? t('connect.remote') : t('toast.consentOpened'));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -96,26 +91,26 @@ function AccountsList({ answer, refresh, open }: {
     <div className="space-y-6">
       <GoogleHeader
         mark={<GoogleMark className="size-7" />}
-        title={t('googleConnector.title')}
+        title={t('title')}
         status={<>
           <TonePill tone={status.tone} data-connector-status>{status.text}</TonePill>
           {connector.available && connector.testing
-            ? <TonePill tone="action" data-connector-testing>{t('googleConnector.status.testing')}</TonePill>
+            ? <TonePill tone="action" data-connector-testing>{t('status.testing')}</TonePill>
             : null}
         </>}
       />
-      <ProviderSection title={t('googleConnector.section.accounts')}>
+      <ProviderSection title={t('section.accounts')}>
         {accounts.map((account) => (
           <AccountRow key={account.id} account={account} busy={busy}
             onOpen={() => open(account.id)} onReconnect={() => void reconnect(account)} />
         ))}
         <ProviderSettingRow data-google-connect-row
-          title={accounts.length === 0 ? t('googleConnector.connect.first') : t('googleConnector.connect.another')}
+          title={accounts.length === 0 ? t('connect.first') : t('connect.another')}
           status={!connector.available
-            ? t('googleConnector.connect.misconfigured', { setting: connector.misconfigured_setting ?? 'google.agentClient' })
-            : !connector.vault ? t('googleConnector.connect.vaultOff') : t('googleConnector.connect.services')}
+            ? t('connect.misconfigured', { setting: connector.misconfigured_setting ?? 'google.agentClient' })
+            : !connector.vault ? t('connect.vaultOff') : t('connect.services')}
           action={<Button type="button" size="sm" className="h-8" disabled={!canConnect || busy}
-            onClick={() => void connect()} data-google-connect>{t('googleConnector.action.connect')}</Button>}
+            onClick={() => void connect()} data-google-connect>{t('action.connect')}</Button>}
         />
       </ProviderSection>
     </div>
@@ -123,15 +118,11 @@ function AccountsList({ answer, refresh, open }: {
 }
 
 export function GoogleConnectorPage(): ReactElement {
-  const router = useRouter();
-  const params = useSearchParams();
-  const go = useCallback((href: string, push = true) => {
-    if (push) router.push(href, { scroll: false }); else router.replace(href, { scroll: false });
-  }, [router]);
+  const { params, go } = usePageAddress();
   return <GoogleConnectorView params={params} go={go} />;
 }
 
-/** The page without Next's router: what it reads from the address, and how it moves. */
+/** The page, given what it reads from the address and how it moves. */
 export function GoogleConnectorView({ params, go }: {
   params: Pick<URLSearchParams, 'get'>;
   /** Pushes `href` (or replaces the current entry when `push` is false). */
@@ -145,8 +136,8 @@ export function GoogleConnectorView({ params, go }: {
   // and in the one that opened it, through the callback page's broadcast.
   useEffect(() => {
     const oauth = params.get('oauth');
-    if (oauth === 'success') toast.success(t('googleConnector.toast.connected'));
-    else if (oauth === 'error') toast.error(t('googleConnector.toast.consentFailed', { error: (params.get('error') ?? '').slice(0, 200) || t('apiErrors.unknown') }));
+    if (oauth === 'success') toast.success(t('toast.connected'));
+    else if (oauth === 'error') toast.error(t('toast.consentFailed', { error: (params.get('error') ?? '').slice(0, 200) || t('unknownError') }));
     if (oauth) go(accountId ? accountHref(accountId) : GOOGLE_CONNECTOR_ROUTE, false);
   }, [params, accountId, go]);
 
@@ -156,8 +147,8 @@ export function GoogleConnectorView({ params, go }: {
       channel = new BroadcastChannel('timon-mcp-oauth');
       channel.onmessage = (event: MessageEvent<{ ok?: boolean; mcpId?: string; error?: string }>) => {
         if (event.data?.mcpId !== GOOGLE_FLOW) return;
-        if (event.data.ok) toast.success(t('googleConnector.toast.connected'));
-        else if (event.data.error) toast.error(t('googleConnector.toast.consentFailed', { error: String(event.data.error).slice(0, 200) }));
+        if (event.data.ok) toast.success(t('toast.connected'));
+        else if (event.data.error) toast.error(t('toast.consentFailed', { error: String(event.data.error).slice(0, 200) }));
       };
     } catch { /* no BroadcastChannel: the return to this page says it */ }
     return () => channel?.close();
@@ -172,18 +163,18 @@ export function GoogleConnectorView({ params, go }: {
   if (state.kind === 'loading' || (answer && connectorAbsent(answer.connector))) {
     return (
       <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground" data-google-connector-absent={answer ? '' : undefined}>
-        {answer ? t('route.unknown', { path: GOOGLE_CONNECTOR_ROUTE }) : t('route.loading')}
+        {answer ? t('page.unknown', { path: GOOGLE_CONNECTOR_ROUTE }) : t('page.loading')}
       </main>
     );
   }
   const account = accountId && answer ? answer.accounts.find((a) => a.id === accountId) ?? null : null;
 
   const trail: { label: string; onClick?: () => void }[] = [
-    { label: t('googleConnector.breadcrumbRoot'), onClick: () => go('/plugins/connectors') },
-    { label: t('googleConnector.name'), onClick: accountId || consentId ? toList : undefined },
+    { label: t('breadcrumbRoot'), onClick: () => go('/plugins/connectors') },
+    { label: t('name'), onClick: accountId || consentId ? toList : undefined },
   ];
   if (account) trail.push({ label: account.email });
-  else if (consentId) trail.push({ label: t('googleConnector.consent.crumb') });
+  else if (consentId) trail.push({ label: t('consent.crumb') });
 
   return (
     <div className="h-full overflow-auto px-6 pb-8 pt-4" data-google-connector-page>
@@ -196,8 +187,8 @@ export function GoogleConnectorView({ params, go }: {
                   ? <AccountView account={account} refresh={refresh} onGone={() => go(GOOGLE_CONNECTOR_ROUTE, false)} />
                   : (
                     <div className="space-y-3">
-                      <p className="m-0 text-[13px] text-muted-foreground">{t('googleConnector.account.gone')}</p>
-                      <Button type="button" variant="outline" size="sm" onClick={toList}>{t('googleConnector.consent.back')}</Button>
+                      <p className="m-0 text-[13px] text-muted-foreground">{t('account.gone')}</p>
+                      <Button type="button" variant="outline" size="sm" onClick={toList}>{t('consent.back')}</Button>
                     </div>
                   )
                 : <AccountsList answer={state.answer} refresh={refresh} open={(id) => go(accountHref(id))} />}

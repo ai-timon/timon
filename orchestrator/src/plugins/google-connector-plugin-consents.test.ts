@@ -6,30 +6,41 @@
  * agents' levels, the plugins' scopes in use and the request, without raising
  * the agents' levels.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerRoutes as registerAgentRoutes } from '../agents/routes.js';
-import { OAUTH_CALLBACK_PATH, registerOAuthFlowCompletion, resetOAuthFlowsForTests } from '../../oauth.js';
-import type { GoogleCallerScope } from '../../plugins/google-facade.js';
-import { registerGoogleRoutes } from './routes.js';
-import { completeGoogleConsent } from './flow.js';
-import { accountId, clearGoogleAccountsForTests, getGoogleAccount, saveGoogleConsent } from './accounts.js';
-import { resetGoogleAgentClientForTests } from './client.js';
-import { googlePluginApi } from './plugin-api.js';
-import { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants, revokeGooglePluginGrant } from './plugin-grants.js';
-import { NO_LEVELS } from './scopes.js';
+import { dbApi } from '../db.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerRoutes as registerAgentRoutes } from '../plugins-bundled/agents/routes.js';
+import { OAUTH_CALLBACK_PATH, registerOAuthFlowCompletion, resetOAuthFlowsForTests } from '../oauth.js';
+import type { GoogleCallerScope } from './google-facade.js';
+import { registerGoogleRoutes } from '../../../plugins/google-connector/src/routes.js';
+import { completeGoogleConsent } from '../../../plugins/google-connector/src/flow.js';
+import { accountId, forgetGoogleRefreshesForTests, getGoogleAccount, saveGoogleConsent } from '../../../plugins/google-connector/src/accounts.js';
+import { clearGoogleAccountRowsForTests } from '../google-accounts-store.js';
+import { useTimon } from '../../../plugins/google-connector/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { resetGoogleAgentClientForTests } from '../google-agent-client.js';
+import { googlePluginApi } from '../../../plugins/google-connector/src/plugin-api.js';
+import { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants, revokeGooglePluginGrant } from '../google-plugin-grants.js';
+import { NO_LEVELS } from '../../../plugins/google-connector/src/scopes.js';
+
+useTimon(await systemApi('google-connector'));
+
+/** No account stored, none half refreshed. */
+function clearGoogleAccountsForTests(): void {
+  clearGoogleAccountRowsForTests();
+  forgetGoogleRefreshesForTests();
+}
 
 resolveMasterKey({ keyring: null });
 process.env.TIMON_GOOGLE_AGENT_CLIENT_ID = '1234-devclient.apps.googleusercontent.com';

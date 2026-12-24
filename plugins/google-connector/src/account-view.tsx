@@ -1,44 +1,38 @@
-'use client';
-
 /**
  * One Google account: what agents may do with each service, which agents
  * have each one, which plugins the person granted it to, and the way out.
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { ProviderSection, ProviderSettingRow } from '@/components/provider-page/provider-section';
-import { TonePill } from '@/components/provider-page/provider-status-pill';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { t } from '@/lib/i18n';
-import { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
-import { AgentsDialog } from './agents-dialog';
-import { GoogleCallError, googleApi, openConsent } from './api';
+import { createElement, useCallback, useEffect, useState, type ReactElement } from 'react';
+import { refreshGoogleAccountNames, toast, TonePill } from '@timon/system';
+import { Button, confirmAction, ProviderSection, ProviderSettingRow } from '@timon/ui';
+import { t } from './strings.js';
+import { AgentsDialog } from './agents-dialog.js';
+import { GoogleCallError, googleApi, openConsent } from './api.js';
 import {
   GOOGLE_SERVICES, agentsWithServer, accountTone, serviceState, shortScope, withLevel,
   type AgentEntry, type GoogleAccount, type GoogleLevel, type GooglePluginGrant, type GoogleService,
-} from './model';
-import { AccountInitial, GoogleHeader, LevelMenu, ServiceIcon, levelName, serviceName } from './parts';
+} from './model.js';
+import { AccountInitial, GoogleHeader, LevelMenu, ServiceIcon, levelName, serviceName } from './parts.js';
 
 /** The account's state, in words: connected, or why it must reconnect. */
 export function accountStatus(account: GoogleAccount): string {
   if (account.state === 'reconnect_required') {
     const reason = account.reconnect_reason;
     return reason && ['invalid_grant', 'no_refresh_token', 'unauthorized', 'client_changed'].includes(reason)
-      ? t(`googleConnector.reconnect.${reason}`)
-      : t('googleConnector.reconnect.generic');
+      ? t(`reconnect.${reason}`)
+      : t('reconnect.generic');
   }
-  return accountTone(account) === 'action' ? t('googleConnector.account.partial') : t('googleConnector.account.connected');
+  return accountTone(account) === 'action' ? t('account.partial') : t('account.connected');
 }
 
 function serviceLine(account: GoogleAccount, service: GoogleService): string {
   const state = serviceState(account, service);
-  if (state.kind === 'off') return t('googleConnector.state.off');
+  if (state.kind === 'off') return t('state.off');
   if (state.kind === 'partial') {
     return state.level === 'none'
-      ? t('googleConnector.state.notGranted')
-      : t('googleConnector.state.partial', { level: levelName(service, state.level), asked: levelName(service, state.asked) });
+      ? t('state.notGranted')
+      : t('state.partial', { level: levelName(service, state.level), asked: levelName(service, state.asked) });
   }
   return levelName(service, state.level);
 }
@@ -49,9 +43,9 @@ export async function applyLevels(account: GoogleAccount, levels: GoogleAccount[
     const started = await googleApi.setLevels(account.id, levels);
     if (started.authorize_url) {
       openConsent(started.authorize_url);
-      toast.info(started.remote ? t('googleConnector.connect.remote') : t('googleConnector.toast.consentOpened'));
+      toast.info(started.remote ? t('connect.remote') : t('toast.consentOpened'));
     } else {
-      toast.success(t('googleConnector.toast.levelsSaved'));
+      toast.success(t('toast.levelsSaved'));
     }
   } catch (err) {
     toast.error((err as Error).message);
@@ -101,14 +95,14 @@ export function AccountView({ account, refresh, onGone }: {
 
   const withdraw = async (grant: GooglePluginGrant) => {
     const ok = await confirmAction({
-      title: t('googleConnector.plugins.withdrawTitle', { plugin: grant.plugin, email: account.email }),
-      confirmLabel: t('googleConnector.action.withdraw'),
+      title: t('plugins.withdrawTitle', { plugin: grant.plugin, email: account.email }),
+      confirmLabel: t('action.withdraw'),
       destructive: true,
     });
     if (!ok) return;
     try {
       await googleApi.withdraw(account.id, grant.plugin);
-      toast.success(t('googleConnector.toast.withdrawn', { plugin: grant.plugin, email: account.email }));
+      toast.success(t('toast.withdrawn', { plugin: grant.plugin, email: account.email }));
     } catch (err) {
       toast.error((err as Error).message);
     }
@@ -117,17 +111,17 @@ export function AccountView({ account, refresh, onGone }: {
 
   const disconnect = async () => {
     const ok = await confirmAction({
-      title: t('googleConnector.disconnect.title', { email: account.email }),
-      description: t('googleConnector.disconnect.detail'),
-      confirmLabel: t('googleConnector.action.disconnect'),
+      title: t('disconnect.title', { email: account.email }),
+      description: t('disconnect.detail'),
+      confirmLabel: t('action.disconnect'),
       destructive: true,
     });
     if (!ok) return;
     setBusy(true);
     try {
       const done = await googleApi.disconnect(account.id);
-      if (done.revocation && !done.revocation.ok) toast.warning(t('googleConnector.toast.revocationPending', { email: account.email }));
-      else toast.success(t('googleConnector.toast.disconnected', { email: account.email }));
+      if (done.revocation && !done.revocation.ok) toast.warning(t('toast.revocationPending', { email: account.email }));
+      else toast.success(t('toast.disconnected', { email: account.email }));
       await refresh();
       // Open conversations hide this account's Google content without waiting for their next read.
       refreshGoogleAccountNames();
@@ -148,11 +142,11 @@ export function AccountView({ account, refresh, onGone }: {
         title={account.email}
         status={<TonePill tone={accountTone(account)} data-account-state={account.state}>{accountStatus(account)}</TonePill>}
         action={reconnect
-          ? <Button type="button" onClick={() => void doReconnect()} disabled={busy} data-google-reconnect>{t('googleConnector.action.reconnect')}</Button>
+          ? <Button type="button" onClick={() => void doReconnect()} disabled={busy} data-google-reconnect>{t('action.reconnect')}</Button>
           : null}
       />
 
-      <ProviderSection title={t('googleConnector.section.access')}>
+      <ProviderSection title={t('section.access')}>
         {GOOGLE_SERVICES.map((service) => (
           <ProviderSettingRow key={service} data-access-service={service}
             leading={<ServiceIcon service={service} className="text-muted-foreground" />}
@@ -165,7 +159,7 @@ export function AccountView({ account, refresh, onGone }: {
       </ProviderSection>
 
       {served.length > 0 ? (
-        <ProviderSection title={t('googleConnector.section.agents')}>
+        <ProviderSection title={t('section.agents')}>
           {served.map((service) => {
             const serverId = account.servers?.[service];
             const names = serverId ? agentsWithServer(agents, serverId) : [];
@@ -174,11 +168,11 @@ export function AccountView({ account, refresh, onGone }: {
                 leading={<ServiceIcon service={service} className="text-muted-foreground" />}
                 title={serviceName(service)}
                 status={!serverId
-                  ? t('googleConnector.agents.unavailable')
-                  : names.length > 0 ? names.join(', ') : t('googleConnector.agents.none')}
+                  ? t('agents.unavailable')
+                  : names.length > 0 ? names.join(', ') : t('agents.none')}
                 action={serverId
                   ? <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setChoosing(service)}
-                    data-choose-agents={service}>{t('googleConnector.action.choose')}</Button>
+                    data-choose-agents={service}>{t('action.choose')}</Button>
                   : null}
               />
             );
@@ -187,27 +181,27 @@ export function AccountView({ account, refresh, onGone }: {
       ) : null}
 
       {plugins.kind === 'ready' ? (
-        <ProviderSection title={t('googleConnector.section.plugins')}>
+        <ProviderSection title={t('section.plugins')}>
           {plugins.grants.length === 0
-            ? <ProviderSettingRow title={t('googleConnector.plugins.none')} />
+            ? <ProviderSettingRow title={t('plugins.none')} />
             : plugins.grants.map((grant) => (
               <ProviderSettingRow key={grant.plugin} data-plugin-grant={grant.plugin}
                 title={grant.plugin}
                 status={grant.scopes.map(shortScope).join(', ')}
                 action={<Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => void withdraw(grant)}>
-                  {t('googleConnector.action.withdraw')}
+                  {t('action.withdraw')}
                 </Button>}
               />
             ))}
         </ProviderSection>
       ) : null}
 
-      <ProviderSection title={t('googleConnector.section.account')}>
+      <ProviderSection title={t('section.account')}>
         <ProviderSettingRow
-          title={t('googleConnector.disconnect.row')}
-          status={t('googleConnector.disconnect.status')}
+          title={t('disconnect.row')}
+          status={t('disconnect.status')}
           action={<Button type="button" variant="outline" size="sm" className="h-8 text-destructive hover:text-destructive"
-            onClick={() => void disconnect()} disabled={busy} data-google-disconnect>{t('googleConnector.action.disconnect')}</Button>}
+            onClick={() => void disconnect()} disabled={busy} data-google-disconnect>{t('action.disconnect')}</Button>}
         />
       </ProviderSection>
 

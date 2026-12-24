@@ -11,14 +11,15 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'WIDGET_SELECT', 'WidgetButton',
-  'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage',
+  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'TonePill', 'UiDocumentNote', 'WIDGET_SELECT',
+  'WidgetButton', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage',
   'apiErrorMessageOrNull', 'checkoutBranch', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore', 'detectTerminalPlatform',
   'fetchTerminalStatus', 'gitRepoId', 'installPackageStyles', 'invalidateGit', 'islandTabOf', 'newestBrowserAnnotation', 'onConnectorsChanged',
   'onTerminalOpen', 'openChat', 'openTerminalWindow', 'openTextFile', 'postProjectAction', 'readAnnotationAttachment', 'refreshGit',
-  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'responseErrorText', 'scopeFromKey', 'scopeKey',
-  'scopedToPackage', 'setGitRemote', 'settingsPath', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAccess', 'useAgentLabels',
-  'useChatProject', 'useGit', 'useIslandBus', 'useZoneVisible', 'whileZoneVisible',
+  'refreshGoogleAccountNames', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording',
+  'responseErrorText', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setGitRemote', 'settingsPath', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useAccess', 'useAgentLabels', 'useChatProject', 'useGit', 'useIslandBus', 'usePageAddress', 'useZoneVisible',
+  'whileZoneVisible',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
