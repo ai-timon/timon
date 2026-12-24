@@ -37,6 +37,11 @@
       "dependency": "A plugin it needs is missing, switched off or too old.",
       "failed": "It stopped with an error."
     },
+    "removed": "Removed",
+    "reinstall": "Reinstall",
+    "reinstallNamed": "Reinstall {name}",
+    "reinstalled": "{name} is back, with its data and settings.",
+    "reinstallFailed": "The plugin could not be reinstalled. The daemon log has the details.",
     "group": {
       "attention": "To check",
       "updates": "To update",

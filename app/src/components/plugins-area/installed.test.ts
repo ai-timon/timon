@@ -67,6 +67,15 @@ function paint(Component: () => ReactElement, value: PluginsArea, query = ''): s
   );
 }
 
+test('an uninstalled plugin of Timon is listed apart, with its way back and no switch', () => {
+  const removed = [{ id: 'shipped', pkg: '@timon-ai/shipped', version: '1.0.0', label: 'Shipped', description: 'Ships with Timon' }];
+  const html = paint(InstalledScreen, area([installedPlugin('on-one', '1.0.0')], { removed }));
+  assert.deepEqual([...html.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]), ['active', 'removed']);
+  assert.match(html, /aria-label="Reinstall Shipped"/);
+  assert.equal(html.match(/role="switch"/g)?.length, 1);
+  assert.doesNotMatch(paint(InstalledScreen, area([installedPlugin('on-one', '1.0.0')], { removed }), 'q=notes'), /data-removed-plugin/);
+});
+
 test('the groups in their order, each row with its one action', () => {
   resetUpdateAllForTests();
   const installed: PluginPublic[] = [

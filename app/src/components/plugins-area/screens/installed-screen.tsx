@@ -27,6 +27,7 @@ import { declaredFirst, type ConnectorEntry } from '../connectors/source';
 import { ConnectorEntryRow } from '../items/entry-rows';
 import { PluginEmptyState, RowList } from '../pieces';
 import { AreaNotices, Loading, replaceAddress, Screen, ScreenHead, useSearchEverywhere } from '../screen-parts';
+import { RemovedPlugins } from '../removed-plugins';
 import { SkillCards } from '../skills/lists';
 import { searchSkills, type SkillEntry } from '../skills/source';
 import { useOptionalAreaSources } from '../sources';
@@ -151,7 +152,7 @@ function SkillGroup({ group, title, count, manage, children }: {
 export function InstalledScreen(): ReactElement {
   const router = useRouter();
   const params = useSearchParams();
-  const { installed, views, catalogOn, canInstall, staging, reload } = usePluginsArea();
+  const { installed, views, catalogOn, canInstall, staging, reload, removed = [] } = usePluginsArea();
   const batch = useUpdateAll();
   const q = params.get('q') ?? '';
   const legacy = legacyFilters(params);
@@ -183,7 +184,7 @@ export function InstalledScreen(): ReactElement {
   const unread = (status: string): boolean => status === 'idle' || status === 'loading';
   const reading = (connectors !== null && unread(connectors.status)) || (skillSource !== null && unread(skillSource.status));
   const noneByName = everything > 0 && !reading && q.trim() !== ''
-    && !mine.some((view) => matchesName(view, q)) && !declared.some(named) && !skills.some(skillNamed);
+    && !mine.some((view) => matchesName(view, q)) && !removed.some((plugin) => fold(plugin.label ?? plugin.id).includes(fold(q))) && !declared.some(named) && !skills.some(skillNamed);
   const everywhere = useSearchEverywhere(q);
 
   const outcomeOf = (view: PluginView): UpdateOutcome | undefined => (view.update ? batch.outcomes[outcomeKey(view.id, view.update)] : undefined);
@@ -262,6 +263,9 @@ export function InstalledScreen(): ReactElement {
           </RowList>
         </section>
       ))}
+      {!pluginsOnly && (
+        <RemovedPlugins plugins={removed.filter((plugin) => fold(plugin.label ?? plugin.id).includes(fold(q)))} onRestored={reload} />
+      )}
       {connectors && <SourceNotice space="connectors" standing={connectors} />}
       {linked.length > 0 && (
         <section className="mt-9" data-group="connectors">
