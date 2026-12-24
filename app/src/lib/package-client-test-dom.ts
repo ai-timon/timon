@@ -23,9 +23,8 @@ export function packageClient(name: string): Promise<BundledClientPlugin> {
   return loading;
 }
 
-async function load(name: string): Promise<BundledClientPlugin> {
-  const dir = resolve(process.cwd(), '..', 'plugins', name);
-  const { timon } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
+/** The modules the platform serves, where a bound file finds them. */
+async function platformModules(): Promise<Record<string, unknown>> {
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
   const { Slot, SlotKeyed } = await import('@/lib/plugin-host/render');
   const modules: Record<string, unknown> = {
@@ -35,15 +34,42 @@ async function load(name: string): Promise<BundledClientPlugin> {
     '@timon/system': await import('@/lib/plugin-host/system-kit'),
   };
   (globalThis as Record<string, unknown>).__timonPackageModules = modules;
-  const bound = (file: string) => readFileSync(join(dir, 'lib', file), 'utf8')
-    // A part is asked for by its address on the app: here, the file beside this one.
-    .replaceAll(`"/api/ui/plugin-bundles/${timon.id}/`, '"./')
-    .replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line, names: string, module: string) => {
-      // A chunk two parts share.
-      if (module.startsWith('./')) return line;
-      if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
-      return `const ${names.replace(/ as /g, ': ')} = globalThis.__timonPackageModules[${JSON.stringify(module)}];`;
-    });
+  return modules;
+}
+
+function bind(name: string, source: string, modules: Record<string, unknown>): string {
+  return source.replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line, names: string, module: string) => {
+    // A chunk two parts share.
+    if (module.startsWith('./')) return line;
+    if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
+    return `const ${names.replace(/ as /g, ': ')} = globalThis.__timonPackageModules[${JSON.stringify(module)}];`;
+  });
+}
+
+/**
+ * One source file of a package's browser half (`node-catalog.ts`), compiled as
+ * the package is and bound the same way: what a screen is made of, that the
+ * shipped client does not export.
+ */
+export async function packageSource<T>(name: string, file: string): Promise<T> {
+  const root = resolve(process.cwd(), '..');
+  const { buildSource } = await import(pathToFileURL(join(root, 'scripts', 'build-package.mjs')).href) as { buildSource(dir: string, file: string): Promise<string> };
+  const source = bind(name, await buildSource(join(root, 'plugins', name), `src/${file}`), await platformModules());
+  const tmp = mkdtempSync(join(tmpdir(), `timon-package-${name}-`));
+  try {
+    writeFileSync(join(tmp, 'source.mjs'), source);
+    return await import(pathToFileURL(join(tmp, 'source.mjs')).href) as T;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function load(name: string): Promise<BundledClientPlugin> {
+  const dir = resolve(process.cwd(), '..', 'plugins', name);
+  const { timon } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
+  const modules = await platformModules();
+  // A part is asked for by its address on the app: here, the file beside this one.
+  const bound = (file: string) => bind(name, readFileSync(join(dir, 'lib', file), 'utf8').replaceAll(`"/api/ui/plugin-bundles/${timon.id}/`, '"./'), modules);
   const tmp = mkdtempSync(join(tmpdir(), `timon-package-${name}-`));
   // Until the process ends: a part is read when its screen opens.
   process.once('exit', () => rmSync(tmp, { recursive: true, force: true }));

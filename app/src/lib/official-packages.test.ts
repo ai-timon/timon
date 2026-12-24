@@ -10,7 +10,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -30,20 +31,54 @@ function keys(value: unknown, prefix = ''): string[] {
 
 test('there is at least one official package to check', () => assert.ok(packages.length > 0));
 
+type TsConfig = { extends: string; include: string[]; compilerOptions: Record<string, unknown> & { baseUrl?: string; paths?: Record<string, string[]> } };
+
+/**
+ * One program for a half of every package: each reads the app's or the
+ * daemon's types, so one compiler per package reads the same thousand files
+ * again. The options are each package's own, the same everywhere; only the
+ * libraries they name differ.
+ */
+function oneProgram(config: string): TsConfig {
+  const together: TsConfig = { extends: '', include: [], compilerOptions: {} };
+  const paths: Record<string, string[]> = {};
+  for (const name of packages) {
+    const dir = join(PLUGINS, name);
+    if (!existsSync(join(dir, config))) continue;
+    const { extends: base, include, compilerOptions: { paths: own = {}, baseUrl = '.', ...options } } = json(join(dir, config)) as TsConfig;
+    const from = resolve(dir, baseUrl);
+    const absolute = { ...options, ...(options.rootDir ? { rootDir: REPO } : {}), typeRoots: (options.typeRoots as string[]).map((root) => resolve(dir, root)) };
+    if (together.extends) assert.deepEqual({ extends: resolve(dir, base), options: absolute }, { extends: together.extends, options: together.compilerOptions }, `${name}/${config}: the options of the other packages`);
+    together.extends = resolve(dir, base);
+    together.compilerOptions = absolute;
+    for (const [module, files] of Object.entries(own)) {
+      const resolved = files.map((file) => resolve(from, file));
+      assert.deepEqual(resolved, paths[module] ?? resolved, `${name}/${config}: another \`${module}\``);
+      paths[module] = resolved;
+    }
+    together.include.push(...include.map((file) => resolve(dir, file)));
+  }
+  together.compilerOptions = { ...together.compilerOptions, paths };
+  return together;
+}
+
+for (const config of ['tsconfig.json', 'tsconfig.client.json']) {
+  test(`every package type-checks: ${config}`, async (t) => {
+    const tmp = mkdtempSync(join(tmpdir(), 'timon-packages-'));
+    t.after(() => rmSync(tmp, { recursive: true, force: true }));
+    writeFileSync(join(tmp, 'tsconfig.json'), JSON.stringify(oneProgram(config)));
+    const { stdout } = await promisify(execFile)(process.execPath, [TSC, '-p', tmp], { cwd: REPO })
+      .catch((err: { stdout?: string }) => ({ stdout: err.stdout || String(err) }));
+    assert.equal(stdout.trim(), '');
+  });
+}
+
 for (const name of packages) {
   const dir = join(PLUGINS, name);
 
   test(`${name}: \`lib/\` is the build of its sources`, async () => {
     const { staleOutputs } = await import(pathToFileURL(join(REPO, 'scripts', 'build-package.mjs')).href) as { staleOutputs(dir: string): Promise<string[]> };
     assert.deepEqual(await staleOutputs(dir), [], `run \`node scripts/build-package.mjs plugins/${name}\` and commit lib/`);
-  });
-
-  test(`${name}: both halves type-check`, async () => {
-    for (const config of ['tsconfig.json', 'tsconfig.client.json'].filter((file) => existsSync(join(dir, file)))) {
-      const { stdout } = await promisify(execFile)(process.execPath, [TSC, '-p', join(dir, config)], { cwd: dir })
-        .catch((err: { stdout?: string }) => ({ stdout: err.stdout || String(err) }));
-      assert.equal(stdout.trim(), '', config);
-    }
   });
 
   if (existsSync(join(dir, 'locales'))) {

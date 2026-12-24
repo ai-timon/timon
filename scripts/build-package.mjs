@@ -37,7 +37,39 @@ const fromApp = createRequire(join(ROOT, 'app', 'package.json'));
 const PLATFORM = ['react', 'react-dom', '@timon/ui', '@timon/api', '@timon/theme', '@timon/navigate', '@timon/system'];
 
 /** Libraries of the app a package may bundle, the parts it uses only. */
-const FROM_APP = ['lucide-react', 'three', 'd3-force-3d', '@xterm/xterm', '@xterm/addon-fit'];
+const FROM_APP = ['lucide-react', 'three', 'd3-force-3d', '@xterm/xterm', '@xterm/addon-fit', '@xyflow/react'];
+
+/**
+ * React as a bundled library asks for it, over the one React the platform
+ * serves: that one has no `react/jsx-runtime`, and a CommonJS file cannot
+ * `require` a module the browser fetches.
+ */
+const REACT_FOR_LIBRARIES = {
+  name: 'react-for-libraries',
+  setup(b) {
+    b.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({ path: 'jsx-runtime', namespace: 'react-for-libraries' }));
+    b.onResolve({ filter: /^react$/ }, ({ kind }) => (kind === 'require-call' ? { path: 'react', namespace: 'react-for-libraries' } : null));
+    b.onLoad({ filter: /^jsx-runtime$/, namespace: 'react-for-libraries' }, () => ({ contents: [
+      `import { createElement, Fragment } from 'react';`,
+      `export { Fragment };`,
+      `export const jsx = (type, props, key) => createElement(type, key === undefined ? props : { ...props, key });`,
+      `export const jsxs = jsx;`,
+    ].join('\n') }));
+    b.onLoad({ filter: /^react$/, namespace: 'react-for-libraries' }, () => ({ contents: [
+      `import React from 'react';`,
+      `export const { useDebugValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = React;`,
+    ].join('\n') }));
+  },
+};
+
+/** How the browser half is compiled. */
+const BROWSER = {
+  platform: 'browser', external: PLATFORM,
+  define: { 'process.env.NODE_ENV': '"production"' },
+  jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
+  loader: { '.css': 'text' },
+  alias: Object.fromEntries(FROM_APP.map((name) => [name, join(ROOT, 'app', 'node_modules', name)])),
+};
 
 /** What a part loaded on demand is called in `lib/`; the daemon serves these names only. */
 const isPart = (name) => /^client-.+-[A-Z0-9]{8}\.js$/.test(name);
@@ -97,14 +129,21 @@ export async function buildPackage(dir) {
       ...common, entryPoints: ['src/client.tsx'], outdir: 'lib', splitting: true, chunkNames: 'client-[name]-[hash]',
       // An address and not a relative path: `client.js` is itself served under `/<id>?rev=…`.
       publicPath: `/api/ui/plugin-bundles/${timon.id}`,
-      platform: 'browser', external: PLATFORM, plugins: [styles],
-      jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
-      loader: { '.css': 'text' },
-      alias: Object.fromEntries(FROM_APP.map((name) => [name, join(ROOT, 'app', 'node_modules', name)])),
+      ...BROWSER, plugins: [REACT_FOR_LIBRARIES, styles],
     });
     for (const file of outputFiles) outputs[`lib/${basename(file.path)}`] = file.text;
   }
   return outputs;
+}
+
+/** One source file of the browser half, compiled as the package is, for a test of what its screens are made of. */
+export async function buildSource(dir, file) {
+  const { build } = fromApp('esbuild');
+  const { outputFiles } = await build({
+    absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent',
+    entryPoints: [file], ...BROWSER, plugins: [REACT_FOR_LIBRARIES],
+  });
+  return outputFiles[0].text;
 }
 
 /** The parts of an earlier build, that this one no longer writes. */
