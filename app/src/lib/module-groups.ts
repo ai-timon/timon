@@ -20,9 +20,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   connections: [
     'backends', 'chrome-extension', 'marketplace',
   ],
-  machine: [
-    'browser-embedded',
-  ],
+  machine: [],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
     'web-app', 'updates',

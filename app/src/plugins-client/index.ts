@@ -11,7 +11,6 @@ import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
 import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
-import { kanbanClient } from './kanban';
 import { remoteAccessClient } from './mcp-remote-access';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
@@ -23,7 +22,6 @@ import { marketplaceClient } from './marketplace';
 import { localDictationClient } from './local-dictation';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
-import { browserEmbeddedClient } from './browser-embedded';
 import { chromeExtensionClient } from './chrome-extension';
 import { updatesClient } from './updates';
 
@@ -32,7 +30,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   uiLayoutClient,
   coreAgentsClient,
   coreMissionsClient,
-  kanbanClient,
   remoteAccessClient,
   coreSettingsClient,
   coreSecretsClient,
@@ -43,7 +40,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   marketplaceClient,
   localDictationClient,
   filesWidgetClient,
-  browserEmbeddedClient,
   widgetCardIslandClient,
   chromeExtensionClient,
   updatesClient,

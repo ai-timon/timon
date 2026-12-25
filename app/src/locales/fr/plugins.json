@@ -366,13 +366,17 @@
         "label": "Triggers",
         "description": "Lance du travail à une heure donnée ou quand un événement survient."
       },
-      "projects": {
-        "label": "Projets",
-        "description": "Vos projets en un coup d'œil, leur activité et ce qu'ils ont consommé."
+      "browser-embedded": {
+        "label": "Navigateur embarqué",
+        "description": "Un navigateur propre à chaque projet, dans Timon."
       },
       "machines": {
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
+      },
+      "projects": {
+        "label": "Projets",
+        "description": "Vos projets en un coup d'œil, leur activité et ce qu'ils ont consommé."
       }
     },
     "modules": {
@@ -423,10 +427,6 @@
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/browser-embedded": {
-        "label": "Navigateur embarqué",
-        "description": "Un navigateur propre à chaque projet, dans Timon."
       },
       "@timon/web-app": {
         "label": "App web",

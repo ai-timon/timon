@@ -105,6 +105,8 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'mission.card.badge': 'list',
   'sidebar.left.widget': 'list',
   'sidebar.right.widget': 'list',
+  'chat.left.widget': 'list',
+  'chat.right.widget': 'list',
   // The top bar's line of widgets (bell, quota ring). Mirrors the app's
   // `UI_LAYOUT_CHILD_SLOTS`; admission there also asks for a flat form.
   'topbar.widget': 'list',
@@ -174,7 +176,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   }),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
   '@timon/chrome-extension': identity('behavior'),
-  '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.

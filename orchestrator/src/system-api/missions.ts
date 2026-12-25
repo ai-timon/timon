@@ -9,6 +9,8 @@ import { defaultBackendName, getBackend } from '../backends/index.js';
 import { bus } from '../bus.js';
 import { dbApi } from '../db.js';
 import { sendMissionTurn } from '../plugins-bundled/missions/routes.js';
+import { authorizeSubagent } from '../plugins-bundled/missions/subagent-routes.js';
+import { runSubagent } from '../plugins-bundled/missions/subagents.js';
 import { scopedDb } from '../users/scoped-db.js';
 
 type Viewer = Parameters<typeof scopedDb>[0];
@@ -52,6 +54,8 @@ export function open() {
     sendTurn: sendMissionTurn,
     spawn: spawnAgent,
     BackendExhaustedError,
+    /** The mission behind a request that may ask another model a short question, and asking it. */
+    authorizeSubagent, runSubagent,
     /** Tells the live missions of a scope why one of their processes was killed. */
     notifyResourceKill: notifyMissionResourceKill,
     /** Keeps an event in the mission's thread and shows it live. */

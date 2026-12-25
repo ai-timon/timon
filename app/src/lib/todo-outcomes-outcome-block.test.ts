@@ -47,7 +47,7 @@ async function mount(opts: { enabled: boolean; outcome?: Outcome }) {
     return Response.json({ item: {} });
   });
   const { declareSlot, register, slotKind } = await import('./plugin-host/slots');
-  const { TodoDetailSlot } = await import('../plugins-client/kanban/todo-detail-slot');
+  const { TodoDetailSlot } = await import('@/components/kanban/todo-detail-slot');
   const { packageClient } = await import('./package-client-test-dom');
   const todoOutcomesClient = await packageClient('todo-outcomes');
   const undo: Array<() => void> = [];

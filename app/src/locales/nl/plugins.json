@@ -174,10 +174,6 @@
         "label": "Missies",
         "description": "Start, volgt en legt missies vast. Pagina's: /missions, /multichat, /messages."
       },
-      "@timon/browser-embedded": {
-        "label": "Ingebouwde browser",
-        "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
-      },
       "@timon/web-app": {
         "label": "Webapp",
         "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
@@ -583,17 +579,13 @@
         "label": "TIMs",
         "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
       },
-      "agents-projects": {
-        "label": "Agents · Projecten",
-        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
-      },
-      "notifications": {
-        "label": "Meldingen",
-        "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
-      },
       "telemetry": {
         "label": "Gebruiksstatistieken",
         "description": "Stuurt anonieme gebruiksstatistieken naar het Timon-team: welke functies worden gebruikt, hoe beurten verlopen, waar de configuratie stokt. Nooit je inhoud, namen of paden. Kan worden uitgezet in de privacyinstellingen."
+      },
+      "agents-projects": {
+        "label": "Agents · Projecten",
+        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
       },
       "workflows": {
         "label": "Workflows",
@@ -603,13 +595,21 @@
         "label": "Triggers",
         "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
       },
-      "projects": {
-        "label": "Projecten",
-        "description": "Je projecten in één oogopslag, hun activiteit en verbruik."
+      "browser-embedded": {
+        "label": "Ingebouwde browser",
+        "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
+      },
+      "notifications": {
+        "label": "Meldingen",
+        "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
       },
       "machines": {
         "label": "Machines",
         "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
+      },
+      "projects": {
+        "label": "Projecten",
+        "description": "Je projecten in één oogopslag, hun activiteit en verbruik."
       }
     }
   },

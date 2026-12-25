@@ -12,7 +12,7 @@ import {
 } from '../users/identity.js';
 import { trackLiveConnection } from '../users/live-connections.js';
 import { userAllows } from '../users/permissions.js';
-import { rejectOverride, spawnWideningDenied } from '../users/privileged-overrides.js';
+import { llmChoiceRefusal, missionOverrideAuthority, overrideAuthority, rejectOverride, spawnWideningDenied } from '../users/privileged-overrides.js';
 import { rejectIfAgentDenied } from '../users/sharing-gate.js';
 import { allOf, teamPlaceVisibility } from '../users/team-access.js';
 
@@ -33,6 +33,10 @@ export function open() {
     isMissionToken, rejectOverride,
     /** Whether an agent may hand work to another, and whether that work would hold more than its author. */
     delegationRefusal, spawnWideningDenied,
+    /** What a caller, or the account a mission works for, may choose of a model, and the refusal of a choice beyond it. */
+    llmChoiceRefusal, missionOverrideAuthority, overrideAuthority,
+    /** The name of an account, for a list that says whose a thing is. */
+    userName: (id: string): string | null => dbApi.getUserById(id)?.name ?? null,
     /** What `agents.delegatingAgent` answers when the mission of a caller is gone. */
     UNKNOWN_CALLER,
     /** What the account itself holds, whatever the credential of the request. */

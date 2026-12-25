@@ -33,6 +33,9 @@
       ],
       "@/*": [
         "src/*"
+      ],
+      "lucide-react": [
+        "node_modules/lucide-react"
       ]
     }
   },

@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
 import { officialPackages } from '../../../scripts/official-packages.mjs';
 
 const REPO = resolve(process.cwd(), '..');
@@ -24,6 +25,31 @@ function keys(value: unknown, prefix = ''): string[] {
   if (typeof value !== 'object' || value === null) return [prefix];
   return Object.entries(value).flatMap(([key, child]) => keys(child, prefix ? `${prefix}.${key}` : key)).sort();
 }
+
+/** The names a file must import for the JSX it writes, and does not: the type check reads another JSX runtime and cannot see it. */
+function missingJsxNames(file: string): string[] {
+  const names = new Set<string>();
+  const needs = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportSpecifier(node) || ts.isNamespaceImport(node)) names.add(node.name.text);
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) needs.add('createElement');
+    if (ts.isJsxFragment(node)) needs.add('createElement').add('Fragment');
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  return [...needs].filter((name) => !names.has(name));
+}
+
+test('every file that draws imports what the build turns its JSX into', () => {
+  const broken = packages.flatMap((name) => {
+    const src = join(PLUGINS, name, 'src');
+    if (!existsSync(src)) return [];
+    return (readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
+      .flatMap((file) => missingJsxNames(join(src, file)).map((missing) => `${name}/src/${file}: ${missing}`));
+  });
+  assert.deepEqual(broken, [], 'the screen would throw as soon as it is drawn');
+});
 
 test('there is at least one official package to check', () => assert.ok(packages.length > 0));
 

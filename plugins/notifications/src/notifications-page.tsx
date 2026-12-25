@@ -3,7 +3,7 @@ import { Bell } from 'lucide-react';
 import { cn, formatDateTime } from '@timon/ui';
 import {
   ChatLink, CopyNotificationButton, notificationHref, NotificationKindBadge, PluginPermissionNotificationAction, PRODUCT_NAME, renderSlotEntries, sseOn,
-  systemNotificationText, useProviderAccess, useSlotEntries, type SystemNotificationPresentation,
+  systemNotificationText, useBoardOn, useProviderAccess, useSlotEntries, type SystemNotificationPresentation,
 } from '@timon/system';
 import { NotificationFeedSettings } from './notification-feed-settings.js';
 import { t } from './strings.js';
@@ -38,6 +38,7 @@ function fmtDate(ts: number): string {
 /** The archive: every card, dismissed ones included, with what the bell lists and this device's switch above. */
 export function NotificationsPage() {
   const providers = useProviderAccess();
+  const board = useBoardOn();
   // This device's switch only: the other notification settings stay in the settings.
   const pushSettings = useSlotEntries('settings.notifications').filter((entry) => entry.key === 'push');
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -91,7 +92,7 @@ export function NotificationsPage() {
         ) : (
           <div className="flex flex-col gap-2">
             {notifications.map((n) => {
-              const href = notificationHref(n, { providers });
+              const href = notificationHref(n, { providers, board });
               const display = systemNotificationText(n);
 
               const card = (

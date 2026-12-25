@@ -174,10 +174,6 @@
         "label": "Missões",
         "description": "Cria, acompanha e registra missões. Páginas: /missions, /multichat, /messages."
       },
-      "@timon/browser-embedded": {
-        "label": "Navegador integrado",
-        "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
-      },
       "@timon/web-app": {
         "label": "Aplicativo web",
         "description": "Inicia a UI em Next.js como processo filho do daemon, em vez do Compose."
@@ -583,17 +579,13 @@
         "label": "TIMs",
         "description": "Seus TIMs e os agentes dos seus projetos, agrupados por equipe e por projeto, com o chat do que você escolher."
       },
-      "agents-projects": {
-        "label": "Agentes · Projetos",
-        "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
-      },
-      "notifications": {
-        "label": "Notificações",
-        "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
-      },
       "telemetry": {
         "label": "Estatísticas de uso",
         "description": "Envia estatísticas de uso anônimas à equipe do Timon: quais recursos são usados, como os turnos transcorrem, onde a configuração para. Nunca seu conteúdo, nomes ou caminhos. Pode ser desativado nas configurações de Privacidade."
+      },
+      "agents-projects": {
+        "label": "Agentes · Projetos",
+        "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
       },
       "workflows": {
         "label": "Workflows",
@@ -603,13 +595,21 @@
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
       },
-      "projects": {
-        "label": "Projetos",
-        "description": "Seus projetos em um relance, a atividade e o consumo deles."
+      "browser-embedded": {
+        "label": "Navegador integrado",
+        "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
+      },
+      "notifications": {
+        "label": "Notificações",
+        "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       },
       "machines": {
         "label": "Máquinas",
         "description": "Pareie outras máquinas Timon com esta e guarde o acesso a elas no cofre, para alternar a interface de uma máquina para outra. Desligado até você ativá-lo."
+      },
+      "projects": {
+        "label": "Projetos",
+        "description": "Seus projetos em um relance, a atividade e o consumo deles."
       }
     }
   },
