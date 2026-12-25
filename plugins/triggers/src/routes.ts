@@ -193,7 +193,7 @@ function proposalReplyText(status: LayoutProposalStatus, detail: string | null):
  * rather than stored as nobody (which would mean "a human").
  */
 function actingAgentOf(req: Request): { agent: string | null } | Refusal {
-  const agent = timon.identity.delegatingAgent(req);
+  const agent = timon.agents.delegatingAgent(req);
   if (agent === timon.identity.UNKNOWN_CALLER) return { status: 403, body: timon.kit.apiError('trigger_mission_unknown', 'this mission is unknown') };
   return { agent };
 }

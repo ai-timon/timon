@@ -46,5 +46,5 @@ test('French copy without an accent stays out of the vault graph and the memory 
       assert.ok(!text.includes(literal), `${path} still contains "${literal}"`);
     }
   }
-  assert.doesNotMatch(source('../plugins-client/memory/memory-page.tsx'), /pas de texte/);
+  assert.doesNotMatch(source('../../../plugins/memory/src/page.tsx'), /pas de texte/);
 });

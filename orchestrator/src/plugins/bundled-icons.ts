@@ -35,18 +35,10 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5" rx=".6"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
   '@timon/agents':
     '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5.5"/><circle cx="12" cy="4.2" r="1.2"/><circle cx="9.5" cy="12.8" r=".9"/><circle cx="14.5" cy="12.8" r=".9"/><path d="M10 16h4"/><path d="M3 12.5v2.5M21 12.5v2.5"/>',
-  '@timon/company':
-    '<rect x="9" y="3.5" width="6" height="4.5" rx="1"/><rect x="3" y="16" width="6" height="4.5" rx="1"/><rect x="15" y="16" width="6" height="4.5" rx="1"/><path d="M12 8v4M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/>',
   '@timon/agents-projects':
     '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.3" r="1.9"/><path d="M8.7 17.5c.6-1.3 1.9-2 3.3-2s2.7.7 3.3 2"/>',
   '@timon/bots':
     '<path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5v-3.5H6a2 2 0 0 1-2-2z"/><circle cx="9" cy="10.5" r=".9"/><circle cx="15" cy="10.5" r=".9"/><path d="M12 4.5V2.5"/>',
-  '@timon/files-widget':
-    '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 12h8M8 15.5h5"/>',
-  '@timon/skills-widget':
-    '<path d="M11 3.5l2.2 5.3 5.3 2.2-5.3 2.2L11 18.5l-2.2-5.3L3.5 11l5.3-2.2z"/><path d="M18.5 15.5v5M16 18h5"/>',
-  '@timon/mcp-widget':
-    '<path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16v4.5"/>',
   '@timon/google-connector':
     '<circle cx="12" cy="12" r="8.5"/><path d="M16.8 10.8H12v2.6h2.6a3 3 0 1 1-.9-3.4"/>',
   '@timon/missions':
@@ -57,16 +49,12 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   '@timon/chrome-extension':
     '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/><path d="M17 9h.01"/>',
-  '@timon/memory':
-    '<path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z"/><path d="M3.5 12l8.5 4.5 8.5-4.5"/><path d="M3.5 16l8.5 4.5 8.5-4.5"/>',
   '@timon/kanban':
     '<rect x="3.5" y="4" width="4.5" height="12" rx="1"/><rect x="9.75" y="4" width="4.5" height="8" rx="1"/><rect x="16" y="4" width="4.5" height="15.5" rx="1"/>',
   '@timon/git':
     '<circle cx="6.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="2"/><circle cx="17.5" cy="7.5" r="2"/><path d="M6.5 7.5v9"/><path d="M17.5 9.5c0 3.5-2 5-5.5 5H9.5a3 3 0 0 0-3 2"/>',
   '@timon/kanban-code':
     '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M10 9.5L7.5 12l2.5 2.5"/><path d="M14 9.5l2.5 2.5-2.5 2.5"/>',
-  '@timon/agent-chat':
-    '<path d="M3.5 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.5V13h-.5a2 2 0 0 1-2-2z"/><path d="M15.5 8.5h3a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-.5v2.5L15 17h-3a2 2 0 0 1-2-2v-.5"/>',
   '@timon/browser-embedded':
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><path d="M6 6.3h.01M8.3 6.3h.01"/><circle cx="12" cy="14.3" r="3.6"/><path d="M8.4 14.3h7.2M12 10.7c.9 1 1.4 2.3 1.4 3.6s-.5 2.6-1.4 3.6c-.9-1-1.4-2.3-1.4-3.6s.5-2.6 1.4-3.6z"/>',
   '@timon/web-app':

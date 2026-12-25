@@ -142,12 +142,20 @@ export async function buildPackage(dir) {
   return outputs;
 }
 
-/** One source file of the browser half, compiled as the package is, for a test of what its screens are made of. */
-export async function buildSource(dir, file) {
+/** Files of the browser half in one module, compiled as the package is but without its styles, for a test of what its screens are made of. */
+export async function buildSources(dir, files) {
   const { build } = fromApp('esbuild');
+  const noStyles = {
+    name: 'no-styles',
+    setup(b) {
+      b.onResolve({ filter: /^timon:styles$/ }, () => ({ path: 'styles', namespace: 'timon' }));
+      b.onLoad({ filter: /.*/, namespace: 'timon' }, () => ({ contents: '', loader: 'text' }));
+    },
+  };
   const { outputFiles } = await build({
     absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent',
-    entryPoints: [file], ...BROWSER, plugins: [REACT_FOR_LIBRARIES],
+    stdin: { contents: files.map((file) => `export * from './src/${file}';`).join('\n'), resolveDir: dir, loader: 'ts' },
+    ...BROWSER, plugins: [REACT_FOR_LIBRARIES, noStyles],
   });
   return outputFiles[0].text;
 }

@@ -15,15 +15,15 @@ import { t } from '../../../plugins/workflows/src/strings';
 import {
   nodeOfSearch, pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref,
 } from '../../../plugins/workflows/src/pipeline-block-model';
-import { packageSource } from './package-client-test-dom';
+import { packagePart } from './package-client-test-dom';
 import type { RunNode, Workflow, WorkflowDefinition, WorkflowNode } from '../../../plugins/workflows/src/types';
 
 type RunView = { nodeId: string; label: string; state: string; taskId: string | null; reason: string | null; mergedSha: string | null };
 type Named = (type: string) => string;
-const nodeCatalog = () => packageSource<{
+const nodeCatalog = () => packagePart<{
   nodeTypeDescription: Named; nodeTypeLabel: Named; presentationFor(type: string): { category: string }; defaultConfig(type: string): Record<string, unknown>;
-}>('workflows', 'node-catalog.ts');
-const runCard = () => packageSource<{ pipelineRunViews(definition: WorkflowDefinition, nodes: RunNode[]): RunView[] }>('workflows', 'pipeline-run-card.tsx');
+}>('workflows', ['node-catalog.ts']);
+const runCard = () => packagePart<{ pipelineRunViews(definition: WorkflowDefinition, nodes: RunNode[]): RunView[] }>('workflows', ['pipeline-run-card.tsx']);
 
 const view = (id: string, extra: Partial<KanbanPipelineView> = {}): KanbanPipelineView => ({
   id, name: id, version: 1, builtin: false, steps: [], owner_user_id: null, created_at: 1, updated_at: 1, ...extra,
@@ -142,7 +142,7 @@ test('the inspector lists the project\'s pipelines, the unavailable ones disable
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { PipelineBlockSettings } = await packageSource<{ PipelineBlockSettings(props: { workflow: Workflow; node: WorkflowNode; onChange(config: Record<string, unknown>): void }): JSX.Element }>('workflows', 'pipeline-block-settings.tsx');
+  const { PipelineBlockSettings } = await packagePart<{ PipelineBlockSettings(props: { workflow: Workflow; node: WorkflowNode; onChange(config: Record<string, unknown>): void }): JSX.Element }>('workflows', ['pipeline-block-settings.tsx']);
   // The person left to create a pipeline when the list held `full`, `note` and `designed`.
   rememberPipelineReturn({ workflowId: 'wf-1', nodeId: 'pipe', known: ['full', 'note', 'designed'] });
   const changes: Record<string, unknown>[] = [];

@@ -5,7 +5,8 @@
       "blocked": "Naam bezet"
     },
     "action": {
-      "connect": "Koppelen",      "disconnect": "Ontkoppelen"
+      "connect": "Koppelen",
+      "disconnect": "Ontkoppelen"
     },
     "details": {
       "status": {
@@ -225,12 +226,72 @@
     "workspaceSaved": "Werkruimte {name} opgeslagen",
     "workspaceDeleted": "Werkruimte {name} verwijderd"
   },
-  "agentsActions": {"createWorkspace": "Werkruimte aanmaken"},
-  "agentsWheel": {"label": "Een werkruimte kiezen", "all": "Alle werkruimtes", "card": "{name}: {projects, plural, one {# project} other {# projecten}}, {agents, plural, one {# agent} other {# agents}}", "projects": "{count, plural, one {# project} other {# projecten}}", "agents": "{count, plural, one {# agent} other {# agents}}", "edit": "{name} bewerken", "fold": "Werkruimtekaarten inklappen", "unfold": "Werkruimtekaarten tonen", "unfoldNamed": "{name}: werkruimtekaarten tonen"},
-  "agentsArrangement": {"label": "Canvasindeling", "free": "Vrije constellatie", "circle": "Cirkel", "line": "Lijn", "orgChart": "Organogram", "back": "{name}: kies opnieuw om terug te gaan naar {fallback}"},
-  "agentsMobile": {"all": "Alle", "menu": "Opties", "help": "Help", "workspace": "Werkruimte: {name}. Een andere kiezen", "close": "Sluiten", "expandWorkspaces": "Pagina Werkruimtes openen", "collapseWorkspaces": "Terug naar het werkruimtewiel", "carousel": "carrousel", "slide": "kaart", "slidePosition": "{index} van {count}"},
-  "agentsSearch": {"label": "Een agent zoeken", "placeholder": "Naam, project of workspace", "results": "Overeenkomende agents", "empty": "Geen agent komt overeen", "working": "Aan het werk", "needsYou": "Wacht op jou", "resting": "In rust"},
-  "agentsHelp": {"searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).", "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).", "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.", "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.", "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.", "label": "Hulp bij de Agents-pagina", "title": "Zo werkt deze pagina", "workspace": "Een werkruimte groepeert projecten.", "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.", "project": "Een project heeft één of meer agents.", "projectLead": "De orchestrator van een project coördineert de agents.", "free": "Een agent kan vrij zijn, zonder project.", "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.", "drag": "Sleep een agent op een andere node om hem te koppelen.", "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.", "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.", "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.", "diagramWorkspace": "Werkruimte", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Vrije agent"},
+  "agentsActions": {
+    "createWorkspace": "Werkruimte aanmaken"
+  },
+  "agentsWheel": {
+    "label": "Een werkruimte kiezen",
+    "all": "Alle werkruimtes",
+    "card": "{name}: {projects, plural, one {# project} other {# projecten}}, {agents, plural, one {# agent} other {# agents}}",
+    "projects": "{count, plural, one {# project} other {# projecten}}",
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "edit": "{name} bewerken",
+    "fold": "Werkruimtekaarten inklappen",
+    "unfold": "Werkruimtekaarten tonen",
+    "unfoldNamed": "{name}: werkruimtekaarten tonen"
+  },
+  "agentsArrangement": {
+    "label": "Canvasindeling",
+    "free": "Vrije constellatie",
+    "circle": "Cirkel",
+    "line": "Lijn",
+    "orgChart": "Organogram",
+    "back": "{name}: kies opnieuw om terug te gaan naar {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Alle",
+    "menu": "Opties",
+    "help": "Help",
+    "workspace": "Werkruimte: {name}. Een andere kiezen",
+    "close": "Sluiten",
+    "expandWorkspaces": "Pagina Werkruimtes openen",
+    "collapseWorkspaces": "Terug naar het werkruimtewiel",
+    "carousel": "carrousel",
+    "slide": "kaart",
+    "slidePosition": "{index} van {count}"
+  },
+  "agentsSearch": {
+    "label": "Een agent zoeken",
+    "placeholder": "Naam, project of workspace",
+    "results": "Overeenkomende agents",
+    "empty": "Geen agent komt overeen",
+    "working": "Aan het werk",
+    "needsYou": "Wacht op jou",
+    "resting": "In rust"
+  },
+  "agentsHelp": {
+    "searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).",
+    "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).",
+    "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.",
+    "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.",
+    "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.",
+    "label": "Hulp bij de Agents-pagina",
+    "title": "Zo werkt deze pagina",
+    "workspace": "Een werkruimte groepeert projecten.",
+    "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.",
+    "project": "Een project heeft één of meer agents.",
+    "projectLead": "De orchestrator van een project coördineert de agents.",
+    "free": "Een agent kan vrij zijn, zonder project.",
+    "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.",
+    "drag": "Sleep een agent op een andere node om hem te koppelen.",
+    "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.",
+    "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.",
+    "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.",
+    "diagramWorkspace": "Werkruimte",
+    "diagramProject": "Project",
+    "diagramAgents": "Agents",
+    "diagramFree": "Vrije agent"
+  },
   "bots": {
     "back": "Terug",
     "botMenu": "Menu van {name}",
@@ -1781,10 +1842,6 @@
       "pathCopied": "Pad gekopieerd",
       "pathCopyFailed": "Kan het pad niet kopiëren (klembord geweigerd door de browser)"
     },
-    "less": "minder",
-    "attachedClickToDetach": "Gekoppeld — klik om los te koppelen",
-    "clickToAttach": "Klik om aan de agent te koppelen",
-    "availableNatively": "Alleen native geladen door Claude Code-agents, niet door andere backends zoals Codex (niet te koppelen)",
     "stepIndex": "stap {n}",
     "editAgent": "{name} bewerken",
     "thinkingLabel": "Redeneren",
@@ -2156,21 +2213,9 @@
       "title": "Meldingenbel",
       "description": "Een bel met het aantal actieve meldingen; de lijst opent bij een klik."
     },
-    "newAgentChat": {
-      "title": "Nieuwe agentchat",
-      "description": "Een lege kaart om een chatkaart voor nog een agent te beginnen."
-    },
-    "agentChat": {
-      "title": "Agentchat",
-      "description": "Chat met {agent} vanuit de cockpit; voeg bovenaan avatars van andere agents toe om tussen hen te wisselen."
-    },
     "missionsList": {
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."
-    },
-    "files": {
-      "title": "Bestanden",
-      "description": "De bestanden van de werkmap van het project doorbladeren en bewerken."
     },
     "gitBranches": {
       "title": "Branches",
@@ -2191,14 +2236,6 @@
     "missionDetails": {
       "title": "Missiedetails",
       "description": "De missie die in de chat open is: haar toestand, model en kosten."
-    },
-    "agentSkills": {
-      "title": "Agentskills",
-      "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
-    },
-    "mcpServers": {
-      "title": "MCP-servers",
-      "description": "De MCP-servers van de agent die in de chat open is, om aan of uit te zetten."
     }
   },
   "widgets": {
@@ -2256,7 +2293,6 @@
     "transparent": "Transparante achtergrond",
     "untitled": "Titel verbergen",
     "detach": "Tabblad losmaken",
-    "manage": "Beheren",
     "tabs": "Widgets",
     "insert": "Hier invoegen",
     "append": "Eronder toevoegen",
@@ -3286,12 +3322,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector uit je claude.ai-account — alleen-lezen",
         "hint": "Door claude geladen uit je claude.ai-account — per agent aan/uit te zetten in de zijbalk van de chat"
       },
       "claudeCli": {
-        "badge": "claude (lokale config)",
         "readOnly": "Server uit je lokale claude-configuratie — alleen-lezen",
         "hint": "Door claude geladen uit zijn eigen configuratie op deze machine (~/.claude.json, de .mcp.json van een project, een plug-in) — per agent aan/uit te zetten in de zijbalk van de chat"
       }
@@ -3719,6 +3753,54 @@
       "progress": "Voortgang van de download"
     }
   },
-  "agencyOffer": {"label": "Partners", "title": "Partnerprogramma", "status": {"none": "Nog niet aangemeld", "sent": "Aanmelding verstuurd", "sentOn": "Aanmelding verstuurd op {date}", "pending": "Aanmelding wacht op verzending", "withdrawing": "Intrekking wacht op verzending", "invalid": "Aanmelding geweigerd: controleer ze en meld je opnieuw aan", "refused": "Aanmelding niet verstuurd: meld je opnieuw aan"}, "apply": "Aanmelden", "update": "Aanmelding bijwerken", "withdraw": "Aanmelding intrekken", "more": "Meer", "loadFailed": "De aanmelding voor het partnerprogramma kon niet worden gelezen.", "failed": "De aanvraag kon niet worden geregistreerd. Probeer het opnieuw.", "withdrawn": "Aanmelding ingetrokken.", "recorded": "Aanmelding geregistreerd."},
-  "agencyApplication": {"title": "Aanmelden voor het partnerprogramma", "description": "Vertel ons over je bureau. Het Timon-team antwoordt per e-mail.", "agencyName": "Naam van het bureau", "firstName": "Voornaam", "lastName": "Achternaam", "email": "E-mailadres", "phone": "Telefoon", "country": "Land", "countryPlaceholder": "Kies een land", "message": "Bericht", "optional": "Optioneel", "consent": "Ik ga ermee akkoord dat Timon deze gegevens gebruikt om mijn aanmelding te behandelen.", "privacyLink": "Privacybeleid", "submit": "Aanmelding versturen", "sending": "Versturen…", "cancel": "Annuleren", "failed": "De aanmelding kon niet worden geregistreerd. Probeer het opnieuw.", "rejected": "De aanmelding is geweigerd. Controleer de velden en probeer het opnieuw.", "error": {"required": "Verplicht.", "tooLong": "Maximaal {max} tekens.", "singleLine": "Slechts één regel.", "email": "Vul een geldig e-mailadres in.", "phone": "Alleen cijfers, spaties en + ( ) . -", "country": "Kies een land.", "consent": "Vink het vakje aan om je aan te melden."}}
+  "agencyOffer": {
+    "label": "Partners",
+    "title": "Partnerprogramma",
+    "status": {
+      "none": "Nog niet aangemeld",
+      "sent": "Aanmelding verstuurd",
+      "sentOn": "Aanmelding verstuurd op {date}",
+      "pending": "Aanmelding wacht op verzending",
+      "withdrawing": "Intrekking wacht op verzending",
+      "invalid": "Aanmelding geweigerd: controleer ze en meld je opnieuw aan",
+      "refused": "Aanmelding niet verstuurd: meld je opnieuw aan"
+    },
+    "apply": "Aanmelden",
+    "update": "Aanmelding bijwerken",
+    "withdraw": "Aanmelding intrekken",
+    "more": "Meer",
+    "loadFailed": "De aanmelding voor het partnerprogramma kon niet worden gelezen.",
+    "failed": "De aanvraag kon niet worden geregistreerd. Probeer het opnieuw.",
+    "withdrawn": "Aanmelding ingetrokken.",
+    "recorded": "Aanmelding geregistreerd."
+  },
+  "agencyApplication": {
+    "title": "Aanmelden voor het partnerprogramma",
+    "description": "Vertel ons over je bureau. Het Timon-team antwoordt per e-mail.",
+    "agencyName": "Naam van het bureau",
+    "firstName": "Voornaam",
+    "lastName": "Achternaam",
+    "email": "E-mailadres",
+    "phone": "Telefoon",
+    "country": "Land",
+    "countryPlaceholder": "Kies een land",
+    "message": "Bericht",
+    "optional": "Optioneel",
+    "consent": "Ik ga ermee akkoord dat Timon deze gegevens gebruikt om mijn aanmelding te behandelen.",
+    "privacyLink": "Privacybeleid",
+    "submit": "Aanmelding versturen",
+    "sending": "Versturen…",
+    "cancel": "Annuleren",
+    "failed": "De aanmelding kon niet worden geregistreerd. Probeer het opnieuw.",
+    "rejected": "De aanmelding is geweigerd. Controleer de velden en probeer het opnieuw.",
+    "error": {
+      "required": "Verplicht.",
+      "tooLong": "Maximaal {max} tekens.",
+      "singleLine": "Slechts één regel.",
+      "email": "Vul een geldig e-mailadres in.",
+      "phone": "Alleen cijfers, spaties en + ( ) . -",
+      "country": "Kies een land.",
+      "consent": "Vink het vakje aan om je aan te melden."
+    }
+  }
 }

@@ -182,10 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/memory": {
-        "label": "Pamięć",
-        "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Tablica zadań: code, review, merge i reszta potoku. Jej kolumna „TO DO” przechowuje odłożone pomysły — orkiestrator nigdy nie bierze stamtąd pracy."
@@ -197,10 +193,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
-      },
-      "@timon/agent-chat": {
-        "label": "Czat z agentem",
-        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
       },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
@@ -222,10 +214,6 @@
         "label": "Maszyny",
         "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
       },
-      "@timon/company": {
-        "label": "Firma",
-        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
-      },
       "@timon/agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
@@ -233,18 +221,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
-      },
-      "@timon/files-widget": {
-        "label": "Pliki",
-        "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
-      },
-      "@timon/skills-widget": {
-        "label": "Umiejętności",
-        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
       }
     },
     "install": {
@@ -610,6 +586,30 @@
       "triggers": {
         "label": "Wyzwalacze",
         "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
+      },
+      "memory": {
+        "label": "Pamięć",
+        "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
+      },
+      "skills-widget": {
+        "label": "Umiejętności",
+        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
+      },
+      "files-widget": {
+        "label": "Pliki",
+        "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
+      },
+      "agent-chat": {
+        "label": "Czat z agentem",
+        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
+      },
+      "company": {
+        "label": "Firma",
+        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
       }
     }
   },

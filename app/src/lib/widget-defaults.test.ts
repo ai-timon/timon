@@ -10,12 +10,12 @@ import { ADD_WIDGET_IDS, isAddWidgetPlaceholder } from '../components/widget-hos
 const ids = [
   MAIN_AGENT_WIDGET_ID,
   'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks', 'plugin:@timon/ui-layout:clock',
-  'plugin:@timon/missions:Missions', 'plugin:workflows:trace', 'plugin:@timon/files-widget:Files',
+  'plugin:@timon/missions:Missions', 'plugin:workflows:trace', 'plugin:files-widget:Files',
   'plugin:@timon/kanban:project-todo', 'plugin:@timon/kanban:todo',
   'plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish',
   'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
-  'plugin:docker-supervision:docker', 'plugin:@timon/skills-widget:skills', 'plugin:@timon/mcp-widget:mcp',
+  'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
   'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
@@ -161,27 +161,27 @@ test('a card removed from a chat column of a view stays removed there (Q14)', ()
   const again = mergeWorkspaceWidgets(removed, constraints, '/kanban', true);
   assert.equal(again.find(w => w.id === 'plugin:docker-supervision:docker')!.removed, true);
   // A card the view shows elsewhere is not moved: one card, one place.
-  const elsewhere = removed.map(w => (w.id === 'plugin:@timon/files-widget:Files' ? { ...w, rail: 'gauche', removed: undefined } : w));
-  assert.equal(mergeWorkspaceWidgets(elsewhere, constraints, '/kanban', true).find(w => w.id === 'plugin:@timon/files-widget:Files')!.rail, 'gauche');
+  const elsewhere = removed.map(w => (w.id === 'plugin:files-widget:Files' ? { ...w, rail: 'gauche', removed: undefined } : w));
+  assert.equal(mergeWorkspaceWidgets(elsewhere, constraints, '/kanban', true).find(w => w.id === 'plugin:files-widget:Files')!.rail, 'gauche');
 });
 
 test('/chat keeps its own rule: a stored row is not re-seeded', () => {
   const stored = mergeWorkspaceWidgets(null, constraints, '/chat').map(w => (w.rail.startsWith('chat.') ? { ...w, rail: 'gauche', removed: true } : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat', true);
-  assert.ok(merged.filter(w => w.id === 'plugin:@timon/files-widget:Files').every(w => w.removed));
+  assert.ok(merged.filter(w => w.id === 'plugin:files-widget:Files').every(w => w.removed));
 });
 
 test('the Skills and MCP cards take over their places and their tab stack under @timon/agents (TODO #357)', () => {
-  const skills = 'plugin:@timon/skills-widget:skills';
-  const mcp = 'plugin:@timon/mcp-widget:mcp';
+  const skills = 'plugin:skills-widget:skills';
+  const mcp = 'plugin:mcp-widget:mcp';
   const stack = 'stack:chat.right.skills:1';
   const stored = [
     { id: 'plugin:@timon/agents:skills', rail: 'chat.right.widget', rang: 1, hauteur: 300, group: stack },
     { id: 'plugin:@timon/agents:mcp', rail: 'chat.right.widget', rang: 2, hauteur: 300, group: stack, activeTab: true },
   ];
   const renamed: WidgetConstraints[] = [
-    { id: skills, defaultHeight: 260, minHeight: 140, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/agents:skills'] },
-    { id: mcp, defaultHeight: 220, minHeight: 120, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/agents:mcp'] },
+    { id: skills, defaultHeight: 260, minHeight: 140, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/skills-widget:skills', 'plugin:@timon/agents:skills'] },
+    { id: mcp, defaultHeight: 220, minHeight: 120, defaultZone: 'gauche', defaultRank: 0, formerIds: ['plugin:@timon/mcp-widget:mcp', 'plugin:@timon/agents:mcp'] },
   ];
   const merged = mergeWorkspaceWidgets(stored, renamed, '/chat', true);
   const s = merged.find(w => w.id === skills)!;

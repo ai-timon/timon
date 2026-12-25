@@ -158,9 +158,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/ui-layout': identity(['layout', 'widget'], { slots: ['root', 'cockpit.widget'], declares: LAYOUT_DECLARES }),
   '@timon/ui-theme': identity('theme', { slots: ['theme', 'settings.section'] }),
   '@timon/backends': identity('behavior', { slots: ['settings.section', 'settings.provider.section', 'model.picker', 'providers.cli', 'providers.row'] }),
-  // No chat card left: Files, Skills and MCP are `@timon/files-widget`,
-  // `@timon/skills-widget` and `@timon/mcp-widget` (TODO #356, #357), which
-  // still read the routes served here.
+  // No chat card left: Files, Skills and MCP are the packages `files-widget`,
+  // `skills-widget` and `mcp-widget` (TODO #356, #357), which still read the
+  // routes served here.
   '@timon/agents': identity(['page', 'widget'], {
     route: '/agents',
     // `agent.mascot`: the meerkat, default occupant of the boot slot.
@@ -172,19 +172,11 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     // `skills.*`: who receives a skill, and the agents it can be given to.
     slots: ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access'],
   }),
-  '@timon/company': page('/company', ['page', 'agents.view']),
   // The Projects view of `/agents`, picked in the page's view selector.
   '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
   // The view and its rail of bots, a card `/bots` shows in an island of its
   // own and that can be dropped on any view.
   '@timon/bots': identity(['page', 'widget'], { route: '/bots', slots: ['nav.item', 'page', 'cockpit.widget'] }),
-  // The chat's Files card, its own plugin so that `widget:files-widget` opens
-  // it and nothing else does (TODO #356). `-widget`: a plugin that is only the
-  // card of a rail, not the system it shows (`docs/PLUGINS.md`).
-  '@timon/files-widget': widget(['chat.left.widget']),
-  // The chat's Skills and MCP cards, same reasoning (TODO #357).
-  '@timon/skills-widget': widget(['chat.right.widget']),
-  '@timon/mcp-widget': widget(['chat.right.widget']),
   // Accounts and tokens only for now: its page comes with the interface step.
   '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
@@ -195,7 +187,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The bell (top bar) and the same list as a movable card.
   '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
-  '@timon/memory': page('/memory'),
   // The "TO DO" column has been its own since volet 2/4: it occupies the
   // `kanban.column` socket it declares, as any plugin would. Volet
   // 4/4 adds the two tiles of the notebook — hence `widget` as a second
@@ -211,7 +202,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // Git status and Git remote cards of the chat rails (TODO #275), and the
   // git line of a project's card and panel (`project.signal`).
   '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
-  '@timon/agent-chat': widget(),
   '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;

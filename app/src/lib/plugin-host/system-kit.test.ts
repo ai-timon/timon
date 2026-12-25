@@ -8,19 +8,22 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'Badge', 'BrowserProfileSelect', 'ChatLink', 'ChipToggles', 'ConnectorCards', 'ConversationView', 'FileContextMenu', 'ISLAND_ICON_TERMINAL',
-  'Link', 'MissionSpansTimeline', 'ModelPickerPopover', 'RunStatusBadge', 'SegControl', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle',
-  'TERMINAL_SHOWN_EVENT', 'Textarea', 'TraceTimeline', 'UiDocumentNote', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel',
-  'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'chatMissionHref', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore',
-  'cwdValue', 'dateTimeFormat', 'detectTerminalPlatform', 'fetchTerminalStatus', 'formatDuration', 'formatTokens', 'humanAge',
-  'installPackageStyles', 'isModuleExplicitlyOn', 'isModuleOn', 'islandTabOf', 'machineScopedStorage', 'machineSessionStorage', 'mdToSafeHtml',
-  'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat', 'openTerminalWindow', 'parseJsonList', 'pickableServers',
-  'pipelineOptionName', 'pipelineRefusal', 'planPipelineOptions', 'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard',
-  'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'responseErrorMessage', 'safeJson', 'scopeFromKey', 'scopeKey',
-  'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'taskModelPick', 'thinkingBarFor', 'thinkingValues', 'toast',
-  'updateBrowserAnnotationState', 'useAgentLabels', 'useCapabilities', 'useChatProject', 'useChatRail', 'useColorScheme', 'useIslandBus',
-  'usePathname', 'useProjects', 'useRouter', 'useSettingsNavigation', 'useStoredLayout', 'useWorkspaceLayout', 'whileModuleOff',
-  'whileModuleOption', 'whileZoneVisible', 'workspaceRowHandover',
+  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'Badge', 'BrowserProfileSelect', 'ChatLink',
+  'ChipToggles', 'ConnectorCards', 'ConversationView', 'DuplicateAgentDialog', 'FaceAgent', 'FileContextMenu', 'FramedFace',
+  'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'MissionSpansTimeline', 'ModelPickerPopover', 'RenameAgentDialog', 'RunStatusBadge', 'SegControl',
+  'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'TraceTimeline', 'UiDocumentNote',
+  'activateIslandTab', 'agentFace', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
+  'apiErrorMessage', 'chatHref', 'chatMissionHref', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue',
+  'dateTimeFormat', 'detectTerminalPlatform', 'faceFrame', 'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText', 'formatDuration',
+  'formatTokens', 'humanAge', 'installPackageStyles', 'isModuleExplicitlyOn', 'isModuleOn', 'islandTabOf', 'loadLayout', 'machineScopedStorage',
+  'machineSessionStorage', 'mainAgentOf', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor',
+  'openChat', 'openTerminalWindow', 'parseJsonList', 'pickableServers', 'pipelineOptionName', 'pipelineRefusal', 'planPipelineOptions',
+  'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage',
+  'replaceBrowserRecording', 'resolveHierarchy', 'responseErrorMessage', 'safeJson', 'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage',
+  'settingsPath', 'sharedGet', 'sseOn', 'taskModelPick', 'thinkingBarFor', 'thinkingValues', 'toast', 'updateBrowserAnnotationState',
+  'useAgentLabels', 'useAgents', 'useCan', 'useCapabilities', 'useChatMcp', 'useChatProject', 'useChatRail', 'useChatSkills', 'useColorScheme',
+  'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useSearchParams', 'useSettingsNavigation', 'useStoredLayout', 'useWorkspaceLayout',
+  'whileModuleOff', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass', 'workspaceRowHandover',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

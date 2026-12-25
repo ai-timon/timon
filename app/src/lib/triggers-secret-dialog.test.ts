@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import type { ReactElement } from 'react';
-import { packageSource } from './package-client-test-dom';
+import { packagePart } from './package-client-test-dom';
 
 const SECRET = 'whsec_' + 'k'.repeat(32);
 
@@ -42,9 +42,9 @@ test('trigger windows: honest copy, focus trap, Escape', async (suite) => {
   // The components load sonner as CommonJS: its Toaster must be that very
   // instance, or it listens to a toast queue nobody writes to.
   const { Toaster } = createRequire(import.meta.url)('sonner') as typeof import('sonner');
-  const { SecretDialog } = await packageSource<{ SecretDialog: (props: Record<string, unknown>) => ReactElement }>('triggers', 'secret-dialog.tsx');
-  const { JournalDialog } = await packageSource<{ JournalDialog: (props: Record<string, unknown>) => ReactElement }>('triggers', 'test-and-journal.tsx');
-  const { TriggerEditor } = await packageSource<{ TriggerEditor: (props: Record<string, unknown>) => ReactElement }>('triggers', 'trigger-editor.tsx');
+  const { SecretDialog } = await packagePart<{ SecretDialog: (props: Record<string, unknown>) => ReactElement }>('triggers', ['secret-dialog.tsx']);
+  const { JournalDialog } = await packagePart<{ JournalDialog: (props: Record<string, unknown>) => ReactElement }>('triggers', ['test-and-journal.tsx']);
+  const { TriggerEditor } = await packagePart<{ TriggerEditor: (props: Record<string, unknown>) => ReactElement }>('triggers', ['trigger-editor.tsx']);
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {

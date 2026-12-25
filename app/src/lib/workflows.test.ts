@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { resolveArchitectAgent } from '../../../plugins/workflows/src/architect-agent';
 import { diffWorkflow, newNodeId, outPortsFor, placeUnpositioned, removeNodes, tidyDefinition, type WorkflowDefinition } from '../../../plugins/workflows/src/types';
-import { packageSource } from './package-client-test-dom';
+import { packagePart } from './package-client-test-dom';
 
 type Presentation = { category: string; fields: { key: string; kind: string }[]; summary(config: Record<string, unknown>): string[] };
-const nodeCatalog = () => packageSource<{ defaultConfig(type: string): Record<string, unknown>; presentationFor(type: string): Presentation }>('workflows', 'node-catalog.ts');
+const nodeCatalog = () => packagePart<{ defaultConfig(type: string): Record<string, unknown>; presentationFor(type: string): Presentation }>('workflows', ['node-catalog.ts']);
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 

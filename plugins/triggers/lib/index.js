@@ -108,7 +108,7 @@ function proposalReplyText(status, detail) {
   return PROPOSAL_PENDING;
 }
 function actingAgentOf(req) {
-  const agent = timon.identity.delegatingAgent(req);
+  const agent = timon.agents.delegatingAgent(req);
   if (agent === timon.identity.UNKNOWN_CALLER) return { status: 403, body: timon.kit.apiError("trigger_mission_unknown", "this mission is unknown") };
   return { agent };
 }

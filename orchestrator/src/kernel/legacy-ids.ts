@@ -89,8 +89,14 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/telegram': 'telegram',
   '@timon/terminal-native': 'terminal-native',
   '@timon/grepai': 'grepai',
+  '@timon/memory': 'memory',
   '@timon/dreams': 'dreams',
   '@timon/gpt-live': 'gpt-live',
+  '@timon/company': 'company',
+  '@timon/agent-chat': 'agent-chat',
+  '@timon/files-widget': 'files-widget',
+  '@timon/skills-widget': 'skills-widget',
+  '@timon/mcp-widget': 'mcp-widget',
   '@timon/tts': 'tts',
   '@timon/terminal-web': 'terminal-web',
   '@timon/todo-outcomes': 'todo-outcomes',
@@ -117,11 +123,17 @@ export function formerModuleId(pluginId: string): string | null {
   return Object.keys(PACKAGED_MODULES).find((id) => PACKAGED_MODULES[id] === pluginId) ?? null;
 }
 
+/** Modules that showed nothing until their `ui` option said `true`: as packages they ship switched off, and that option is what turns them on. */
+const HIDDEN_WITHOUT_UI: ReadonlySet<string> = new Set(['@timon/company']);
+
 /** What `modules` still says of the packages that left the catalog, as `plugins` would. */
 export function packagedSettings(modules: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const table = canonicalizeIds({ ...modules });
   return Object.fromEntries(Object.entries(PACKAGED_MODULES).flatMap(([module, plugin]) => {
-    const value = table[module];
+    let value = table[module];
+    if (HIDDEN_WITHOUT_UI.has(module) && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      value = { ...value, enabled: (value as { ui?: unknown }).ui === true && (value as { enabled?: unknown }).enabled !== false };
+    }
     // `true` and `auto` ask for what a plugin does by default, unless that is to stay off.
     return value === false || (value === true && OFF_BY_DEFAULT.has(module)) || (typeof value === 'object' && value !== null) ? [[plugin, value]] : [];
   }));

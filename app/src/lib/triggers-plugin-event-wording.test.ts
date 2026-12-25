@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ReactElement } from 'react';
-import { packageSource } from './package-client-test-dom';
+import { packagePart } from './package-client-test-dom';
 import { triggersDom } from './triggers-test-dom';
 
 test('the trigger editor words a plugin event with payload paths, with and without listed fields', async (suite) => {
@@ -22,8 +22,8 @@ test('the trigger editor words a plugin event with payload paths, with and witho
       return undefined;
     },
   });
-  const { TriggerEditor } = await packageSource<{ TriggerEditor: (props: Record<string, unknown>) => ReactElement }>('triggers', 'trigger-editor.tsx');
-  const { TestDialog } = await packageSource<{ TestDialog: (props: Record<string, unknown>) => ReactElement }>('triggers', 'test-and-journal.tsx');
+  const { TriggerEditor } = await packagePart<{ TriggerEditor: (props: Record<string, unknown>) => ReactElement }>('triggers', ['trigger-editor.tsx']);
+  const { TestDialog } = await packagePart<{ TestDialog: (props: Record<string, unknown>) => ReactElement }>('triggers', ['test-and-journal.tsx']);
   const { React } = page;
   const placeholder = (selector: string) => document.querySelector<HTMLInputElement>(selector)?.placeholder;
   const walk = async (event: string) => {

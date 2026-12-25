@@ -182,10 +182,6 @@
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
@@ -197,10 +193,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat del agente",
-        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
       },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
@@ -222,10 +214,6 @@
         "label": "Máquinas",
         "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
       },
-      "@timon/company": {
-        "label": "Empresa",
-        "description": "Organiza tus agentes en un organigrama editable."
-      },
       "@timon/agents-projects": {
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
@@ -233,18 +221,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
-      },
-      "@timon/files-widget": {
-        "label": "Archivos",
-        "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
       }
     },
     "install": {
@@ -610,6 +586,30 @@
       "triggers": {
         "label": "Disparadores",
         "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
+      },
+      "files-widget": {
+        "label": "Archivos",
+        "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
+      },
+      "agent-chat": {
+        "label": "Chat del agente",
+        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
+      },
+      "company": {
+        "label": "Empresa",
+        "description": "Organiza tus agentes en un organigrama editable."
       }
     }
   },

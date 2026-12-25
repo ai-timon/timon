@@ -23,8 +23,9 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
   agents: [
-    'RevealUnavailableError', 'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName',
-    'normalizeAgentNameParam', 'projectAccess', 'readSkillsAllowedTools', 'revealAgentPath',
+    'RevealUnavailableError', 'canonicalAgentName', 'delegatingAgent', 'exists', 'getAgent', 'isValidAgentName', 'loadConfig', 'mainAgentName',
+    'names', 'normalizeAgentName', 'normalizeAgentNameParam', 'projectAccess', 'promptRewriteRefusal', 'readSkillsAllowedTools',
+    'recordWriteOrigin', 'rejectOverride', 'revealAgentPath',
   ],
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'missionBypasses', 'traceUnattended', 'unattendedMessage'],
   backends: ['BackendAccountError', 'signInFolder'],
@@ -65,12 +66,19 @@ const SURFACE: Record<string, string[]> = {
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
   http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
-    'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegatingAgent', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth',
-    'reauthenticate', 'rejectIfDenied', 'rejectOverride', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied',
-    'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
+    'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'placesVisibleTo',
+    'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride', 'rejectUnlessAny',
+    'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection', 'trackLiveConnection',
+    'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
+  memory: [
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
+    'memoryOverview', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill', 'runSynthesisNow', 'searchMemoryHits',
+    'start', 'writeDoc', 'writeMemory', 'writeProjectMemory',
+  ],
   missions: ['BackendExhaustedError', 'events', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn'],
   notifications: ['create', 'daemonMessage'],
   projects: [

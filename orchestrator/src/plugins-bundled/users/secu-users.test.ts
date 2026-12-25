@@ -28,7 +28,10 @@ const { registerRoutes: registerSettings } = await import('../settings/routes.js
 const { registerRoutes: registerHttp } = await import('../http/routes.js');
 const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
 const { registerRoutes: registerAgents } = await import('../agents/routes.js');
-const { registerRoutes: registerMemory } = await import('../memory/routes.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useMemory } = await import('../../../../plugins/memory/src/timon.js');
+useMemory(await systemApi('memory'));
+const { registerRoutes: registerMemory } = await import('../../../../plugins/memory/src/routes.js');
 const { dbApi } = await import('../../db.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
 const { datedLogName, localDay } = await import('../../log-file.js');

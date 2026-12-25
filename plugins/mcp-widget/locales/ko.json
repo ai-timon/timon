@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "noAccountConnectors": "Block all account connectors",
+    "accountConnectorsBlocked": "Account connectors are blocked for every agent. Change it at the bottom of Marketplace → MCP connectors.",
+    "empty": "No MCP servers. Add some from",
+    "externalToggle": "turn it off to deny it with --disallowedTools",
+    "fromAccount": "claude.ai",
+    "fromMachine": "claude (로컬 설정)",
+    "toolCount": "{count, plural, one {# tool} other {# tools}}",
+    "everyAgent": "Timon 전체",
+    "manage": "관리",
+    "loading": "불러오는 중…"
+  },
+  "widget": {
+    "title": "MCP 서버",
+    "description": "채팅에 열린 에이전트의 MCP 서버. 켜거나 끌 수 있습니다."
+  }
+}

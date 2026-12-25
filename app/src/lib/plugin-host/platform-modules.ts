@@ -11,19 +11,22 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'Badge',
-  'BrowserProfileSelect', 'ChatLink', 'chatMissionHref', 'ChipToggles', 'ConnectorCards', 'connectorCategories', 'ConversationView',
-  'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'dateTimeFormat', 'detectTerminalPlatform', 'fetchTerminalStatus',
-  'FileContextMenu', 'formatDuration', 'formatTokens', 'humanAge', 'installPackageStyles', 'ISLAND_ICON_TERMINAL', 'islandTabOf',
-  'isModuleExplicitlyOn', 'isModuleOn', 'Link', 'machineScopedStorage', 'machineSessionStorage', 'mdToSafeHtml', 'MissionSpansTimeline',
-  'ModelPickerPopover', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat', 'openTerminalWindow', 'parseJsonList',
+  'activateIslandTab', 'AgentConversation', 'agentFace', 'AgentFiles', 'agentLabel', 'AgentMenuActions', 'AgentPointerMenu',
+  'AGENTS_CHANGED_EVENT', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'Badge',
+  'BrowserProfileSelect', 'chatHref', 'ChatLink', 'chatMissionHref', 'ChipToggles', 'ConnectorCards', 'connectorCategories', 'ConversationView',
+  'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'dateTimeFormat', 'detectTerminalPlatform', 'DuplicateAgentDialog', 'FaceAgent',
+  'faceFrame', 'fetchTerminalStatus', 'FileContextMenu', 'findAgent', 'findProject', 'foldText', 'formatDuration', 'formatTokens', 'FramedFace',
+  'humanAge', 'installPackageStyles', 'ISLAND_ICON_TERMINAL', 'islandTabOf', 'isModuleExplicitlyOn', 'isModuleOn', 'Link', 'loadLayout',
+  'LogoField', 'machineScopedStorage', 'machineSessionStorage', 'mainAgentOf', 'mdToSafeHtml', 'MissionSpansTimeline', 'ModelPickerPopover',
+  'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor', 'openChat', 'openTerminalWindow', 'parseJsonList',
   'pickableServers', 'pipelineOptionName', 'pipelineRefusal', 'planPipelineOptions', 'postProjectAction', 'readAnnotationAttachment',
-  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'responseErrorMessage', 'RunStatusBadge',
-  'safeJson', 'scopedToPackage', 'scopeFromKey', 'scopeKey', 'SegControl', 'settingsPath', 'sharedGet', 'Sheet', 'SheetContent', 'SheetHeader',
-  'SheetTitle', 'sseOn', 'taskModelPick', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'thinkingBarFor', 'thinkingValues', 'toast', 'TraceTimeline',
-  'UiDocumentNote', 'updateBrowserAnnotationState', 'useAgentLabels', 'useCapabilities', 'useChatProject', 'useChatRail', 'useColorScheme',
-  'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useSettingsNavigation', 'useStoredLayout', 'useWorkspaceLayout', 'whileModuleOff',
-  'whileModuleOption', 'whileZoneVisible', 'workspaceRowHandover',
+  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'RenameAgentDialog', 'replaceBrowserRecording', 'resolveHierarchy',
+  'responseErrorMessage', 'RunStatusBadge', 'safeJson', 'saveLayout', 'scopedToPackage', 'scopeFromKey', 'scopeKey', 'SegControl',
+  'settingsPath', 'sharedGet', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle', 'sseOn', 'taskModelPick', 'TERMINAL_SHOWN_EVENT',
+  'Textarea', 'thinkingBarFor', 'thinkingValues', 'toast', 'TraceTimeline', 'UiDocumentNote', 'updateBrowserAnnotationState', 'useAgentLabels',
+  'useAgents', 'useCan', 'useCapabilities', 'useChatMcp', 'useChatProject', 'useChatRail', 'useChatSkills', 'useColorScheme', 'useIslandBus',
+  'usePathname', 'useProjects', 'useRouter', 'useSearchParams', 'useSettingsNavigation', 'useStoredLayout', 'useWorkspaceLayout',
+  'whileModuleOff', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass', 'workspaceRowHandover',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

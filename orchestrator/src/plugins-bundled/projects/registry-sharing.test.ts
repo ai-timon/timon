@@ -27,7 +27,10 @@ const { createProject, listProjects } = await import('../../projects.js');
 const { createWorkspace } = await import('../../workspaces.js');
 const { registerRoutes } = await import('./routes.js');
 const { registerProjectExtraDirsRoutes } = await import('./extra-dirs-routes.js');
-const { registerRoutes: registerDreamsRoutes } = await import('../dreams/routes.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useDreams } = await import('../../../../plugins/dreams/src/timon.js');
+useDreams(await systemApi('dreams'));
+const { registerRoutes: registerDreamsRoutes } = await import('../../../../plugins/dreams/src/routes.js');
 const { registerProjectMembershipSource } = await import('../../users/project-access.js');
 
 const root = createTestAccount(dbApi, { email: 'registry-root@test.local', name: 'Root', passwordHash: 'unused', isSuperadmin: true });

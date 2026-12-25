@@ -182,10 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Regole di memoria a lungo termine e audit di ciò che viene iniettato nelle missioni."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Bacheca delle attività: codice, revisione, merge e il resto della pipeline. La sua colonna « TO DO » contiene le idee che metti da parte — l’orchestratore non vi prende mai lavoro."
@@ -197,10 +193,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat dell’agente",
-        "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
       },
       "@timon/browser-embedded": {
         "label": "Browser integrato",
@@ -222,10 +214,6 @@
         "label": "Macchine",
         "description": "Abbina altre macchine Timon a questa e conserva il loro accesso nel vault, per passare l’interfaccia da una macchina all’altra. Disattivato finché non lo attivi."
       },
-      "@timon/company": {
-        "label": "Azienda",
-        "description": "Organizza i tuoi agenti in un organigramma modificabile."
-      },
       "@timon/agents-projects": {
         "label": "Agenti · Progetti",
         "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
@@ -233,18 +221,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
-      },
-      "@timon/files-widget": {
-        "label": "File",
-        "description": "La scheda File della chat: sfoglia e modifica i file della cartella di lavoro dell’agente."
-      },
-      "@timon/skills-widget": {
-        "label": "Skill",
-        "description": "La scheda Skill della chat: attiva e disattiva le skill dell’agente."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La scheda MCP della chat: attiva e disattiva i server MCP dell’agente."
       }
     },
     "install": {
@@ -610,6 +586,30 @@
       "triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Regole di memoria a lungo termine e audit di ciò che viene iniettato nelle missioni."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La scheda MCP della chat: attiva e disattiva i server MCP dell’agente."
+      },
+      "skills-widget": {
+        "label": "Skill",
+        "description": "La scheda Skill della chat: attiva e disattiva le skill dell’agente."
+      },
+      "files-widget": {
+        "label": "File",
+        "description": "La scheda File della chat: sfoglia e modifica i file della cartella di lavoro dell’agente."
+      },
+      "agent-chat": {
+        "label": "Chat dell’agente",
+        "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
+      },
+      "company": {
+        "label": "Azienda",
+        "description": "Organizza i tuoi agenti in un organigramma modificabile."
       }
     }
   },

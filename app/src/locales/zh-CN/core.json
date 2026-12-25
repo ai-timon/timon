@@ -10,7 +10,8 @@
       "blocked": "名称已占用"
     },
     "action": {
-      "connect": "连接",      "disconnect": "断开连接"
+      "connect": "连接",
+      "disconnect": "断开连接"
     },
     "details": {
       "status": {
@@ -234,12 +235,72 @@
     "workspaceSaved": "已保存工作区 {name}",
     "workspaceDeleted": "已删除工作区 {name}"
   },
-  "agentsActions": {"createWorkspace": "创建工作区"},
-  "agentsWheel": {"label": "选择工作区", "all": "所有工作区", "card": "{name}：{projects} 个项目，{agents} 个智能体", "projects": "{count} 个项目", "agents": "{count} 个智能体", "edit": "编辑 {name}", "fold": "收起工作区卡片", "unfold": "显示工作区卡片", "unfoldNamed": "{name}：显示工作区卡片"},
-  "agentsArrangement": {"label": "画布布局", "free": "自由星座", "circle": "圆形", "line": "横排", "orgChart": "组织结构图", "back": "{name}：再次选择可返回{fallback}"},
-  "agentsMobile": {"all": "全部", "menu": "选项", "help": "帮助", "workspace": "工作区：{name}。选择其他工作区", "close": "关闭", "expandWorkspaces": "打开工作区页面", "collapseWorkspaces": "返回工作区转盘", "carousel": "轮播", "slide": "卡片", "slidePosition": "第 {index} 张，共 {count} 张"},
-  "agentsSearch": {"label": "查找智能体", "placeholder": "名称、项目或工作区", "results": "匹配的智能体", "empty": "没有匹配的智能体", "working": "工作中", "needsYou": "等待你处理", "resting": "空闲"},
-  "agentsHelp": {"searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。", "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。", "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。", "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。", "emptyWorkspace": "空工作区显示为一个旋转的地球仪。", "label": "智能体页面帮助", "title": "此页面如何使用", "workspace": "工作区用来归类项目。", "workspaceLead": "工作区的负责人智能体协调其项目。", "project": "一个项目有一个或多个智能体。", "projectLead": "项目的协调器协调其智能体。", "free": "智能体可以是自由的，不属于任何项目。", "main": "没有直属上级的智能体向主协调器汇报。", "drag": "把智能体拖到另一个节点上即可挂接。", "menuCanvas": "右键点击节点或背景查看操作。", "menu": "右键点击背景，或使用 + 按钮查看操作。", "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。", "diagramWorkspace": "工作区", "diagramProject": "项目", "diagramAgents": "智能体", "diagramFree": "自由智能体"},
+  "agentsActions": {
+    "createWorkspace": "创建工作区"
+  },
+  "agentsWheel": {
+    "label": "选择工作区",
+    "all": "所有工作区",
+    "card": "{name}：{projects} 个项目，{agents} 个智能体",
+    "projects": "{count} 个项目",
+    "agents": "{count} 个智能体",
+    "edit": "编辑 {name}",
+    "fold": "收起工作区卡片",
+    "unfold": "显示工作区卡片",
+    "unfoldNamed": "{name}：显示工作区卡片"
+  },
+  "agentsArrangement": {
+    "label": "画布布局",
+    "free": "自由星座",
+    "circle": "圆形",
+    "line": "横排",
+    "orgChart": "组织结构图",
+    "back": "{name}：再次选择可返回{fallback}"
+  },
+  "agentsMobile": {
+    "all": "全部",
+    "menu": "选项",
+    "help": "帮助",
+    "workspace": "工作区：{name}。选择其他工作区",
+    "close": "关闭",
+    "expandWorkspaces": "打开工作区页面",
+    "collapseWorkspaces": "返回工作区转盘",
+    "carousel": "轮播",
+    "slide": "卡片",
+    "slidePosition": "第 {index} 张，共 {count} 张"
+  },
+  "agentsSearch": {
+    "label": "查找智能体",
+    "placeholder": "名称、项目或工作区",
+    "results": "匹配的智能体",
+    "empty": "没有匹配的智能体",
+    "working": "工作中",
+    "needsYou": "等待你处理",
+    "resting": "空闲"
+  },
+  "agentsHelp": {
+    "searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。",
+    "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。",
+    "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。",
+    "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。",
+    "emptyWorkspace": "空工作区显示为一个旋转的地球仪。",
+    "label": "智能体页面帮助",
+    "title": "此页面如何使用",
+    "workspace": "工作区用来归类项目。",
+    "workspaceLead": "工作区的负责人智能体协调其项目。",
+    "project": "一个项目有一个或多个智能体。",
+    "projectLead": "项目的协调器协调其智能体。",
+    "free": "智能体可以是自由的，不属于任何项目。",
+    "main": "没有直属上级的智能体向主协调器汇报。",
+    "drag": "把智能体拖到另一个节点上即可挂接。",
+    "menuCanvas": "右键点击节点或背景查看操作。",
+    "menu": "右键点击背景，或使用 + 按钮查看操作。",
+    "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。",
+    "diagramWorkspace": "工作区",
+    "diagramProject": "项目",
+    "diagramAgents": "智能体",
+    "diagramFree": "自由智能体"
+  },
   "bots": {
     "back": "返回",
     "botMenu": "{name} 的菜单",
@@ -1808,10 +1869,6 @@
       "pathCopied": "路径已复制",
       "pathCopyFailed": "无法复制路径（浏览器拒绝访问剪贴板）"
     },
-    "less": "收起",
-    "attachedClickToDetach": "已添加，点击移除",
-    "clickToAttach": "点击添加到智能体",
-    "availableNatively": "仅由 Claude Code 智能体原生加载，Codex 等其他后端不加载（无法手动添加）",
     "stepIndex": "第 {n} 步",
     "editAgent": "编辑 {name}",
     "thinkingLabel": "推理",
@@ -2215,21 +2272,9 @@
       "title": "通知铃",
       "description": "在铃铛上显示当前通知数量；点击可打开列表。"
     },
-    "newAgentChat": {
-      "title": "新建智能体聊天",
-      "description": "用一张空白卡片为另一个智能体打开聊天。"
-    },
-    "agentChat": {
-      "title": "智能体聊天",
-      "description": "在控制台与 {agent} 聊天；可在顶部添加其他智能体的头像，方便切换。"
-    },
     "missionsList": {
       "title": "任务会话列表",
       "description": "查看当前聊天中智能体的任务会话；可选择、新建或停止会话。"
-    },
-    "files": {
-      "title": "文件",
-      "description": "浏览和编辑项目工作目录中的文件。"
     },
     "gitBranches": {
       "title": "分支",
@@ -2250,14 +2295,6 @@
     "missionDetails": {
       "title": "任务会话详情",
       "description": "查看当前聊天中任务会话的状态、模型和费用。"
-    },
-    "agentSkills": {
-      "title": "智能体技能",
-      "description": "查看并启用或停用当前聊天中智能体的技能。"
-    },
-    "mcpServers": {
-      "title": "MCP 服务器",
-      "description": "查看并启用或停用当前聊天中智能体的 MCP 服务器。"
     }
   },
   "widgets": {
@@ -2315,7 +2352,6 @@
     "transparent": "透明背景",
     "untitled": "隐藏标题",
     "detach": "拆分标签页",
-    "manage": "管理",
     "tabs": "小组件",
     "insert": "插入到此处",
     "append": "添加到下方",
@@ -3350,12 +3386,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "来自你的 claude.ai 账号的连接器（只读）",
         "hint": "由 claude 从你的 claude.ai 账号加载，可在聊天侧栏中为每个智能体单独启用或停用。"
       },
       "claudeCli": {
-        "badge": "claude（本地配置）",
         "readOnly": "来自本地 claude 配置的服务器（只读）",
         "hint": "由 claude 从本机配置（~/.claude.json、项目的 .mcp.json 或插件）加载，可在聊天侧栏中为每个智能体单独启用或停用。"
       }
@@ -3783,6 +3817,54 @@
       "progress": "下载进度"
     }
   },
-  "agencyOffer": {"label": "合作伙伴", "title": "合作伙伴计划", "status": {"none": "尚未申请", "sent": "申请已发送", "sentOn": "申请已于 {date} 发送", "pending": "申请等待发送", "withdrawing": "撤回等待发送", "invalid": "申请被拒绝：请检查后重新申请", "refused": "申请未发送：请重新申请"}, "apply": "申请", "update": "更新申请", "withdraw": "撤回申请", "more": "更多", "loadFailed": "无法读取合作伙伴计划申请。", "failed": "无法记录该请求。请重试。", "withdrawn": "申请已撤回。", "recorded": "申请已记录。"},
-  "agencyApplication": {"title": "申请加入合作伙伴计划", "description": "介绍一下你的代理机构。Timon 团队会通过邮件回复你。", "agencyName": "代理机构名称", "firstName": "名", "lastName": "姓", "email": "电子邮件地址", "phone": "电话", "country": "国家/地区", "countryPlaceholder": "选择国家/地区", "message": "留言", "optional": "可选", "consent": "我同意 Timon 使用这些信息处理我的申请。", "privacyLink": "隐私政策", "submit": "发送申请", "sending": "正在发送…", "cancel": "取消", "failed": "无法记录申请。请重试。", "rejected": "申请被拒绝。请检查各字段后重试。", "error": {"required": "必填。", "tooLong": "最多 {max} 个字符。", "singleLine": "仅限一行。", "email": "请输入有效的电子邮件地址。", "phone": "只能包含数字、空格和 + ( ) . -", "country": "请选择国家/地区。", "consent": "勾选此框以提交申请。"}}
+  "agencyOffer": {
+    "label": "合作伙伴",
+    "title": "合作伙伴计划",
+    "status": {
+      "none": "尚未申请",
+      "sent": "申请已发送",
+      "sentOn": "申请已于 {date} 发送",
+      "pending": "申请等待发送",
+      "withdrawing": "撤回等待发送",
+      "invalid": "申请被拒绝：请检查后重新申请",
+      "refused": "申请未发送：请重新申请"
+    },
+    "apply": "申请",
+    "update": "更新申请",
+    "withdraw": "撤回申请",
+    "more": "更多",
+    "loadFailed": "无法读取合作伙伴计划申请。",
+    "failed": "无法记录该请求。请重试。",
+    "withdrawn": "申请已撤回。",
+    "recorded": "申请已记录。"
+  },
+  "agencyApplication": {
+    "title": "申请加入合作伙伴计划",
+    "description": "介绍一下你的代理机构。Timon 团队会通过邮件回复你。",
+    "agencyName": "代理机构名称",
+    "firstName": "名",
+    "lastName": "姓",
+    "email": "电子邮件地址",
+    "phone": "电话",
+    "country": "国家/地区",
+    "countryPlaceholder": "选择国家/地区",
+    "message": "留言",
+    "optional": "可选",
+    "consent": "我同意 Timon 使用这些信息处理我的申请。",
+    "privacyLink": "隐私政策",
+    "submit": "发送申请",
+    "sending": "正在发送…",
+    "cancel": "取消",
+    "failed": "无法记录申请。请重试。",
+    "rejected": "申请被拒绝。请检查各字段后重试。",
+    "error": {
+      "required": "必填。",
+      "tooLong": "最多 {max} 个字符。",
+      "singleLine": "仅限一行。",
+      "email": "请输入有效的电子邮件地址。",
+      "phone": "只能包含数字、空格和 + ( ) . -",
+      "country": "请选择国家/地区。",
+      "consent": "勾选此框以提交申请。"
+    }
+  }
 }
