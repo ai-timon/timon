@@ -5,6 +5,11 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as List from '../../../plugins/bots/src/use-bots';
+
+let loaded: Promise<typeof List> | null = null;
+const list = () => (loaded ??= packagePart<typeof List>('bots', ['use-bots.ts']));
 
 type Dom = { window: Window & typeof globalThis };
 
@@ -37,7 +42,7 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
 test('a TIM saved from the agent editor shows in the list without a reload', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useBots } = await import('./use-bots');
+    const { useBots } = await list();
     const { announceAgentsChanged } = await import('@/lib/agents-changed');
 
     let agents = [{ name: 'nova', main: true }];
@@ -108,7 +113,7 @@ function installServer(server: FakeServer): () => void {
 test('the rail and the page share one read of each list', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useBots } = await import('./use-bots');
+    const { useBots } = await list();
     const server: FakeServer = { agents: [{ name: 'nova', main: true }], teams: [], agentReads: 0, teamReads: 0, gate: null };
     const restore = installServer(server);
 
@@ -139,7 +144,7 @@ test('the rail and the page share one read of each list', async () => {
 test('a team move refreshed by the rail shows in the page at once', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useBots } = await import('./use-bots');
+    const { useBots } = await list();
     const server: FakeServer = {
       agents: [{ name: 'nova', main: true }, { name: 'scout', main: false }],
       teams: [{ id: 't1', name: 'Writers' }],
@@ -181,7 +186,7 @@ test('a team move refreshed by the rail shows in the page at once', async () => 
 test('a refresh asked during a read is not lost in it', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useBots } = await import('./use-bots');
+    const { useBots } = await list();
     const server: FakeServer = { agents: [{ name: 'nova', main: true }], teams: [], agentReads: 0, teamReads: 0, gate: null };
     const restore = installServer(server);
 
@@ -223,7 +228,7 @@ test('a refresh asked during a read is not lost in it', async () => {
 test('project agents are listed, with the projects that name their groups', async () => {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useBots } = await import('./use-bots');
+    const { useBots } = await list();
     const savedFetch = globalThis.fetch;
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);

@@ -258,10 +258,6 @@
         "label": "Agents · Projecten",
         "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
       },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
-      },
       "@timon/mcp-apps": {
         "label": "Officiële connectors",
         "description": "De officiële connectors van het tabblad MCP: de externe MCP-servers van GitHub, Linear, Notion en andere uitgevers met één klik koppelen."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Bewaker van middelen",
         "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
       }
     }
   },

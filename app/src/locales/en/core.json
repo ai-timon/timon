@@ -62,41 +62,8 @@
   "agentsHelp": {"searchCanvas": "Press F3, Ctrl+F, Ctrl+K or / to find an agent (Cmd on a Mac).", "searchProjects": "Press F3, Ctrl+F, Ctrl+K or / to search the projects (Cmd on a Mac).", "workspaceWheel": "Choose a workspace by turning the cards at the bottom (wheel, drag, arrow keys) or clicking one; their arrow folds them away.", "workspaceMenu": "Right-click a workspace to recolour it, rename it or show it alone.", "emptyWorkspace": "An empty workspace shows as a turning globe.", "label": "Help for the Agents page", "title": "How this page works", "workspace": "A workspace groups projects.", "workspaceLead": "A workspace's lead agent coordinates its projects.", "project": "A project has one or more agents.", "projectLead": "A project's orchestrator coordinates its agents.", "free": "An agent can be free, with no project.", "main": "An agent with no manager reports to the main orchestrator.", "drag": "Drag an agent onto another node to attach it.", "menuCanvas": "Right-click a node or the background for actions.", "menu": "Right-click the background, or use +, for actions.", "diagram": "A workspace holds two projects and their agents; a free agent stands outside.", "diagramWorkspace": "Workspace", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Free agent"},
   "vaultNotConfigured": "Choose your vault in Settings to display your notes.",
   "bots": {
-    "back": "Back",
-    "botMenu": "Menu of {name}",
-    "teamMenu": "Menu of the team {team}",
-    "noTeamYet": "No team yet: create one from the bar below.",
-    "teamEmpty": "No TIM yet: move one here from its menu.",
-    "noMatch": "No TIM matches.",
-    "search": "Search",
-    "clearSearch": "Clear the search",
-    "noTeam": "No team",
-    "newTeam": "New team",
-    "renameTeam": "Rename team",
-    "deleteTeam": "Delete team",
-    "teamName": "Name",
-    "create": "Create",
-    "save": "Save",
-    "teamCreated": "Team created",
-    "teamRenamed": "Team saved",
-    "teamDeleted": "Team \u201c{team}\u201d deleted \u2014 its TIMs kept, now without a team",
-    "teamsExplain": "TIMs of the same team may talk to each other; TIMs of different teams may not.",
-    "moveToTeam": "Move to a team",
-    "leaveTeam": "Leave its team",
-    "forbidden": "Your account may not change teams.",
-    "daemonUnreachable": "Timon is unreachable.",
-    "writeFailed": "The change was refused.",
-    "newBot": "New TIM",
     "welcomeConversation": "Welcome from {name}",
-    "welcomeSkip": "Skip the welcome",
-    "emptyNoBots": "No TIM yet. Create one, then talk to it here.",
-    "talksWithTeam": "{bot} is in team {team}: it only talks with TIMs of that team.",
-    "talksWithAll": "{bot} is in no team: it can talk with every TIM.",
-    "crossTeamRefused": "Refused: {from} and {to} are not in the same team.",
-    "emptyTitle": "Pick a TIM on the left to talk to it.",
-    "showRail": "Show the TIMs list",
-    "expandProject": "Show the agents of {project}",
-    "collapseProject": "Fold the agents of {project}"
+    "welcomeSkip": "Skip the welcome"
   },
   "workingAgents": {
     "options": "Working agents options",
@@ -127,7 +94,6 @@
     "chat": "Chat",
     "brain": "Brain",
     "agents": "Agents",
-    "bots": "TIMs",
     "multichat": "Multichat",
     "projects": "Projects",
     "kanban": "Kanban",
@@ -2483,10 +2449,6 @@
   },
   "widgetCatalog": {
     "jobs": {"title": "Jobs", "description": "The Kanban jobs that land through a pull request, by what they wait for: state, checks, and a preview of the diff before the push."},
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Your TIMs and project agents, grouped by team and by project: pick one to open its chat."
-    },
     "clock": {
       "title": "Clock",
       "description": "The time and date."

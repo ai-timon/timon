@@ -258,10 +258,6 @@
         "label": "Agenti · Progetti",
         "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
       },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
-      },
       "@timon/mcp-apps": {
         "label": "Connettori ufficiali",
         "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Guardia delle risorse",
         "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
       }
     }
   },

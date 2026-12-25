@@ -5,6 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Rail = { useCollapsedProjects(): [Set<string>, (key: string) => void] };
 
 type Dom = { window: Window & typeof globalThis };
 
@@ -37,7 +40,7 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
 test('folding a project writes it once to storage, and a fresh rail reads it back', async () => {
   await withDom(async (dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    const { useCollapsedProjects } = await import('./bots-rail');
+    const { useCollapsedProjects } = await packagePart<Rail>('bots', ['bots-rail.tsx']);
 
     // jsdom's storage takes no own property: the spy goes on its prototype.
     const proto = dom.window.Storage.prototype;

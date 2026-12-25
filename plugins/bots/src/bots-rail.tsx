@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The rail of bots: the main agent on top, then the project-less bots grouped
  * by team, then the agents of each project under its name, and at the foot
@@ -11,32 +9,25 @@
  * (`agent.menu.item`, "Export"). Teams are for project-less bots: a project
  * agent's menu holds only what plugins add.
  */
-import { useEffect, useRef, useState } from 'react';
+import { createElement, Fragment, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import Link from 'next/link';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Folder, MoreHorizontal, Pencil, Plus, Search, Trash2, UserMinus, UsersRound, X } from 'lucide-react';
-import { toast } from 'sonner';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { ActiveAgentAvatar, AgentAvatar, agentIdentity } from '@/components/agent-avatar';
-import type { ActiveState } from '@/lib/agent-state';
-import { t } from '@/lib/i18n';
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
-import { SlotRegion, useSlotEntries } from '@/lib/plugin-host/render';
-import { cn } from '@/lib/utils';
-import { MENU_DIMMED } from '@/lib/menu-colours';
-import { accentVars } from '@/lib/accent-color';
-import { autoColor, isIconUrl } from '@/lib/project-visual';
-import { AGENT_MENU_SLOT, AgentMenuSlot } from '@/components/agent-editor/agent-menu-slot';
-import { addMember, removeMember } from './teams-api';
-import { TeamDialog, removeTeam, type TeamEditing } from './teams-menu';
-import { NO_TEAM, mainBotOf, type Bot, type BotProject, type Team } from './types';
-import { compareText } from '@/lib/intl';
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
-import { agentLabel } from '@/lib/agent-label';
+  cn, compareText, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
+  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+} from '@timon/ui';
+import {
+  accentVars, ActiveAgentAvatar, AgentAvatar, agentIdentity, agentLabel, AgentMenuSlot, autoColor, isIconUrl, Link, machineLocalStorage,
+  MENU_DIMMED, openAgentEditor, SlotRegion, toast, useSlotEntries, type ActiveState,
+} from '@timon/system';
+import { Scope } from './scope.js';
+import { t } from './strings.js';
+import { addMember, removeMember } from './teams-api.js';
+import { TeamDialog, removeTeam, type TeamEditing } from './teams-menu.js';
+import { NO_TEAM, mainBotOf, type Bot, type BotProject, type Team } from './types.js';
+
+/** Entries plugins add to the menu of an agent. */
+const AGENT_MENU_SLOT = 'agent.menu.item';
 
 /** A section of the rail: a team, the team-less bots, or a project. */
 export type BotGroup = { key: string; team: Team | null; project: BotProject | null; bots: Bot[] };
@@ -139,7 +130,7 @@ export function visibleGroups(groups: readonly BotGroup[], query: string): BotGr
 export const RAIL_TIP = 'rounded-md bg-popover px-2 py-1 text-[11.5px] font-medium text-popover-foreground shadow-elev-2';
 
 /** A foot bar control with its name in a tooltip (the icon alone says little). */
-function RailTip({ label, children }: { label: string; children: React.ReactElement }) {
+function RailTip({ label, children }: { label: string; children: ReactElement }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -162,7 +153,7 @@ type RailMenu =
   | ({ kind: 'blank' } & MenuPlace);
 
 /** A right click: the menu opens under the pointer. */
-function atPointer(e: React.MouseEvent): MenuPlace {
+function atPointer(e: MouseEvent): MenuPlace {
   return { x: e.clientX, y: e.clientY, align: 'start' };
 }
 
@@ -173,7 +164,7 @@ function atButton(el: HTMLElement): MenuPlace {
 }
 
 /** A right click the rail takes over: not the browser's menu, and not a parent's either. */
-function claim(e: React.MouseEvent): void {
+function claim(e: MouseEvent): void {
   e.preventDefault();
   e.stopPropagation();
 }
@@ -238,7 +229,7 @@ function RailMenuView({ menu, teams, onClose, onMove, onEditTeam, onNewBot, onNe
       <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: menu.x, top: menu.y }} />
     </DropdownMenuTrigger>
   );
-  let body: React.ReactNode;
+  let body: ReactNode;
   if (menu.kind === 'bot' && page === 'teams') {
     const { bot } = menu;
     body = (
@@ -296,9 +287,11 @@ function RailMenuView({ menu, teams, onClose, onMove, onEditTeam, onNewBot, onNe
         className="w-56"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
+        <Scope>
         {body}
         {menu.kind === 'team' && <TeamItems team={menu.team} onEditTeam={onEditTeam} onChanged={onChanged} />}
         {menu.kind === 'blank' && <BlankItems onNewBot={onNewBot} onNewTeam={onNewTeam} />}
+        </Scope>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -437,7 +430,6 @@ function BotRow({ bot, project, selected, state, menuOpen, draggable, onSelect, 
 function ProjectPicto({ project, color }: { project: BotProject; color: string }) {
   const icon = project.icon?.trim() || null;
   if (icon && isIconUrl(icon)) {
-    // eslint-disable-next-line @next/next/no-img-element
     return <img src={icon} alt="" className="size-3.5 shrink-0 rounded-sm object-contain" />;
   }
   if (icon) return <span aria-hidden className="w-3.5 shrink-0 text-center text-[12px] leading-none">{icon}</span>;
@@ -540,8 +532,8 @@ export function BotsRail({
    *  config, a deletion frees its members. */
   onChanged: () => Promise<void>;
   /** The drag handle of the widget host, when the rail sits in a widget zone. */
-  headerActions?: React.ReactNode;
-}): React.ReactElement {
+  headerActions?: ReactNode;
+}): ReactElement {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<TeamEditing | null>(null);
   const [menu, setMenu] = useState<RailMenu | null>(null);

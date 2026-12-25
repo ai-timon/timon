@@ -34,7 +34,6 @@ const COVERS = /\bNativeViewCover\b|\bcoverNativeViews\(/;
 const PORTAL_EXEMPT: Record<string, string> = {
   'app/agents/agents-client.tsx': 'mascots and bar slots portalled into elements of the page, in place',
   'components/agent-editor/agent-menu.tsx': 'portals an empty trigger anchor; the menu is the ui/ wrapper',
-  'plugins-client/bots/bots-rail.tsx': 'portals an empty trigger anchor; the menu is the ui/ wrapper',
   'components/background/background-provider.tsx': 'the wallpaper, under everything',
   'components/chat/quote-selection.tsx': 'a passing button beside every text selection, like a tooltip',
   'components/window-frame.tsx': 'the window controls, drawn for good in the title strip',

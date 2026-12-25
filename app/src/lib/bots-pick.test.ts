@@ -4,11 +4,16 @@
  * two bots picked in a row leave one chat island, not two.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { CHAT_ISLAND_TYPE } from '@/lib/chat-island-params';
 import * as bus from '@/lib/island-bus';
 import type { IslandContent, IslandParams, IslandTab } from '@/lib/island-tree';
-import { forgetDrivenBotChatForTests, pickBot } from './bots-pick';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Pick from '../../../plugins/bots/src/bots-pick';
+
+let forgetDrivenBotChatForTests: typeof Pick.forgetDrivenBotChatForTests;
+let pickBot: typeof Pick.pickBot;
+before(async () => { ({ forgetDrivenBotChatForTests, pickBot } = await packagePart<typeof Pick>('bots', ['bots-pick.ts'])); });
 
 function fakeWorkspace(t: test.TestContext, { refuse = false }: { refuse?: boolean } = {}) {
   let tabs: IslandTab[] = [];

@@ -197,6 +197,10 @@
       "resources-guard": {
         "label": "资源守卫",
         "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       }
     },
     "modules": {
@@ -331,10 +335,6 @@
       "@timon/agents-projects": {
         "label": "智能体 · 项目",
         "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       },
       "@timon/mcp-apps": {
         "label": "官方连接器",

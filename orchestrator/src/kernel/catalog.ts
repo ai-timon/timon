@@ -28,7 +28,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
-  { id: '@timon/bots', name: './plugins-bundled/bots/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   // The Apps catalogue: remote MCP servers of their publishers, connected in one click (TODO #832).
   // MCP storage, OAuth and launch stay in the core agents module.
   { id: '@timon/mcp-apps', name: './plugins-bundled/mcp-apps/index.js', tier: 'std', dependsOn: ['@timon/agents'] },

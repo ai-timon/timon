@@ -258,10 +258,6 @@
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
       },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
-      },
       "@timon/mcp-apps": {
         "label": "Oficjalne konektory",
         "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       }
     }
   },

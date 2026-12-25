@@ -44,7 +44,10 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
   mountLayout();
   mountBundledClients(null);
   const entries = slotEntries('nav.item');
-  assert.ok(entries.length >= 12, `expected every product entry, got ${entries.length}`);
+  // Named, not counted: an entry whose module became a package comes with that package.
+  for (const href of ['/', '/agents', '/multichat', '/activity', '/kanban', '/workflows', '/plugins']) {
+    assert.ok(entries.some((e) => e.key === href), `no entry for ${href}`);
+  }
   // One entry for plugins, connectors and skills.
   assert.deepEqual(entries.map((e) => e.key).filter((k) => ['/plugins', '/capabilities', '/mcp', '/skills'].includes(String(k))), ['/plugins']);
   // One entry for agents and projects: the grid is a view of `/agents`.
@@ -134,8 +137,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/agents:notifications', 'Notification center', 'agents.left.widget', 520, 200],
       ['plugin:@timon/agents:tasks', 'Task queue', 'agents.right.widget', 400, 180],
       ['plugin:@timon/agents:injections', 'Agent injections', 'droite', 420, 200],
-      // The rail of `/bots`, shown there in an island of its own.
-      ['plugin:@timon/bots:rail', 'TIMs', 'gauche', 420, 200],
       ['plugin:@timon/missions:recent', 'Recent missions', 'gauche', 300, 150],
       // Its default surface is the chat rail: the card only talks about an
       // open conversation. It stays movable everywhere else.

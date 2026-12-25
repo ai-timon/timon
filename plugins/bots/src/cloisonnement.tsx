@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Saying out loud who a bot may talk to.
  *
@@ -9,10 +7,11 @@
  * `reports_to`. Two different sentences, then — one rule worded as it is,
  * rather than a padlock icon nobody can interpret.
  */
+import { createElement, type ReactElement } from 'react';
 import { Users } from 'lucide-react';
-import { agentLabel } from '@/lib/agent-label';
-import { t } from '@/lib/i18n';
-import type { Bot, Team } from './types';
+import { agentLabel } from '@timon/system';
+import { t } from './strings.js';
+import type { Bot, Team } from './types.js';
 
 /** Cross-team refusals come back as `<from> and <to> are not in the same
  *  team`. Recognised here so a rule reads like a rule instead of a raw
@@ -26,7 +25,7 @@ export function explainDaemonError(message: string): string {
 export function CloisonnementStrip({ bot, team }: {
   bot: Bot;
   team: Team | null;
-}): React.ReactElement {
+}): ReactElement {
   return (
     <div className="flex items-center gap-2 bg-muted/20 px-4 py-1.5 text-[10px] text-muted-foreground">
       <Users className="size-3 shrink-0" style={{ color: team?.color || undefined }} />

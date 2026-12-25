@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Writes on the teams API, with the daemon's own words on failure.
  *
@@ -7,8 +5,8 @@
  * 403 here. That must be readable, not a stack trace — so every call returns
  * the `error` field the daemon sends, and the caller shows it as is.
  */
-import { t } from '@/lib/i18n';
-import { explainDaemonError } from './cloisonnement';
+import { explainDaemonError } from './cloisonnement.js';
+import { t } from './strings.js';
 
 async function write(method: string, path: string, body?: unknown): Promise<string | null> {
   let response: Response;

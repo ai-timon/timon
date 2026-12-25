@@ -289,6 +289,10 @@
       "resources-guard": {
         "label": "Resource guard",
         "description": "Stops missions from overloading the machine."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Your agents grouped by project."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       },
       "@timon/mcp-apps": {
         "label": "Official connectors",

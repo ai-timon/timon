@@ -234,39 +234,6 @@
   "agentsSearch": {"label": "Encontrar um agente", "placeholder": "Nome, projeto ou workspace", "results": "Agentes correspondentes", "empty": "Nenhum agente corresponde", "working": "Trabalhando", "needsYou": "Precisa de você", "resting": "Em repouso"},
   "agentsHelp": {"searchCanvas": "Pressione F3, Ctrl+F, Ctrl+K ou / para encontrar um agente (Cmd no Mac).", "searchProjects": "Pressione F3, Ctrl+F, Ctrl+K ou / para buscar nos projetos (Cmd no Mac).", "workspaceWheel": "Escolha um espaço de trabalho girando os cartões de baixo (roda, arraste, setas) ou clicando em um; a seta deles os recolhe.", "workspaceMenu": "Clique com o botão direito em um espaço de trabalho para mudar a cor, renomeá-lo ou mostrá-lo sozinho.", "emptyWorkspace": "Um espaço de trabalho vazio aparece como um globo girando.", "label": "Ajuda da página Agentes", "title": "Como esta página funciona", "workspace": "Um espaço de trabalho agrupa projetos.", "workspaceLead": "O agente líder de um espaço de trabalho coordena seus projetos.", "project": "Um projeto tem um ou mais agentes.", "projectLead": "O orquestrador de um projeto coordena seus agentes.", "free": "Um agente pode ficar livre, sem projeto.", "main": "Um agente sem gestor reporta ao orquestrador principal.", "drag": "Arraste um agente sobre outro nó para vinculá-lo.", "menuCanvas": "Clique com o botão direito em um nó ou no fundo para ver as ações.", "menu": "Clique com o botão direito no fundo, ou use +, para ver as ações.", "diagram": "Um espaço de trabalho contém dois projetos e seus agentes; um agente livre fica de fora.", "diagramWorkspace": "Espaço de trabalho", "diagramProject": "Projeto", "diagramAgents": "Agentes", "diagramFree": "Agente livre"},
   "vaultNotConfigured": "Escolha seu vault em Configurações para exibir suas notas.",
-  "bots": {
-    "back": "Voltar",
-    "botMenu": "Menu de {name}",
-    "teamMenu": "Menu da equipe {team}",
-    "noTeamYet": "Nenhuma equipe ainda: crie uma na barra abaixo.",
-    "teamEmpty": "Nenhum TIM ainda: mova um para cá pelo menu dele.",
-    "noMatch": "Nenhum TIM corresponde.",
-    "search": "Buscar",
-    "clearSearch": "Limpar a busca",
-    "noTeam": "Sem equipe",
-    "newTeam": "Nova equipe",
-    "renameTeam": "Renomear a equipe",
-    "deleteTeam": "Excluir a equipe",
-    "teamName": "Nome",
-    "create": "Criar",
-    "save": "Salvar",
-    "teamCreated": "Equipe criada",
-    "teamRenamed": "Equipe salva",
-    "teamDeleted": "Equipe “{team}” excluída — seus TIMs foram mantidos, agora sem equipe",
-    "teamsExplain": "TIMs da mesma equipe podem conversar entre si; TIMs de equipes diferentes não.",
-    "moveToTeam": "Mover para uma equipe",
-    "leaveTeam": "Sair da equipe",
-    "forbidden": "Sua conta não pode alterar equipes.",
-    "daemonUnreachable": "O Timon está inacessível.",
-    "writeFailed": "A alteração foi recusada.",
-    "newBot": "Novo TIM",
-    "emptyNoBots": "Nenhum TIM ainda. Crie um e converse com ele aqui.",
-    "talksWithTeam": "{bot} está na equipe {team}: ele só conversa com TIMs dessa equipe.",
-    "talksWithAll": "{bot} não está em nenhuma equipe: ele pode conversar com todos os TIMs.",
-    "crossTeamRefused": "Recusado: {from} e {to} não estão na mesma equipe.",
-    "emptyTitle": "Escolha um TIM à esquerda para conversar com ele.",
-    "showRail": "Mostrar a lista de TIMs"
-  },
   "workingAgents": {
     "options": "Opções dos agentes em atividade",
     "show": "Mostrar",
@@ -296,7 +263,6 @@
     "chat": "Chat",
     "brain": "Brain",
     "agents": "Agentes",
-    "bots": "TIMs",
     "multichat": "Multichat",
     "projects": "Projetos",
     "kanban": "Kanban",
@@ -2506,10 +2472,6 @@
     "topbarCenterWidgets": "Centro da barra superior"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Seus TIMs e agentes de projeto, agrupados por equipe e por projeto: escolha um para abrir o chat dele."
-    },
     "clock": {
       "title": "Relógio",
       "description": "A hora e a data."

@@ -234,39 +234,6 @@
   "agentsSearch": {"label": "Znajdź agenta", "placeholder": "Nazwa, projekt lub workspace", "results": "Pasujący agenci", "empty": "Żaden agent nie pasuje", "working": "Pracuje", "needsYou": "Czeka na ciebie", "resting": "Odpoczywa"},
   "agentsHelp": {"searchCanvas": "Naciśnij F3, Ctrl+F, Ctrl+K lub /, aby znaleźć agenta (Cmd na Macu).", "searchProjects": "Naciśnij F3, Ctrl+F, Ctrl+K lub /, aby przeszukać projekty (Cmd na Macu).", "workspaceWheel": "Wybierz obszar roboczy, obracając karty na dole (kółko, przeciąganie, strzałki) lub klikając jedną z nich; ich strzałka je zwija.", "workspaceMenu": "Kliknij prawym przyciskiem obszar roboczy, aby zmienić jego kolor, nazwę lub pokazać tylko jego.", "emptyWorkspace": "Pusty obszar roboczy wygląda jak obracający się globus.", "label": "Pomoc strony Agenci", "title": "Jak działa ta strona", "workspace": "Obszar roboczy grupuje projekty.", "workspaceLead": "Agent prowadzący obszaru roboczego koordynuje jego projekty.", "project": "Projekt ma jednego lub więcej agentów.", "projectLead": "Orkiestrator projektu koordynuje jego agentów.", "free": "Agent może być wolny, bez projektu.", "main": "Agent bez przełożonego podlega głównemu orkiestratorowi.", "drag": "Przeciągnij agenta na inny węzeł, aby go podpiąć.", "menuCanvas": "Kliknij prawym przyciskiem węzeł lub tło, aby zobaczyć akcje.", "menu": "Kliknij prawym przyciskiem tło lub użyj +, aby zobaczyć akcje.", "diagram": "Obszar roboczy zawiera dwa projekty i ich agentów; wolny agent stoi obok.", "diagramWorkspace": "Obszar roboczy", "diagramProject": "Projekt", "diagramAgents": "Agenci", "diagramFree": "Wolny agent"},
   "vaultNotConfigured": "Wybierz swój sejf notatek w Ustawieniach, aby wyświetlić notatki.",
-  "bots": {
-    "back": "Wstecz",
-    "botMenu": "Menu {name}",
-    "teamMenu": "Menu zespołu {team}",
-    "noTeamYet": "Brak zespołów: utwórz zespół na pasku poniżej.",
-    "teamEmpty": "Brak TIM-ów: przenieś tu TIM-a z jego menu.",
-    "noMatch": "Żaden TIM nie pasuje.",
-    "search": "Szukaj",
-    "clearSearch": "Wyczyść wyszukiwanie",
-    "noTeam": "Bez zespołu",
-    "newTeam": "Nowy zespół",
-    "renameTeam": "Zmień nazwę zespołu",
-    "deleteTeam": "Usuń zespół",
-    "teamName": "Nazwa",
-    "create": "Utwórz",
-    "save": "Zapisz",
-    "teamCreated": "Utworzono zespół",
-    "teamRenamed": "Zapisano zespół",
-    "teamDeleted": "Usunięto zespół „{team}” — jego TIM-y pozostały, teraz bez zespołu",
-    "teamsExplain": "TIM-y z tego samego zespołu mogą ze sobą rozmawiać; TIM-y z różnych zespołów — nie.",
-    "moveToTeam": "Przenieś do zespołu",
-    "leaveTeam": "Opuść zespół",
-    "forbidden": "Twoje konto nie może zmieniać zespołów.",
-    "daemonUnreachable": "Timon jest nieosiągalny.",
-    "writeFailed": "Zmiana została odrzucona.",
-    "newBot": "Nowy TIM",
-    "emptyNoBots": "Brak TIM-ów. Utwórz TIM-a, a potem rozmawiaj z nim tutaj.",
-    "talksWithTeam": "{bot} jest w zespole {team}: rozmawia tylko z TIM-ami tego zespołu.",
-    "talksWithAll": "{bot} nie należy do zespołu: może rozmawiać z każdym TIM-em.",
-    "crossTeamRefused": "Odmówiono: {from} i {to} nie są w tym samym zespole.",
-    "emptyTitle": "Wybierz TIM-a po lewej, aby z nim rozmawiać.",
-    "showRail": "Pokaż listę TIM-ów"
-  },
   "workingAgents": {
     "options": "Opcje pracujących agentów",
     "show": "Pokaż",
@@ -296,7 +263,6 @@
     "chat": "Czat",
     "brain": "Mózg",
     "agents": "Agenci",
-    "bots": "TIMs",
     "multichat": "Multiczat",
     "projects": "Projekty",
     "kanban": "Kanban",
@@ -2506,10 +2472,6 @@
     "topbarCenterWidgets": "Środek górnego paska"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Twoje TIM-y i agenci projektów pogrupowani według zespołów i projektów: wybierz jednego, aby otworzyć jego czat."
-    },
     "clock": {
       "title": "Zegar",
       "description": "Godzina i data."

@@ -129,6 +129,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/terminal-native', route: '/api/terminal', seed: nothingStored },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/bots', route: null, seed: nothingStored },
   { module: '@timon/company', route: null, seed: orgChart, offByDefault: true, silentModule: true },
   { module: '@timon/agent-chat', route: null, seed: agentChatCards },
   { module: '@timon/files-widget', route: null, seed: nothingStored },

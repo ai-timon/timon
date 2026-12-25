@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * `/bots` — the route's island: the chat of the bot picked in the rail.
  *
@@ -13,39 +11,31 @@
  * opens the view with nothing selected, never a chat with a stranger.
  *
  * Right after the onboarding the page is also where the main TIM welcomes its
- * person (`components/onboarding/main-agent-welcome.tsx`): while the daemon says the welcome has not ended
+ * person (the app's own `MainAgentWelcome`): while the daemon says the welcome has not ended
  * (`capabilities.mainAgentOnboarding`), the main TIM's chat is that
  * conversation, and it stays on screen for the rest of the visit. A later
  * visit reopens it as it ended, as long as it is the main TIM's latest
  * conversation (`useEndedWelcome`).
  */
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Bot as BotIcon, PanelLeft, Plus } from 'lucide-react';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { useSeededIslands } from '@/hooks/use-seeded-islands';
-import { t } from '@/lib/i18n';
-import { openInIsland, useIslandBus } from '@/lib/island-bus';
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
-import { useCapabilities } from '@/lib/capabilities';
-import { BOTS_ROUTE, botsRailContent, botsSeedTree, isBotsRailTab } from './bots-islands';
-import { BotsRail } from './bots-rail';
-import { useBotPick, useBotStates } from './bots-rail-widget';
-import { mainAgentChatMode, useEndedWelcome } from '@/components/onboarding/ended-welcome';
-import { EndedMainAgentWelcome, MainAgentWelcome } from '@/components/onboarding/main-agent-welcome';
-import { CloisonnementStrip } from './cloisonnement';
-import { mainBotOf } from './types';
-import { linkedBot, useBots } from './use-bots';
-import { agentLabel } from '@/lib/agent-label';
-
-// Loaded on demand: the page paints before the chat is fetched.
-const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+import { openInIsland } from '@timon/ui';
+import {
+  AgentConversation, agentLabel, EndedMainAgentWelcome, Link, mainAgentChatMode, MainAgentWelcome, openAgentEditor, Sheet, SheetContent, SheetTitle,
+  useCapabilities, useEndedWelcome, useIslandBus, useRouter, useSearchParams, useSeededIslands,
+} from '@timon/system';
+import { BOTS_ROUTE, botsRailContent, botsSeedTree, isBotsRailTab } from './bots-islands.js';
+import { BotsRail } from './bots-rail.js';
+import { useBotPick, useBotStates } from './bots-rail-widget.js';
+import { CloisonnementStrip } from './cloisonnement.js';
+import { Scope } from './scope.js';
+import { t } from './strings.js';
+import { mainBotOf } from './types.js';
+import { linkedBot, useBots } from './use-bots.js';
 
 const ISLANDS = { id: 'bots', name: () => t('nav.bots'), tree: botsSeedTree };
 
-export function BotsPage(): React.ReactElement {
+export function BotsPage(): ReactElement {
   const params = useSearchParams();
   const router = useRouter();
   const asked = params.get('agent');
@@ -96,9 +86,9 @@ export function BotsPage(): React.ReactElement {
       {/* This view's audience is the non-technical user, who reads it on a
           phone as often as not. */}
       <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent side="left" className="w-[280px] p-0 sm:max-w-[280px]">
+        <SheetContent side="left" className="p-0" style={{ width: 280, maxWidth: 280 }}>
           <SheetTitle className="sr-only">{t('nav.bots')}</SheetTitle>
-          <BotsRail bots={bots} teams={teams} projects={projects} selected={selected} states={states} onSelect={pick} onChanged={refresh} />
+          <Scope><BotsRail bots={bots} teams={teams} projects={projects} selected={selected} states={states} onSelect={pick} onChanged={refresh} /></Scope>
         </SheetContent>
       </Sheet>
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -121,15 +111,12 @@ export function BotsPage(): React.ReactElement {
         {selected ? (
           /* Keyed on the bot, like `chat-route.tsx`: without a remount the
              chat keeps the previous agent's project and mission, and shows
-             the wrong conversation. `forcedAgent` also keeps the chat from
-             canonicalising the URL back to `/chat`. */
-          <Suspense fallback={null}>
-            {chatMode === 'welcome'
+             the wrong conversation. */
+          chatMode === 'welcome'
               ? <MainAgentWelcome key={`welcome:${selected}`} onMission={onWelcomeMission} onClosed={onWelcomeClosed} />
               : chatMode === 'ended' && ended
                 ? <EndedMainAgentWelcome key={`ended:${ended.missionId}`} welcome={ended} />
-                : chatMode === 'chat' && <ChatClient key={selected} forcedAgent={selected} compact chromeComplet />}
-          </Suspense>
+                : chatMode === 'chat' && <AgentConversation key={selected} agent={selected} />
         ) : loading ? (
           // The list decides what a link may open: nothing is painted before it.
           <div aria-hidden className="flex-1" />

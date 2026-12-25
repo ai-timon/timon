@@ -7,10 +7,8 @@
  * rail: the drawer's rail and the island's rail drive the same chat. A tab id
  * is unique, so a link left by another view or a closed tab matches nothing.
  */
-
-import { activateIslandTab, openIslandTab, setIslandTabParams, type IslandBusSnapshot } from '@/lib/island-bus';
-import type { TabId } from '@/lib/island-tree';
-import { botsHref, routeBotPick } from './bots-islands';
+import { activateIslandTab, openIslandTab, setIslandTabParams, type IslandBusSnapshot, type TabId } from '@timon/system';
+import { botsHref, routeBotPick } from './bots-islands.js';
 
 let driven: TabId | null = null;
 

@@ -174,9 +174,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   }),
   // The Projects view of `/agents`, picked in the page's view selector.
   '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
-  // The view and its rail of bots, a card `/bots` shows in an island of its
-  // own and that can be dropped on any view.
-  '@timon/bots': identity(['page', 'widget'], { route: '/bots', slots: ['nav.item', 'page', 'cockpit.widget'] }),
   // The official connectors: a section at the head of the MCP tab, and the
   // `apps.card` slot its cards are painted by. `/apps` is gone (it redirects).
   '@timon/mcp-apps': identity('behavior', { slots: ['mcp.featured', 'apps.card'] }),

@@ -5,16 +5,16 @@
  * Pure, so the seeded tree and the routing of a pick are testable without a
  * workspace mounted.
  */
+import { CHAT_ISLAND_TYPE, HOST_ROUTE, newIslandId, type IslandContent, type IslandLeaf, type IslandTab, type IslandTree, type TabId } from '@timon/system';
 
-import { CHAT_ISLAND_TYPE } from '@/lib/chat-island-params';
-import { HOST_ROUTE, newIslandId, type IslandContent, type IslandLeaf, type IslandTab, type IslandTree, type TabId } from '@/lib/island-tree';
-
-export const BOTS_MODULE = '@timon/bots';
+const PLUGIN = 'bots';
 export const BOTS_ROUTE = '/bots';
-/** Registration key of the rail widget: its placement id is `plugin:@timon/bots:rail`. */
+/** Registration key of the rail widget: its placement id is `plugin:bots:rail`. */
 export const BOTS_RAIL_KEY = 'rail';
-export const BOTS_RAIL_WIDGET = `plugin:${BOTS_MODULE}:${BOTS_RAIL_KEY}`;
-/** `@timon/ui-layout:widget-card` (`components/islands/widget-card-island.tsx`), spelled here to stay pure. */
+export const BOTS_RAIL_WIDGET = `plugin:${PLUGIN}:${BOTS_RAIL_KEY}`;
+/** Its id while the page was a module: arrangements stored then still hold it. */
+export const FORMER_BOTS_RAIL_WIDGET = `plugin:@timon/bots:${BOTS_RAIL_KEY}`;
+/** The island that holds any widget card of the catalog, `@timon/ui-layout`'s. */
 export const WIDGET_CARD_TYPE = '@timon/ui-layout:widget-card';
 /** Share of the width the rail's island starts with: ~280 px on a 1280 px screen. */
 export const BOTS_RAIL_RATIO = 0.22;
@@ -25,7 +25,8 @@ export function botsRailContent(): IslandContent {
 
 /** Whether a tab of the workspace is the rail shown as an island. */
 export function isBotsRailTab(content: IslandContent): boolean {
-  return content.type === WIDGET_CARD_TYPE && content.params.widget === BOTS_RAIL_WIDGET;
+  const { widget } = content.params;
+  return content.type === WIDGET_CARD_TYPE && (widget === BOTS_RAIL_WIDGET || widget === FORMER_BOTS_RAIL_WIDGET);
 }
 
 function leafOf(content: IslandContent): IslandLeaf {

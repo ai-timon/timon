@@ -62,41 +62,8 @@
   "agentsHelp": {"searchCanvas": "F3, Ctrl+F, Ctrl+K ou / pour trouver un agent (Cmd sur Mac).", "searchProjects": "F3, Ctrl+F, Ctrl+K ou / pour chercher un projet (Cmd sur Mac).", "workspaceWheel": "Choisissez un workspace en faisant tourner les cartes du bas (molette, glisser, flèches) ou en cliquant sur l'une d'elles ; leur flèche les replie.", "workspaceMenu": "Clic droit sur un workspace pour changer sa couleur, le renommer ou l'afficher seul.", "emptyWorkspace": "Un workspace vide apparaît comme un globe qui tourne.", "label": "Aide de la page Agents", "title": "Comment marche cette page", "workspace": "Un workspace regroupe des projets.", "workspaceLead": "L'agent pilote d'un workspace coordonne ses projets.", "project": "Un projet a un ou plusieurs agents.", "projectLead": "L'orchestrateur d'un projet coordonne ses agents.", "free": "Un agent peut être libre, sans projet.", "main": "Un agent sans responsable dépend de l'orchestrateur principal.", "drag": "Glissez un agent sur un autre nœud pour l'y rattacher.", "menuCanvas": "Clic droit sur un nœud ou sur le fond pour les actions.", "menu": "Clic droit sur le fond, ou bouton +, pour les actions.", "diagram": "Un workspace contient deux projets et leurs agents ; un agent libre reste à l'écart.", "diagramWorkspace": "Workspace", "diagramProject": "Projet", "diagramAgents": "Agents", "diagramFree": "Agent libre"},
   "vaultNotConfigured": "Choisissez votre vault dans les paramètres pour afficher vos notes.",
   "bots": {
-    "back": "Retour",
-    "botMenu": "Menu de {name}",
-    "teamMenu": "Menu de la team {team}",
-    "noTeamYet": "Aucune team pour l'instant : crées-en une depuis la barre du bas.",
-    "teamEmpty": "Aucun TIM pour l'instant : déplaces-en un ici depuis son menu.",
-    "noMatch": "Aucun TIM ne correspond.",
-    "search": "Rechercher",
-    "clearSearch": "Effacer la recherche",
-    "noTeam": "Sans team",
-    "newTeam": "Nouvelle team",
-    "renameTeam": "Renommer la team",
-    "deleteTeam": "Supprimer la team",
-    "teamName": "Nom",
-    "create": "Cr\u00e9er",
-    "save": "Enregistrer",
-    "teamCreated": "Team cr\u00e9\u00e9e",
-    "teamRenamed": "Team enregistr\u00e9e",
-    "teamDeleted": "Team \u00ab\u00a0{team}\u00a0\u00bb supprim\u00e9e \u2014 ses TIMs sont conserv\u00e9s, d\u00e9sormais sans team",
-    "teamsExplain": "Les TIMs d'une m\u00eame team peuvent se parler ; ceux de teams diff\u00e9rentes, non.",
-    "moveToTeam": "D\u00e9placer vers une team",
-    "leaveTeam": "Retirer de sa team",
-    "forbidden": "Ton compte n'a pas le droit de modifier les teams.",
-    "daemonUnreachable": "Timon est injoignable.",
-    "writeFailed": "La modification a \u00e9t\u00e9 refus\u00e9e.",
-    "newBot": "Nouveau TIM",
     "welcomeConversation": "Accueil de {name}",
-    "welcomeSkip": "Passer l\u2019accueil",
-    "emptyNoBots": "Aucun TIM pour l'instant. Cr\u00e9es-en un, puis parle-lui ici.",
-    "talksWithTeam": "{bot} est dans la team {team} : il ne parle qu'aux TIMs de cette team.",
-    "talksWithAll": "{bot} n'est dans aucune team : il peut parler \u00e0 tous les TIMs.",
-    "crossTeamRefused": "Refus\u00e9 : {from} et {to} ne sont pas dans la m\u00eame team.",
-    "emptyTitle": "Choisis un TIM \u00e0 gauche pour lui parler.",
-    "showRail": "Afficher la liste des TIMs",
-    "expandProject": "Afficher les agents de {project}",
-    "collapseProject": "Replier les agents de {project}"
+    "welcomeSkip": "Passer l\u2019accueil"
   },
   "workingAgents": {
     "options": "Options des agents au travail",
@@ -127,7 +94,6 @@
     "chat": "Chat",
     "brain": "Brain",
     "agents": "Agents",
-    "bots": "TIMs",
     "multichat": "Multichat",
     "projects": "Projets",
     "kanban": "Kanban",
@@ -2483,10 +2449,6 @@
   },
   "widgetCatalog": {
     "jobs": {"title": "Chantiers", "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."},
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Vos TIMs et agents de projet, regroupés par équipe et par projet : choisissez-en un pour ouvrir son chat."
-    },
     "clock": {
       "title": "Horloge",
       "description": "L'heure et la date."

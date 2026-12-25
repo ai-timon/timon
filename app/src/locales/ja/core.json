@@ -234,39 +234,6 @@
   "agentsSearch": {"label": "エージェントを探す", "placeholder": "名前、プロジェクト、ワークスペース", "results": "一致するエージェント", "empty": "一致するエージェントはありません", "working": "作業中", "needsYou": "対応待ち", "resting": "待機中"},
   "agentsHelp": {"searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。", "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。", "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。", "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。", "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。", "label": "エージェントページのヘルプ", "title": "このページの使い方", "workspace": "ワークスペースはプロジェクトをまとめます。", "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。", "project": "プロジェクトには 1 つ以上のエージェントがいます。", "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。", "free": "エージェントはプロジェクトに属さず自由でいられます。", "main": "上位のいないエージェントはメインオーケストレーターに報告します。", "drag": "エージェントを別のノードにドラッグすると紐付けられます。", "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。", "menu": "背景を右クリックするか + ボタンで操作が表示されます。", "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。", "diagramWorkspace": "ワークスペース", "diagramProject": "プロジェクト", "diagramAgents": "エージェント", "diagramFree": "フリー"},
   "vaultNotConfigured": "ノートを表示するには、設定でボールトを選択してください。",
-  "bots": {
-    "back": "戻る",
-    "botMenu": "{name} のメニュー",
-    "teamMenu": "チーム {team} のメニュー",
-    "noTeamYet": "チームはまだありません。下のバーから作成してください。",
-    "teamEmpty": "TIMはまだいません。TIMのメニューからここに移動してください。",
-    "noMatch": "一致するTIMはありません。",
-    "search": "検索",
-    "clearSearch": "検索をクリア",
-    "noTeam": "チームなし",
-    "newTeam": "新しいチーム",
-    "renameTeam": "チーム名を変更",
-    "deleteTeam": "チームを削除",
-    "teamName": "名前",
-    "create": "作成",
-    "save": "保存",
-    "teamCreated": "チームを作成しました",
-    "teamRenamed": "チームを保存しました",
-    "teamDeleted": "チーム「{team}」を削除しました — TIMは残り、チームなしになりました",
-    "teamsExplain": "同じチームのTIM同士は会話できますが、異なるチームのTIM同士は会話できません。",
-    "moveToTeam": "チームに移動",
-    "leaveTeam": "チームから外す",
-    "forbidden": "あなたのアカウントではチームを変更できません。",
-    "daemonUnreachable": "Timon に接続できません。",
-    "writeFailed": "変更が拒否されました。",
-    "newBot": "新しいTIM",
-    "emptyNoBots": "TIMはまだいません。作成してから、ここで会話してください。",
-    "talksWithTeam": "{bot} はチーム {team} に属しています。そのチームのTIMとだけ会話します。",
-    "talksWithAll": "{bot} はどのチームにも属していません。すべてのTIMと会話できます。",
-    "crossTeamRefused": "拒否: {from} と {to} は同じチームではありません。",
-    "emptyTitle": "会話するTIMを左から選んでください。",
-    "showRail": "TIM一覧を表示"
-  },
   "workingAgents": {
     "options": "作業中エージェントのオプション",
     "show": "表示",
@@ -296,7 +263,6 @@
     "chat": "チャット",
     "brain": "ブレイン",
     "agents": "エージェント",
-    "bots": "TIMs",
     "multichat": "マルチチャット",
     "projects": "プロジェクト",
     "kanban": "Kanban",
@@ -2506,10 +2472,6 @@
     "topbarCenterWidgets": "上部バーの中央"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "チーム別・プロジェクト別にまとめたTIMとプロジェクトのエージェント。選ぶとチャットが開きます。"
-    },
     "clock": {
       "title": "時計",
       "description": "時刻と日付。"

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The team dialog of the bots rail: create a team, or rename one.
  *
@@ -8,17 +6,13 @@
  * as plain headings, so the dialog asks for a name alone and leaves the stored
  * colour as it is.
  */
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { t } from '@/lib/i18n';
-import { createTeam, deleteTeam, updateTeam } from './teams-api';
-import type { Team } from './types';
+import { createElement, useEffect, useState, type ReactElement } from 'react';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label } from '@timon/ui';
+import { toast } from '@timon/system';
+import { Scope } from './scope.js';
+import { t } from './strings.js';
+import { createTeam, deleteTeam, updateTeam } from './teams-api.js';
+import type { Team } from './types.js';
 
 /** `team: null` creates one. */
 export type TeamEditing = { team: Team | null };
@@ -28,7 +22,7 @@ export function TeamDialog({ open, editing, onClose, onChanged }: {
   editing: TeamEditing | null;
   onClose: () => void;
   onChanged: () => Promise<void>;
-}): React.ReactElement {
+}): ReactElement {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) setName(editing?.team?.name ?? ''); }, [open, editing]);
@@ -56,7 +50,7 @@ export function TeamDialog({ open, editing, onClose, onChanged }: {
           </DialogTitle>
           <DialogDescription className="text-[12px]">{t('bots.teamsExplain')}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-1">
+        <Scope><div className="space-y-1">
           <Label htmlFor="bots-team-name" className="text-[11px]">{t('bots.teamName')}</Label>
           <Input
             id="bots-team-name"
@@ -65,7 +59,7 @@ export function TeamDialog({ open, editing, onClose, onChanged }: {
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
           />
-        </div>
+        </div></Scope>
         <DialogFooter>
           <Button size="sm" disabled={busy || name.trim().length === 0} onClick={() => { void submit(); }}>
             {editing?.team ? t('bots.save') : t('bots.create')}

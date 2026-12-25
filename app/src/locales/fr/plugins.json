@@ -289,6 +289,10 @@
       "resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       },
       "@timon/mcp-apps": {
         "label": "Connecteurs officiels",

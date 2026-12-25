@@ -1,8 +1,5 @@
-'use client';
-
-import { mainAgentOf } from '@/lib/main-agent';
-
 /** Shapes shared by the rail, the teams menu and the page. */
+import { mainAgentOf } from '@timon/system';
 
 /** The reduced projection of GET /api/agents — the one a viewer without
  *  `agents:read` also gets, `team` included (step teams.2). */

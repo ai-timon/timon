@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Bots, teams and projects of the `/bots` view, in one store shared by every
  * reader (the rail widget and the chat page).
@@ -12,10 +10,8 @@
  * only showed after a reload.
  */
 import { useSyncExternalStore } from 'react';
-import { isGlobalAgent } from '@/lib/global-agents';
-import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
-import { mainBotOf, type Bot, type BotProject, type Team } from './types';
-import { sharedGet } from '@/lib/shared-read';
+import { AGENTS_CHANGED_EVENT, isGlobalAgent, sharedGet } from '@timon/system';
+import { mainBotOf, type Bot, type BotProject, type Team } from './types.js';
 
 /** An agent of this view: any agent but a workspace hub. Ephemeral agents
  *  are left out — they are the throwaway product of a mission, and they would

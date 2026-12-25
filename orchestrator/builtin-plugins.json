@@ -138,6 +138,10 @@
       "pkg": "@timon-ai/plugin-company",
       "source": "../plugins/company",
       "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-bots",
+      "source": "../plugins/bots"
     }
   ]
 }

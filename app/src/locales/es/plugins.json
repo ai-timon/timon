@@ -258,10 +258,6 @@
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
       },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
-      },
       "@timon/mcp-apps": {
         "label": "Conectores oficiales",
         "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
@@ -610,6 +606,10 @@
       "resources-guard": {
         "label": "Guardián de recursos",
         "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
       }
     }
   },

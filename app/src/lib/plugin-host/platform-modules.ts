@@ -11,15 +11,19 @@
  */
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
-  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'ChatLink', 'DuplicateAgentDialog', 'FaceAgent',
-  'FileContextMenu', 'FramedFace', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'RenameAgentDialog', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote',
-  'activateIslandTab', 'agentFace', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
-  'apiErrorMessage', 'chatHref', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame',
-  'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText', 'humanAge', 'installPackageStyles', 'islandTabOf', 'loadLayout', 'mainAgentOf',
-  'newestBrowserAnnotation', 'onTerminalOpen', 'openAgentEditor', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment',
-  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'resolveHierarchy', 'saveLayout', 'scopeFromKey', 'scopeKey',
-  'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAgentLabels', 'useAgents', 'useCan',
-  'useChatMcp', 'useChatProject', 'useChatSkills', 'useIslandBus', 'useProjects', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
+  'AGENTS_CHANGED_EVENT', 'ActiveAgentAvatar', 'AgentAvatar', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentMenuSlot',
+  'AgentPointerMenu', 'CHAT_ISLAND_TYPE', 'ChatLink', 'DuplicateAgentDialog', 'EndedMainAgentWelcome', 'FaceAgent', 'FileContextMenu', 'FramedFace',
+  'HOST_ROUTE', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'MENU_DIMMED', 'MainAgentWelcome', 'RenameAgentDialog', 'Sheet', 'SheetContent',
+  'SheetTitle', 'SlotRegion', 'TERMINAL_SHOWN_EVENT', 'UiDocumentNote', 'accentVars', 'activateIslandTab', 'agentFace', 'agentIdentity', 'agentLabel',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'autoColor', 'chatHref', 'copyToClipboard',
+  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame', 'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText',
+  'humanAge', 'installPackageStyles', 'isGlobalAgent', 'isIconUrl', 'islandTabOf', 'loadLayout', 'machineLocalStorage', 'mainAgentChatMode',
+  'mainAgentOf', 'newIslandId', 'newestBrowserAnnotation', 'onTerminalOpen', 'openAgentEditor', 'openIslandTab', 'openTerminalWindow',
+  'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'resolveHierarchy',
+  'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setIslandTabParams', 'settingsPath', 'sharedGet', 'sseOn', 'toast',
+  'updateBrowserAnnotationState', 'useActiveAgents', 'useAgentLabels', 'useAgents', 'useCan', 'useCapabilities', 'useChatMcp', 'useChatProject',
+  'useChatSkills', 'useEndedWelcome', 'useInIsland', 'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useSearchParams', 'useSeededIslands',
+  'useSlotEntries', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
