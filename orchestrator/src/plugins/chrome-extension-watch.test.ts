@@ -3,7 +3,7 @@
  * another account), then the paths that must pass. Witness server on
  * 127.0.0.1:0, never :3000.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,14 +21,16 @@ writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({
   authThrottle: { maxAttempts: 50, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 },
 }));
 
-await import('../../../tests/helpers/paid-license.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerChromeExtensionRoutes } = await import('./routes.js');
-const { registerWatchRoutes } = await import('./watch-routes.js');
-const { dbApi } = await import('../../db.js');
-const { hashPassword } = await import('../../users/password.js');
-const { SESSION_COOKIE } = await import('../../users/session.js');
+await import('../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerWatchRoutes } = await import('../../../plugins/chrome-extension/src/watch-routes.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
 
 const TOKEN = 'witness-daemon-token';
 const PASSWORD = 'super-secret';
@@ -200,7 +202,7 @@ test("another account's watch is a 404 on every route, and absent from the list"
 test('an agent that does not exist is refused; the number of watches is bounded', async () => {
   const { token } = await authorize(robin);
   assert.equal((await call('POST', W, { bearer: token, body: watchBody({ agent: 'nobody-here' }) })).status, 404);
-  const { WATCHES_PER_USER } = await import('../../chrome-extension/watch-store.js');
+  const { WATCHES_PER_USER } = await import('../chrome-extension/watch-store.js');
   const existing = ((await call('GET', W, { bearer: token })).json.watches as unknown[]).length;
   for (let i = existing; i < WATCHES_PER_USER; i++) assert.equal((await call('POST', W, { bearer: token, body: watchBody() })).status, 201);
   assert.equal((await call('POST', W, { bearer: token, body: watchBody() })).status, 429);

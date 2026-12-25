@@ -27,18 +27,20 @@ for (const [name, config] of [
   writeFileSync(join(HOME, 'agents', name, 'config.json'), JSON.stringify(config));
 }
 
-await import('../../../tests/helpers/paid-license.js');
-const { createTestAccount, grantTestPermissions } = await import('../../../tests/helpers/accounts.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerChromeExtensionRoutes } = await import('./routes.js');
-const { registerGroupRoutes } = await import('./group-routes.js');
-const { createProjectSharingGate } = await import('../../users/sharing-gate.js');
-const { registerProjectMembershipSource } = await import('../../users/project-access.js');
-const { createProject } = await import('../../projects.js');
-const { dbApi } = await import('../../db.js');
-const { hashPassword } = await import('../../users/password.js');
-const { SESSION_COOKIE } = await import('../../users/session.js');
+await import('../../tests/helpers/paid-license.js');
+const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerGroupRoutes } = await import('../../../plugins/chrome-extension/src/group-routes.js');
+const { createProjectSharingGate } = await import('../users/sharing-gate.js');
+const { registerProjectMembershipSource } = await import('../users/project-access.js');
+const { createProject } = await import('../projects.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
 
 const PASSWORD = 'super-secret';
 const EXT = 'a'.repeat(32);

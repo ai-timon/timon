@@ -4,6 +4,7 @@
  * and plugins make and follow some (`ctx.triggers`, `ctx.businessEvents`).
  * Nothing fires until somebody starts the sources.
  */
+import { moduleActive } from '../kernel/module-state.js';
 import { registerTriggerWebhook, unauthenticatedHooksPossible } from '../triggers/webhook.js';
 import { ACTION_UNAVAILABLE, actionProvider, grantsAllow } from '../triggers/actions.js';
 import { eventTriggerUnavailable, listBusinessEvents, startBusinessEventSource } from '../triggers/business-events.js';
@@ -43,6 +44,8 @@ export function open() {
     /** The plugin events this viewer may name in a trigger: those of the plugins they may use. */
     businessEventsFor: (viewer: Viewer) => listBusinessEvents((id) => thirdPartyPluginVisible(viewer, id)),
     ownedByPlugin: (row: { owner_user_id: string | null }): boolean => row.owner_user_id?.startsWith(PLUGIN_OWNER_PREFIX) === true,
+    /** Whether the triggers run: the package may be off or uninstalled. */
+    triggersOn: (): boolean => moduleActive('@timon/triggers'),
     /** The public entry of the webhooks, which checks each call itself. */
     registerTriggerWebhook,
     /** The sources and what they leave running; each `start` returns its stop. */

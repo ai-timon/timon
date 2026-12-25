@@ -9,18 +9,11 @@
  * refused, never queued, while the mode is off, Timon is paused or no stream is open.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../api-error.js';
-import { dbApi } from '../../db.js';
-import { latestTurnWindow } from '../../chrome-extension/turn-origin.js';
-import { extensionGrant, trackExtensionStream } from '../../chrome-extension/auth.js';
-import {
-  AUTONOMOUS_TIMEOUT_MS, AutonomousError, announceConnection, completeCommand, dispatchAgentCommand,
-  listProfilesText, subscribeConnection, switchProfile, AUTONOMOUS_TOOLS, type ExtensionTool,
-} from '../../chrome-extension/autonomous.js';
-import { UPLOAD_MAX_FILES, UploadPathError, validateUploadPaths } from '../../chrome-extension/upload-paths.js';
-import { requireAuth, viewerFromRequest } from '../../users/identity.js';
-import { scopedDb } from '../../users/scoped-db.js';
+import type { z as Zod } from 'zod';
+import type { ExtensionTool } from '../../../orchestrator/src/chrome-extension/autonomous.js';
+import { timon, type Timon } from './timon.js';
+
+const { z } = timon.kit;
 
 /** Largest answer the extension may post back (a screenshot is the big one). */
 const RESULT_MAX_BYTES = 8 * 1024 * 1024;
@@ -29,8 +22,10 @@ const AGENT_NAME = /^[\w.-]{1,64}$/;
 const text = (max: number) => z.string().max(max);
 const tabId = z.number().int().min(0).optional();
 
+type AgentTool = Timon['chrome']['AUTONOMOUS_TOOLS'][number];
+
 /** One schema per tool: what the model sends is network input. Unknown fields are dropped. */
-const ARGS: Record<(typeof AUTONOMOUS_TOOLS)[number], z.ZodType<Record<string, unknown>>> = {
+const ARGS: Record<AgentTool, Zod.ZodType<Record<string, unknown>>> = {
   list_profiles: z.object({}),
   switch_profile: z.object({ profile: text(200).min(1), browser: text(64).optional() }),
   tabs_context: z.object({}),
@@ -59,7 +54,7 @@ const ARGS: Record<(typeof AUTONOMOUS_TOOLS)[number], z.ZodType<Record<string, u
     // Where to attach when the target has no ref (a drop zone made of a plain div): a CSS selector, or a point of the latest screenshot.
     selector: text(1000).min(1).optional(),
     coordinate: z.tuple([z.number().finite(), z.number().finite()]).optional(),
-    paths: z.array(text(4096).min(1)).min(1).max(UPLOAD_MAX_FILES),
+    paths: z.array(text(4096).min(1)).min(1).max(timon.chrome.UPLOAD_MAX_FILES),
     method: z.enum(['auto', 'drop']).optional(),
   }).refine((v) => [v.ref, v.selector, v.coordinate].filter((t) => t !== undefined).length <= 1, { message: 'Give only one of ref, selector and coordinate.' }),
   handle_dialog: z.object({ tabId, action: z.enum(['accept', 'dismiss']), prompt_text: text(20_000).optional() }),
@@ -121,7 +116,7 @@ const ResultBody = z.object({
 }).strict();
 
 /** One validation issue as a sentence the model can act on: which field, and what is expected. */
-export function describeIssue(i: z.ZodIssue): string {
+export function describeIssue(i: Zod.ZodIssue): string {
   const field = i.path.join('.') || 'arguments';
   if (i.code === 'too_big') return `${field} must be at most ${String(i.maximum)}${field === 'scroll_amount' ? ' (scroll ticks, not pixels)' : ''}`;
   if (i.code === 'too_small') return `${field} must be at least ${String(i.minimum)}`;
@@ -133,27 +128,27 @@ export function describeIssue(i: z.ZodIssue): string {
   return `${field}: ${i.message}`;
 }
 
-const invalid = (res: Response, issues?: z.ZodIssue[], tool?: string): void => {
+const invalid = (res: Response, issues?: Zod.ZodIssue[], tool?: string): void => {
   const detail = issues?.length ? `: ${issues.map(describeIssue).join('; ')}` : '';
-  res.status(400).json({ ...apiError('invalid_request', `Invalid arguments${tool ? ` for ${tool}` : ''}${detail}`), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
+  res.status(400).json({ ...timon.kit.apiError('invalid_request', `Invalid arguments${tool ? ` for ${tool}` : ''}${detail}`), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
 };
 
 /** The agent and the person behind a mission token; anything else is refused. */
 function agentOf(req: Request, res: Response): { agent: string; userId: string; missionId: string } | null {
-  if (!requireAuth(req, res)) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
   const auth = req.auth;
   if (auth?.kind !== 'api-token' || !auth.missionId) {
-    res.status(403).json(apiError('chrome_agent_only', 'The Chrome tools are reached by the agent of a conversation.'));
+    res.status(403).json(timon.kit.apiError('chrome_agent_only', 'The Chrome tools are reached by the agent of a conversation.'));
     return null;
   }
-  const mission = scopedDb(viewerFromRequest(req)).getMission(auth.missionId);
+  const mission = timon.missions.get(timon.identity.viewerFromRequest(req), auth.missionId);
   if (!mission || !AGENT_NAME.test(mission.agent_name)) {
-    res.status(404).json(apiError('mission_not_found', 'mission not found'));
+    res.status(404).json(timon.kit.apiError('mission_not_found', 'mission not found'));
     return null;
   }
   // A mission with no person behind it has no Chrome to work in.
   if (!auth.user) {
-    res.status(403).json(apiError('chrome_agent_no_owner', 'This conversation has no account whose Chrome it could use.'));
+    res.status(403).json(timon.kit.apiError('chrome_agent_no_owner', 'This conversation has no account whose Chrome it could use.'));
     return null;
   }
   return { agent: mission.agent_name, userId: auth.user.id, missionId: auth.missionId };
@@ -165,24 +160,24 @@ export function registerAutonomousRoutes(app: Router): void {
   // ── The extension's side ─────────────────────────────────────────────────
 
   app.get('/api/chrome-extension/autonomous/stream', (req, res) => {
-    const grant = extensionGrant(req)!;
+    const grant = timon.chrome.extensionGrant(req)!;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive' });
     res.write('event: ready\ndata: {}\n\n');
     // Each frame is written whole, so it never interleaves with the keep-alive comment.
-    const unsubscribe = subscribeConnection(grant.token.id, (command) => {
+    const unsubscribe = timon.chrome.subscribeConnection(grant.token.id, (command) => {
       if (!res.writableEnded && !res.destroyed) res.write(`event: autonomous-command\ndata: ${JSON.stringify(command)}\n\n`);
     });
     const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15_000);
     // The Chrome an account lends stops taking orders once that account's access ends.
-    const untrackAccess = trackExtensionStream(req, res);
+    const untrackAccess = timon.chrome.trackExtensionStream(req, res);
     res.on('close', () => { unsubscribe(); clearInterval(ping); untrackAccess(); });
   });
 
   app.post('/api/chrome-extension/autonomous/presence', (req, res) => {
     const body = PresenceBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
-    const grant = extensionGrant(req)!;
-    announceConnection(grant.token.id, grant.user.id, {
+    const grant = timon.chrome.extensionGrant(req)!;
+    timon.chrome.announceConnection(grant.token.id, grant.user.id, {
       profileKey: body.data.profile_key ?? null,
       label: body.data.label, account: body.data.account ?? null, enabled: body.data.enabled, paused: body.data.paused, javascript: body.data.javascript,
       agents: body.data.agents.map((a) => ({ agent: a.agent, windowId: a.window_id ?? null, site: a.site ?? null, tabs: a.tabs, since: a.since })),
@@ -194,15 +189,15 @@ export function registerAutonomousRoutes(app: Router): void {
     const body = ResultBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
     if (JSON.stringify(body.data.data ?? null).length > RESULT_MAX_BYTES) {
-      res.status(413).json(apiError('result_too_large', 'result too large'));
+      res.status(413).json(timon.kit.apiError('result_too_large', 'result too large'));
       return;
     }
-    const accepted = completeCommand(extensionGrant(req)!.token.id, body.data.command_id, {
+    const accepted = timon.chrome.completeCommand(timon.chrome.extensionGrant(req)!.token.id, body.data.command_id, {
       ok: body.data.ok, ...(body.data.error ? { error: body.data.error } : {}), ...(body.data.data !== undefined ? { data: body.data.data } : {}),
     });
     // Unknown, expired or someone else's command: one answer.
     if (!accepted) {
-      res.status(404).json(apiError('command_not_found', 'command not found'));
+      res.status(404).json(timon.kit.apiError('command_not_found', 'command not found'));
       return;
     }
     res.json({ ok: true });
@@ -215,46 +210,46 @@ export function registerAutonomousRoutes(app: Router): void {
     if (!who) return;
     const body = CallBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
-    const tool = body.data.tool as (typeof AUTONOMOUS_TOOLS)[number];
-    if (!(AUTONOMOUS_TOOLS as readonly string[]).includes(tool)) {
-      res.status(400).json(apiError('chrome_tool_unknown', `Unknown tool: ${body.data.tool}`));
+    const tool = body.data.tool as AgentTool;
+    if (!(timon.chrome.AUTONOMOUS_TOOLS as readonly string[]).includes(tool)) {
+      res.status(400).json(timon.kit.apiError('chrome_tool_unknown', `Unknown tool: ${body.data.tool}`));
       return;
     }
     const args = ARGS[tool].safeParse(body.data.args ?? {});
     if (!args.success) return invalid(res, args.error.issues, tool);
     try {
       if (tool === 'list_profiles') {
-        res.json(asText(listProfilesText(who.userId, who.agent)));
+        res.json(asText(timon.chrome.listProfilesText(who.userId, who.agent)));
         return;
       }
       if (tool === 'switch_profile') {
-        res.json(asText(await switchProfile(who.userId, who.agent, String(args.data.profile), { browser: typeof args.data.browser === 'string' ? args.data.browser : undefined })));
+        res.json(asText(await timon.chrome.switchProfile(who.userId, who.agent, String(args.data.profile), { browser: typeof args.data.browser === 'string' ? args.data.browser : undefined })));
         return;
       }
       let sent = args.data;
       if (tool === 'upload_file') {
         // The daemon owns this disk: only real paths of ordinary, allowed files reach Chrome, with their sizes for the report.
         try {
-          const files = await validateUploadPaths(args.data.paths as string[]);
+          const files = await timon.chrome.validateUploadPaths(args.data.paths as string[]);
           sent = { ...args.data, paths: files.paths, sizes: files.sizes };
         } catch (err) {
-          if (err instanceof UploadPathError) {
-            res.status(422).json(apiError('chrome_upload_refused', err.message));
+          if (err instanceof timon.chrome.UploadPathError) {
+            res.status(422).json(timon.kit.apiError('chrome_upload_refused', err.message));
             return;
           }
           throw err;
         }
       }
-      const result = await dispatchAgentCommand(who.userId, who.agent, tool as ExtensionTool, sent, { timeoutMs: AUTONOMOUS_TIMEOUT_MS, panelWindowId: latestTurnWindow(dbApi.listChatEvents(who.missionId)) });
+      const result = await timon.chrome.dispatchAgentCommand(who.userId, who.agent, tool as ExtensionTool, sent, { timeoutMs: timon.chrome.AUTONOMOUS_TIMEOUT_MS, panelWindowId: timon.chrome.latestTurnWindow(timon.chrome.db.listChatEvents(who.missionId)) });
       if (!result.ok) {
         // The extension's own reason (a blocked site, a refused answer, a stale ref): shown to the agent as is.
-        res.status(422).json(apiError('chrome_action_failed', result.error ?? 'The action failed.'));
+        res.status(422).json(timon.kit.apiError('chrome_action_failed', result.error ?? 'The action failed.'));
         return;
       }
       const content = (result.data as { content?: unknown } | undefined)?.content;
       res.json({ content: Array.isArray(content) ? content : [] });
     } catch (err) {
-      if (err instanceof AutonomousError) {
+      if (err instanceof timon.chrome.AutonomousError) {
         refuse(res, err);
         return;
       }
@@ -264,20 +259,20 @@ export function registerAutonomousRoutes(app: Router): void {
 }
 
 /** One literal code per case: the interface's message check reads them as text. */
-function refuse(res: Response, err: AutonomousError): void {
+function refuse(res: Response, err: InstanceType<Timon['chrome']['AutonomousError']>): void {
   switch (err.code) {
-    case 'not_connected': res.status(502).json(apiError('chrome_not_connected', err.message)); return;
-    case 'profile_not_connected': res.status(502).json(apiError('profile_not_connected', err.message)); return;
-    case 'profile_open_failed': res.status(502).json(apiError('profile_open_failed', err.message)); return;
-    case 'profile_open_timeout': res.status(504).json(apiError('profile_open_timeout', err.message)); return;
-    case 'profile_not_paired': res.status(409).json(apiError('profile_not_paired', err.message)); return;
-    case 'disconnected': res.status(502).json(apiError('chrome_disconnected', err.message)); return;
-    case 'timeout': res.status(504).json(apiError('chrome_timeout', err.message)); return;
-    case 'autonomous_off': res.status(409).json(apiError('autonomous_off', err.message)); return;
-    case 'paused': res.status(409).json(apiError('paused', err.message)); return;
-    case 'upload_remote': res.status(409).json(apiError('upload_remote', err.message)); return;
-    case 'javascript_off': res.status(409).json(apiError('javascript_off', err.message)); return;
-    case 'ambiguous_profile': res.status(409).json(apiError('ambiguous_profile', err.message)); return;
-    case 'unknown_profile': res.status(404).json(apiError('unknown_profile', err.message)); return;
+    case 'not_connected': res.status(502).json(timon.kit.apiError('chrome_not_connected', err.message)); return;
+    case 'profile_not_connected': res.status(502).json(timon.kit.apiError('profile_not_connected', err.message)); return;
+    case 'profile_open_failed': res.status(502).json(timon.kit.apiError('profile_open_failed', err.message)); return;
+    case 'profile_open_timeout': res.status(504).json(timon.kit.apiError('profile_open_timeout', err.message)); return;
+    case 'profile_not_paired': res.status(409).json(timon.kit.apiError('profile_not_paired', err.message)); return;
+    case 'disconnected': res.status(502).json(timon.kit.apiError('chrome_disconnected', err.message)); return;
+    case 'timeout': res.status(504).json(timon.kit.apiError('chrome_timeout', err.message)); return;
+    case 'autonomous_off': res.status(409).json(timon.kit.apiError('autonomous_off', err.message)); return;
+    case 'paused': res.status(409).json(timon.kit.apiError('paused', err.message)); return;
+    case 'upload_remote': res.status(409).json(timon.kit.apiError('upload_remote', err.message)); return;
+    case 'javascript_off': res.status(409).json(timon.kit.apiError('javascript_off', err.message)); return;
+    case 'ambiguous_profile': res.status(409).json(timon.kit.apiError('ambiguous_profile', err.message)); return;
+    case 'unknown_profile': res.status(404).json(timon.kit.apiError('unknown_profile', err.message)); return;
   }
 }

@@ -7,8 +7,6 @@
  * it is never stored, shown or logged here.
  */
 
-export const CHROME_EXTENSION_MODULE = '@timon/chrome-extension';
-
 /** The app's own relays: the app forwards `/api/ui/**` to the daemon (a person's gestures), and the extension's own routes on their bearer token (`relay.ts`); anything else under `/api` is a 404. */
 const BASE = '/api/ui/chrome-extension';
 

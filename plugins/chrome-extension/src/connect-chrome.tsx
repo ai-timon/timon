@@ -1,22 +1,21 @@
-'use client';
-
 /**
  * Connect Chrome: the one screen. Every browser profile on this computer with where its Timon extension stands, one action
  * per profile (never an extension id to type), and the single switch that lets the agents browse on their own in all of them.
  * The extension pairs itself as soon as it shows up in the profile; this screen only watches the list.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
+import { createElement, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { Button, Switch } from '@timon/ui';
+import { toast, useSettingsNavigation } from '@timon/system';
 import {
-  actionOf, addToProfile, CHROME_EXTENSION_MODULE, getAutonomy, getProfiles, needsConnectCard, setAutonomy, setEverywhere,
+  actionOf, addToProfile, getAutonomy, getProfiles, needsConnectCard, setAutonomy, setEverywhere,
   type Autonomy, type Everywhere, type ProfilesView, type SetupProfile,
-} from '@/lib/chrome-extension/pairing';
-import { t } from '@/lib/i18n';
-import { openSettingsFromAnywhere } from '@/lib/settings-navigation';
-import { PairRequests } from './all-profiles';
-import { ConnectBrowserBlock } from './connect-browser';
+} from './pairing.js';
+import { t } from './strings.js';
+import { PairRequests } from './all-profiles.js';
+import { ConnectBrowserBlock } from './connect-browser.js';
+
+/** The tab of this package in Settings: a plugin's own category is named after its id. */
+const CHROME_SETTINGS_TARGET = { category: 'plugins', tab: 'chrome-extension' } as const;
 
 const FAST_MS = 2_000;
 const SLOW_MS = 8_000;
@@ -46,19 +45,19 @@ function ProfileRow({ profile, onAdd }: { profile: SetupProfile; onAdd: (id: str
     <li className="flex flex-col gap-2 rounded-md bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between" data-testid="chrome-profile" data-state={profile.state} data-profile={profile.id}>
       <div className="min-w-0 space-y-0.5">
         <p className="truncate text-[13px] font-medium">
-          {profile.remote ? t('chromeExtension.connect.remote.label', { name: who, origin: profile.remote }) : t('chromeExtension.connect.browserProfile', { name: who, browser: profile.browser })}
+          {profile.remote ? t('connect.remote.label', { name: who, origin: profile.remote }) : t('connect.browserProfile', { name: who, browser: profile.browser })}
         </p>
         <p className="text-[12px] text-muted-foreground" role="status">
-          {t(profile.removed ? 'chromeExtension.connect.state.removed' : `chromeExtension.connect.state.${profile.state}`)}
-          {profile.state === 'connected' && profile.autonomy !== null && ` · ${t(profile.autonomy ? 'chromeExtension.connect.autonomy.on' : 'chromeExtension.connect.autonomy.off')}`}
+          {t(profile.removed ? 'connect.state.removed' : `connect.state.${profile.state}`)}
+          {profile.state === 'connected' && profile.autonomy !== null && ` · ${t(profile.autonomy ? 'connect.autonomy.on' : 'connect.autonomy.off')}`}
         </p>
-        {profile.remote && <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground" data-testid="chrome-remote-note">{t('chromeExtension.connect.remote.note')}</p>}
-        {action === 'waiting' && <p className="text-[11px] text-muted-foreground">{t('chromeExtension.connect.waitingHint')}</p>}
-        {action === 'retry' && <p className="text-[11px] text-destructive">{t('chromeExtension.connect.failedHint')}</p>}
+        {profile.remote && <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground" data-testid="chrome-remote-note">{t('connect.remote.note')}</p>}
+        {action === 'waiting' && <p className="text-[11px] text-muted-foreground">{t('connect.waitingHint')}</p>}
+        {action === 'retry' && <p className="text-[11px] text-destructive">{t('connect.failedHint')}</p>}
       </div>
       {action && (
         <Button type="button" size="sm" variant={action === 'waiting' ? 'outline' : 'default'} className="h-7 text-[12px]" disabled={action === 'waiting'} onClick={() => onAdd(profile.id)}>
-          {t(`chromeExtension.connect.action.${action}`)}
+          {t(`connect.action.${action}`)}
         </Button>
       )}
     </li>
@@ -76,17 +75,17 @@ function EverywhereBox({ everywhere, pending, onChange }: { everywhere: Everywhe
     setBusy(true);
     const result = await setEverywhere(on);
     setBusy(false);
-    if (!result) toast.error(t('chromeExtension.connect.everywhere.error'));
+    if (!result) toast.error(t('connect.everywhere.error'));
     await onChange();
   };
   return (
-    <section className="space-y-2 rounded-md bg-muted/30 px-4 py-3" aria-label={t('chromeExtension.connect.everywhere.title')} data-testid="chrome-everywhere" data-available={everywhere.available} data-placed={everywhere.placed}>
-      <h3 className="text-[13px] font-medium">{t('chromeExtension.connect.everywhere.title')}</h3>
-      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('chromeExtension.connect.everywhere.intro')}</p>
-      {!everywhere.available && <p className="text-[12px] text-muted-foreground" role="status">{t('chromeExtension.connect.everywhere.unavailable')}</p>}
+    <section className="space-y-2 rounded-md bg-muted/30 px-4 py-3" aria-label={t('connect.everywhere.title')} data-testid="chrome-everywhere" data-available={everywhere.available} data-placed={everywhere.placed}>
+      <h3 className="text-[13px] font-medium">{t('connect.everywhere.title')}</h3>
+      <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('connect.everywhere.intro')}</p>
+      {!everywhere.available && <p className="text-[12px] text-muted-foreground" role="status">{t('connect.everywhere.unavailable')}</p>}
       {everywhere.available && everywhere.placed && (
         <p className="max-w-[65ch] text-[12px] leading-snug" role="status">
-          {t('chromeExtension.connect.everywhere.placed')}{pending > 0 && ` ${t('chromeExtension.connect.everywhere.waiting', { count: String(pending) })}`}
+          {t('connect.everywhere.placed')}{pending > 0 && ` ${t('connect.everywhere.waiting', { count: String(pending) })}`}
         </p>
       )}
       <span className="flex flex-wrap gap-2">
@@ -99,15 +98,15 @@ function EverywhereBox({ everywhere, pending, onChange }: { everywhere: Everywhe
           aria-disabled={!everywhere.available || busy || everywhere.placed}
           onClick={() => void run(true)}
         >
-          {t('chromeExtension.connect.everywhere.add')}
+          {t('connect.everywhere.add')}
         </Button>
         {everywhere.placed && (
           <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" disabled={busy} onClick={() => void run(false)}>
-            {t('chromeExtension.connect.everywhere.remove')}
+            {t('connect.everywhere.remove')}
           </Button>
         )}
       </span>
-      {everywhere.placed && <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('chromeExtension.connect.everywhere.removeHint')}</p>}
+      {everywhere.placed && <p className="max-w-[65ch] text-[11px] leading-snug text-muted-foreground">{t('connect.everywhere.removeHint')}</p>}
     </section>
   );
 }
@@ -125,7 +124,7 @@ function AutonomySwitch({ profiles }: { profiles: SetupProfile[] }): ReactElemen
     const result = await setAutonomy(enabled, consent);
     setBusy(false);
     if (result.ok) { setState(result.state); setAsking(false); setAgreed(false); return; }
-    toast.error(t('chromeExtension.connect.autonomy.error'));
+    toast.error(t('connect.autonomy.error'));
   };
 
   const connected = profiles.filter((p) => p.state === 'connected');
@@ -133,14 +132,14 @@ function AutonomySwitch({ profiles }: { profiles: SetupProfile[] }): ReactElemen
   const on = state?.enabled === true;
 
   return (
-    <section className="space-y-3 rounded-md bg-muted/30 px-4 py-3" aria-label={t('chromeExtension.connect.autonomy.title')}>
+    <section className="space-y-3 rounded-md bg-muted/30 px-4 py-3" aria-label={t('connect.autonomy.title')}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
-          <h3 className="text-[13px] font-medium">{t('chromeExtension.connect.autonomy.title')}</h3>
-          <p className="text-[12px] text-muted-foreground">{t('chromeExtension.connect.autonomy.intro')}</p>
+          <h3 className="text-[13px] font-medium">{t('connect.autonomy.title')}</h3>
+          <p className="text-[12px] text-muted-foreground">{t('connect.autonomy.intro')}</p>
         </div>
         <Switch
-          aria-label={t('chromeExtension.connect.autonomy.title')}
+          aria-label={t('connect.autonomy.title')}
           checked={on || asking}
           disabled={busy || state === null}
           onCheckedChange={(next) => {
@@ -151,20 +150,20 @@ function AutonomySwitch({ profiles }: { profiles: SetupProfile[] }): ReactElemen
         />
       </div>
       {on && connected.length > 0 && (
-        <p className="text-[12px] text-muted-foreground" role="status">{t('chromeExtension.connect.autonomy.applied', { count: String(applied), total: String(connected.length) })}</p>
+        <p className="text-[12px] text-muted-foreground" role="status">{t('connect.autonomy.applied', { count: String(applied), total: String(connected.length) })}</p>
       )}
       {asking && (
-        <div className="space-y-2 rounded-md bg-background px-3 py-3" role="group" aria-label={t('chromeExtension.connect.autonomy.consentTitle')}>
-          <h4 className="text-[13px] font-medium">{t('chromeExtension.connect.autonomy.consentTitle')}</h4>
-          <p className="max-w-[65ch] text-[12px] leading-snug">{t('chromeExtension.connect.autonomy.consentBody')}</p>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('chromeExtension.connect.autonomy.guardrails')}</p>
+        <div className="space-y-2 rounded-md bg-background px-3 py-3" role="group" aria-label={t('connect.autonomy.consentTitle')}>
+          <h4 className="text-[13px] font-medium">{t('connect.autonomy.consentTitle')}</h4>
+          <p className="max-w-[65ch] text-[12px] leading-snug">{t('connect.autonomy.consentBody')}</p>
+          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('connect.autonomy.guardrails')}</p>
           <label className="flex items-center gap-2 text-[12px]">
             <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-            <span>{t('chromeExtension.connect.autonomy.agree')}</span>
+            <span>{t('connect.autonomy.agree')}</span>
           </label>
           <span className="flex gap-2">
-            <Button type="button" size="sm" className="h-7 text-[12px]" disabled={!agreed || busy} onClick={() => void apply(true, true)}>{t('chromeExtension.connect.autonomy.confirm')}</Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => { setAsking(false); setAgreed(false); }}>{t('chromeExtension.connect.autonomy.cancel')}</Button>
+            <Button type="button" size="sm" className="h-7 text-[12px]" disabled={!agreed || busy} onClick={() => void apply(true, true)}>{t('connect.autonomy.confirm')}</Button>
+            <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => { setAsking(false); setAgreed(false); }}>{t('connect.autonomy.cancel')}</Button>
           </span>
         </div>
       )}
@@ -176,23 +175,23 @@ function AutonomySwitch({ profiles }: { profiles: SetupProfile[] }): ReactElemen
 export function ConnectChromePanel(): ReactElement {
   const { view, failed, refresh } = useProfiles();
   const addOne = async (id: string) => {
-    if (!(await addToProfile(id))) toast.error(t('chromeExtension.connect.loadError'));
+    if (!(await addToProfile(id))) toast.error(t('connect.loadError'));
     await refresh();
   };
   return (
     <div className="space-y-4">
-      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('chromeExtension.connect.intro')}</p>
+      <p className="max-w-[65ch] text-[13px] leading-snug text-muted-foreground">{t('connect.intro')}</p>
       <ConnectBrowserBlock profiles={view?.profiles ?? []} />
       {view && <EverywhereBox everywhere={view.everywhere} pending={view.profiles.filter((p) => p.state !== 'connected' && p.state !== 'paired').length} onChange={refresh} />}
-      {failed && <p role="alert" className="text-[12px] text-destructive">{t('chromeExtension.connect.loadError')}</p>}
-      {view && view.profiles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('chromeExtension.connect.none')}</p>}
+      {failed && <p role="alert" className="text-[12px] text-destructive">{t('connect.loadError')}</p>}
+      {view && view.profiles.length === 0 && <p className="text-[12px] text-muted-foreground">{t('connect.none')}</p>}
       {view && view.profiles.length > 0 && (
         <ul className="space-y-2">{view.profiles.map((p) => <ProfileRow key={p.id} profile={p} onAdd={(id) => void addOne(id)} />)}</ul>
       )}
       {view && (
         <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-          <span className="font-medium">{t(view.install.store ? 'chromeExtension.connect.store.title' : 'chromeExtension.connect.provisional.title')}. </span>
-          {t(view.install.store ? 'chromeExtension.connect.store.body' : 'chromeExtension.connect.provisional.body')}
+          <span className="font-medium">{t(view.install.store ? 'connect.store.title' : 'connect.provisional.title')}. </span>
+          {t(view.install.store ? 'connect.store.body' : 'connect.provisional.body')}
         </p>
       )}
       <AutonomySwitch profiles={view?.profiles ?? []} />
@@ -206,16 +205,17 @@ export function ConnectChromePanel(): ReactElement {
  */
 export function ConnectChromeCard(): ReactElement | null {
   const { view } = useProfiles();
+  const settingsPane = useSettingsNavigation();
   const settled = useRef(false);
   if (view && !needsConnectCard(view.profiles)) settled.current = true;
   if (!view || settled.current) return null;
   return (
     <div className="flex h-full flex-col justify-center gap-3 p-4" data-testid="connect-chrome-card">
-      <h3 className="text-[14px] font-medium">{t('chromeExtension.connect.card.title')}</h3>
-      <p className="text-[12.5px] leading-snug text-muted-foreground">{t('chromeExtension.connect.card.body')}</p>
+      <h3 className="text-[14px] font-medium">{t('connect.card.title')}</h3>
+      <p className="text-[12.5px] leading-snug text-muted-foreground">{t('connect.card.body')}</p>
       <PairRequests />
-      <Button type="button" size="sm" className="h-8 w-fit text-[12.5px]" onClick={() => openSettingsFromAnywhere({ category: 'plugins', tab: CHROME_EXTENSION_MODULE })}>
-        {t('chromeExtension.connect.card.action')}
+      <Button type="button" size="sm" className="h-8 w-fit text-[12.5px]" onClick={() => settingsPane.open(CHROME_SETTINGS_TARGET)}>
+        {t('connect.card.action')}
       </Button>
     </div>
   );

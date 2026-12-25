@@ -377,6 +377,10 @@
       "projects": {
         "label": "Projects",
         "description": "Your projects at a glance, their activity and what they consumed."
+      },
+      "chrome-extension": {
+        "label": "Chrome extension",
+        "description": "Talk to your agents from Chrome and lend them your tabs."
       }
     },
     "modules": {
@@ -423,10 +427,6 @@
       "@timon/missions": {
         "label": "Missions",
         "description": "Starts, follows and keeps your agents' conversations."
-      },
-      "@timon/chrome-extension": {
-        "label": "Chrome extension",
-        "description": "Talk to your agents from Chrome and lend them your tabs."
       },
       "@timon/web-app": {
         "label": "Web app",

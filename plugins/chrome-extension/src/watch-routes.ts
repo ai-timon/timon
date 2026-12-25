@@ -14,19 +14,13 @@
  *   POST   /api/chrome-extension/watches/:id/ack       the alerts the extension has shown
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../api-error.js';
-import { listAgents, teamVisibleAgents } from '../../agent.js';
-import { extensionGrant } from '../../chrome-extension/auth.js';
-import { SELECTOR_MAX, TEXT_MAX, WATCH_CONDITIONS, WATCH_TARGETS, parseSelector } from '../../chrome-extension/watch-extract.js';
-import { readDaemon, settle } from '../../chrome-extension/watch-run.js';
-import {
-  WATCH_INTERVALS, WATCH_MODES, WatchLimitError, ackAlert, claimWatch, deleteWatch, getWatchOf, insertWatch, listReadings, listWatches, setPaused,
-  type WatchRow,
-} from '../../chrome-extension/watch-store.js';
-import { requestHasPermission } from '../../users/identity.js';
+import type { z as Zod } from 'zod';
+import type { WatchRow } from '../../../orchestrator/src/chrome-extension/watch-store.js';
+import { timon } from './timon.js';
 
-const intervals = WATCH_INTERVALS as readonly number[];
+const { z } = timon.kit;
+
+const intervals = timon.chrome.WATCH_INTERVALS as readonly number[];
 
 const publicUrl = z.string().max(2048).refine((value) => {
   try {
@@ -40,20 +34,20 @@ const publicUrl = z.string().max(2048).refine((value) => {
 const CreateBody = z.object({
   name: z.string().trim().min(1).max(120),
   url: publicUrl,
-  mode: z.enum(WATCH_MODES),
-  target: z.enum(WATCH_TARGETS),
-  selector: z.string().trim().min(1).max(SELECTOR_MAX).optional(),
-  condition: z.enum(WATCH_CONDITIONS),
+  mode: z.enum(timon.chrome.WATCH_MODES),
+  target: z.enum(timon.chrome.WATCH_TARGETS),
+  selector: z.string().trim().min(1).max(timon.chrome.SELECTOR_MAX).optional(),
+  condition: z.enum(timon.chrome.WATCH_CONDITIONS),
   value: z.string().trim().min(1).max(200).optional(),
   interval_min: z.number().int().refine((n) => intervals.includes(n), 'one of the offered frequencies'),
   /** `null` or absent: a notification only. */
   agent: z.string().min(1).max(128).nullable().optional(),
   /** What the person's Chrome already read, for a browser-read watch: the baseline. */
-  reading: z.object({ text: z.string().max(TEXT_MAX) }).strict().optional(),
+  reading: z.object({ text: z.string().max(timon.chrome.TEXT_MAX) }).strict().optional(),
 }).strict().superRefine((b, ctx) => {
   const need = (ok: boolean, path: string, message: string): void => { if (!ok) ctx.addIssue({ code: 'custom', path: [path], message }); };
   need(b.target === 'page' || !!b.selector, 'selector', 'an element or a price needs a selector');
-  need(!b.selector || parseSelector(b.selector) !== null, 'selector', 'this selector is not supported');
+  need(!b.selector || timon.chrome.parseSelector(b.selector) !== null, 'selector', 'this selector is not supported');
   need(b.condition === 'change' || !!b.value, 'value', 'this condition needs a value');
   need(b.condition !== 'below' || (b.target !== 'page' && Number.isFinite(Number((b.value ?? '').replace(',', '.')))), 'condition', 'below needs a price or an element, and a number');
   need(b.mode === 'browser' || b.reading === undefined, 'reading', 'only a browser-read watch carries a reading');
@@ -61,14 +55,14 @@ const CreateBody = z.object({
 
 const PatchBody = z.object({ paused: z.boolean() }).strict();
 const ReadingBody = z.union([
-  z.object({ text: z.string().max(TEXT_MAX) }).strict(),
+  z.object({ text: z.string().max(timon.chrome.TEXT_MAX) }).strict(),
   z.object({ error: z.enum(['element_not_found', 'login_required', 'fetch_failed', 'not_html']) }).strict(),
 ]);
 const AckBody = z.object({ seq: z.number().int().min(0) }).strict();
 const WatchId = z.string().uuid();
 
-function invalid(res: Response, issues?: z.ZodIssue[]): void {
-  res.status(400).json({ ...apiError('invalid_request', 'invalid request'), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
+function invalid(res: Response, issues?: Zod.ZodIssue[]): void {
+  res.status(400).json({ ...timon.kit.apiError('invalid_request', 'invalid request'), ...(issues ? { issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`) } : {}) });
 }
 
 function view(row: WatchRow, now: number = Date.now()) {
@@ -86,9 +80,9 @@ function view(row: WatchRow, now: number = Date.now()) {
 /** The watch of the account behind the token, or a 404 (someone else's is the same answer as none). */
 function ownWatch(req: Request, res: Response): WatchRow | null {
   const id = WatchId.safeParse(req.params.id);
-  const row = id.success ? getWatchOf(extensionGrant(req)!.user.id, id.data) : undefined;
+  const row = id.success ? timon.chrome.getWatchOf(timon.chrome.extensionGrant(req)!.user.id, id.data) : undefined;
   if (!row) {
-    res.status(404).json(apiError('watch_not_found', 'watch not found'));
+    res.status(404).json(timon.kit.apiError('watch_not_found', 'watch not found'));
     return null;
   }
   return row;
@@ -96,22 +90,22 @@ function ownWatch(req: Request, res: Response): WatchRow | null {
 
 export function registerWatchRoutes(app: Router): void {
   app.get('/api/chrome-extension/watches', (req, res) => {
-    res.json({ watches: listWatches(extensionGrant(req)!.user.id).map((row) => view(row)) });
+    res.json({ watches: timon.chrome.listWatches(timon.chrome.extensionGrant(req)!.user.id).map((row) => view(row)) });
   });
 
   app.post('/api/chrome-extension/watches', async (req, res) => {
     const body = CreateBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
     const b = body.data;
-    const grant = extensionGrant(req)!;
+    const grant = timon.chrome.extensionGrant(req)!;
     if (b.agent) {
-      if (!teamVisibleAgents(listAgents(), null).some((a) => a.name === b.agent)) {
-        res.status(404).json(apiError('agent_not_found', 'agent not found'));
+      if (!timon.agents.names().includes(b.agent)) {
+        res.status(404).json(timon.kit.apiError('agent_not_found', 'agent not found'));
         return;
       }
       // Firing starts a conversation with that agent: the account must be allowed to start one.
-      if (!requestHasPermission(req, 'missions:spawn')) {
-        res.status(403).json(apiError('spawn_not_allowed', 'Starting a conversation is not allowed for this account.'));
+      if (!timon.identity.requestHasPermission(req, 'missions:spawn')) {
+        res.status(403).json(timon.kit.apiError('spawn_not_allowed', 'Starting a conversation is not allowed for this account.'));
         return;
       }
     }
@@ -119,28 +113,28 @@ export function registerWatchRoutes(app: Router): void {
     // so the panel can offer to read it in the person's own Chrome instead.
     let first = b.reading ? { ok: true as const, text: b.reading.text } : null;
     if (b.mode === 'daemon') {
-      const read = await readDaemon({ url: b.url, target: b.target, selector: b.selector ?? null });
+      const read = await timon.chrome.readDaemon({ url: b.url, target: b.target, selector: b.selector ?? null });
       if (!read.ok) {
-        res.status(422).json({ ...apiError('watch_unreadable', 'this page cannot be read by Timon'), reason: read.error });
+        res.status(422).json({ ...timon.kit.apiError('watch_unreadable', 'this page cannot be read by Timon'), reason: read.error });
         return;
       }
       first = read;
     }
     let row: WatchRow;
     try {
-      row = insertWatch({
+      row = timon.chrome.insertWatch({
         userId: grant.user.id, name: b.name, url: b.url, mode: b.mode, target: b.target, selector: b.selector ?? null, condition: b.condition,
         condValue: b.value ?? null, intervalMin: b.interval_min, agent: b.agent ?? null,
       });
     } catch (err) {
-      if (err instanceof WatchLimitError) {
-        res.status(429).json(apiError('watches_limit', 'Too many watches: delete one first.'));
+      if (err instanceof timon.chrome.WatchLimitError) {
+        res.status(429).json(timon.kit.apiError('watches_limit', 'Too many watches: delete one first.'));
         return;
       }
       throw err;
     }
-    if (first) await settle(row, first);
-    res.status(201).json({ watch: view(getWatchOf(grant.user.id, row.id) ?? row) });
+    if (first) await timon.chrome.settle(row, first);
+    res.status(201).json({ watch: view(timon.chrome.getWatchOf(grant.user.id, row.id) ?? row) });
   });
 
   app.patch('/api/chrome-extension/watches/:id', (req, res) => {
@@ -148,14 +142,14 @@ export function registerWatchRoutes(app: Router): void {
     if (!row) return;
     const body = PatchBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
-    setPaused(row.id, body.data.paused);
-    res.json({ watch: view(getWatchOf(row.user_id, row.id)!) });
+    timon.chrome.setPaused(row.id, body.data.paused);
+    res.json({ watch: view(timon.chrome.getWatchOf(row.user_id, row.id)!) });
   });
 
   app.delete('/api/chrome-extension/watches/:id', (req, res) => {
     const row = ownWatch(req, res);
     if (!row) return;
-    deleteWatch(row.id);
+    timon.chrome.deleteWatch(row.id);
     res.json({ ok: true });
   });
 
@@ -163,23 +157,23 @@ export function registerWatchRoutes(app: Router): void {
     const row = ownWatch(req, res);
     if (!row) return;
     if (row.mode !== 'daemon') {
-      res.status(409).json(apiError('watch_browser_mode', 'This watch is read by your own Chrome.'));
+      res.status(409).json(timon.kit.apiError('watch_browser_mode', 'This watch is read by your own Chrome.'));
       return;
     }
     // The same claim the tick makes: a check already running is not doubled.
-    if (!claimWatch(row.id, Date.now())) {
+    if (!timon.chrome.claimWatch(row.id, Date.now())) {
       res.json({ watch: view(row) });
       return;
     }
-    await settle(row, await readDaemon(row));
-    res.json({ watch: view(getWatchOf(row.user_id, row.id)!) });
+    await timon.chrome.settle(row, await timon.chrome.readDaemon(row));
+    res.json({ watch: view(timon.chrome.getWatchOf(row.user_id, row.id)!) });
   });
 
   app.get('/api/chrome-extension/watches/:id/history', (req, res) => {
     const row = ownWatch(req, res);
     if (!row) return;
     res.json({
-      readings: listReadings(row.id).map((r) => ({ at: r.at, excerpt: r.excerpt, number: r.number, triggered: r.triggered === 1, error: r.error })),
+      readings: timon.chrome.listReadings(row.id).map((r) => ({ at: r.at, excerpt: r.excerpt, number: r.number, triggered: r.triggered === 1, error: r.error })),
     });
   });
 
@@ -187,13 +181,13 @@ export function registerWatchRoutes(app: Router): void {
     const row = ownWatch(req, res);
     if (!row) return;
     if (row.mode !== 'browser') {
-      res.status(409).json(apiError('watch_browser_mode', 'This watch is read by Timon, not by your Chrome.'));
+      res.status(409).json(timon.kit.apiError('watch_browser_mode', 'This watch is read by Timon, not by your Chrome.'));
       return;
     }
     const body = ReadingBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
-    await settle(row, 'text' in body.data ? { ok: true, text: body.data.text } : { ok: false, error: body.data.error });
-    res.json({ watch: view(getWatchOf(row.user_id, row.id)!) });
+    await timon.chrome.settle(row, 'text' in body.data ? { ok: true, text: body.data.text } : { ok: false, error: body.data.error });
+    res.json({ watch: view(timon.chrome.getWatchOf(row.user_id, row.id)!) });
   });
 
   app.post('/api/chrome-extension/watches/:id/ack', (req, res) => {
@@ -201,7 +195,7 @@ export function registerWatchRoutes(app: Router): void {
     if (!row) return;
     const body = AckBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res, body.error.issues);
-    ackAlert(row.id, body.data.seq);
+    timon.chrome.ackAlert(row.id, body.data.seq);
     res.json({ ok: true });
   });
 }

@@ -12,31 +12,13 @@
  * Never the daemon token, a mission token or an anonymous request for anything that creates or reads a credential.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../api-error.js';
-import { dbApi } from '../../db.js';
-import { extensionGrant } from '../../chrome-extension/auth.js';
-import { autopairHtml, autopairScript, installHtml } from '../../chrome-extension/autopair-page.js';
-import {
-  claimPairRequest, createPairRequest, decidePairRequest, listPairRequests, markAutopairAbsent, PairRequestLimitError, redeemAutopairCode,
-} from '../../chrome-extension/autopair.js';
-import { folderOfProfileKey, rememberPairedProfile } from '../../chrome-extension/autonomous.js';
-import { isKnownExtensionId } from '../../chrome-extension/extension-id.js';
-import {
-  autonomyConsent, ConsentRequiredError, getSharedSettings, putSharedSettings, setAutonomyByPerson, SHARED_BLOCKED_MAX,
-} from '../../chrome-extension/shared-settings.js';
-import { addExtensionToProfile, installPageUrl, openPairingPages, profileSetupList } from '../../chrome-extension/autonomous.js';
-import { connectEverywhere, disconnectEverywhere, EverywhereError, everywhereStatus } from '../../chrome-extension/everywhere.js';
-import type { ExternalExtensionsIo } from '../../host/chrome-external-extensions.js';
-import type { ChromeEnv } from '../../host/chrome-profiles.js';
-import { EXTENSION_NAME_MAX, extensionIdOfOrigin } from '../../chrome-extension/store.js';
-import { isAppRelayRequest } from '../../http-peer.js';
-import { auditIp } from '../../users/audit-actor.js';
-import { requireAuth } from '../../users/identity.js';
-import { checkThrottle } from '../../users/login-throttle.js';
-import { noteAuthFailure, sendThrottled, throttleKeys } from '../../users/throttle-http.js';
+import type { ExternalExtensionsIo } from '../../../orchestrator/src/host/chrome-external-extensions.js';
+import type { ChromeEnv } from '../../../orchestrator/src/host/chrome-profiles.js';
+import { timon } from './timon.js';
 
-const name = z.string().trim().min(1).max(EXTENSION_NAME_MAX).regex(/^[^\p{Cc}]+$/u);
+const { z } = timon.kit;
+
+const name = z.string().trim().min(1).max(timon.chrome.EXTENSION_NAME_MAX).regex(/^[^\p{Cc}]+$/u);
 const profileKey = z.string().regex(/^[\w-]{16,100}$/);
 const AutopairBody = z.object({ code: z.string().min(1).max(64), profile_key: profileKey, name: name.optional() }).strict();
 const RequestBody = z.object({ profile_key: profileKey, label: name.optional() }).strict();
@@ -50,20 +32,20 @@ const SharedBody = z.object({
     ask: z.boolean().optional(),
     javascript: z.boolean().optional(),
     blocked: z.record(z.string().regex(SITE), z.object({ agent: z.string().max(64).optional(), at: z.string().max(40).optional() }).strict())
-      .refine((o) => Object.keys(o).length <= SHARED_BLOCKED_MAX, 'too many blocked sites').optional(),
+      .refine((o) => Object.keys(o).length <= timon.chrome.SHARED_BLOCKED_MAX, 'too many blocked sites').optional(),
   }).strict(),
 }).strict();
 
 const invalid = (res: Response): void => {
-  res.status(400).json(apiError('invalid_request', 'invalid request'));
+  res.status(400).json(timon.kit.apiError('invalid_request', 'invalid request'));
 };
 
 /** A signed-in person's gesture: not a mission, not the extension itself. */
 function personOf(req: Request, res: Response): { id: string } | null {
-  if (!requireAuth(req, res)) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
   const auth = req.auth!;
   if (auth.kind === 'api-token' || auth.kind === 'chrome-extension' || !auth.user) {
-    res.status(403).json(apiError('extension_pairing_person_only', 'Approving a pairing is a person\'s gesture.'));
+    res.status(403).json(timon.kit.apiError('extension_pairing_person_only', 'Approving a pairing is a person\'s gesture.'));
     return null;
   }
   return { id: auth.user.id };
@@ -77,7 +59,7 @@ function administratorOf(req: Request, res: Response): { id: string } | null {
   const who = personOf(req, res);
   if (!who) return null;
   if (!req.auth?.isSuperadmin) {
-    res.status(403).json(apiError('administrator_only', 'Changing the browsers of this computer is for an administrator.'));
+    res.status(403).json(timon.kit.apiError('administrator_only', 'Changing the browsers of this computer is for an administrator.'));
     return null;
   }
   return who;
@@ -86,77 +68,77 @@ function administratorOf(req: Request, res: Response): { id: string } | null {
 export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv; io?: ExternalExtensionsIo } = {}): void {
   // ── Pages ────────────────────────────────────────────────────────────────
 
-  app.get('/api/chrome-extension/pages/autopair', (_req, res) => { res.type('html').send(autopairHtml()); });
-  app.get('/api/chrome-extension/pages/install', (_req, res) => { res.type('html').send(installHtml()); });
-  app.get('/api/chrome-extension/pages/autopair.js', (_req, res) => { res.type('application/javascript').send(autopairScript()); });
+  app.get('/api/chrome-extension/pages/autopair', (_req, res) => { res.type('html').send(timon.chrome.autopairHtml()); });
+  app.get('/api/chrome-extension/pages/install', (_req, res) => { res.type('html').send(timon.chrome.installHtml()); });
+  app.get('/api/chrome-extension/pages/autopair.js', (_req, res) => { res.type('application/javascript').send(timon.chrome.autopairScript()); });
 
   // The extension's welcome screen looks for Timon on the usual ports with this: no credential, nothing but the product's name.
   // Through the app's relay, `pairing` is false: the extension would otherwise take the app's port for a local daemon and offer
   // a local pairing that the relay refuses (no autopair route, `pair` wants a remote origin). Remote pairing never asks `hello`.
-  app.get('/api/chrome-extension/hello', (req, res) => { res.json({ product: 'timon', pairing: !isAppRelayRequest(req) }); });
+  app.get('/api/chrome-extension/hello', (req, res) => { res.json({ product: 'timon', pairing: !timon.chrome.isAppRelayRequest(req) }); });
 
   app.post('/api/chrome-extension/autopair/absent', (req, res) => {
     const body = AbsentBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res);
-    res.json({ ok: markAutopairAbsent(body.data.code) });
+    res.json({ ok: timon.chrome.markAutopairAbsent(body.data.code) });
   });
 
   // ── The extension redeems a code the daemon issued for its profile ───────
 
   app.post('/api/chrome-extension/autopair', (req, res) => {
-    const keys = throttleKeys(req, 'chrome-extension-pair', null);
-    const verdict = checkThrottle(keys);
-    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const keys = timon.chrome.throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = timon.chrome.checkThrottle(keys);
+    if (!verdict.allowed) return timon.chrome.sendThrottled(res, verdict);
     const body = AutopairBody.safeParse(req.body ?? {});
-    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    const extensionId = timon.chrome.extensionIdOfOrigin(req.headers.origin);
     if (!body.success || !extensionId) return invalid(res);
     const refuse = () => {
-      noteAuthFailure(req, keys);
-      res.status(401).json(apiError('invalid_code', 'invalid_code'));
+      timon.chrome.noteAuthFailure(req, keys);
+      res.status(401).json(timon.kit.apiError('invalid_code', 'invalid_code'));
     };
     // Another extension of the same browser cannot use a code, even a valid one.
-    if (!isKnownExtensionId(extensionId)) return refuse();
-    const outcome = redeemAutopairCode(body.data.code, extensionId, body.data.name ?? 'Chrome', body.data.profile_key, folderOfProfileKey);
+    if (!timon.chrome.isKnownExtensionId(extensionId)) return refuse();
+    const outcome = timon.chrome.redeemAutopairCode(body.data.code, extensionId, body.data.name ?? 'Chrome', body.data.profile_key, timon.chrome.folderOfProfileKey);
     if (!outcome.ok) {
       // The key is not on disk yet: tell the extension to ask again in a moment, without counting a failure.
-      if (outcome.reason === 'retry') { res.status(409).json(apiError('profile_unverified', 'profile_unverified')); return; }
+      if (outcome.reason === 'retry') { res.status(409).json(timon.kit.apiError('profile_unverified', 'profile_unverified')); return; }
       return refuse();
     }
-    rememberPairedProfile(outcome.row.id, outcome.browserKey, outcome.profileDir, body.data.profile_key, body.data.name ?? 'Chrome');
-    dbApi.insertAuditLog({ userId: outcome.row.user_id, action: 'chrome_extension.autopair', target: `extension:${extensionId}`, ip: auditIp(req) });
+    timon.chrome.rememberPairedProfile(outcome.row.id, outcome.browserKey, outcome.profileDir, body.data.profile_key, body.data.name ?? 'Chrome');
+    timon.chrome.db.insertAuditLog({ userId: outcome.row.user_id, action: 'chrome_extension.autopair', target: `extension:${extensionId}`, ip: timon.chrome.auditIp(req) });
     res.status(201).json({ id: outcome.row.id, token: outcome.token, extension_id: extensionId });
   });
 
   // ── The extension asks; a person decides ─────────────────────────────────
 
   app.post('/api/chrome-extension/autopair/requests', (req, res) => {
-    const keys = throttleKeys(req, 'chrome-extension-pair', null);
-    const verdict = checkThrottle(keys);
-    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const keys = timon.chrome.throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = timon.chrome.checkThrottle(keys);
+    if (!verdict.allowed) return timon.chrome.sendThrottled(res, verdict);
     const body = RequestBody.safeParse(req.body ?? {});
-    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    const extensionId = timon.chrome.extensionIdOfOrigin(req.headers.origin);
     if (!body.success || !extensionId) return invalid(res);
-    if (!isKnownExtensionId(extensionId)) { noteAuthFailure(req, keys); res.status(403).json(apiError('extension_unknown', 'this extension is not Timon\'s')); return; }
+    if (!timon.chrome.isKnownExtensionId(extensionId)) { timon.chrome.noteAuthFailure(req, keys); res.status(403).json(timon.kit.apiError('extension_unknown', 'this extension is not Timon\'s')); return; }
     try {
-      const made = createPairRequest(extensionId, body.data.profile_key, body.data.label ?? 'Chrome');
+      const made = timon.chrome.createPairRequest(extensionId, body.data.profile_key, body.data.label ?? 'Chrome');
       res.status(201).json({ id: made.id, secret: made.secret, expires_at: made.expiresAt });
     } catch (err) {
-      if (err instanceof PairRequestLimitError) { res.status(429).json(apiError('pair_requests_limit', 'Too many pairing requests are waiting. Decide them first.')); return; }
+      if (err instanceof timon.chrome.PairRequestLimitError) { res.status(429).json(timon.kit.apiError('pair_requests_limit', 'Too many pairing requests are waiting. Decide them first.')); return; }
       throw err;
     }
   });
 
   app.post('/api/chrome-extension/autopair/requests/:id/claim', (req, res) => {
-    const keys = throttleKeys(req, 'chrome-extension-pair', null);
-    const verdict = checkThrottle(keys);
-    if (!verdict.allowed) return sendThrottled(res, verdict);
+    const keys = timon.chrome.throttleKeys(req, 'chrome-extension-pair', null);
+    const verdict = timon.chrome.checkThrottle(keys);
+    if (!verdict.allowed) return timon.chrome.sendThrottled(res, verdict);
     const body = ClaimBody.safeParse(req.body ?? {});
-    const extensionId = extensionIdOfOrigin(req.headers.origin);
+    const extensionId = timon.chrome.extensionIdOfOrigin(req.headers.origin);
     if (!body.success || !extensionId) return invalid(res);
-    const result = claimPairRequest(String(req.params.id), body.data.secret, extensionId);
-    if (result.status === 'gone') { noteAuthFailure(req, keys); res.status(404).json(apiError('pair_request_not_found', 'pair_request_not_found')); return; }
+    const result = timon.chrome.claimPairRequest(String(req.params.id), body.data.secret, extensionId);
+    if (result.status === 'gone') { timon.chrome.noteAuthFailure(req, keys); res.status(404).json(timon.kit.apiError('pair_request_not_found', 'pair_request_not_found')); return; }
     if (result.status === 'approved') {
-      dbApi.insertAuditLog({ userId: result.row.user_id, action: 'chrome_extension.autopair_claim', target: `extension:${extensionId}`, ip: auditIp(req) });
+      timon.chrome.db.insertAuditLog({ userId: result.row.user_id, action: 'chrome_extension.autopair_claim', target: `extension:${extensionId}`, ip: timon.chrome.auditIp(req) });
       res.json({ status: 'approved', id: result.row.id, token: result.token, extension_id: extensionId });
       return;
     }
@@ -165,7 +147,7 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
 
   app.get('/api/chrome-extension/pair-requests', (req, res) => {
     if (!personOf(req, res)) return;
-    res.json({ requests: listPairRequests() });
+    res.json({ requests: timon.chrome.listPairRequests() });
   });
 
   app.post('/api/chrome-extension/pair-requests/:id', (req, res) => {
@@ -173,9 +155,9 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
     if (!who) return;
     const body = DecideBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res);
-    const ok = decidePairRequest(String(req.params.id), who.id, body.data.decision === 'allow', body.data.name ?? '');
-    if (!ok) { res.status(404).json(apiError('pair_request_not_found', 'This request was already decided or has expired.')); return; }
-    dbApi.insertAuditLog({ userId: who.id, action: `chrome_extension.pair_request_${body.data.decision}`, target: `request:${String(req.params.id)}`, ip: auditIp(req) });
+    const ok = timon.chrome.decidePairRequest(String(req.params.id), who.id, body.data.decision === 'allow', body.data.name ?? '');
+    if (!ok) { res.status(404).json(timon.kit.apiError('pair_request_not_found', 'This request was already decided or has expired.')); return; }
+    timon.chrome.db.insertAuditLog({ userId: who.id, action: `chrome_extension.pair_request_${body.data.decision}`, target: `request:${String(req.params.id)}`, ip: timon.chrome.auditIp(req) });
     res.json({ ok: true });
   });
 
@@ -183,18 +165,18 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
 
   app.get('/api/chrome-extension/everywhere', async (req, res) => {
     if (!personOf(req, res)) return;
-    res.json(await everywhereStatus(everywhere));
+    res.json(await timon.chrome.everywhereStatus(everywhere));
   });
 
   app.post('/api/chrome-extension/everywhere', async (req, res) => {
     const who = administratorOf(req, res);
     if (!who) return;
     try {
-      const { watching: _watching, ...status } = await connectEverywhere(who.id, everywhere);
-      dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_everywhere', target: `browsers:${status.browsers.length}`, ip: auditIp(req) });
+      const { watching: _watching, ...status } = await timon.chrome.connectEverywhere(who.id, everywhere);
+      timon.chrome.db.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_everywhere', target: `browsers:${status.browsers.length}`, ip: timon.chrome.auditIp(req) });
       res.json(status);
     } catch (err) {
-      if (err instanceof EverywhereError) { res.status(409).json(err.code === 'no_store_id' ? apiError('no_extension_source', err.message) : apiError('no_browser', err.message)); return; }
+      if (err instanceof timon.chrome.EverywhereError) { res.status(409).json(err.code === 'no_store_id' ? timon.kit.apiError('no_extension_source', err.message) : timon.kit.apiError('no_browser', err.message)); return; }
       throw err;
     }
   });
@@ -202,8 +184,8 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
   app.delete('/api/chrome-extension/everywhere', async (req, res) => {
     const who = administratorOf(req, res);
     if (!who) return;
-    const status = await disconnectEverywhere(everywhere);
-    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.remove_everywhere', target: 'browsers', ip: auditIp(req) });
+    const status = await timon.chrome.disconnectEverywhere(everywhere);
+    timon.chrome.db.insertAuditLog({ userId: who.id, action: 'chrome_extension.remove_everywhere', target: 'browsers', ip: timon.chrome.auditIp(req) });
     res.json(status);
   });
 
@@ -212,8 +194,8 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
   app.get('/api/chrome-extension/profiles', async (req, res) => {
     const who = personOf(req, res);
     if (!who) return;
-    const page = installPageUrl();
-    res.json({ profiles: profileSetupList(who.id), install: { store: page.store, url: page.url }, everywhere: await everywhereStatus(everywhere) });
+    const page = timon.chrome.installPageUrl();
+    res.json({ profiles: timon.chrome.profileSetupList(who.id), install: { store: page.store, url: page.url }, everywhere: await timon.chrome.everywhereStatus(everywhere) });
   });
 
   app.post('/api/chrome-extension/profiles/add', (req, res) => {
@@ -221,17 +203,17 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
     if (!who) return;
     const body = AddProfileBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res);
-    const job = addExtensionToProfile(who.id, body.data.id);
-    if (!job) { res.status(404).json(apiError('profile_not_found', 'This browser profile was not found on this computer.')); return; }
-    if (job.started) dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_profile', target: 'profile', ip: auditIp(req) });
+    const job = timon.chrome.addExtensionToProfile(who.id, body.data.id);
+    if (!job) { res.status(404).json(timon.kit.apiError('profile_not_found', 'This browser profile was not found on this computer.')); return; }
+    if (job.started) timon.chrome.db.insertAuditLog({ userId: who.id, action: 'chrome_extension.add_profile', target: 'profile', ip: timon.chrome.auditIp(req) });
     res.status(202).json({ started: job.started });
   });
 
   app.get('/api/chrome-extension/autonomy', (req, res) => {
     const who = personOf(req, res);
     if (!who) return;
-    const state = getSharedSettings(who.id);
-    res.json({ enabled: state?.settings.enabled !== false, consented_at: autonomyConsent(who.id) });
+    const state = timon.chrome.getSharedSettings(who.id);
+    res.json({ enabled: state?.settings.enabled !== false, consented_at: timon.chrome.autonomyConsent(who.id) });
   });
 
   app.put('/api/chrome-extension/autonomy', (req, res) => {
@@ -240,11 +222,11 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
     const body = AutonomyBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res);
     try {
-      const state = setAutonomyByPerson(who.id, body.data.enabled, body.data.consent === true);
-      dbApi.insertAuditLog({ userId: who.id, action: body.data.enabled ? 'chrome_extension.autonomy_on' : 'chrome_extension.autonomy_off', target: 'all-profiles', ip: auditIp(req) });
-      res.json({ enabled: state.settings.enabled, consented_at: autonomyConsent(who.id) });
+      const state = timon.chrome.setAutonomyByPerson(who.id, body.data.enabled, body.data.consent === true);
+      timon.chrome.db.insertAuditLog({ userId: who.id, action: body.data.enabled ? 'chrome_extension.autonomy_on' : 'chrome_extension.autonomy_off', target: 'all-profiles', ip: timon.chrome.auditIp(req) });
+      res.json({ enabled: state.settings.enabled, consented_at: timon.chrome.autonomyConsent(who.id) });
     } catch (err) {
-      if (err instanceof ConsentRequiredError) { res.status(400).json(apiError('consent_required', 'Read and accept what agents may do in Chrome first.')); return; }
+      if (err instanceof timon.chrome.ConsentRequiredError) { res.status(400).json(timon.kit.apiError('consent_required', 'Read and accept what agents may do in Chrome first.')); return; }
       throw err;
     }
   });
@@ -252,24 +234,24 @@ export function registerPairingRoutes(app: Router, everywhere: { ctx?: ChromeEnv
   app.post('/api/chrome-extension/connect-profiles', async (req, res) => {
     const who = personOf(req, res);
     if (!who) return;
-    const result = await openPairingPages(who.id);
-    dbApi.insertAuditLog({ userId: who.id, action: 'chrome_extension.connect_profiles', target: `profiles:${result.opened.length}`, ip: auditIp(req) });
+    const result = await timon.chrome.openPairingPages(who.id);
+    timon.chrome.db.insertAuditLog({ userId: who.id, action: 'chrome_extension.connect_profiles', target: `profiles:${result.opened.length}`, ip: timon.chrome.auditIp(req) });
     res.json(result);
   });
 
   // ── Settings shared between the person's profiles (the extension, on its token) ──
 
   app.get('/api/chrome-extension/agents-settings', (req, res) => {
-    const state = getSharedSettings(extensionGrant(req)!.user.id);
+    const state = timon.chrome.getSharedSettings(timon.chrome.extensionGrant(req)!.user.id);
     res.json(state ? { rev: state.rev, settings: state.settings } : { rev: 0, settings: null });
   });
 
   app.put('/api/chrome-extension/agents-settings', (req, res) => {
     const body = SharedBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(res);
-    const grant = extensionGrant(req)!;
-    const state = putSharedSettings(grant.user.id, body.data.settings);
-    dbApi.insertAuditLog({ userId: grant.user.id, action: 'chrome_extension.shared_settings', target: `extension:${grant.token.extension_id}`, ip: auditIp(req) });
+    const grant = timon.chrome.extensionGrant(req)!;
+    const state = timon.chrome.putSharedSettings(grant.user.id, body.data.settings);
+    timon.chrome.db.insertAuditLog({ userId: grant.user.id, action: 'chrome_extension.shared_settings', target: `extension:${grant.token.extension_id}`, ip: timon.chrome.auditIp(req) });
     res.json({ rev: state.rev, settings: state.settings });
   });
 }

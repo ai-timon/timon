@@ -227,6 +227,10 @@
     {
       "pkg": "@timon-ai/plugin-projects",
       "source": "../plugins/projects"
+    },
+    {
+      "pkg": "@timon-ai/plugin-chrome-extension",
+      "source": "../plugins/chrome-extension"
     }
   ]
 }

@@ -17,15 +17,17 @@ process.env.TIMON_HOME = HOME;
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({ version: 1, authThrottle: { maxAttempts: 50, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 } }));
 
-await import('../../../tests/helpers/paid-license.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerChromeExtensionRoutes } = await import('./routes.js');
-const { registerAutonomousRoutes } = await import('./autonomous-routes.js');
-const { registerPairingRoutes } = await import('./pairing-routes.js');
-const auto = await import('../../chrome-extension/autonomous.js');
-const { dbApi, db } = await import('../../db.js');
-const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
+await import('../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerAutonomousRoutes } = await import('../../../plugins/chrome-extension/src/autonomous-routes.js');
+const { registerPairingRoutes } = await import('../../../plugins/chrome-extension/src/pairing-routes.js');
+const auto = await import('../chrome-extension/autonomous.js');
+const { dbApi, db } = await import('../db.js');
+const { hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
 
 const TOKEN = 'witness-daemon-token';
 const PASSWORD = 'super-secret';
@@ -532,7 +534,7 @@ test('autonomous: an extension that never reconnects, a browser that does not st
   assert.equal(failed.json.code, 'profile_open_failed');
 
   // Known to the browser, never paired: Timon opens its pairing page; the page finds no extension and says so.
-  const { markAutopairAbsent } = await import('../../chrome-extension/autopair.js');
+  const { markAutopairAbsent } = await import('../chrome-extension/autopair.js');
   const pages: string[] = [];
   fakeMachine(async (p) => { pages.push(p.dir); });
   auto.setProfileHost({ list: () => DISK, find: () => null, open: async (p, url) => { pages.push(`${p.dir} ${url}`); markAutopairAbsent(String(url).split('#c=')[1]!); } });
@@ -577,7 +579,7 @@ test('autonomous: switch_profile on a profile without the extension waits for th
   auto.resetAutonomous();
   db.prepare('DELETE FROM chrome_autonomous_profiles').run();
   db.prepare('DELETE FROM chrome_autonomous_choice').run();
-  const { markAutopairAbsent, redeemAutopairCode } = await import('../../chrome-extension/autopair.js');
+  const { markAutopairAbsent, redeemAutopairCode } = await import('../chrome-extension/autopair.js');
   let installed = false;
   const pages: string[] = [];
   auto.setProfileHost({
@@ -609,7 +611,7 @@ test('autonomous: switch_profile on a profile without the extension waits for th
 test('autonomous: switch_profile on a profile that stays without the extension ends with the install explanation', async () => {
   auto.resetAutonomous();
   db.prepare('DELETE FROM chrome_autonomous_profiles').run();
-  const { markAutopairAbsent } = await import('../../chrome-extension/autopair.js');
+  const { markAutopairAbsent } = await import('../chrome-extension/autopair.js');
   auto.setProfileHost({ list: () => DISK, find: () => null, installed: () => false, open: async (_p, url) => { markAutopairAbsent(String(url).split('#c=')[1]!); } });
   await assert.rejects(auto.switchProfile(user.id, 'auto-agent', 'Bare', { openWaitMs: 300, installWaitMs: 400 }),
     (e: Error & { code?: string }) => e.code === 'profile_not_paired' && /not installed in Bare/.test(e.message) && /in one sentence/.test(e.message));
@@ -619,7 +621,7 @@ test('autonomous: switch_profile on a profile that stays without the extension e
 test('autonomous: an extension the folder shows but the page never finds stops after one reopen', async () => {
   auto.resetAutonomous();
   db.prepare('DELETE FROM chrome_autonomous_profiles').run();
-  const { markAutopairAbsent } = await import('../../chrome-extension/autopair.js');
+  const { markAutopairAbsent } = await import('../chrome-extension/autopair.js');
   let opens = 0;
   auto.setProfileHost({ list: () => DISK, find: () => null, installed: () => true, open: async (_p, url) => { opens++; markAutopairAbsent(String(url).split('#c=')[1]!); } });
   const started = Date.now();
@@ -679,7 +681,7 @@ test('autonomous: a connected Chrome outside the profile inventory is listed as 
 
 test('autonomous: when autonomous agents are switched off, list_profiles and switch_profile say so', async () => {
   auto.resetAutonomous();
-  const { putSharedSettings } = await import('../../chrome-extension/shared-settings.js');
+  const { putSharedSettings } = await import('../chrome-extension/shared-settings.js');
   const work = await authorize();
   fakeMachine(async () => {});
   const stream = openStream(work.id);

@@ -19,19 +19,21 @@ const STRANGER_EXT = 'c'.repeat(32);
 process.env.TIMON_CHROME_EXTENSION_IDS = EXT;
 writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({ version: 1, authThrottle: { maxAttempts: 200, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 } }));
 
-await import('../../../tests/helpers/paid-license.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerChromeExtensionRoutes } = await import('./routes.js');
-const { registerAutonomousRoutes } = await import('./autonomous-routes.js');
-const { registerPairingRoutes } = await import('./pairing-routes.js');
-const auto = await import('../../chrome-extension/autonomous.js');
-const pair = await import('../../chrome-extension/autopair.js');
-const { dbApi, db } = await import('../../db.js');
-const { hashSessionToken, SESSION_COOKIE } = await import('../../users/session.js');
-const { extensionIdOfKey, TIMON_EXTENSION_ID } = await import('../../chrome-extension/extension-id.js');
+await import('../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerAutonomousRoutes } = await import('../../../plugins/chrome-extension/src/autonomous-routes.js');
+const { registerPairingRoutes } = await import('../../../plugins/chrome-extension/src/pairing-routes.js');
+const auto = await import('../chrome-extension/autonomous.js');
+const pair = await import('../chrome-extension/autopair.js');
+const { dbApi, db } = await import('../db.js');
+const { hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
+const { extensionIdOfKey, TIMON_EXTENSION_ID } = await import('../chrome-extension/extension-id.js');
 const { readFileSync } = await import('node:fs');
-const { APP_RELAY_HEADER } = await import('../../http-peer.js');
+const { APP_RELAY_HEADER } = await import('../http-peer.js');
 
 const TOKEN = 'witness-daemon-token';
 const PASSWORD = 'super-secret';
@@ -118,7 +120,7 @@ const forgetProfiles = () => { db.prepare('DELETE FROM chrome_autonomous_profile
 const autopair = (code: string, key: string, origin: string | null = EXT_ORIGIN) => call('POST', '/api/chrome-extension/autopair', { ...(origin ? { origin } : {}), body: { code, profile_key: key, name: 'Work' } });
 
 test('the manifest key gives the extension id the daemon knows', () => {
-  const manifest = JSON.parse(readFileSync(new URL('../../../../extensions/chrome/manifest.json', import.meta.url), 'utf8')) as { key: string };
+  const manifest = JSON.parse(readFileSync(new URL('../../../extensions/chrome/manifest.json', import.meta.url), 'utf8')) as { key: string };
   assert.equal(extensionIdOfKey(manifest.key), TIMON_EXTENSION_ID);
 });
 
@@ -414,7 +416,7 @@ test('profiles: states per profile, and "add" installs then pairs without a clic
   assert.equal((await call('GET', '/api/chrome-extension/profiles', { cookie: robin })).json.install && true, true);
 
   assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: 'chrome|Nowhere' } })).status, 404);
-  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: '../../x|y' } })).status, 400);
+  assert.equal((await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: '../x|y' } })).status, 400);
   const added = await call('POST', '/api/chrome-extension/profiles/add', { cookie: robin, body: { id: 'chrome|Profile 2' } });
   assert.equal(added.status, 202);
   assert.equal(added.json.started, true);

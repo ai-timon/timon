@@ -2,7 +2,7 @@
  * The taught-journey routes ("Show Timon once"): every refusal first (anonymous, daemon token, session,
  * an account without the rights), then the paths that must pass. Witness server on 127.0.0.1:0, never :3000.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,14 +20,16 @@ writeFileSync(join(HOME, 'timon.config.json'), JSON.stringify({
   authThrottle: { maxAttempts: 50, windowMs: 60_000, lockoutMs: 150, maxLockoutMs: 300 },
 }));
 
-await import('../../../tests/helpers/paid-license.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerChromeExtensionRoutes } = await import('./routes.js');
-const { registerSkillsRoutes } = await import('./skills-routes.js');
-const { dbApi } = await import('../../db.js');
-const { hashPassword } = await import('../../users/password.js');
-const { SESSION_COOKIE } = await import('../../users/session.js');
+await import('../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerSkillsRoutes } = await import('../../../plugins/chrome-extension/src/skills-routes.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
 
 const TOKEN = 'witness-daemon-token';
 const PASSWORD = 'super-secret';
@@ -169,7 +171,7 @@ test('a journey becomes a skill attached to the agent, with its variables as nam
   assert.match(text, /Type “me@example\.com” into textbox “Email”/);
   assert.match(text, /chrome_tab_act/);
   assert.match(text, /`\{\{password\}\}`: the account password/);
-  const { listSkillAttachments } = await import('../../skill-attachments.js');
+  const { listSkillAttachments } = await import('../skill-attachments.js');
   assert.deepEqual(listSkillAttachments({ scope: 'agent', target: 'scout' }).map((a) => [a.skill, a.mode]), [[made.id, 'include']]);
   // The same name again does not replace it.
   const again = await call('POST', S, { bearer: token, body: journey() });
@@ -194,7 +196,7 @@ test('a routine is a schedule trigger that only notifies, and the list shows it'
   assert.equal(made.routine.tz, 'Europe/Paris');
   assert.equal(made.routine.enabled, true);
   assert.ok(made.routine.next_run_at > Date.now());
-  const { getTriggerRow, parseTrigger } = await import('../../triggers/store.js');
+  const { getTriggerRow, parseTrigger } = await import('../triggers/store.js');
   const trigger = parseTrigger(getTriggerRow(made.routine.id)!)!;
   assert.equal(trigger.source, 'schedule');
   assert.deepEqual(trigger.actions.map((a) => a.type), ['notify'], 'no action that runs an agent');
@@ -207,6 +209,18 @@ test('a routine is a schedule trigger that only notifies, and the list shows it'
   // Another account's routines are not shown to this one.
   const other = (list.json.skills as Array<{ id: string; routine: unknown }>).find((s) => s.id === 'chrome-download-my-invoice')!;
   assert.equal(other.routine, null);
+});
+
+test('without the triggers a routine is refused with its reason, and the journey alone is still taught', async () => {
+  const { resetActiveModules, setPackagedStates } = await import('../kernel/module-state.js');
+  const { token } = await authorize(robin);
+  setPackagedStates(new Map([['@timon/chrome-extension', { active: true, reason: null, options: {} }]]));
+  try {
+    const refused = await call('POST', S, { bearer: token, body: journey({ name: 'Never fires', routine: { every: 'weekday', at: '08:30', tz: 'Europe/Paris' } }) });
+    assert.equal(refused.status, 409, JSON.stringify(refused.json));
+    assert.equal(refused.json.code, 'triggers_absent');
+    assert.equal((await call('POST', S, { bearer: token, body: journey({ name: 'Never fires' }) })).status, 201, 'nothing was written by the refused one');
+  } finally { resetActiveModules(); }
 });
 
 test('the preflight of a paired extension admits POST on the skills path', async () => {

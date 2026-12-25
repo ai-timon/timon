@@ -1,24 +1,29 @@
-'use client';
+/**
+ * Browser half of the Chrome side panel: the pane that connects the Chrome
+ * profiles and lists their tokens, and the home's card, shown while no profile
+ * is connected.
+ */
+import { createElement, lazy, Suspense } from 'react';
+import { installPackageStyles, registerCockpitCard, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
+import { t } from './strings.js';
 
-import dynamic from 'next/dynamic';
-import { CHROME_EXTENSION_MODULE } from '@/lib/chrome-extension/pairing';
-import type { BundledClientPlugin } from './types';
-import { registerWidget } from './widget';
-import { t } from '@/lib/i18n';
-import { widgetPicto } from './widget-pictos';
+const PLUGIN = 'chrome-extension';
 
-// Loaded on demand (docs/BUNDLE-SIZE.md): only the settings dialog shows it.
-const ConnectChromeCard = dynamic(() => import('./chrome-extension/connect-chrome').then((m) => m.ConnectChromeCard), { ssr: false });
-const ChromeExtensionSettings = dynamic(() => import('./chrome-extension/settings').then((m) => m.ChromeExtensionSettings), { ssr: false });
+// Only the settings dialog and the home show them.
+const Settings = lazy(() => import('./settings.js').then((m) => ({ default: m.ChromeExtensionSettings })));
+const ConnectCard = lazy(() => import('./connect-chrome.js').then((m) => ({ default: m.ConnectChromeCard })));
 
-function ConnectChromeCardWidget() { return <ConnectChromeCard />; }
-
-/** Client half of `@timon/chrome-extension`: the pane that authorizes the Chrome side panel and lists its tokens. */
-export const chromeExtensionClient: BundledClientPlugin = {
-  module: CHROME_EXTENSION_MODULE,
-  apply(ctx) {
-    ctx.register({ slot: 'settings.section' }, ChromeExtensionSettings);
-    // The home's card while no Chrome profile is connected (it disappears by itself once one is).
-    registerWidget(ctx, { key: 'connect', widget: { title: t('chromeExtension.connect.card.title'), icon: widgetPicto('chrome'), description: t('chromeExtension.connect.card.body'), zone: 'gauche', height: 220, minHeight: 150 }, Component: ConnectChromeCardWidget });
-  },
-};
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  ctx.effect(() => ctx.slots.register({ slot: 'settings.section' }, scopedToPackage(PLUGIN, () => <Suspense fallback={null}><Settings /></Suspense>)));
+  registerCockpitCard(ctx, {
+    key: 'connect',
+    widget: {
+      title: t('connect.card.title'), description: t('connect.card.body'), zone: 'gauche', height: 220, minHeight: 150,
+      // The place a person gave the card while the panel was a module.
+      formerIds: ['plugin:@timon/chrome-extension:connect'],
+    },
+    Component: scopedToPackage(PLUGIN, () => <Suspense fallback={null}><ConnectCard /></Suspense>),
+  });
+}

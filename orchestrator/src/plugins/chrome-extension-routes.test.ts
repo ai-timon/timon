@@ -3,7 +3,7 @@
  * revoked token, expired code, wrong origin), then the paths that must pass.
  * Witness server on 127.0.0.1:0, never :3000.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,18 +28,20 @@ for (const [name, extra] of [['mascot-bot', { look: { shape: 'hex', color: '#3fa
   writeFileSync(join(HOME, 'agents', name, 'config.json'), JSON.stringify({ cwd: HOME, ...extra }));
 }
 
-await import('../../../tests/helpers/paid-license.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerChromeExtensionRoutes } = await import('./routes.js');
-const { registerGroupRoutes } = await import('./group-routes.js');
-const store = await import('../../chrome-extension/store.js');
-const { truncateUtf8, composeExtensionInput, PAGE_CONTEXT_MAX_BYTES, PAGE_CONTEXT_TOTAL_MAX_BYTES, PAGE_CONTEXT_MAX_PAGES } = await import('../../chrome-extension/page-context.js');
-const { isChromeOrigin, CHROME_ORIGIN } = await import('../../chrome-extension/origin.js');
-const { resetThrottle } = await import('../../users/login-throttle.js');
-const { dbApi } = await import('../../db.js');
-const { hashPassword } = await import('../../users/password.js');
-const { SESSION_COOKIE } = await import('../../users/session.js');
+await import('../../tests/helpers/paid-license.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerGroupRoutes } = await import('../../../plugins/chrome-extension/src/group-routes.js');
+const store = await import('../chrome-extension/store.js');
+const { truncateUtf8, composeExtensionInput, PAGE_CONTEXT_MAX_BYTES, PAGE_CONTEXT_TOTAL_MAX_BYTES, PAGE_CONTEXT_MAX_PAGES } = await import('../chrome-extension/page-context.js');
+const { isChromeOrigin, CHROME_ORIGIN } = await import('../chrome-extension/origin.js');
+const { resetThrottle } = await import('../users/login-throttle.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
 
 const TOKEN = 'witness-daemon-token';
 const PASSWORD = 'super-secret';
@@ -52,7 +54,7 @@ app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
 // A stand-in speech service: echoes the text, and fails on demand.
-const { SynthesisError } = await import('../../chrome-extension/voice.js');
+const { SynthesisError } = await import('../chrome-extension/voice.js');
 registerChromeExtensionRoutes(app, {
   synthesize: async (text) => {
     if (text === 'down') throw new SynthesisError('unavailable', 'connection refused');
@@ -135,7 +137,7 @@ test('the daemon-token, a session and a mission token do not open the extension 
   assert.equal((await call('GET', '/api/chrome-extension/agents', { bearer: TOKEN })).status, 401);
   assert.equal((await call('GET', '/api/chrome-extension/agents', { cookie: robin })).status, 401);
   const raw = 'mission-token-for-extension-test';
-  dbApi.createApiToken({ tokenHash: (await import('../../users/session.js')).hashSessionToken(raw), userId: dbApi.getActiveSuperadmin()!.id, scope: 'mission', label: 'test' });
+  dbApi.createApiToken({ tokenHash: (await import('../users/session.js')).hashSessionToken(raw), userId: dbApi.getActiveSuperadmin()!.id, scope: 'mission', label: 'test' });
   assert.equal((await call('GET', '/api/chrome-extension/agents', { bearer: raw })).status, 401);
 });
 
@@ -180,9 +182,9 @@ test('a revoked token is refused at once', async () => {
 });
 
 test('a licence that stops serving an account stops its extension token, and gives it back with the licence', async () => {
-  const { setLicenseState } = await import('../../license/runtime.js');
-  const { unlicensed } = await import('../../license/license.js');
-  const { paidTestLicense } = await import('../../../tests/helpers/paid-license.js');
+  const { setLicenseState } = await import('../license/runtime.js');
+  const { unlicensed } = await import('../license/license.js');
+  const { paidTestLicense } = await import('../../tests/helpers/paid-license.js');
   const member = await authorize(bob);
   const owner = await authorize(robin);
   try {
@@ -248,7 +250,7 @@ test('an expired code is refused', async () => {
 });
 
 test('pairing is throttled by address', async () => {
-  const { resetThrottle: reset } = await import('../../users/login-throttle.js');
+  const { resetThrottle: reset } = await import('../users/login-throttle.js');
   reset();
   let last = 0;
   for (let i = 0; i < 60 && last !== 429; i++) {
@@ -379,7 +381,7 @@ test('the Chrome origin is recognisable on a persisted event', () => {
 
 // ── Lent tabs ──────────────────────────────────────────────────────────────
 
-const lease = await import('../../chrome-extension/tab-lease.js');
+const lease = await import('../chrome-extension/tab-lease.js');
 const LENT_MISSION = '33333333-3333-4333-8333-333333333333';
 
 function seedMission(id: string, userId: string, origin: object | null): void {
@@ -388,7 +390,7 @@ function seedMission(id: string, userId: string, origin: object | null): void {
 }
 async function missionToken(id: string, userId: string): Promise<string> {
   const raw = `mission-token-${id}`;
-  const { hashSessionToken } = await import('../../users/session.js');
+  const { hashSessionToken } = await import('../users/session.js');
   dbApi.createApiToken({ tokenHash: hashSessionToken(raw), userId, scope: 'mission', label: 'test', missionId: id });
   return raw;
 }
@@ -488,7 +490,7 @@ test('conversations: without an agent, the recent ones of every visible agent, n
 });
 
 test('projects: each one carries its pole (workspace), or null when it has none', async () => {
-  const { createProject } = await import('../../projects.js');
+  const { createProject } = await import('../projects.js');
   dbApi.insertWorkspace({ slug: 'clients', name: 'Clients', color: '#112233', lead_agent: null });
   createProject('pole-in', { name: 'In', workspace: 'Clients' });
   createProject('pole-out', { name: 'Out' });
@@ -558,7 +560,7 @@ const FORM = { questions: [
 ] };
 
 async function raiseCard(owner: string, tool: string, input: unknown): Promise<{ missionId: string; decided: Promise<{ behavior: string; updatedInput?: unknown }>; cardId: () => string }> {
-  const { requestPermission, listPending } = await import('../../permissions.js');
+  const { requestPermission, listPending } = await import('../permissions.js');
   const missionId = randomUUID();
   dbApi.createMission(missionId, 'control-bot', 'a long private brief', { channel: 'chrome' }, owner);
   const decided = requestPermission({ mission_id: missionId, agent: 'control-bot', tool_name: tool, input, tool_use_id: `tu-${missionId}` });
@@ -636,7 +638,7 @@ test('a tool permission shows one line and is allowed or refused once', async ()
 test('a command to decide can be allowed or dismissed, never pasted, and only by its owner', async () => {
   const missionId = randomUUID();
   dbApi.createMission(missionId, 'control-bot', 'brief', { channel: 'chrome' }, robinId);
-  const { createCommandRequest } = await import('../../command-requests/requests.js');
+  const { createCommandRequest } = await import('../command-requests/requests.js');
   const id = randomUUID();
   createCommandRequest({ id, mission: dbApi.getMission(missionId)!, owner: dbApi.getUserById(robinId)!, command: 'sudo make install', model: 'mcp-bridge' });
   const { token: robinToken } = await authorize(robin);
@@ -705,7 +707,7 @@ test('tasks: the body is validated, the project must exist', async () => {
 });
 
 test('tasks: a task is created through the Kanban path, with the page fenced as data and the capture attached', async () => {
-  const { createProject } = await import('../../projects.js');
+  const { createProject } = await import('../projects.js');
   createProject('cap-proj', { name: 'Cap' });
   const { token } = await authorize(robin);
   // 1x1 transparent PNG.
@@ -731,6 +733,23 @@ test('tasks: a task is created through the Kanban path, with the page fenced as 
   // Another account does not see it.
   const other = await authorize(bob, OTHER_EXT);
   assert.equal((await call('GET', `/api/chrome-extension/tasks?id=${task.id}`, { bearer: other.token, origin: `chrome-extension://${OTHER_EXT}` })).status, 404);
+});
+
+test('tasks: without the board neither a task nor an idea is kept, and the refusal says why', async () => {
+  const { resetActiveModules, setPackagedStates } = await import('../kernel/module-state.js');
+  const { token } = await authorize(robin);
+  const tasks = dbApi.listTasks().length;
+  setPackagedStates(new Map([['@timon/chrome-extension', { active: true, reason: null, options: {} }]]));
+  try {
+    for (const idea_only of [false, true]) {
+      const res = await call('POST', '/api/chrome-extension/tasks', { bearer: token, origin: EXT_ORIGIN, body: { project: 'cap-proj', title: 'Lost?', idea_only } });
+      assert.equal(res.status, 409, JSON.stringify(res.json));
+      assert.equal(res.json.code, 'board_absent');
+      assert.match(String(res.json.error), /Kanban plugin is off or uninstalled/);
+    }
+    assert.equal((await call('POST', '/api/chrome-extension/tasks', { body: { project: 'cap-proj', title: 'Lost?' } })).status, 401, 'an anonymous request learns nothing of it');
+  } finally { resetActiveModules(); }
+  assert.equal(dbApi.listTasks().length, tasks);
 });
 
 test('tasks: marked points land in the brief, fenced, and a malformed list is refused', async () => {
@@ -810,7 +829,7 @@ test('clips: keep, find (accents and case ignored, every word), list and delete'
 });
 
 test('clips: a project must exist, the body is validated, and another account never sees them', async () => {
-  const { createProject } = await import('../../projects.js');
+  const { createProject } = await import('../projects.js');
   createProject('clip-proj', { name: 'Clip project' });
   const mine = (await authorize(robin)).token;
   const theirs = (await authorize(bob)).token;
@@ -849,7 +868,7 @@ test('group message: anonymous callers and every credential but the extension to
   assert.equal((await call('POST', GROUP_URL, { bearer: TOKEN, body })).status, 401);
   assert.equal((await call('POST', GROUP_URL, { cookie: robin, body })).status, 401);
   const raw = 'mission-token-for-group-test';
-  dbApi.createApiToken({ tokenHash: (await import('../../users/session.js')).hashSessionToken(raw), userId: dbApi.getActiveSuperadmin()!.id, scope: 'mission', label: 'test' });
+  dbApi.createApiToken({ tokenHash: (await import('../users/session.js')).hashSessionToken(raw), userId: dbApi.getActiveSuperadmin()!.id, scope: 'mission', label: 'test' });
   assert.equal((await call('POST', GROUP_URL, { bearer: raw, body })).status, 401);
 });
 
@@ -872,7 +891,7 @@ test('group message: the body is checked, and unknown agents and projects are re
 
 test('group message: a project is reached through its orchestrator, and one without is refused', async () => {
   const { mkdirSync } = await import('node:fs');
-  const { createProject } = await import('../../projects.js');
+  const { createProject } = await import('../projects.js');
   createProject('grp-team', { name: 'Team' });
   createProject('grp-empty', { name: 'Empty' });
   for (const [name, role] of [['grp-orc', 'orchestrator'], ['grp-worker', 'coder']] as const) {
@@ -905,7 +924,7 @@ test('group message: a conversation to continue must exist and belong to that ag
 
 test('group tab lock: a tab goes to one member at a time, and is free once let go', async () => {
   lease.resetLeases();
-  const { registerGroup, resetGroups } = await import('../../chrome-extension/group.js');
+  const { registerGroup, resetGroups } = await import('../chrome-extension/group.js');
   resetGroups();
   const user = dbApi.getActiveSuperadmin()!;
   const [ann, bob, loner] = [randomUUID(), randomUUID(), randomUUID()];

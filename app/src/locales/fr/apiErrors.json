@@ -27,6 +27,8 @@
     "prompt_mode_invalid": "Le mode de prompt doit être full ou bare.",
     "unknown": "Une erreur est survenue.",
     "http_status": "HTTP {status}",
+    "board_absent": "Le plugin Kanban est désactivé ou désinstallé : aucune tâche ni idée ne peut être gardée.",
+    "triggers_absent": "Le plugin Déclencheurs est désactivé ou désinstallé : enseignez le parcours sans routine.",
     "module_unavailable": "Cette fonctionnalité n'est pas disponible sur cette installation : le module qui la sert est désactivé ou absent.",
     "daemon_html_response": "Le daemon a répondu HTTP {status} avec une page web au lieu de données.",
     "not_found": "Introuvable.",

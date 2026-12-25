@@ -7,7 +7,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   actionOf, authorizeExtension, extensionIdFromSearch, getProfiles, isExtensionId, listExtensionTokens, needsConnectCard, sendPairToken, setAutonomy, setEverywhere,
-} from './pairing';
+} from '../../../plugins/chrome-extension/src/pairing';
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
 const g = globalThis as Record<string, unknown>;
@@ -136,19 +136,19 @@ test('an unreadable profile list is null, never an empty list that would show th
 });
 
 test('the connect screen never asks for an extension id, the manual form is folded under Advanced', () => {
-  const dir = new URL('../../plugins-client/chrome-extension/', import.meta.url);
+  const dir = new URL('../../../plugins/chrome-extension/src/', import.meta.url);
   const panel = readFileSync(new URL('connect-chrome.tsx', dir), 'utf8');
   assert.doesNotMatch(panel, /isExtensionId|extensionId|<input[^>]*type="text"|idLabel/, 'no id to type on the one screen');
   const settings = readFileSync(new URL('settings.tsx', dir), 'utf8');
   const advanced = settings.indexOf('<details');
   assert.ok(advanced > settings.indexOf('<ConnectChromePanel />'), 'the connect screen comes first');
-  assert.ok(settings.indexOf("chromeExtension.authorize.idLabel") > advanced, 'the id field is inside the folded Advanced section');
-  assert.doesNotMatch(settings, /createPairingCode|chromeExtension\.code\./, 'the one-time code is no longer under Advanced');
+  assert.ok(settings.indexOf("authorize.idLabel") > advanced, 'the id field is inside the folded Advanced section');
+  assert.doesNotMatch(settings, /createPairingCode|'code\./, 'the one-time code is no longer under Advanced');
   assert.match(settings.slice(advanced), /<TokenList/, 'the tokens to revoke stay under Advanced');
 });
 
 test('the requests to approve and the one-time code sit in the same block, at the top of the connect screen', () => {
-  const dir = new URL('../../plugins-client/chrome-extension/', import.meta.url);
+  const dir = new URL('../../../plugins/chrome-extension/src/', import.meta.url);
   const block = readFileSync(new URL('connect-browser.tsx', dir), 'utf8');
   assert.ok(block.indexOf('<PairRequests />') > 0 && block.indexOf('<PairRequests />') < block.indexOf('<CodeSteps />'), 'requests first, then the code steps');
   assert.match(block, /createPairingCode/);
@@ -181,13 +181,13 @@ test('a daemon that does not report the offer yet reads as "not available", neve
 });
 
 test('the main button is disabled with the publication notice while no store id exists, and removal appears only once placed', () => {
-  const dir = new URL('../../plugins-client/chrome-extension/', import.meta.url);
+  const dir = new URL('../../../plugins/chrome-extension/src/', import.meta.url);
   const panel = readFileSync(new URL('connect-chrome.tsx', dir), 'utf8');
   assert.match(panel, /disabled=\{!everywhere\.available \|\| busy \|\| everywhere\.placed\}/);
-  assert.match(panel, /\{!everywhere\.available && <p[^>]*>\{t\('chromeExtension\.connect\.everywhere\.unavailable'\)\}/);
+  assert.match(panel, /\{!everywhere\.available && <p[^>]*>\{t\('connect\.everywhere\.unavailable'\)\}/);
   assert.match(panel, /\{everywhere\.placed && \(\s*<Button/);
-  const locale = JSON.parse(readFileSync(new URL('../../locales/en/chromeExtension.json', import.meta.url), 'utf8')) as { chromeExtension: { connect: { everywhere: Record<string, string> } } };
-  assert.match(locale.chromeExtension.connect.everywhere.unavailable!, /Chrome Web Store/);
-  assert.match(locale.chromeExtension.connect.everywhere.intro!, /enable the extension in each profile/);
-  assert.match(locale.chromeExtension.connect.everywhere.removeHint!, /already installed stays/);
+  const locale = JSON.parse(readFileSync(new URL('../../../plugins/chrome-extension/locales/en.json', import.meta.url), 'utf8')) as { connect: { everywhere: Record<string, string> } };
+  assert.match(locale.connect.everywhere.unavailable!, /Chrome Web Store/);
+  assert.match(locale.connect.everywhere.intro!, /enable the extension in each profile/);
+  assert.match(locale.connect.everywhere.removeHint!, /already installed stays/);
 });
