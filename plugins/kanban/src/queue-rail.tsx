@@ -1,24 +1,12 @@
-'use client';
-
-import { ChatLink } from '@/components/chat/chat-link';
-import { Tile } from '@/components/tile';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { useChatRail } from '@/components/chat/chat-rails';
-import { t } from '@/lib/i18n';
-import { chatHref } from '@/lib/chat-island-params';
-import { ALL_FILTER } from '@/lib/kanban-filters';
-import { filterQueueByProject, queueMissionIds, readQueueRailProject, writeQueueRailProject } from '@/lib/queue-rail-filter';
-import { sharedGet } from '@/lib/shared-read';
-import { useEffect, useMemo, useState } from 'react';
-import { sseOn } from '@/lib/sse-stream';
-import { startSecondaryPoll } from '@/lib/secondary-poll';
-import { missionActivity } from '@/lib/mission-activity';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
+/** The "Tasks" card: what runs and what waits on the board, one project or all. */
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { BrandMark } from '@/components/brand-mark';
-import { useBackendCatalog } from '@/lib/backends';
-import { taskRunView, type TaskRunBy, type TaskRunView } from '@/lib/task-runner';
-import { useAgentLabels } from '@/lib/agent-label';
+import {
+  ALL_FILTER, ChatLink, chatHref, machineScopedStorage, missionActivity, sharedGet, sseOn, startSecondaryPoll, taskRunView, useAgentLabels, useChatRail,
+  type TaskRunBy, type TaskRunView, type WidgetProps,
+} from '@timon/system';
+import { BrandMark, t, Tile, useBackendCatalog } from '@timon/ui';
+import { filterQueueByProject, queueMissionIds, readQueueRailProject, writeQueueRailProject } from './queue-rail-filter.js';
 
 type Mission = {
   id: string;

@@ -132,7 +132,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       // widget: first placed in the middle of the top bar (TODO #479).
       ['plugin:@timon/agents:working', 'Working agents', 'topbar.center.widget', 300, 120],
       ['plugin:@timon/agents:notifications', 'Notification center', 'agents.left.widget', 520, 200],
-      ['plugin:@timon/agents:tasks', 'Task queue', 'agents.right.widget', 400, 180],
       ['plugin:@timon/agents:injections', 'Agent injections', 'droite', 420, 200],
       ['plugin:@timon/missions:recent', 'Recent missions', 'gauche', 300, 150],
       // Its default surface is the chat rail: the card only talks about an

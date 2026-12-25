@@ -44,7 +44,7 @@ test('the board comes and goes with its package: pages, entries, column, cards, 
   assert.deepEqual(mine().sort(), [
     'page:/kanban', 'page:/kanban/pipelines', 'nav.item:/kanban', 'nav.item:/kanban/pipelines',
     'kanban.column:todo',
-    'cockpit.widget:todo', 'cockpit.widget:project-todo', 'cockpit.widget:pull-requests', 'cockpit.widget:landings',
+    'cockpit.widget:todo', 'cockpit.widget:project-todo', 'cockpit.widget:pull-requests', 'cockpit.widget:landings', 'cockpit.widget:tasks',
     'task.form: (default)', 'kanban.card: (default)', 'todo.form: (default)', 'kanban.todo.landing: (default)', 'kanban.job.dialog: (default)',
     'forge.publish.dialog: (default)', 'forge.conflict.dialog: (default)', 'kanban.pull.dialog: (default)', 'kanban.pipeline.editor: (default)',
     'project.settings:pull-requests', 'project.settings:contributor-conflicts', 'project.settings:default-pipeline', 'project.settings:pipeline-adjustments',
@@ -64,9 +64,29 @@ test('its cards keep their title, their size and the place they had as a module'
       ['project-todo', 'Project TO DO', 'droite', 300, 160, ['plugin:@timon/kanban:project-todo']],
       ['pull-requests', 'Pull requests', 'droite', 320, 160, ['plugin:@timon/kanban:pull-requests']],
       ['landings', 'Jobs', 'droite', 320, 160, ['plugin:@timon/kanban:landings']],
+      ['tasks', 'Task queue', 'agents.right.widget', 400, 180, ['plugin:@timon/agents:tasks']],
     ],
   );
   unmount();
+});
+
+test('the task queue is in the cockpit of a fresh install, keeps the place it was given, and leaves with the board', async (t) => {
+  const { mount, mountWithout, slots } = await setup(t);
+  const { buildWidgetCatalog } = await import('@/components/widget-host/widget-catalog');
+  const { defaultZoneForSlot } = await import('@/components/cockpit/cockpit-zones');
+  const { mergeWorkspaceWidgets } = await import('@/components/widget-host/widget-defaults');
+  const catalog = () => buildWidgetCatalog([], slots.slotEntries('cockpit.widget').map((e) => (
+    { registrationId: e.id, pluginId: e.pluginId, key: e.key, slot: 'cockpit.widget', options: e.widget, official: true }
+  )), defaultZoneForSlot);
+  const placed = (saved: unknown) => mergeWorkspaceWidgets(saved, catalog(), '/').filter((w) => !w.removed && w.id.endsWith(':tasks')).map((w) => [w.id, w.rail]);
+  const alone = mountWithout();
+  assert.deepEqual(placed(null), [], 'no board, no queue');
+  alone();
+  const unmount = await mount();
+  assert.deepEqual(placed(null), [['plugin:kanban:tasks', 'droite']]);
+  assert.deepEqual(placed([{ id: 'plugin:@timon/agents:tasks', rail: 'gauche', rang: 0, hauteur: 300 }]), [['plugin:kanban:tasks', 'gauche']]);
+  unmount();
+  assert.deepEqual(placed(null), []);
 });
 
 test('the TO DO column hides through ui.hidden, the menu entries with their zone, the page with the grants', async (t) => {

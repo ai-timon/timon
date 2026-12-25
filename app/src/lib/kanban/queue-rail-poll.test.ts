@@ -78,8 +78,8 @@ test('the rail reads one at a time, never while hidden, and filters a project wi
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
-  const { getLocale, setLocale } = await import('./i18n');
-  const { QueueRail } = await import('../app/agents/queue-rail');
+  const { getLocale, setLocale } = await import('../i18n');
+  const { QueueRail } = await (await import('./board-test-dom')).boardSource('queue-rail');
   const previous = getLocale();
   setLocale('en');
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };

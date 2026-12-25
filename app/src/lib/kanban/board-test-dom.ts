@@ -43,6 +43,8 @@ type Sources = {
   'pull-request-setting': typeof import('../../../../plugins/kanban/src/pull-request-setting');
   'pull-requests-model': typeof import('../../../../plugins/kanban/src/pull-requests-model');
   'pull-requests-widget': typeof import('../../../../plugins/kanban/src/pull-requests-widget');
+  'queue-rail': typeof import('../../../../plugins/kanban/src/queue-rail');
+  'queue-rail-filter': typeof import('../../../../plugins/kanban/src/queue-rail-filter');
   'step-library': typeof import('../../../../plugins/kanban/src/step-library');
   'step-library-api': typeof import('../../../../plugins/kanban/src/step-library-api');
   'step-library-model': typeof import('../../../../plugins/kanban/src/step-library-model');
@@ -94,7 +96,7 @@ const FILES = [
   'product-pipeline-editor', 'product-todo-form', 'product-todo-landing', 'project-default-pipeline-setting',
   'project-todo-tag-chips', 'project-todo-tile', 'proposal-handoff', 'publish-dialog',
   'pull-request-page-api', 'pull-request-setting', 'pull-requests-model', 'pull-requests-widget',
-  'step-library', 'step-library-api', 'step-library-model', 'task-links-badge',
+  'queue-rail', 'queue-rail-filter', 'step-library', 'step-library-api', 'step-library-model', 'task-links-badge',
   'task-params-badge', 'todo-card-parts', 'todo-issue-chips', 'todo-landing-slot',
   'use-forge-proposals',
 ] as const satisfies readonly (keyof Sources)[];

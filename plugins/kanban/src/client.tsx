@@ -48,6 +48,8 @@ const ProjectTodoWidget = part(lazy(() => import('./project-todo-project-widget.
 const PullRequestsWidget = part(lazy(() => import('./pull-requests-widget.js').then((m) => ({ default: m.PullRequestsWidget }))));
 const LandingWidget = part(lazy(() => import('./landing-widget.js').then((m) => ({ default: m.LandingWidget }))));
 
+const QueueRail = part(lazy(() => import('./queue-rail.js').then((m) => ({ default: m.QueueRail }))));
+
 const ProductKanbanCard = part(lazy(() => import('./product-kanban-card.js').then((m) => ({ default: m.ProductKanbanCard }))));
 const ProductTodoForm = part(lazy(() => import('./product-todo-form.js').then((m) => ({ default: m.ProductTodoForm }))));
 const ProductTodoLanding = part(lazy(() => import('./product-todo-landing.js').then((m) => ({ default: m.ProductTodoLanding }))));
@@ -169,5 +171,16 @@ export function apply(ctx: ClientContext): void {
     key: 'landings',
     widget: widget('landings', 'jobs', { title: t('widgetCatalog.jobs.title'), description: t('widgetCatalog.jobs.description'), liveCount: true, height: 320 }),
     Component: LandingWidget,
+  });
+  // What runs and what waits, in the cockpit's right column on a fresh install
+  // (`widget-defaults.ts`). It was a card of the agents module: hence its zone
+  // and its former id.
+  registerCockpitCard(ctx, {
+    key: 'tasks',
+    widget: {
+      title: t('widgetCatalog.taskQueue.title'), description: t('widgetCatalog.taskQueue.description'), icon: widgetPicto('taskQueue'),
+      zone: 'agents.right.widget', height: 400, minHeight: 180, frame: 'none', formerIds: ['plugin:@timon/agents:tasks'],
+    },
+    Component: QueueRail,
   });
 }
