@@ -49,12 +49,12 @@ import {
 import { diffLineKind, getLanding, type Landing } from './landing-api';
 import { DIFF_LINE_CLASS } from './landing-preview-dialog';
 import { JobDialog } from './job-dialog';
-import { useTodoOpener } from './todo-opener';
+import { useTodoOpener } from '@/components/kanban/todo-opener';
 import { proposalsForPull, waitingCount, type ForgeProposal } from './forge-proposals-api';
 import { ProposalChip } from './proposal-chip';
 import { PublishDialog, type PublishTarget } from './publish-dialog';
 import { useForgeProposals } from './use-forge-proposals';
-import { StackProjectPicker, useStackProject } from './git-stack-project';
+import { StackProjectPicker, useStackProject } from '@/components/kanban/git-stack-project';
 import { proposeAskContributor, proposeBranchUpdate } from './forge-branch-api';
 import { ConflictDialog } from './conflict-dialog';
 import { useLandingChanges, useLandingFallbackPoll, type LandingChange } from './landing-events';

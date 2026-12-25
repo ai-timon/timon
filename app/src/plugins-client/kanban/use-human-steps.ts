@@ -8,7 +8,7 @@
  * alone.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { listHumanSteps, type HumanStepView } from './human-step-api';
+import { listHumanSteps, type HumanStepView } from '@/lib/kanban/human-step-api';
 
 /** How often the list is read again: a step opens when a chain reaches it. */
 const POLL_MS = 15_000;

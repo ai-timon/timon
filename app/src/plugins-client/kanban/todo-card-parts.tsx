@@ -16,12 +16,12 @@ import { effectiveProgress } from '@/lib/project-todo-tags';
 import { cn } from '@/lib/utils';
 import { ProgressBadge, UrgencyBadge, todoAuthorLabel } from './project-todo-tag-chips';
 import { safeHref } from './project-todo-links';
-import { TODO_BADGE_SLOT, TodoBadgeSlot } from './todo-badge-slot';
+import { TODO_BADGE_SLOT, TodoBadgeSlot } from '@/components/kanban/todo-badge-slot';
 import { TodoLandingSlot, useTodoLandingReplaced } from './todo-landing-slot';
 import { linkIssue, todoHasOrigin, TodoOriginChips } from './todo-issue-chips';
 import { TodoProposalChip, useTodoProposals } from './todo-proposal-chip';
-import type { KanbanTodoCardValue } from './kanban-card-context';
-import type { ProjectTodo } from './project-todo-types';
+import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 // Same shape as the task card's icon buttons, kept here: that file belongs to the task tile.
 export const TODO_ICON_BUTTON = 'grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';

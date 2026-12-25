@@ -26,7 +26,7 @@ import {
   branchDeleteDetails, branchUpdateDetails, conflictPushDetails, isPending, issueCloseDetails, PROPOSAL_BODY_LIMIT, publishRefusal, type ForgeProposal,
 } from './forge-proposals-api';
 import { safeHref } from './project-todo-links';
-import { usePublishDialog } from './publish-dialog-context';
+import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-medium';

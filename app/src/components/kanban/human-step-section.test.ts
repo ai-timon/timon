@@ -8,8 +8,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { controlOf, formOutput, verdictPasses } from './human-step-form-model';
-import type { HumanStepView } from './human-step-api';
+import { controlOf, formOutput, verdictPasses } from '@/lib/kanban/human-step-form-model';
+import type { HumanStepView } from '@/lib/kanban/human-step-api';
 
 const STEP: HumanStepView = {
   id: 'h-1', task_id: 'task-1', root_task_id: 'root-1', step_id: 'sign-off', iteration: 1, status: 'pending', open: true,

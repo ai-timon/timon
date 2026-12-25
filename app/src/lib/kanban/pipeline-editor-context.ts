@@ -14,7 +14,7 @@
  */
 
 import { createContext, useContext } from 'react';
-import type { PipelineIssue } from './pipeline-edit-model';
+import type { PipelineIssue } from '../../plugins-client/kanban/pipeline-edit-model';
 import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
 
 export type PipelineEditorValue = {

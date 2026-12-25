@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getLocale, setLocale, t } from '@/lib/i18n';
 import '@/lib/i18n-test-locales';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
 import { nodeTypeDescription, nodeTypeLabel, presentationFor, defaultConfig } from './node-catalog';
 import {
   nodeOfSearch, pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref, workflowReturnOf,

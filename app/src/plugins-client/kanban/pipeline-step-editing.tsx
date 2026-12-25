@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { hasKey, t } from '@/lib/i18n';
 import { useAgents } from '@/lib/installed-agents';
 import { cn } from '@/lib/utils';
-import type { PipelineEditorValue } from './pipeline-editor-context';
+import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import {
   agentTypeOfPost, BUILTIN_AGENT_TYPES, canChooseAgentType, decisionFields, decisionOn, defaultRepositoryOf, passWhenOf, setAgentType, setPassWhen,
   setRepository, shownAgentType, toAgentStep, toPersonStep,
@@ -42,12 +42,12 @@ import {
 import { readInheritedContract } from './pipeline-api';
 import { useStepLibrary, type StepTemplateView } from './step-library-api';
 import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model';
-import { STEP_REPOSITORY } from './pipeline-types';
-import { InspectorSelect, INSPECTOR_FIELD } from './inspector-select';
+import { STEP_REPOSITORY } from '@/lib/kanban/pipeline-types';
+import { InspectorSelect, INSPECTOR_FIELD } from '@/components/kanban/inspector-select';
 import type {
   ChainStepKind, GithubStepKind, KanbanPipelineView, PassWhen, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
   PipelineStepView, PluginFieldView, PluginStepKindView, StepRepository,
-} from './pipeline-types';
+} from '@/lib/kanban/pipeline-types';
 
 
 /** Applies `patch` to one step of the selected pipeline. */

@@ -44,7 +44,7 @@ import {
 } from './pull-request-page-api';
 import { branchLock, reviewBadge, type PullActionId, type PullActions, type PullRequestItem } from './pull-requests-model';
 import { PullActionButton, PullActionMenuItems, PullLinkItems } from './pull-request-actions';
-import { usePullRequestDialog, type PullRequestDialogValue, type PullRequestPageLoad } from './pull-request-dialog-context';
+import { usePullRequestDialog, type PullRequestDialogValue, type PullRequestPageLoad } from '@/lib/kanban/pull-request-dialog-context';
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium tabular-nums';

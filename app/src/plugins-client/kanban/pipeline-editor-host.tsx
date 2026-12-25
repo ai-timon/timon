@@ -19,12 +19,12 @@ import {
 } from './pipeline-edit-model';
 import { setReplaceNotice } from './replace-notice';
 import { hasNewStepTypeOutcome, subscribeNewStepType, takeNewStepTypeOutcome } from './new-step-type';
-import { PipelineEditorProvider, type PipelineEditorValue } from './pipeline-editor-context';
+import { PipelineEditorProvider, type PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
 import { baseReplaced } from './kanban-proposal-model';
 import { subscribeHandoff, takeHandoff } from './proposal-handoff';
-import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
 import { ProductPipelineEditor } from './product-pipeline-editor';
 
 /** `?pipeline=<id>&project=<slug>`: what a link to the editor opens on. */

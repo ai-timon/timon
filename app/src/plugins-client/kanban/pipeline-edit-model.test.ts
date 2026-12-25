@@ -19,8 +19,8 @@ import {
   type PipelineIssue,
 } from './pipeline-edit-model';
 import { setAgentType } from './agent-type-model';
-import { LANDING_CHOICES, landingChoice, landingOf, landingView, touchesRepository } from './pipeline-landing';
-import type { PipelineStepProof, PipelineStepView } from './pipeline-types';
+import { LANDING_CHOICES, landingChoice, landingOf, landingView, touchesRepository } from '@/lib/kanban/pipeline-landing';
+import type { PipelineStepProof, PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 type SafeParse = { safeParse: (input: unknown) => { success: boolean; error?: { issues: unknown[] } } };
 

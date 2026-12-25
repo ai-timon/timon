@@ -8,7 +8,7 @@
 import {
   REPOSITORY_KIND, repositoryOfKind,
   type PassWhen, type PipelineOutputField, type PipelineStepProof, type PipelineStepView, type StepRepository,
-} from './pipeline-types';
+} from '@/lib/kanban/pipeline-types';
 
 /** The agent types every instance has, in the roles page's order, for when
  *  the roles cannot be read. The orchestrator steers, it runs no step. */

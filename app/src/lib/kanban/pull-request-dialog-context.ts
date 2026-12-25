@@ -8,8 +8,8 @@
  */
 
 import { createContext, useContext } from 'react';
-import type { CheckLog, PullRequestPage, Read } from './pull-request-page-api';
-import type { PullActionId, PullActions, PullRequestItem } from './pull-requests-model';
+import type { CheckLog, PullRequestPage, Read } from '../../plugins-client/kanban/pull-request-page-api';
+import type { PullActionId, PullActions, PullRequestItem } from '../../plugins-client/kanban/pull-requests-model';
 
 /** GitHub's page of the pull request: being read, refused (`message` in the reader's language), or read. */
 export type PullRequestPageLoad =

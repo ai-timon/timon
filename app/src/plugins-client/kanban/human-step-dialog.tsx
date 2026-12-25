@@ -4,8 +4,8 @@
 import type { ReactElement } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { t } from '@/lib/i18n';
-import type { HumanStepView } from './human-step-api';
-import { HumanStepSection } from './human-step-section';
+import type { HumanStepView } from '@/lib/kanban/human-step-api';
+import { HumanStepSection } from '@/components/kanban/human-step-section';
 
 export function HumanStepDialog({ stepId, step, onClose, onAnswered }: {
   stepId: string;

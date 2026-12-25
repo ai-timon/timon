@@ -26,7 +26,7 @@ import { WidgetButton, widgetButtonClass } from '@/components/widget-toolbar';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { safeHref } from './project-todo-links';
-import { useJobDialog, type JobDialogValue } from './job-dialog-context';
+import { useJobDialog, type JobDialogValue } from '@/lib/kanban/job-dialog-context';
 import {
   diffLineKind, landsInPlace, mainRepair, NO_LINKS, patchBody, previewLanding, repairsSpent,
   type CheckStatus, type DiffLineKind, type Landing, type LandingPreview, type LinkedIssue, type Precheck, type PreviewFile,

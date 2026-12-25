@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { KANBAN_CARD_SLOT } from '@/lib/plugin-host/slots';
-import { KanbanCardProvider, type KanbanCardValue } from './kanban-card-context';
+import { KanbanCardProvider, type KanbanCardValue } from '@/lib/kanban/kanban-card-context';
 import { ProductKanbanCard } from './product-kanban-card';
 
 /**

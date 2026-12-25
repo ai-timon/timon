@@ -15,8 +15,8 @@ import type { ReactElement } from 'react';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { TODO_LANDING_SLOT } from '@/lib/plugin-host/slots';
 import { ProductTodoLanding } from './product-todo-landing';
-import { TodoItemProvider } from './todo-badge-slot';
-import type { ProjectTodo } from './project-todo-types';
+import { TodoItemProvider } from '@/components/kanban/todo-badge-slot';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 /** A plugin holds the slot: its badge may show what the product's would not. */
 export function useTodoLandingReplaced(): boolean {

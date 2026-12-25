@@ -27,7 +27,7 @@ async function mountDialog(tasks: unknown[], calls: string[], bodies: unknown[] 
     if (init?.body) bodies.push(JSON.parse(String(init.body)));
     return Response.json({ tasks });
   });
-  const { TodoFormModal } = await import('../plugins-client/kanban/todo-form-modal');
+  const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
   const item = {
     id: 42, text: 'idée', project: 'timon', author: 'Robin', status: 'promoted', notes: null,
     created_at: 1, updated_at: 1, done_at: null, promoted_task_id: 't-1', urgency: null, progress: 'todo', ...extra,
@@ -62,7 +62,7 @@ test('no linked task, no field', async () => {
 
 test('a plugin block in kanban.todo.detail reads the idea it is shown with', async () => {
   const { declareSlot, register, slotKind } = await import('./plugin-host/slots');
-  const { useTodoDetail } = await import('../plugins-client/kanban/todo-detail-slot');
+  const { useTodoDetail } = await import('@/components/kanban/todo-detail-slot');
   const undo: Array<() => void> = [];
   if (slotKind('kanban.todo.detail') === null) undo.push(declareSlot('kanban.todo.detail', 'list'));
   function Block() {

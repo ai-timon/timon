@@ -29,12 +29,12 @@ import { ProviderSection, ProviderSettingRow } from '../components/provider-page
 import { useProviderRow } from '../components/provider-list/provider-row-context';
 import { useAgentFolders } from '../components/agent-folders/agent-folders-context';
 import { ProviderRow } from '../components/provider-list/provider-row';
-import { useJobDialog } from '../plugins-client/kanban/job-dialog-context';
-import { usePublishDialog } from '../plugins-client/kanban/publish-dialog-context';
-import { usePullRequestDialog } from '../plugins-client/kanban/pull-request-dialog-context';
-import { usePipelineEditor } from '../plugins-client/kanban/pipeline-editor-context';
-import { GitStackProjectPicker, useGitStackProject } from '../plugins-client/kanban/git-stack-project';
-import { useTodoOpener } from '../plugins-client/kanban/todo-opener';
+import { useJobDialog } from '@/lib/kanban/job-dialog-context';
+import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
+import { usePullRequestDialog } from '@/lib/kanban/pull-request-dialog-context';
+import { usePipelineEditor } from '@/lib/kanban/pipeline-editor-context';
+import { GitStackProjectPicker, useGitStackProject } from '@/components/kanban/git-stack-project';
+import { useTodoOpener } from '@/components/kanban/todo-opener';
 import { useFenceGrant } from '../components/chat/fence-grant-card';
 import { useProjectSettings } from '../components/project-settings-slot';
 import { useProjectSignal } from '../components/project-signal/project-signal';

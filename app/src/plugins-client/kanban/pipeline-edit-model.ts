@@ -18,14 +18,14 @@
  * on their step and field.
  */
 import { decidesOutcome, defaultRepositoryOf, passWhenOf } from './agent-type-model';
-import { savedLanding } from './pipeline-landing';
+import { savedLanding } from '@/lib/kanban/pipeline-landing';
 import {
   GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind, REPOSITORY_KIND,
   type PassWhen, type StepRepository,
   type BuiltinStepKind, type ChainStepKind, type GithubStepKind, type KanbanPipelineView, type PipelineConfigValue, type PipelineLanding,
   type PipelineExtensions, type PipelineFieldType, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof,
   type PipelineStepView, type PluginFieldView, type PluginStepKindView,
-} from './pipeline-types';
+} from '@/lib/kanban/pipeline-types';
 
 /** The kinds the editor can insert, in the order a line runs them. */
 export const STEP_KIND_ORDER: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];

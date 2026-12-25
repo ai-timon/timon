@@ -17,14 +17,14 @@
 import type { ReactElement, ReactNode } from 'react';
 import { t } from '@/lib/i18n';
 import { proofText, visitBudget } from './pipeline-editor-model';
-import type { PipelineEditorValue } from './pipeline-editor-context';
+import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import { AssigneeName, Canvas, modelText, runnerText, stepTitle } from './product-pipeline-editor';
 import { defaultRepositoryOf } from './agent-type-model';
 import { agentTypeLabel } from './pipeline-step-editing';
 import {
   fallbackLabel, isExpired, pipelineDiff, proposedPipelineView, templateDiff, type KanbanProposal, type PipelineProposal, type TemplateProposal,
 } from './kanban-proposal-model';
-import { isDaemonRunKind, isPluginStepKind, type KanbanPipelineView, type PipelineOutputField } from './pipeline-types';
+import { isDaemonRunKind, isPluginStepKind, type KanbanPipelineView, type PipelineOutputField } from '@/lib/kanban/pipeline-types';
 
 const noop = () => {};
 const NO_EXTENSIONS = { kinds: [], proofs: [] };

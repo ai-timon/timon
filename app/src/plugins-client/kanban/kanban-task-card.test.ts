@@ -11,8 +11,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentProps } from 'react';
 import type { KanbanTaskCard as Card } from './kanban-task-card';
-import type { Task } from './kanban-task';
-import type { ProjectTodo } from './project-todo-types';
+import type { Task } from '@/lib/kanban/kanban-task';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 const IDEA: ProjectTodo = {
   id: 42, text: 'An idea', project: 'timon', author: 'user', status: 'promoted', notes: null,

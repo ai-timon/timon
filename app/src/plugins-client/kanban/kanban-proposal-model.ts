@@ -9,7 +9,7 @@
  * person's click; the card only shows it, compares a change with the current
  * version, and hands it to the editor unsaved.
  */
-import type { KanbanPipelineView, PipelineLanding, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
 import type { StepTemplateBody, StepTemplateView } from './step-library-api';
 
 export const KANBAN_PIPELINE_PROPOSAL_KIND = 'kanban-pipeline';

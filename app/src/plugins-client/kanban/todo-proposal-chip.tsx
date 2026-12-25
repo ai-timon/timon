@@ -13,7 +13,7 @@ import { openForgeProposal } from './forge-proposal-link';
 import { ProposalChip } from './proposal-chip';
 import { todoIssues } from './todo-issue-chips';
 import { useForgeProposals } from './use-forge-proposals';
-import type { ProjectTodo } from './project-todo-types';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 const PR_URL = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

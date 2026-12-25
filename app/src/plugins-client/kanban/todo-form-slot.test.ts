@@ -13,8 +13,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
 import { waitUntil } from '../../lib/test-wait';
-import type { TodoFormValue } from './todo-form-context';
-import type { ProjectTodo } from './project-todo-types';
+import type { TodoFormValue } from '@/lib/kanban/todo-form-context';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 const ACME = { id: 'acme-todo-form', state: 'active', client: { url: '/x', rev: '1', slots: ['todo.form'] } };
 
@@ -66,9 +66,9 @@ async function mount(plugins: unknown[] = []) {
   slots.resetSlotsForTests();
   const loader = await import('@/lib/plugin-host/loader');
   loader.resetClientPluginsForTests();
-  const { TodoFormModal } = await import('./todo-form-modal');
+  const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
   const { ProductTodoForm } = await import('./product-todo-form');
-  const context = await import('./todo-form-context');
+  const context = await import('@/lib/kanban/todo-form-context');
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
 
   const root = createRoot(document.getElementById('root')!);

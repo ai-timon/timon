@@ -13,7 +13,7 @@
 
 import React, { createContext, useContext } from 'react';
 import { renderSlotEntries, useSlotEntries } from '@/lib/plugin-host/render';
-import type { ProjectTodo } from './project-todo-types';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 export const TODO_BADGE_SLOT = 'kanban.todo.badge';
 

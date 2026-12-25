@@ -20,7 +20,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { safeHref } from './project-todo-links';
-import { useTodoItem } from './todo-badge-slot';
+import { useTodoItem } from '@/components/kanban/todo-badge-slot';
 import { findLanding, getLanding, listLandings, type Landing } from './landing-api';
 
 // Painted on every line of the TO DO: the dialog loads on the first click.
@@ -29,7 +29,7 @@ const JobDialog = lazy(() => import('./job-dialog').then((m) => ({ default: m.Jo
 /** React events bubble from a portal to the tree that holds it: the dialog's
  *  clicks and presses must not open the idea or drag its card. */
 const stop = (e: SyntheticEvent) => { e.stopPropagation(); };
-import type { TodoLanding, TodoLandingJob, TodoLandingState } from './project-todo-types';
+import type { TodoLanding, TodoLandingJob, TodoLandingState } from '@/lib/kanban/project-todo-types';
 
 // Same shape as the urgency and progress chips beside it.
 const CHIP = 'inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-[10.5px] font-medium leading-4';

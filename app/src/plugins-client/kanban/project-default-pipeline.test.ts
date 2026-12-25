@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { waitUntil } from '../../lib/test-wait';
 import { projectDefaultChoice } from '@/components/task-form/task-form-model';
 import { planBlocs } from '@/lib/series-plan-blocs';
-import type { KanbanPipelineView, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 const step = (id: string, kind: PipelineStepView['kind'], extra: Partial<PipelineStepView> = {}): PipelineStepView => ({
   id, kind, instructions: '', output: {}, proof: [], on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon', ...extra,

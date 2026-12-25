@@ -4,8 +4,8 @@
  * it, and the arrows of the transitions. Pure, so the layout of the three
  * built-ins is tested without a DOM.
  */
-import type { KanbanPipelineView, PipelineStepKind, PipelineStepProof, PipelineStepView } from './pipeline-types';
-import { isDaemonRunKind, isPluginStepKind, STEP_KIND_BEHAVIOURS } from './pipeline-types';
+import type { KanbanPipelineView, PipelineStepKind, PipelineStepProof, PipelineStepView } from '@/lib/kanban/pipeline-types';
+import { isDaemonRunKind, isPluginStepKind, STEP_KIND_BEHAVIOURS } from '@/lib/kanban/pipeline-types';
 import { MAX_VISITS } from './pipeline-edit-model';
 import { decidesOutcome } from './agent-type-model';
 

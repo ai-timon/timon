@@ -13,7 +13,7 @@ import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { readIssues, type PipelineIssue } from './pipeline-edit-model';
 import type {
   ChainStepKind, PassWhen, PipelineOutputField, PipelineStepAssignee, PipelineStepCapability, PipelineStepProof, StepRepository,
-} from './pipeline-types';
+} from '@/lib/kanban/pipeline-types';
 
 /** Who runs a step made from the template. */
 export type StepExecutor = 'agent' | 'human';

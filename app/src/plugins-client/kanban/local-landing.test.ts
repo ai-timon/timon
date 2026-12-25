@@ -75,7 +75,7 @@ async function mount(widget: 'pulls' | 'jobs', who: Who, integration: Record<str
   const { refreshMe } = await import('@/hooks/use-me');
   await refreshMe().catch(() => undefined);
   (await import('./pull-requests-model')).forgetPullListsForTests();
-  (await import('./git-stack-project')).pickStackProject('acme');
+  (await import('@/components/kanban/git-stack-project')).pickStackProject('acme');
   const { PullRequestsWidget } = await import('./pull-requests-widget');
   const { LandingWidget } = await import('./landing-widget');
   const root = createRoot(document.getElementById('root')!);

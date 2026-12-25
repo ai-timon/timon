@@ -13,19 +13,19 @@ import { cn } from '@/lib/utils';
 import { hasKey, t } from '@/lib/i18n';
 import { formatDate } from '@/lib/intl';
 import { ListPane } from './list-pane';
-import { usePipelineEditor, type PipelineEditorValue } from './pipeline-editor-context';
+import { usePipelineEditor, type PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import {
   canRemoveStep, needsRemoteWriteConfirmation, NEW_PIPELINE_ID, pipelineIssues, pluginKindOf, removeStep, stepIssues, writesOnForge,
   type PipelineIssue,
 } from './pipeline-edit-model';
-import { LANDING_CHOICES, landingChoice, landingOf, landingView, type LandingChoice, type LandingView } from './pipeline-landing';
+import { LANDING_CHOICES, landingChoice, landingOf, landingView, type LandingChoice, type LandingView } from '@/lib/kanban/pipeline-landing';
 import {
   AddJobStepButton, AddProof, AgentFields, agentTypeLabel, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, StepRunnerFields,
   PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
   canReplaceStep, FirstStepButton, ReplaceStepList, replaceRemovalText,
 } from './pipeline-step-editing';
 import { currentReplaceNotice, replaceNoticeFor, subscribeReplaceNotice } from './replace-notice';
-import { HumanStepForm } from './human-step-form';
+import { HumanStepForm } from '@/components/kanban/human-step-form';
 import {
   canvasArrows, canvasLayout, chainSummary, approvalOtherwise, failGoesBack, hasOwnInstructions, leavesWhen, orderPipelines, passTarget, proofOtherwise,
   proofText, stepBehaviours, transitionRuns, type CanvasArrow, type CanvasArrowKind, goesBack, stepsInLoops, visitBudget,
@@ -33,7 +33,7 @@ import {
 import {
   isDaemonRunKind, isGithubStepKind, isPluginProofId, isPluginStepKind, type BuiltinStepKind, type ChainStepKind, type HumanStepKind, type KanbanPipelineView,
   type PipelineOutputField, type PipelineStepKind, type PipelineStepView, type PluginFieldView,
-} from './pipeline-types';
+} from '@/lib/kanban/pipeline-types';
 
 /** Each kind's picture and colour (theme tokens: the same in light and dark). */
 const KIND_LOOK: Record<BuiltinStepKind | HumanStepKind, { icon: LucideIcon; tint: string }> = {

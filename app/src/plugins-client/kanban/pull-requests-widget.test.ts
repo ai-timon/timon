@@ -166,7 +166,7 @@ async function mount(list: PullRequestItem[], self?: Self, keepRead = false, wid
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   if (!keepRead) (await import('./pull-requests-model')).forgetPullListsForTests();
   // A tab of the stack shows the stack's project, picked once.
-  if (self) (await import('./git-stack-project')).pickStackProject('acme');
+  if (self) (await import('@/components/kanban/git-stack-project')).pickStackProject('acme');
   const root = createRoot(document.getElementById('root')!);
   const counts: Array<number | null> = [];
   const paint = (current: Self | undefined) => {
@@ -942,7 +942,7 @@ test('a plugin that takes kanban.pull.dialog paints the window from usePullReque
   const m = await mount([pull()]);
   const slots = await import('@/lib/plugin-host/slots');
   const React = await import('react');
-  const { usePullRequestDialog } = await import('./pull-request-dialog-context');
+  const { usePullRequestDialog } = await import('@/lib/kanban/pull-request-dialog-context');
   const seen: { diff?: string; closed?: boolean } = {};
   const Acme = () => {
     const host = usePullRequestDialog();

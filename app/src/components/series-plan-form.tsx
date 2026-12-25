@@ -57,9 +57,9 @@ import { blocCrew, memberRoles, type CrewMember, type CrewStepRef, type SeriesPl
 import { AgentAvatar, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
 import { UserAvatar } from '@/components/user-avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { INSPECTOR_FIELD } from '@/plugins-client/kanban/inspector-select';
+import { INSPECTOR_FIELD } from '@/components/kanban/inspector-select';
 import { listKanbanPipelines } from '@/plugins-client/kanban/pipeline-api';
-import type { KanbanPipelineView, PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView, PipelineUnavailable } from '@/lib/kanban/pipeline-types';
 
 /* ── Contract shared with the orchestrator ───────────────────────────────────
  * Mirror of `orchestrator/src/series-plan.ts`. The two packages are separate

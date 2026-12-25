@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { PULL_REQUEST_DIALOG_SLOT } from '@/lib/plugin-host/slots';
 import { ProductPullRequestDialog } from './product-pull-request-dialog';
-import { PullRequestDialogContext, type PullRequestDialogValue, type PullRequestPageLoad } from './pull-request-dialog-context';
+import { PullRequestDialogContext, type PullRequestDialogValue, type PullRequestPageLoad } from '@/lib/kanban/pull-request-dialog-context';
 import { getCheckLog, getPullRequestDiff, getPullRequestPage } from './pull-request-page-api';
 import type { PullActionId, PullActions, PullRequestItem } from './pull-requests-model';
 

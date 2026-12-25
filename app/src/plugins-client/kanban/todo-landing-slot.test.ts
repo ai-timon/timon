@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
 import { waitUntil } from '../../lib/test-wait';
 import { filterByLanding, showLandingFilter } from '../../lib/project-todo-filter';
-import type { ProjectTodo, TodoLanding, TodoLandingJob } from './project-todo-types';
+import type { ProjectTodo, TodoLanding, TodoLandingJob } from '@/lib/kanban/project-todo-types';
 
 const job = (state: TodoLandingJob['state'], branch: string, prNumber: number | null = null): TodoLandingJob => ({
   state, branch, prNumber, prUrl: prNumber === null ? null : `https://github.com/acme/app/pull/${prNumber}`,
@@ -159,7 +159,7 @@ test('a plugin that takes kanban.todo.landing paints in place of the product, fr
   try {
     const { TodoLandingSlot } = await import('./todo-landing-slot');
     const { ProductTodoLanding } = await import('./product-todo-landing');
-    const { useTodoItem } = await import('./todo-badge-slot');
+    const { useTodoItem } = await import('@/components/kanban/todo-badge-slot');
     m.slots.register({ slot: 'kanban.todo.landing', fallback: true, pluginId: '@timon/kanban' }, ProductTodoLanding);
     const Acme: ComponentType = () => {
       const item = useTodoItem();

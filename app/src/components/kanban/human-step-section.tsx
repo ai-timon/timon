@@ -16,8 +16,8 @@ import { ClampedText } from '@/components/clamped-text';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
-import { closeHumanStep, readHumanStep, type AwaitingPerson, type HumanStepView, type PreviousClosing } from './human-step-api';
-import { formOutput, type HumanFormValues } from './human-step-form-model';
+import { closeHumanStep, readHumanStep, type AwaitingPerson, type HumanStepView, type PreviousClosing } from '@/lib/kanban/human-step-api';
+import { formOutput, type HumanFormValues } from '@/lib/kanban/human-step-form-model';
 import { HumanStepForm } from './human-step-form';
 
 /** The field a refusal is about: the first part of its path that names one. */

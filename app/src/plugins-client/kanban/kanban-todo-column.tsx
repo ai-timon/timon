@@ -5,14 +5,14 @@ import type { ClientRealtime } from '@/lib/plugin-host/realtime';
 import { subscribeProjectTodoChanges } from '@/lib/project-todo-realtime';
 import { movesTodoLanding, useLandingChanges } from './landing-events';
 import { KanbanCardHost } from './kanban-card-slot';
-import { TodoFormModal } from './todo-form-modal';
-import { handOffIdea } from './todo-handoff';
+import { TodoFormModal } from '@/components/kanban/todo-form-modal';
+import { handOffIdea } from '@/lib/kanban/todo-handoff';
 import { ALL_FILTER, filterTodoItems } from '@/lib/kanban-filters';
 import { useKanbanFilters } from '@/lib/kanban-filters-context';
 import { t } from '@/lib/i18n';
 import { formatNumber } from '@/lib/intl';
 import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header';
-import { TODO_SURFACE_LIMIT, type ProjectTodo, type ProjectTodoListResponse } from './project-todo-types';
+import { TODO_SURFACE_LIMIT, type ProjectTodo, type ProjectTodoListResponse } from '@/lib/kanban/project-todo-types';
 
 /**
  * The Kanban "TO DO" column: the ideas in bulk, before they are tasks.

@@ -333,7 +333,7 @@ test('a plugin that takes forge.publish.dialog paints it from usePublishDialog',
   const m = await mount();
   try {
     const { PublishDialog } = await import('./publish-dialog');
-    const { usePublishDialog } = await import('./publish-dialog-context');
+    const { usePublishDialog } = await import('@/lib/kanban/publish-dialog-context');
     const Acme: ComponentType = () => {
       const host = usePublishDialog();
       return m.React.createElement('div', { 'data-acme-publish': host?.target.number }, host?.body);
@@ -372,7 +372,7 @@ test('the examples/plugin-publish-dialog template publishes the edited text with
   const example = await loadExample();
   try {
     const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
-    const { usePublishDialog } = await import('./publish-dialog-context');
+    const { usePublishDialog } = await import('@/lib/kanban/publish-dialog-context');
     assert.equal(UI_KIT.usePublishDialog, usePublishDialog);
     const disposers: Array<() => void> = [];
     example.apply({ id: 'example-publish-dialog', slots: { register: (options: { slot: string }, Component: ComponentType) => {

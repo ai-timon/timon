@@ -12,8 +12,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ReactElement } from 'react';
 import { waitUntil } from '../../lib/test-wait';
-import type { KanbanTodoCardValue } from './kanban-card-context';
-import type { ProjectTodo } from './project-todo-types';
+import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 import type { TodoAttachment } from '@/lib/task-attachments';
 
 const IDEA: ProjectTodo = {
@@ -122,7 +122,7 @@ async function mount(answer: Answer = () => null) {
 type Mounted = Awaited<ReturnType<typeof mount>>;
 
 async function renderPopup(m: Mounted, item: ProjectTodo | null, record: string[] = []) {
-  const { TodoFormModal } = await import('./todo-form-modal');
+  const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
   await m.render(m.React.createElement(TodoFormModal, {
     item, defaultProject: 'timon',
     onSaved: () => { record.push('saved'); },

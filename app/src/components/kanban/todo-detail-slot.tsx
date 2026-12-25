@@ -12,7 +12,7 @@
 
 import React, { createContext, useContext } from 'react';
 import { Slot } from '@/lib/plugin-host/render';
-import type { ProjectTodo } from './project-todo-types';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 export const TODO_DETAIL_SLOT = 'kanban.todo.detail';
 

@@ -7,7 +7,7 @@
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model';
 import type { AdjustmentSteps } from './pipeline-adjustment-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
 

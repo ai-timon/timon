@@ -16,7 +16,7 @@ import { CircleDot } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { safeHref } from './project-todo-links';
-import type { ProjectTodo, ProjectTodoLink } from './project-todo-types';
+import type { ProjectTodo, ProjectTodoLink } from '@/lib/kanban/project-todo-types';
 
 /** Provider of an idea's link to a GitHub issue, as the daemon names it. */
 export const GITHUB_ISSUE_PROVIDER = 'github';

@@ -16,7 +16,7 @@ import {
 import {
   adjustedFields, adjustedPipeline, adjustedStep, patchOf, placeAdjustmentIssues, resetField, withStepPatch,
 } from './pipeline-adjustment-model';
-import type { KanbanPipelineView, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 const step = (id: string, kind: PipelineStepView['kind'], extra: Partial<PipelineStepView> = {}): PipelineStepView => ({
   id, kind, instructions: '', output: {}, proof: [], on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon', ...extra,

@@ -31,12 +31,12 @@ import { ModelPickerPopover, pickLabel, type ModelPick, type ModelPickerTriggerP
 import { taskModelPick, taskOverrides } from '@/lib/task-model-pick';
 import { runByTitle } from '@/lib/task-runner';
 import { unavailableText } from '@/lib/series-plan-pipelines';
-import type { PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
+import type { PipelineUnavailable } from '@/lib/kanban/pipeline-types';
 import { formatSpan, formatStamp, pendingPermissionLine, statusSince } from '@/lib/kanban-card';
 import { useTaskPendingPermission } from '@/lib/pending-permission-events';
 import { MarkMergedSection } from '@/components/mark-merged-section';
 import { TaskApprovalSection } from '@/components/task-approval-section';
-import { HumanStepSection } from '@/plugins-client/kanban/human-step-section';
+import { HumanStepSection } from '@/components/kanban/human-step-section';
 import { canMarkMerged } from '@/lib/mark-merged';
 import { DateTimePicker } from '@/components/date-time-picker';
 import { WorktreeDetachSection } from '@/components/worktree-detach-section';

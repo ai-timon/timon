@@ -6,7 +6,7 @@
  * adjusted pipeline on save, graph rules and agent types in the project
  * included.
  */
-import { REPOSITORY_KIND, type KanbanPipelineView, type PipelineStepView } from './pipeline-types';
+import { REPOSITORY_KIND, type KanbanPipelineView, type PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 /** The step fields a project may set: the inspector's, but the arrows and who runs it. */
 export const ADJUSTABLE_STEP_FIELDS = [

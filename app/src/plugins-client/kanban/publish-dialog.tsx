@@ -23,7 +23,7 @@ import {
   bodyProblem, createProposal, discardProposal, editProposal, getProposal, isEditable, projectAccount, publishProposal,
   type ForgeProposal, type ForgeTargetType,
 } from './forge-proposals-api';
-import { PublishDialogContext, type PublishBusy, type PublishDialogValue } from './publish-dialog-context';
+import { PublishDialogContext, type PublishBusy, type PublishDialogValue } from '@/lib/kanban/publish-dialog-context';
 import { ProductPublishDialog } from './product-publish-dialog';
 import type { Answer } from './landing-api';
 

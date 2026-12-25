@@ -26,7 +26,7 @@ import { t } from '@/lib/i18n';
 import type { TodoProgress, TodoUrgency } from '@/lib/project-todo-tags';
 import { ProgressPicker, UrgencyPicker } from './project-todo-tag-chips';
 import { RailGroup, TodoFormClose } from './todo-form-parts';
-import { useTodoForm, type TodoFormValue } from './todo-form-context';
+import { useTodoForm, type TodoFormValue } from '@/lib/kanban/todo-form-context';
 
 function Champ({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (

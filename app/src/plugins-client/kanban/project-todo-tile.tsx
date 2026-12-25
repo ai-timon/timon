@@ -23,8 +23,8 @@ import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { t } from '@/lib/i18n';
 import { sharedGet } from '@/lib/shared-read';
 import { KanbanCardHost } from './kanban-card-slot';
-import { TodoFormModal } from './todo-form-modal';
-import { handOffIdea } from './todo-handoff';
+import { TodoFormModal } from '@/components/kanban/todo-form-modal';
+import { handOffIdea } from '@/lib/kanban/todo-handoff';
 import { UntypedBadge, UrgencyBadge } from './project-todo-tag-chips';
 import { useStoredLayout } from '@/hooks/use-stored-layout';
 import { TODO_DISPLAY_SCOPE, readTodoDisplay, writeTodoDisplay, type TodoDisplay } from '@/lib/project-todo-display';
@@ -34,7 +34,7 @@ import {
 } from '@/lib/project-todo-filter';
 import {
   statusTotal, TODO_SURFACE_LIMIT, type ProjectTodo, type ProjectTodoCounts, type ProjectTodoListResponse,
-} from './project-todo-types';
+} from '@/lib/kanban/project-todo-types';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import type { ClientRealtime } from '@/lib/plugin-host/realtime';
 import { subscribeProjectTodoChanges } from '@/lib/project-todo-realtime';

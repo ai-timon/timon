@@ -52,12 +52,12 @@ import { askLand, askPush, landBlocked, LandIcon, landLabel, PushIcon, pushLabel
 import { askRepair, RepairChip, RepairIcon, repairLabel } from './landing-repair';
 import { JobDialog } from './job-dialog';
 import { JobLinksMenuItems } from './job-links-menu';
-import { useTodoOpener } from './todo-opener';
+import { useTodoOpener } from '@/components/kanban/todo-opener';
 import { proposalsForLanding, waitingCount, type ForgeProposal } from './forge-proposals-api';
 import { ProposalChip } from './proposal-chip';
 import { PublishDialog } from './publish-dialog';
 import { useForgeProposals } from './use-forge-proposals';
-import { StackProjectPicker, useStackProject } from './git-stack-project';
+import { StackProjectPicker, useStackProject } from '@/components/kanban/git-stack-project';
 import { inProject, useLandingChanges, useLandingFallbackPoll } from './landing-events';
 import { landsLocally, LocalLandingEmpty, useLandingMode } from './local-landing';
 

@@ -14,7 +14,7 @@ import { useCallback, useState, type ReactElement, type SyntheticEvent } from 'r
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
 import { TodoFormModal } from './todo-form-modal';
-import type { ProjectTodo, ProjectTodoListResponse } from './project-todo-types';
+import type { ProjectTodo, ProjectTodoListResponse } from '@/lib/kanban/project-todo-types';
 
 /** The idea `id`, or null when the reader cannot see it (or it is gone). */
 export async function fetchTodo(id: number, fetchImpl: typeof fetch = fetch): Promise<ProjectTodo | null> {

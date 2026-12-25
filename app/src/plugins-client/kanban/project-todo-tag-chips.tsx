@@ -18,7 +18,7 @@ import {
   PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS,
   type TodoProgress, type TodoUrgency,
 } from '@/lib/project-todo-tags';
-import type { ProjectTodoLink } from './project-todo-types';
+import type { ProjectTodoLink } from '@/lib/kanban/project-todo-types';
 
 const URGENCY_ICON: Record<TodoUrgency, LucideIcon> = {
   critical: Flame, bug: Bug, minor: TriangleAlert, idea: Lightbulb,

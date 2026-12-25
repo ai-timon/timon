@@ -29,7 +29,7 @@ import {
 } from './pipeline-adjustment-model';
 import { defaultRepositoryOf, setPassWhen, setRepository } from './agent-type-model';
 import type { PipelineIssue } from './pipeline-edit-model';
-import type { PipelineEditorValue } from './pipeline-editor-context';
+import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import { orderPipelines } from './pipeline-editor-model';
 import {
   AddProof, AgentFields, AssigneeField, ContractFields, DeadlineField, HumanInstructionsField, IssueLines, PassWhenField, ProofRow, RepositoryField,
@@ -37,8 +37,8 @@ import {
 import { Canvas, pipelineName, runnerText, stepTitle } from './product-pipeline-editor';
 import { onProjectDefaultChanged, readList, storedDefault } from './project-default-pipeline-setting';
 import { proofText } from './pipeline-editor-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from './pipeline-types';
-import { InspectorSelect } from './inspector-select';
+import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from '@/lib/kanban/pipeline-types';
+import { InspectorSelect } from '@/components/kanban/inspector-select';
 
 const NO_EXTENSIONS: PipelineExtensions = { kinds: [], proofs: [] };
 const NO_AGENTS: Readonly<Record<string, string>> = Object.freeze(Object.create(null) as Record<string, string>);

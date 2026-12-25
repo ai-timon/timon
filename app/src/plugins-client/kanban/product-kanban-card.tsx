@@ -10,7 +10,7 @@
 import type { ReactElement } from 'react';
 import { KanbanTaskCard } from './kanban-task-card';
 import { KanbanTodoCard } from './kanban-todo-card';
-import { useKanbanCard } from './kanban-card-context';
+import { useKanbanCard } from '@/lib/kanban/kanban-card-context';
 
 export function ProductKanbanCard(): ReactElement | null {
   const card = useKanbanCard();

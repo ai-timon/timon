@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
 import { waitUntil } from '../../lib/test-wait';
 import type { Landing, LandingPreview } from './landing-api';
-import type { ProjectTodo } from './project-todo-types';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from './landing-events';
 
 const JOB: Landing = {
@@ -114,7 +114,7 @@ async function mount() {
 async function Screen(): Promise<ComponentType> {
   const React = await import('react');
   const { JobDialog } = await import('./job-dialog');
-  const { useTodoOpener } = await import('./todo-opener');
+  const { useTodoOpener } = await import('@/components/kanban/todo-opener');
   return function Screen() {
     const [open, setOpen] = React.useState(true);
     const { openTodo, todoModal } = useTodoOpener();
@@ -212,7 +212,7 @@ test('a plugin that takes kanban.job.dialog paints the dialog from useJobDialog'
   const m = await mount();
   try {
     const { JobDialog } = await import('./job-dialog');
-    const { useJobDialog } = await import('./job-dialog-context');
+    const { useJobDialog } = await import('@/lib/kanban/job-dialog-context');
     const Acme: ComponentType = () => {
       const host = useJobDialog();
       return m.React.createElement('div', { 'data-acme-job': host?.landing.id }, host?.landing.links?.todos.length);

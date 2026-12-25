@@ -29,7 +29,7 @@ import { t } from '@/lib/i18n';
 import { blocCrew } from '@/lib/series-plan-crew';
 import { planPipelineOptions, projectDefaultRefusalText, type ProjectDefaultRefusal } from '@/lib/series-plan-pipelines';
 import { pipelineName, stepTitle } from './product-pipeline-editor';
-import type { KanbanPipelineView } from './pipeline-types';
+import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
 
 type ProjectDefaultRead = { pipeline: string | null; refusal: ProjectDefaultRefusal | null };
 type ListRead = { pipelines: KanbanPipelineView[]; projectDefault: ProjectDefaultRead | null };

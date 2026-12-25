@@ -36,11 +36,11 @@ import { cn } from '@/lib/utils';
 import type { CatalogTarget } from '@/components/model-picker';
 import { AnswerStepContext, NeedsYouCard } from './needs-you-card';
 import { MetaBadge, ProgressBadge, UrgencyBadge } from './project-todo-tag-chips';
-import type { ProjectTodo } from './project-todo-types';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 import { TaskLinksBadge } from './task-links-badge';
 import { TaskParamsBadge } from './task-params-badge';
 import { TaskRunnerBadge } from './task-runner-badge';
-import type { Task } from './kanban-task';
+import type { Task } from '@/lib/kanban/kanban-task';
 
 const PRIORITY_CLASS: Record<PriorityTone, string> = {
   low: 'text-muted-foreground/70',

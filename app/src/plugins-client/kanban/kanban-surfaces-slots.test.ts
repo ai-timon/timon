@@ -11,9 +11,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
 import { waitUntil } from '../../lib/test-wait';
-import type { KanbanCardValue } from './kanban-card-context';
-import type { TodoFormValue } from './todo-form-context';
-import type { ProjectTodo } from './project-todo-types';
+import type { KanbanCardValue } from '@/lib/kanban/kanban-card-context';
+import type { TodoFormValue } from '@/lib/kanban/todo-form-context';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 const IDEA: ProjectTodo = {
   id: 209, text: 'Unify the cards', project: 'timon', author: 'Robin', status: 'open', notes: null,
@@ -67,8 +67,8 @@ async function mount() {
   setLocale('en');
   const slots = await import('@/lib/plugin-host/slots');
   slots.resetSlotsForTests();
-  const cardContext = await import('./kanban-card-context');
-  const formContext = await import('./todo-form-context');
+  const cardContext = await import('@/lib/kanban/kanban-card-context');
+  const formContext = await import('@/lib/kanban/todo-form-context');
   const { ProductKanbanCard } = await import('./product-kanban-card');
   const { ProductTodoForm } = await import('./product-todo-form');
 

@@ -8,7 +8,7 @@
  * one the list did not hold then. Nothing of a pipeline travels in a URL.
  */
 import { machineSessionStorage } from '@/lib/machines/machine-storage';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
 
 /** The Pipelines page, on a pipeline or on the list, with a way back. */
 export function pipelinesPageHref(opts: { pipeline?: string | null; project?: string | null; returnTo: string }): string {

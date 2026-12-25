@@ -2,7 +2,7 @@
 
 /** An idea's external references (`links`), as the detail and the tile show them. */
 
-import type { ProjectTodoLink } from './project-todo-types';
+import type { ProjectTodoLink } from '@/lib/kanban/project-todo-types';
 
 /** The daemon only stores http(s); a link that still is not one stays text. */
 export function safeHref(url: string | null): string | undefined {

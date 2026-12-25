@@ -14,8 +14,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
 import { waitUntil } from '../../lib/test-wait';
-import type { PipelineEditorValue } from './pipeline-editor-context';
-import type { KanbanPipelineView, PipelineStepKind } from './pipeline-types';
+import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
+import type { KanbanPipelineView, PipelineStepKind } from '@/lib/kanban/pipeline-types';
 
 const ACME = { id: 'acme-pipeline-editor', state: 'active', client: { url: '/x', rev: '1', slots: ['kanban.pipeline.editor'] } };
 
@@ -178,7 +178,7 @@ async function mount(plugins: unknown[] = [], options: {
   const loader = await import('@/lib/plugin-host/loader');
   loader.resetClientPluginsForTests();
   const { PipelineEditorHost } = await import('./pipeline-editor-host');
-  const context = await import('./pipeline-editor-context');
+  const context = await import('@/lib/kanban/pipeline-editor-context');
   const { ProductPipelineEditor } = await import('./product-pipeline-editor');
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
   // The account is cached for the page: each mount reads its own.
@@ -241,7 +241,7 @@ async function addFirstStep(m: Awaited<ReturnType<typeof mount>>, kind = 'code')
 test('the model draws the three built-ins exactly as the daemon defines them', async () => {
   const { builtins, behaviours } = await daemon();
   const model = await import('./pipeline-editor-model');
-  const types = await import('./pipeline-types');
+  const types = await import('@/lib/kanban/pipeline-types');
   const byId = Object.fromEntries(builtins.map((p) => [p.id, p]));
   assert.deepEqual(builtins.map((p) => p.id), [...types.BUILTIN_PIPELINE_IDS]);
 

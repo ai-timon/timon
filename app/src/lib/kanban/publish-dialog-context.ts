@@ -3,7 +3,7 @@
 /** What a `forge.publish.dialog` occupant reads (`publish-dialog.tsx`): the text and the gestures. */
 
 import { createContext, useContext } from 'react';
-import type { bodyProblem, ForgeProposal, ForgeTargetType } from './forge-proposals-api';
+import type { bodyProblem, ForgeProposal, ForgeTargetType } from '../../plugins-client/kanban/forge-proposals-api';
 
 export type PublishBusy = 'publish' | 'save' | 'discard' | null;
 

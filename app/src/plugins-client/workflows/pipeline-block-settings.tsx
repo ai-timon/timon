@@ -18,7 +18,7 @@ import { hasKey, t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { planPipelineOptions, unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 import { useProjects } from '@/lib/installed-agents';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
 import { pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref } from './pipeline-block-model';
 import type { Workflow, WorkflowNode } from './types';
 

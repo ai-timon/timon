@@ -8,7 +8,7 @@
  */
 import { defaultRepositoryOf, passWhenOf, setAgentType } from './agent-type-model';
 import type { PipelineIssue } from './pipeline-edit-model';
-import { REPOSITORY_KIND, type ChainStepKind, type PipelineStepView } from './pipeline-types';
+import { REPOSITORY_KIND, type ChainStepKind, type PipelineStepView } from '@/lib/kanban/pipeline-types';
 import type { StepTemplateBody, StepTemplateView } from './step-library-api';
 
 /** The id the template's one step carries in the inspector. */

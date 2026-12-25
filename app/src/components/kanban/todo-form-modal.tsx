@@ -19,12 +19,12 @@ import {
 } from '@/lib/task-attachments';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { TODO_FORM_SLOT } from '@/lib/plugin-host/slots';
-import { ProductTodoForm } from './product-todo-form';
+import { ProductTodoForm } from '../../plugins-client/kanban/product-todo-form';
 import {
   TodoFormProvider, type TodoFormAttachments, type TodoFormBody, type TodoFormSubmitResult, type TodoFormValue,
-} from './todo-form-context';
-import { handoffTodo } from './todo-handoff';
-import type { ProjectTodo } from './project-todo-types';
+} from '@/lib/kanban/todo-form-context';
+import { handoffTodo } from '@/lib/kanban/todo-handoff';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 
 export type TodoFormModalProps = {
   /** The edited idea; absent for a new one. */

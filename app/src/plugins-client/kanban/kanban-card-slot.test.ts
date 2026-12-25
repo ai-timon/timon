@@ -13,9 +13,9 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
 import { waitUntil } from '../../lib/test-wait';
-import type { KanbanCardValue } from './kanban-card-context';
-import type { ProjectTodo } from './project-todo-types';
-import type { Task } from './kanban-task';
+import type { KanbanCardValue } from '@/lib/kanban/kanban-card-context';
+import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import type { Task } from '@/lib/kanban/kanban-task';
 
 const ACME = { id: 'acme-kanban-card', state: 'active', client: { url: '/x', rev: '1', slots: ['kanban.card'] } };
 
@@ -61,7 +61,7 @@ async function mount(plugins: unknown[] = []) {
   const loader = await import('@/lib/plugin-host/loader');
   loader.resetClientPluginsForTests();
   const { KanbanCardHost } = await import('./kanban-card-slot');
-  const context = await import('./kanban-card-context');
+  const context = await import('@/lib/kanban/kanban-card-context');
   const { ProductKanbanCard } = await import('./product-kanban-card');
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
 

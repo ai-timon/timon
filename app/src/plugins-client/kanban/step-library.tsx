@@ -24,9 +24,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCan } from '@/hooks/use-me';
 import { hasKey, t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { HumanStepForm } from './human-step-form';
+import { HumanStepForm } from '@/components/kanban/human-step-form';
 import { proofText } from './pipeline-editor-model';
-import type { PipelineEditorValue } from './pipeline-editor-context';
+import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import { MAX_PROOFS } from './pipeline-edit-model';
 import { useLeaveGuard } from './pipeline-leave-guard';
 import { ListPane } from './list-pane';
@@ -38,7 +38,7 @@ import { agentTypeOfPost, setPassWhen, setRepository, shownAgentType } from './a
 import { finishNewStepType, newStepTypePending, subscribeNewStepType, type NewStepTypeRequest } from './new-step-type';
 import { STEP_ICONS, templateIcon } from './step-icons';
 import { useAgents } from '@/lib/installed-agents';
-import { repositoryOfKind, type KanbanPipelineView, type PipelineOutputField } from './pipeline-types';
+import { repositoryOfKind, type KanbanPipelineView, type PipelineOutputField } from '@/lib/kanban/pipeline-types';
 import {
   createStepTemplate, deleteStepTemplate, duplicateStepTemplate, listStepTemplates, templateBody, templateChanged, updateStepTemplate,
   type StepTemplateBody, type StepTemplateView,

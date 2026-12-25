@@ -27,7 +27,7 @@ import { chatMissionHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { ProductJobDialog } from './landing-preview-dialog';
-import { JobDialogContext, type JobDialogValue } from './job-dialog-context';
+import { JobDialogContext, type JobDialogValue } from '@/lib/kanban/job-dialog-context';
 import { useAccess } from '@/hooks/use-me';
 import { getLanding, landable, previewLanding, refreshLandingChecks, type Landing, type LandRequest, type RepairKind } from './landing-api';
 import { askLand, landBlocked } from './landing-land';

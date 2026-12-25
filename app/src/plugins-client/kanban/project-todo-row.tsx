@@ -10,7 +10,7 @@
 import type { ReactElement } from 'react';
 import { BoardCard } from '@/components/board-card';
 import { t } from '@/lib/i18n';
-import type { KanbanTodoCardValue } from './kanban-card-context';
+import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
 import { AuthorBadge } from './project-todo-tag-chips';
 import { TodoActions, TodoAttachmentCount, TodoBadges, todoHasActions, useTodoHasBadges } from './todo-card-parts';
 

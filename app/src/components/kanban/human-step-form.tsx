@@ -12,8 +12,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { controlOf, verdictPasses, type HumanFormValues, type HumanVerdict } from './human-step-form-model';
-import type { PipelineOutputField } from './pipeline-types';
+import { controlOf, verdictPasses, type HumanFormValues, type HumanVerdict } from '@/lib/kanban/human-step-form-model';
+import type { PipelineOutputField } from '@/lib/kanban/pipeline-types';
 
 /** The hint under a list field: what one line holds. */
 const LINES_HINT: Partial<Record<PipelineOutputField['type'], string>> = {
