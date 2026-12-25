@@ -73,7 +73,7 @@ function row(Lazy) {
   return () => /* @__PURE__ */ createElement2(Suspense2, { fallback: null }, /* @__PURE__ */ createElement2(Lazy, null));
 }
 var KanbanPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-page-TRGP5AP6.js").then((m) => ({ default: m.KanbanPage }))));
-var KanbanPipelinesPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pipelines-page-VKSYIJAE.js").then((m) => ({ default: m.KanbanPipelinesPage }))));
+var KanbanPipelinesPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pipelines-page-K2STYTC6.js").then((m) => ({ default: m.KanbanPipelinesPage }))));
 var KanbanTodoColumn = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-kanban-todo-column-UP67ENW7.js").then((m) => ({ default: m.KanbanTodoColumn }))));
 var ProjectTodoTile = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-tile-3HUGXBFM.js").then((m) => ({ default: m.ProjectTodoTile }))));
 var ProjectTodoWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-project-widget-R6GEKRKO.js").then((m) => ({ default: m.ProjectTodoWidget }))));

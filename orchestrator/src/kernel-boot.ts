@@ -131,6 +131,7 @@ import {
   builtInBrowserBootLines, kernelBootSummary, pluginFailureNotification, pluginsRevokedNotification, revocationsStaleNotification,
   type DaemonNotification,
 } from './kernel/boot-report.js';
+import { builtInBrowserOn } from './browser-mcp.js';
 import { refreshBuiltInBrowser } from './built-in-browser.js';
 
 
@@ -510,6 +511,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       markHttpListening();
       // The app and the browser host start beside the daemon: give them time to offer the browser.
       setTimeout(() => {
+        if (!builtInBrowserOn()) return;
         void refreshBuiltInBrowser().then((report) => {
           if (!report) { console.warn('[browser] the built-in browser could not be checked'); return; }
           for (const line of builtInBrowserBootLines(report)) console.log(line);

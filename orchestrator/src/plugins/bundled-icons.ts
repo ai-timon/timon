@@ -39,8 +39,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M12 3c3 2 4.5 5.2 4.5 9l-2 4h-5l-2-4C7.5 8.2 9 5 12 3z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M7.5 12L5 14v3l3.5-1M16.5 12l2.5 2v3l-3.5-1M10.5 19l1.5 2 1.5-2"/>',
   '@timon/chrome-extension':
     '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/><path d="M17 9h.01"/>',
-  '@timon/browser-embedded':
-    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><path d="M6 6.3h.01M8.3 6.3h.01"/><circle cx="12" cy="14.3" r="3.6"/><path d="M8.4 14.3h7.2M12 10.7c.9 1 1.4 2.3 1.4 3.6s-.5 2.6-1.4 3.6c-.9-1-1.4-2.3-1.4-3.6s.5-2.6 1.4-3.6z"/>',
   '@timon/web-app':
     '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><path d="M10 8l-2.3 2.3 2.3 2.3M14 8l2.3 2.3-2.3 2.3"/>',
   // An arrow rising out of a tray: a newer version to fetch.

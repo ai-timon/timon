@@ -174,10 +174,6 @@
         "label": "미션",
         "description": "미션을 생성하고, 추적하고, 기록합니다. 페이지: /missions, /multichat, /messages."
       },
-      "@timon/browser-embedded": {
-        "label": "내장 브라우저",
-        "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
-      },
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
@@ -583,17 +579,13 @@
         "label": "TIMs",
         "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
       },
-      "agents-projects": {
-        "label": "에이전트 · 프로젝트",
-        "description": "프로젝트별로 묶은 에이전트. 캔버스와 별도로 끌 수 있습니다."
-      },
-      "notifications": {
-        "label": "알림",
-        "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
-      },
       "telemetry": {
         "label": "사용 통계",
         "description": "익명 사용 통계를 Timon 팀에 보냅니다: 어떤 기능을 쓰는지, 턴이 어떻게 진행되는지, 설정이 어디서 멈추는지. 콘텐츠, 이름, 경로는 절대 보내지 않습니다. 개인정보 설정에서 끌 수 있습니다."
+      },
+      "agents-projects": {
+        "label": "에이전트 · 프로젝트",
+        "description": "프로젝트별로 묶은 에이전트. 캔버스와 별도로 끌 수 있습니다."
       },
       "workflows": {
         "label": "워크플로",
@@ -603,13 +595,21 @@
         "label": "트리거",
         "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
       },
-      "projects": {
-        "label": "프로젝트",
-        "description": "프로젝트 한눈에 보기, 활동과 사용량."
+      "browser-embedded": {
+        "label": "내장 브라우저",
+        "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
+      },
+      "notifications": {
+        "label": "알림",
+        "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       },
       "machines": {
         "label": "머신",
         "description": "다른 Timon 머신을 이 머신과 페어링하고 접근 권한을 볼트에 보관해, 인터페이스를 머신 간에 전환합니다. 켤 때까지 꺼져 있습니다."
+      },
+      "projects": {
+        "label": "프로젝트",
+        "description": "프로젝트 한눈에 보기, 활동과 사용량."
       }
     }
   },

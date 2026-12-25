@@ -174,10 +174,6 @@
         "label": "Missionen",
         "description": "Startet, verfolgt und zeichnet Missionen auf. Seiten: /missions, /multichat, /messages."
       },
-      "@timon/browser-embedded": {
-        "label": "Eingebetteter Browser",
-        "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
@@ -583,17 +579,13 @@
         "label": "TIMs",
         "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       },
-      "agents-projects": {
-        "label": "Agenten · Projekte",
-        "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
-      },
-      "notifications": {
-        "label": "Benachrichtigungen",
-        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
-      },
       "telemetry": {
         "label": "Nutzungsstatistik",
         "description": "Sendet anonyme Nutzungsstatistiken an das Timon-Team: welche Funktionen genutzt werden, wie Turns verlaufen, wo die Einrichtung stockt. Nie deine Inhalte, Namen oder Pfade. Lässt sich in den Datenschutzeinstellungen ausschalten."
+      },
+      "agents-projects": {
+        "label": "Agenten · Projekte",
+        "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
       },
       "workflows": {
         "label": "Workflows",
@@ -603,13 +595,21 @@
         "label": "Trigger",
         "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
       },
-      "projects": {
-        "label": "Projekte",
-        "description": "Ihre Projekte auf einen Blick, ihre Aktivität und ihr Verbrauch."
+      "browser-embedded": {
+        "label": "Eingebetteter Browser",
+        "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
+      },
+      "notifications": {
+        "label": "Benachrichtigungen",
+        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
       "machines": {
         "label": "Rechner",
         "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
+      },
+      "projects": {
+        "label": "Projekte",
+        "description": "Ihre Projekte auf einen Blick, ihre Aktivität und ihr Verbrauch."
       }
     }
   },

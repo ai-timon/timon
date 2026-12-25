@@ -86,7 +86,25 @@ export { taskModelPick } from '@/lib/task-model-pick';
 export { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
 export { workspaceRowHandover } from '@/lib/workspace-route';
 export type { AppView } from '@/components/plugins-area/connectors/catalogue';
-export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
+// The built-in browser: its bar, which other packages graft on, and what the chat and the desktop tell it.
+export {
+  BROWSER_DRAWER_SLOT, BrowserChromeProvider, BrowserDrawerSlot, BrowserSurfaceSlot, BrowserToolbarSlot, PLUGIN_DRAWER_PREFIX,
+  type BrowserChrome, type BrowserSurface, type PluginDrawer,
+} from '@/components/browser-chrome';
+export {
+  nativeBrowserRequest, useBuiltInBrowser,
+  type BrowserCommand, type BrowserProfile, type BrowserProfileOwner, type BrowserShot, type NativeBrowserLane, type NativeBrowserStatus,
+} from '@/lib/native-browser';
+export { announceBrowserAnnotationsPosted, BROWSER_PANEL_NAVIGATE, takePendingBrowserUrl, useChatConversation } from '@/lib/browser-panel-bus';
+// A native view painted over the page by the desktop: where it goes, and when it must step aside.
+export { desktopBridge } from '@/lib/desktop';
+export { useIslandUnderPopup } from '@/lib/island-cover';
+export { useIslandGesture } from '@/lib/island-drag';
+export { useNativeViewsCovered } from '@/lib/native-view-cover';
+export { cachedUiZoom, readUiZoom, subscribeUiZoom } from '@/lib/ui-zoom';
+export { SegmentedChoice } from '@/components/settings/row-controls';
+export { pickLabel, type ModelPickerFilter } from '@/components/model-picker/picker-model';
+export { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
 export { replaceBrowserRecording } from '@/lib/browser-recording';
 export { annotationPageLabel } from '@/lib/annotation-card';
@@ -112,8 +130,9 @@ export { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 export { defaultLookFor } from '@/components/mascot/agent-look';
 export { resolveRole } from '@/lib/roles';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
-export { renderSlotEntries, SlotRegion, useSlotEntries } from './render';
+export { renderSlotEntries, SlotRegion, useSlotEntries, useSlotEntry } from './render';
 export { useSearchParams } from 'next/navigation';
+export { slotEntry } from './slots';
 export { MENU_DIMMED, MENU_FOLLOWS } from '@/lib/menu-colours';
 export { accentVars } from '@/lib/accent-color';
 export { autoColor, isIconUrl } from '@/lib/project-visual';
@@ -146,7 +165,7 @@ export {
 export { activateIslandTab, islandTabOf, openIslandTab, setIslandTabParams, useIslandBus, type IslandBusSnapshot } from '@/lib/island-bus';
 export { useInIsland } from '@/components/islands/island-content';
 export { useSeededIslands } from '@/hooks/use-seeded-islands';
-export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
+export { ISLAND_ICON_BROWSER, ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
 export { HOST_ROUTE, newIslandId, type DropRegion, type IslandContent, type IslandLeaf, type IslandParams, type IslandTab, type IslandTree, type TabId } from '@/lib/island-tree';
 export { settingsPath } from '@/lib/settings-path';
 export { detectTerminalPlatform, type TerminalKeyEvent, type TerminalPlatform } from '@/lib/terminal-keys';

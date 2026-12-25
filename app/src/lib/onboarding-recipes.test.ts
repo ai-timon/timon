@@ -5,16 +5,20 @@
  * and the whole proposal applies to a fresh workspace without dropping a tab.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HOST_ROUTE, collectLeaves, defaultIslandTree, type IslandParams } from './island-tree';
 import { applyIslandsProposal, parseIslandsProposal, type KnownType } from './island-proposals';
 import { parseTerminalIslandParams } from '../../../plugins/terminal-web/src/island-params';
 import { parseChatIslandParams } from './chat-island-params';
-import { parseBrowserIslandParams } from '../components/browser-island';
+import { packagePart } from './package-client-test-dom';
 import { parseWidgetCardParams } from '../components/islands/widget-card-island';
 import { parseWidgetZoneParams } from '../components/islands/widget-zone-island';
+
+type Part = typeof import('../../../plugins/browser-embedded/src/island-params.js');
+let part: Part;
+before(async () => { part = await packagePart<Part>('browser-embedded', ['island-params.ts']); });
 
 type Recipe = { id: string; tool: string; payload: Record<string, unknown> };
 type RecipesModule = {
@@ -31,7 +35,7 @@ const VALUES = { '<project>': 'timon-demo', '<chat-agent>': 'timon-demo.coder', 
 const parsers: Record<string, (raw: unknown) => IslandParams | null> = {
   '@timon/terminal-web:session': parseTerminalIslandParams,
   '@timon/missions:chat': parseChatIslandParams,
-  '@timon/browser-embedded:view': parseBrowserIslandParams,
+  '@timon/browser-embedded:view': (raw) => part.parseBrowserIslandParams(raw),
   '@timon/ui-layout:widget-card': parseWidgetCardParams,
   '@timon/ui-layout:widget-zone': parseWidgetZoneParams,
 };

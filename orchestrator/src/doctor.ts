@@ -55,6 +55,7 @@ import type { ProviderBinaryIdentity } from './backends/provider-declarations.js
 import { declaredBinary } from './host/declared-binaries.js';
 import { usableProviders } from './backends/usable.js';
 import { isRemoteDialect } from './backends/types.js';
+import { builtInBrowserOn } from './browser-mcp.js';
 import { builtInBrowserLatest } from './built-in-browser.js';
 import { moduleActive } from './kernel/module-state.js';
 import { GREPAI_MODULE_ID } from './grepai-module.js';
@@ -320,7 +321,7 @@ export function diagnose(options: { refreshBrowser?: boolean } = {}): DoctorRepo
 
   // What the shared probe last learned: `diagnose()` answers an HTTP route and must not wait on systemd.
   // Nothing learned yet: no section this time; with `refreshBrowser` the probe starts for the next report.
-  const builtInBrowser: DoctorReport['builtInBrowser'] = builtInBrowserLatest(options.refreshBrowser === true);
+  const builtInBrowser: DoctorReport['builtInBrowser'] = builtInBrowserOn() ? builtInBrowserLatest(options.refreshBrowser === true) : undefined;
 
   const free = freeBytes(TIMON_HOME);
   const storage = { path: TIMON_HOME, freeBytes: free, low: free !== null && free < LOW_DISK_BYTES };

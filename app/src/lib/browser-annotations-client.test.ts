@@ -7,11 +7,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BrowserChrome, BrowserSurface } from '@/components/browser-chrome';
-import type { RemoteInput } from '@/lib/native-browser-input';
+import type { RemoteInput } from '../../../plugins/browser-embedded/src/input.js';
 import type { NativeBrowserStatus } from '@/lib/native-browser';
 import type { BundledClientPlugin } from '@/plugins-client/types';
 import { waitUntil } from '@/lib/test-wait';
-import { packageClient } from '@/lib/package-client-test-dom';
+import { packageClient, packagePart } from '@/lib/package-client-test-dom';
 
 type FetchCall = { url: string; method: string; body: unknown };
 type FakeRoute = (call: FetchCall) => Response | undefined;
@@ -84,7 +84,7 @@ async function annotationsDom(options: {
   const { createRoot } = await import('react-dom/client');
   const slots = await import('@/lib/plugin-host/slots');
   const chromeModule = await import('@/components/browser-chrome');
-  const { BrowserRemoteSurface } = await import('@/components/browser-remote-surface');
+  const { BrowserRemoteSurface } = await packagePart<typeof import('../../../plugins/browser-embedded/src/remote-surface.js')>('browser-embedded', ['remote-surface.tsx']);
   const { resetClientPermissionsForTests } = await import('@/lib/plugin-host/plugin-permissions');
   const { resetBrowserAnnotationsForTests } = await import('@/lib/browser-annotations');
   const { resetPendingAttachmentsForTests } = await import('@/lib/pending-attachments');

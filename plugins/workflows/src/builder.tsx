@@ -25,7 +25,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
-import { Badge, BrowserProfileSelect, Link, RunStatusBadge, sharedGet, Sheet, SheetContent, SheetHeader, SheetTitle, Textarea, toast, useAgentLabels, useRouter } from '@timon/system';
+import { Badge, BrowserProfileSelect, Link, RunStatusBadge, sharedGet, Sheet, SheetContent, SheetHeader, SheetTitle, Textarea, toast, useAgentLabels, useBuiltInBrowser, useRouter } from '@timon/system';
 import { apiErrorMessage, Button, cn, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, Switch } from '@timon/ui';
 import { PackageScope } from './scope.js';
 import { formatRelative } from './relative.js';
@@ -197,6 +197,7 @@ function VariablesDialog({ open, definition, onChange, onClose }: { open: boolea
 
 function SettingsDialog({ open, workflow, definition, onChange, onWorkflow, onClose, onDelete }: { open: boolean; workflow: Workflow; definition: WorkflowDefinition; onChange: (definition: WorkflowDefinition) => void; onWorkflow: (workflow: Workflow) => void; onClose: () => void; onDelete: () => void }) {
   const labelOf = useAgentLabels();
+  const builtInBrowser = useBuiltInBrowser();
   const [name, setName] = useState(workflow.name);
   const [description, setDescription] = useState(workflow.description ?? '');
   const [agent, setAgent] = useState(workflow.agent_name ?? '');
@@ -256,7 +257,7 @@ function SettingsDialog({ open, workflow, definition, onChange, onWorkflow, onCl
             <div className="space-y-1"><Label className="text-xs">{t('workflows.settingsKeys.timeoutMs')}</Label><Input type="number" min={0} value={settings.timeoutMs ?? ''} onChange={(event) => setSetting('timeoutMs', event.target.value === '' ? undefined : Number(event.target.value))} className="h-8 text-xs" /></div>
             <div className="space-y-1"><Label className="text-xs">{t('workflows.settingsKeys.maxCostUsd')}</Label><Input type="number" min={0} step="0.01" value={settings.maxCostUsd ?? ''} onChange={(event) => setSetting('maxCostUsd', event.target.value === '' ? undefined : Number(event.target.value))} className="h-8 text-xs" /></div>
           </div>
-          <div className="space-y-1"><Label className="text-xs">{t('browserPanel.native.profile')}</Label><BrowserProfileSelect value={settings.browserProfileId} onChange={(value) => setSetting('browserProfileId', value)} /></div>
+          {builtInBrowser && <div className="space-y-1"><Label className="text-xs">{t('browserPanel.native.profile')}</Label><BrowserProfileSelect value={settings.browserProfileId} onChange={(value) => setSetting('browserProfileId', value)} /></div>}
           <p className="text-[10.5px] text-muted-foreground/80">{t('workflows.settingsHint')}</p>
         </div>
         <DialogFooter className="sm:justify-between">

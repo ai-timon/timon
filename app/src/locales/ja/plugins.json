@@ -174,10 +174,6 @@
         "label": "ミッション",
         "description": "ミッションを起動、追跡、記録します。ページ: /missions、/multichat、/messages。"
       },
-      "@timon/browser-embedded": {
-        "label": "埋め込みブラウザー",
-        "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
@@ -583,17 +579,13 @@
         "label": "TIMs",
         "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
       },
-      "agents-projects": {
-        "label": "エージェント · プロジェクト",
-        "description": "プロジェクトごとにまとめたエージェント。キャンバスとは別に無効にできます。"
-      },
-      "notifications": {
-        "label": "通知",
-        "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
-      },
       "telemetry": {
         "label": "使用状況統計",
         "description": "匿名の使用状況統計を Timon チームに送信します: どの機能が使われているか、ターンの状況、セットアップがどこで止まるか。あなたのコンテンツ、名前、パスは決して送信しません。「プライバシー」の設定でオフにできます。"
+      },
+      "agents-projects": {
+        "label": "エージェント · プロジェクト",
+        "description": "プロジェクトごとにまとめたエージェント。キャンバスとは別に無効にできます。"
       },
       "workflows": {
         "label": "ワークフロー",
@@ -603,13 +595,21 @@
         "label": "トリガー",
         "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
       },
-      "projects": {
-        "label": "プロジェクト",
-        "description": "プロジェクトの一覧、その活動と消費量。"
+      "browser-embedded": {
+        "label": "埋め込みブラウザー",
+        "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
+      },
+      "notifications": {
+        "label": "通知",
+        "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       },
       "machines": {
         "label": "マシン",
         "description": "他の Timon マシンをこのマシンとペアリングし、そのアクセス権を保管庫に保持して、インターフェースをマシン間で切り替えます。オンにするまでオフです。"
+      },
+      "projects": {
+        "label": "プロジェクト",
+        "description": "プロジェクトの一覧、その活動と消費量。"
       }
     }
   },

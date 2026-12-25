@@ -27,17 +27,6 @@ const { CATALOG } = await import('./catalog.js');
 /** Default config: no file, hence the current install. */
 const baseConfig = () => loadConfig('/nulle/part/timon.config.json');
 
-test('the real browser module is available on macOS without Docker or Traefik', async () => {
-  const descriptor = CATALOG.find((entry) => entry.id === '@timon/browser-embedded')!;
-  const { manifest } = await import('../plugins-bundled/browser-embedded/index.js');
-  assert.deepEqual(descriptor.requires, manifest.requires);
-  const [decision] = planEntries([descriptor], { config: baseConfig(), capabilities: ['gui'] });
-  assert.equal(decision?.disabled, false);
-  assert.deepEqual(decision?.missing, []);
-  const [unlicensed] = planEntries([descriptor], { config: baseConfig(), capabilities: ['gui'], licensed: [] });
-  assert.equal(unlicensed?.disabled, false, 'the browser is included without a paid licence');
-});
-
 test('the bridge republishes the bus events on the context, and goes away with its fiber', async () => {
   const root = new Context();
   const seen: string[] = [];
@@ -140,7 +129,7 @@ test('a route set by a module disappears when the module is unloaded', async () 
 test('the registry disables what the machine cannot do, and never the kernel', () => {
   const cfg = baseConfig();
   cfg.modules['@timon/video-factory'] = false;
-  cfg.modules['@timon/browser-embedded'] = { enabled: true, port: 4444 };
+  cfg.modules['@timon/updates'] = { enabled: true, port: 4444 };
 
   const decisions = planEntries(
     [
@@ -148,7 +137,7 @@ test('the registry disables what the machine cannot do, and never the kernel', (
       { id: '@timon/grepai', name: './plugins-bundled/grepai/index.js', tier: 'dev', requires: ['grepai', 'systemd'] },
       { id: '@timon/docker-supervision', name: './plugins-bundled/docker-supervision/index.js', tier: 'dev', requires: ['containers'] },
       { id: '@timon/video-factory', name: './plugins-bundled/video-factory/index.js', tier: 'opt' },
-      { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: ['containers', 'gui'] },
+      { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'opt', requires: ['containers', 'gui'] },
     ],
     { config: cfg, capabilities: ['systemd', 'grepai'] },
   );
@@ -160,9 +149,9 @@ test('the registry disables what the machine cannot do, and never the kernel', (
   assert.equal(byId['@timon/video-factory'].reason, 'disabled in timon.config.json');
   // Forced to `true`: it runs despite the missing capabilities, but the gap
   // stays visible: it is a user choice, not an oversight of the system.
-  assert.equal(byId['@timon/browser-embedded'].disabled, false);
-  assert.deepEqual(byId['@timon/browser-embedded'].missing, ['containers', 'gui']);
-  assert.deepEqual(byId['@timon/browser-embedded'].config, { port: 4444 });
+  assert.equal(byId['@timon/updates'].disabled, false);
+  assert.deepEqual(byId['@timon/updates'].missing, ['containers', 'gui']);
+  assert.deepEqual(byId['@timon/updates'].config, { port: 4444 });
 
   const entries = toLoaderEntries(decisions);
   assert.deepEqual(entries.find((e) => e.id === '@timon/docker-supervision'), {

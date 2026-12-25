@@ -8,7 +8,7 @@
  */
 import { createElement, Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, Copy, RefreshCw, Trash2 } from 'lucide-react';
-import { type AccountConnectorsState, type BackendCatalog, BrowserProfileSelect, type ModelPick, ModelPickerPopover, pickableServers, SegControl, taskModelPick, Textarea, thinkingBarFor, thinkingValues, toast, useAgentLabels } from '@timon/system';
+import { type AccountConnectorsState, type BackendCatalog, BrowserProfileSelect, type ModelPick, ModelPickerPopover, pickableServers, SegControl, taskModelPick, Textarea, thinkingBarFor, thinkingValues, toast, useAgentLabels, useBuiltInBrowser } from '@timon/system';
 import { Button, cn, Input, Label, Switch, useBackendCatalog } from '@timon/ui';
 import { formatRelative } from './relative.js';
 import { nodeModelPatch } from './node-model.js';
@@ -172,6 +172,7 @@ function useCatalogues(): Catalogues {
 }
 
 function AgentIdentity({ config, onChange }: { config: Record<string, unknown>; onChange: (config: Record<string, unknown>) => void }) {
+  const builtInBrowser = useBuiltInBrowser();
   const labelOf = useAgentLabels();
   const catalog = useBackendCatalog();
   const catalogues = useCatalogues();
@@ -244,9 +245,9 @@ function AgentIdentity({ config, onChange }: { config: Record<string, unknown>; 
       <Field label={t('workflows.permissionMode')}>
         <Input value={typeof config.permissionMode === 'string' ? config.permissionMode : ''} placeholder={t('workflows.inherit')} onChange={(event) => set({ permissionMode: event.target.value || undefined })} className={INPUT} />
       </Field>
-      <Field label={t('browserPanel.native.profile')}>
+      {builtInBrowser && <Field label={t('browserPanel.native.profile')}>
         <BrowserProfileSelect value={config.browserProfileId === null ? null : typeof config.browserProfileId === 'string' ? config.browserProfileId : undefined} onChange={(browserProfileId) => set({ browserProfileId })} />
-      </Field>
+      </Field>}
       <Field label={t('workflows.skills')}>
         <ChipSelect options={catalogues.skills.map((skill) => ({ id: skill.id, label: skill.name }))} value={strList(config.skills)} onChange={(skills) => set({ skills })} empty={t('workflows.noCatalogue')} />
       </Field>

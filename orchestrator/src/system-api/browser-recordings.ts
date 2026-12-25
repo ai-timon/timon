@@ -6,16 +6,17 @@
  */
 import {
   BrowserRecordingPatch, deleteBrowserRecording, dropStepsOfLearnMission, forgetCollectedBrowserRecording, getBrowserRecording,
-  learnRefusal, listBrowserRecordings, markBrowserRecordingLearning, patchBrowserRecording, publishBrowserRecordingLearned,
-  publishBrowserRecordingStarted, purgeBrowserRecordings, readBrowserRecordingSteps, revertBrowserRecordingLearning, stopBrowserRecording,
+  learnRefusal, listBrowserRecordings, markBrowserRecordingLearning, noteCollectedBrowserRecording, patchBrowserRecording, publishBrowserRecordingLearned,
+  publishBrowserRecordingStarted, purgeBrowserRecordings, readBrowserRecordingSteps, revertBrowserRecordingLearning, saveBrowserRecording,
+  stopBrowserRecording,
 } from '../browser-recordings.js';
 import { conversionAgentRefusal } from '../users/conversion-mission.js';
 
 export function open() {
   return {
     BrowserRecordingPatch, conversionAgentRefusal, deleteBrowserRecording, dropStepsOfLearnMission, forgetCollectedBrowserRecording,
-    getBrowserRecording, learnRefusal, listBrowserRecordings, markBrowserRecordingLearning, patchBrowserRecording,
+    getBrowserRecording, learnRefusal, listBrowserRecordings, markBrowserRecordingLearning, noteCollectedBrowserRecording, patchBrowserRecording,
     publishBrowserRecordingLearned, publishBrowserRecordingStarted, purgeBrowserRecordings, readBrowserRecordingSteps,
-    revertBrowserRecordingLearning, stopBrowserRecording,
+    revertBrowserRecordingLearning, saveBrowserRecording, stopBrowserRecording,
   };
 }
