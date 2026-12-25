@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { accentVars } from '@/lib/accent-color';
 import { isIconUrl } from '@/lib/project-visual';
 import { cn } from '@/lib/utils';
-import type { Project } from './types';
+import type { Project } from '@/lib/project-records';
 
 function ProjectAvatar({ project, small = false }: { project: Project; small?: boolean }) {
   if (isIconUrl(project.icon)) {

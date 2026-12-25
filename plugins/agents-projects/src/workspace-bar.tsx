@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The workspace bar of the Projects view: "All", then every workspace with its
  * colour and its count (the resting workspaces, dimmed, then "To sort"). A
@@ -14,15 +12,14 @@
  * targets that move a project: so every workspace entry accepts a dropped
  * project card too.
  */
-
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { createElement, useState, type DragEvent, type ReactNode } from 'react';
 import { Layers } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import type { PoleRecord } from '@/app/agents/agents-client';
-import type { ProjectSection } from './project-sections';
-import type { WorkspaceBarEntry } from './workspace-filter';
-import { draggedProject, PROJECT_DRAG_TYPE, WorkspaceDot, type SectionGroup } from './workspace-section';
+import { cn } from '@timon/ui';
+import type { PoleRecord } from '@timon/system';
+import type { ProjectSection } from './project-sections.js';
+import { t } from './strings.js';
+import type { WorkspaceBarEntry } from './workspace-filter.js';
+import { draggedProject, PROJECT_DRAG_TYPE, WorkspaceDot, type SectionGroup } from './workspace-section.js';
 
 const ENTRY = 'flex min-w-0 shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring lg:shrink';
 /** Off: the page's first step in the row, no surface at all in the column. */

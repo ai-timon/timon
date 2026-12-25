@@ -1,5 +1,5 @@
 import { t } from '@/lib/i18n';
-import type { CwdReport } from './types';
+import type { CwdReport } from '@/lib/project-records';
 
 /** The line a card shows when the daemon has no usable cwd: the reason and the
  *  registered path, or the plain "no working directory" only when none is set

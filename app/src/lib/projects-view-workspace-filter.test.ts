@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { UNSORTED_SECTION, buildProjectSections, type SectionWorkspace } from './project-sections';
-import { chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries } from './workspace-filter';
+import { before, test } from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Sections from '../../../plugins/agents-projects/src/project-sections';
+import type * as Filter from '../../../plugins/agents-projects/src/workspace-filter';
+
+type SectionWorkspace = Sections.SectionWorkspace;
+let UNSORTED_SECTION: string, buildProjectSections: typeof Sections.buildProjectSections;
+let chosenSection: typeof Filter.chosenSection, inWorkspace: typeof Filter.inWorkspace;
+let resolveWorkspaceChoice: typeof Filter.resolveWorkspaceChoice, workspaceBarEntries: typeof Filter.workspaceBarEntries;
+before(async () => {
+  ({ UNSORTED_SECTION, buildProjectSections, chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries } =
+    await packagePart<typeof Sections & typeof Filter>('agents-projects', ['project-sections.ts', 'workspace-filter.ts']));
+});
 
 const NOW = Date.UTC(2026, 11, 3, 12);
 const DAY = 24 * 60 * 60 * 1000;

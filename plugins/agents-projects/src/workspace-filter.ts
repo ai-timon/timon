@@ -12,8 +12,7 @@
  * - A choice that no longer names a workspace (deleted, renamed) falls back
  *   on "All" rather than leave the page empty.
  */
-
-import { workspaceOfProjects, UNSORTED_SECTION, type ProjectSection, type ProjectSections, type SectionMember, type SectionWorkspace } from './project-sections';
+import { workspaceOfProjects, UNSORTED_SECTION, type ProjectSection, type ProjectSections, type SectionMember, type SectionWorkspace } from './project-sections.js';
 
 export const WORKSPACE_STORAGE_KEY = 'timon.agents-grid.workspace';
 

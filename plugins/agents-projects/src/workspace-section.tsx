@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * A workspace's section in the Projects view of /agents: its header (what the
  * Workspaces view's card used to show), its projects as cards, its sleeping
@@ -17,22 +15,17 @@
  * border; its cards and chips stand one step above it, their hover one more:
  * every level goes the same way, lighter in dark, a deeper warm grey in light.
  */
-import { useId, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { createElement, useId, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import { Archive, ChevronDown, ChevronUp, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
-import { defaultLookFor } from '@/components/mascot/agent-look';
-import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { accentVars } from '@/lib/accent-color';
-import { agentLabel } from '@/lib/agent-label';
-import { t } from '@/lib/i18n';
-import { autoColor, isIconUrl } from '@/lib/project-visual';
-import { cn } from '@/lib/utils';
-import type { PoleRecord } from '@/app/agents/agents-client';
-import { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
-import type { ProjectSection, SectionMember } from './project-sections';
-import type { Agent, Project } from './types';
+import {
+  Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+} from '@timon/ui';
+import {
+  accentVars, AgentAvatar, agentIdentity, agentLabel, autoColor, defaultLookFor, isIconUrl, WorkspaceMenuSlot,
+  type ListedAgent as Agent, type ListedProject as Project, type PoleRecord,
+} from '@timon/system';
+import type { ProjectSection, SectionMember } from './project-sections.js';
+import { t } from './strings.js';
 
 /** The type a dragged project carries: only this view's sections accept it. */
 export const PROJECT_DRAG_TYPE = 'application/x-timon-project';
@@ -94,7 +87,6 @@ function MiniProjectFace({ project }: { project: Project }) {
       className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--accent-soft)] text-[10px] font-semibold uppercase text-[var(--accent)] dark:bg-[var(--accent-soft-dark)] dark:text-[var(--accent-dark)]"
     >
       {isIconUrl(project.icon)
-        // eslint-disable-next-line @next/next/no-img-element
         ? <img src={project.icon as string} alt="" className="size-full object-cover" />
         : project.icon
           ? <span className="text-[13px] leading-none">{project.icon}</span>

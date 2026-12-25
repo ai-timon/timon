@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { ComponentType } from 'react';
 import { external } from '@/components/project-signal/external-href';
-import { toProjectProblem } from '@/components/project-signal/problems';
-import { buildTodoBand, type BandBox } from './todo-band';
-import { FilterBar } from './todo-band-view';
+import { toProjectProblem, type ProjectProblem } from '@/components/project-signal/problems';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 // Sources are compiled with the classic JSX runtime, which reads a global `React`.
 (globalThis as { React?: typeof React }).React = React;
+
+type BandBox = { key: string; slugs: string[]; total: number; problem: ProjectProblem };
+type View = {
+  buildTodoBand(entries: { slug: string; problems: ProjectProblem[] }[]): BandBox[];
+  FilterBar: ComponentType<{ box: BandBox | null; shown: number; pending: number; progress: null; nameOf: (slug: string) => string; onRun: () => void; onClear: () => void }>;
+};
+let buildTodoBand: View['buildTodoBand'], FilterBar: View['FilterBar'];
+before(async () => { ({ buildTodoBand, FilterBar } = await packagePart<View>('agents-projects', ['todo-band.ts', 'todo-band-view.tsx'])); });
 
 function boxWith(href: string): BandBox {
   const problem = toProjectProblem('acme-ci', { kind: 'red', tone: 'broken', label: 'CI red', bulk: { label: () => 'Open the runs', href } });

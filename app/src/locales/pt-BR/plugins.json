@@ -205,10 +205,6 @@
       "@timon/machines": {
         "label": "Máquinas",
         "description": "Pareie outras máquinas Timon com esta e guarde o acesso a elas no cofre, para alternar a interface de uma máquina para outra. Desligado até você ativá-lo."
-      },
-      "@timon/agents-projects": {
-        "label": "Agentes · Projetos",
-        "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "telemetry": {
         "label": "Estatísticas de uso",
         "description": "Envia estatísticas de uso anônimas à equipe do Timon: quais recursos são usados, como os turnos transcorrem, onde a configuração para. Nunca seu conteúdo, nomes ou caminhos. Pode ser desativado nas configurações de Privacidade."
+      },
+      "agents-projects": {
+        "label": "Agentes · Projetos",
+        "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
       }
     }
   },

@@ -205,10 +205,6 @@
       "@timon/machines": {
         "label": "Maszyny",
         "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
-      },
-      "@timon/agents-projects": {
-        "label": "Agenci · Projekty",
-        "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "telemetry": {
         "label": "Statystyki użycia",
         "description": "Wysyła anonimowe statystyki użycia do zespołu Timon: które funkcje są używane, jak przebiegają tury, gdzie zatrzymuje się konfiguracja. Nigdy twoje treści, nazwy ani ścieżki. Można to wyłączyć w ustawieniach Prywatność."
+      },
+      "agents-projects": {
+        "label": "Agenci · Projekty",
+        "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
       }
     }
   },

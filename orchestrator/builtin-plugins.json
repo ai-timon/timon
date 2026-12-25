@@ -198,6 +198,10 @@
     {
       "pkg": "@timon-ai/plugin-telemetry",
       "source": "../plugins/telemetry"
+    },
+    {
+      "pkg": "@timon-ai/plugin-agents-projects",
+      "source": "../plugins/agents-projects"
     }
   ]
 }

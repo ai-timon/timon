@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import {
-  SLEEP_AFTER_MS, UNSORTED_SECTION, buildProjectSections, isAsleep, parseFoldChoices, sectionFolded, withFoldChoice, workspaceOfProjects,
-  type SectionWorkspace,
-} from './project-sections';
+import { before, test } from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Sections from '../../../plugins/agents-projects/src/project-sections';
+
+type SectionWorkspace = Sections.SectionWorkspace;
+let SLEEP_AFTER_MS: number, UNSORTED_SECTION: string;
+let buildProjectSections: typeof Sections.buildProjectSections, isAsleep: typeof Sections.isAsleep, parseFoldChoices: typeof Sections.parseFoldChoices;
+let sectionFolded: typeof Sections.sectionFolded, withFoldChoice: typeof Sections.withFoldChoice, workspaceOfProjects: typeof Sections.workspaceOfProjects;
+before(async () => {
+  ({ SLEEP_AFTER_MS, UNSORTED_SECTION, buildProjectSections, isAsleep, parseFoldChoices, sectionFolded, withFoldChoice, workspaceOfProjects } =
+    await packagePart<typeof Sections>('agents-projects', ['project-sections.ts']));
+});
 
 const NOW = Date.UTC(2026, 11, 2, 12);
 const DAY = 24 * 60 * 60 * 1000;

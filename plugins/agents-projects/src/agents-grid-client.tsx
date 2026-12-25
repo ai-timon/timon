@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "Project grid" view: an alternative to the constellation canvas of /agents.
  *
@@ -35,53 +33,33 @@
  * Indications button shows or hides every project's state lines. All of them
  * are remembered in the browser, like the page's other view choices. F3,
  * Ctrl/Cmd+F, Ctrl/Cmd+K and `/` put the cursor in the search while this view
- * is on screen (`view-search-shortcut.ts`).
+ * is on screen.
  */
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, EyeOff, Search } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
-import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
-import { t } from '@/lib/i18n';
-import { compareText } from '@/lib/intl';
-import { Input } from '@/components/ui/input';
-import { useActiveAgents } from '@/lib/active-agents';
-import { type ActiveState } from '@/lib/agent-state';
-import { ProjectCard } from './project-card';
-import { isArchivedProject } from './project-status';
-import { ProjectSignalReporters } from '@/components/project-signal/project-signal';
-import { useReportedProblemsOf } from '@/components/project-signal/problems';
-import { commandsProblem, isAsleep, readProject, type ProjectReading } from './project-health';
+import { cn, compareText, confirmAction, Input } from '@timon/ui';
 import {
-  buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSignals, parseSortMode, runBulk,
-  SIGNALS_STORAGE_KEY, SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
-} from './todo-band';
-import { FilterBar, LayoutToggle, SignalsToggle, SortMenu, TodoBand } from './todo-band-view';
-import { pendingFor } from '@/lib/command-requests';
-import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
-import type { Agent, Project } from './types';
-import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
-import { useCan } from '@/hooks/use-me';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { agentsInMission, EMPTY_PROJECTS_ACTIVITY, projectLastActivity, useProjectsActivity } from '@/lib/projects-activity';
-import type { PoleRecord } from '@/app/agents/agents-client';
-import { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
-import { setProjectPole } from '@/app/agents/hierarchy-actions';
-import { PoleDialog } from '@/app/agents/pole-dialog';
-import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
-import { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
+  AGENTS_CHANGED_EVENT, AGENTS_STRUCTURE_CHANGED_EVENT, agentsInMission, commandsProblem, deleteWorkspaceAfterConfirm, dropConfirmText, dropDoneText,
+  EMPTY_PROJECTS_ACTIVITY, isAsleep, isGlobalAgent, machineLocalStorage, pendingFor, PoleDialog, projectLastActivity, ProjectSignalReporters, readProject,
+  setProjectPole, sharedGet, toast, useActiveAgents, useAgentsContentClass, useCan, usePendingCommandRequests, useProjectsActivity,
+  useReportedProblemsOf, useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS,
+  type ActiveState, type ListedAgent as Agent, type ListedProject as Project, type PoleRecord, type ProjectReading,
+} from '@timon/system';
+import { ProjectCard } from './project-card.js';
 import {
   buildProjectSections, FOLD_STORAGE_KEY, parseFoldChoices, sectionFolded, withFoldChoice,
   type FoldChoices, type ProjectSection,
-} from './project-sections';
-import { WorkspaceBar } from './workspace-bar';
-import { chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries, WORKSPACE_STORAGE_KEY } from './workspace-filter';
-import { WorkspaceSection, startProjectDrag, type SectionGroup, type SectionStats } from './workspace-section';
-import { sharedGet } from '@/lib/shared-read';
-import { isGlobalAgent } from '@/lib/global-agents';
+} from './project-sections.js';
+import { isArchivedProject } from './project-status.js';
+import { t } from './strings.js';
+import {
+  buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSignals, parseSortMode, runBulk,
+  SIGNALS_STORAGE_KEY, SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
+} from './todo-band.js';
+import { FilterBar, LayoutToggle, SignalsToggle, SortMenu, TodoBand } from './todo-band-view.js';
+import { WorkspaceBar } from './workspace-bar.js';
+import { chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries, WORKSPACE_STORAGE_KEY } from './workspace-filter.js';
+import { WorkspaceSection, startProjectDrag, type SectionGroup, type SectionStats } from './workspace-section.js';
 
 const CORE_POLL_MS = 15_000;
 /** Display order of the secondary roles: the pipeline in reading order (code,
@@ -127,7 +105,7 @@ const SHOW_ARCHIVED_LS = 'timon.agents-grid.show-archived';
 
 function loadHidden(): Set<string> {
   try {
-    const raw = machineScopedStorage(localStorage).getItem(HIDDEN_LS);
+    const raw = machineLocalStorage()?.getItem(HIDDEN_LS);
     return new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
   } catch {
     return new Set();
@@ -151,7 +129,7 @@ type Focus = { key: string; slugs: ReadonlySet<string> };
 
 function readStored(key: string): string | null {
   try {
-    return machineScopedStorage(localStorage).getItem(key);
+    return machineLocalStorage()?.getItem(key) ?? null;
   } catch {
     return null;
   }
@@ -159,7 +137,7 @@ function readStored(key: string): string | null {
 
 function writeStored(key: string, value: string): void {
   try {
-    machineScopedStorage(localStorage).setItem(key, value);
+    machineLocalStorage()?.setItem(key, value);
   } catch {
     /* quota / private mode: the choice then lasts for the session */
   }
@@ -249,7 +227,7 @@ export function AgentsGridClient() {
       if (next.has(slug)) next.delete(slug);
       else next.add(slug);
       try {
-        machineScopedStorage(localStorage).setItem(HIDDEN_LS, JSON.stringify([...next]));
+        machineLocalStorage()?.setItem(HIDDEN_LS, JSON.stringify([...next]));
       } catch {
         /* quota / private mode: hiding then lasts for the session */
       }

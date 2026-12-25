@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Project card of the Projects view of `/agents`: a project at a glance, in
  * the language of the redesigned Agents page (a surface one step above its
@@ -24,9 +22,7 @@
  * The list layout (`layout="row"`) shows the same reading on one compact line.
  * Same state, same gestures: only the arrangement changes.
  */
-
-import { useState, type MouseEvent, type ReactElement } from 'react';
-import { toast } from 'sonner';
+import { createElement, Fragment, useState, type MouseEvent, type ReactElement } from 'react';
 import {
   Archive,
   CircleAlert,
@@ -38,31 +34,15 @@ import {
   Pencil,
   SquareTerminal,
 } from 'lucide-react';
-import { ChatLink } from '@/components/chat/chat-link';
+import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, TooltipProvider } from '@timon/ui';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { AgentAvatar, agentIdentity, isHttpUrl, showsMascot } from '@/components/agent-avatar';
-import { ProjectEditDialog } from '@/components/project-edit-dialog';
-import { ProjectSignalSlot } from '@/components/project-signal/project-signal';
-import { useReportedProblems, type ProjectProblem } from '@/components/project-signal/problems';
-import { ATTENTION_TEXT, BROKEN_TEXT, GestureLink, Tip } from '@/components/project-signal/signal-line';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
-import { chatHref } from '@/lib/chat-island-params';
-import { autoColor } from '@/lib/project-visual';
-import { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
-import { openTerminalWindow } from '@/lib/terminal-web';
-import { agentLabel } from '@/lib/agent-label';
-import { resolveRole } from '@/lib/roles';
-import { isArchivedProject } from './project-status';
-import { lastSeenLabel, type Agent, type Project } from './types';
-import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from './project-health';
-import { ProjectDisc } from './project-disc';
+  AgentAvatar, agentIdentity, agentLabel, ATTENTION_TEXT, autoColor, BROKEN_TEXT, cardPrimary, chatHref, ChatLink, commandsProblem, GestureLink,
+  HOST_SOURCE, isHttpUrl, lastSeenLabel, openTerminalWindow, ProjectDisc, ProjectEditDialog, ProjectSignalSlot, readProject, resolveRole,
+  showsMascot, STATE_VISUALS, Tip, toast, useReportedProblems,
+  type ActiveState, type ListedAgent as Agent, type ListedProject as Project, type ProjectProblem,
+} from '@timon/system';
+import { isArchivedProject } from './project-status.js';
+import { t } from './strings.js';
 
 /** Whether the card shows the project's state lines; the view's switch flips it for every card. */
 export type ProjectCardSignals = 'shown' | 'hidden';

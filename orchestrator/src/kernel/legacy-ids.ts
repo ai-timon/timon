@@ -83,6 +83,7 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/git': 'git',
   '@timon/kanban-code': 'kanban-code',
   '@timon/kanban': 'kanban',
+  '@timon/agents-projects': 'agents-projects',
   '@timon/bots': 'bots',
   '@timon/computer-use': 'computer-use',
   '@timon/routines': 'routines',
@@ -110,6 +111,15 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/video-factory': 'video-factory',
   '@timon/browser-annotations': 'browser-annotations',
   '@timon/docker-supervision': 'docker-supervision',
+});
+
+/**
+ * Pages a role may still name for a package that has another route since: the
+ * Projects view of the Agents page was listed under its address there, a query
+ * the route of a manifest cannot carry.
+ */
+export const FORMER_PACKAGE_PAGES: Readonly<Record<string, string>> = Object.freeze({
+  'agents-projects': '/agents?view=projects',
 });
 
 /** Packages shipped switched off: only there does `true` say more than a plugin's own default. */

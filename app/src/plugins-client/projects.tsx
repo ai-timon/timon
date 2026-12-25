@@ -8,8 +8,8 @@ import { widgetPicto } from './widget-pictos';
 
 /**
  * The module's card, and nothing else on screen: the project grid is the
- * Projects view of the Agents page (`/agents?view=projects`, registered by
- * `@timon/agents-projects`), reached from the single Agents entry of the menu.
+ * Projects view of the Agents page (`/agents?view=projects`, registered by the
+ * package `agents-projects`), reached from the single Agents entry of the menu.
  * `/projects` survives as a Next redirect to that view.
  */
 export const projectsClient: BundledClientPlugin = {
