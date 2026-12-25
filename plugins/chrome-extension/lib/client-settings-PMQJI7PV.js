@@ -8,10 +8,10 @@ import {
   isExtensionId,
   listExtensionTokens,
   revokeExtensionToken
-} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-ARDAEQ6H.js";
+} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-6TRHB7CR.js";
 import {
   t
-} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-RHXT4SM7.js";
+} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-CZOG56YB.js";
 
 // src/settings.tsx
 import { createElement, useCallback, useEffect, useState } from "react";

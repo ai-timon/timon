@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-RHXT4SM7.js";
+} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-CZOG56YB.js";
 
 // src/connect-chrome.tsx
 import { createElement as createElement3, useCallback, useEffect as useEffect2, useRef, useState as useState3 } from "react";

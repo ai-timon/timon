@@ -47,7 +47,7 @@ import {
   slugify,
   strictTypeMatters,
   t
-} from "/api/ui/plugin-bundles/routines/client-chunk-R2KGWFEZ.js";
+} from "/api/ui/plugin-bundles/routines/client-chunk-PTVC3JH5.js";
 
 // ../triggers/src/triggers-page.tsx
 import { createElement as createElement10, Fragment as Fragment5, useEffect as useEffect6, useMemo, useState as useState8 } from "react";
