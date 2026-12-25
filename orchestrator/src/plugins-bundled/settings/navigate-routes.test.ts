@@ -30,6 +30,9 @@ function thirdParty(id: string, route: string, label: string | null, state: Plug
     kind: ['page'], label, route, state, slots: ['page'] };
 }
 const PLUGINS: PluginPublic[] = [
+  // The packages behind two pages of the product.
+  thirdParty('kanban', '/kanban', 'Kanban'),
+  thirdParty('terminal-web', '/terminal', 'Terminal'),
   bundled('@timon/secrets-vault'),
   { ...bundled('@timon/git', false), route: '/stopped' },
   // A query in the route: not a view path ui_navigate would accept.
@@ -195,6 +198,22 @@ test('a page of the product the owner cannot open is refused; one they can open 
   assert.equal((await call('POST', '/api/navigate/proposals', asKanbanAgent, { path: '/profile' })).status, 202);
   // The token's own cap never widens the owner's grants: the superadmin's agent passes.
   assert.equal((await call('POST', '/api/navigate/proposals', asAgent, { path: '/plugins/connectors' })).status, 202);
+});
+
+test('a page whose package is off is neither listed nor proposed, and the refusal says why', async () => {
+  const kanban = PLUGINS.find((p) => p.id === 'kanban')!;
+  const before = kanban.state;
+  kanban.state = 'disabled';
+  try {
+    const paths = (await listed(asAgent)).map((r) => r.path);
+    assert.ok(!paths.includes('/kanban'));
+    assert.ok(paths.includes('/terminal'), 'the other packages keep their page');
+    const r = await call('POST', '/api/navigate/proposals', asAgent, { path: '/kanban' });
+    assert.equal(r.status, 400);
+    assert.deepEqual((r.json.problems as Array<{ code: string }>).map((p) => p.code), ['page_off']);
+  } finally {
+    kanban.state = before;
+  }
 });
 
 test('a path from before the Plugins area leads where the page stands now, under the same grants', async () => {

@@ -25,10 +25,12 @@ export const CORE_ROUTES: ReadonlyArray<{
   params?: Record<string, string>;
   /** The page whose grant opens this one, when the permissions name it otherwise. */
   grant?: string;
+  /** The package that brings the page: without it running, there is no page to open. */
+  from?: string;
 }> = [
   { path: '/', title: 'Cockpit' },
-  { path: '/kanban', title: 'Kanban' },
-  { path: '/terminal', title: 'Terminal' },
+  { path: '/kanban', title: 'Kanban', from: 'kanban' },
+  { path: '/terminal', title: 'Terminal', from: 'terminal-web' },
   { path: '/chat', title: 'Chat', params: { mission: 'Mission id to open', project: 'Project slug' } },
   { path: '/multichat', title: 'Multichat' },
   { path: '/agents', title: 'Agents', params: { view: 'View to open: canvas (default), projects or workspaces' } },
@@ -127,6 +129,13 @@ export function pluginPages(plugins: readonly PluginPublic[], allowed: (pluginId
 export type CorePageAllowed = (path: string) => boolean;
 const ANY_CORE_PAGE: CorePageAllowed = () => true;
 
+/** The product's pages nothing provides right now: their package is switched off or uninstalled. */
+export function pagesOff(plugins: readonly PluginPublic[]): ReadonlySet<string> {
+  const active = new Set(plugins.filter((p) => p.state === 'active').map((p) => p.id));
+  return new Set(CORE_ROUTES.filter((r) => r.from && !active.has(r.from)).map((r) => r.path));
+}
+const NONE_OFF: ReadonlySet<string> = new Set();
+
 /** Parameter values are plain identifiers: they end up in a query string the browser builds. */
 const ParamValue = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/);
 
@@ -148,6 +157,7 @@ export function validateNavigateProposal(
   p: NavigateProposalPayload,
   plugins: readonly PluginPage[] = [],
   corePage: CorePageAllowed = ANY_CORE_PAGE,
+  off: ReadonlySet<string> = NONE_OFF,
 ): { problems: ProposalProblem[]; warnings: string[] } {
   const problems: ProposalProblem[] = [];
   const warnings: string[] = [];
@@ -164,6 +174,8 @@ export function validateNavigateProposal(
   }
   if (!corePage(known.grant ?? p.path)) {
     problems.push({ code: 'page_not_allowed', message: `the user's permissions do not open ${p.path}: they would see a "not allowed" screen` });
+  } else if (off.has(p.path)) {
+    problems.push({ code: 'page_off', message: `${p.path} is not there: the ${known.title} plugin is switched off or uninstalled` });
   }
   for (const key of Object.keys(p.params ?? {})) {
     if (!known.params || !(key in known.params)) {
@@ -185,9 +197,9 @@ export type DescribedRoute = {
  * What `ui_routes` lists: the product's pages the owner can open, then the
  * owner's plugin pages, each marked by origin.
  */
-export function describeRoutes(plugins: readonly PluginPage[] = [], corePage: CorePageAllowed = ANY_CORE_PAGE): DescribedRoute[] {
+export function describeRoutes(plugins: readonly PluginPage[] = [], corePage: CorePageAllowed = ANY_CORE_PAGE, off: ReadonlySet<string> = NONE_OFF): DescribedRoute[] {
   return [
-    ...CORE_ROUTES.filter((r) => corePage(r.grant ?? r.path)).map((r) => ({ path: r.path, title: r.title, params: r.params ?? null, origin: 'core' as const, plugin: null })),
+    ...CORE_ROUTES.filter((r) => corePage(r.grant ?? r.path) && !off.has(r.path)).map((r) => ({ path: r.path, title: r.title, params: r.params ?? null, origin: 'core' as const, plugin: null })),
     ...plugins.map((p) => ({ path: p.path, title: p.title, params: null, origin: p.origin, plugin: p.plugin })),
   ];
 }
