@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The notice a remote machine gets while it is driven (TODO #329, P3d):
  *
@@ -12,14 +10,11 @@
  * A level below the minimum never gets here: the switch refuses it and the
  * layout blocks it.
  */
-import { useEffect, useState, type ReactElement } from 'react';
-import { Button } from '@/components/ui/button';
-import { BackToLocalButton } from '@/components/machines/back-to-local';
-import { apiLevelVerdict } from '@/lib/machines/api-level';
-import { probeMachine, type FleetMachine } from '@/lib/machines/fleet';
-import { machineSessionStorage } from '@/lib/machines/machine-storage';
-import { t } from '@/lib/i18n';
-import { updateFleetMachine } from './fleet-store';
+import { createElement, Fragment, useEffect, useState, type ReactElement } from 'react';
+import { apiLevelVerdict, BackToLocalButton, type FleetMachine, machineSessionStorage, probeMachine } from '@timon/system';
+import { Button } from '@timon/ui';
+import { t } from './strings.js';
+import { updateFleetMachine } from './fleet-store.js';
 
 export const PROBE_INTERVAL_MS = 30_000;
 const DISMISSED_KEY = 'timon.machines.levelNoticeDismissed';

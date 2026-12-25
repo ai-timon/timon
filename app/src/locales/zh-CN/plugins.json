@@ -273,6 +273,10 @@
       "projects": {
         "label": "项目",
         "description": "项目一览，以及它们的活动和用量。"
+      },
+      "machines": {
+        "label": "设备",
+        "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
       }
     },
     "modules": {
@@ -335,10 +339,6 @@
       "@timon/marketplace": {
         "label": "插件目录",
         "description": "浏览 timon-ai.com 上由 Timon 签名的在线插件目录，并保存以便离线使用。关闭后不会连接该网站，图库只列出已安装的插件。"
-      },
-      "@timon/machines": {
-        "label": "设备",
-        "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
       }
     },
     "install": {

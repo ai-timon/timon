@@ -369,6 +369,10 @@
       "projects": {
         "label": "Projects",
         "description": "Your projects at a glance, their activity and what they consumed."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Switch the interface between your Timon machines."
       }
     },
     "modules": {
@@ -435,10 +439,6 @@
       "@timon/marketplace": {
         "label": "Plugin catalog",
         "description": "The online plugin catalog. Turned off, Timon never contacts it."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Switch the interface between your Timon machines."
       }
     },
     "install": {

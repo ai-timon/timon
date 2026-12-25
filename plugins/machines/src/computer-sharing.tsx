@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Settings → Machines, under each machine: share THIS computer's computer use with that machine.
  *
@@ -9,19 +7,12 @@
  * refused; it leaves a request here, which this person allows or refuses (the card below the switch).
  * The daemon writes every change; nothing here decides on its own.
  */
-import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
-import { toast } from 'sonner';
+import { createElement, Fragment, useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { X } from 'lucide-react';
-import { ExcludedAppsDialog } from '@/components/agent-editor/computer-use-all-apps';
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { t } from '@/lib/i18n';
-import { DEFAULT_EXCLUDED_APPS, computerAppMode, type AllowedApp, type ComputerAppMode } from '@/lib/computer-use';
-import type { FleetMachine } from '@/lib/machines/fleet';
-import {
-  answerConsentRequest, fetchConsentRequests, fetchSharingPolicy, saveSharingPolicy, withAgentAllApps, withAgentApps, withoutAgent,
-  type ConsentRequest, type SharingPolicy,
-} from '@/lib/machines/computer-sharing';
+import { type AllowedApp, type ComputerAppMode, computerAppMode, DEFAULT_EXCLUDED_APPS, ExcludedAppsDialog, type FleetMachine, toast } from '@timon/system';
+import { Button, Switch } from '@timon/ui';
+import { answerConsentRequest, type ConsentRequest, fetchConsentRequests, fetchSharingPolicy, saveSharingPolicy, type SharingPolicy, withAgentAllApps, withAgentApps, withoutAgent } from './sharing-policy.js';
+import { t } from './strings.js';
 
 const POLL_MS = 5_000;
 const INPUT = 'h-7 min-w-0 flex-1 rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';

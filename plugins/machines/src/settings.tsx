@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Settings → Machines, the plugin's own category (`settings.section`): pair
  * another Timon machine with a one-time code, see its state and version,
@@ -10,23 +8,13 @@
  * under which account this computer acts there — the account that issued the
  * pairing code, which may not be the one signed in here.
  */
-import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { apiLevelVerdict } from '@/lib/machines/api-level';
-import {
-  cleanMachineName, fleetErrorKind, MACHINE_NAME_MAX, MACHINE_URL_MAX, normalizeMachineUrl, pairMachine, probeMachine,
-  remoteAccountLabel, removeMachine, renameMachine, switchToLocal, switchToMachine,
-  type FleetFailure, type FleetMachine,
-} from '@/lib/machines/fleet';
-import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
-import { activeMachineId } from '@/lib/machines/machine-storage';
-import { t } from '@/lib/i18n';
-import { formatDateTime } from '@/lib/intl';
-import { settingsPath } from '@/lib/settings-path';
-import { onAddRequest, refreshFleet, takeAddRequest, updateFleetMachine, useFleet } from './fleet-store';
-import { StatusDot } from './status-dot';
-import { ComputerSharing } from './computer-sharing';
+import { createElement, useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
+import { activeMachineId, apiLevelVerdict, cleanMachineName, fleetErrorKind, type FleetFailure, type FleetMachine, LOCAL_MACHINE_ID, MACHINE_NAME_MAX, MACHINE_URL_MAX, normalizeMachineUrl, onAddRequest, pairMachine, probeMachine, remoteAccountLabel, removeMachine, renameMachine, settingsPath, switchToLocal, switchToMachine, takeAddRequest, toast } from '@timon/system';
+import { Button, formatDateTime } from '@timon/ui';
+import { t } from './strings.js';
+import { refreshFleet, updateFleetMachine, useFleet } from './fleet-store.js';
+import { StatusDot } from './status-dot.js';
+import { ComputerSharing } from './computer-sharing.js';
 
 const INPUT = 'h-8 w-full min-w-0 rounded-md border border-border bg-field-page px-2 text-[12.5px] [@media_(pointer:coarse)]:text-[16px]';
 

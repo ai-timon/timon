@@ -459,7 +459,7 @@ export class ComputerHostRelay {
 
 let running: ComputerHostRelay | null = null;
 
-/** Started by the `@timon/machines` module; the returned function stops it. */
+/** Started by the `machines` package; the returned function stops it. */
 export function startComputerHost(opts: ComputerHostOptions = {}): () => void {
   running?.stop();
   const relay = new ComputerHostRelay(opts);
