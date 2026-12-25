@@ -60,7 +60,7 @@ test('every page a bundled module registers is reserved', () => {
   declareLayoutSlots();
   mountBundledClients(null);
   const keys = slotEntries('page').map((entry) => entry.key).filter((key): key is string => !!key?.startsWith('/'));
-  assert.ok(keys.includes('/kanban') && keys.includes('/kanban/pipelines'), 'the bundled pages are in the slot');
+  assert.ok(keys.includes('/activity'), 'the bundled pages are in the slot');
   for (const key of keys) assert.ok(reservedRouteSegment(key), `${key} is a bundled page that no list reserves`);
 });
 
@@ -68,11 +68,11 @@ test('a plugin page cannot take the key of a page a bundled module registered', 
   resetSlotsForTests();
   declareLayoutSlots();
   mountBundledClients(null);
-  const product = slotEntry('page', '/kanban');
-  assert.ok(product, 'the Kanban page is in the page slot');
-  const plugin = clientContext('acme-kanban', ['page', 'nav.item']);
-  assert.throws(() => plugin.slots.register({ slot: 'page', key: '/kanban' }, Empty), /route of the product/);
-  assert.equal(slotEntry('page', '/kanban')?.pluginId, product.pluginId, 'the product keeps its page');
+  const product = slotEntry('page', '/activity');
+  assert.ok(product, 'the Activity page is in the page slot');
+  const plugin = clientContext('acme-activity', ['page', 'nav.item']);
+  assert.throws(() => plugin.slots.register({ slot: 'page', key: '/activity' }, Empty), /route of the product/);
+  assert.equal(slotEntry('page', '/activity')?.pluginId, product.pluginId, 'the product keeps its page');
   plugin.dispose();
 });
 

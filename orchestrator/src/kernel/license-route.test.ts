@@ -6,22 +6,20 @@ import test from 'node:test';
 import express from 'express';
 import { Context } from '@deepseek-ai/cordis';
 import { createHttpPlugin } from './http-service.js';
+import { SOLD_PACKAGES } from './legacy-ids.js';
 import { licenseState, setLicenseState } from '../license/runtime.js';
 import { unlicensed } from '../license/license.js';
 
-/** Who sells the route: a module of the catalogue, or a package that was one. */
-const SELLERS = [
-  { module: '@timon/kanban-code', mount: (ctx: Context) => ctx.http.router() },
-  { module: '@timon/dreams', mount: (ctx: Context) => ctx.http.routerFor(ctx, 'plugin:dreams') },
-];
+/** What is sold are packages that were modules; their router is the one `system-api/http.ts` hands out. */
+const mount = (ctx: Context, module: string) => ctx.http.routerFor(ctx, `plugin:${module.slice('@timon/'.length)}`);
 
-for (const { module, mount } of SELLERS) test(`${module}: a paid route rechecks current rights even while its Cordis fiber stays mounted`, async () => {
+for (const module of SOLD_PACKAGES) test(`${module}: a paid route rechecks current rights even while its Cordis fiber stays mounted`, async () => {
   const before = licenseState();
   const app = express();
   const root = new Context();
   await root.plugin(createHttpPlugin(app));
   const fiber = await root.plugin({ name: module, inject: ['http'], apply(ctx: Context) {
-    mount(ctx).post('/paid', (_req, res) => { res.json({ ran: true }); });
+    mount(ctx, module).post('/paid', (_req, res) => { res.json({ ran: true }); });
   } });
   app.get('/free', (_req, res) => { res.json({ free: true }); });
   const server = app.listen(0, '127.0.0.1');
