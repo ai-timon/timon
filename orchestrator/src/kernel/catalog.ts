@@ -28,7 +28,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
-  { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },

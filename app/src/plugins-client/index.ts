@@ -21,8 +21,6 @@ import { providerClaudeClient } from './provider-claude';
 import { providerAcpClient } from './provider-acp';
 import { corePluginsClient } from './plugins';
 import { marketplaceClient } from './marketplace';
-import { notificationsClient } from './notifications';
-import { notificationSoundsClient } from './notification-sounds';
 import { localDictationClient } from './local-dictation';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
@@ -45,8 +43,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   providerAcpClient,
   corePluginsClient,
   marketplaceClient,
-  notificationsClient,
-  notificationSoundsClient,
   localDictationClient,
   filesWidgetClient,
   browserEmbeddedClient,

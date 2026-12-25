@@ -178,10 +178,6 @@
         "label": "Projetos",
         "description": "Registro de projetos: cwd, papéis e o mapeamento de uma pasta para um agente."
       },
-      "@timon/notifications": {
-        "label": "Notificações",
-        "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
@@ -610,6 +606,10 @@
       "agents-projects": {
         "label": "Agentes · Projetos",
         "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
+      },
+      "notifications": {
+        "label": "Notificações",
+        "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       }
     }
   },

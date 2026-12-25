@@ -35,7 +35,6 @@ export const CORE_ROUTES: ReadonlyArray<{
   // Kept for the links written before the views merged: it lands on `/agents?view=projects`.
   { path: '/projects', title: 'Projects (the Projects view of Agents)' },
   { path: '/events', title: 'Events' },
-  { path: '/notifications', title: 'Notifications' },
   { path: '/missions', title: 'Missions' },
   { path: '/pipelines', title: 'Pipelines (legacy)' },
   { path: '/plugins', title: 'Marketplace (plugins)' },
@@ -76,6 +75,7 @@ const BUNDLED_TITLES: Readonly<Record<string, string>> = {
   '/triggers': 'Triggers',
   '/workflows': 'Workflows',
   '/dreams': 'Dreams',
+  '/notifications': 'Notifications',
 };
 
 /** A page of a plugin, as `ui_routes` lists it. */

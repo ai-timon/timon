@@ -178,10 +178,6 @@
         "label": "Projekty",
         "description": "Rejestr projektów: cwd, role i przypisanie folderu do agenta."
       },
-      "@timon/notifications": {
-        "label": "Powiadomienia",
-        "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -610,6 +606,10 @@
       "agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
+      },
+      "notifications": {
+        "label": "Powiadomienia",
+        "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       }
     }
   },

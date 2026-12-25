@@ -269,6 +269,10 @@
       "agents-projects": {
         "label": "智能体 · 项目",
         "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
+      },
+      "notifications": {
+        "label": "通知",
+        "description": "应用内通知中心。智能体通过这里向你发送提醒。"
       }
     },
     "modules": {
@@ -319,10 +323,6 @@
       "@timon/projects": {
         "label": "项目",
         "description": "项目登记信息：当前工作目录（cwd）、角色，以及目录与智能体之间的映射。"
-      },
-      "@timon/notifications": {
-        "label": "通知",
-        "description": "应用内通知中心。智能体通过这里向你发送提醒。"
       },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",

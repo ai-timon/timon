@@ -8,6 +8,7 @@
 
 import { compareProblems, toProjectProblem, type ProjectProblem, type ProjectSignalProblem } from '@/components/project-signal/problems';
 import { t } from '@/lib/i18n';
+import { slotEntry } from '@/lib/plugin-host/slots';
 
 export type { ProjectProblem };
 
@@ -38,7 +39,8 @@ export function commandsProblem(pending: number, extra: Pick<ProjectSignalProble
   return toProjectProblem(HOST_SOURCE, {
     kind: 'commands', tone: 'attention', count: pending, order: 30, ...extra,
     label: t('agentsGrid.card.problem.commands', { count: pending }),
-    bulk: { label: () => t('agentsGrid.band.bulk.openQueue'), href: COMMAND_QUEUE_HREF },
+    // The queue is the notification centre's page: no link to it while the package is away.
+    ...(slotEntry('page', COMMAND_QUEUE_HREF) ? { bulk: { label: () => t('agentsGrid.band.bulk.openQueue'), href: COMMAND_QUEUE_HREF } } : {}),
     groupLabel: (projects) => t('agentsGrid.band.box.commandsProjects', { count: projects }),
   });
 }

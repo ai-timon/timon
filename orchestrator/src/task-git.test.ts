@@ -138,7 +138,7 @@ test('a stray .git in a parent is not a repository: the projects below it stay n
 
 test('without git the board is reduced, not off, and the code half is off', () => {
   const decisions = new Map(planEntries(CATALOG, { config: config(), capabilities: [] }).map((d) => [d.id, d]));
-  assert.equal(decisions.get('@timon/notifications')?.disabled, false);
+  assert.equal(decisions.get('@timon/settings')?.disabled, false);
   const manifests = new Map(presentBuiltinManifests().map((m) => [m.id, m]));
   assert.equal(manifests.get('kanban')?.hostCapabilities, undefined, 'the board does not ask for git');
   assert.match(degradation({ recommends: PACKAGE_RECOMMENDS.kanban }, new Set()) ?? '', /^git not found on this host: code, review and merge tasks of a git project are refused/);

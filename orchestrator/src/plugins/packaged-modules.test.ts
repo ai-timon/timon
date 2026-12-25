@@ -38,6 +38,7 @@ const { inventory } = await import('./install.js');
 const { resolveId } = await import('./toggle.js');
 const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
+const { createNotification } = await import('../notifications.js');
 const { addMemoryRule } = await import('../memory-rule-add.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
@@ -143,6 +144,12 @@ const theBoard = () => {
     assert.equal(dbApi.getTask(task)?.status, 'DONE', 'the task is still there');
   };
 };
+/** A card, and the setting of the sounds: both wait for the package to come back. */
+const aCard = () => {
+  const card = createNotification({ type: 'report', title: `cycle ${randomUUID()}` });
+  return () => assert.ok(card && dbApi.getNotification(card.id), 'the card is still there');
+};
+
 const PACKAGES: Package[] = [
   { module: '@timon/kanban', route: '/api/tasks', seed: theBoard },
   { module: '@timon/kanban-code', route: 'POST /api/tasks/cycle/worktree', seed: theBoard },
@@ -195,6 +202,7 @@ const PACKAGES: Package[] = [
     },
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/notifications', route: '/api/notifications', seed: aCard },
   { module: '@timon/agents-projects', route: null, seed: nothingStored },
   { module: '@timon/bots', route: null, seed: nothingStored },
   { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },

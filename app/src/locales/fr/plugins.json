@@ -365,6 +365,10 @@
       "agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "L'endroit où vos agents vous alertent dans Timon."
       }
     },
     "modules": {
@@ -415,10 +419,6 @@
       "@timon/projects": {
         "label": "Projets",
         "description": "Relie vos dossiers à des projets et à leurs agents."
-      },
-      "@timon/notifications": {
-        "label": "Notifications",
-        "description": "L'endroit où vos agents vous alertent dans Timon."
       },
       "@timon/chrome-extension": {
         "label": "Extension Chrome",

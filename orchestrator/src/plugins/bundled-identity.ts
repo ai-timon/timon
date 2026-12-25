@@ -177,8 +177,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // view of `/agents`. The route stays named, so a grant written for it
   // (`page:/projects`) still opens the module's card.
   '@timon/projects': identity(['page', 'widget'], { route: '/projects', slots: ['cockpit.widget'] }),
-  // The bell (top bar) and the same list as a movable card.
-  '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
   '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),

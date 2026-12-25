@@ -34,12 +34,12 @@ test('problems come in the order of the main action, whoever reported them: cont
   assert.equal(projectHealth([push]), 'warn');
 });
 
-test('the commands waiting are the page\'s own problem: its surface gives the gesture, the band the queue', () => {
+test('the commands waiting are the page\'s own problem: its surface gives the gesture', () => {
   const commands = commandsProblem(3, { action: { label: 'Decide', href: '/chat/acme' } });
   assert.equal(commands?.key, 'timon:commands');
   assert.equal(commands?.label, '3 commands waiting');
   assert.equal(commands?.action?.href, '/chat/acme');
-  assert.equal(commands?.bulk?.href, '/notifications');
+  assert.equal(commands?.bulk, undefined, 'the band links the queue only while its page is there (`notifications-client.test.ts`)');
   assert.equal(commands?.groupLabel?.(2, 5), 'projects with commands waiting');
 });
 
