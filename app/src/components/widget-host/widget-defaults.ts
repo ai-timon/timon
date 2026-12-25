@@ -57,7 +57,7 @@ const STARTERS: Record<string, Record<string, Starter>> = {
     [ADD_WIDGET]: { rail: 'gauche', rang: 1, hauteur: 160, heightMode: 'fill', fillPercent: 34 },
     [MAIN_AGENT_WIDGET_ID]: { rail: 'centre', rang: 0, hauteur: 520, heightMode: 'fill', borderless: true, transparent: true },
     'plugin:kanban:todo': { rail: 'droite', rang: 0, hauteur: 320, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
-    'plugin:@timon/agents:tasks': { rail: 'droite', rang: 1, hauteur: 400, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
+    'plugin:kanban:tasks': { rail: 'droite', rang: 1, hauteur: 400, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
   },
   // The agents canvas starts bare: one "Your widget here" at the foot of
   // each column, at its own height (`widget-zone.tsx`, `docked`).

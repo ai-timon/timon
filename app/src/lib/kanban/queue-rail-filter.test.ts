@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { ALL_FILTER } from './kanban-filters';
-import {
-  QUEUE_RAIL_PROJECT_KEY, filterQueueByProject, readQueueRailProject, writeQueueRailProject,
-} from './queue-rail-filter';
+import test, { before } from 'node:test';
+import { ALL_FILTER } from '../kanban-filters';
+import { boardSource } from './board-test-dom';
+
+let {
+  QUEUE_RAIL_PROJECT_KEY, filterQueueByProject, queueMissionIds, readQueueRailProject, writeQueueRailProject,
+} = {} as typeof import('../../../../plugins/kanban/src/queue-rail-filter');
+before(async () => {
+  ({ QUEUE_RAIL_PROJECT_KEY, filterQueueByProject, queueMissionIds, readQueueRailProject, writeQueueRailProject } = await boardSource('queue-rail-filter'));
+});
 
 const projectByAgent = new Map<string, string | null>([
   ['alpha.coder', 'alpha'], ['beta.coder', 'beta'], ['loose', null],
@@ -56,8 +61,7 @@ test('SUG-0033: the choice is kept per browser and cleared on "all"', () => {
   assert.equal(readQueueRailProject(null), ALL_FILTER);
 });
 
-test('the rail reads the missions of its in-progress tasks only, once each', async () => {
-  const { queueMissionIds } = await import('./queue-rail-filter');
+test('the rail reads the missions of its in-progress tasks only, once each', () => {
   assert.deepEqual(queueMissionIds([
     { status: 'IN_PROGRESS', mission_id: 'm-sable' },
     { status: 'PENDING', mission_id: 'm-prune' },

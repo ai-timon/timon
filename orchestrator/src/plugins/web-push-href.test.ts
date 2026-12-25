@@ -7,7 +7,10 @@
 import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { notificationHref } from '../../../plugins/web-push/src/push.js';
+import { resetActiveModules, setPackagedStates } from '../kernel/module-state.js';
+import { open as openKit } from '../system-api/kit.js';
+import { notificationHref, pushNotification } from '../../../plugins/web-push/src/push.js';
+import { useTimon, type Timon } from '../../../plugins/web-push/src/timon.js';
 
 const none = { mission_id: null, task_id: null };
 
@@ -59,6 +62,38 @@ test("a person's step opens its form over the board, never the task its assignee
   const id = '6f1e2b0a-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
   assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor: `human-step:${id}` }), `/kanban?human-step=${id}`);
   assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor: 'human-step:not-an-id' }), '/chat?task=t-1');
+});
+
+test("without the Kanban, a person's step opens the notification centre, or its mission", async () => {
+  const anchor = 'human-step:6f1e2b0a-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
+  assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor }, { board: false }), '/notifications');
+  assert.match(notificationHref({ mission_id: 'm-1', task_id: 't-1', anchor }, { board: false }) ?? '', /^\/chat\?mission=m-1&/);
+
+  // As sent to a device: the state of the module is read at each notification.
+  const urls: unknown[] = [];
+  useTimon({
+    kit: openKit(),
+    push: {
+      isConfigured: () => true, listSubscriptions: () => [{ id: 's-1' }], wasDelivered: () => false, relayedMachineId: () => null,
+      send: async (_row: unknown, payload: { url: unknown }) => { urls.push(payload.url); },
+      setSubscriptionError: () => {}, recordDelivery: () => {},
+    },
+  } as unknown as Timon);
+  const step = { id: 'n-1', type: 'action_required', title: 'Your step', body: null, urgent: 0, mission_id: null, task_id: 't-1', anchor, source: null };
+  const push = () => pushNotification(step as unknown as Parameters<typeof pushNotification>[0]);
+  const board = (active: boolean) => setPackagedStates(new Map([['@timon/kanban', { active, reason: null, options: {} }]]));
+  try {
+    board(true);
+    await push();
+    board(false);
+    await push();
+    // Removed: the plugin loader no longer names it.
+    setPackagedStates(new Map());
+    await push();
+  } finally {
+    resetActiveModules();
+  }
+  assert.deepEqual(urls, ['/kanban?human-step=6f1e2b0a-3c4d-4e5f-8a9b-0c1d2e3f4a5b', '/notifications', '/notifications']);
 });
 
 test("a plugin's mission card opens its sheet in the gallery, where it is allowed", () => {

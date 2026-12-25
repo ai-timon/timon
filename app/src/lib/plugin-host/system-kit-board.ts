@@ -43,7 +43,7 @@ export {
 } from '@/lib/kanban-card';
 export {
   agentOptions, ALL_FILTER, boardTaskQuery, DEFAULT_KANBAN_FILTERS, filterBoardTasks, filterTodoItems, isFiltered, projectOptions,
-  readKanbanFilters, withProject, writeKanbanFilters, type KanbanFilters,
+  readKanbanFilters, taskProject, withProject, writeKanbanFilters, type KanbanFilters,
 } from '@/lib/kanban-filters';
 export { forgeMarkdownHtml } from '@/lib/kanban/forge-markdown';
 export type {
@@ -88,6 +88,8 @@ export { handOffIdea } from '@/lib/kanban/todo-handoff';
 export { canMarkMerged } from '@/lib/mark-merged';
 export { requestNavigation } from '@/lib/navigate-proposals';
 export { subscribeMissionsPermissionChanges } from '@/lib/pending-permission-events';
+export { missionActivity } from '@/lib/mission-activity';
+export { startSecondaryPoll } from '@/lib/secondary-poll';
 export { refusalText } from '@/lib/permission-refusal';
 export { PluginBoundary } from './plugin-boundary';
 export type { ClientRealtime } from './realtime';
@@ -107,7 +109,7 @@ export { blocCrew } from '@/lib/series-plan-crew';
 export { projectDefaultRefusalText, type ProjectDefaultRefusal } from '@/lib/series-plan-pipelines';
 export { approvalPill } from '@/lib/task-approval';
 export { canEditTaskModel, saveTaskModel, withTaskModel } from '@/lib/task-model-pick';
-export { runByTitle, taskRunAgent, taskRunView, type TaskRunBy, type TaskRunSource } from '@/lib/task-runner';
+export { runByTitle, taskRunAgent, taskRunView, type TaskRunBy, type TaskRunSource, type TaskRunView } from '@/lib/task-runner';
 export { widgetPicto } from '@/plugins-client/widget-pictos';
 export { BoardLink, useBoardOn } from '@/components/kanban/board-link';
 

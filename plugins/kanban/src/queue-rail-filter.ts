@@ -2,7 +2,7 @@
  * The "Tasks" rail follows the Kanban board: a task's own project wins,
  * otherwise it belongs to its assigned agent's project.
  */
-import { ALL_FILTER, taskProject } from './kanban-filters';
+import { ALL_FILTER, taskProject } from '@timon/system';
 
 /** Per browser, like the Project TO DO widget's choice. */
 export const QUEUE_RAIL_PROJECT_KEY = 'timon.queue-rail.project';

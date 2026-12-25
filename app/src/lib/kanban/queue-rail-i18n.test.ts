@@ -59,9 +59,9 @@ async function renderRail(locale: string, feed: Feed): Promise<Rendered> {
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
-  const { getLocale, setLocale } = await import('./i18n');
-  await import('./i18n-test-locales');
-  const { QueueRail } = await import('../app/agents/queue-rail');
+  const { getLocale, setLocale } = await import('../i18n');
+  await import('../i18n-test-locales');
+  const { QueueRail } = await (await import('./board-test-dom')).boardSource('queue-rail');
   const previous = getLocale();
   setLocale(locale);
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };

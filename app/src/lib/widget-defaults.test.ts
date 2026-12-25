@@ -9,7 +9,7 @@ import { ADD_WIDGET_IDS, isAddWidgetPlaceholder } from '../components/widget-hos
  *  view must land in the palette, not on the board. */
 const ids = [
   MAIN_AGENT_WIDGET_ID,
-  'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks', 'plugin:@timon/ui-layout:clock',
+  'plugin:@timon/agents:notifications', 'plugin:kanban:tasks', 'plugin:@timon/ui-layout:clock',
   'plugin:@timon/missions:Missions', 'plugin:workflows:trace', 'plugin:files-widget:Files',
   'plugin:kanban:project-todo', 'plugin:kanban:todo',
   'plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish',
@@ -35,7 +35,7 @@ test('a fresh install opens on the short arrangement the product ships (05/11/20
   assert.deepEqual(byRail('gauche'), ['plugin:@timon/agents:notifications', add]);
   assert.deepEqual(shares(cockpit, 'gauche'), [66, 34], 'the notifications take two thirds, "Your widget here" the rest');
   assert.deepEqual(byRail('centre'), [MAIN_AGENT_WIDGET_ID]);
-  assert.deepEqual(byRail('droite'), ['plugin:kanban:todo', 'plugin:@timon/agents:tasks']);
+  assert.deepEqual(byRail('droite'), ['plugin:kanban:todo', 'plugin:kanban:tasks']);
   assert.deepEqual(shares(cockpit, 'droite'), [50, 50]);
   // Frameless and transparent: the cockpit's cards sit on the background
   // rather than in boxes; the dashed placeholder draws its own outline.

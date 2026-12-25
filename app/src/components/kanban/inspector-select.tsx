@@ -4,7 +4,7 @@
  * The list control of the pipeline inspector: one bordered style for every
  * list of a step (the model pickers' triggers use the same surface), with the
  * browser's own arrow replaced by a chevron that keeps its distance from the
- * border, as the other drawn lists of the app do (`app/agents/queue-rail.tsx`).
+ * border, as the other drawn lists of the app do (`plugins/kanban/src/queue-rail.tsx`).
  */
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
