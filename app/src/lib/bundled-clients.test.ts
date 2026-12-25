@@ -67,13 +67,13 @@ test('a module switched off takes its nav entry away', () => {
     modules: [{ id: '@timon/kanban', tier: 'std', active: false, reason: null, missing: [] }],
   }));
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'), false);
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/vault'), true);
+  assert.equal(slotEntries('nav.item').some((e) => e.key === '/multichat'), true);
 });
 
 test('a zone hidden by config takes the entry away without touching the module', () => {
   mountLayout();
-  mountBundledClients(capabilities({ ui: { hidden: ['nav.brain'], home: '/' } }));
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/vault'), false);
+  mountBundledClients(capabilities({ ui: { hidden: ['nav.multichat'], home: '/' } }));
+  assert.equal(slotEntries('nav.item').some((e) => e.key === '/multichat'), false);
 });
 
 test('unmounting the halves empties the rail', () => {
@@ -130,7 +130,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       // "Your widget here", placed by the fresh-install arrangements only.
       ['plugin:@timon/ui-layout:add-widget', 'Your widget here', 'gauche', 160, 120],
       ['plugin:@timon/ui-layout:add-widget-2', 'Your widget here', 'gauche', 160, 120],
-      ['plugin:@timon/vault:vault-graph', 'Vault graph', 'droite', 420, 200],
       // The top bar's agent tabs and the former "Agents list" card, one
       // widget: first placed in the middle of the top bar (TODO #479).
       ['plugin:@timon/agents:working', 'Working agents', 'topbar.center.widget', 300, 120],
@@ -199,17 +198,17 @@ test('a tile hidden by config, or whose module is off, never registers', () => {
   // Same filter as the former native table: the card leaves the rails AND the
   // palette, without its persisted placement being erased (it becomes orphaned).
   mountLayout();
-  mountBundledClients(capabilities({ ui: { hidden: ['cockpit.vault-graph'], home: '/' } }));
-  assert.equal(slotEntries('cockpit.widget').some((e) => e.key === 'vault-graph'), false);
+  mountBundledClients(capabilities({ ui: { hidden: ['agents.notifications'], home: '/' } }));
+  assert.equal(slotEntries('cockpit.widget').some((e) => e.key === 'notifications'), false);
   assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/missions'), true);
 
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/vault', tier: 'opt', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/missions', tier: 'std', active: false, reason: null, missing: [] }],
   }));
   // Turning a module off takes its tile away, and only it: the "TO DO" column
   // stays, it belongs to the Kanban.
-  assert.deepEqual(slotEntries('cockpit.widget').filter((e) => e.pluginId === '@timon/vault'), []);
+  assert.deepEqual(slotEntries('cockpit.widget').filter((e) => e.pluginId === '@timon/missions'), []);
   assert.equal(slotEntries('kanban.column').some((e) => e.pluginId === '@timon/kanban'), true,
     'turning a module off only takes it away: the notebook is on the board');
 });
@@ -407,7 +406,7 @@ test('a widget grant opens the card, not a nav entry to a forbidden page (TODO #
   assert.equal(isNavSurfaceAllowed(wholePackage, '/multichat', '@timon/missions'), true);
 });
 
-test('an employee without the surface grant does not see kanban, settings, or the vault graph', () => {
+test('an employee without the surface grant does not see kanban, settings, or the cards of the agents', () => {
   const caps = employeeCaps();
   assert.equal(isPageSurfaceAllowed(caps, '/'), true);
   assert.equal(isPageSurfaceAllowed(caps, '/chat'), true);
@@ -416,14 +415,14 @@ test('an employee without the surface grant does not see kanban, settings, or th
   assert.equal(isProductPageOn(caps, '/settings'), false);
   assert.equal(isNavSurfaceAllowed(caps, '/kanban', '@timon/kanban'), false);
   assert.equal(isNavSurfaceAllowed(caps, '/', '@timon/ui-layout'), true);
-  assert.equal(isWidgetSurfaceAllowed(caps, '@timon/vault', 'vault-graph'), false);
+  assert.equal(isWidgetSurfaceAllowed(caps, '@timon/agents', 'injections'), false);
 
   mountLayout();
   mountBundledClients(caps);
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'), false);
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/ui-layout'), true);
   assert.equal(slotEntry('page', '/kanban'), null);
-  assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/vault'), false);
+  assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/agents'), false);
 });
 
 test('superadmin-shaped capabilities (`surfaces.all`) keep every product surface', () => {
@@ -446,35 +445,21 @@ test('pages extracted into the `page` slot are not in PAGE_MODULE: they disappea
 });
 
 
-// ── `/dreams`: a module page, no longer a static Next route ─────────────────
+// ── Module pages, no longer static Next routes ──────────────────────────────
 
 test('extracted product pages occupy the `page` slot at their own route, and only while on', () => {
   mountLayout();
   mountBundledClients(null);
-  // Dreams is withheld for the beta: its surfaces need `ui: true`, so
-  // nothing claims the key by default.
-  assert.equal(slotEntry('page', '/dreams'), null);
   assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
   assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
   assert.equal(slotEntry('page', '/routines')?.pluginId, '@timon/triggers', 'the former address redirects');
-  assert.equal(slotEntry('page', '/memory')?.pluginId, '@timon/memory');
   assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
-  assert.equal(slotEntry('page', '/brain')?.pluginId, '@timon/vault');
-  assert.equal(slotEntry('page', '/memory')?.pluginId, '@timon/memory');
 
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/dreams', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/triggers', tier: 'std', active: false, reason: null, missing: [] }, { id: '@timon/routines', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntry('page', '/dreams'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
-
-  // The option brings the page back without touching the composition, which a
-  // licence freezes anyway.
-  mountLayout();
-  mountBundledClients(capabilities({
-    modules: [{ id: '@timon/dreams', tier: 'std', active: true, reason: null, missing: [], options: { ui: true } }],
-  }));
-  assert.equal(slotEntry('page', '/dreams')?.pluginId, '@timon/dreams');
+  assert.equal(slotEntry('page', '/triggers'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
 });
 
 // ── Triggers: the Routines page renamed, held by `@timon/triggers` ──────────
@@ -502,6 +487,13 @@ test('the Triggers page belongs to triggers; routines stand in only when it is o
   mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false), mod('@timon/routines', false)] }));
   assert.equal(owner('/triggers'), null);
   assert.equal(owner('/routines'), null);
+
+  // The routines package removed: the capabilities no longer name it.
+  mountLayout();
+  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false)] }));
+  assert.equal(owner('/triggers'), null);
+  assert.equal(owner('/routines'), null);
+  assert.equal(navOf('@timon/routines'), 0);
 });
 
 test('a grant written for the former Routines page still opens the Triggers page', () => {
@@ -523,7 +515,7 @@ test('the retired mail placement is ignored without a gap or a transfer to the t
   const saved = [
     { id: 'plugin:@timon/ui-layout:clock', rail: 'gauche', rang: 0, hauteur: 140 },
     retired,
-    { id: 'plugin:@timon/vault:vault-graph', rail: 'gauche', rang: 2, hauteur: 300 },
+    { id: 'plugin:@timon/agents:injections', rail: 'gauche', rang: 2, hauteur: 300 },
   ];
   const catalog = tileCatalog();
   const layout = mergeLayout(saved, catalog);

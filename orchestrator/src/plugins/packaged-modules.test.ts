@@ -25,7 +25,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createHttpPlugin } = await import('../kernel/http-service.js');
 const { CATALOG } = await import('../kernel/catalog.js');
-const { PACKAGED_MODULES } = await import('../kernel/legacy-ids.js');
+const { formerModuleId, PACKAGED_MODULES, SOLD_PACKAGES } = await import('../kernel/legacy-ids.js');
 const { setModuleEnabled } = await import('../kernel/module-config.js');
 const { resolveBuiltins } = await import('./builtin.js');
 const { timonVersion } = await import('../data-version.js');
@@ -38,13 +38,19 @@ const { inventory } = await import('./install.js');
 const { resolveId } = await import('./toggle.js');
 const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
+const { addMemoryRule } = await import('../memory-rule-add.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
-const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { CHANNELS_DIR } = await import('../paths.js');
 const { setConfig } = await import('../config/load.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { readMeta, writeMeta } = await import('../projects.js');
+const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
+const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
+const { getMcp, upsertMcp } = await import('../mcp.js');
+const { createRoutine } = await import('../routines.js');
+const { addVault, declaredVaults } = await import('../vault-root.js');
+const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
 
@@ -56,26 +62,12 @@ type Package = {
   route: string | null;
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
-  /** Shipped switched off: the user turns it on first, and a config that says nothing leaves it off. */
-  offByDefault?: true;
-  /** `true` under `modules` turned nothing on: its module ran without showing anything. */
-  silentModule?: true;
+  /** Shipped switched off: the user turns it on first, and a config that says nothing leaves it off. The value is what turned it on as a module. */
+  offByDefault?: true | { ui: true };
 };
 
 /** The package only reads and acts: it leaves nothing of the user's behind. */
 const nothingStored = () => () => {};
-
-/** The job titles of the chart, a layout row of the account. */
-const orgChart = () => {
-  dbApi.uiLayoutSet('', 'company.hierarchy', JSON.stringify({ version: 1, positions: { Nova: { title: 'CEO' } } }));
-  return () => assert.match(dbApi.uiLayoutGetOwn('', 'company.hierarchy')?.value ?? '', /"CEO"/, 'the titles are still there');
-};
-
-/** The list of the cockpit's chat cards, a layout row the daemon also writes at the end of the onboarding. */
-const agentChatCards = () => {
-  seedMainAgentCard('Nova', '', null);
-  return () => assert.match(dbApi.uiLayoutGetOwn('', 'agent-chat')?.value ?? '', /"agent":"Nova"/, 'the card is still listed');
-};
 
 /** A document of a running mission: the package's own purge leaves it alone. */
 function aDocument(): () => void {
@@ -103,6 +95,20 @@ const channelConfig = () => {
   writeFileSync(file, '{"type":"telegram"}');
   return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
 };
+const aRule = () => {
+  const { id } = addMemoryRule({ scope: 'global', kind: 'pitfall', text: `cycle ${randomUUID()}` }) as { id: number };
+  return () => assert.equal(dbApi.getRule(id)?.id, id, 'the rule is still there');
+};
+/** The job titles of the chart, a layout row of the account. */
+const orgChart = () => {
+  dbApi.uiLayoutSet('', 'company.hierarchy', JSON.stringify({ version: 1, positions: { Nova: { title: 'CEO' } } }));
+  return () => assert.match(dbApi.uiLayoutGetOwn('', 'company.hierarchy')?.value ?? '', /"CEO"/, 'the titles are still there');
+};
+/** The list of the cockpit's chat cards, a layout row the daemon also writes at the end of the onboarding. */
+const agentChatCards = () => {
+  seedMainAgentCard('Nova', '', null);
+  return () => assert.match(dbApi.uiLayoutGetOwn('', 'agent-chat')?.value ?? '', /"agent":"Nova"/, 'the card is still listed');
+};
 const PACKAGES: Package[] = [
   {
     module: '@timon/browser-annotations',
@@ -121,6 +127,20 @@ const PACKAGES: Package[] = [
     },
   },
   {
+    module: '@timon/browser-recording',
+    route: '/api/native-browser/recordings/cycle',
+    seed() {
+      resolveMasterKey({ keyring: null });
+      const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+      const profile = createBrowserProfile({ name: 'Cycle', owner_user_id: owner.id });
+      const saved = saveBrowserRecording(profile, {
+        version: 1, startedAt: new Date().toISOString(), url: 'https://shop.example/', truncated: false, stoppedReason: 'user',
+        steps: [{ t: 0, type: 'navigate', tabId: 't', url: 'https://shop.example/' }],
+      }, { kind: 'user', id: owner.id });
+      return () => assert.equal(getBrowserRecording(saved.id)?.profileId, profile.id, 'the recording is still there');
+    },
+  },
+  {
     module: '@timon/docker-supervision',
     route: '/api/docker/cycle',
     seed: nothingStored,
@@ -128,9 +148,19 @@ const PACKAGES: Package[] = [
   { module: '@timon/grepai', route: '/api/grepai/cycle', seed: watcherIntent },
   { module: '@timon/video-factory', route: '/api/video-factory/progress', seed: nothingStored },
   { module: '@timon/terminal-native', route: '/api/terminal', seed: nothingStored },
+  {
+    module: '@timon/vault',
+    route: '/api/vault/vaults',
+    seed() {
+      const path = mkdtempSync(join(tmpdir(), 'timon-packaged-vault-'));
+      const added = addVault({ name: 'Cycle', path });
+      assert.ok(added.ok);
+      return () => assert.ok(declaredVaults().some((v) => v.id === (added.ok && added.vault.id)), 'the vault is still declared');
+    },
+  },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/bots', route: null, seed: nothingStored },
-  { module: '@timon/company', route: null, seed: orgChart, offByDefault: true, silentModule: true },
+  { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },
   { module: '@timon/agent-chat', route: null, seed: agentChatCards },
   { module: '@timon/files-widget', route: null, seed: nothingStored },
   { module: '@timon/skills-widget', route: null, seed: nothingStored },
@@ -138,12 +168,52 @@ const PACKAGES: Package[] = [
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
+  { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
+  { module: '@timon/memory', route: '/api/memory/rules', seed: aRule },
+  { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
+  {
+    module: '@timon/todo-outcomes',
+    route: '/api/todo-outcomes/config',
+    seed() {
+      ensureOutcomeTable();
+      const todo = dbApi.insertProjectTodo({ text: 'TIM-0900 · cycle' });
+      putOutcome(todo.id, { resolution: 'planned', public_note: 'Next version.', duplicate_of: null });
+      return () => assert.equal(getOutcome(todo.id).public_note, 'Next version.', 'the outcome is still there');
+    },
+  },
+  {
+    module: '@timon/web-push',
+    route: '/api/push/config',
+    seed() {
+      const device = dbApi.upsertPushSubscription({ id: randomUUID(), endpoint: `https://push.example.test/${randomUUID()}`, p256dh: 'key', auth: 'auth', deviceLabel: 'Phone' });
+      return () => assert.equal(dbApi.getPushSubscriptionByEndpoint(device.endpoint)?.device_label, 'Phone', 'the device is still subscribed');
+    },
+  },
+  {
+    module: '@timon/mcp-apps',
+    route: '/api/mcp-apps',
+    seed() {
+      upsertMcp({ id: 'app-linear', name: 'app-linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp' }, appSlug: 'linear' });
+      return () => assert.equal(getMcp('app-linear')?.app_slug, 'linear', 'the connected server is still there');
+    },
+  },
+  {
+    module: '@timon/routines',
+    route: '/api/routines',
+    seed() {
+      const row = createRoutine({ name: 'Weekly review', agent_name: 'helper', prompt: 'Look back.', cron_expr: '0 9 * * 1' });
+      return () => assert.equal(dbApi.getRoutine(row.id)?.name, 'Weekly review');
+    },
+  },
 ];
 
 const allShipped = resolveBuiltins({ release: null });
+
+const manifestOf = (builtin: { dir: string }) => (JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as { timon: { id: string; requires?: Record<string, string> } }).timon;
+const requiredPackages = (builtin: { dir: string }) => Object.keys(manifestOf(builtin).requires ?? {}).filter((name) => name in PACKAGED_MODULES);
 
 /** An install on disk: its config and its plugins folder survive each `boot`. */
 function home(t: TestContext) {
@@ -213,12 +283,13 @@ test('every packaged module is shipped, out of the catalog, and passes the cycle
   for (const module of Object.keys(PACKAGED_MODULES)) assert.ok(!CATALOG.some((m) => m.id === module), module);
 });
 
-for (const { module, route, seed, offByDefault, silentModule } of PACKAGES) {
+for (const { module, route, seed, offByDefault } of PACKAGES) {
   const id = PACKAGED_MODULES[module]!;
-  const builtin = allShipped.find((b) => (JSON.parse(readFileSync(join(b.dir, 'package.json'), 'utf8')) as { timon: { id: string } }).timon.id === id)!;
-  // Alone: the others register process-wide things a second boot would trip on.
-  const shipped = [builtin];
   const on = offByDefault ? { plugins: { [id]: true } } : {};
+  const builtin = allShipped.find((b) => manifestOf(b).id === id)!;
+  // Alone, but for the packages it requires: the others register process-wide things a second boot would trip on.
+  const needs = requiredPackages(builtin);
+  const shipped = [builtin, ...allShipped.filter((b) => needs.includes(formerModuleId(manifestOf(b).id) ?? ''))];
 
   test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
     const install = home(t);
@@ -264,6 +335,14 @@ for (const { module, route, seed, offByDefault, silentModule } of PACKAGES) {
     assert.notEqual(record?.builtin, true, 'the installed copy, not the shipped one');
     assert.equal(await daemon.mounted(route, id), true);
     stillThere();
+    if (SOLD_PACKAGES.includes(module)) {
+      const paid = licenseState();
+      t.after(() => setLicenseState(paid));
+      setLicenseState({ ...paid, modules: ['@timon/missions'] });
+      assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed', 'its signature is not a licence');
+      setLicenseState(paid);
+      assert.equal((await daemon.record(id))?.state, 'active');
+    }
     assert.throws(() => restoreBuiltin(id, { root: install.root, config: install.config, builtins: shipped }), RestoreRefusal);
     await daemon.stop();
   });
@@ -274,11 +353,10 @@ for (const { module, route, seed, offByDefault, silentModule } of PACKAGES) {
     const state = async (config: Record<string, unknown>) => { install.write(config); return (await daemon.record(id))?.state; };
 
     if (offByDefault) {
-      const on = silentModule ? 'disabled' : 'active';
       assert.equal(await state({}), 'disabled');
       assert.equal(await state({ modules: { [module]: {} } }), 'disabled');
-      assert.equal(await state({ modules: { [module]: true } }), on, 'what an old config said of it');
-      assert.equal(await state({ modules: { [module]: { enabled: true } } }), on);
+      assert.equal(await state({ modules: { [module]: offByDefault } }), 'active', 'an old config that turned it on');
+      assert.equal(await state({ modules: { [module]: { ...(offByDefault === true ? {} : offByDefault), enabled: true } } }), 'active');
     }
     assert.equal(await state({ modules: { [module]: false } }), 'disabled');
     assert.equal(inventory(install.root, install.config, shipped).find((p) => p.id === id)?.enabled, false, 'and offline too');
@@ -293,9 +371,15 @@ for (const { module, route, seed, offByDefault, silentModule } of PACKAGES) {
     setLicenseState({ ...fixed, modules: ['@timon/missions'] });
     install.write(on);
     assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
-    setLicenseState({ ...fixed, modules: [module] });
+    setLicenseState({ ...fixed, modules: [module, ...needs] });
     const included = await daemon.record(id);
     assert.equal(included?.state, 'active', included?.error ?? '');
+
+    // A licence without a fixed composition only says no to what is sold.
+    setLicenseState({ ...paid, modules: ['@timon/missions'] });
+    assert.equal((await daemon.record(id))?.reason, SOLD_PACKAGES.includes(module) ? 'skipped:unlicensed' : null);
+    setLicenseState({ ...paid, modules: [module] });
+    assert.equal((await daemon.record(id))?.state, 'active');
   });
 }
 

@@ -1,13 +1,12 @@
 {
   "apps": {
-    "loadFailed": "De connectors konden niet worden geladen. Controleer of Timon draait en herlaad de pagina.",
-    "footer": "Elke connector is een externe MCP-server van de uitgever, die ontvangt wat je agents ernaar sturen. Alleen de agents die je kiest, krijgen hem. Agents op een backend die alleen lokale MCP-servers laadt, slaan externe connectors over.",
     "status": {
       "connected": "Gekoppeld",
       "blocked": "Naam bezet"
     },
     "action": {
-      "connect": "Koppelen",      "disconnect": "Ontkoppelen"
+      "connect": "Koppelen",
+      "disconnect": "Ontkoppelen"
     },
     "details": {
       "status": {
@@ -227,13 +226,72 @@
     "workspaceSaved": "Werkruimte {name} opgeslagen",
     "workspaceDeleted": "Werkruimte {name} verwijderd"
   },
-  "agentsActions": {"createWorkspace": "Werkruimte aanmaken"},
-  "agentsWheel": {"label": "Een werkruimte kiezen", "all": "Alle werkruimtes", "card": "{name}: {projects, plural, one {# project} other {# projecten}}, {agents, plural, one {# agent} other {# agents}}", "projects": "{count, plural, one {# project} other {# projecten}}", "agents": "{count, plural, one {# agent} other {# agents}}", "edit": "{name} bewerken", "fold": "Werkruimtekaarten inklappen", "unfold": "Werkruimtekaarten tonen", "unfoldNamed": "{name}: werkruimtekaarten tonen"},
-  "agentsArrangement": {"label": "Canvasindeling", "free": "Vrije constellatie", "circle": "Cirkel", "line": "Lijn", "orgChart": "Organogram", "back": "{name}: kies opnieuw om terug te gaan naar {fallback}"},
-  "agentsMobile": {"all": "Alle", "menu": "Opties", "help": "Help", "workspace": "Werkruimte: {name}. Een andere kiezen", "close": "Sluiten", "expandWorkspaces": "Pagina Werkruimtes openen", "collapseWorkspaces": "Terug naar het werkruimtewiel", "carousel": "carrousel", "slide": "kaart", "slidePosition": "{index} van {count}"},
-  "agentsSearch": {"label": "Een agent zoeken", "placeholder": "Naam, project of workspace", "results": "Overeenkomende agents", "empty": "Geen agent komt overeen", "working": "Aan het werk", "needsYou": "Wacht op jou", "resting": "In rust"},
-  "agentsHelp": {"searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).", "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).", "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.", "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.", "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.", "label": "Hulp bij de Agents-pagina", "title": "Zo werkt deze pagina", "workspace": "Een werkruimte groepeert projecten.", "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.", "project": "Een project heeft één of meer agents.", "projectLead": "De orchestrator van een project coördineert de agents.", "free": "Een agent kan vrij zijn, zonder project.", "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.", "drag": "Sleep een agent op een andere node om hem te koppelen.", "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.", "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.", "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.", "diagramWorkspace": "Werkruimte", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Vrije agent"},
-  "vaultNotConfigured": "Kies je vault in Instellingen om je notities te tonen.",
+  "agentsActions": {
+    "createWorkspace": "Werkruimte aanmaken"
+  },
+  "agentsWheel": {
+    "label": "Een werkruimte kiezen",
+    "all": "Alle werkruimtes",
+    "card": "{name}: {projects, plural, one {# project} other {# projecten}}, {agents, plural, one {# agent} other {# agents}}",
+    "projects": "{count, plural, one {# project} other {# projecten}}",
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "edit": "{name} bewerken",
+    "fold": "Werkruimtekaarten inklappen",
+    "unfold": "Werkruimtekaarten tonen",
+    "unfoldNamed": "{name}: werkruimtekaarten tonen"
+  },
+  "agentsArrangement": {
+    "label": "Canvasindeling",
+    "free": "Vrije constellatie",
+    "circle": "Cirkel",
+    "line": "Lijn",
+    "orgChart": "Organogram",
+    "back": "{name}: kies opnieuw om terug te gaan naar {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Alle",
+    "menu": "Opties",
+    "help": "Help",
+    "workspace": "Werkruimte: {name}. Een andere kiezen",
+    "close": "Sluiten",
+    "expandWorkspaces": "Pagina Werkruimtes openen",
+    "collapseWorkspaces": "Terug naar het werkruimtewiel",
+    "carousel": "carrousel",
+    "slide": "kaart",
+    "slidePosition": "{index} van {count}"
+  },
+  "agentsSearch": {
+    "label": "Een agent zoeken",
+    "placeholder": "Naam, project of workspace",
+    "results": "Overeenkomende agents",
+    "empty": "Geen agent komt overeen",
+    "working": "Aan het werk",
+    "needsYou": "Wacht op jou",
+    "resting": "In rust"
+  },
+  "agentsHelp": {
+    "searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).",
+    "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).",
+    "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.",
+    "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.",
+    "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.",
+    "label": "Hulp bij de Agents-pagina",
+    "title": "Zo werkt deze pagina",
+    "workspace": "Een werkruimte groepeert projecten.",
+    "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.",
+    "project": "Een project heeft één of meer agents.",
+    "projectLead": "De orchestrator van een project coördineert de agents.",
+    "free": "Een agent kan vrij zijn, zonder project.",
+    "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.",
+    "drag": "Sleep een agent op een andere node om hem te koppelen.",
+    "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.",
+    "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.",
+    "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.",
+    "diagramWorkspace": "Werkruimte",
+    "diagramProject": "Project",
+    "diagramAgents": "Agents",
+    "diagramFree": "Vrije agent"
+  },
   "workingAgents": {
     "options": "Opties voor werkende agents",
     "show": "Tonen",
@@ -261,7 +319,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
     "multichat": "Multichat",
     "projects": "Projecten",
@@ -271,7 +328,6 @@
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Geheugen",
-    "dreams": "Dromen",
     "settings": "Instellingen",
     "stats": "Statistieken",
     "missions": "Missies",
@@ -1635,45 +1691,6 @@
     "clear": "Verwijderen",
     "saveFailed": "Het reservemodel kon niet worden opgeslagen"
   },
-  "dreamsPage": {
-    "improve": "verbetering",
-    "opportunity": "kans",
-    "loadInstrError": "instructies konden niet worden geladen",
-    "instrSaved": "instructies opgeslagen — toegepast bij de volgende droom",
-    "loadError": "dromen konden niet worden geladen",
-    "kept": "bewaard",
-    "rejected": "afgewezen",
-    "snoozed": "uitgesteld",
-    "dreamStatus": "droom {label}",
-    "dreamingToast": "Dromen… (tot enkele min.)",
-    "failed": "mislukt",
-    "dreamDone": "Droom klaar: {improve, plural, one {# verbetering} other {# verbeteringen}} + {opportunity, plural, one {# kans} other {# kansen}}",
-    "dreamingEnabled": "Dromen ingeschakeld — vannacht loopt er een ronde",
-    "dreamingDisabled": "Dromen uitgeschakeld (bijv. vakantie) — geen nachtelijke ronde",
-    "tabActive": "Na te kijken",
-    "tabAccepted": "Bewaard",
-    "tabSnoozed": "Uitgesteld",
-    "tabRejected": "Afgewezen",
-    "toggleOnTitle": "Dromen actief — klik om uit te schakelen (bijv. vakantie)",
-    "toggleOffTitle": "Dromen uitgeschakeld — klik om weer in te schakelen",
-    "dreamingOn": "Dromen AAN",
-    "dreamingOff": "Dromen UIT",
-    "instructions": "Instructies",
-    "dreaming": "Dromen…",
-    "dreamNow": "Nu dromen",
-    "instrHelp1": "Elke nacht gelezen instructies — ze sturen de inhoud van de dromen (huidige focus, invalshoeken, wat te vermijden). Secties",
-    "instrHelp2": "Het uitvoerformaat blijft vast.",
-    "saving": "Opslaan…",
-    "activeHelp": "Elke nacht gedroomde ideeën. Bewaren = zelf omzetten in een taak (niets draait vanzelf). Uitstellen = komt over 14 d terug. Afwijzen = wordt niet opnieuw voorgesteld.",
-    "noneActive": "Geen idee om na te kijken. Het dromen loopt vannacht (of klik op ‘Nu dromen’).",
-    "nothingHere": "Hier staat niets.",
-    "effort": "inspanning",
-    "conviction": "overtuiging",
-    "source": "bron",
-    "keep": "Bewaren",
-    "snooze": "Uitstellen",
-    "reject": "Afwijzen"
-  },
   "llmDialog": {
     "missingModel": "Model ontbreekt",
     "switchFailed": "Kan het LLM niet wisselen",
@@ -2476,14 +2493,6 @@
       "title": "Klok",
       "description": "De tijd en de datum."
     },
-    "dreams": {
-      "title": "Dromen",
-      "description": "Wat de agents 's nachts hebben bedacht: verbeteringen en kansen die op je beoordeling wachten."
-    },
-    "vault": {
-      "title": "Vaultgraaf",
-      "description": "De notities van je kennisvault en de links ertussen, als graaf."
-    },
     "recentMissions": {
       "title": "Recente missies",
       "description": "De nieuwste missies van al je agents; een klik opent het gesprek."
@@ -3105,28 +3114,6 @@
     "deactivated": "Machine gedeactiveerd. De plek blijft bezet tot het laatste token van deze machine verloopt; wie eerder een andere machine activeert, krijgt het exacte tijdstip om het opnieuw te proberen.",
     "transfer_pending": "Het token van de vorige machine is nog niet verlopen. Wacht voordat je deze machine activeert.",
     "transfer_pending_until": "Het token van de vorige machine is nog niet verlopen: deze machine kan worden geactiveerd vanaf {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "uitkomst",
-    "resolutionHint": "Elke wijziging wordt de auteur in zijn kanaal gemeld, met de openbare notitie. Klik op de actieve uitkomst om haar te wissen.",
-    "resolutionClosesHint": "Deze uitkomst sluit ook het idee. Ze wordt de auteur in zijn kanaal gemeld, met de openbare notitie.",
-    "fieldDuplicateOf": "duplicaat van",
-    "duplicateOfInvalid": "Verwacht: TIM-0001 of SUG-0001.",
-    "fieldPublicNote": "openbare notitie",
-    "publicNotePlaceholder": "Een kort woord voor de auteur: wat er is veranderd, wat ontbreekt…",
-    "publicNoteWarning": "Zichtbaar voor de auteur, waar het idee ook vandaan kwam. Houd privédetails in de beschrijving.",
-    "noteOnlyWarning": "De notitie wordt opgeslagen maar niet aan de auteur gemeld — stel tegelijk de uitkomst in om hem te verwittigen.",
-    "resolution": {
-      "fixed": "Opgelost",
-      "declined": "Afgewezen",
-      "duplicate": "Duplicaat",
-      "needs_info": "Info nodig",
-      "in_progress": "Bezig",
-      "planned": "Gepland"
-    },
-    "save": "Uitkomst opslaan",
-    "saved": "Uitkomst opgeslagen",
-    "saveError": "De uitkomst kon niet worden opgeslagen"
   },
   "projectTodo": {
     "detail": {
@@ -4278,22 +4265,6 @@
     "nudgeBody": "Comprimeer nu om verder te gaan met een kortere context.",
     "nudgeAction": "Comprimeren"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
-    "disabled": "Push is niet ingesteld op de server: de VAPID-sleutels ontbreken (TIMON_VAPID_PUBLIC_KEY, en TIMON_VAPID_PRIVATE_KEY in de kluis). Herstart de dienst zodra ze zijn ingesteld.",
-    "denied": "Meldingen zijn geblokkeerd voor deze site. Sta ze opnieuw toe in de browserinstellingen en herlaad de pagina.",
-    "serverRefused": "De server weigerde het abonnement.",
-    "enabled": "Meldingen ingeschakeld voor dit apparaat.",
-    "disabledHere": "Meldingen uitgeschakeld voor dit apparaat.",
-    "sent": "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
-    "failed": "mislukt",
-    "on": "Meldingen staan aan voor dit apparaat",
-    "off": "Meldingen staan uit voor dit apparaat",
-    "test": "Testen",
-    "turnOff": "Uitschakelen",
-    "turnOn": "Meldingen inschakelen voor dit apparaat"
-  },
   "telemetrySettings": {
     "tab": "Privacy",
     "title": "Anonieme gebruiksstatistieken",
@@ -4377,6 +4348,54 @@
       "progress": "Voortgang van de download"
     }
   },
-  "agencyOffer": {"label": "Partners", "title": "Partnerprogramma", "status": {"none": "Nog niet aangemeld", "sent": "Aanmelding verstuurd", "sentOn": "Aanmelding verstuurd op {date}", "pending": "Aanmelding wacht op verzending", "withdrawing": "Intrekking wacht op verzending", "invalid": "Aanmelding geweigerd: controleer ze en meld je opnieuw aan", "refused": "Aanmelding niet verstuurd: meld je opnieuw aan"}, "apply": "Aanmelden", "update": "Aanmelding bijwerken", "withdraw": "Aanmelding intrekken", "more": "Meer", "loadFailed": "De aanmelding voor het partnerprogramma kon niet worden gelezen.", "failed": "De aanvraag kon niet worden geregistreerd. Probeer het opnieuw.", "withdrawn": "Aanmelding ingetrokken.", "recorded": "Aanmelding geregistreerd."},
-  "agencyApplication": {"title": "Aanmelden voor het partnerprogramma", "description": "Vertel ons over je bureau. Het Timon-team antwoordt per e-mail.", "agencyName": "Naam van het bureau", "firstName": "Voornaam", "lastName": "Achternaam", "email": "E-mailadres", "phone": "Telefoon", "country": "Land", "countryPlaceholder": "Kies een land", "message": "Bericht", "optional": "Optioneel", "consent": "Ik ga ermee akkoord dat Timon deze gegevens gebruikt om mijn aanmelding te behandelen.", "privacyLink": "Privacybeleid", "submit": "Aanmelding versturen", "sending": "Versturen…", "cancel": "Annuleren", "failed": "De aanmelding kon niet worden geregistreerd. Probeer het opnieuw.", "rejected": "De aanmelding is geweigerd. Controleer de velden en probeer het opnieuw.", "error": {"required": "Verplicht.", "tooLong": "Maximaal {max} tekens.", "singleLine": "Slechts één regel.", "email": "Vul een geldig e-mailadres in.", "phone": "Alleen cijfers, spaties en + ( ) . -", "country": "Kies een land.", "consent": "Vink het vakje aan om je aan te melden."}}
+  "agencyOffer": {
+    "label": "Partners",
+    "title": "Partnerprogramma",
+    "status": {
+      "none": "Nog niet aangemeld",
+      "sent": "Aanmelding verstuurd",
+      "sentOn": "Aanmelding verstuurd op {date}",
+      "pending": "Aanmelding wacht op verzending",
+      "withdrawing": "Intrekking wacht op verzending",
+      "invalid": "Aanmelding geweigerd: controleer ze en meld je opnieuw aan",
+      "refused": "Aanmelding niet verstuurd: meld je opnieuw aan"
+    },
+    "apply": "Aanmelden",
+    "update": "Aanmelding bijwerken",
+    "withdraw": "Aanmelding intrekken",
+    "more": "Meer",
+    "loadFailed": "De aanmelding voor het partnerprogramma kon niet worden gelezen.",
+    "failed": "De aanvraag kon niet worden geregistreerd. Probeer het opnieuw.",
+    "withdrawn": "Aanmelding ingetrokken.",
+    "recorded": "Aanmelding geregistreerd."
+  },
+  "agencyApplication": {
+    "title": "Aanmelden voor het partnerprogramma",
+    "description": "Vertel ons over je bureau. Het Timon-team antwoordt per e-mail.",
+    "agencyName": "Naam van het bureau",
+    "firstName": "Voornaam",
+    "lastName": "Achternaam",
+    "email": "E-mailadres",
+    "phone": "Telefoon",
+    "country": "Land",
+    "countryPlaceholder": "Kies een land",
+    "message": "Bericht",
+    "optional": "Optioneel",
+    "consent": "Ik ga ermee akkoord dat Timon deze gegevens gebruikt om mijn aanmelding te behandelen.",
+    "privacyLink": "Privacybeleid",
+    "submit": "Aanmelding versturen",
+    "sending": "Versturen…",
+    "cancel": "Annuleren",
+    "failed": "De aanmelding kon niet worden geregistreerd. Probeer het opnieuw.",
+    "rejected": "De aanmelding is geweigerd. Controleer de velden en probeer het opnieuw.",
+    "error": {
+      "required": "Verplicht.",
+      "tooLong": "Maximaal {max} tekens.",
+      "singleLine": "Slechts één regel.",
+      "email": "Vul een geldig e-mailadres in.",
+      "phone": "Alleen cijfers, spaties en + ( ) . -",
+      "country": "Kies een land.",
+      "consent": "Vink het vakje aan om je aan te melden."
+    }
+  }
 }

@@ -43,7 +43,7 @@ import { ModuleSettingSchema, type ModuleSetting } from '../config/schema.js';
 import { getHost } from '../host/index.js';
 import { PLUGINS_DIR } from '../paths.js';
 import type { Assert } from '../type-equality.js';
-import { fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
+import { covers, fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
 import { BundleRegistry } from './bundles.js';
 import { CoverRegistry } from './covers.js';
 import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
@@ -57,7 +57,7 @@ import { settlePluginTree } from './plugin-activity.js';
 import type { PluginInactiveCause } from './plugin-standby.js';
 import { closePluginMcpAttachRequests, reconcilePluginMcpConsents } from './mcp-attach.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, type NodeRuntimeFacts } from './node-engine.js';
-import { canonicalizeIds, formerModuleId, packagedSettings } from '../kernel/legacy-ids.js';
+import { canonicalizeIds, formerModuleId, packagedSettings, SOLD_PACKAGES } from '../kernel/legacy-ids.js';
 import { loadSystemAreas, systemAccess, systemRefusal } from '../system-api/index.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory, type PluginSignature } from './signature.js';
@@ -775,11 +775,15 @@ export class PluginLoader {
         records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'This licence has a fixed bundled composition; external plugins cannot run.' });
         continue;
       }
-      // A module that became a package stays what the offer includes or not.
-      const former = trusted ? formerModuleId(id) : null;
-      if (former && fixedComposition(licenseState())) {
+      // A module that became a package stays what the offer includes or not, shipped or installed.
+      const former = formerModuleId(id);
+      if (former) {
         const state = licenseState();
-        if (!licenseCurrentlyValid(state) || state.modules === '*' || !state.modules.includes(former)) {
+        // The two rules of `planEntries`: a fixed composition names all it runs, any other only what is sold.
+        const included = fixedComposition(state)
+          ? licenseCurrentlyValid(state) && state.modules !== '*' && covers(state.modules, former)
+          : !SOLD_PACKAGES.includes(former) || covers(state.modules, former);
+        if (!included) {
           await this.unmount(id);
           records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'not included in this licence' });
           continue;

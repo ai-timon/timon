@@ -181,9 +181,9 @@ test('the options of a module go up into the capability report', () => {
   // in the tier nor in `ui.hidden`. Without this pass-through, the front end would need a
   // route per module to read a key the config already has.
   const cfg = baseConfig();
-  cfg.modules['@timon/vault'] = { enabled: true, surfaces: ['widget'] };
+  cfg.modules['@timon/updates'] = { enabled: true, surfaces: ['widget'] };
   const decisions = planEntries(
-    [{ id: '@timon/vault', name: './x.js', tier: 'std' }],
+    [{ id: '@timon/updates', name: './x.js', tier: 'std' }],
     { config: cfg, capabilities: [] },
   );
   const report = capabilitiesReport(decisions, { config: cfg, capabilities: [] });
@@ -220,10 +220,12 @@ test('the licence does not touch the free modules', () => {
   assert.equal(decision.disabled, false);
 });
 
-test('the sold modules of §10.7 are marked in the catalogue', () => {
-  // The marking lives in two files (the module manifest and the
-  // catalogue); this test is what keeps them from drifting apart silently.
-  const vendus = CATALOG.filter((m) => m.licensed).map((m) => m.id).sort();
+test('the sold modules of §10.7 are marked, in the catalogue or among the packages', async () => {
+  const { PACKAGED_MODULES, SOLD_PACKAGES } = await import('./legacy-ids.js');
+  // One that became a package is marked beside `PACKAGED_MODULES` instead:
+  // leaving the catalogue must not give it away.
+  const vendus = [...CATALOG.filter((m) => m.licensed).map((m) => m.id), ...SOLD_PACKAGES].sort();
+  for (const id of SOLD_PACKAGES) assert.ok(id in PACKAGED_MODULES, id);
   assert.deepEqual(vendus, ['@timon/dreams', '@timon/kanban-code', '@timon/machines']);
 });
 

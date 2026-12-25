@@ -60,6 +60,7 @@ import {
   planSkillImport, readEntryContent, resolveSkill, SkillImportError, timonSkillPath, writeEntryFile,
 } from '../../skill-registry.js';
 import { isSystemSkillId, SkillExistsError, upsertSkill } from '../../skills.js';
+import { vaultEnabled } from '../../secrets/availability.js';
 import { REDACTION_PLACEHOLDER, redactDeep, redactText } from '../../secrets/redact.js';
 import { recordBrowserRecordingSkill } from '../../browser-recordings.js';
 import {
@@ -2193,6 +2194,8 @@ export function registerRoutes(app: express.IRouter): void {
       const policy = accountConnectorsPolicy();
       res.json({
         servers: listVisibleMcp(),
+        // Whether a key typed for a server can be kept: the form of a server added by hand asks.
+        vault: vaultEnabled(),
         // The switch over the claude.ai account connectors, for the screens and the CLI to say where it stands.
         account_connectors: {
           policy,

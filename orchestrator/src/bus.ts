@@ -46,7 +46,7 @@ export type TodoResolvedSnapshot = Readonly<{
   id: number;
   text: string;
   project: string | null;
-  /** Published by `@timon/todo-outcomes`; its closed list lives there. */
+  /** Published by the `todo-outcomes` package; its closed list lives there. */
   resolution: string;
   public_note: string | null;
   duplicate_of: string | null;

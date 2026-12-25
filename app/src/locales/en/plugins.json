@@ -293,6 +293,42 @@
       "bots": {
         "label": "TIMs",
         "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
+      },
+      "browser-recording": {
+        "label": "Browser recording",
+        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
+      },
+      "todo-outcomes": {
+        "label": "TODO outcomes",
+        "description": "Records how an idea ended and tells the person who asked for it."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Sends your notifications to your phone."
+      },
+      "mcp-apps": {
+        "label": "Official connectors",
+        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Starts work at set times."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Shows your Obsidian notes as a graph."
+      },
+      "gpt-live": {
+        "label": "GPT-Live voice",
+        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dreams",
+        "description": "Overnight, suggests what to improve in your projects."
+      },
+      "memory": {
+        "label": "Memory",
+        "description": "What your agents remember from one conversation to the next."
       }
     },
     "modules": {
@@ -352,14 +388,6 @@
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Sends your notifications to your phone."
-      },
-      "@timon/memory": {
-        "label": "Memory",
-        "description": "What your agents remember from one conversation to the next."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Your agents' task board, with a TO DO column for your ideas."
@@ -372,14 +400,6 @@
         "label": "Git",
         "description": "Your project's Git branches and GitHub repository, next to the chat."
       },
-      "@timon/todo-outcomes": {
-        "label": "TODO outcomes",
-        "description": "Records how an idea ended and tells the person who asked for it."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Starts work at set times."
-      },
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Starts work on a schedule or when something happens."
@@ -388,29 +408,13 @@
         "label": "Workflows",
         "description": "Draw a chain of steps and follow each run."
       },
-      "@timon/dreams": {
-        "label": "Dreams",
-        "description": "Overnight, suggests what to improve in your projects."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Shows your Obsidian notes as a graph."
-      },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
         "description": "A browser of its own for each project, inside Timon."
       },
-      "@timon/browser-recording": {
-        "label": "Browser recording",
-        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
-      },
       "@timon/web-app": {
         "label": "Web app",
         "description": "Runs the web interface of Timon."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live voice",
-        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
       },
       "@timon/updates": {
         "label": "Timon updates",
@@ -431,10 +435,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Your agents grouped by project."
-      },
-      "@timon/mcp-apps": {
-        "label": "Official connectors",
-        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
       },
       "@timon/google-connector": {
         "label": "Google for agents",

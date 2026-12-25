@@ -22,8 +22,7 @@ test('every catalogue module has a gallery identity', () => {
   assert.deepEqual(identityIds, catalogIds);
 });
 
-test('Git is a widget, Settings a page, the kernel a backend', () => {
-  assert.deepEqual(bundledIdentity('@timon/git').kind, ['widget']);
+test('Settings is a page, the kernel a backend, the layout and the board also widgets', () => {
   assert.equal(bundledIdentity('@timon/settings').route, '/settings');
   assert.deepEqual(bundledIdentity('@timon/settings').kind, ['page']);
   assert.deepEqual(bundledIdentity('@timon/db').kind, ['behavior']);
@@ -32,12 +31,8 @@ test('Git is a widget, Settings a page, the kernel a backend', () => {
   assert.equal(bundledIdentity('@timon/ui-layout').slots[0], 'root');
   assert.deepEqual(bundledIdentity('@timon/ui-theme').kind, ['theme']);
   assert.deepEqual(bundledIdentity('@timon/ui-theme').slots, ['theme', 'settings.section']);
-  // The /dreams page follows `@timon/dreams`, the "TO DO" notebook follows
-  // `@timon/kanban`.
-  assert.deepEqual(bundledIdentity('@timon/dreams').kind, ['widget', 'page']);
-  assert.equal(bundledIdentity('@timon/dreams').route, '/dreams');
   // Part 4/4: the notebook took over a tile, so the Kanban is ALSO a
-  // widget: two `kind`s, like dreams.
+  // widget: two `kind`s.
   assert.deepEqual(bundledIdentity('@timon/kanban').kind, ['page', 'widget']);
   assert.deepEqual(bundledIdentity('@timon/kanban').slots, ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings']);
   // TODO #311: the code pipeline paints nothing any more. TODO #356, #357:
@@ -49,21 +44,21 @@ test('Git is a widget, Settings a page, the kernel a backend', () => {
   assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);
   assert.equal(bundledIdentity('@timon/projects').route, '/projects');
   assert.equal(bundledIdentity('@timon/agents-projects').route, '/agents?view=projects');
-  // A host module that also occupies the browser's chrome (TODO #461): still `behavior`, its slots named.
-  assert.deepEqual(bundledIdentity('@timon/browser-recording').kind, ['behavior']);
-  assert.deepEqual(bundledIdentity('@timon/browser-recording').slots, ['browser.toolbar', 'browser.drawer']);
+  // A host module that also paints in a screen of the product: still `behavior`, its slots named.
+  assert.deepEqual(bundledIdentity('@timon/updates').kind, ['behavior']);
+  assert.deepEqual(bundledIdentity('@timon/updates').slots, ['notices', 'updates.dialog']);
 });
 
 test('toPublicBundled sets the real kind, plus Timon as the author', () => {
-  const git = toPublicBundled({
-    id: '@timon/git', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
+  const theme = toPublicBundled({
+    id: '@timon/ui-theme', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
   });
-  assert.deepEqual(git.kind, ['widget']);
-  assert.deepEqual(git.slots, ['chat.left.widget', 'chat.right.widget', 'project.signal']);
-  assert.equal(git.author, BUNDLED_AUTHOR);
-  assert.equal(git.signed, null, 'a bundled module has no signature: the catalogue is the trust');
-  assert.equal(git.label, null, 'the translated label lives in the front end, not here');
-  assert.deepEqual(git.screenshots, []);
+  assert.deepEqual(theme.kind, ['theme']);
+  assert.deepEqual(theme.slots, ['theme', 'settings.section']);
+  assert.equal(theme.author, BUNDLED_AUTHOR);
+  assert.equal(theme.signed, null, 'a bundled module has no signature: the catalogue is the trust');
+  assert.equal(theme.label, null, 'the translated label lives in the front end, not here');
+  assert.deepEqual(theme.screenshots, []);
 
   const core = toPublicBundled({
     id: '@timon/db', tier: 'core', active: true, reason: null, missing: [], wanted: 'auto',

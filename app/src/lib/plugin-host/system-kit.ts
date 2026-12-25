@@ -13,21 +13,32 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import dynamic from 'next/dynamic';
 import { createElement, Suspense, type ComponentProps, type ComponentType } from 'react';
+import dynamic from 'next/dynamic';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
+  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  type Capabilities,
 } from '@/lib/capabilities';
+import type { AppCardCategory } from '@/components/app-card/app-card-context';
+import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/catalogue';
+import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
+import { t } from '@/lib/i18n';
+import { openInIsland } from '@/lib/island-bus';
 import { useAfterConversation } from '@/lib/load-priority';
 import { nameNavPage } from '@/lib/nav-labels';
+import { requestNavigation } from '@/lib/navigate-proposals';
+import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import type { ClientContext } from './loader';
 import type { PageOptions, WidgetOptions } from './slots';
 
+export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
+export { replaceBrowserRecording } from '@/lib/browser-recording';
+export { useAgentLabels } from '@/lib/agent-label';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { cwdValue } from '@/app/agents-grid/cwd-value';
@@ -47,7 +58,10 @@ export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
-export { apiErrorMessage } from '@/lib/api-error';
+export { Badge } from '@/components/ui/badge';
+export { Textarea } from '@/components/ui/textarea';
+export { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
+export { sharedGet } from '@/lib/shared-read';
 export { copyToClipboard } from '@/lib/clipboard';
 export { activateIslandTab, islandTabOf, openIslandTab, setIslandTabParams, useIslandBus, type IslandBusSnapshot } from '@/lib/island-bus';
 export { useInIsland } from '@/components/islands/island-content';
@@ -60,6 +74,10 @@ export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
+export { useColorScheme } from '@/components/theme-provider';
+export { machineScopedStorage } from '@/lib/machines/machine-storage';
+export { mdToSafeHtml } from '@/lib/markdown';
+export { useSettingsNavigation } from '@/lib/settings-navigation';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
@@ -72,18 +90,17 @@ export const AgentFiles = dynamic(() => import('@/components/chat/file-browser')
 export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
 export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
 export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
-export { agentLabel, useAgentLabels } from '@/lib/agent-label';
 export { ActiveAgentAvatar, AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 export { useActiveAgents } from '@/lib/active-agents';
 export type { ActiveState } from '@/lib/agent-state';
 export { isGlobalAgent } from '@/lib/global-agents';
 export { mainAgentChatMode, useEndedWelcome, type EndedWelcome } from '@/components/onboarding/ended-welcome';
+export { agentLabel } from '@/lib/agent-label';
 export { resolveHierarchy, type HierarchyWorkspace } from '@/lib/hierarchy';
 export { CHAT_ISLAND_TYPE, chatHref } from '@/lib/chat-island-params';
 export { ChatLink } from '@/components/chat/chat-link';
 export { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
 export { foldText } from '@/lib/multichat-rail';
-export { sharedGet } from '@/lib/shared-read';
 export { loadLayout, saveLayout } from '@/lib/ui-layout-store';
 export { useCan } from '@/hooks/use-me';
 export { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
@@ -141,6 +158,25 @@ export function useChatProject(): { agentId: string; slug: string | null } | nul
   return chat && later ? { agentId: chat.agentId, slug: chat.slug } : null;
 }
 
+/** A conversation in the chat: a floating island where the workspace can host one, the chat page otherwise. */
+export function openChat(agent: string, missionId: string): void {
+  if (!openInIsland(chatIslandContent(agent, missionId), { edge: 'float', pinned: true })) requestNavigation(chatHref(agent, missionId));
+}
+
+/** Official connectors as cards of the Connectors space. Loaded on demand: every page of the app loads this kit. */
+export const ConnectorCards = dynamic(() => import('@/components/plugins-area/connectors/connector-cards').then((m) => m.ConnectorCards), { ssr: false });
+
+/** The categories of the official connectors, named and ordered as the Connectors space's column does. */
+export function connectorCategories(): { id: AppCardCategory; label: string }[] {
+  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)) }));
+}
+
+/** Runs when a server is added, changed or removed, and while a consent runs elsewhere. Returns the way out. */
+export function onConnectorsChanged(handler: () => void): () => void {
+  window.addEventListener(CONNECTORS_CHANGED, handler);
+  return () => window.removeEventListener(CONNECTORS_CHANGED, handler);
+}
+
 /** Keeps a surface up while the capabilities allow it. Shown until they are known, as everywhere in the app. */
 function whileAllowed(allowed: (caps: Capabilities | null) => boolean, show: () => () => void): () => void {
   let hide: (() => void) | null = null;
@@ -158,16 +194,28 @@ export function whileZoneVisible(zone: string, show: () => () => void): () => vo
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
 }
 
-/** Keeps a surface up while the person's roles open a page of the app: for a view painted inside that page. */
-export function whilePageAllowed(route: string, show: () => () => void): () => void {
-  return whileAllowed((caps) => isPageSurfaceAllowed(caps, route), show);
-}
-
 /** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */
 export function registerDefaultOccupant(ctx: ClientContext, slot: string, Component: ComponentType): void {
   // `fallback` is the product's word, absent from the options a plugin is offered.
   const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
   ctx.slots.register(options, Component);
+}
+
+/**
+ * Keeps surfaces up while the configuration turns on `option` of the package,
+ * read under the id it had as a module. Held back until that is known.
+ */
+export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+    const leaves: Array<() => void> = [];
+    surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
+    return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
+  }));
+}
+
+/** Keeps a surface up while the person's roles open a page of the app: for a view painted inside that page. */
+export function whilePageAllowed(route: string, show: () => () => void): () => void {
+  return whileAllowed((caps) => isPageSurfaceAllowed(caps, route), show);
 }
 
 /** A page of the product and its entry in the side menu. */

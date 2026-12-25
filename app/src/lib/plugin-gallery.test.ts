@@ -113,7 +113,7 @@ test('the gallery order: plugged in, refused, unplugged', () => {
 
 function bundled(patch: Partial<PluginPublic>): PluginPublic {
   return plugin({
-    id: '@timon/vault', pkg: '@timon/vault', version: '', source: 'bundled', tier: 'opt', wanted: 'auto',
+    id: '@timon/updates', pkg: '@timon/updates', version: '', source: 'bundled', tier: 'opt', wanted: 'auto',
     kind: ['widget'], label: null, slots: ['cockpit.widget'], author: 'Timon', signed: null,
     ...patch,
   });
@@ -125,11 +125,11 @@ function bundled(patch: Partial<PluginPublic>): PluginPublic {
  */
 test('the product modules form their own half of the gallery', () => {
   const { bundled: mine, thirdParty } = groupBySource([bundled({}), plugin({})]);
-  assert.deepEqual(mine.map((p) => p.id), ['@timon/vault']);
+  assert.deepEqual(mine.map((p) => p.id), ['@timon/updates']);
   assert.deepEqual(thirdParty.map((p) => p.id), ['acme']);
   const card = toCardData(bundled({}));
-  assert.equal(card.label, 'Vault');
-  assert.match(card.description ?? '', /Obsidian/);
+  assert.equal(card.label, 'Timon updates');
+  assert.match(card.description ?? '', /new version of Timon/);
   assert.equal(card.author, 'Timon');
   assert.deepEqual(card.kinds, ['widget']);
   assert.equal(card.version, null);
@@ -207,7 +207,7 @@ test('the product theme is locked without being core: it carries the palette', (
   const card = toCardData(bundled({ id: '@timon/ui-theme', tier: 'std', state: 'active' }));
   assert.equal(card.locked, true);
   assert.equal(card.note, 'Carries every colour token — switching it off would leave the app with no palette. Change theme in Appearance.');
-  assert.equal(toCardData(bundled({ id: '@timon/vault', tier: 'std', state: 'active' })).locked, false);
+  assert.equal(toCardData(bundled({ id: '@timon/updates', tier: 'std', state: 'active' })).locked, false);
 });
 
 test('the product layout is locked without being core: it is the whole interface', () => {
@@ -224,7 +224,7 @@ test('two families: @timon (by the id scope) and Marketplace', () => {
   // The tier no longer makes a family: a `core` module is an @timon like
   // the others, it only differs by its switch taken away.
   assert.equal(provenanceOf(bundled({ id: '@timon/db', tier: 'core' })), 'timon');
-  assert.equal(provenanceOf(bundled({ id: '@timon/vault', tier: 'opt' })), 'timon');
+  assert.equal(provenanceOf(bundled({ id: '@timon/updates', tier: 'opt' })), 'timon');
   // The signature no longer sorts: an approved third-party package stays in the Marketplace,
   // with a "Verified" badge on its card.
   assert.equal(provenanceOf(plugin({ signed: true })), 'marketplace');
@@ -241,7 +241,7 @@ test('the card badge follows the signature, and only a third party carries one',
 test('gallery filter: provenance, type and search combine', () => {
   const catalog = [
     bundled({ id: '@timon/db', tier: 'core', kind: ['behavior'], label: null }),
-    bundled({ id: '@timon/vault', tier: 'opt', kind: ['widget'] }),
+    bundled({ id: '@timon/updates', tier: 'opt', kind: ['widget'] }),
     plugin({ id: 'acme', signed: true, kind: ['widget'], label: 'Acme' }),
     plugin({ id: 'example-bundle', signed: false, kind: ['bundle'], label: 'Tableau exemple' }),
   ];
@@ -249,7 +249,7 @@ test('gallery filter: provenance, type and search combine', () => {
   assert.equal(filterGallery(catalog, all).length, 4);
   assert.deepEqual(
     filterGallery(catalog, { ...all, provenance: 'timon' }).map((p) => p.id).sort(),
-    ['@timon/db', '@timon/vault'],
+    ['@timon/db', '@timon/updates'],
   );
   assert.deepEqual(
     filterGallery(catalog, { ...all, provenance: 'marketplace' }).map((p) => p.id).sort(),
@@ -257,7 +257,7 @@ test('gallery filter: provenance, type and search combine', () => {
   );
   assert.deepEqual(
     filterGallery(catalog, { ...all, type: 'widget' }).map((p) => p.id).sort(),
-    ['@timon/vault', 'acme'],
+    ['@timon/updates', 'acme'],
   );
   assert.deepEqual(
     filterGallery(catalog, { ...all, query: 'tableau' }).map((p) => p.id),
@@ -296,7 +296,7 @@ test('a built-in reads as ours: flagged on the card, filed under Timon, toggle k
 
 test('iconProxyUrl: a bundled data URL passes, a package picto goes through the proxy, anything else is dropped', () => {
   const data = 'data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E';
-  assert.equal(iconProxyUrl('@timon/vault', data), data);
+  assert.equal(iconProxyUrl('@timon/updates', data), data);
   assert.equal(iconProxyUrl('acme', '/plugins/acme/icon?rev=abc'), '/api/ui/plugin-icons/acme?rev=abc');
   assert.equal(iconProxyUrl('acme', 'https://tracker.test/icon.svg'), null);
   assert.equal(iconProxyUrl('acme', 'data:text/html,<script>'), null);

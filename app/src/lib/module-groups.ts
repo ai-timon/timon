@@ -14,16 +14,16 @@ export type ModuleGroup = (typeof MODULE_GROUPS)[number];
 
 const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   work: [
-    'agents', 'missions', 'agents-projects', 'projects', 'memory', 'kanban', 'git',
-    'kanban-code', 'todo-outcomes', 'triggers', 'routines', 'workflows', 'dreams', 'vault',
+    'agents', 'missions', 'agents-projects', 'projects', 'kanban', 'git',
+    'kanban-code', 'triggers', 'workflows',
   ],
-  chat: ['gpt-live'],
+  chat: [],
   connections: [
-    'backends', 'mcp-apps', 'google-connector', 'notifications', 'web-push', 'chrome-extension',
+    'backends', 'google-connector', 'notifications', 'chrome-extension',
     'machines', 'marketplace',
   ],
   machine: [
-    'browser-embedded', 'browser-recording',
+    'browser-embedded',
   ],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',

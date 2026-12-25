@@ -309,6 +309,8 @@ An agent that drifts is often following an instruction you forgot it had. Add th
 4. `system-prompt.md`, then the skills — imported ones whole, then the catalogue, one line per skill (each entry is badged **imported** or **catalogue**, with where it comes from);
 5. the memory: the global digest, the curated rules that apply to the project, the role and the agent, then the recent pitfalls.
 
+The memory is a plugin that ships with Timon. While it is off or uninstalled, prompts carry no memory, the Memory tab of Activity disappears and nothing new is learned; the rules already recorded are kept, and come back with it.
+
 The stable text comes first and what is recalled for each mission comes last, so a memory that differs from one mission to the next never breaks the identical start of the prompt.
 
 Codex has no separate system prompt: all of this travels in the first message of the conversation. A follow-up message in the same mission carries only the lines that changed since (a newly recalled memory rule, a new permission mode), and the whole set again when most of it changed or after Codex compacted the conversation.

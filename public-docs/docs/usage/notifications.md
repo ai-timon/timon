@@ -34,7 +34,7 @@ When some kinds are hidden, the bell's badge only counts the kinds shown, and **
 
 ## Push notifications
 
-The button at the top of the archive page turns on push (system) notifications for the device you are on. The browser asks for permission the first time; each device is switched on separately.
+The button at the top of the archive page turns on push (system) notifications for the device you are on. The browser asks for permission the first time; each device is switched on separately. The switch comes with the **Web push** plugin, which can be uninstalled and reinstalled later: the devices that were on stay on.
 
 On an app added to the home screen (iPhone with iOS 16.4 or later, or a computer where the browser offers app badges), the icon also carries a badge: the number of push notifications still waiting on the device. It goes down as you open or dismiss them and disappears once the bell has nothing unread. Chrome on Android has no app badges, so it only shows the notification itself.
 

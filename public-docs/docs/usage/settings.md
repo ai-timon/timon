@@ -229,7 +229,7 @@ How sign-in works, who may use which account, instance accounts, assigning an ac
 
 **System › Backups & trash** holds the safety net of your data.
 
-- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. The backup covers every account's data, so only a superadmin can see or switch it on.
+- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. It runs as a routine: it stops while the **Routines** plugin is uninstalled or switched off. The backup covers every account's data, so only a superadmin can see or switch it on.
   Timon verifies a backup before recording it as successful. Keep the hidden backup receipt with the archives: after a restart Timon uses it to finish recording the interrupted run without creating a second archive. If an archive exists without matching proof, Timon preserves it and logs the problem instead of overwriting it or recording a success.
 - **Backups kept** (7 by default) and **Delete backups older than** (in days, `0` = no age limit): before and after each backup, the archives beyond these limits are deleted, even on a night the backup fails. The newest archive is always kept, and only complete archives count: a backup in progress is written as `timon-<date>.tar.gz.partial` and removed if it fails.
 - Before writing an archive, Timon checks that the disk has about one and a half times the size of the newest one free. If not, it skips the backup and alerts you in the Notification center. Any other failure is alerted after three nights in a row; the alert closes by itself at the next successful backup.
@@ -366,7 +366,7 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes.
+**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. Voice calls are a plugin of Timon: remove it in **Plugins** and the button and its settings go away; install it again from there.
 
 1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
 2. Turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.

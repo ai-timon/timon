@@ -1,13 +1,12 @@
 {
   "apps": {
-    "loadFailed": "Nie udało się wczytać konektorów. Sprawdź, czy Timon działa, i odśwież stronę.",
-    "footer": "Każde złącze to zdalny serwer MCP prowadzony przez wydawcę, który otrzymuje to, co wysyłają mu agenci. Dostają go tylko wybrani przez Ciebie agenci. Agenci na backendzie, który ładuje tylko lokalne serwery MCP, pomijają zdalne złącza.",
     "status": {
       "connected": "Połączono",
       "blocked": "Nazwa zajęta"
     },
     "action": {
-      "connect": "Połącz",      "disconnect": "Rozłącz"
+      "connect": "Połącz",
+      "disconnect": "Rozłącz"
     },
     "details": {
       "status": {
@@ -227,13 +226,72 @@
     "workspaceSaved": "Zapisano obszar roboczy {name}",
     "workspaceDeleted": "Usunięto obszar roboczy {name}"
   },
-  "agentsActions": {"createWorkspace": "Utwórz obszar roboczy"},
-  "agentsWheel": {"label": "Wybierz obszar roboczy", "all": "Wszystkie obszary robocze", "card": "{name}: {projects} {projects, plural, one {projekt} few {projekty} many {projektów} other {projektu}}, {agents} {agents, plural, one {agent} few {agentów} many {agentów} other {agenta}}", "projects": "{count} {count, plural, one {projekt} few {projekty} many {projektów} other {projektu}}", "agents": "{count} {count, plural, one {agent} few {agentów} many {agentów} other {agenta}}", "edit": "Edytuj: {name}", "fold": "Zwiń karty obszarów roboczych", "unfold": "Pokaż karty obszarów roboczych", "unfoldNamed": "{name}: pokaż karty obszarów roboczych"},
-  "agentsArrangement": {"label": "Układ kanwy", "free": "Swobodna konstelacja", "circle": "Okrąg", "line": "Linia", "orgChart": "Schemat organizacyjny", "back": "{name}: wybierz ponownie, aby wrócić do widoku {fallback}"},
-  "agentsMobile": {"all": "Wszystkie", "menu": "Opcje", "help": "Pomoc", "workspace": "Obszar roboczy: {name}. Wybierz inny", "close": "Zamknij", "expandWorkspaces": "Otwórz stronę Obszary robocze", "collapseWorkspaces": "Wróć do koła obszarów roboczych", "carousel": "karuzela", "slide": "karta", "slidePosition": "{index} z {count}"},
-  "agentsSearch": {"label": "Znajdź agenta", "placeholder": "Nazwa, projekt lub workspace", "results": "Pasujący agenci", "empty": "Żaden agent nie pasuje", "working": "Pracuje", "needsYou": "Czeka na ciebie", "resting": "Odpoczywa"},
-  "agentsHelp": {"searchCanvas": "Naciśnij F3, Ctrl+F, Ctrl+K lub /, aby znaleźć agenta (Cmd na Macu).", "searchProjects": "Naciśnij F3, Ctrl+F, Ctrl+K lub /, aby przeszukać projekty (Cmd na Macu).", "workspaceWheel": "Wybierz obszar roboczy, obracając karty na dole (kółko, przeciąganie, strzałki) lub klikając jedną z nich; ich strzałka je zwija.", "workspaceMenu": "Kliknij prawym przyciskiem obszar roboczy, aby zmienić jego kolor, nazwę lub pokazać tylko jego.", "emptyWorkspace": "Pusty obszar roboczy wygląda jak obracający się globus.", "label": "Pomoc strony Agenci", "title": "Jak działa ta strona", "workspace": "Obszar roboczy grupuje projekty.", "workspaceLead": "Agent prowadzący obszaru roboczego koordynuje jego projekty.", "project": "Projekt ma jednego lub więcej agentów.", "projectLead": "Orkiestrator projektu koordynuje jego agentów.", "free": "Agent może być wolny, bez projektu.", "main": "Agent bez przełożonego podlega głównemu orkiestratorowi.", "drag": "Przeciągnij agenta na inny węzeł, aby go podpiąć.", "menuCanvas": "Kliknij prawym przyciskiem węzeł lub tło, aby zobaczyć akcje.", "menu": "Kliknij prawym przyciskiem tło lub użyj +, aby zobaczyć akcje.", "diagram": "Obszar roboczy zawiera dwa projekty i ich agentów; wolny agent stoi obok.", "diagramWorkspace": "Obszar roboczy", "diagramProject": "Projekt", "diagramAgents": "Agenci", "diagramFree": "Wolny agent"},
-  "vaultNotConfigured": "Wybierz swój sejf notatek w Ustawieniach, aby wyświetlić notatki.",
+  "agentsActions": {
+    "createWorkspace": "Utwórz obszar roboczy"
+  },
+  "agentsWheel": {
+    "label": "Wybierz obszar roboczy",
+    "all": "Wszystkie obszary robocze",
+    "card": "{name}: {projects} {projects, plural, one {projekt} few {projekty} many {projektów} other {projektu}}, {agents} {agents, plural, one {agent} few {agentów} many {agentów} other {agenta}}",
+    "projects": "{count} {count, plural, one {projekt} few {projekty} many {projektów} other {projektu}}",
+    "agents": "{count} {count, plural, one {agent} few {agentów} many {agentów} other {agenta}}",
+    "edit": "Edytuj: {name}",
+    "fold": "Zwiń karty obszarów roboczych",
+    "unfold": "Pokaż karty obszarów roboczych",
+    "unfoldNamed": "{name}: pokaż karty obszarów roboczych"
+  },
+  "agentsArrangement": {
+    "label": "Układ kanwy",
+    "free": "Swobodna konstelacja",
+    "circle": "Okrąg",
+    "line": "Linia",
+    "orgChart": "Schemat organizacyjny",
+    "back": "{name}: wybierz ponownie, aby wrócić do widoku {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Wszystkie",
+    "menu": "Opcje",
+    "help": "Pomoc",
+    "workspace": "Obszar roboczy: {name}. Wybierz inny",
+    "close": "Zamknij",
+    "expandWorkspaces": "Otwórz stronę Obszary robocze",
+    "collapseWorkspaces": "Wróć do koła obszarów roboczych",
+    "carousel": "karuzela",
+    "slide": "karta",
+    "slidePosition": "{index} z {count}"
+  },
+  "agentsSearch": {
+    "label": "Znajdź agenta",
+    "placeholder": "Nazwa, projekt lub workspace",
+    "results": "Pasujący agenci",
+    "empty": "Żaden agent nie pasuje",
+    "working": "Pracuje",
+    "needsYou": "Czeka na ciebie",
+    "resting": "Odpoczywa"
+  },
+  "agentsHelp": {
+    "searchCanvas": "Naciśnij F3, Ctrl+F, Ctrl+K lub /, aby znaleźć agenta (Cmd na Macu).",
+    "searchProjects": "Naciśnij F3, Ctrl+F, Ctrl+K lub /, aby przeszukać projekty (Cmd na Macu).",
+    "workspaceWheel": "Wybierz obszar roboczy, obracając karty na dole (kółko, przeciąganie, strzałki) lub klikając jedną z nich; ich strzałka je zwija.",
+    "workspaceMenu": "Kliknij prawym przyciskiem obszar roboczy, aby zmienić jego kolor, nazwę lub pokazać tylko jego.",
+    "emptyWorkspace": "Pusty obszar roboczy wygląda jak obracający się globus.",
+    "label": "Pomoc strony Agenci",
+    "title": "Jak działa ta strona",
+    "workspace": "Obszar roboczy grupuje projekty.",
+    "workspaceLead": "Agent prowadzący obszaru roboczego koordynuje jego projekty.",
+    "project": "Projekt ma jednego lub więcej agentów.",
+    "projectLead": "Orkiestrator projektu koordynuje jego agentów.",
+    "free": "Agent może być wolny, bez projektu.",
+    "main": "Agent bez przełożonego podlega głównemu orkiestratorowi.",
+    "drag": "Przeciągnij agenta na inny węzeł, aby go podpiąć.",
+    "menuCanvas": "Kliknij prawym przyciskiem węzeł lub tło, aby zobaczyć akcje.",
+    "menu": "Kliknij prawym przyciskiem tło lub użyj +, aby zobaczyć akcje.",
+    "diagram": "Obszar roboczy zawiera dwa projekty i ich agentów; wolny agent stoi obok.",
+    "diagramWorkspace": "Obszar roboczy",
+    "diagramProject": "Projekt",
+    "diagramAgents": "Agenci",
+    "diagramFree": "Wolny agent"
+  },
   "workingAgents": {
     "options": "Opcje pracujących agentów",
     "show": "Pokaż",
@@ -261,7 +319,6 @@
   "nav": {
     "cockpit": "Kokpit",
     "chat": "Czat",
-    "brain": "Mózg",
     "agents": "Agenci",
     "multichat": "Multiczat",
     "projects": "Projekty",
@@ -271,7 +328,6 @@
     "triggers": "Wyzwalacze",
     "workflows": "Przepływy",
     "memory": "Pamięć",
-    "dreams": "Sny",
     "settings": "Ustawienia",
     "stats": "Statystyki",
     "missions": "Misje",
@@ -1635,45 +1691,6 @@
     "clear": "Usuń",
     "saveFailed": "Nie udało się zapisać modelu zapasowego"
   },
-  "dreamsPage": {
-    "improve": "usprawnienie",
-    "opportunity": "okazja",
-    "loadInstrError": "nie udało się wczytać instrukcji",
-    "instrSaved": "instrukcje zapisane — zostaną zastosowane przy następnym śnie",
-    "loadError": "nie udało się wczytać snów",
-    "kept": "zachowany",
-    "rejected": "odrzucony",
-    "snoozed": "odłożony",
-    "dreamStatus": "sen {label}",
-    "dreamingToast": "Śnienie… (do kilku minut)",
-    "failed": "nieudany",
-    "dreamDone": "Sen zakończony — usprawnienia: {improve}, okazje: {opportunity}",
-    "dreamingEnabled": "Śnienie włączone — przebieg odbędzie się tej nocy",
-    "dreamingDisabled": "Śnienie wyłączone (np. urlop) — brak nocnego przebiegu",
-    "tabActive": "Do przejrzenia",
-    "tabAccepted": "Zachowane",
-    "tabSnoozed": "Odłożone",
-    "tabRejected": "Odrzucone",
-    "toggleOnTitle": "Śnienie aktywne — kliknij, aby wyłączyć (np. urlop)",
-    "toggleOffTitle": "Śnienie wyłączone — kliknij, aby włączyć ponownie",
-    "dreamingOn": "Śnienie WŁ.",
-    "dreamingOff": "Śnienie WYŁ.",
-    "instructions": "Instrukcje",
-    "dreaming": "Śnienie…",
-    "dreamNow": "Śnij teraz",
-    "instrHelp1": "Instrukcje czytane każdej nocy — kierują treścią snów (bieżący cel, perspektywy, czego unikać). Sekcje",
-    "instrHelp2": "Format wyjścia pozostaje stały.",
-    "saving": "Zapisywanie…",
-    "activeHelp": "Pomysły wyśnione każdej nocy. Zachowaj = sam zamień w zadanie (nic nie uruchamia się samo). Odłóż = wróci za 14 dni. Odrzuć = nie zostanie zaproponowany ponownie.",
-    "noneActive": "Brak pomysłów do przejrzenia. Śnienie odbędzie się tej nocy (lub kliknij „Śnij teraz”).",
-    "nothingHere": "Nic tu nie ma.",
-    "effort": "nakład",
-    "conviction": "przekonanie",
-    "source": "źródło",
-    "keep": "Zachowaj",
-    "snooze": "Odłóż",
-    "reject": "Odrzuć"
-  },
   "llmDialog": {
     "missingModel": "Brak modelu",
     "switchFailed": "Nie udało się zmienić LLM",
@@ -2476,14 +2493,6 @@
       "title": "Zegar",
       "description": "Godzina i data."
     },
-    "dreams": {
-      "title": "Sny",
-      "description": "Co agenci wyśnili w nocy: usprawnienia i okazje czekające na twój przegląd."
-    },
-    "vault": {
-      "title": "Graf sejfu",
-      "description": "Notatki twojego sejfu wiedzy i powiązania między nimi w postaci grafu."
-    },
     "recentMissions": {
       "title": "Ostatnie misje",
       "description": "Najnowsze misje wszystkich twoich agentów; kliknięcie otwiera rozmowę."
@@ -3105,28 +3114,6 @@
     "deactivated": "Maszyna dezaktywowana. Stanowisko pozostaje wydzierżawione, dopóki nie wygaśnie ostatni token tej maszyny; wcześniejsza próba aktywacji innej maszyny otrzyma dokładny czas ponowienia.",
     "transfer_pending": "Token poprzedniej maszyny jeszcze nie wygasł. Poczekaj przed aktywacją tej maszyny.",
     "transfer_pending_until": "Token poprzedniej maszyny jeszcze nie wygasł: ta maszyna może zostać aktywowana od {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "rozstrzygnięcie",
-    "resolutionHint": "Każda zmiana jest ogłaszana autorowi w jego kanale wraz z notatką publiczną. Kliknij aktywne rozstrzygnięcie, aby je wyczyścić.",
-    "resolutionClosesHint": "To rozstrzygnięcie zamyka też pomysł. Jest ogłaszane autorowi w jego kanale wraz z notatką publiczną.",
-    "fieldDuplicateOf": "duplikat",
-    "duplicateOfInvalid": "Oczekiwano TIM-0001 lub SUG-0001.",
-    "fieldPublicNote": "notatka publiczna",
-    "publicNotePlaceholder": "Krótka wiadomość dla autora: co się zmieniło, czego brakuje…",
-    "publicNoteWarning": "Widoczna dla autora, niezależnie od źródła pomysłu. Prywatne szczegóły trzymaj w opisie.",
-    "noteOnlyWarning": "Notatka zostanie zapisana, ale nie ogłoszona autorowi — aby go powiadomić, ustaw jednocześnie rozstrzygnięcie.",
-    "resolution": {
-      "fixed": "Naprawione",
-      "declined": "Odrzucone",
-      "duplicate": "Duplikat",
-      "needs_info": "Potrzeba informacji",
-      "in_progress": "W toku",
-      "planned": "Zaplanowane"
-    },
-    "save": "Zapisz rozstrzygnięcie",
-    "saved": "Rozstrzygnięcie zapisane",
-    "saveError": "Nie udało się zapisać rozstrzygnięcia"
   },
   "projectTodo": {
     "detail": {
@@ -4278,22 +4265,6 @@
     "nudgeBody": "Skompaktuj teraz, aby kontynuować z krótszym kontekstem.",
     "nudgeAction": "Kompaktuj"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push jest tu niedostępny: wymaga źródła HTTPS (np. adresu Tailscale) lub localhost.",
-    "disabled": "Push nie jest skonfigurowany na serwerze: brakuje kluczy VAPID (TIMON_VAPID_PUBLIC_KEY oraz TIMON_VAPID_PRIVATE_KEY w sejfie). Po ich ustawieniu zrestartuj usługę.",
-    "denied": "Powiadomienia są zablokowane dla tej witryny. Zezwól na nie ponownie w ustawieniach przeglądarki i odśwież stronę.",
-    "serverRefused": "Serwer odrzucił subskrypcję.",
-    "enabled": "Powiadomienia włączone dla tego urządzenia.",
-    "disabledHere": "Powiadomienia wyłączone dla tego urządzenia.",
-    "sent": "Wysłano do urządzeń: {count}.",
-    "failed": "nie powiodło się",
-    "on": "Powiadomienia są włączone dla tego urządzenia",
-    "off": "Powiadomienia są wyłączone dla tego urządzenia",
-    "test": "Testuj",
-    "turnOff": "Wyłącz",
-    "turnOn": "Włącz powiadomienia dla tego urządzenia"
-  },
   "telemetrySettings": {
     "tab": "Prywatność",
     "title": "Anonimowe statystyki użycia",
@@ -4377,6 +4348,54 @@
       "progress": "Postęp pobierania"
     }
   },
-  "agencyOffer": {"label": "Partnerzy", "title": "Program partnerski", "status": {"none": "Brak zgłoszenia", "sent": "Zgłoszenie wysłane", "sentOn": "Zgłoszenie wysłane {date}", "pending": "Zgłoszenie czeka na wysłanie", "withdrawing": "Wycofanie czeka na wysłanie", "invalid": "Zgłoszenie odrzucone: sprawdź je i zgłoś się ponownie", "refused": "Zgłoszenie niewysłane: zgłoś się ponownie"}, "apply": "Zgłoś się", "update": "Zaktualizuj zgłoszenie", "withdraw": "Wycofaj zgłoszenie", "more": "Więcej", "loadFailed": "Nie udało się odczytać zgłoszenia do programu partnerskiego.", "failed": "Nie udało się zapisać prośby. Spróbuj ponownie.", "withdrawn": "Zgłoszenie wycofane.", "recorded": "Zgłoszenie zapisane."},
-  "agencyApplication": {"title": "Zgłoś się do programu partnerskiego", "description": "Opowiedz nam o swojej agencji. Zespół Timona odpowie e-mailem.", "agencyName": "Nazwa agencji", "firstName": "Imię", "lastName": "Nazwisko", "email": "Adres e-mail", "phone": "Telefon", "country": "Kraj", "countryPlaceholder": "Wybierz kraj", "message": "Wiadomość", "optional": "Opcjonalnie", "consent": "Zgadzam się, aby Timon wykorzystał te informacje do rozpatrzenia mojego zgłoszenia.", "privacyLink": "Polityka prywatności", "submit": "Wyślij zgłoszenie", "sending": "Wysyłanie…", "cancel": "Anuluj", "failed": "Nie udało się zapisać zgłoszenia. Spróbuj ponownie.", "rejected": "Zgłoszenie zostało odrzucone. Sprawdź pola i spróbuj ponownie.", "error": {"required": "Pole wymagane.", "tooLong": "Maksymalnie {max} znaków.", "singleLine": "Tylko jeden wiersz.", "email": "Wpisz prawidłowy adres e-mail.", "phone": "Tylko cyfry, spacje i + ( ) . -", "country": "Wybierz kraj.", "consent": "Zaznacz pole, aby się zgłosić."}}
+  "agencyOffer": {
+    "label": "Partnerzy",
+    "title": "Program partnerski",
+    "status": {
+      "none": "Brak zgłoszenia",
+      "sent": "Zgłoszenie wysłane",
+      "sentOn": "Zgłoszenie wysłane {date}",
+      "pending": "Zgłoszenie czeka na wysłanie",
+      "withdrawing": "Wycofanie czeka na wysłanie",
+      "invalid": "Zgłoszenie odrzucone: sprawdź je i zgłoś się ponownie",
+      "refused": "Zgłoszenie niewysłane: zgłoś się ponownie"
+    },
+    "apply": "Zgłoś się",
+    "update": "Zaktualizuj zgłoszenie",
+    "withdraw": "Wycofaj zgłoszenie",
+    "more": "Więcej",
+    "loadFailed": "Nie udało się odczytać zgłoszenia do programu partnerskiego.",
+    "failed": "Nie udało się zapisać prośby. Spróbuj ponownie.",
+    "withdrawn": "Zgłoszenie wycofane.",
+    "recorded": "Zgłoszenie zapisane."
+  },
+  "agencyApplication": {
+    "title": "Zgłoś się do programu partnerskiego",
+    "description": "Opowiedz nam o swojej agencji. Zespół Timona odpowie e-mailem.",
+    "agencyName": "Nazwa agencji",
+    "firstName": "Imię",
+    "lastName": "Nazwisko",
+    "email": "Adres e-mail",
+    "phone": "Telefon",
+    "country": "Kraj",
+    "countryPlaceholder": "Wybierz kraj",
+    "message": "Wiadomość",
+    "optional": "Opcjonalnie",
+    "consent": "Zgadzam się, aby Timon wykorzystał te informacje do rozpatrzenia mojego zgłoszenia.",
+    "privacyLink": "Polityka prywatności",
+    "submit": "Wyślij zgłoszenie",
+    "sending": "Wysyłanie…",
+    "cancel": "Anuluj",
+    "failed": "Nie udało się zapisać zgłoszenia. Spróbuj ponownie.",
+    "rejected": "Zgłoszenie zostało odrzucone. Sprawdź pola i spróbuj ponownie.",
+    "error": {
+      "required": "Pole wymagane.",
+      "tooLong": "Maksymalnie {max} znaków.",
+      "singleLine": "Tylko jeden wiersz.",
+      "email": "Wpisz prawidłowy adres e-mail.",
+      "phone": "Tylko cyfry, spacje i + ( ) . -",
+      "country": "Wybierz kraj.",
+      "consent": "Zaznacz pole, aby się zgłosić."
+    }
+  }
 }

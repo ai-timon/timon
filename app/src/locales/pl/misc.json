@@ -106,26 +106,6 @@
       "emptyActionOnly": "Nic na ciebie nie czeka."
     }
   },
-  "vault": {
-    "filter": "filtruj notatki…",
-    "closeSearch": "Zamknij wyszukiwanie",
-    "graph3d": "Graf 3D",
-    "filterNotes": "Filtruj notatki",
-    "enterFullscreen": "Otwórz na pełnym ekranie",
-    "exitFullscreen": "Wyjdź z pełnego ekranu",
-    "openFullscreen": "graf otwarty na pełnym ekranie",
-    "loadingGraph": "wczytywanie grafu…",
-    "graphUnavailable": "graf niedostępny ({error})",
-    "noNodes": "brak węzłów w sejfie",
-    "unknownError": "Nieznany błąd",
-    "loadingDisc": "wczytywanie dysku…",
-    "discError": "dysk: {error}",
-    "loadFailed": "wczytywanie nie powiodło się",
-    "invalidMarkup": "nieprawidłowy znacznik vault-graph",
-    "closeNote": "Zamknij",
-    "noteNotFound": "nie znaleziono notatki",
-    "loadingNote": "wczytywanie…"
-  },
   "multichat": {
     "desktopOnly": "Multiczat — tylko na komputerze",
     "mobileHint": "Siatka równoległych czatów nie przydaje się w pionowym trybie mobilnym. Otwórz",

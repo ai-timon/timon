@@ -14,7 +14,7 @@ import { formatDateTime } from '@/lib/intl';
 import { connectorDomainKey } from '@/lib/plugin-browse';
 import { connectorsLocation } from '@/lib/plugins-routes';
 import { GOOGLE_CONNECTOR_ROUTE } from '@/plugins-client/google-connector/model';
-import { appCardApp } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp } from '../catalogue';
 import { SourceNotice } from '../../also-in';
 import { useAreaNav } from '../../area-nav';
 import { PluginCover } from '../../cover';

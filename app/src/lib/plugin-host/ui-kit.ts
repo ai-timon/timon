@@ -185,7 +185,7 @@ export const UI_KIT = {
   // (`chat.left.widget`, `chat.right.widget`; client API 24).
   useChatMission,
   // The built-in browser a `browser.toolbar` / `browser.drawer` occupant is
-  // painted in (client API 13), its recording (`@timon/browser-recording`),
+  // painted in (client API 13), its recording (package `browser-recording`),
   // the picture a `browser.surface` layer sits on and the annotations
   // (package `browser-annotations`, same wave).
   useBrowserChrome, useBrowserRecording, useBrowserSurface, useBrowserAnnotations,

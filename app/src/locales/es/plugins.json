@@ -182,14 +182,6 @@
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
-      },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
@@ -202,14 +194,6 @@
         "label": "Git",
         "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
       },
-      "@timon/todo-outcomes": {
-        "label": "Resultados de TODO",
-        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
-      },
-      "@timon/routines": {
-        "label": "Rutinas",
-        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
-      },
       "@timon/triggers": {
         "label": "Disparadores",
         "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
@@ -218,29 +202,13 @@
         "label": "Workflows",
         "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
       },
-      "@timon/dreams": {
-        "label": "Sueños",
-        "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
       },
-      "@timon/browser-recording": {
-        "label": "Grabación del navegador",
-        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
-      },
-      "@timon/gpt-live": {
-        "label": "Voz GPT-Live",
-        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
@@ -257,10 +225,6 @@
       "@timon/agents-projects": {
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
-      },
-      "@timon/mcp-apps": {
-        "label": "Conectores oficiales",
-        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
       }
     },
     "install": {
@@ -610,6 +574,42 @@
       "bots": {
         "label": "TIMs",
         "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
+      },
+      "browser-recording": {
+        "label": "Grabación del navegador",
+        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
+      },
+      "todo-outcomes": {
+        "label": "Resultados de TODO",
+        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiales",
+        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
+      },
+      "routines": {
+        "label": "Rutinas",
+        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
+      },
+      "gpt-live": {
+        "label": "Voz GPT-Live",
+        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sueños",
+        "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
       }
     }
   },

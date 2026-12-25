@@ -103,7 +103,7 @@ export async function packagePart<T>(name: string, files: readonly string[]): Pr
     stdin: { contents: files.map((file) => `export * from './src/${file}';`).join('\n'), resolveDir: dir, loader: 'ts' },
     absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', platform: 'browser', charset: 'utf8', logLevel: 'silent', external: names,
     jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
-    alias: { 'lucide-react': resolve(process.cwd(), 'node_modules', 'lucide-react') },
+    nodePaths: [resolve(process.cwd(), 'node_modules')],
     plugins: [{
       name: 'no-styles',
       setup(b) {

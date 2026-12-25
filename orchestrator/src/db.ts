@@ -2379,7 +2379,7 @@ if (!todoLaterCols.includes('promoted_task_id')) db.exec(`ALTER TABLE project_to
 if (!todoLaterCols.includes('urgency')) db.exec(`ALTER TABLE project_todo ADD COLUMN urgency TEXT`);
 if (!todoLaterCols.includes('progress')) db.exec(`ALTER TABLE project_todo ADD COLUMN progress TEXT`);
 // The outcome of an idea (resolution, public note, duplicate reference) moved
-// to the `@timon/todo-outcomes` plugin, in its own table. The move runs here,
+// to the `todo-outcomes` package, in its own table. The move runs here,
 // whether the plugin is enabled or not, and renames the table it had under
 // its former name: see `todo-outcome-migration.ts`.
 migrateTodoOutcomeColumns(db);

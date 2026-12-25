@@ -148,6 +148,7 @@ test('employee is 403 on POST/DELETE /api/mcp*', async () => {
 
   const list = await call('GET', '/api/mcp', { cookie: adaCookie });
   assert.equal(list.status, 200);
+  assert.equal(typeof (list.json as { vault?: unknown }).vault, 'boolean', 'the form of a server asks here whether a key can be kept');
 });
 
 test('GET /api/mcp/:id masks transport secrets for non-managers', async () => {

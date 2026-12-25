@@ -1,13 +1,12 @@
 {
   "apps": {
-    "loadFailed": "Impossibile caricare i connettori. Controlla che Timon sia in esecuzione, poi ricarica la pagina.",
-    "footer": "Ogni connettore è un server MCP remoto ospitato dal suo editore, che riceve ciò che i tuoi agenti gli inviano. Lo ricevono solo gli agenti che scegli. Gli agenti su un backend che carica solo server MCP locali ignorano i connettori remoti.",
     "status": {
       "connected": "Collegato",
       "blocked": "Nome già in uso"
     },
     "action": {
-      "connect": "Collega",      "disconnect": "Scollega"
+      "connect": "Collega",
+      "disconnect": "Scollega"
     },
     "details": {
       "status": {
@@ -227,13 +226,72 @@
     "workspaceSaved": "Area di lavoro {name} salvata",
     "workspaceDeleted": "Area di lavoro {name} eliminata"
   },
-  "agentsActions": {"createWorkspace": "Crea area di lavoro"},
-  "agentsWheel": {"label": "Scegli un'area di lavoro", "all": "Tutte le aree di lavoro", "card": "{name}: {projects, plural, one {# progetto} other {# progetti}}, {agents, plural, one {# agente} other {# agenti}}", "projects": "{count, plural, one {# progetto} other {# progetti}}", "agents": "{count, plural, one {# agente} other {# agenti}}", "edit": "Modifica {name}", "fold": "Comprimi le carte delle aree di lavoro", "unfold": "Mostra le carte delle aree di lavoro", "unfoldNamed": "{name}: mostra le carte delle aree di lavoro"},
-  "agentsArrangement": {"label": "Disposizione del canvas", "free": "Costellazione libera", "circle": "Cerchio", "line": "Linea", "orgChart": "Organigramma", "back": "{name}: seleziona di nuovo per tornare a {fallback}"},
-  "agentsMobile": {"all": "Tutte", "menu": "Opzioni", "help": "Aiuto", "workspace": "Area di lavoro: {name}. Scegline un'altra", "close": "Chiudi", "expandWorkspaces": "Apri la pagina Aree di lavoro", "collapseWorkspaces": "Torna alla ruota delle aree di lavoro", "carousel": "carosello", "slide": "scheda", "slidePosition": "{index} di {count}"},
-  "agentsSearch": {"label": "Trova un agente", "placeholder": "Nome, progetto o workspace", "results": "Agenti corrispondenti", "empty": "Nessun agente corrisponde", "working": "Al lavoro", "needsYou": "Ha bisogno di te", "resting": "A riposo"},
-  "agentsHelp": {"searchCanvas": "Premi F3, Ctrl+F, Ctrl+K o / per trovare un agente (Cmd su Mac).", "searchProjects": "Premi F3, Ctrl+F, Ctrl+K o / per cercare tra i progetti (Cmd su Mac).", "workspaceWheel": "Scegli un'area di lavoro facendo girare le carte in basso (rotellina, trascinamento, frecce) o cliccandone una; la loro freccia le comprime.", "workspaceMenu": "Clic destro su un'area di lavoro per cambiarne il colore, rinominarla o mostrarla da sola.", "emptyWorkspace": "Un'area di lavoro vuota appare come un globo che ruota.", "label": "Guida della pagina Agenti", "title": "Come funziona questa pagina", "workspace": "Un'area di lavoro raggruppa progetti.", "workspaceLead": "L'agente responsabile di un'area di lavoro coordina i suoi progetti.", "project": "Un progetto ha uno o più agenti.", "projectLead": "L'orchestratore di un progetto coordina i suoi agenti.", "free": "Un agente può essere libero, senza progetto.", "main": "Un agente senza responsabile riporta all'orchestratore principale.", "drag": "Trascina un agente su un altro nodo per collegarlo.", "menuCanvas": "Clic destro su un nodo o sullo sfondo per le azioni.", "menu": "Clic destro sullo sfondo, o il pulsante +, per le azioni.", "diagram": "Un'area di lavoro contiene due progetti e i loro agenti; un agente libero resta fuori.", "diagramWorkspace": "Area di lavoro", "diagramProject": "Progetto", "diagramAgents": "Agenti", "diagramFree": "Agente libero"},
-  "vaultNotConfigured": "Scegli il tuo vault nelle Impostazioni per mostrare le tue note.",
+  "agentsActions": {
+    "createWorkspace": "Crea area di lavoro"
+  },
+  "agentsWheel": {
+    "label": "Scegli un'area di lavoro",
+    "all": "Tutte le aree di lavoro",
+    "card": "{name}: {projects, plural, one {# progetto} other {# progetti}}, {agents, plural, one {# agente} other {# agenti}}",
+    "projects": "{count, plural, one {# progetto} other {# progetti}}",
+    "agents": "{count, plural, one {# agente} other {# agenti}}",
+    "edit": "Modifica {name}",
+    "fold": "Comprimi le carte delle aree di lavoro",
+    "unfold": "Mostra le carte delle aree di lavoro",
+    "unfoldNamed": "{name}: mostra le carte delle aree di lavoro"
+  },
+  "agentsArrangement": {
+    "label": "Disposizione del canvas",
+    "free": "Costellazione libera",
+    "circle": "Cerchio",
+    "line": "Linea",
+    "orgChart": "Organigramma",
+    "back": "{name}: seleziona di nuovo per tornare a {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Tutte",
+    "menu": "Opzioni",
+    "help": "Aiuto",
+    "workspace": "Area di lavoro: {name}. Scegline un'altra",
+    "close": "Chiudi",
+    "expandWorkspaces": "Apri la pagina Aree di lavoro",
+    "collapseWorkspaces": "Torna alla ruota delle aree di lavoro",
+    "carousel": "carosello",
+    "slide": "scheda",
+    "slidePosition": "{index} di {count}"
+  },
+  "agentsSearch": {
+    "label": "Trova un agente",
+    "placeholder": "Nome, progetto o workspace",
+    "results": "Agenti corrispondenti",
+    "empty": "Nessun agente corrisponde",
+    "working": "Al lavoro",
+    "needsYou": "Ha bisogno di te",
+    "resting": "A riposo"
+  },
+  "agentsHelp": {
+    "searchCanvas": "Premi F3, Ctrl+F, Ctrl+K o / per trovare un agente (Cmd su Mac).",
+    "searchProjects": "Premi F3, Ctrl+F, Ctrl+K o / per cercare tra i progetti (Cmd su Mac).",
+    "workspaceWheel": "Scegli un'area di lavoro facendo girare le carte in basso (rotellina, trascinamento, frecce) o cliccandone una; la loro freccia le comprime.",
+    "workspaceMenu": "Clic destro su un'area di lavoro per cambiarne il colore, rinominarla o mostrarla da sola.",
+    "emptyWorkspace": "Un'area di lavoro vuota appare come un globo che ruota.",
+    "label": "Guida della pagina Agenti",
+    "title": "Come funziona questa pagina",
+    "workspace": "Un'area di lavoro raggruppa progetti.",
+    "workspaceLead": "L'agente responsabile di un'area di lavoro coordina i suoi progetti.",
+    "project": "Un progetto ha uno o più agenti.",
+    "projectLead": "L'orchestratore di un progetto coordina i suoi agenti.",
+    "free": "Un agente può essere libero, senza progetto.",
+    "main": "Un agente senza responsabile riporta all'orchestratore principale.",
+    "drag": "Trascina un agente su un altro nodo per collegarlo.",
+    "menuCanvas": "Clic destro su un nodo o sullo sfondo per le azioni.",
+    "menu": "Clic destro sullo sfondo, o il pulsante +, per le azioni.",
+    "diagram": "Un'area di lavoro contiene due progetti e i loro agenti; un agente libero resta fuori.",
+    "diagramWorkspace": "Area di lavoro",
+    "diagramProject": "Progetto",
+    "diagramAgents": "Agenti",
+    "diagramFree": "Agente libero"
+  },
   "workingAgents": {
     "options": "Opzioni degli agenti al lavoro",
     "show": "Mostra",
@@ -261,7 +319,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agenti",
     "multichat": "Multichat",
     "projects": "Progetti",
@@ -271,7 +328,6 @@
     "triggers": "Trigger",
     "workflows": "Workflow",
     "memory": "Memoria",
-    "dreams": "Sogni",
     "settings": "Impostazioni",
     "stats": "Statistiche",
     "missions": "Missioni",
@@ -1635,45 +1691,6 @@
     "clear": "Rimuovi",
     "saveFailed": "Impossibile salvare il modello di riserva"
   },
-  "dreamsPage": {
-    "improve": "miglioramento",
-    "opportunity": "opportunità",
-    "loadInstrError": "impossibile caricare le istruzioni",
-    "instrSaved": "istruzioni salvate — applicate al prossimo sogno",
-    "loadError": "impossibile caricare i sogni",
-    "kept": "tenuto",
-    "rejected": "rifiutato",
-    "snoozed": "rimandato",
-    "dreamStatus": "sogno {label}",
-    "dreamingToast": "Sto sognando… (fino a qualche minuto)",
-    "failed": "fallito",
-    "dreamDone": "Sogno completato: {improve, plural, one {# miglioramento} other {# miglioramenti}} + {opportunity} opportunità",
-    "dreamingEnabled": "Sogni attivati — un passaggio verrà eseguito stanotte",
-    "dreamingDisabled": "Sogni disattivati (es. vacanza) — nessun passaggio notturno",
-    "tabActive": "Da rivedere",
-    "tabAccepted": "Tenuti",
-    "tabSnoozed": "Rimandati",
-    "tabRejected": "Rifiutati",
-    "toggleOnTitle": "Sogni attivi — clicca per disattivare (es. vacanza)",
-    "toggleOffTitle": "Sogni disattivati — clicca per riattivare",
-    "dreamingOn": "Sogni ON",
-    "dreamingOff": "Sogni OFF",
-    "instructions": "Istruzioni",
-    "dreaming": "Sto sognando…",
-    "dreamNow": "Sogna ora",
-    "instrHelp1": "Istruzioni lette ogni notte — guidano il contenuto dei sogni (focus attuale, angolazioni, cosa evitare). Sezioni",
-    "instrHelp2": "Il formato di output resta fisso.",
-    "saving": "Salvataggio…",
-    "activeHelp": "Idee sognate ogni notte. Tieni = trasformala tu in un’attività (nulla parte da solo). Rimanda = torna tra 14 g. Rifiuta = non verrà più suggerita.",
-    "noneActive": "Nessuna idea da rivedere. I sogni girano stanotte (oppure clicca \"Sogna ora\").",
-    "nothingHere": "Niente qui.",
-    "effort": "sforzo",
-    "conviction": "convinzione",
-    "source": "fonte",
-    "keep": "Tieni",
-    "snooze": "Rimanda",
-    "reject": "Rifiuta"
-  },
   "llmDialog": {
     "missingModel": "Modello mancante",
     "switchFailed": "Impossibile cambiare l’LLM",
@@ -2476,14 +2493,6 @@
       "title": "Orologio",
       "description": "L’ora e la data."
     },
-    "dreams": {
-      "title": "Sogni",
-      "description": "Ciò che gli agenti hanno sognato durante la notte: miglioramenti e opportunità in attesa della tua revisione."
-    },
-    "vault": {
-      "title": "Grafo del vault",
-      "description": "Le note del tuo vault di conoscenza e i collegamenti tra loro, come grafo."
-    },
     "recentMissions": {
       "title": "Missioni recenti",
       "description": "Le ultime missioni di tutti i tuoi agenti; un clic apre la conversazione."
@@ -3105,28 +3114,6 @@
     "deactivated": "Macchina disattivata. La postazione resta assegnata finché non scade l’ultimo token di questa macchina; attivare un’altra macchina prima riceve come risposta l’orario esatto per riprovare.",
     "transfer_pending": "Il token della macchina precedente non è ancora scaduto. Attendi prima di attivare questa macchina.",
     "transfer_pending_until": "Il token della macchina precedente non è ancora scaduto: questa macchina potrà attivarsi a partire da {until}."
-  },
-  "todoOutcomes": {
-    "fieldResolution": "esito",
-    "resolutionHint": "Ogni modifica viene comunicata all’autore nel suo canale, con la nota pubblica. Clicca sull’esito attivo per cancellarlo.",
-    "resolutionClosesHint": "Questo esito chiude anche l’idea. Viene comunicato all’autore nel suo canale, con la nota pubblica.",
-    "fieldDuplicateOf": "duplicato di",
-    "duplicateOfInvalid": "Atteso TIM-0001 o SUG-0001.",
-    "fieldPublicNote": "nota pubblica",
-    "publicNotePlaceholder": "Due parole per l’autore: cosa è cambiato, cosa manca…",
-    "publicNoteWarning": "Visibile all’autore, da qualunque parte provenga l’idea. Tieni i dettagli privati nella descrizione.",
-    "noteOnlyWarning": "La nota verrà salvata ma non comunicata all’autore: per avvisarlo, imposta anche l’esito.",
-    "resolution": {
-      "fixed": "Risolto",
-      "declined": "Rifiutato",
-      "duplicate": "Duplicato",
-      "needs_info": "Servono info",
-      "in_progress": "In corso",
-      "planned": "Pianificato"
-    },
-    "save": "Salva l’esito",
-    "saved": "Esito salvato",
-    "saveError": "Impossibile salvare l’esito"
   },
   "projectTodo": {
     "detail": {
@@ -4278,22 +4265,6 @@
     "nudgeBody": "Compatta ora per continuare con un contesto più corto.",
     "nudgeAction": "Compatta"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Le notifiche push non sono disponibili qui: servono un’origine HTTPS (per esempio un indirizzo Tailscale) o localhost.",
-    "disabled": "Le notifiche push non sono configurate sul server: mancano le chiavi VAPID (TIMON_VAPID_PUBLIC_KEY e TIMON_VAPID_PRIVATE_KEY nell’archivio dei segreti). Riavvia il servizio dopo averle impostate.",
-    "denied": "Le notifiche sono bloccate per questo sito. Consentile di nuovo nelle impostazioni del browser, poi ricarica la pagina.",
-    "serverRefused": "Il server ha rifiutato l’iscrizione.",
-    "enabled": "Notifiche attivate per questo dispositivo.",
-    "disabledHere": "Notifiche disattivate per questo dispositivo.",
-    "sent": "Inviata a {count, plural, one {# dispositivo} other {# dispositivi}}.",
-    "failed": "non riuscita",
-    "on": "Le notifiche sono attive per questo dispositivo",
-    "off": "Le notifiche sono disattivate per questo dispositivo",
-    "test": "Prova",
-    "turnOff": "Disattiva",
-    "turnOn": "Attiva le notifiche per questo dispositivo"
-  },
   "telemetrySettings": {
     "tab": "Privacy",
     "title": "Statistiche d’uso anonime",
@@ -4377,6 +4348,54 @@
       "progress": "Avanzamento del download"
     }
   },
-  "agencyOffer": {"label": "Partner", "title": "Programma partner", "status": {"none": "Nessuna candidatura", "sent": "Candidatura inviata", "sentOn": "Candidatura inviata il {date}", "pending": "Candidatura in attesa di invio", "withdrawing": "Ritiro in attesa di invio", "invalid": "Candidatura rifiutata: controllala e candidati di nuovo", "refused": "Candidatura non inviata: candidati di nuovo"}, "apply": "Candidati", "update": "Aggiorna la candidatura", "withdraw": "Ritira la candidatura", "more": "Altro", "loadFailed": "Non è stato possibile leggere la candidatura al programma partner.", "failed": "Non è stato possibile registrare la richiesta. Riprova.", "withdrawn": "Candidatura ritirata.", "recorded": "Candidatura registrata."},
-  "agencyApplication": {"title": "Candidati al programma partner", "description": "Raccontaci della tua agenzia. Il team di Timon ti risponde via email.", "agencyName": "Nome dell’agenzia", "firstName": "Nome", "lastName": "Cognome", "email": "Indirizzo email", "phone": "Telefono", "country": "Paese", "countryPlaceholder": "Scegli un paese", "message": "Messaggio", "optional": "Facoltativo", "consent": "Accetto che Timon usi queste informazioni per gestire la mia candidatura.", "privacyLink": "Informativa sulla privacy", "submit": "Invia la candidatura", "sending": "Invio…", "cancel": "Annulla", "failed": "Non è stato possibile registrare la candidatura. Riprova.", "rejected": "La candidatura è stata rifiutata. Controlla i campi e riprova.", "error": {"required": "Obbligatorio.", "tooLong": "Al massimo {max} caratteri.", "singleLine": "Una sola riga.", "email": "Inserisci un indirizzo email valido.", "phone": "Solo cifre, spazi e + ( ) . -", "country": "Scegli un paese.", "consent": "Seleziona la casella per candidarti."}}
+  "agencyOffer": {
+    "label": "Partner",
+    "title": "Programma partner",
+    "status": {
+      "none": "Nessuna candidatura",
+      "sent": "Candidatura inviata",
+      "sentOn": "Candidatura inviata il {date}",
+      "pending": "Candidatura in attesa di invio",
+      "withdrawing": "Ritiro in attesa di invio",
+      "invalid": "Candidatura rifiutata: controllala e candidati di nuovo",
+      "refused": "Candidatura non inviata: candidati di nuovo"
+    },
+    "apply": "Candidati",
+    "update": "Aggiorna la candidatura",
+    "withdraw": "Ritira la candidatura",
+    "more": "Altro",
+    "loadFailed": "Non è stato possibile leggere la candidatura al programma partner.",
+    "failed": "Non è stato possibile registrare la richiesta. Riprova.",
+    "withdrawn": "Candidatura ritirata.",
+    "recorded": "Candidatura registrata."
+  },
+  "agencyApplication": {
+    "title": "Candidati al programma partner",
+    "description": "Raccontaci della tua agenzia. Il team di Timon ti risponde via email.",
+    "agencyName": "Nome dell’agenzia",
+    "firstName": "Nome",
+    "lastName": "Cognome",
+    "email": "Indirizzo email",
+    "phone": "Telefono",
+    "country": "Paese",
+    "countryPlaceholder": "Scegli un paese",
+    "message": "Messaggio",
+    "optional": "Facoltativo",
+    "consent": "Accetto che Timon usi queste informazioni per gestire la mia candidatura.",
+    "privacyLink": "Informativa sulla privacy",
+    "submit": "Invia la candidatura",
+    "sending": "Invio…",
+    "cancel": "Annulla",
+    "failed": "Non è stato possibile registrare la candidatura. Riprova.",
+    "rejected": "La candidatura è stata rifiutata. Controlla i campi e riprova.",
+    "error": {
+      "required": "Obbligatorio.",
+      "tooLong": "Al massimo {max} caratteri.",
+      "singleLine": "Una sola riga.",
+      "email": "Inserisci un indirizzo email valido.",
+      "phone": "Solo cifre, spazi e + ( ) . -",
+      "country": "Scegli un paese.",
+      "consent": "Seleziona la casella per candidarti."
+    }
+  }
 }
