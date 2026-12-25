@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 const { CATALOG } = await import('./catalog.js');
 const { planEntries } = await import('./registry.js');
 const { config } = await import('../config/load.js');
+const { presentBuiltinManifests } = await import('../plugins/removed-builtins.js');
 import type { ModuleDescriptor } from './registry.js';
 
 /**
@@ -131,18 +132,31 @@ test('turning off a module that can be disabled leaves no PENDING fiber', () => 
  * dependent on the board), so switching Kanban off killed the Git cards.
  * They now belong to `@timon/git`, which nothing about the board can switch off.
  */
-test('@timon/git survives the Kanban switched off; kanban-code follows git', () => {
+test('@timon/git survives the Kanban switched off; kanban-code follows the board, not the git screens', () => {
   const base = config();
   const byId = (modules: Record<string, boolean>) => new Map(
     planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, ...modules } }, capabilities: ['git'] })
       .map((d) => [d.id, d]),
   );
 
-  const kanbanOff = byId({ '@timon/kanban': false });
-  assert.equal(kanbanOff.get('@timon/git')?.disabled, false, 'git must not depend on the board');
-  assert.equal(kanbanOff.get('@timon/kanban-code')?.disabled, true);
+  assert.equal(byId({ '@timon/kanban': false }).get('@timon/git')?.disabled, false, 'git must not depend on the board');
 
-  const gitOff = byId({ '@timon/git': false });
-  assert.equal(gitOff.get('@timon/kanban-code')?.reason, 'depends on @timon/git, which is disabled');
-  assert.equal(gitOff.get('@timon/kanban')?.disabled, false);
+  const code = presentBuiltinManifests().find((m) => m.id === 'kanban-code');
+  assert.deepEqual(Object.keys(code?.requires ?? {}), ['@timon/kanban']);
+  assert.deepEqual(code?.hostCapabilities, ['git'], 'the binary, never the package of the git screens');
+});
+
+/**
+ * A trigger can create a task, so the triggers follow the board. The workflows
+ * never touch a task (TIM-0147): they must keep running without it.
+ */
+test('the triggers and the routines follow the board, the workflows do not', () => {
+  const required = (id: string) => {
+    const manifest = presentBuiltinManifests().find((m) => m.id === id);
+    assert.ok(manifest, `${id} ships with Timon`);
+    return Object.keys(manifest.requires ?? {});
+  };
+  assert.ok(required('triggers').includes('@timon/kanban'));
+  assert.ok(required('routines').includes('@timon/kanban'));
+  assert.deepEqual(required('workflows'), []);
 });

@@ -669,7 +669,6 @@ test('nothing is reported when no dialog opens from a modal menu', () => {
 const KNOWN_DIALOG_MENUS = [
   'plugins-client/machines/switcher.tsx',
   'components/theme-toggle.tsx',
-  'plugins-client/bots/bots-rail.tsx',
   'components/chat/context-gauge-menu.tsx',
 ];
 

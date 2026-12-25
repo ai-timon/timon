@@ -16,7 +16,7 @@ import type { BusEvent } from './bus.js';
 const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
 const { eventFromBus } = await import('./triggers/events.js');
-const { patchTodo } = await import('./plugins-bundled/kanban/todo-api.js');
+const { patchTodo } = await import('./kanban/todo-api.js');
 const { registerTodoExtension } = await import('./project-todo-extensions.js');
 const { createOutcomeExtension } = await import('../../plugins/todo-outcomes/src/outcome.js');
 const { useTimon } = await import('../../plugins/todo-outcomes/src/timon.js');

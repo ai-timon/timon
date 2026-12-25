@@ -182,14 +182,6 @@
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline de código",
-        "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere el plugin Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
@@ -217,10 +209,6 @@
       "@timon/agents-projects": {
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
       }
     },
     "install": {
@@ -610,6 +598,18 @@
       "company": {
         "label": "Empresa",
         "description": "Organiza tus agentes en un organigrama editable."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
+      },
+      "kanban-code": {
+        "label": "Pipeline de código",
+        "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
       }
     }
   },

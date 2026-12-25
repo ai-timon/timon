@@ -182,14 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Tablica zadań: code, review, merge i reszta potoku. Jej kolumna „TO DO” przechowuje odłożone pomysły — orkiestrator nigdy nie bierze stamtąd pracy."
-      },
-      "@timon/kanban-code": {
-        "label": "Potok kodu",
-        "description": "Daje każdemu zadaniu kodu własne worktree git i gałąź, a następnie je przegląda i scala. Wymaga wtyczki Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
@@ -217,10 +209,6 @@
       "@timon/agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       }
     },
     "install": {
@@ -610,6 +598,18 @@
       "company": {
         "label": "Firma",
         "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Tablica zadań: code, review, merge i reszta potoku. Jej kolumna „TO DO” przechowuje odłożone pomysły — orkiestrator nigdy nie bierze stamtąd pracy."
+      },
+      "kanban-code": {
+        "label": "Potok kodu",
+        "description": "Daje każdemu zadaniu kodu własne worktree git i gałąź, a następnie je przegląda i scala. Wymaga git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       }
     }
   },

@@ -28,7 +28,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
-  { id: '@timon/bots', name: './plugins-bundled/bots/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/agents'] },
   // Agents' Google accounts (Gmail, Calendar, Drive through Google's own MCP servers,
   // docs/ADR-GOOGLE-AGENTS-CONNECTOR.md). Its consent comes back on the OAuth callback of
   // the agents module; its tokens live in the vault and nowhere else.
@@ -36,12 +35,7 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
-  // Runs without git: only the code, review and merge tasks of a git project
-  // need it (`task-git.ts`,
-  // TODO #275). `requires: ['git']` instead would switch the board off.
-  { id: '@timon/kanban', name: './plugins-bundled/kanban/index.js', tier: 'std', recommends: { git: 'code, review and merge tasks of a git project are refused' } },
   { id: '@timon/git', name: './plugins-bundled/git/index.js', tier: 'std', requires: ['git'] },
-  { id: '@timon/kanban-code', name: './plugins-bundled/kanban-code/index.js', tier: 'dev', requires: ['git'], licensed: true, dependsOn: ['@timon/kanban', '@timon/git'] },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.

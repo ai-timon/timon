@@ -3,7 +3,7 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -18,6 +18,7 @@ const { daemonHost } = await import('../plugins/context.js');
 const { PluginLoader } = await import('../plugins/loader.js');
 const { PLUGIN_PUBLIC_KEYS } = await import('../plugins/pubkey.js');
 const { hashPluginDirectory } = await import('../plugins/signature.js');
+const { dbApi } = await import('../db.js');
 const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.js');
 
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
@@ -43,6 +44,12 @@ const SURFACE: Record<string, string[]> = {
     'publishBrowserRecordingLearned', 'publishBrowserRecordingStarted', 'purgeBrowserRecordings', 'readBrowserRecordingSteps',
     'revertBrowserRecordingLearning', 'stopBrowserRecording',
   ],
+  code: [
+    'WorktreeServiceError', 'createTaskWorktree', 'detachTaskWorktree', 'disposeTaskWorktree', 'parseMergedShaBody', 'parseWorktreeCreateBody',
+    'parseWorktreeDetachBody', 'reconcileLibrarianConfig', 'reconcileMissingChangesRequested', 'reconcileMissingMerges', 'reconcileMissingReviews',
+    'reconcileMissingUserSteps', 'registerReconcileRule', 'seedLibrarianAgent', 'startDeployHook', 'startLibrarian', 'startMergeIntegrityCheck',
+    'whenProvidersLoaded',
+  ],
   computer: [
     'API_ERROR_CODE', 'HOST_POLL_MAX_S', 'NativeComputerError', 'SCHEMAS', 'accessOf', 'actionRules', 'announceHost', 'appOfResult',
     'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'forgetConversationGrants', 'getHost',
@@ -63,13 +70,60 @@ const SURFACE: Record<string, string[]> = {
     'writeDreamInstructions',
   ],
   events: ['on', 'publish'],
+  forge: [
+    'AVATAR_CACHE_MS', 'FORGE_PROPOSAL_BODY_LIMIT', 'FORGE_PROPOSAL_STATES', 'FORGE_PROPOSAL_TARGETS', 'MAX_CONFLICT_FILE_BYTES',
+    'MAX_PLAN_BRANCH_CHARS', 'ProjectIntegrationError', 'ProjectIntegrationPatchSchema', 'REPAIR_KINDS', 'branchGestures', 'chainLanding',
+    'changedPushTargetFields', 'checkPlanBranch', 'checkProjectIntegration', 'clearProjectIntegration', 'concludeMerged', 'conflictView',
+    'discardConflict', 'discardForgeProposal', 'editForgeProposal', 'getForgeConflict', 'getForgeProposal', 'ghLogin', 'integrationOfTask',
+    'integrationTargetLabel', 'integrationView', 'integrationVisibleTo', 'isPrRefusal', 'landIntegrationBranch', 'landingSetting', 'listForgeProposals',
+    'listIntegrationViews', 'listPullRequests', 'openPullRequest', 'prepareConflict', 'prepareReview', 'prepareSeriesBranch', 'previewIntegration',
+    'projectRepository', 'proposeAskContributor', 'proposeBranchUpdate', 'proposeConflictResolution', 'proposeForgeWrite', 'publishForgeProposal',
+    'pullRequestLinks', 'readCheckLog', 'readForgeAvatar', 'readProjectIntegration', 'readPullRequestDiff', 'readPullRequestPage',
+    'reconcilePullRequest', 'recoverInterruptedPublications', 'refreshIntegrationChecks', 'requestRepair', 'resolutionDiff', 'resolveConflictFile',
+    'startIntegrationPoller', 'suggestConflictResolution', 'sweepConflictScratch', 'updateProjectIntegration', 'usesIntegrationBranch', 'viewOf',
+    'watchIssueOutcomes', 'watchLocalLandings', 'watchPullRequestPages', 'watchReviewMissions', 'withJobLinks', 'withKeptState',
+    'withLandingBranchLock', 'withRepairs',
+  ],
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
   http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
-    'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'placesVisibleTo',
-    'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride', 'rejectUnlessAny',
-    'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection', 'trackLiveConnection',
-    'viewerFromRequest',
+    'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth',
+    'isSessionAuth', 'placesVisibleTo', 'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride',
+    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
+    'trackLiveConnection', 'viewerFromRequest',
+  ],
+  kanban: [
+    'APPROVAL_COMMENT_MAX', 'AttachmentError', 'AttachmentIdSchema', 'AttachmentUploadSchema', 'CAP_WAY_OUT', 'CORE_FIELDS', 'KANBAN_PIPELINES_MANAGE',
+    'KanbanPipelineError', 'PROJECT_TODO_LIST_DEFAULT_LIMIT', 'SeriesParamSchema', 'SeriesServiceError', 'TODO_LANDING_STATES', 'TODO_PROGRESSES',
+    'TODO_URGENCIES', 'TaskIdSchema', 'TodoExtensionError', 'TodoIdParamSchema', 'TodoIdSchema', 'accountCrew', 'agentCwd', 'agentProject',
+    'agentRequeueDelayMs', 'agentRequeueRefusal', 'alreadyPromoted', 'announceProjectUpdated', 'applyTodoClosure', 'attachmentHeaders',
+    'attachmentStream', 'automationOriginOf', 'backendCatalog', 'backendRefusal', 'chainCapHold', 'checkScheduledAtPlausibility', 'checkStepClose',
+    'clearSeriesFallbackRule', 'clearSeriesRoleChoice', 'closeHumanStepWith', 'closeTask', 'codeAwaitsMerge', 'codeCloseRefusal',
+    'countTaskAttachments', 'createKanbanPipeline', 'createPipeline', 'createStepTemplate', 'createTaskFromBody', 'crossProjectRefusal', 'db',
+    'delegatingAgent', 'deleteKanbanPipeline', 'deletePipeline', 'deleteProjectAdjustment', 'deleteStepTemplate', 'deleteTaskAttachment',
+    'deleteTodoAttachment', 'describeIssues', 'describeStepOutputIssues', 'dispatchWaitOf', 'duplicateKanbanPipeline', 'duplicateStepTemplate',
+    'effectiveMergeSha', 'emitAutomationEvent', 'emitKanbanPipelineEvent', 'getKanbanPipeline', 'getPipeline', 'getRunStatus', 'getStepTemplate',
+    'getTaskAttachment', 'getTodoAttachment', 'humanStepView', 'installTaskProjectResolver', 'isClosingOnly', 'isCorrection', 'isOwnMissionTask',
+    'isPlausibleGitRef', 'isPrivilegedCaller', 'isRunning', 'isTaskType', 'isValidAgentName', 'kanbanProposalOutcome', 'listAgents',
+    'listKanbanPipelines', 'listLinkRows', 'listPipelines', 'listProjectAdjustments', 'listQueuedTasks', 'listRegisteredProofs',
+    'listRegisteredStepKinds', 'listScopedTaskHeads', 'listScopedTasks', 'listSeriesFallbackRules', 'listSeriesRoleChoices', 'listStepTemplates',
+    'listTaskWindow', 'listTasksCut', 'listTodoAttachments', 'llmChoiceRefusal', 'loadConfig', 'locatedIssues', 'mayCloseHumanStep',
+    'mergeCloseRefusal', 'mergedShaRefusal', 'missionComesFromTask', 'missionLlm', 'missionProjectOf', 'normalizeTaskStatusInput',
+    'orchestratorForProject', 'overrideAuthority', 'ownMissionTaskId', 'parseAttachSeriesBody', 'parseMarkMergedBody', 'parseStrictBody',
+    'parseTaskCloseBody', 'parseTaskCreateBody', 'parseTaskRetryBody', 'parseTaskUpdateBody', 'parseTodoLink', 'parseTodoProgress', 'parseTodoUrgency',
+    'patchTodo', 'pendingPermissionSummaries', 'pipelineProjectFor', 'pipelineProjects', 'pipelineRunVisibleTo', 'pipelineUnavailable',
+    'pipelineVisibleTo', 'pipelineWritableBy', 'preambleToStore', 'previewTaskRouting', 'projectDefaultPipeline', 'projectRoleRefusal',
+    'projectsByDefaultPipeline', 'promoteTodoItem', 'proposePipeline', 'proposeStepTemplate', 'publicTaskAttachment', 'publicTodoAttachment',
+    'publishTodoChanged', 'pullRequestCloseRefusal', 'purgeOrphanTaskAttachments', 'purgeOrphanTodoAttachments', 'putProjectAdjustment', 'readMeta',
+    'readProjectAdjustment', 'recordApprovalDecision', 'registerKanbanProposalKinds', 'rejectCrossProject', 'rejectProjectRole', 'rejectTaskLaunch',
+    'rejectTaskProjectRole', 'resolveSeriesId', 'resolveTaskLlm', 'runPipeline', 'runTaskChain', 'saveTaskAttachment', 'saveTodoAttachment', 'scopedDb',
+    'seedBundledPipelines', 'seriesVisibleTo', 'setSeriesFallbackRule', 'setSeriesRoleChoice', 'settingInt', 'shaInBase', 'stageTodoAttachments',
+    'startDispatcher', 'startPluginJobSteps', 'startTaskChain', 'stepCloseErrorBody', 'stepTemplateWriteOptions', 'sweepBlockedTasksAtBoot',
+    'systemMissionId', 'taskAttachmentsWithInherited', 'taskBaseInUse', 'taskIntegrationBaseRefusal', 'taskOriginFromRequest', 'taskOverrideDenied',
+    'taskPipelineAvailability', 'taskProjectOf', 'taskProjectSlug', 'taskRepo', 'taskWorkspaceRefusal', 'todoApi', 'todoExtensionFields',
+    'todoOriginFromRequest', 'unfitAdjustments', 'updateKanbanPipeline', 'updatePipeline', 'updateStepTemplate', 'validateScheduledAt',
+    'viewerPipelineLookup', 'watchTaskDeletions', 'watchTodoDeletions', 'withLinks', 'withLinksOne', 'withTaskOrigin', 'withTodoOrigin',
+    'withVerdictLine', 'workBeforeHumanStep', 'writeOptions', 'writeOriginFromRequest',
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
@@ -209,6 +263,15 @@ test('a package signed by a system key holds the areas it names, and its routes 
   plugins = {};
   await loader.update();
   assert.equal((await get()).status, 200, 'its paths are free again when it comes back');
+});
+
+test('no area hands out a database method that needs its object', () => {
+  const methods = dbApi as unknown as Record<string, unknown>;
+  const loose = readdirSync(import.meta.dirname).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).flatMap((file) =>
+    [...readFileSync(join(import.meta.dirname, file), 'utf8').matchAll(/(?<!typeof )\bdbApi\.(\w+)(?=\s*[,}\n])/g)]
+      .filter(([, name]) => /\bthis\b/.test(String(methods[name!])))
+      .map(([, name]) => `${file}: ${name}`));
+  assert.deepEqual(loose, [], 'hand it out with `boundMethods`, or it fails on its first call');
 });
 
 test('an area this Timon does not have is refused by name', () => {

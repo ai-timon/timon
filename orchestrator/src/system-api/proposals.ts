@@ -18,7 +18,7 @@ export function open({ ctx }: SystemScope) {
     decide: decideLayoutProposal,
     view: layoutProposalView,
     get: (id: string) => dbApi.getLayoutProposal(id),
-    listByKind: dbApi.listLayoutProposalsByKind,
+    listByKind: (...args: Parameters<typeof dbApi.listLayoutProposalsByKind>) => dbApi.listLayoutProposalsByKind(...args),
     registerKind(kind: string, handler: ProposalKind): void {
       ctx.effect(() => {
         registerProposalKind(kind, handler);

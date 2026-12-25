@@ -34,6 +34,7 @@ import {
 import {
   armWorkflowTriggers, disarmWorkflowTriggers, dropWorkflowTriggers, migrateLegacyWorkflowTriggers, tickWorkflowTriggers,
 } from '../workflows/triggers.js';
+import { boundMethods } from './bound.js';
 import type { SystemScope } from './index.js';
 
 export type { WorkflowRow, WorkflowRunNodeRow } from '../db.js';
@@ -53,20 +54,10 @@ export function open({ ctx }: SystemScope) {
       };
     },
     /** The rows themselves, for a caller already checked and for the jobs. */
-    store: {
-      getWorkflow: dbApi.getWorkflow,
-      insertWorkflow: dbApi.insertWorkflow,
-      updateWorkflow: (id: string, fields: Parameters<typeof dbApi.updateWorkflow>[1]) => dbApi.updateWorkflow(id, fields),
-      deleteWorkflow: (id: string): boolean => dbApi.deleteWorkflow(id),
-      getWorkflowVersion: dbApi.getWorkflowVersion,
-      insertWorkflowVersion: dbApi.insertWorkflowVersion,
-      nextWorkflowVersion: dbApi.nextWorkflowVersion,
-      getWorkflowRun: dbApi.getWorkflowRun,
-      listWorkflowRuns: dbApi.listWorkflowRuns,
-      listWorkflowRunNodes: dbApi.listWorkflowRunNodes,
-      listSpanSummariesByRun: dbApi.listSpanSummariesByRun,
-      getRunSpan: dbApi.getRunSpan,
-    },
+    store: boundMethods(dbApi, [
+      'getWorkflow', 'insertWorkflow', 'updateWorkflow', 'deleteWorkflow', 'getWorkflowVersion', 'insertWorkflowVersion', 'nextWorkflowVersion',
+      'getWorkflowRun', 'listWorkflowRuns', 'listWorkflowRunNodes', 'listSpanSummariesByRun', 'getRunSpan',
+    ]),
     /** Serves the triggers' `workflow` action until the package unloads; without it, a trigger says the action is unavailable. */
     serveTriggerAction(): void {
       ctx.effect(() => registerActionProvider('workflow', workflowActionProvider));

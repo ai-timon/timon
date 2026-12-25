@@ -25,8 +25,9 @@ writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: '
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./routes.js');
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
-const { registerRoutes: registerKanbanCode } = await import('../kanban-code/routes.js');
+await import('../../../tests/helpers/board.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
+const { registerRoutes: registerKanbanCode } = await import('../../../../plugins/kanban-code/src/routes.js');
 const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
 const { registerRoutes: registerProjects } = await import('../projects/routes.js');
