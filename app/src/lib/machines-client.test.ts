@@ -7,6 +7,19 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import test from 'node:test';
+import type { ComponentType } from 'react';
+import type { FleetMachine } from './machines/fleet';
+import { packagePart } from './package-client-test-dom';
+
+type Parts = typeof import('../../../plugins/machines/src/fleet-store') & {
+  MachinesSettings: ComponentType;
+  MachineSwitcher: ComponentType;
+  MachineBanner: ComponentType<{ machineId: string; machine: FleetMachine | null }>;
+  PROBE_INTERVAL_MS: number;
+};
+let loading: Promise<Parts> | undefined;
+/** One bundle for the file: the screens share their store. Read once a DOM is up. */
+const parts = (): Promise<Parts> => loading ??= packagePart<Parts>('machines', ['fleet-store.ts', 'settings.tsx', 'switcher.tsx', 'banner.tsx']);
 
 type Call = { method: string; url: string; body: unknown };
 
@@ -44,8 +57,9 @@ async function withDom(run: (env: {
   const render = async (element: import('react').ReactElement) => {
     await React.act(async () => { root.render(React.createElement(AppRouterContext.Provider, { value: router }, element)); });
   };
-  const store = await import('./fleet-store');
+  const store = await parts();
   store.resetFleetStore();
+  (await import('@/lib/machines/add-request')).resetAddRequest();
   try {
     await run({ React, root, router: { pushed, onPush: (listener) => { pushListeners.push(listener); } }, render });
   } finally {
@@ -121,7 +135,7 @@ test('the fleet lists each machine with its state, version and the account this 
   installFetch([]);
   try {
     await withDom(async ({ React, render }) => {
-      const { MachinesSettings } = await import('./settings');
+      const { MachinesSettings } = await parts();
       await render(React.createElement(MachinesSettings));
       await settle(React);
       const text = document.body.textContent ?? '';
@@ -144,7 +158,7 @@ test('pairing posts the address (https added to a bare host), the code and the n
   installFetch(calls);
   try {
     await withDom(async ({ React, render }) => {
-      const { MachinesSettings } = await import('./settings');
+      const { MachinesSettings } = await parts();
       await render(React.createElement(MachinesSettings));
       await settle(React);
       await React.act(async () => { button('Add a machine').click(); });
@@ -172,7 +186,7 @@ test('a refused code is said in words, and the form stays open', async () => {
   installFetch([], (url) => (url === '/api/ui/machines/pair' ? json(422, { error: 'the machine refused this pairing code: wrong, expired or already used', code: 'invalid_code' }) : undefined));
   try {
     await withDom(async ({ React, render }) => {
-      const { MachinesSettings } = await import('./settings');
+      const { MachinesSettings } = await parts();
       await render(React.createElement(MachinesSettings));
       await settle(React);
       await React.act(async () => { button('Add a machine').click(); });
@@ -193,9 +207,8 @@ test('"Add a machine…" from the switcher opens the form, even before the pane 
   installFetch([]);
   try {
     await withDom(async ({ React, render }) => {
-      const store = await import('./fleet-store');
-      store.requestAddMachine();
-      const { MachinesSettings } = await import('./settings');
+      (await import('@/lib/machines/add-request')).requestAddMachine();
+      const { MachinesSettings } = await parts();
       await render(React.createElement(MachinesSettings));
       await settle(React);
       assert.ok(document.querySelector('form[aria-label="Add a machine"]'));
@@ -211,7 +224,7 @@ test('renaming and removing go to the local daemon; nothing is removed before it
   installFetch(calls);
   try {
     await withDom(async ({ React, render }) => {
-      const { MachinesSettings } = await import('./settings');
+      const { MachinesSettings } = await parts();
       await render(React.createElement(MachinesSettings));
       await settle(React);
       await React.act(async () => { button('Rename').click(); });
@@ -240,7 +253,7 @@ test('on a remote machine the pane offers the way back, and the active machine c
   installFetch([]);
   try {
     await withDom(async ({ React, render }) => {
-      const { MachinesSettings } = await import('./settings');
+      const { MachinesSettings } = await parts();
       await render(React.createElement(MachinesSettings));
       await settle(React);
       assert.ok(button('Back to this computer'));
@@ -254,7 +267,7 @@ test('on a remote machine the pane offers the way back, and the active machine c
 
 async function renderSwitcher(React: typeof import('react'), render: (element: import('react').ReactElement) => Promise<void>, forceLabel = true, holdExpanded?: () => () => void): Promise<void> {
   const { NavChromeProvider } = await import('@/components/nav-link');
-  const { MachineSwitcher } = await import('./switcher');
+  const { MachineSwitcher } = await parts();
   await render(React.createElement(NavChromeProvider, { value: { expanded: true, forceLabel, holdExpanded } }, React.createElement(MachineSwitcher)));
 }
 
@@ -333,7 +346,7 @@ test('"Manage connections" opens Settings and the page still answers once it is 
   try {
     await withDom(async ({ React, render, router }) => {
       const { NavChromeProvider } = await import('@/components/nav-link');
-      const { MachineSwitcher } = await import('./switcher');
+      const { MachineSwitcher } = await parts();
       const { Dialog, DialogContent, DialogTitle } = await import('@/components/ui/dialog');
       const state = { settings: false, outside: 0 };
       const paint = () => render(React.createElement(React.Fragment, null,
@@ -436,7 +449,7 @@ test('the menu lists this computer first, then the fleet; a choice goes to the a
       await settle(React);
       const manage = Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) => item.textContent === 'Manage connections') as HTMLElement;
       await React.act(async () => { manage.click(); });
-      assert.match(decodeURIComponent(router.pushed.at(-1) ?? ''), /settings=plugins\/@timon\/machines/);
+      assert.match(decodeURIComponent(router.pushed.at(-1) ?? ''), /settings=plugins\/machines$/);
     });
   } finally {
     Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true, writable: true });
@@ -509,7 +522,7 @@ test('banner: a machine that stops answering after the load is said, with the wa
   t.mock.timers.enable({ apis: ['setInterval'] });
   try {
     await withDom(async ({ React, render }) => {
-      const { MachineBanner, PROBE_INTERVAL_MS } = await import('./banner');
+      const { MachineBanner, PROBE_INTERVAL_MS } = await parts();
       await render(React.createElement(MachineBanner, { machineId: 'vps', machine: machineRow('vps') as never }));
       assert.ok(!document.querySelector('[role="alert"]'), 'nothing before a probe says so');
       await React.act(async () => { t.mock.timers.tick(PROBE_INTERVAL_MS); });
@@ -528,7 +541,7 @@ test('banner: an unknown or newer contract level is said once, and dismissed for
   installFetch([]);
   try {
     await withDom(async ({ React, render }) => {
-      const { MachineBanner } = await import('./banner');
+      const { MachineBanner } = await parts();
       await render(React.createElement(MachineBanner, { machineId: 'vps', machine: machineRow('vps', { api_level: null }) as never }));
       assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /VPS does not say which interface it expects/);
       await React.act(async () => { button('Dismiss').click(); });

@@ -39,10 +39,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/marketplace', name: './plugins-bundled/marketplace/index.js', tier: 'std' },
   // Anonymous product analytics (docs/TELEMETRY.md); its own setting turns the sending off.
   { id: '@timon/telemetry', name: './plugins-bundled/telemetry/index.js', tier: 'std' },
-  // The fleet of machines (TODO #329): keeps device tokens to other daemons in
-  // the vault, so it is off until the user switches it on. Paid licences only
-  // (the maintainer, 25/10/2026): never part of the Free composition.
-  { id: '@timon/machines', name: './plugins-bundled/machines/index.js', tier: 'opt', offByDefault: true, licensed: true, dependsOn: ['@timon/users', '@timon/secrets-vault'] },
 ];
 
 /**

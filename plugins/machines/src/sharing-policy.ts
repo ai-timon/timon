@@ -4,7 +4,7 @@
  * Mirrors `orchestrator/src/machines/store.ts` and `computer-consent.ts` (separate packages, no import).
  * Everything goes through `/api/ui/machines/<id>/…`, anchored on the local daemon.
  */
-import { DEFAULT_EXCLUDED_APPS, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp } from '../computer-use';
+import { DEFAULT_EXCLUDED_APPS, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp } from '@timon/system';
 
 /** `allApps` is set only when on: this computer's applications are then every one but `excludedApps` (the defaults when absent). */
 export type SharingAgent = { agent: string; apps: AllowedApp[]; allApps?: true; excludedApps?: string[] };

@@ -202,6 +202,11 @@
     {
       "pkg": "@timon-ai/plugin-google-connector",
       "source": "../plugins/google-connector"
+    },
+    {
+      "pkg": "@timon-ai/plugin-machines",
+      "source": "../plugins/machines",
+      "enabledByDefault": false
     }
   ]
 }

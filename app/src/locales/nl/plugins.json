@@ -198,10 +198,6 @@
         "label": "Gebruiksstatistieken",
         "description": "Stuurt anonieme gebruiksstatistieken naar het Timon-team: welke functies worden gebruikt, hoe beurten verlopen, waar de configuratie stokt. Nooit je inhoud, namen of paden. Kan worden uitgezet in de privacyinstellingen."
       },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
-      },
       "@timon/agents-projects": {
         "label": "Agents · Projecten",
         "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
@@ -610,6 +606,10 @@
       "git": {
         "label": "Git",
         "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
       }
     }
   },

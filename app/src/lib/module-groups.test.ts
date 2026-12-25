@@ -19,7 +19,7 @@ const module_ = (name: string, patch: Partial<PluginPublic> = {}): PluginPublic 
 
 test('every module of the catalog is filed in a group, and every filed one exists', () => {
   const ids = [...source('catalog.ts').matchAll(/\{ id: '([^']+)'/g)].map((match) => match[1]!);
-  assert.ok(ids.length > 20, 'unreadable catalog: the shape of its entries changed');
+  assert.ok(ids.length > 10, 'unreadable catalog: the shape of its entries changed');
   assert.deepEqual(ids.filter((id) => !GROUPED_MODULES.has(id)), [], 'modules filed nowhere: add them to lib/module-groups.ts');
   assert.deepEqual([...GROUPED_MODULES.keys()].filter((id) => !ids.includes(id)), [], 'filed modules the catalog no longer has');
 });

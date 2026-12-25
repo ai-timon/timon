@@ -257,6 +257,10 @@
       "git": {
         "label": "Git",
         "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
+      },
+      "machines": {
+        "label": "设备",
+        "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
       }
     },
     "modules": {
@@ -331,10 +335,6 @@
       "@timon/telemetry": {
         "label": "使用统计",
         "description": "向 Timon 团队发送匿名使用统计，包括使用了哪些功能、对话轮次的运行情况以及设置中断在哪一步。绝不发送你的内容、名称或路径。可在隐私设置中关闭。"
-      },
-      "@timon/machines": {
-        "label": "设备",
-        "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
       },
       "@timon/agents-projects": {
         "label": "智能体 · 项目",

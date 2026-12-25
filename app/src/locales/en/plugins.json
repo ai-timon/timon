@@ -353,6 +353,10 @@
       "google-connector": {
         "label": "Google for agents",
         "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Switch the interface between your Timon machines."
       }
     },
     "modules": {
@@ -431,10 +435,6 @@
       "@timon/telemetry": {
         "label": "Usage statistics",
         "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Switch the interface between your Timon machines."
       },
       "@timon/agents-projects": {
         "label": "Agents · Projects",

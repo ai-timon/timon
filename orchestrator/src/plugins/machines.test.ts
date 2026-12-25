@@ -1,5 +1,5 @@
 /**
- * The fleet routes (multi-machine P2c): every refusal first, then the paths
+ * The fleet routes of the `machines` package: every refusal first, then the paths
  * that must pass. The witness daemon on 127.0.0.1:0 plays both parts — the
  * local daemon that keeps the fleet, and the remote one it pairs with (plain
  * HTTP is allowed on the loopback only). A second witness answers what a real
@@ -28,12 +28,14 @@ writeFileSync(
 );
 
 await import('../../tests/helpers/paid-license.js');
-const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
 const { registerRoutes: registerHttpRoutes } = await import('../plugins-bundled/http/routes.js');
 const { registerDeviceRoutes } = await import('../users/devices-http.js');
-const { registerMachineRoutes } = await import('./http.js');
-const { relayProof, RELAY_PROOF_HEADER } = await import('./relay-proof.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { registerRoutes } = await import('../../../plugins/machines/src/routes.js');
+const { useTimon } = await import('../../../plugins/machines/src/timon.js');
+const { relayProof, RELAY_PROOF_HEADER } = await import('../machines/relay-proof.js');
 const { getDevice, hashDeviceToken } = await import('../users/devices.js');
 const { resetThrottle } = await import('../users/login-throttle.js');
 const { setActiveModules, resetActiveModules } = await import('../kernel/module-state.js');
@@ -42,7 +44,7 @@ const { dbApi, db } = await import('../db.js');
 const { hashPassword } = await import('../users/password.js');
 const { SESSION_COOKIE } = await import('../users/session.js');
 
-const TOKEN = 'witness-daemon-token';
+const TOKEN = ensureDaemonToken();
 const PASSWORD = 'super-secret';
 
 const app = express();
@@ -51,7 +53,8 @@ app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
 registerHttpRoutes(app);
 registerDeviceRoutes(app);
-registerMachineRoutes(app, { daemonToken: () => TOKEN });
+useTimon(await systemApi('machines'));
+registerRoutes(app);
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

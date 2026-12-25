@@ -78,6 +78,7 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  * one under `plugins`, and holds the package to the second.
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/machines': 'machines',
   '@timon/triggers': 'triggers',
   '@timon/workflows': 'workflows',
   '@timon/google-connector': 'google-connector',
@@ -114,14 +115,14 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
 });
 
 /** Packages shipped switched off: only there does `true` say more than a plugin's own default. */
-const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(['@timon/telegram']);
+const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(['@timon/machines', '@timon/telegram']);
 
 /**
  * Those of them a licence sells one by one (`licensed` in the catalog), by
  * their former id: a licence that names its modules must name them. Written
  * here and not in the manifest, which is a file of the package.
  */
-export const SOLD_PACKAGES: readonly string[] = Object.freeze(['@timon/dreams', '@timon/kanban-code']);
+export const SOLD_PACKAGES: readonly string[] = Object.freeze(['@timon/dreams', '@timon/kanban-code', '@timon/machines']);
 
 /** The catalog id a plugin had while it was a module, `null` for any other. */
 export function formerModuleId(pluginId: string): string | null {

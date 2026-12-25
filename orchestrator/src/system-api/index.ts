@@ -57,6 +57,7 @@ const AREAS = {
   identity: () => import('./identity.js'),
   kanban: () => import('./kanban.js'),
   kit: () => import('./kit.js'),
+  machines: () => import('./machines.js'),
   mcp: () => import('./mcp.js'),
   memory: () => import('./memory.js'),
   missions: () => import('./missions.js'),

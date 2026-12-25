@@ -59,8 +59,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
   '@timon/telemetry':
     '<path d="M4 20h16"/><path d="M6.5 20v-5M11 20v-9M15.5 20v-6.5M20 20V7"/><path d="M4 9l4.5-4 4 3 5-4.5"/>',
   // Two computers, one link: the fleet of machines.
-  '@timon/machines':
-    '<rect x="2.5" y="4" width="8.5" height="6.5" rx="1.2"/><path d="M5 13.5h3.5M6.75 10.5v3"/><rect x="13" y="10" width="8.5" height="6.5" rx="1.2"/><path d="M15.5 19.5h3.5M17.25 16.5v3"/><path d="M11 7.25h2.5a1.5 1.5 0 0 1 1.5 1.5V10"/>',
 });
 
 /** `data:` URL of a bundled module's picto, or `null` when it has none. */

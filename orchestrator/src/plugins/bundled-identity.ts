@@ -191,8 +191,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/marketplace': identity('behavior', { slots: ['marketplace.card', 'marketplace.page'] }),
   // Its client half paints the Privacy pane of the settings.
   '@timon/telemetry': identity('behavior', { slots: ['settings.section'] }),
-  // Host half only for now: the settings page and the switcher come with its client half (P3d).
-  '@timon/machines': identity('behavior'),
 });
 
 export function bundledIdentity(id: string): BundledIdentity {

@@ -13,7 +13,7 @@ import type { MascotPart } from '@/lib/mascot/parts-contract';
 import { recordMascotDeclarations } from '@/lib/mascot/parts-declarations';
 import { createClientRealtime } from './realtime';
 import { isSubscribableKind, PLUGIN_EVENT_KINDS, TRANSCRIPT_EVENT_KIND, TRANSCRIPT_PERMISSION } from './event-kinds';
-import { mountableOnRemote } from './remote-plugins';
+import { anchoredHere, mountableOnRemote } from './remote-plugins';
 import { activeMachineId } from '@/lib/machines/machine-storage';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { grantClientPermissions } from './plugin-permissions';
@@ -341,10 +341,16 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
     remote ? sharedGet('/api/ui/plugins/local').catch(() => null) : Promise.resolve(null),
   ]);
   if (epoch !== syncEpoch) return;
-  if (!response?.ok) { markSynced(false); return; }
+  const locals = remote ? await localPlugins(localResponse) : [];
+  if (!response?.ok) {
+    // The other machine went quiet: the screens of this computer (the way back) do not wait for it.
+    for (const plugin of anchoredHere(locals)) await mountClient(plugin, false, epoch);
+    if (epoch === syncEpoch) markSynced(false);
+    return;
+  }
   const listed = (await response.json() as { plugins: PublicPlugin[] }).plugins;
   // No local list to compare with: no remote browser half at all.
-  const plugins = remote ? mountableOnRemote(listed, await localPlugins(localResponse)) : listed;
+  const plugins = remote ? mountableOnRemote(listed, locals) : listed;
   const prefs = await readChromePrefs(meResponse);
   if (epoch !== syncEpoch) return;
   // The same prefs the halves below are chosen with: the floor never wears a
@@ -368,25 +374,30 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
     if (!next?.client || next.client.rev !== current.rev) { current.dispose(); loaded.delete(id); }
   }
   for (const plugin of wanted.values()) {
-    if (!plugin.client || loaded.has(plugin.id)) continue;
-    const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel), plugin.client.system === true);
-    try {
-      const url = `/api/ui/plugin-bundles/${encodeURIComponent(plugin.id)}?rev=${encodeURIComponent(plugin.client.rev)}`;
-      const module = await loadClientModule(url);
-      if (epoch !== syncEpoch) { context.dispose(); return; }
-      const moduleDispose = await module.apply(context);
-      if (epoch !== syncEpoch) {
-        if (typeof moduleDispose === 'function') moduleDispose();
-        context.dispose();
-        return;
-      }
-      loaded.set(plugin.id, { rev: plugin.client.rev, dispose: () => { if (typeof moduleDispose === 'function') moduleDispose(); context.dispose(); } });
-    } catch (error) {
-      context.dispose();
-      console.error(`[plugin:${plugin.id}] chargement client impossible`, error);
-    }
+    await mountClient(plugin, whitelabel, epoch);
+    if (epoch !== syncEpoch) return;
   }
   markSynced(true);
+}
+
+async function mountClient(plugin: PublicPlugin, whitelabel: boolean, epoch: number): Promise<void> {
+  if (!plugin.client || loaded.has(plugin.id)) return;
+  const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel), plugin.client.system === true);
+  try {
+    const url = `/api/ui/plugin-bundles/${encodeURIComponent(plugin.id)}?rev=${encodeURIComponent(plugin.client.rev)}`;
+    const module = await loadClientModule(url);
+    if (epoch !== syncEpoch) { context.dispose(); return; }
+    const moduleDispose = await module.apply(context);
+    if (epoch !== syncEpoch) {
+      if (typeof moduleDispose === 'function') moduleDispose();
+      context.dispose();
+      return;
+    }
+    loaded.set(plugin.id, { rev: plugin.client.rev, dispose: () => { if (typeof moduleDispose === 'function') moduleDispose(); context.dispose(); } });
+  } catch (error) {
+    context.dispose();
+    console.error(`[plugin:${plugin.id}] chargement client impossible`, error);
+  }
 }
 
 async function localPlugins(response: Response | null): Promise<PublicPlugin[]> {

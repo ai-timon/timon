@@ -1,26 +1,22 @@
-'use client';
-
-import dynamic from 'next/dynamic';
-import { MACHINES_MODULE } from '@/lib/machines/fleet';
-import { MachineSwitcher } from './machines/switcher';
-import type { BundledClientPlugin } from './types';
-
-// Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
-const MachinesSettings = dynamic(() => import('./machines/settings').then((m) => m.MachinesSettings), { ssr: false });
-
 /**
- * Client half of `@timon/machines` (TODO #329, P3d): Settings → Machines and
- * the switcher at the foot of the nav. Off by default, like its host module.
+ * Browser half of the machines: Settings → Machines and the switcher at the
+ * foot of the nav.
  *
- * Anchored on this computer: what it shows and does goes through the LOCAL
- * daemon, so it follows the local module's state, not the active machine's —
- * a remote machine without the plugin must not take the way back away.
+ * What it shows and does goes through the daemon of THIS computer. While
+ * another machine is driven, the app mounts this computer's copy whatever that
+ * machine has (`remote-plugins.ts`): the way back must not depend on it.
  */
-export const machinesClient: BundledClientPlugin = {
-  module: MACHINES_MODULE,
-  anchoredLocally: true,
-  apply(ctx) {
-    ctx.register({ slot: 'settings.section' }, MachinesSettings);
-    ctx.register({ slot: 'nav.footer' }, MachineSwitcher);
-  },
-};
+import { createElement, lazy, Suspense } from 'react';
+import { installPackageStyles, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
+import { PLUGIN } from './scope.js';
+import { MachineSwitcher } from './switcher.js';
+
+// Read when the pane opens: every page of the app loads the switcher.
+const Settings = lazy(() => import('./settings.js').then((m) => ({ default: m.MachinesSettings })));
+
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  ctx.effect(() => ctx.slots.register({ slot: 'settings.section' }, scopedToPackage(PLUGIN, () => <Suspense fallback={null}><Settings /></Suspense>)));
+  ctx.effect(() => ctx.slots.register({ slot: 'nav.footer' }, scopedToPackage(PLUGIN, MachineSwitcher)));
+}
