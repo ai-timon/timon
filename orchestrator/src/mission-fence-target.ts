@@ -9,7 +9,7 @@
  * resolves to. What this module adds is the check a path alone cannot carry —
  * that the git directory a worktree names is one that names it back.
  */
-import { lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { agentPackageCacheDir, isFenceAgent } from './host/isolation.js';
 import type { NodeRuntime } from './host/node-runtime.js';
@@ -180,6 +180,31 @@ export function pluginPackageDirs(paths: readonly string[], timonHome: string): 
   return [...out];
 }
 
+/** Gives the owner back read, write and search on `dir` and every folder under it. A link is never followed. */
+function unlockFolders(dir: string): void {
+  const stat = lstatSync(dir);
+  if (!stat.isDirectory()) return;
+  if ((stat.mode & 0o700) !== 0o700) chmodSync(dir, (stat.mode & 0o777) | 0o700);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) unlockFolders(join(dir, entry.name));
+  }
+}
+
+/**
+ * Removes a folder an agent filled. `rmSync` cannot empty a read-only folder, and agents leave some: Go's
+ * module cache, a copied read-only tree. Without this, the same folder fails at every cleanup, forever.
+ */
+function removeAgentTree(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'EACCES' && code !== 'EPERM') throw error;
+    unlockFolders(dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** A folder with no mission row (an aborted launch) may still serve a CLI: it waits this long. */
 const UNKNOWN_MISSION_TMP_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -221,7 +246,7 @@ export function* purgeMissionTmpDirsSteps(
       const life = lifetimeOf(name);
       if (life?.live) continue;
       if (!life && now - stat.mtimeMs < UNKNOWN_MISSION_TMP_GRACE_MS) continue;
-      rmSync(dir, { recursive: true, force: true });
+      removeAgentTree(dir);
       removed.push(name);
     } catch (error) {
       console.warn(`[fence] could not remove the temporary folder ${dir}: ${(error as Error).message}`);
@@ -240,7 +265,7 @@ export function removeAgentPackageCache(timonHome: string, agent: string): void 
   if (!isFenceAgent(agent)) return;
   const dir = agentPackageCacheDir(timonHome, agent);
   try {
-    rmSync(dir, { recursive: true, force: true });
+    removeAgentTree(dir);
   } catch (error) {
     console.warn(`[fence] could not remove the package cache ${dir}: ${(error as Error).message}`);
   }
@@ -263,7 +288,7 @@ export function purgeOrphanAgentPackageCaches(timonHome: string, agentExists: (a
   for (const name of names) {
     if (agentExists(name)) continue;
     try {
-      rmSync(join(root, name), { recursive: true, force: true });
+      removeAgentTree(join(root, name));
       removed.push(name);
     } catch (error) {
       console.warn(`[fence] could not remove the package cache of ${name}: ${(error as Error).message}`);
