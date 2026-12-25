@@ -12,6 +12,7 @@ import {
   SETTINGS_CATEGORY_IDS,
   SETTINGS_NAV_GROUPS,
   STATIC_TABS,
+  type SettingsCategory,
   type SettingsLayoutInput,
   type SettingsRowLike,
 } from './settings-layout';
@@ -356,4 +357,14 @@ test('the categories read workspace, agents, this computer, plugins', () => {
     'network', 'secrets', 'security', 'system',
     'plugins',
   ]);
+});
+
+test('a link to the tab of a module that became a package still opens it', () => {
+  const tab = (id: string): SettingsCategory['tabs'][number] => ({ id, kind: 'plugin', pluginId: id, origin: 'manifest', label: id });
+  const layout: SettingsCategory[] = [{ id: 'plugins', tabs: [tab('acme'), tab('@timon/marketplace'), tab('machines')] }];
+  const opened = (id: string) => resolveSettingsTarget({ category: 'plugins', tab: id }, layout)?.tab.id;
+  assert.equal(opened('@timon/machines'), 'machines');
+  assert.equal(opened('machines'), 'machines');
+  assert.equal(opened('@timon/marketplace'), '@timon/marketplace');
+  assert.equal(opened('@timon/absent'), 'acme');
 });

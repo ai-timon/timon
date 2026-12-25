@@ -468,7 +468,11 @@ export function resolveSettingsTarget(
 ): { category: SettingsCategory; tab: SettingsTab } | null {
   const category = layout.find((c) => c.id === target.category) ?? layout[0];
   if (!category) return null;
-  const tab = category.tabs.find((t) => t.id === target.tab) ?? category.tabs[0]!;
+  // A module that became a package lost its `@timon/` prefix: a link saved before still names it so.
+  const packaged = target.tab?.startsWith('@timon/') ? target.tab.slice('@timon/'.length) : null;
+  const tab = category.tabs.find((t) => t.id === target.tab)
+    ?? category.tabs.find((t) => t.id === packaged)
+    ?? category.tabs[0]!;
   return { category, tab };
 }
 
