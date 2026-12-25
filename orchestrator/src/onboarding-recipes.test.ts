@@ -48,7 +48,7 @@ const islandSnapshot: StoredIslandSnapshot = {
 const WIDGETS = [
   'plugin:@timon/agents:team', 'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks',
   'plugin:@timon/missions:recent', 'plugin:@timon/missions:Missions',
-  'plugin:@timon/projects:overview', 'plugin:@timon/kanban:todo', 'plugin:@timon/kanban:project-todo',
+  'plugin:@timon/projects:overview', 'plugin:kanban:todo', 'plugin:kanban:project-todo',
   'plugin:@timon/workflows:trace', 'plugin:files-widget:Files', 'plugin:git:branches',
   'plugin:@timon/grepai:grepai',
 ];

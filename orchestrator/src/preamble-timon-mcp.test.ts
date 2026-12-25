@@ -112,3 +112,12 @@ test('TODO #551: ui_render is promised only while the ui-documents module runs',
     assert.match(preambleFor('claude'), /ui_render/);
   } finally { resetActiveModules(); }
 });
+
+test('an agent is told when the board is not there, and only then', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  try {
+    assert.doesNotMatch(preambleFor('claude'), /Kanban plugin is off/);
+    setPackagedStates(new Map());
+    assert.match(preambleFor('claude'), /Kanban plugin is off or uninstalled/);
+  } finally { resetActiveModules(); }
+});
