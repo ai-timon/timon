@@ -182,14 +182,6 @@
         "label": "通知",
         "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
-      },
-      "@timon/kanban-code": {
-        "label": "コードパイプライン",
-        "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。Git プラグインが必要です。"
-      },
       "@timon/git": {
         "label": "Git",
         "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
@@ -523,10 +515,6 @@
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
-      },
       "terminal-web": {
         "label": "組み込みターミナル",
         "description": "Timon 内のターミナル (デスクトップ、ブラウザー、スマートフォン) で、このマシン上のシェルを実行します。開く権限のあるアカウント専用です。"
@@ -534,22 +522,6 @@
       "tts": {
         "label": "読み上げ",
         "description": "ミッションの出力のテキスト読み上げ。"
-      },
-      "skills-widget": {
-        "label": "スキル",
-        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
-      },
-      "files-widget": {
-        "label": "ファイル",
-        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
-      },
-      "agent-chat": {
-        "label": "エージェントチャット",
-        "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
-      },
-      "company": {
-        "label": "Company",
-        "description": "エージェントを編集可能な組織図で整理します。"
       },
       "ui-documents": {
         "label": "チャット内のドキュメント",
@@ -570,10 +542,6 @@
       "resources-guard": {
         "label": "リソースガード",
         "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
       },
       "browser-recording": {
         "label": "ブラウザーの記録",
@@ -610,6 +578,38 @@
       "memory": {
         "label": "メモリ",
         "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
+      },
+      "skills-widget": {
+        "label": "スキル",
+        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
+      },
+      "files-widget": {
+        "label": "ファイル",
+        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
+      },
+      "agent-chat": {
+        "label": "エージェントチャット",
+        "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
+      },
+      "company": {
+        "label": "Company",
+        "description": "エージェントを編集可能な組織図で整理します。"
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
+      },
+      "kanban-code": {
+        "label": "コードパイプライン",
+        "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。git が必要です。"
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
       }
     }
   },

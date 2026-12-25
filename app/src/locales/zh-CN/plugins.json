@@ -150,10 +150,6 @@
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
-      },
       "terminal-web": {
         "label": "内置终端",
         "description": "在 Timon 的桌面端、浏览器或手机端使用终端，在此设备上运行 shell。仅限有权打开终端的账户使用。"
@@ -161,22 +157,6 @@
       "tts": {
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
-      },
-      "skills-widget": {
-        "label": "技能",
-        "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
-      },
-      "files-widget": {
-        "label": "文件",
-        "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
-      },
-      "agent-chat": {
-        "label": "智能体聊天",
-        "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
-      },
-      "company": {
-        "label": "组织",
-        "description": "在可编辑的组织架构图中管理你的智能体。"
       },
       "ui-documents": {
         "label": "聊天文档",
@@ -197,10 +177,6 @@
       "resources-guard": {
         "label": "资源守卫",
         "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       },
       "browser-recording": {
         "label": "浏览器录制",
@@ -237,6 +213,38 @@
       "memory": {
         "label": "记忆",
         "description": "管理长期记忆规则，并审计注入任务会话的内容。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "聊天中的“MCP”卡片，用于启用或停用智能体的 MCP 服务器。"
+      },
+      "skills-widget": {
+        "label": "技能",
+        "description": "聊天中的“技能”卡片，用于启用或停用智能体的技能。"
+      },
+      "files-widget": {
+        "label": "文件",
+        "description": "聊天中的“文件”卡片，用于浏览和编辑智能体工作目录中的文件。"
+      },
+      "agent-chat": {
+        "label": "智能体聊天",
+        "description": "每张卡片对应一个智能体的聊天。每个实例都可以选择智能体，以及头像下方列出的子智能体。"
+      },
+      "company": {
+        "label": "组织",
+        "description": "在可编辑的组织架构图中管理你的智能体。"
+      },
+      "kanban": {
+        "label": "看板",
+        "description": "任务看板，涵盖编写代码、审查、合并等流程阶段。“待办”列用来暂存想法，协调器不会从这一列领取任务。"
+      },
+      "kanban-code": {
+        "label": "代码流水线",
+        "description": "为每项代码任务分配独立的 Git 工作树和分支，然后审查并合并代码。需要 git。"
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       }
     },
     "modules": {
@@ -291,14 +299,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/kanban": {
-        "label": "看板",
-        "description": "任务看板，涵盖编写代码、审查、合并等流程阶段。“待办”列用来暂存想法，协调器不会从这一列领取任务。"
-      },
-      "@timon/kanban-code": {
-        "label": "代码流水线",
-        "description": "为每项代码任务分配独立的 Git 工作树和分支，然后审查并合并代码。需要 Git 插件。"
       },
       "@timon/git": {
         "label": "Git",

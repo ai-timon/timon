@@ -182,14 +182,6 @@
         "label": "Meldingen",
         "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
-      },
-      "@timon/kanban-code": {
-        "label": "Codepipeline",
-        "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist de plug-in Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
@@ -523,10 +515,6 @@
         "label": "Daemon",
         "description": "De orchestrator herstarten en opnieuw bouwen vanuit de interface. Vereist systemd."
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
-      },
       "terminal-web": {
         "label": "Ingebouwde terminal",
         "description": "Een terminal in Timon — desktop, browser of telefoon — die een shell op deze machine draait. Voorbehouden aan accounts die er een mogen openen."
@@ -534,22 +522,6 @@
       "tts": {
         "label": "Spraak",
         "description": "Tekst-naar-spraak voor de uitvoer van missies."
-      },
-      "skills-widget": {
-        "label": "Skills",
-        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
-      },
-      "files-widget": {
-        "label": "Bestanden",
-        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
-      },
-      "agent-chat": {
-        "label": "Agentchat",
-        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
-      },
-      "company": {
-        "label": "Company",
-        "description": "Orden je agents in een bewerkbaar organigram."
       },
       "ui-documents": {
         "label": "Documenten in de chat",
@@ -570,10 +542,6 @@
       "resources-guard": {
         "label": "Bewaker van middelen",
         "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
       },
       "browser-recording": {
         "label": "Browseropname",
@@ -610,6 +578,38 @@
       "memory": {
         "label": "Geheugen",
         "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
+      },
+      "files-widget": {
+        "label": "Bestanden",
+        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
+      },
+      "agent-chat": {
+        "label": "Agentchat",
+        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Orden je agents in een bewerkbaar organigram."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
+      },
+      "kanban-code": {
+        "label": "Codepipeline",
+        "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
       }
     }
   },

@@ -21,6 +21,7 @@ import { startElicitationExpiry } from '../../elicitations.js';
 import { startCommandRequestExpiry } from '../../command-requests/requests.js';
 import { registerProposalRoute } from '../../command-requests/routes.js';
 import { startStdioBridgeLifecycle } from '../../mcp-stdio-bridges.js';
+import { startWake } from '../../wake.js';
 import { startMissionTitles } from '../../mission-titles.js';
 import { purgeChatAttachmentsSteps } from '../../chat-attachments.js';
 import { purgeProviderScratchSteps, trimProviderCachesSteps } from '../../backends/provider-scratch.js';
@@ -181,6 +182,11 @@ export function apply(ctx: Context): void {
     });
     return () => { clearInterval(timer); bus.off('event', onEvent); offAccount(); offMembership(); };
   });
+
+  // Delivers the messages agents, plugins and finished missions leave to an agent,
+  // and wakes it. It belongs to the missions, not to the board: without the
+  // board, an agent still answers another agent.
+  ctx.effect(() => startWake());
 
   ctx.effect(() => startMissionCleanup());
 }

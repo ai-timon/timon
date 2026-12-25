@@ -28,7 +28,7 @@ const {
 const { dbApi } = await import('./db.js');
 const { scopedDb } = await import('./users/scoped-db.js');
 const { bus } = await import('./bus.js');
-const { closeTask, CLOSED_TASK_STOP_DELAY_MS } = await import('./plugins-bundled/kanban/routes.js');
+const { closeTask, CLOSED_TASK_STOP_DELAY_MS } = await import('./kanban/close-task.js');
 type BusEvent = import('./bus.js').BusEvent;
 const { registerProfile } = await import('./backends/registry.js');
 const { listPending, resolvePermission } = await import('./permissions.js');

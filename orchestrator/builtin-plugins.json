@@ -176,6 +176,14 @@
       "enabledByDefault": false
     },
     {
+      "pkg": "@timon-ai/plugin-kanban",
+      "source": "../plugins/kanban"
+    },
+    {
+      "pkg": "@timon-ai/plugin-kanban-code",
+      "source": "../plugins/kanban-code"
+    },
+    {
       "pkg": "@timon-ai/plugin-bots",
       "source": "../plugins/bots"
     }

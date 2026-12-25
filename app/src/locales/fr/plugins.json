@@ -238,10 +238,6 @@
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
-      },
       "terminal-web": {
         "label": "Terminal intégré",
         "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
@@ -249,22 +245,6 @@
       "tts": {
         "label": "Voix",
         "description": "Lit les réponses à voix haute."
-      },
-      "skills-widget": {
-        "label": "Skills",
-        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
-      },
-      "files-widget": {
-        "label": "Fichiers",
-        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
-      },
-      "agent-chat": {
-        "label": "Chat d'agent",
-        "description": "Une carte avec la conversation d'un agent."
-      },
-      "company": {
-        "label": "Company",
-        "description": "Organisez vos agents dans un organigramme modifiable."
       },
       "ui-documents": {
         "label": "Documents dans le chat",
@@ -289,10 +269,6 @@
       "resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       },
       "browser-recording": {
         "label": "Enregistrement du navigateur",
@@ -329,6 +305,38 @@
       "memory": {
         "label": "Mémoire",
         "description": "Ce que vos agents retiennent d'une conversation à l'autre."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
+      },
+      "files-widget": {
+        "label": "Fichiers",
+        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
+      },
+      "agent-chat": {
+        "label": "Chat d'agent",
+        "description": "Une carte avec la conversation d'un agent."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organisez vos agents dans un organigramme modifiable."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
+      },
+      "kanban-code": {
+        "label": "Pipeline code",
+        "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       }
     },
     "modules": {
@@ -387,14 +395,6 @@
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline code",
-        "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
       },
       "@timon/git": {
         "label": "Git",

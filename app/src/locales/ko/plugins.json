@@ -182,14 +182,6 @@
         "label": "알림",
         "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "작업 보드: code, review, merge 및 나머지 파이프라인. « TO DO » 열에는 보류한 아이디어가 있으며, 오케스트레이터는 거기서 작업을 가져가지 않습니다."
-      },
-      "@timon/kanban-code": {
-        "label": "코드 파이프라인",
-        "description": "각 code 작업에 전용 git 워크트리와 브랜치를 주고, 리뷰하고 병합합니다. Git 플러그인이 필요합니다."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
@@ -523,10 +515,6 @@
         "label": "데몬",
         "description": "UI에서 오케스트레이터를 다시 시작하고 다시 빌드합니다. systemd가 필요합니다."
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
-      },
       "terminal-web": {
         "label": "내장 터미널",
         "description": "Timon 안의 터미널(데스크톱, 브라우저, 휴대폰)로, 이 컴퓨터에서 셸을 실행합니다. 열 수 있는 권한이 있는 계정 전용입니다."
@@ -534,22 +522,6 @@
       "tts": {
         "label": "음성",
         "description": "미션 출력을 음성으로 읽어 줍니다."
-      },
-      "skills-widget": {
-        "label": "스킬",
-        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
-      },
-      "files-widget": {
-        "label": "파일",
-        "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
-      },
-      "agent-chat": {
-        "label": "에이전트 채팅",
-        "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
-      },
-      "company": {
-        "label": "Company",
-        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
       },
       "ui-documents": {
         "label": "채팅 속 문서",
@@ -570,10 +542,6 @@
       "resources-guard": {
         "label": "리소스 가드",
         "description": "미션 cgroup이 쌓이지 않게 합니다. systemd가 필요하며, 없으면 같은 컴퓨터의 두 데몬이 서로를 종료합니다."
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
       },
       "browser-recording": {
         "label": "브라우저 녹화",
@@ -610,6 +578,38 @@
       "memory": {
         "label": "메모리",
         "description": "장기 메모리 규칙과 미션에 주입되는 내용의 감사."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "채팅의 MCP 카드: 에이전트의 MCP 서버를 켜고 끕니다."
+      },
+      "skills-widget": {
+        "label": "스킬",
+        "description": "채팅의 스킬 카드: 에이전트의 스킬을 켜고 끕니다."
+      },
+      "files-widget": {
+        "label": "파일",
+        "description": "채팅의 파일 카드: 에이전트 작업 폴더의 파일을 탐색하고 편집합니다."
+      },
+      "agent-chat": {
+        "label": "에이전트 채팅",
+        "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
+      },
+      "company": {
+        "label": "Company",
+        "description": "에이전트를 편집 가능한 조직도로 정리합니다."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "작업 보드: code, review, merge 및 나머지 파이프라인. « TO DO » 열에는 보류한 아이디어가 있으며, 오케스트레이터는 거기서 작업을 가져가지 않습니다."
+      },
+      "kanban-code": {
+        "label": "코드 파이프라인",
+        "description": "각 code 작업에 전용 git 워크트리와 브랜치를 주고, 리뷰하고 병합합니다. git이 필요합니다."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
       }
     }
   },

@@ -41,7 +41,9 @@ import type { TimonConfig } from './config/schema.js';
 import { TIMON_HOME } from './paths.js';
 import { formatBytes, freeBytes, LOW_DISK_BYTES } from './storage-failure.js';
 import { CATALOG } from './kernel/catalog.js';
-import { degradation } from './kernel/degradation.js';
+import { degradation, PACKAGE_RECOMMENDS } from './kernel/degradation.js';
+import { presentBuiltinManifests } from './plugins/removed-builtins.js';
+import { formerModuleId } from './kernel/legacy-ids.js';
 import { checkDaemonNode, nodelessBackends, nodelessBackendText } from './host/launch-path.js';
 import { missingRequiredBinaries, packagedStandIn, REQUIRED_BINARIES } from './host/blocking-facts.js';
 import { nodePtyStatus } from './terminal-host/pty.js';
@@ -399,8 +401,10 @@ export function missionIsolationNow(cfg: TimonConfig = config()): ReturnType<typ
 /** What the missing capabilities cost, module by module (see `DoctorReport.modules`). */
 export function moduleNotes(capabilities: readonly string[]): string[] {
   const have = new Set(capabilities);
-  return CATALOG.flatMap((m) => {
-    const missing = (m.requires ?? []).filter((c) => !have.has(c));
+  // A plugin shipped with Timon says the same in its manifest; the ones that were modules keep that name here.
+  const shipped = presentBuiltinManifests().map((m) => ({ id: formerModuleId(m.id) ?? m.id, requires: m.hostCapabilities, recommends: PACKAGE_RECOMMENDS[m.id] }));
+  return [...CATALOG, ...shipped].flatMap((m) => {
+    const missing = ((m.requires ?? []) as readonly string[]).filter((c) => !have.has(c));
     if (missing.length) return [`${m.id} off: host capability unavailable: ${missing.join(', ')}`];
     const warning = degradation(m, have);
     return warning ? [`${m.id} reduced: ${warning}`] : [];

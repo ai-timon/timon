@@ -182,14 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Tablica zadań: code, review, merge i reszta potoku. Jej kolumna „TO DO” przechowuje odłożone pomysły — orkiestrator nigdy nie bierze stamtąd pracy."
-      },
-      "@timon/kanban-code": {
-        "label": "Potok kodu",
-        "description": "Daje każdemu zadaniu kodu własne worktree git i gałąź, a następnie je przegląda i scala. Wymaga wtyczki Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
@@ -523,10 +515,6 @@
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
-      },
       "terminal-web": {
         "label": "Wbudowany terminal",
         "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
@@ -534,22 +522,6 @@
       "tts": {
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
-      },
-      "skills-widget": {
-        "label": "Umiejętności",
-        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
-      },
-      "files-widget": {
-        "label": "Pliki",
-        "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
-      },
-      "agent-chat": {
-        "label": "Czat z agentem",
-        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
-      },
-      "company": {
-        "label": "Firma",
-        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
       },
       "ui-documents": {
         "label": "Dokumenty w czacie",
@@ -570,10 +542,6 @@
       "resources-guard": {
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       },
       "browser-recording": {
         "label": "Nagrywanie przeglądarki",
@@ -610,6 +578,38 @@
       "memory": {
         "label": "Pamięć",
         "description": "Reguły pamięci długoterminowej i audyt tego, co jest wstrzykiwane do misji."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Karta MCP czatu: włączaj i wyłączaj serwery MCP agenta."
+      },
+      "skills-widget": {
+        "label": "Umiejętności",
+        "description": "Karta Umiejętności czatu: włączaj i wyłączaj umiejętności agenta."
+      },
+      "files-widget": {
+        "label": "Pliki",
+        "description": "Karta Pliki czatu: przeglądaj i edytuj pliki folderu roboczego agenta."
+      },
+      "agent-chat": {
+        "label": "Czat z agentem",
+        "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
+      },
+      "company": {
+        "label": "Firma",
+        "description": "Uporządkuj agentów w edytowalnym schemacie organizacyjnym."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Tablica zadań: code, review, merge i reszta potoku. Jej kolumna „TO DO” przechowuje odłożone pomysły — orkiestrator nigdy nie bierze stamtąd pracy."
+      },
+      "kanban-code": {
+        "label": "Potok kodu",
+        "description": "Daje każdemu zadaniu kodu własne worktree git i gałąź, a następnie je przegląda i scala. Wymaga git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       }
     }
   },

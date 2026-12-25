@@ -238,10 +238,6 @@
         "label": "Daemon",
         "description": "Restart and rebuild Timon from the interface."
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
-      },
       "terminal-web": {
         "label": "Built-in terminal",
         "description": "A terminal inside Timon, for the accounts allowed to open one."
@@ -249,22 +245,6 @@
       "tts": {
         "label": "Speech",
         "description": "Reads answers aloud."
-      },
-      "skills-widget": {
-        "label": "Skills",
-        "description": "The chat's Skills card: switch the agent's skills on and off."
-      },
-      "files-widget": {
-        "label": "Files",
-        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
-      },
-      "agent-chat": {
-        "label": "Agent chat",
-        "description": "A card with one agent's conversation."
-      },
-      "company": {
-        "label": "Company",
-        "description": "Organize your agents in an editable organization chart."
       },
       "ui-documents": {
         "label": "Documents in the chat",
@@ -289,10 +269,6 @@
       "resources-guard": {
         "label": "Resource guard",
         "description": "Stops missions from overloading the machine."
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       },
       "browser-recording": {
         "label": "Browser recording",
@@ -329,6 +305,38 @@
       "memory": {
         "label": "Memory",
         "description": "What your agents remember from one conversation to the next."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "The chat's Skills card: switch the agent's skills on and off."
+      },
+      "files-widget": {
+        "label": "Files",
+        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
+      },
+      "agent-chat": {
+        "label": "Agent chat",
+        "description": "A card with one agent's conversation."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organize your agents in an editable organization chart."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Your agents' task board, with a TO DO column for your ideas."
+      },
+      "kanban-code": {
+        "label": "Code pipeline",
+        "description": "Each code task works on its own copy of the project, then is reviewed and merged."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       }
     },
     "modules": {
@@ -387,14 +395,6 @@
       "@timon/chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Your agents' task board, with a TO DO column for your ideas."
-      },
-      "@timon/kanban-code": {
-        "label": "Code pipeline",
-        "description": "Each code task works on its own copy of the project, then is reviewed and merged."
       },
       "@timon/git": {
         "label": "Git",

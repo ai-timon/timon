@@ -95,12 +95,12 @@ test('a disabled plugin offers nothing — no switch, no surface', () => {
 });
 
 test('a switchable module is tagged with its plugin id; a core one is not', () => {
-  const kanban = plugin({ id: '@timon/kanban', tier: 'std' } as never);
+  const kanban = packagedPlugin('kanban');
   const catalog = permissionCatalog([kanban]);
   const byPerm = new Map(catalog.actions.map((a) => [a.permission, a]));
-  assert.equal(byPerm.get('kanban:read')?.pluginId, '@timon/kanban');
-  assert.equal(byPerm.get('kanban:write')?.pluginId, '@timon/kanban');
-  assert.equal(byPerm.get('kanban-pipelines:manage')?.pluginId, '@timon/kanban');
+  assert.equal(byPerm.get('kanban:read')?.pluginId, 'kanban');
+  assert.equal(byPerm.get('kanban:write')?.pluginId, 'kanban');
+  assert.equal(byPerm.get('kanban-pipelines:manage')?.pluginId, 'kanban');
   assert.equal(byPerm.get('missions:read')?.pluginId, undefined);
   assert.equal(byPerm.get('settings')?.pluginId, undefined);
 });
@@ -115,8 +115,8 @@ test('a core-tier plugin surface stays untagged (family view, not a plugin card)
   assert.equal(page!.pluginId, undefined);
 });
 
-test('kanban:read/write vanish along with the disabled @timon/kanban module', () => {
-  const disabled = plugin({ id: '@timon/kanban', tier: 'std', state: 'disabled' } as never);
+test('kanban:read/write vanish along with the disabled board', () => {
+  const disabled: PluginPublic = { ...packagedPlugin('kanban'), state: 'disabled' };
   const catalog = permissionCatalog([disabled]);
   const permissions = catalog.actions.map((a) => a.permission);
   assert.equal(permissions.includes('kanban:read'), false);

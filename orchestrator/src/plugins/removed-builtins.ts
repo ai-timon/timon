@@ -18,7 +18,7 @@ import { CONFIG_FILE } from '../config/load.js';
 import { resolveBuiltins, type ResolvedBuiltin } from './builtin.js';
 import { builtinNamed } from './builtin-names.js';
 import { readJson, writeJson } from './config-json.js';
-import { readManifest } from './manifest.js';
+import { readManifest, type PluginManifest } from './manifest.js';
 
 export type BuiltinOptions = { config?: string; builtins?: readonly ResolvedBuiltin[] };
 
@@ -49,6 +49,18 @@ function split({ config = CONFIG_FILE, builtins = resolveBuiltins() }: BuiltinOp
 /** The shipped plugins this install still has. */
 export function presentBuiltins(opts: BuiltinOptions = {}): ResolvedBuiltin[] {
   return split(opts).present;
+}
+
+/** What the shipped plugins the install still has say of themselves; one that cannot be read is left out. */
+export function presentBuiltinManifests(opts: BuiltinOptions = {}): PluginManifest[] {
+  return split(opts).present.flatMap(({ dir }) => {
+    try {
+      const read = readManifest(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')));
+      return read.ok ? [read.manifest] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 export type RemovedBuiltin = { id: string; pkg: string; version: string; label: string | null; description: string | null };

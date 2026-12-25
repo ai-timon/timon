@@ -8,9 +8,10 @@ import express from 'express';
 import type { RequestAuth } from '../users/identity.js';
 
 const { dbApi } = await import('../db.js');
-const kanbanRoutes = await import('../plugins-bundled/kanban/project-todo-routes.js');
+await import('../../tests/helpers/board.js');
+const kanbanRoutes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 const routes = await import('../../../plugins/todo-outcomes/src/routes.js');
-const { patchTodo } = await import('../plugins-bundled/kanban/todo-api.js');
+const { patchTodo } = await import('../kanban/todo-api.js');
 const { registerTodoExtension, TodoExtensionError } = await import('../project-todo-extensions.js');
 const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
 const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');

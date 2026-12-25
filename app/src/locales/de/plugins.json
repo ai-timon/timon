@@ -182,14 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
-      },
-      "@timon/kanban-code": {
-        "label": "Code-Pipeline",
-        "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht das Plugin Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
@@ -523,10 +515,6 @@
         "label": "Daemon",
         "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
       },
-      "mcp-widget": {
-        "label": "MCP",
-        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
-      },
       "terminal-web": {
         "label": "Eingebautes Terminal",
         "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
@@ -534,22 +522,6 @@
       "tts": {
         "label": "Sprachausgabe",
         "description": "Text-to-Speech für die Ausgabe von Missionen."
-      },
-      "skills-widget": {
-        "label": "Skills",
-        "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
-      },
-      "files-widget": {
-        "label": "Dateien",
-        "description": "Die Karte Dateien des Chats: Dateien im Arbeitsordner des Agenten durchsuchen und bearbeiten."
-      },
-      "agent-chat": {
-        "label": "Agenten-Chat",
-        "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
-      },
-      "company": {
-        "label": "Company",
-        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
       },
       "ui-documents": {
         "label": "Dokumente im Chat",
@@ -570,10 +542,6 @@
       "resources-guard": {
         "label": "Ressourcenwächter",
         "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
-      },
-      "bots": {
-        "label": "TIMs",
-        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       },
       "browser-recording": {
         "label": "Browser-Aufnahme",
@@ -610,6 +578,38 @@
       "memory": {
         "label": "Gedächtnis",
         "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
+      },
+      "files-widget": {
+        "label": "Dateien",
+        "description": "Die Karte Dateien des Chats: Dateien im Arbeitsordner des Agenten durchsuchen und bearbeiten."
+      },
+      "agent-chat": {
+        "label": "Agenten-Chat",
+        "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
+      },
+      "kanban-code": {
+        "label": "Code-Pipeline",
+        "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       }
     }
   },
