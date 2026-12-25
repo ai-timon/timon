@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 const { CATALOG } = await import('./catalog.js');
 const { planEntries } = await import('./registry.js');
 const { config } = await import('../config/load.js');
+const { presentBuiltinManifests } = await import('../plugins/removed-builtins.js');
 import type { ModuleDescriptor } from './registry.js';
 
 /**
@@ -133,19 +134,9 @@ test('turning off a module that can be disabled leaves no PENDING fiber', () => 
  * off, and which a person can uninstall without losing the code tasks.
  */
 test('kanban-code follows the board and the git binary, never the package that shows a repository', () => {
-  const base = config();
-  const byId = (modules: Record<string, boolean>) => new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, ...modules } }, capabilities: ['git'] })
-      .map((d) => [d.id, d]),
-  );
-
-  const kanbanOff = byId({ '@timon/kanban': false });
-  assert.equal(kanbanOff.get('@timon/kanban-code')?.disabled, true);
-
-  assert.ok(CATALOG.every((module) => module.id !== '@timon/git'), 'a package, no module of the catalogue');
-  const gitOff = byId({ '@timon/git': false });
-  assert.notEqual(gitOff.get('@timon/kanban-code')?.reason, 'depends on @timon/git, which is disabled');
-  assert.equal(gitOff.get('@timon/kanban')?.disabled, false);
+  const code = presentBuiltinManifests().find((m) => m.id === 'kanban-code');
+  assert.deepEqual(Object.keys(code?.requires ?? {}), ['@timon/kanban']);
+  assert.deepEqual(code?.hostCapabilities, ['git'], 'the binary, never the package of the git screens');
 });
 
 /**
@@ -166,6 +157,5 @@ test('@timon/workflows survives the Kanban switched off', () => {
       .map((d) => [d.id, d]),
   );
   const kanbanOff = byId({ '@timon/kanban': false });
-  assert.equal(kanbanOff.get('@timon/triggers')?.disabled, true, 'triggers follow the board');
-  assert.equal(kanbanOff.get('@timon/workflows')?.disabled, false, 'workflows do not');
+  assert.equal(kanbanOff.get('@timon/workflows')?.disabled, false);
 });

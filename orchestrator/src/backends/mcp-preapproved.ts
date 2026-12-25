@@ -66,7 +66,7 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__tool_list',
   'mcp__timon__tool_get',
   // Closing the mission's OWN task: the daemon resolves the task from the token's
-  // mission binding only (`plugins-bundled/kanban/own-task.ts`), never from what the
+  // mission binding only (`kanban/own-task.ts`), never from what the
   // caller names, so these tools close nothing else. The dispatcher already grants
   // them to a task's agent (`CLOSURE_ALLOWED_TOOLS`); listed here so a backend that
   // does not read the agent's `allowed_tools` cannot leave a task hanging on a card.

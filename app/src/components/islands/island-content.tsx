@@ -78,6 +78,11 @@ export type IslandContentValue = {
 
 export const IslandContentContext = createContext<IslandContentValue | null>(null);
 
+/** Whether the caller is painted inside a content of the island workspace. */
+export function useInIsland(): boolean {
+  return useContext(IslandContentContext) !== null;
+}
+
 /**
  * What a content registered in `island.content` knows of its place. The
  * component receives no props: it reads this, like `useChatMedia()` for

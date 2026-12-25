@@ -302,39 +302,8 @@
     "diagramFree": "自由智能体"
   },
   "bots": {
-    "back": "返回",
-    "botMenu": "{name} 的菜单",
-    "teamMenu": "团队 {team} 的菜单",
-    "noTeamYet": "暂无团队，可在下方栏中新建。",
-    "teamEmpty": "此团队暂无 TIM。可通过 TIM 的菜单将其移入此团队。",
-    "noMatch": "没有符合条件的 TIM。",
-    "search": "搜索",
-    "clearSearch": "清除搜索",
-    "noTeam": "无团队",
-    "newTeam": "新建团队",
-    "renameTeam": "重命名团队",
-    "deleteTeam": "删除团队",
-    "teamName": "名称",
-    "create": "创建",
-    "save": "保存",
-    "teamCreated": "团队已创建",
-    "teamRenamed": "团队名称已保存",
-    "teamDeleted": "已删除团队「{team}」。原有的 TIM 将保留，但不再属于任何团队。",
-    "teamsExplain": "同一团队的 TIM 可以互相对话，不同团队的 TIM 不能互相对话。",
-    "moveToTeam": "移入团队",
-    "leaveTeam": "退出团队",
-    "forbidden": "你的账号无权修改团队。",
-    "daemonUnreachable": "无法连接 Timon。",
-    "writeFailed": "更改请求被拒绝。",
-    "newBot": "新建 TIM",
     "welcomeConversation": "{name} 的欢迎对话",
-    "welcomeSkip": "跳过欢迎对话",
-    "emptyNoBots": "暂无 TIM。创建一个后，即可在这里与它对话。",
-    "talksWithTeam": "{bot} 属于团队 {team}，只能与该团队的 TIM 对话。",
-    "talksWithAll": "{bot} 不属于任何团队，可以与所有 TIM 对话。",
-    "crossTeamRefused": "请求被拒绝：{from} 和 {to} 不在同一团队。",
-    "emptyTitle": "从左侧选择一个 TIM 开始对话。",
-    "showRail": "显示 TIM 列表"
+    "welcomeSkip": "跳过欢迎对话"
   },
   "workingAgents": {
     "options": "工作中的智能体显示选项",
@@ -364,7 +333,6 @@
     "cockpit": "控制台",
     "chat": "聊天",
     "agents": "智能体",
-    "bots": "TIM 列表",
     "multichat": "多聊",
     "projects": "项目",
     "kanban": "看板",
@@ -2561,10 +2529,6 @@
     "topbarCenterWidgets": "顶部栏中央"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "按团队和项目分组显示你的 TIM 与项目智能体；选择一个即可打开聊天。"
-    },
     "clock": {
       "title": "时钟",
       "description": "显示当前时间和日期。"

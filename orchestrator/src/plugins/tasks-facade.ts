@@ -18,7 +18,7 @@
  *    `forbidden` on a write, and one outside every grant answers `not_found`.
  *
  * What a task IS, and what a plugin may do with it, comes from the routes
- * (`plugins-bundled/kanban/routes.ts`): the field refusals
+ * (`plugins/kanban/src/routes.ts`): the field refusals
  * (`task-field-guards.ts`), the closure (`closeTask`: code gate, transition),
  * the deletion (`dbApi.deleteTask`) are the routes' own functions.
  *
@@ -50,7 +50,7 @@ import {
   type TaskType,
 } from '../db.js';
 import type { ProjectAction } from '../users/project-access.js';
-import { projectRoleDenial, taskLaunchSlugs } from '../plugins-bundled/kanban/project-role.js';
+import { projectRoleDenial, taskLaunchSlugs } from '../kanban/project-role.js';
 import { validateScheduledAt } from '../task-guards.js';
 import { gitTaskRefusal } from '../task-git.js';
 import { taskIntegrationBaseRefusal } from '../task-landing.js';
@@ -67,11 +67,12 @@ import {
 } from '../users/privileged-overrides.js';
 import { scopedDb } from '../users/scoped-db.js';
 import { humanStepCloseRefusal } from '../human-step.js';
-import { closeTask, codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, mergedShaRefusal, pullRequestCloseRefusal } from '../plugins-bundled/kanban/routes.js';
+import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from '../code-gate.js';
+import { closeTask, mergedShaRefusal } from '../kanban/close-task.js';
 import {
   backendRefusal, isPlausibleGitRef, pipelineRefusal, planGroupRefusal, projectRefusal,
-} from '../plugins-bundled/kanban/task-field-guards.js';
-import { linkSchema } from '../plugins-bundled/kanban/todo-api.js';
+} from '../kanban/task-field-guards.js';
+import { linkSchema } from '../kanban/todo-api.js';
 
 import type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
@@ -205,7 +206,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
   /**
    * The user's role on a project, once its board is shared: a card seen through
    * the project is not the user's to write unless the role allows it, as on the
-   * routes (`plugins-bundled/kanban/project-role.ts`). A job has no user: unbounded.
+   * routes (`kanban/project-role.ts`). A job has no user: unbounded.
    */
   const mustAct = (project: string | null, action: ProjectAction): void => {
     const denial = projectRoleDenial(scope.viewer, project, action);

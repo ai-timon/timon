@@ -1,24 +1,6 @@
 {
   "daemon": {
-    "imports": [
-      "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/routes.ts",
-      "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/task-create-body.ts",
-      "plugins-bundled/chrome-extension/routes.ts -> plugins-bundled/kanban/todo-api.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/own-task.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/project-fence.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/routes.ts",
-      "plugins-bundled/kanban-code/routes.ts -> plugins-bundled/kanban/task-write-bodies.ts",
-      "plugins-bundled/projects/routes.ts -> plugins-bundled/kanban/project-fence.ts",
-      "plugins/context.ts -> plugins-bundled/kanban/todo-api.ts",
-      "plugins/context.ts -> plugins-bundled/kanban/todo-promote.ts",
-      "plugins/kanban-pipelines-facade.ts -> plugins-bundled/kanban/kanban-pipeline-routes.ts",
-      "plugins/pipelines-facade.ts -> plugins-bundled/kanban/project-role.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/project-role.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/routes.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/task-field-guards.ts",
-      "plugins/tasks-facade.ts -> plugins-bundled/kanban/todo-api.ts",
-      "workflows/nodes/kanban-pipeline.ts -> plugins-bundled/kanban/routes.ts"
-    ],
+    "imports": [],
     "cycles": [
       [
         "agent-pair-breaker.ts",
@@ -125,8 +107,6 @@
       "app/notifications/page.tsx -> plugins-client/notifications/notification-feed-settings.tsx",
       "app/notifications/page.tsx -> plugins-client/notifications/notification-icon.tsx",
       "components/agent-editor/agent-editor.tsx -> plugins-client/secrets-vault/sheets/agent-secrets-tab.tsx",
-      "components/agent-editor/agent-menu.tsx -> plugins-client/bots/agent-menu-slot.tsx",
-      "components/agent-editor/agent-menu.tsx -> plugins-client/bots/bots-islands.ts",
       "components/chat/chat-rails.tsx -> plugins-client/workflows/chat-trace-widget.tsx",
       "components/chat/glass-bubbles.ts -> plugins-client/ui-theme-variants.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-model.ts",
@@ -153,7 +133,6 @@
       "lib/plugin-host/theme-floor-timon.tsx -> plugins-client/theme-timon-floor.ts",
       "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-tokens.ts",
       "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-variants.ts",
-      "lib/plugin-host/ui-kit.ts -> plugins-client/bots/agent-menu-slot.tsx",
       "lib/plugin-host/ui-kit.ts -> plugins-client/kanban/git-stack-project.tsx",
       "lib/plugin-host/ui-kit.ts -> plugins-client/kanban/job-dialog-context.ts",
       "lib/plugin-host/ui-kit.ts -> plugins-client/kanban/kanban-card-context.ts",

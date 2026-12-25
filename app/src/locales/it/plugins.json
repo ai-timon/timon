@@ -182,14 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Bacheca delle attività: codice, revisione, merge e il resto della pipeline. La sua colonna « TO DO » contiene le idee che metti da parte — l’orchestratore non vi prende mai lavoro."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline di codice",
-        "description": "Dà a ogni attività di codice il suo worktree e branch git, poi la revisiona e la integra. Richiede il plugin Git."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
@@ -221,10 +213,6 @@
       "@timon/agents-projects": {
         "label": "Agenti · Progetti",
         "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
       }
     },
     "install": {
@@ -610,6 +598,18 @@
       "company": {
         "label": "Azienda",
         "description": "Organizza i tuoi agenti in un organigramma modificabile."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Bacheca delle attività: codice, revisione, merge e il resto della pipeline. La sua colonna « TO DO » contiene le idee che metti da parte — l’orchestratore non vi prende mai lavoro."
+      },
+      "kanban-code": {
+        "label": "Pipeline di codice",
+        "description": "Dà a ogni attività di codice il suo worktree e branch git, poi la revisiona e la integra. Richiede git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
       }
     }
   },
