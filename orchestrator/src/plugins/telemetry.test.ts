@@ -563,6 +563,29 @@ test('switching off while a wave is in flight: that wave stops, the goodbye leav
   assert.deepEqual(started.slice(atStart), ['onboarding_step', 'telemetry_preference_changed'], 'exactly one last event, then nothing');
 });
 
+test('a package removed while events wait sends none of them, and cuts the request in flight', async () => {
+  const started: string[] = [];
+  const aborted: string[] = [];
+  const holding = ((_url: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    const { payload } = JSON.parse(String(init?.body)) as { payload: { name: string } };
+    started.push(payload.name);
+    init?.signal?.addEventListener('abort', () => { aborted.push(payload.name); reject(new Error('aborted')); });
+  })) as typeof fetch;
+  const rt = startTelemetry({
+    env: { TIMON_TELEMETRY_CAPTURE_URL: CAPTURE }, packaged: false, home: mkdtempSync(join(tmpdir(), 'timon-telemetry-removed-')), fetch: holding,
+    preference: { configValue: () => undefined, stored: () => null }, collector: noMission, intervalMs: 3_600_000,
+  });
+  for (const step of ['team', 'restart'] as const) rt.track('onboarding_step', { step, action: 'completed' });
+  const wave = rt.flushNow();
+  assert.equal(started.length, 1, 'one request in flight, the rest waiting');
+  await rt.dispose(false);
+  await wave;
+  rt.track('onboarding_step', { step: 'main_agent', action: 'completed' });
+  await rt.flushNow();
+  assert.equal(started.length, 1);
+  assert.deepEqual(aborted, started);
+});
+
 test('the same profileId across two starts, and an update counted once', async () => {
   const home = mkdtempSync(join(tmpdir(), 'timon-telemetry-restart-'));
   writeFileSync(telemetryStatePath(home), JSON.stringify({ installId: '6f1c2b8e-3d4a-4b5c-8d6e-7f8091a2b3c4', lastVersion: '0.0.1' }));

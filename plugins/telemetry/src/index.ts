@@ -22,7 +22,8 @@ export function apply(ctx: { timon: Timon; effect(run: () => () => void): unknow
     setTelemetryRuntime(runtime);
     return () => {
       clearTelemetryRuntime(runtime);
-      void runtime.dispose();
+      // A stopping daemon sends its last events; a package turned off or removed sends nothing more.
+      void runtime.dispose(timon.telemetry.daemonStopping());
     };
   });
 }

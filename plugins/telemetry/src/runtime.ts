@@ -82,7 +82,8 @@ export type TelemetryRuntime = {
   preference(): TelemetryPreference;
   /** Sends what is queued and waits for it. Never rejects. */
   flushNow(): Promise<void>;
-  dispose(): Promise<void>;
+  /** Stops for good. What is still queued is sent first, unless `deliver` is false: then it is dropped, and a request in flight is cut. */
+  dispose(deliver?: boolean): Promise<void>;
 };
 
 function databaseDeps(): Pick<CollectorDeps, 'missionFacts' | 'taskFacts'> {
@@ -419,12 +420,17 @@ export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
     refreshPreference: () => { checkPreference(true); return pref; },
     preference: () => pref,
     flushNow: () => transport.flush(),
-    async dispose() {
+    async dispose(deliver = true) {
       if (disposed) return;
       clearInterval(timer);
       stopListening();
       stopObserving();
-      // Whatever was queued before the module stopped still goes, briefly.
+      if (!deliver) {
+        disposed = true;
+        transport.cancel();
+        return;
+      }
+      // Whatever was queued before the daemon stopped still goes, briefly.
       await transport.flush();
       disposed = true;
     },

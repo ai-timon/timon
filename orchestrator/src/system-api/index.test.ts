@@ -181,9 +181,9 @@ const SURFACE: Record<string, string[]> = {
   speech: ['service'],
   telemetry: [
     'accountRank', 'agentBackends', 'baseBackendId', 'buildChannel', 'builtinProviderIds', 'claimOnce', 'configuredPreference', 'count',
-    'daemonMode', 'edition', 'hasAccounts', 'home', 'isCatalogModel', 'isPackaged', 'license', 'mission', 'onRequestFinished', 'onboarding',
-    'plugins', 'rateLimitOf', 'reviewVerdictOf', 'servesApp', 'signedByMarketplace', 'storePreference', 'storedPreference', 'task', 'usageKind',
-    'version',
+    'daemonMode', 'daemonStopping', 'edition', 'hasAccounts', 'home', 'isCatalogModel', 'isPackaged', 'license', 'mission', 'onRequestFinished',
+    'onboarding', 'plugins', 'rateLimitOf', 'reviewVerdictOf', 'servesApp', 'signedByMarketplace', 'storePreference', 'storedPreference', 'task',
+    'usageKind', 'version',
   ],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus', 'isKnownCwd', 'isSameOriginUpgrade',

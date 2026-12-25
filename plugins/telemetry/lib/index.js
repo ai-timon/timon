@@ -1686,11 +1686,16 @@ function startTelemetry(opts = {}) {
     },
     preference: () => pref,
     flushNow: () => transport.flush(),
-    async dispose() {
+    async dispose(deliver = true) {
       if (disposed) return;
       clearInterval(timer);
       stopListening();
       stopObserving();
+      if (!deliver) {
+        disposed = true;
+        transport.cancel();
+        return;
+      }
       await transport.flush();
       disposed = true;
     }
@@ -1834,7 +1839,7 @@ function apply(ctx) {
     setTelemetryRuntime(runtime);
     return () => {
       clearTelemetryRuntime(runtime);
-      void runtime.dispose();
+      void runtime.dispose(timon.telemetry.daemonStopping());
     };
   });
 }

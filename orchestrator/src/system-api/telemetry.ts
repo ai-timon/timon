@@ -12,6 +12,7 @@ import { implicitBackendName } from '../backends/index.js';
 import { baseBackendId } from '../backends/instance-id.js';
 import { buildInfo } from '../build-info.js';
 import { config } from '../config/load.js';
+import { daemonShutdownState } from '../daemon-shutdown.js';
 import { packagedDaemon, timonVersion } from '../data-version.js';
 import { dbApi } from '../db.js';
 import { onRequestFinished, type RequestListener } from '../kernel/request-observer.js';
@@ -79,6 +80,8 @@ export function open({ ctx }: SystemScope) {
     isPackaged: packagedDaemon,
     buildChannel: () => buildInfo().channel,
     daemonMode: (env: NodeJS.ProcessEnv) => daemonMode(env, process.platform, stdoutIsJournal(env)),
+    /** Whether the whole daemon is stopping, rather than the package alone. */
+    daemonStopping: () => daemonShutdownState() === 'already-stopping',
     /** Whether the daemon serves the web app itself. Throws when the configuration cannot be read, like the two below. */
     servesApp: () => config().app.enabled,
     edition: () => config().edition,
