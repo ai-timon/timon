@@ -9,7 +9,7 @@ import express from 'express';
 const { db, dbApi } = await import('../../db.js');
 await import('../../../tests/helpers/claude-provider.js');
 const { agentDir } = await import('../../paths.js');
-const { registerRoutes } = await import('./routes.js');
+const { registerProjectActivityRoutes } = await import('./activity-routes.js');
 const { agentsInMission, dayStarts, projectsActivityResponseSchema } = await import('./activity.js');
 const { listAgents } = await import('../../agent.js');
 
@@ -27,7 +27,7 @@ async function get(who: string | null): Promise<{ status: number; body: unknown 
     if (id) req.auth = { kind: 'api-token', user: null, isSuperadmin: false, actorId: id, permissions: [] };
     next();
   });
-  registerRoutes(app);
+  registerProjectActivityRoutes(app);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   try {

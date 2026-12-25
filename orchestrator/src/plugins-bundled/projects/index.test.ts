@@ -31,7 +31,7 @@ test('the module applies under its namespaced id and serves its routes', async (
     assert.equal(name, '@timon/projects');
     apply(ctx);
     assert.ok(ctx['@timon/projects'], 'the service token must resolve under its namespaced name');
-    assert.equal((await fetch(`http://127.0.0.1:${port}/api/projects`)).status, 200);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/projects/activity`)).status, 401);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     await ctx.fiber.dispose();

@@ -18,10 +18,11 @@ await import('../../../tests/helpers/paid-license.js');
 const { createTestAccount, grantTestPermissions } = await import('../../../tests/helpers/accounts.js');
 const { dbApi } = await import('../../db.js');
 const { createProject } = await import('../../projects.js');
-const { registerRoutes } = await import('./routes.js');
-const { registerProjectCardTimeoutRoutes } = await import('./card-timeout-routes.js');
-const { registerProjectExtraDirsRoutes } = await import('./extra-dirs-routes.js');
-const { registerProjectUsageRoutes } = await import('./usage-routes.js');
+const { registerProjectRoutes } = await import('./project-routes.js');
+const { registerProjectCardTimeoutRoutes } = await import('./project-card-timeout-routes.js');
+const { registerProjectExtraDirsRoutes } = await import('./project-extra-dirs-routes.js');
+const { registerProjectActivityRoutes } = await import('../projects/activity-routes.js');
+const { registerProjectUsageRoutes } = await import('../projects/usage-routes.js');
 const { registerProjectMembershipSource } = await import('../../users/project-access.js');
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 
@@ -52,9 +53,10 @@ async function withServer(fn: (call: Call) => Promise<void>): Promise<void> {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.auth = auths[req.header('x-test-who') ?? '']?.(); next(); });
-  registerRoutes(app);
+  registerProjectRoutes(app);
   registerProjectCardTimeoutRoutes(app);
   registerProjectExtraDirsRoutes(app);
+  registerProjectActivityRoutes(app);
   registerProjectUsageRoutes(app);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
@@ -118,7 +120,7 @@ test('an anonymous caller is refused by the real auth middleware', async () => {
   handle = registerProjectMembershipSource('acme-team', (userId) => memberships[userId] ?? []);
   const app = express();
   app.use(createDaemonAuthMiddleware({ token: 'daemon-secret-for-test', required: true }));
-  registerRoutes(app);
+  registerProjectRoutes(app);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   try {

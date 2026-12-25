@@ -33,7 +33,7 @@ const { useTimon: useNotificationCentre } = await import('../../../../plugins/no
 useNotificationCentre(await systemApi('notifications'));
 const { registerRoutes: registerNotifs } = await import('../../../../plugins/notifications/src/routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
-const { registerRoutes: registerProjects } = await import('../projects/routes.js');
+const { registerProjectRoutes: registerProjects } = await import('../agents/project-routes.js');
 const { registerRoutes: registerAgents } = await import('../agents/routes.js');
 const { registerRoutes: registerSecrets } = await import('../secrets-vault/routes.js');
 const { registerRoutes: registerRoutines } = await import('../../../../plugins/routines/src/routes.js');
