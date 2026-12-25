@@ -143,7 +143,6 @@ test('without git the board is reduced, not off, and the code half is off', () =
   assert.match(degradation({ recommends: PACKAGE_RECOMMENDS.kanban }, new Set()) ?? '', /^git not found on this host: code, review and merge tasks of a git project are refused/);
   assert.equal(degradation({ recommends: PACKAGE_RECOMMENDS.kanban }, new Set(['git'])), null);
   assert.equal(decisions.get('@timon/triggers')?.disabled, false);
-  assert.equal(decisions.get('@timon/git')?.disabled, true);
   assert.deepEqual(manifests.get('kanban-code')?.hostCapabilities, ['git']);
 });
 
@@ -182,7 +181,6 @@ test('without git the machine has no global blocker: git is optional in the repo
 
 test('timon doctor names what the missing git costs', () => {
   const notes = moduleNotes([]);
-  assert.ok(notes.includes('@timon/git off: host capability unavailable: git'), notes.join('\n'));
   assert.ok(notes.some((n) => n.startsWith('@timon/kanban reduced: git not found on this host')), notes.join('\n'));
   assert.equal(moduleNotes(['git', 'grepai', 'systemd', 'uvx', 'containers', 'gui']).length, 0);
   assert.match(formatDoctor(diagnose()), /modules limited by this machine:\n(?:.*\n)*\s+- @timon\/kanban reduced: git not found/);

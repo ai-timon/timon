@@ -48,6 +48,7 @@ const { readMeta, writeMeta } = await import('../projects.js');
 const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
+const { getGoogleAccountRow, saveGoogleAccountRow } = await import('../google-accounts-store.js');
 const { createRoutine } = await import('../routines.js');
 const { addVault, declaredVaults } = await import('../vault-root.js');
 const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
@@ -220,6 +221,17 @@ const PACKAGES: Package[] = [
     seed() {
       const row = createRoutine({ name: 'Weekly review', agent_name: 'helper', prompt: 'Look back.', cron_expr: '0 9 * * 1' });
       return () => assert.equal(dbApi.getRoutine(row.id)?.name, 'Weekly review');
+    },
+  },
+  { module: '@timon/git', route: '/api/git-remote/cycle', seed: nothingStored },
+  {
+    module: '@timon/google-connector',
+    route: '/api/google/accounts',
+    seed() {
+      // Sealed: an account is never stored without the vault.
+      resolveMasterKey({ keyring: null });
+      assert.equal(saveGoogleAccountRow('0123456789abcdef/1', '{"sub":"1"}'), true);
+      return () => assert.equal(getGoogleAccountRow('0123456789abcdef/1'), '{"sub":"1"}', 'the account is still there');
     },
   },
 ];

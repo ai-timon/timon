@@ -182,10 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
@@ -511,6 +507,14 @@
         "label": "Daemon",
         "description": "Riavvia e ricostruisci l’orchestratore dall’interfaccia. Richiede systemd."
       },
+      "browser-recording": {
+        "label": "Registrazione del browser",
+        "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
+      },
+      "todo-outcomes": {
+        "label": "Esiti dei TODO",
+        "description": "Dà a un’idea TO DO un esito e una nota pubblica per il suo autore, annunciati tramite l’evento todo_resolved al canale da cui l’idea è arrivata. Attiva Esiti delle idee nelle Impostazioni per usarlo."
+      },
       "terminal-web": {
         "label": "Terminale integrato",
         "description": "Un terminale dentro Timon — desktop, browser o telefono — che esegue una shell su questa macchina. Riservato agli account autorizzati ad aprirne uno."
@@ -519,9 +523,25 @@
         "label": "Voce",
         "description": "Sintesi vocale per l’output delle missioni."
       },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
+      },
+      "mcp-apps": {
+        "label": "Connettori ufficiali",
+        "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
+      },
       "ui-documents": {
         "label": "Documenti nella chat",
         "description": "Documenti HTML interattivi che un agente, tu o un plugin mostrate in una conversazione, isolati da Timon in un frame in sandbox."
+      },
+      "routines": {
+        "label": "Routine",
+        "description": "Job pianificati: routine in stile cron che avviano missioni da sole."
+      },
+      "git": {
+        "label": "Git",
+        "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
       },
       "grepai": {
         "label": "Grepai",
@@ -538,26 +558,6 @@
       "resources-guard": {
         "label": "Guardia delle risorse",
         "description": "Impedisce che i cgroup delle missioni si accumulino. Richiede systemd; senza, due daemon sulla stessa macchina si uccidono a vicenda."
-      },
-      "browser-recording": {
-        "label": "Registrazione del browser",
-        "description": "Registra un flusso nel browser integrato, rivedilo e lascia che un agente lo trasformi in una skill."
-      },
-      "todo-outcomes": {
-        "label": "Esiti dei TODO",
-        "description": "Dà a un’idea TO DO un esito e una nota pubblica per il suo autore, annunciati tramite l’evento todo_resolved al canale da cui l’idea è arrivata. Attiva Esiti delle idee nelle Impostazioni per usarlo."
-      },
-      "web-push": {
-        "label": "Web push",
-        "description": "Notifiche di sistema sul tuo telefono, tramite Web Push. Richiede il centro notifiche e le chiavi VAPID."
-      },
-      "mcp-apps": {
-        "label": "Connettori ufficiali",
-        "description": "I connettori ufficiali della scheda MCP: collega con un clic i server MCP remoti di GitHub, Linear, Notion e altri editori."
-      },
-      "routines": {
-        "label": "Routine",
-        "description": "Job pianificati: routine in stile cron che avviano missioni da sole."
       },
       "vault": {
         "label": "Vault",

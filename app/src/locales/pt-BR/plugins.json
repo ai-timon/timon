@@ -182,10 +182,6 @@
         "label": "Notificações",
         "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
-      },
       "@timon/triggers": {
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
@@ -511,6 +507,14 @@
         "label": "Daemon",
         "description": "Reinicie e reconstrua o orquestrador pela UI. Exige o systemd."
       },
+      "browser-recording": {
+        "label": "Gravação do navegador",
+        "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
+      },
+      "todo-outcomes": {
+        "label": "Desfechos de TODO",
+        "description": "Dá a uma ideia de TO DO um desfecho e uma nota pública para seu autor, anunciados pelo evento todo_resolved ao canal de onde a ideia veio. Ative Desfechos de ideias em Configurações para usá-lo."
+      },
       "terminal-web": {
         "label": "Terminal integrado",
         "description": "Um terminal dentro do Timon — desktop, navegador ou celular — executando um shell nesta máquina. Reservado a contas autorizadas a abrir um."
@@ -519,9 +523,25 @@
         "label": "Voz",
         "description": "Síntese de voz para a saída das missões."
       },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificações do sistema no seu celular, via Web Push. Exige a central de notificações e chaves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiais",
+        "description": "Os conectores oficiais da aba MCP: conecte com um clique os servidores MCP remotos do GitHub, Linear, Notion e de outros editores."
+      },
       "ui-documents": {
         "label": "Documentos no chat",
         "description": "Documentos HTML interativos que um agente, você ou um plugin exibe em uma conversa, isolados do Timon em um frame em sandbox."
+      },
+      "routines": {
+        "label": "Rotinas",
+        "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
       },
       "grepai": {
         "label": "Grepai",
@@ -538,26 +558,6 @@
       "resources-guard": {
         "label": "Guarda de recursos",
         "description": "Evita que os cgroups das missões se acumulem. Exige o systemd; sem ele, dois daemons na mesma máquina se encerram mutuamente."
-      },
-      "browser-recording": {
-        "label": "Gravação do navegador",
-        "description": "Grave um fluxo no navegador integrado, revise-o e deixe um agente transformá-lo em uma skill."
-      },
-      "todo-outcomes": {
-        "label": "Desfechos de TODO",
-        "description": "Dá a uma ideia de TO DO um desfecho e uma nota pública para seu autor, anunciados pelo evento todo_resolved ao canal de onde a ideia veio. Ative Desfechos de ideias em Configurações para usá-lo."
-      },
-      "web-push": {
-        "label": "Web push",
-        "description": "Notificações do sistema no seu celular, via Web Push. Exige a central de notificações e chaves VAPID."
-      },
-      "mcp-apps": {
-        "label": "Conectores oficiais",
-        "description": "Os conectores oficiais da aba MCP: conecte com um clique os servidores MCP remotos do GitHub, Linear, Notion e de outros editores."
-      },
-      "routines": {
-        "label": "Rotinas",
-        "description": "Tarefas agendadas: rotinas no estilo cron que criam missões por conta própria."
       },
       "vault": {
         "label": "Vault",

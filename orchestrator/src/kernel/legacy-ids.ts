@@ -78,6 +78,8 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  * one under `plugins`, and holds the package to the second.
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/google-connector': 'google-connector',
+  '@timon/git': 'git',
   '@timon/kanban-code': 'kanban-code',
   '@timon/kanban': 'kanban',
   '@timon/agents-projects': 'agents-projects',

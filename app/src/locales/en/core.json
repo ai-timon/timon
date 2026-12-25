@@ -137,7 +137,20 @@
       "cancelled": "Moving {page} was cancelled."
     }
   },
-  "workflows": {"agent": "Pilot agent", "agentHint": "An existing agent: it answers in the canvas chat and is woken for every run.", "agentRequired": "Choose the agent that pilots this workflow.", "noAgent": "No agent assigned", "agentSaveError": "Could not change the agent.", "runNeedsAgent": "Assign a pilot agent in Settings before running.", "runNeedsPublish": "Publish the workflow to run a version.", "issuesTitle": "The workflow cannot run yet.", "issuesHint": "Fix the nodes below, then publish or run again.", "triggerNativeHint": "This node is a native trigger: its journal, rate limit and filter live on the Triggers page.", "regenerateSecret": "Regenerate the signing secret", "secretShownOnce": "Signing secret, shown once: give it to the sender.", "secretError": "Could not regenerate the secret.", 
+  "workflows": {
+    "agent": "Pilot agent",
+    "agentHint": "An existing agent: it answers in the canvas chat and is woken for every run.",
+    "agentRequired": "Choose the agent that pilots this workflow.",
+    "noAgent": "No agent assigned",
+    "agentSaveError": "Could not change the agent.",
+    "runNeedsAgent": "Assign a pilot agent in Settings before running.",
+    "runNeedsPublish": "Publish the workflow to run a version.",
+    "issuesTitle": "The workflow cannot run yet.",
+    "issuesHint": "Fix the nodes below, then publish or run again.",
+    "triggerNativeHint": "This node is a native trigger: its journal, rate limit and filter live on the Triggers page.",
+    "regenerateSecret": "Regenerate the signing secret",
+    "secretShownOnce": "Signing secret, shown once: give it to the sender.",
+    "secretError": "Could not regenerate the secret.",
     "title": "Workflows",
     "description": "Build, run and inspect autonomous agent flows.",
     "new": "New workflow",
@@ -196,7 +209,6 @@
     "nativeNone": "No native trigger starts this node. Add the action \"Run a workflow\" to a trigger:",
     "nativeOpen": "open Triggers",
     "nativeDisabled": "off",
-    
     "connections": "Connections",
     "noConnections": "Not connected yet. Drag from a port to another node.",
     "incoming": "Incoming",
@@ -402,7 +414,9 @@
       "noDelay": "No delay",
       "noTemplate": "No template"
     },
-    "fields": {"slug": "Route", "auth": "Signature", 
+    "fields": {
+      "slug": "Route",
+      "auth": "Signature",
       "cron": "Cron",
       "tz": "Time zone",
       "kind": "Kind",
@@ -968,25 +982,6 @@
     "loading": "Loading…",
     "close": "Close",
     "save": "Save"
-  },
-  "gitRemoteCreate": {
-    "title": "Create remote repository",
-    "repoName": "Repository name",
-    "charsReplaced": "unauthorized characters replaced with \"-\"",
-    "visibility": "Visibility",
-    "private": "Private",
-    "public": "Public",
-    "publicWarning": "Public = indexable and clonable by anyone, immediately. Check",
-    "publicWarningEnd": "and the absence of secrets in the history.",
-    "description": "Description",
-    "optional": "optional",
-    "branchPushed": "Branch pushed",
-    "becomesDefault": "it will become the repository's default branch.",
-    "commitsWillLeave": "{count, plural, one {# commit} other {# commits}} will leave on the first push.",
-    "account": "Account",
-    "unknown": "unknown",
-    "creating": "Creating…",
-    "createAndPush": "Create and push"
   },
   "browserToggle": {
     "close": "Collapse browser",
@@ -1719,7 +1714,11 @@
     "orgTitle": "Organization",
     "orgHint": "Drag an agent onto another to change who it reports to. Drag a project lead onto a workspace to move the project.",
     "orgActions": "Actions for {name}",
-    "orgRootDrop": "Drop here to put an agent back under its default manager", "mainSeatEmpty": "No main orchestrator", "mainSeatEmptyHint": "Agents without a manager stay at the root until an agent holds the seat. From a terminal: `timon agent set-main <name>`.", "mainSeatNoCandidate": "No agent can hold the seat: give the orchestrator role to an agent without a project.", "mainSeatSet": "Set {name} as main orchestrator"
+    "orgRootDrop": "Drop here to put an agent back under its default manager",
+    "mainSeatEmpty": "No main orchestrator",
+    "mainSeatEmptyHint": "Agents without a manager stay at the root until an agent holds the seat. From a terminal: `timon agent set-main <name>`.",
+    "mainSeatNoCandidate": "No agent can hold the seat: give the orchestrator role to an agent without a project.",
+    "mainSeatSet": "Set {name} as main orchestrator"
   },
   "chatPage": {
     "allowSession": "Allow for this session",
@@ -2004,11 +2003,9 @@
     "openRootInExplorer": "Open root in system explorer",
     "revealNoDesktop": "This file is on the computer running the Timon daemon, which has no desktop session to show it on. Open it from the Timon desktop app on that computer.",
     "refreshFiles": "Refresh files",
-    "cannotOpen": "could not open {path}",
     "dirtyWorkingTreeConfirm": "Dirty working tree ({count, plural, one {# file} other {# files}}). Switch to \"{branch}\" anyway?",
     "checkoutFailed": "checkout failed",
     "refresh": "Refresh",
-    "clean": "Clean",
     "occupiedByWorktree": "occupied by a worktree",
     "currentBranch": "current branch",
     "openInSystemExplorer": "Open in system explorer — {name}",
@@ -2470,18 +2467,6 @@
     "missionsList": {
       "title": "Missions list",
       "description": "The missions of the agent open in the chat; pick one, start a new one or stop one."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "The repository's working tree and branches: see the changes, switch branch."
-    },
-    "gitGraph": {
-      "title": "Graph",
-      "description": "The repository's commit graph, with its branches and worktrees."
-    },
-    "gitPublish": {
-      "title": "Publish",
-      "description": "Where the repository's publication stands: remote, commits to push, push and fetch."
     },
     "agentTasks": {
       "title": "Agent task list",
@@ -3104,26 +3089,26 @@
     "logsFolderHint": "One file per day for the daemon and the app, kept 14 days by default (the Log retention setting). Newest lines are at the end of each file."
   },
   "desktopUninstall": {
-  "category": "Desktop application",
-  "title": "Uninstall Timon",
-  "description": "Stops agents, workflows and browsers on this computer, removes the service and disables launch at login. PWAs connected to this instance will be disconnected.",
-  "dataPath": "Data directory for this installation",
-  "dataChoice": "What should happen to your data?",
-  "keep": "Keep my data (recommended)",
-  "keepDescription": "Keep agents, conversations, settings, credentials and browser profiles for reinstallation. Program copies used by the service will be removed.",
-  "delete": "Delete everything",
-  "deleteDescription": "Permanently deletes all contents of the Timon directory shown above, including agents, conversations, settings, secrets, cookies and browser profiles. This cannot be undone.",
-  "external": "Project folders and external configurations (Claude, Codex, etc.) outside the Timon directory are preserved. Symbolic links to external directories are not followed.",
-  "confirmation": "Type SUPPRIMER to authorize permanent deletion.",
-  "finish": {
-    "mac": "After Timon closes and cleanup finishes, move Timon.app to the Trash in Finder.",
-    "windows": "After cleanup finishes, remove Timon using Windows Apps settings.",
-    "appimage": "After cleanup finishes, delete the AppImage file.",
-    "linux": "After cleanup finishes, remove the Timon package using your distribution’s software manager."
+    "category": "Desktop application",
+    "title": "Uninstall Timon",
+    "description": "Stops agents, workflows and browsers on this computer, removes the service and disables launch at login. PWAs connected to this instance will be disconnected.",
+    "dataPath": "Data directory for this installation",
+    "dataChoice": "What should happen to your data?",
+    "keep": "Keep my data (recommended)",
+    "keepDescription": "Keep agents, conversations, settings, credentials and browser profiles for reinstallation. Program copies used by the service will be removed.",
+    "delete": "Delete everything",
+    "deleteDescription": "Permanently deletes all contents of the Timon directory shown above, including agents, conversations, settings, secrets, cookies and browser profiles. This cannot be undone.",
+    "external": "Project folders and external configurations (Claude, Codex, etc.) outside the Timon directory are preserved. Symbolic links to external directories are not followed.",
+    "confirmation": "Type SUPPRIMER to authorize permanent deletion.",
+    "finish": {
+      "mac": "After Timon closes and cleanup finishes, move Timon.app to the Trash in Finder.",
+      "windows": "After cleanup finishes, remove Timon using Windows Apps settings.",
+      "appimage": "After cleanup finishes, delete the AppImage file.",
+      "linux": "After cleanup finishes, remove the Timon package using your distribution’s software manager."
+    },
+    "action": "Uninstall Timon…",
+    "busy": "Uninstalling…"
   },
-  "action": "Uninstall Timon…",
-  "busy": "Uninstalling…"
-},
   "freeLicense": {
     "restrictedAccounts": "{count, plural, one {# additional account} other {# additional accounts}} suspended. The first active superadmin keeps access; no account or data was deleted.",
     "local_free": "There is no license on this machine to manage.",
@@ -3378,12 +3363,12 @@
       "resume": "Resume",
       "retry": "Retry",
       "close": "Close",
-      "loading": "Reading the dictation engine's state\u2026",
+      "loading": "Reading the dictation engine's state…",
       "unavailable": "Local dictation is not available on this computer.",
       "progressLabel": "Speech model download",
-      "downloading": "Downloading\u2026 {received} of {total}",
+      "downloading": "Downloading… {received} of {total}",
       "paused": "Paused at {received} of {total}",
-      "verifying": "Checking the downloaded files\u2026",
+      "verifying": "Checking the downloaded files…",
       "ready": "Speech model downloaded ({size}). Click the microphone to dictate.",
       "errors": {
         "network": "The download failed: no connection. Check your network and retry.",
@@ -3499,9 +3484,9 @@
     "pushToTalk": "Hold a key to talk",
     "pushToTalkDescription": "Dictation opens while the key is held down and closes as soon as it is released. Without it, the mic button toggles it.",
     "key": "Key",
-    "keyDescription": "Press the key you want to hold. Escape cancels. Keys that type text are refused \u2014 they would break typing a message.",
+    "keyDescription": "Press the key you want to hold. Escape cancels. Keys that type text are refused — they would break typing a message.",
     "changeKey": "Change key",
-    "capturing": "Press a key\u2026",
+    "capturing": "Press a key…",
     "keyRefused": "{key} cannot be used: this key types or drives the page."
   },
   "backendsSettings": {
@@ -3658,7 +3643,7 @@
   "gptLive": {
     "start": "Start a voice conversation (GPT-Live)",
     "stop": "End the voice conversation",
-    "connecting": "Connecting the voice conversation\u2026",
+    "connecting": "Connecting the voice conversation…",
     "live": "Voice conversation in progress",
     "errorMic": "Microphone access was denied.",
     "errorGeneric": "The voice conversation could not start: {detail}",

@@ -10,18 +10,8 @@
     "index": "Indexer",
     "start": "Lancer",
     "dockerContainers": "Conteneurs Docker",
-    "notGitRepository": "pas un dépôt git",
-    "unpublishedLocalOnly": "non publié — ce disque uniquement",
-    "unpublishedNoCommits": "non publié — aucun commit",
-    "ghCliMissing": "CLI gh introuvable",
-    "noCommitToPublish": "aucun commit à publier",
-    "createRemoteAndPush": "Créer le dépôt distant et pousser",
     "publish": "Publier",
-    "pendingPush": "{count} à pousser",
-    "uncommitted": "{count} {count, plural, one {non commité} other {non commités}}",
-    "gitPush": "git push — {count, plural, one {# commit} other {# commits}}",
     "push": "Push {count}",
-    "gitFetch": "git fetch",
     "newTask": "Nouvelle tâche",
     "newProject": "Nouveau projet",
     "newAgent": "Nouvel agent",
@@ -31,27 +21,17 @@
       "open": "Ouvrir {name}",
       "activeAgo": "actif il y a {age}",
       "noActivity": "aucune activité",
-      "unpublished": "non publié",
-      "openCode": "Ouvrir le dépôt",
       "problem": {
-        "gitPush": "{count, plural, one {# commit à pousser} other {# commits à pousser}}",
-        "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}",
-        "gitUnpublished": "jamais publié"
+        "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}"
       }
     },
     "band": {
       "box": {
-        "gitPush": "{count, plural, one {branche à pousser} other {branches à pousser}}",
-        "commits": "{count, plural, one {# commit} other {# commits}}",
-        "gitUnpublished": "{count, plural, one {jamais publié} other {jamais publiés}}",
         "commandsProjects": "{count, plural, one {projet avec des commandes en attente} other {projets avec des commandes en attente}}"
       },
       "bulk": {
         "openQueue": "Ouvrir la file"
       }
-    },
-    "signal": {
-      "git": "Git"
     }
   }
 }

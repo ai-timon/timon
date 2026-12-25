@@ -49,8 +49,8 @@ import { UsageSection } from './usage-section';
 import { useProjectPanelData, type ProjectPanelData } from './use-project-panel-data';
 import { AgentsSection } from './work-tabs';
 
-/** The module whose line the Git section holds; every other line is a service of the project. */
-const GIT_MODULE = '@timon/git';
+/** The package whose line the Git section holds; every other line is a service of the project. */
+const GIT_MODULE = 'git';
 
 /** The rows plugins add to the project (`project.settings`), under their own label; nothing while none paints. */
 function IntegrationsSection({ slug }: ProjectSectionProps): ReactElement | null {

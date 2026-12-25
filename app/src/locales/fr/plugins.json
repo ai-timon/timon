@@ -341,6 +341,14 @@
       "agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
+      },
+      "google-connector": {
+        "label": "Google pour les agents",
+        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       }
     },
     "modules": {
@@ -400,10 +408,6 @@
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Lance du travail à une heure donnée ou quand un événement survient."
@@ -435,10 +439,6 @@
       "@timon/machines": {
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
-      },
-      "@timon/google-connector": {
-        "label": "Google pour les agents",
-        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       }
     },
     "install": {

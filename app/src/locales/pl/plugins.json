@@ -182,10 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
-      },
       "@timon/triggers": {
         "label": "Wyzwalacze",
         "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
@@ -511,6 +507,14 @@
         "label": "Demon",
         "description": "Restart i przebudowa orkiestratora z UI. Wymaga systemd."
       },
+      "browser-recording": {
+        "label": "Nagrywanie przeglądarki",
+        "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
+      },
+      "todo-outcomes": {
+        "label": "Rozstrzygnięcia TODO",
+        "description": "Nadaje pomysłowi TO DO rozstrzygnięcie i notatkę publiczną dla autora, ogłaszane przez zdarzenie todo_resolved w kanale, z którego pomysł przyszedł. Aby go używać, włącz Rozstrzygnięcia pomysłów w Ustawieniach."
+      },
       "terminal-web": {
         "label": "Wbudowany terminal",
         "description": "Terminal wewnątrz Timon — na komputerze, w przeglądarce lub telefonie — z powłoką na tej maszynie. Zarezerwowany dla kont, które mogą go otwierać."
@@ -519,9 +523,25 @@
         "label": "Mowa",
         "description": "Zamiana tekstu na mowę dla wyników misji."
       },
+      "web-push": {
+        "label": "Web push",
+        "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."
+      },
+      "mcp-apps": {
+        "label": "Oficjalne konektory",
+        "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
+      },
       "ui-documents": {
         "label": "Dokumenty w czacie",
         "description": "Interaktywne dokumenty HTML pokazywane w rozmowie przez agenta, ciebie lub wtyczkę, odizolowane od Timon w ramce piaskownicy."
+      },
+      "routines": {
+        "label": "Rutyny",
+        "description": "Zaplanowane zadania: rutyny w stylu cron, które same uruchamiają misje."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
       },
       "grepai": {
         "label": "Grepai",
@@ -538,26 +558,6 @@
       "resources-guard": {
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."
-      },
-      "browser-recording": {
-        "label": "Nagrywanie przeglądarki",
-        "description": "Nagraj przebieg we wbudowanej przeglądarce, przejrzyj go i pozwól agentowi zamienić go w umiejętność."
-      },
-      "todo-outcomes": {
-        "label": "Rozstrzygnięcia TODO",
-        "description": "Nadaje pomysłowi TO DO rozstrzygnięcie i notatkę publiczną dla autora, ogłaszane przez zdarzenie todo_resolved w kanale, z którego pomysł przyszedł. Aby go używać, włącz Rozstrzygnięcia pomysłów w Ustawieniach."
-      },
-      "web-push": {
-        "label": "Web push",
-        "description": "Powiadomienia systemowe na telefonie przez Web Push. Wymaga centrum powiadomień i kluczy VAPID."
-      },
-      "mcp-apps": {
-        "label": "Oficjalne konektory",
-        "description": "Oficjalne konektory karty MCP: połącz jednym kliknięciem zdalne serwery MCP GitHub, Linear, Notion i innych wydawców."
-      },
-      "routines": {
-        "label": "Rutyny",
-        "description": "Zaplanowane zadania: rutyny w stylu cron, które same uruchamiają misje."
       },
       "vault": {
         "label": "Sejf",

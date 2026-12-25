@@ -150,6 +150,14 @@
         "label": "守护进程",
         "description": "在界面中重启和重新构建协调器。需要 systemd。"
       },
+      "browser-recording": {
+        "label": "浏览器录制",
+        "description": "在内置浏览器中录制操作流程，查看录制内容，再交给智能体生成技能。"
+      },
+      "todo-outcomes": {
+        "label": "待办想法结果",
+        "description": "为待办想法记录处理结果和给提出者的公开说明，并通过 todo_resolved 事件通知想法的来源频道。使用前请在设置中启用“想法结果”。"
+      },
       "terminal-web": {
         "label": "内置终端",
         "description": "在 Timon 的桌面端、浏览器或手机端使用终端，在此设备上运行 shell。仅限有权打开终端的账户使用。"
@@ -158,9 +166,25 @@
         "label": "语音朗读",
         "description": "将任务会话的文本输出转为语音。"
       },
+      "web-push": {
+        "label": "Web 推送",
+        "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"
+      },
+      "mcp-apps": {
+        "label": "官方连接器",
+        "description": "MCP 标签页中的官方连接器，可一键连接 GitHub、Linear、Notion 等发布方的远程 MCP 服务器。"
+      },
       "ui-documents": {
         "label": "聊天文档",
         "description": "智能体、你或插件可以在对话中展示交互式 HTML 文档。文档在沙箱框架中运行，与 Timon 隔离。"
+      },
+      "routines": {
+        "label": "例行任务",
+        "description": "类似 cron 的定时任务，可自动启动任务会话。"
+      },
+      "git": {
+        "label": "Git",
+        "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
       },
       "grepai": {
         "label": "Grepai",
@@ -177,26 +201,6 @@
       "resources-guard": {
         "label": "资源守卫",
         "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
-      },
-      "browser-recording": {
-        "label": "浏览器录制",
-        "description": "在内置浏览器中录制操作流程，查看录制内容，再交给智能体生成技能。"
-      },
-      "todo-outcomes": {
-        "label": "待办想法结果",
-        "description": "为待办想法记录处理结果和给提出者的公开说明，并通过 todo_resolved 事件通知想法的来源频道。使用前请在设置中启用“想法结果”。"
-      },
-      "web-push": {
-        "label": "Web 推送",
-        "description": "通过 Web Push 向手机发送系统通知。需要通知中心和 VAPID 密钥。"
-      },
-      "mcp-apps": {
-        "label": "官方连接器",
-        "description": "MCP 标签页中的官方连接器，可一键连接 GitHub、Linear、Notion 等发布方的远程 MCP 服务器。"
-      },
-      "routines": {
-        "label": "例行任务",
-        "description": "类似 cron 的定时任务，可自动启动任务会话。"
       },
       "vault": {
         "label": "知识库",
@@ -303,10 +307,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
       },
       "@timon/triggers": {
         "label": "触发器",

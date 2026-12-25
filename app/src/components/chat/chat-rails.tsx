@@ -72,9 +72,6 @@ import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-colum
 
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
-const GitBranchesPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitBranchesPanel), { ssr: false });
-const GitGraphPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitGraphPanel), { ssr: false });
-const GitPublishPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitPublishPanel), { ssr: false });
 const ChatTraceWidget = dynamic(() => import('@/plugins-client/workflows/chat-trace-widget').then((m) => m.ChatTraceWidget), { ssr: false });
 
 /**
@@ -319,35 +316,6 @@ function AgentTodosWidget() {
   return <AgentTodosCard agentTodos={info.agentTodos} />;
 }
 
-/** The client half of `@timon/git`: one widget per view of the project's
- *  repository, each read only once the conversation is on screen. */
-function gitWidget(Panel: typeof GitBranchesPanel) {
-  return function GitWidget() {
-    const chat = useContext(ChatRailContext);
-    const later = useAfterConversation();
-    if (!chat || !later) return null;
-    return <Panel agentId={chat.agentId} slug={chat.slug} />;
-  };
-}
-
-const GitBranchesWidget = gitWidget(GitBranchesPanel);
-const GitGraphWidget = gitWidget(GitGraphPanel);
-const GitPublishWidget = gitWidget(GitPublishPanel);
-
-/**
- * Ids the single Git card was stored under, newest first. Each of the three
- * widgets split out of it claims them all: together they take over its place
- * as one stack (`widget-defaults.ts`), and a link to the card leads to
- * Branches, the first claimant.
- */
-const FORMER_GIT_CARD = [
-  'plugin:@timon/git:repository',
-  'plugin:@timon/git:git-remote',
-  'plugin:@timon/git:Git',
-  'plugin:@timon/kanban-code:git-remote',
-  'plugin:@timon/kanban-code:Git',
-];
-
 /**
  * The chat panels, registered in the slot registry while the chat is on
  * screen.
@@ -406,32 +374,6 @@ const REGISTRATIONS: Registration[] = [
     key: 'agent-todos',
     widget: card('agentTasks', { height: 200, minHeight: 110 }),
     Component: AgentTodosWidget,
-  },
-  // Three widgets since the "Git" stack, split out of the single card of
-  // TODO #278 and stacked with the pull requests and jobs by default
-  // (`widget-defaults.ts`). Publish alone follows `chat.panel.git-remote`: the
-  // `lite` preset hides it and keeps the branches and the graph.
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/git',
-    key: 'branches',
-    widget: card('gitBranches', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
-    Component: GitBranchesWidget,
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/git',
-    key: 'graph',
-    widget: card('gitGraph', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
-    Component: GitGraphWidget,
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/git',
-    key: 'publish',
-    widget: card('gitPublish', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
-    Component: GitPublishWidget,
-    uiZone: 'chat.panel.git-remote',
   },
   {
     zone: CHAT_RIGHT_ZONE,

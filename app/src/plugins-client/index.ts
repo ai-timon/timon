@@ -12,12 +12,10 @@ import { uiThemeClient } from './ui-theme';
 import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
-import { gitSignalClient } from './project-signals';
 import { kanbanClient } from './kanban';
 import { routinesClient } from './triggers/stand-in';
 import { triggersClient } from './triggers';
 import { remoteAccessClient } from './mcp-remote-access';
-import { googleConnectorClient } from './google-connector';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
 import { coreBackendsClient } from './backends';
@@ -43,12 +41,10 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreAgentsClient,
   coreMissionsClient,
   projectsClient,
-  gitSignalClient,
   kanbanClient,
   triggersClient,
   routinesClient,
   remoteAccessClient,
-  googleConnectorClient,
   coreSettingsClient,
   coreSecretsClient,
   coreBackendsClient,

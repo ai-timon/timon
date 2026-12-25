@@ -10,18 +10,8 @@
     "index": "Index",
     "start": "Start",
     "dockerContainers": "Docker containers",
-    "notGitRepository": "not a git repository",
-    "unpublishedLocalOnly": "unpublished — local disk only",
-    "unpublishedNoCommits": "unpublished — no commits",
-    "ghCliMissing": "gh CLI not found",
-    "noCommitToPublish": "no commit to publish",
-    "createRemoteAndPush": "Create the remote repository and push",
     "publish": "Publish",
-    "pendingPush": "{count} to push",
-    "uncommitted": "{count} uncommitted",
-    "gitPush": "git push — {count, plural, one {# commit} other {# commits}}",
     "push": "Push {count}",
-    "gitFetch": "git fetch",
     "newTask": "New task",
     "newProject": "New project",
     "newAgent": "New agent",
@@ -31,27 +21,17 @@
       "open": "Open {name}",
       "activeAgo": "active {age} ago",
       "noActivity": "no activity yet",
-      "unpublished": "unpublished",
-      "openCode": "Open the repository",
       "problem": {
-        "gitPush": "{count, plural, one {# commit to push} other {# commits to push}}",
-        "commands": "{count, plural, one {# command waiting} other {# commands waiting}}",
-        "gitUnpublished": "never published"
+        "commands": "{count, plural, one {# command waiting} other {# commands waiting}}"
       }
     },
     "band": {
       "box": {
-        "gitPush": "{count, plural, one {branch to push} other {branches to push}}",
-        "commits": "{count, plural, one {# commit} other {# commits}}",
-        "gitUnpublished": "{count, plural, one {never published} other {never published}}",
         "commandsProjects": "{count, plural, one {project with commands waiting} other {projects with commands waiting}}"
       },
       "bulk": {
         "openQueue": "Open the queue"
       }
-    },
-    "signal": {
-      "git": "Git"
     }
   }
 }
