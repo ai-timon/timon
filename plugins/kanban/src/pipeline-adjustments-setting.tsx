@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The project's row "Adjustments for this project" (`project.settings`, in
  * the panel's Pipelines section, under the default pipeline) and its
@@ -14,31 +12,27 @@
  * first. Writing needs `kanban-pipelines:manage` and `projects:manage`;
  * without them the screen reads.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { useProjectSettings } from '@/components/project-settings-slot';
-import { useCan } from '@/hooks/use-me';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { listKanbanPipelines, listPipelineAdjustments, resetPipelineAdjustment, savePipelineAdjustment } from './pipeline-api';
+import {
+  InspectorSelect, useCan, type KanbanPipelineView, type PipelineEditorValue, type PipelineExtensions, type PipelineStepView,
+} from '@timon/system';
+import { Button, cn, Dialog, DialogContent, DialogDescription, DialogTitle, t, useProjectSettings } from '@timon/ui';
+import { defaultRepositoryOf, setPassWhen, setRepository } from './agent-type-model.js';
 import {
   adjustedFields, adjustedPipeline, adjustedStepIds, fieldValueText, patchOf, placeAdjustmentIssues, resetField, withStepPatch,
   type AdjustableStepField, type AdjustmentSteps,
-} from './pipeline-adjustment-model';
-import { defaultRepositoryOf, setPassWhen, setRepository } from './agent-type-model';
-import type { PipelineIssue } from './pipeline-edit-model';
-import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
-import { orderPipelines } from './pipeline-editor-model';
+} from './pipeline-adjustment-model.js';
+import { listKanbanPipelines, listPipelineAdjustments, resetPipelineAdjustment, savePipelineAdjustment } from './pipeline-api.js';
+import type { PipelineIssue } from './pipeline-edit-model.js';
+import { orderPipelines, proofText } from './pipeline-editor-model.js';
 import {
-  AddProof, AgentFields, AssigneeField, ContractFields, DeadlineField, HumanInstructionsField, IssueLines, PassWhenField, ProofRow, RepositoryField,
-} from './pipeline-step-editing';
-import { Canvas, pipelineName, runnerText, stepTitle } from './product-pipeline-editor';
-import { onProjectDefaultChanged, readList, storedDefault } from './project-default-pipeline-setting';
-import { proofText } from './pipeline-editor-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineStepView } from '@/lib/kanban/pipeline-types';
-import { InspectorSelect } from '@/components/kanban/inspector-select';
+  AddProof, AgentFields, AssigneeField, ContractFields, DeadlineField, HumanInstructionsField, IssueLines, PassWhenField, ProofRow,
+  RepositoryField,
+} from './pipeline-step-editing.js';
+import { Canvas, pipelineName, runnerText, stepTitle } from './product-pipeline-editor.js';
+import { onProjectDefaultChanged, readList, storedDefault } from './project-default-pipeline-setting.js';
+import { Scope } from './scope.js';
 
 const NO_EXTENSIONS: PipelineExtensions = { kinds: [], proofs: [] };
 const NO_AGENTS: Readonly<Record<string, string>> = Object.freeze(Object.create(null) as Record<string, string>);
@@ -311,31 +305,33 @@ export function PipelineAdjustmentsSetting(): ReactElement | null {
   if (count > (defaultAdjusted ? 1 : 0)) parts.push(t('kanbanPipelines.adjust.rowAdjusted', { count }));
   if (!parts.length) parts.push(t('kanbanPipelines.adjust.rowNone'));
   return (
-    <div data-pipeline-adjustments={project} className="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-medium text-foreground">{t('kanbanPipelines.adjust.rowTitle')}</div>
-        <div data-pipeline-adjustments-status={count} data-pipeline-adjustments-default={projectDefault ? String(defaultAdjusted) : undefined}
-          className="truncate text-[11px] text-muted-foreground">
-          {parts.join(' · ')}
+    <Scope>
+      <div data-pipeline-adjustments={project} className="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-[12.5px] font-medium text-foreground">{t('kanbanPipelines.adjust.rowTitle')}</div>
+          <div data-pipeline-adjustments-status={count} data-pipeline-adjustments-default={projectDefault ? String(defaultAdjusted) : undefined}
+            className="truncate text-[11px] text-muted-foreground">
+            {parts.join(' · ')}
+          </div>
+          {/* The pipelines themselves are written there; a plain link, the settings may have no router. */}
+          <a href={`/kanban/pipelines?project=${encodeURIComponent(project)}`} data-pipeline-adjustments-page
+            className="text-[11px] font-medium text-primary hover:underline">
+            {t('kanbanPipelines.adjust.openPage')}
+          </a>
         </div>
-        {/* The pipelines themselves are written there; a plain link, the settings may have no router. */}
-        <a href={`/kanban/pipelines?project=${encodeURIComponent(project)}`} data-pipeline-adjustments-page
-          className="text-[11px] font-medium text-primary hover:underline">
-          {t('kanbanPipelines.adjust.openPage')}
-        </a>
+        <Button type="button" variant="outline" size="sm" data-pipeline-adjustments-open onClick={() => setOpen(true)} className="shrink-0">
+          {t('kanbanPipelines.adjust.open')}
+        </Button>
+        {open && (
+          <AdjustmentsDialog project={project} pipelines={pipelines} stored={stored} canWrite={canWrite} onClose={() => setOpen(false)}
+            onSaved={(id, steps) => setStored((all) => {
+              const next = new Map(all);
+              if (Object.keys(steps).length) next.set(id, steps);
+              else next.delete(id);
+              return next;
+            })} />
+        )}
       </div>
-      <Button type="button" variant="outline" size="sm" data-pipeline-adjustments-open onClick={() => setOpen(true)} className="shrink-0">
-        {t('kanbanPipelines.adjust.open')}
-      </Button>
-      {open && (
-        <AdjustmentsDialog project={project} pipelines={pipelines} stored={stored} canWrite={canWrite} onClose={() => setOpen(false)}
-          onSaved={(id, steps) => setStored((all) => {
-            const next = new Map(all);
-            if (Object.keys(steps).length) next.set(id, steps);
-            else next.delete(id);
-            return next;
-          })} />
-      )}
-    </div>
+    </Scope>
   );
 }

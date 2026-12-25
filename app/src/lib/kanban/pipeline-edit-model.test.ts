@@ -17,10 +17,11 @@ import {
   fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback, resetStepModel, setStepNeverSwitch,
   insertFirstStep, replaceableKinds, replaceStep,
   type PipelineIssue,
-} from './pipeline-edit-model';
-import { setAgentType } from './agent-type-model';
+} from '../../../../plugins/kanban/src/pipeline-edit-model';
+import { setAgentType } from '../../../../plugins/kanban/src/agent-type-model';
 import { LANDING_CHOICES, landingChoice, landingOf, landingView, touchesRepository } from '@/lib/kanban/pipeline-landing';
 import type { PipelineStepProof, PipelineStepView } from '@/lib/kanban/pipeline-types';
+import { boardSource } from './board-test-dom';
 
 type SafeParse = { safeParse: (input: unknown) => { success: boolean; error?: { issues: unknown[] } } };
 
@@ -354,8 +355,8 @@ test('changes are the name and the steps; a pipeline never saved always has some
 });
 
 test('an approval reads no field: offered once per part step, the daemon accepts it, a rename leaves it alone', async () => {
-  const { APPROVAL_PROOF, canAddApproval, setProof } = await import('./pipeline-edit-model');
-  const { approvalOtherwise, hasApproval, transitionRuns } = await import('./pipeline-editor-model');
+  const { APPROVAL_PROOF, canAddApproval, setProof } = await boardSource('pipeline-edit-model');
+  const { approvalOtherwise, hasApproval, transitionRuns } = await boardSource('pipeline-editor-model');
   const schema = await daemonSchema();
   const steps = codeLine();
   const code = steps[0]!;
@@ -381,8 +382,8 @@ test('an approval reads no field: offered once per part step, the daemon accepts
 });
 
 test('a step a person approves may send changes back to any earlier step', async () => {
-  const { APPROVAL_PROOF, setProof } = await import('./pipeline-edit-model');
-  const { approvalOtherwise, transitionRuns } = await import('./pipeline-editor-model');
+  const { APPROVAL_PROOF, setProof } = await boardSource('pipeline-edit-model');
+  const { approvalOtherwise, transitionRuns } = await boardSource('pipeline-editor-model');
   const schema = await daemonSchema();
   let steps = codeLine();
   for (const kind of ['review', 'merge', 'doc'] as const) steps = insertStep(steps, steps.at(-1)!.id, kind).steps;
@@ -403,7 +404,7 @@ test('a step a person approves may send changes back to any earlier step', async
 });
 
 test('the GitHub steps: offered in order, placed at their rank, removed with open_pr, and the remote-write question', async () => {
-  const model = await import('./pipeline-edit-model');
+  const model = await boardSource('pipeline-edit-model');
   const schema = await daemonSchema();
   const line = codeLine();
   assert.deepEqual(model.insertableGithubKinds(line), ['open_pr']);
@@ -439,7 +440,7 @@ test('the GitHub steps: offered in order, placed at their rank, removed with ope
 
 test('a plugin step is built as the daemon accepts it, and one job-ending family hides the other', async () => {
   const { insertableJobKinds, insertPluginStep, insertGithubStep, pluginStep, setStepConfig, writesOnForge, needsRemoteWriteConfirmation } =
-    await import('./pipeline-edit-model');
+    await boardSource('pipeline-edit-model');
   const schema = await daemonSchema();
   const view = {
     kind: 'acme-notes:post_summary' as const, plugin_id: 'acme-notes', plugin_version: '1.0.0', label: 'Post a summary',

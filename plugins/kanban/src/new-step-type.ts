@@ -6,7 +6,7 @@
  * time, so the request and its outcome wait here, at module level, as the
  * pipeline drafts do in `pipeline-draft-store.ts`.
  */
-import type { LibraryTemplate } from './pipeline-edit-model';
+import type { LibraryTemplate } from './pipeline-edit-model.js';
 
 /** Where the new step goes: after `afterId` in the pipeline `pipelineId`
  *  (`''` in an empty pipeline: its first step), or in place of the step

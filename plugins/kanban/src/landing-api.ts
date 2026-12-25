@@ -3,13 +3,12 @@
  * (`orchestrator/src/integration-preview.ts`, routes `/api/kanban/landings`):
  * the types, the reads, and the small decisions the island takes on them.
  */
-import { apiErrorMessage } from '@/lib/api-error';
-import { refusalText } from '@/lib/permission-refusal';
-import type { JobLinks, Landing, LandRequest, RepairKind } from '@/lib/kanban/landing-types';
+import { refusalText, type JobLinks, type Landing, type LandRequest, type RepairKind } from '@timon/system';
+import { apiErrorMessage } from '@timon/ui';
 
 export type {
   CheckStatus, JobLinks, Landing, LandingChecks, LandingRepair, LandingRepairs, LandingState, LandRequest, LinkedIssue, LinkedTodo, RepairKind,
-} from '@/lib/kanban/landing-types';
+} from '@timon/system';
 
 /** The order a row offers them: a conflict first (the checks do not run on a
  *  branch that does not merge), then the checks, then the review. */

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The editing controls of the product's pipeline editor: the "+" that inserts
  * a step on an arrow, and the inspector's fields when the selected pipeline
@@ -9,45 +7,35 @@
  * daemon.
  */
 
-import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createElement, Fragment, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ChevronDown, Plus, Trash2, type LucideIcon } from 'lucide-react';
-import { AnchoredPopover } from '@/components/anchored-popover';
-import { ModelPickerPopover, type ModelPick, type ModelPickerTriggerProps } from '@/components/model-picker';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { hasKey, t } from '@/lib/i18n';
-import { useAgents } from '@/lib/installed-agents';
-import { cn } from '@/lib/utils';
-import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import {
-  agentTypeOfPost, BUILTIN_AGENT_TYPES, canChooseAgentType, decisionFields, decisionOn, defaultRepositoryOf, passWhenOf, setAgentType, setPassWhen,
-  setRepository, shownAgentType, toAgentStep, toPersonStep,
-} from './agent-type-model';
-import { startNewStepType } from './new-step-type';
-import { setReplaceNotice } from './replace-notice';
-import { templateIcon } from './step-icons';
+  hasKey, INSPECTOR_FIELD, InspectorSelect, ModelPickerPopover, STEP_REPOSITORY, Textarea, useAgents, type ChainStepKind, type GithubStepKind,
+  type KanbanPipelineView, type ModelPick, type ModelPickerTriggerProps, type PassWhen, type PipelineConfigValue, type PipelineEditorValue,
+  type PipelineFieldType, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof, type PipelineStepView, type PluginFieldView,
+  type PluginStepKindView, type StepRepository,
+} from '@timon/system';
+import { AnchoredPopover, Button, cn, Input, t } from '@timon/ui';
 import {
-  APPROVAL_PROOF, canAddApproval, defaultStep, templateKindOf,
-  ENUM_VALUE, FIELD_TYPES, fieldOfType, insertableJobKinds, insertableKinds, insertGithubStep,
-  insertPluginStep, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_VISITS, partLine, setStepConfig,
-  failTargets, isEarlier, setMaxVisits, setTransition, transitionTargets, humanStep, insertBuiltStep, templateStep, setAssignee, setDeadline, MAX_DEADLINE_HOURS,
-  insertFirstStep, replaceableKinds, replaceStep, STEP_KIND_ORDER, type ReplaceRemoval,
-  MAX_OUTPUT_FIELDS, MAX_PROOFS, newProof, parseEnumValues, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
-  setOnFail, setOutputField, setPublicationApproval, setProof, setStepFallback, setStepModel, SLUG, issueField, stepIssues, uniqueFieldName, updateStep,
-  detachedFromTemplate, isInheritedField, isInheritedProof, fallbackFromTemplate, fallbackNeverLocked, modelFromTemplate, resetStepFallback,
-  resetStepModel, setStepNeverSwitch,
-  type InheritedContract, type PipelineIssue, type ProofId,
-} from './pipeline-edit-model';
-import { readInheritedContract } from './pipeline-api';
-import { useStepLibrary, type StepTemplateView } from './step-library-api';
-import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model';
-import { STEP_REPOSITORY } from '@/lib/kanban/pipeline-types';
-import { InspectorSelect, INSPECTOR_FIELD } from '@/components/kanban/inspector-select';
-import type {
-  ChainStepKind, GithubStepKind, KanbanPipelineView, PassWhen, PipelineConfigValue, PipelineFieldType, PipelineOutputField, PipelineStepKind, PipelineStepProof,
-  PipelineStepView, PluginFieldView, PluginStepKindView, StepRepository,
-} from '@/lib/kanban/pipeline-types';
+  agentTypeOfPost, BUILTIN_AGENT_TYPES, canChooseAgentType, decisionFields, decisionOn, defaultRepositoryOf, passWhenOf, setAgentType,
+  setPassWhen, setRepository, shownAgentType, toAgentStep, toPersonStep,
+} from './agent-type-model.js';
+import { startNewStepType } from './new-step-type.js';
+import { readInheritedContract } from './pipeline-api.js';
+import {
+  APPROVAL_PROOF, canAddApproval, defaultStep, detachedFromTemplate, ENUM_VALUE, failTargets, fallbackFromTemplate, fallbackNeverLocked,
+  FIELD_TYPES, fieldOfType, humanStep, insertableJobKinds, insertableKinds, insertBuiltStep, insertFirstStep, insertGithubStep, insertPluginStep,
+  isEarlier, isInheritedField, isInheritedProof, issueField, MAX_DEADLINE_HOURS, MAX_INSTRUCTIONS_LENGTH, MAX_ITERATIONS, MAX_OUTPUT_FIELDS,
+  MAX_PROOFS, MAX_VISITS, modelFromTemplate, newProof, parseEnumValues, partLine, PROOF_FIELD_TYPE, proofFields, removeOutputField, removeProof,
+  replaceableKinds, replaceStep, resetStepFallback, resetStepModel, setAssignee, setDeadline, setMaxVisits, setOnFail, setOutputField, setProof,
+  setPublicationApproval, setStepConfig, setStepFallback, setStepModel, setStepNeverSwitch, setTransition, SLUG, STEP_KIND_ORDER, stepIssues,
+  templateKindOf, templateStep, transitionTargets, uniqueFieldName, updateStep, type InheritedContract, type PipelineIssue, type ProofId,
+  type ReplaceRemoval,
+} from './pipeline-edit-model.js';
+import { hasApproval, stepEvents, visitBudget } from './pipeline-editor-model.js';
+import { setReplaceNotice } from './replace-notice.js';
+import { templateIcon } from './step-icons.js';
+import { useStepLibrary, type StepTemplateView } from './step-library-api.js';
 
 
 /** Applies `patch` to one step of the selected pipeline. */

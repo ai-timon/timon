@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Where a TO DO idea comes from, as chips beside its tags: the forge issues it
  * is linked to (`#212`, a link to the issue) and "external" when a connector
@@ -11,12 +9,11 @@
  * (`forge-links.ts`); a link a plugin wrote carries its `plugin_id`.
  */
 
-import type { ReactElement, SyntheticEvent } from 'react';
+import { createElement, Fragment, type ReactElement, type SyntheticEvent } from 'react';
 import { CircleDot } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { safeHref } from './project-todo-links';
-import type { ProjectTodo, ProjectTodoLink } from '@/lib/kanban/project-todo-types';
+import type { ProjectTodo, ProjectTodoLink } from '@timon/system';
+import { cn, t } from '@timon/ui';
+import { safeHref } from './project-todo-links.js';
 
 /** Provider of an idea's link to a GitHub issue, as the daemon names it. */
 export const GITHUB_ISSUE_PROVIDER = 'github';

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The project's row "Contributors' conflicts", under "Integrations" in the
  * project's window (`project.settings`): whether Timon asks the contributor
@@ -9,14 +7,11 @@
  * the row; the daemon lets only a signed-in person turn resolving on.
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { useProjectSettings } from '@/components/project-settings-slot';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { readContributorConflicts, writeContributorConflicts, type ContributorConflicts } from './forge-branch-api';
-import { onIntegrationChanged } from './project-integration-api';
+import { createElement, useCallback, useEffect, useState, type ReactElement } from 'react';
+import { Button, cn, Dialog, DialogContent, DialogDescription, DialogTitle, t, useProjectSettings } from '@timon/ui';
+import { readContributorConflicts, writeContributorConflicts, type ContributorConflicts } from './forge-branch-api.js';
+import { onIntegrationChanged } from './project-integration-api.js';
+import { Scope } from './scope.js';
 
 const MODES: readonly ContributorConflicts[] = ['ask', 'resolve'];
 
@@ -92,22 +87,24 @@ export function ContributorConflictsSetting(): ReactElement | null {
 
   if (!project || mode === null) return null;
   return (
-    <div data-contributor-conflicts={project} className="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-medium text-foreground">{t('contributorConflicts.title')}</div>
-        <div data-contributor-conflicts-status={mode} className="truncate text-[11px] text-muted-foreground">{t(`contributorConflicts.mode.${mode}`)}</div>
+    <Scope>
+      <div data-contributor-conflicts={project} className="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-[12.5px] font-medium text-foreground">{t('contributorConflicts.title')}</div>
+          <div data-contributor-conflicts-status={mode} className="truncate text-[11px] text-muted-foreground">{t(`contributorConflicts.mode.${mode}`)}</div>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)} className="shrink-0">
+          <span data-contributor-conflicts-configure="">{t('contributorConflicts.configure')}</span>
+        </Button>
+        {editing && (
+          <ModeDialog
+            project={project}
+            current={mode}
+            onClose={() => setEditing(false)}
+            onSaved={(next) => { setMode(next); setEditing(false); }}
+          />
+        )}
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)} className="shrink-0">
-        <span data-contributor-conflicts-configure="">{t('contributorConflicts.configure')}</span>
-      </Button>
-      {editing && (
-        <ModeDialog
-          project={project}
-          current={mode}
-          onClose={() => setEditing(false)}
-          onSaved={(next) => { setMode(next); setEditing(false); }}
-        />
-      )}
-    </div>
+    </Scope>
   );
 }

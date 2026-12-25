@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "Open pull requests": the pull requests open on the repository of ONE
  * project in `pr` mode, contributors' ones included, and the brief of their
@@ -24,44 +22,35 @@
  * pull requests, which nothing announces.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Copy, GitPullRequest, Loader2, MoreHorizontal, ScanSearch } from 'lucide-react';
-import * as Dropdown from '@radix-ui/react-dropdown-menu';
-import { toast } from 'sonner';
-import { Tile } from '@/components/tile';
-import { WIDGET_SELECT, WidgetButton, widgetButtonClass } from '@/components/widget-toolbar';
-import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { apiErrorMessage } from '@/lib/api-error';
-import { copyToClipboard } from '@/lib/clipboard';
-import { t } from '@/lib/i18n';
-import { NativeViewCover } from '@/lib/native-view-cover';
-import { cn } from '@/lib/utils';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { useWidgetAttention, useWidgetCount, useWidgetInFront } from '@/components/widget-host/widget-self';
-import { sharedGet } from '@/lib/shared-read';
 import {
-  anyReviewRunning, branchChip, branchLock, canReadPulls, filterByAuthor, forgetPullList, keepPullList, lastPullList, notePullsTried,
-  pullAuthors, pullMenuActions, pullRequestActions, pullsCheckedAt, reviewBadge, shouldReadPulls, HIDDEN_PULLS_CHECK_MS, type PullActionId, type PullBranchWork, type PullRequestItem, type PullRequestList, type PullWork,
-  type ReviewBadge,
-} from './pull-requests-model';
-import { diffLineKind, getLanding, type Landing } from './landing-api';
-import { DIFF_LINE_CLASS } from './landing-preview-dialog';
-import { JobDialog } from './job-dialog';
-import { useTodoOpener } from '@/components/kanban/todo-opener';
-import { proposalsForPull, waitingCount, type ForgeProposal } from './forge-proposals-api';
-import { ProposalChip } from './proposal-chip';
-import { PublishDialog, type PublishTarget } from './publish-dialog';
-import { useForgeProposals } from './use-forge-proposals';
-import { StackProjectPicker, useStackProject } from '@/components/kanban/git-stack-project';
-import { proposeAskContributor, proposeBranchUpdate } from './forge-branch-api';
-import { ConflictDialog } from './conflict-dialog';
-import { useLandingChanges, useLandingFallbackPoll, type LandingChange } from './landing-events';
-import { landsLocally, LocalLandingEmpty, useLandingMode } from './local-landing';
-import { onIntegrationChanged } from './project-integration-api';
-import { PullRequestDialog } from './pull-request-dialog';
-import { PullActionMenuItems, PullLinkItems } from './pull-request-actions';
+  copyToClipboard, Dropdown, sharedGet, StackProjectPicker, Tabs, TabsContent, TabsList, TabsTrigger, toast, useStackProject, WIDGET_SELECT,
+  WidgetButton, widgetButtonClass, type WidgetProps,
+} from '@timon/system';
+import {
+  apiErrorMessage, cn, Dialog, DialogContent, DialogDescription, DialogTitle, HUD_SURFACE, NativeViewCover, t, Tile, useTodoOpener,
+  useWidgetAttention, useWidgetCount, useWidgetInFront,
+} from '@timon/ui';
+import { ConflictDialog } from './conflict-dialog.js';
+import { proposeAskContributor, proposeBranchUpdate } from './forge-branch-api.js';
+import { proposalsForPull, waitingCount, type ForgeProposal } from './forge-proposals-api.js';
+import { JobDialog } from './job-dialog.js';
+import { diffLineKind, getLanding, type Landing } from './landing-api.js';
+import { useLandingChanges, useLandingFallbackPoll, type LandingChange } from './landing-events.js';
+import { DIFF_LINE_CLASS } from './landing-preview-dialog.js';
+import { landsLocally, LocalLandingEmpty, useLandingMode } from './local-landing.js';
+import { onIntegrationChanged } from './project-integration-api.js';
+import { ProposalChip } from './proposal-chip.js';
+import { PublishDialog, type PublishTarget } from './publish-dialog.js';
+import { PullActionMenuItems, PullLinkItems } from './pull-request-actions.js';
+import { PullRequestDialog } from './pull-request-dialog.js';
+import {
+  anyReviewRunning, branchChip, branchLock, canReadPulls, filterByAuthor, forgetPullList, HIDDEN_PULLS_CHECK_MS, keepPullList, lastPullList,
+  notePullsTried, pullAuthors, pullMenuActions, pullRequestActions, pullsCheckedAt, reviewBadge, shouldReadPulls, type PullActionId,
+  type PullBranchWork, type PullRequestItem, type PullRequestList, type PullWork, type ReviewBadge,
+} from './pull-requests-model.js';
+import { useForgeProposals } from './use-forge-proposals.js';
 
 /** How often a running review is asked for its verdict. */
 const RUNNING_POLL_MS = 15_000;

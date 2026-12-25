@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * `integration_changed`: the daemon's word that a job's landing moved (its
  * branch recorded, its pull request opened, merged or closed, its checks read
@@ -15,7 +13,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { sseOn } from '@/lib/sse-stream';
+import { sseOn } from '@timon/system';
 
 export const LANDING_EVENT = 'integration_changed';
 

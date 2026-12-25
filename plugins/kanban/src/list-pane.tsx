@@ -1,14 +1,11 @@
-'use client';
-
 /**
  * The list of the pipelines page (pipelines, step templates). Beside its
  * content in a wide pane; in a narrow one, folded behind a button naming what
  * is shown, and unfolded in the page's own flow so the page keeps one scroll.
  */
-import { useId, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { createElement, Fragment, useId, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn, t } from '@timon/ui';
 
 export function ListPane({ label, current, icon, dirty, children }: {
   label: string;

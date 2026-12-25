@@ -6,6 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { boardSource } from './board-test-dom';
 
 type Call = { url: string; method: string; body: unknown };
 
@@ -53,7 +54,7 @@ async function mount(integration: Record<string, unknown>, refuse = false) {
   setLocale('en');
   const slots = await import('@/lib/plugin-host/slots');
   slots.resetSlotsForTests();
-  const { ContributorConflictsSetting } = await import('./contributor-conflicts-setting');
+  const { ContributorConflictsSetting } = await boardSource('contributor-conflicts-setting');
   const dispose = slots.register({ slot: 'project.settings', pluginId: '@timon/kanban', key: 'contributor-conflicts' }, ContributorConflictsSetting);
   const { ProjectSettingsSlot } = await import('@/components/project-settings-slot');
   const root = createRoot(document.getElementById('root')!);

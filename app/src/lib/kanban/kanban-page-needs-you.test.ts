@@ -8,7 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
+import { boardSource } from './board-test-dom';
 
 const NOW = Date.UTC(2026, 10, 4, 12, 0);
 const ME = 'user-olivia';
@@ -82,12 +83,12 @@ async function mount(tasks: unknown[], steps: unknown[], search = '') {
   const { createRoot } = await import('react-dom/client');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { SearchParamsContext, PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { resetSlotsForTests } = await import('../../lib/plugin-host/slots');
+  const { resetSlotsForTests } = await import('../plugin-host/slots');
   const { setLocale, getLocale } = await import('@/lib/i18n');
   const previousLocale = getLocale();
   setLocale('en');
   resetSlotsForTests();
-  const { KanbanClient } = await import('./kanban-page');
+  const { KanbanClient } = await boardSource('kanban-page');
 
   const replaced: string[] = [];
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace(url: string) { replaced.push(url); } };

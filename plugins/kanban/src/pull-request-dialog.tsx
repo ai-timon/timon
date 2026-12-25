@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The host of a pull request's detail window (`kanban.pull.dialog`), opened by
  * a click on its row in the Pull requests widget. It reads GitHub's page
@@ -16,13 +14,13 @@
  * must not wait for it.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { PULL_REQUEST_DIALOG_SLOT } from '@/lib/plugin-host/slots';
-import { ProductPullRequestDialog } from './product-pull-request-dialog';
-import { PullRequestDialogContext, type PullRequestDialogValue, type PullRequestPageLoad } from '@/lib/kanban/pull-request-dialog-context';
-import { getCheckLog, getPullRequestDiff, getPullRequestPage } from './pull-request-page-api';
-import type { PullActionId, PullActions, PullRequestItem } from './pull-requests-model';
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  PULL_REQUEST_DIALOG_SLOT, PullRequestDialogContext, SlotSingle, useSlotEntries, type PullRequestDialogValue, type PullRequestPageLoad,
+} from '@timon/system';
+import { ProductPullRequestDialog } from './product-pull-request-dialog.js';
+import { getCheckLog, getPullRequestDiff, getPullRequestPage } from './pull-request-page-api.js';
+import type { PullActionId, PullActions, PullRequestItem } from './pull-requests-model.js';
 
 export function PullRequestDialog({ project, repo, pull, actions, onAction, onOpenJob, onOpenTodo, onClose }: {
   project: string;

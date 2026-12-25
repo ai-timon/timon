@@ -5,8 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pullMenuActions, pullRequestActions, type PullActions, type PullRequestItem } from './pull-requests-model';
-import { checkCounts, mergeState, type PageCheck } from './pull-request-page-api';
+import { pullMenuActions, pullRequestActions, type PullActions, type PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
+import { checkCounts, mergeState, type PageCheck } from '../../../../plugins/kanban/src/pull-request-page-api';
 
 function pull(extra: Partial<PullRequestItem> = {}): PullRequestItem {
   return {

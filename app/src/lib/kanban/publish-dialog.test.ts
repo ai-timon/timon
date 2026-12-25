@@ -12,9 +12,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType, ReactElement } from 'react';
-import { waitUntil } from '../../lib/test-wait';
-import type { ForgeProposal } from './forge-proposals-api';
-import type { Landing } from './landing-api';
+import { waitUntil } from '../test-wait';
+import type { ForgeProposal } from '../../../../plugins/kanban/src/forge-proposals-api';
+import type { Landing } from '../../../../plugins/kanban/src/landing-api';
+import { boardSource } from './board-test-dom';
 
 const ID = '0f9c2a54-61f7-4c55-9b0e-0d6b2f6c1e11';
 
@@ -100,7 +101,7 @@ const q = (selector: string) => document.querySelector<HTMLElement>(selector);
 const writes = (calls: Call[]) => calls.filter((c) => c.method !== 'GET');
 
 async function open(m: Awaited<ReturnType<typeof mount>>, extra: Record<string, unknown> = {}) {
-  const { PublishDialog } = await import('./publish-dialog');
+  const { PublishDialog } = await boardSource('publish-dialog');
   const events: string[] = [];
   await m.render(m.React.createElement(PublishDialog, {
     project: 'acme', proposalId: ID, onClose: () => events.push('close'), onChange: () => events.push('change'), ...extra,
@@ -148,7 +149,7 @@ test('closing an issue says why it closes, writes no comment, and leaves the iss
     return undefined;
   });
   try {
-    const { PublishDialog } = await import('./publish-dialog');
+    const { PublishDialog } = await boardSource('publish-dialog');
     const events: string[] = [];
     await m.render(m.React.createElement(PublishDialog, {
       project: 'acme', proposalId: ID, onClose: () => events.push('close'), onChange: () => events.push('change'),
@@ -187,7 +188,7 @@ test('deleting a landed branch names the branch and its commit, writes no commen
     return undefined;
   });
   try {
-    const { PublishDialog } = await import('./publish-dialog');
+    const { PublishDialog } = await boardSource('publish-dialog');
     await m.render(m.React.createElement(PublishDialog, { project: 'acme', proposalId: ID, onClose: () => undefined, onChange: () => undefined }));
     await m.until(() => !!q('[data-publish-delete-branch]'), 'what the deletion does');
     const dialog = q('[data-publish-dialog]')!.textContent ?? '';
@@ -332,7 +333,7 @@ test('a new comment on a pull request becomes a proposal, then is published; an 
 test('a plugin that takes forge.publish.dialog paints it from usePublishDialog', async () => {
   const m = await mount();
   try {
-    const { PublishDialog } = await import('./publish-dialog');
+    const { PublishDialog } = await boardSource('publish-dialog');
     const { usePublishDialog } = await import('@/lib/kanban/publish-dialog-context');
     const Acme: ComponentType = () => {
       const host = usePublishDialog();
@@ -380,7 +381,7 @@ test('the examples/plugin-publish-dialog template publishes the edited text with
       disposers.push(dispose);
       return dispose;
     } } });
-    const { PublishDialog } = await import('./publish-dialog');
+    const { PublishDialog } = await boardSource('publish-dialog');
     const events: string[] = [];
     await m.render(m.React.createElement(PublishDialog, { project: 'acme', proposalId: ID, onClose: () => events.push('close') }));
     const area = () => q('textarea[aria-label="Text to publish"]') as HTMLTextAreaElement | null;
@@ -402,7 +403,7 @@ test('the examples/plugin-publish-dialog template publishes the edited text with
 });
 
 test('which proposal waits on which row', async () => {
-  const { proposalsForLanding, proposalsForPull } = await import('./forge-proposals-api');
+  const { proposalsForLanding, proposalsForPull } = await boardSource('forge-proposals-api');
   const job = {
     id: 'j', project: 'acme', pr_number: 53, pr_url: 'https://github.com/ACME/app/pull/53',
     links: { todos: [], issues: [{ repo: 'acme/app', number: 209, url: null, todo_id: 1, closes: false }], series_id: null, pilot_mission_id: null },
@@ -431,7 +432,7 @@ test('a job\'s row says a publication waits, and opens it', async () => {
     return undefined;
   });
   try {
-    const { LandingWidget } = await import('./landing-widget');
+    const { LandingWidget } = await boardSource('landing-widget');
     const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
     // One tab of the Git stack: the widget asks for a dot on its tab too.
     const dots: Array<string | null> = [];

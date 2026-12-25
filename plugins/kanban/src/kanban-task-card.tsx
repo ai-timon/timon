@@ -1,46 +1,19 @@
-'use client';
-
+import { createElement, Fragment, useContext, type ReactNode } from 'react';
 import { Clock, GitMerge, Hourglass, Network, Paperclip, ShieldAlert, Square, SquareArrowOutUpRight, UserRound } from 'lucide-react';
-import { useContext, type ReactNode } from 'react';
-import { ClampedText } from '@/components/clamped-text';
-import { formatDateTime } from '@/lib/intl';
-import { BoardCard } from '@/components/board-card';
-import { ChatLink } from '@/components/chat/chat-link';
-import { RoleBadge } from '@/components/role-badge';
-import { StatusLabel } from '@/components/task-form/task-form-parts';
-import { ActiveAgentAvatar, AgentAvatar, type AgentIdentity } from '@/components/agent-avatar';
-import { daemonMessageText } from '@/lib/api-error';
-import { chatHref } from '@/lib/chat-island-params';
-import { t as i18n } from '@/lib/i18n';
-import { interruptionLabel } from '@/lib/interruption-labels';
 import {
-  blockedForLine,
-  dispatchWaitLine,
-  formatRunningFor,
-  formatScheduled,
-  parseDeps,
-  pendingPermissionLine,
-  priorityTone,
-  unblocksCount,
-  waitingOnCount,
-  type PriorityTone,
-} from '@/lib/kanban-card';
-import { waitsForPerson } from '@/lib/kanban-columns';
-import { canMarkMerged } from '@/lib/mark-merged';
-import { approvalPill } from '@/lib/task-approval';
-import { effectiveProgress } from '@/lib/project-todo-tags';
-import { hasSeriesGraph } from '@/lib/series-graph';
-import { taskRunAgent } from '@/lib/task-runner';
-import { useAgentLabels } from '@/lib/agent-label';
-import { cn } from '@/lib/utils';
-import type { CatalogTarget } from '@/components/model-picker';
-import { AnswerStepContext, NeedsYouCard } from './needs-you-card';
-import { MetaBadge, ProgressBadge, UrgencyBadge } from './project-todo-tag-chips';
-import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
-import { TaskLinksBadge } from './task-links-badge';
-import { TaskParamsBadge } from './task-params-badge';
-import { TaskRunnerBadge } from './task-runner-badge';
-import type { Task } from '@/lib/kanban/kanban-task';
+  ActiveAgentAvatar, AgentAvatar, approvalPill, blockedForLine, canMarkMerged, chatHref, ChatLink, ClampedText, daemonMessageText,
+  dispatchWaitLine, effectiveProgress, formatRunningFor, formatScheduled, interruptionLabel, parseDeps, pendingPermissionLine, priorityTone,
+  RoleBadge, StatusLabel, taskRunAgent, unblocksCount, useAgentLabels, waitingOnCount, type AgentIdentity, type CatalogTarget, type PriorityTone,
+  type ProjectTodo, type Task,
+} from '@timon/system';
+import { BoardCard, cn, formatDateTime, t as i18n } from '@timon/ui';
+import { waitsForPerson } from './kanban-columns.js';
+import { AnswerStepContext, NeedsYouCard } from './needs-you-card.js';
+import { MetaBadge, ProgressBadge, UrgencyBadge } from './project-todo-tag-chips.js';
+import { hasSeriesGraph } from './series-graph.js';
+import { TaskLinksBadge } from './task-links-badge.js';
+import { TaskParamsBadge } from './task-params-badge.js';
+import { TaskRunnerBadge } from './task-runner-badge.js';
 
 const PRIORITY_CLASS: Record<PriorityTone, string> = {
   low: 'text-muted-foreground/70',

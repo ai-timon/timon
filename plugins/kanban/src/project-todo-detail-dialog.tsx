@@ -1,30 +1,15 @@
-'use client';
-
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
+import { createElement, Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Eye, FolderGit2, Pencil, Send } from 'lucide-react';
-import { AttachmentsField, pastedFiles } from '@/components/attachments-field';
-import { BrandMark } from '@/components/brand-mark';
-import { DetailShell } from '@/components/detail-shell';
-import { useAttachmentItems } from '@/components/use-attachment-items';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { mdToSafeHtml } from '@/lib/markdown';
-import { formatDateTime } from '@/lib/intl';
-import { useBackendCatalog } from '@/lib/backends';
-import { taskRunView, type TaskRunSource } from '@/lib/task-runner';
-import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
-import { ExternalLink } from './project-todo-links';
-import { t } from '@/lib/i18n';
-import { effectiveProgress, type TodoProgress, type TodoUrgency } from '@/lib/project-todo-tags';
-import { AuthorBadge, MetaBadge, ProgressMenu, UrgencyMenu } from './project-todo-tag-chips';
-import { TodoBadgeSlot } from '@/components/kanban/todo-badge-slot';
-import { TodoLandingSlot } from './todo-landing-slot';
-import { TodoOriginChips } from './todo-issue-chips';
-import { TodoDetailSlot } from '@/components/kanban/todo-detail-slot';
-import { RailGroup, TodoFormClose } from './todo-form-parts';
-import { useTodoForm, type TodoFormValue } from '@/lib/kanban/todo-form-context';
+import {
+  AttachmentsField, effectiveProgress, mdToSafeHtml, pastedFiles, taskRunView, Textarea, toast, TodoBadgeSlot, TodoDetailSlot,
+  useAttachmentItems, type ProjectTodo, type TaskRunSource, type TodoFormValue, type TodoProgress, type TodoUrgency,
+} from '@timon/system';
+import { BrandMark, Button, DetailShell, formatDateTime, Input, t, useBackendCatalog, useTodoForm } from '@timon/ui';
+import { ExternalLink } from './project-todo-links.js';
+import { AuthorBadge, MetaBadge, ProgressMenu, UrgencyMenu } from './project-todo-tag-chips.js';
+import { RailGroup, TodoFormClose } from './todo-form-parts.js';
+import { TodoOriginChips } from './todo-issue-chips.js';
+import { TodoLandingSlot } from './todo-landing-slot.js';
 
 /** A date and its time in the interface language, or "—" when absent (the `done_at` of an open idea). */
 function when(ts: number | null): string {

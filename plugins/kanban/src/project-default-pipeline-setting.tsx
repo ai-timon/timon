@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The project's row "Default pipeline" (`project.settings`, beside the
  * pipeline adjustments): the Kanban pipeline its new tasks and series start in
@@ -14,22 +12,17 @@
  * Writing it needs `projects:manage`; without it the row reads.
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { createElement, useCallback, useEffect, useState, type ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { useAgentIdentities } from '@/components/agent-avatar';
-import { useProjectSettings } from '@/components/project-settings-slot';
-import { CrewStack, crewFaces } from '@/components/crew-stack';
-import { useCan } from '@/hooks/use-me';
-import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import { blocCrew } from '@/lib/series-plan-crew';
-import { planPipelineOptions, projectDefaultRefusalText, type ProjectDefaultRefusal } from '@/lib/series-plan-pipelines';
-import { pipelineName, stepTitle } from './product-pipeline-editor';
-import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
+  blocCrew, crewFaces, CrewStack, DropdownMenuRadioGroup, DropdownMenuRadioItem, planPipelineOptions, projectDefaultRefusalText,
+  responseErrorMessage, useAgentIdentities, useCan, type KanbanPipelineView, type ProjectDefaultRefusal,
+} from '@timon/system';
+import {
+  apiErrorMessage, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, t, useProjectSettings,
+} from '@timon/ui';
+import { pipelineName, stepTitle } from './product-pipeline-editor.js';
+import { Scope } from './scope.js';
 
 type ProjectDefaultRead = { pipeline: string | null; refusal: ProjectDefaultRefusal | null };
 type ListRead = { pipelines: KanbanPipelineView[]; projectDefault: ProjectDefaultRead | null };
@@ -132,61 +125,63 @@ export function ProjectDefaultPipelineSetting(): ReactElement | null {
   };
 
   return (
-    <div data-project-default-pipeline={project} className="flex min-w-0 flex-col gap-1 rounded-md px-2.5 py-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] font-medium text-foreground">{t('kanbanPipelines.projectDefault.rowTitle')}</div>
-          <div data-project-default-name={id ?? ''} className="truncate text-[11px] text-muted-foreground">
-            {name ?? t('kanbanPipelines.projectDefault.none')}
-            {current && current.steps.length > 0 && <span> · {stepsLine(current)}</span>}
+    <Scope>
+      <div data-project-default-pipeline={project} className="flex min-w-0 flex-col gap-1 rounded-md px-2.5 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-[12.5px] font-medium text-foreground">{t('kanbanPipelines.projectDefault.rowTitle')}</div>
+            <div data-project-default-name={id ?? ''} className="truncate text-[11px] text-muted-foreground">
+              {name ?? t('kanbanPipelines.projectDefault.none')}
+              {current && current.steps.length > 0 && <span> · {stepsLine(current)}</span>}
+            </div>
           </div>
-        </div>
-        {crew.length > 0 && <CrewStack bloc={name ?? ''} faces={crew} />}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" data-project-default-open disabled={saving} className="shrink-0"
-              aria-label={t('kanbanPipelines.projectDefault.change')}>
-              {t('kanbanPipelines.projectDefault.choose')}<ChevronDown aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80 max-w-[90vw]">
-            <DropdownMenuLabel>{t('kanbanPipelines.projectDefault.menuLabel')}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={id ?? ''} onValueChange={(v) => void pick(v)}>
-              {options.map((o) => (
-                <DropdownMenuRadioItem key={o.id} value={o.id} data-project-default-choice={o.id}
-                  disabled={!canWrite || !!o.unavailable || o.id === 'code-group'}>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{pipelineName(o)}</span>
-                    {(o.unavailable || o.id === 'code-group') && (
-                      <span className="text-[11px] text-muted-foreground">
-                        {o.unavailable ? defaultRefusalText({ pipeline: o.id, reason: 'unavailable', unavailable: o.unavailable })
-                          : t('kanbanPipelines.projectDefault.grouped')}
-                      </span>
-                    )}
-                  </span>
+          {crew.length > 0 && <CrewStack bloc={name ?? ''} faces={crew} />}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" size="sm" data-project-default-open disabled={saving} className="shrink-0"
+                aria-label={t('kanbanPipelines.projectDefault.change')}>
+                {t('kanbanPipelines.projectDefault.choose')}<ChevronDown aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80 max-w-[90vw]">
+              <DropdownMenuLabel>{t('kanbanPipelines.projectDefault.menuLabel')}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={id ?? ''} onValueChange={(v) => void pick(v)}>
+                {options.map((o) => (
+                  <DropdownMenuRadioItem key={o.id} value={o.id} data-project-default-choice={o.id}
+                    disabled={!canWrite || !!o.unavailable || o.id === 'code-group'}>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{pipelineName(o)}</span>
+                      {(o.unavailable || o.id === 'code-group') && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {o.unavailable ? defaultRefusalText({ pipeline: o.id, reason: 'unavailable', unavailable: o.unavailable })
+                            : t('kanbanPipelines.projectDefault.grouped')}
+                        </span>
+                      )}
+                    </span>
+                  </DropdownMenuRadioItem>
+                ))}
+                <DropdownMenuRadioItem value="" data-project-default-choice="" disabled={!canWrite}>
+                  {t('kanbanPipelines.projectDefault.clear')}
                 </DropdownMenuRadioItem>
-              ))}
-              <DropdownMenuRadioItem value="" data-project-default-choice="" disabled={!canWrite}>
-                {t('kanbanPipelines.projectDefault.clear')}
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            {/* A plain link: the settings may have no router. */}
-            <DropdownMenuItem asChild>
-              <a href={`/kanban/pipelines?project=${encodeURIComponent(project)}`} data-project-default-page>
-                {t('kanbanPipelines.adjust.openPage')}
-              </a>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              </DropdownMenuRadioGroup>
+              {/* A plain link: the settings may have no router. */}
+              <DropdownMenuItem asChild>
+                <a href={`/kanban/pipelines?project=${encodeURIComponent(project)}`} data-project-default-page>
+                  {t('kanbanPipelines.adjust.openPage')}
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <p className="m-0 text-[11px] text-muted-foreground">{t('kanbanPipelines.projectDefault.hint')}</p>
+        {refusal && (
+          <p role="status" data-project-default-refused={refusal.reason} className="m-0 text-[11px] text-amber-700 dark:text-amber-300">
+            {t('kanbanPipelines.projectDefault.refused', { reason: defaultRefusalText(refusal) })}
+          </p>
+        )}
+        {!canWrite && <p className="m-0 text-[11px] text-muted-foreground">{t('kanbanPipelines.projectDefault.noRight')}</p>}
+        {error && <p role="alert" data-project-default-error className="m-0 text-[11px] text-destructive">{error}</p>}
       </div>
-      <p className="m-0 text-[11px] text-muted-foreground">{t('kanbanPipelines.projectDefault.hint')}</p>
-      {refusal && (
-        <p role="status" data-project-default-refused={refusal.reason} className="m-0 text-[11px] text-amber-700 dark:text-amber-300">
-          {t('kanbanPipelines.projectDefault.refused', { reason: defaultRefusalText(refusal) })}
-        </p>
-      )}
-      {!canWrite && <p className="m-0 text-[11px] text-muted-foreground">{t('kanbanPipelines.projectDefault.noRight')}</p>}
-      {error && <p role="alert" data-project-default-error className="m-0 text-[11px] text-destructive">{error}</p>}
-    </div>
+    </Scope>
   );
 }

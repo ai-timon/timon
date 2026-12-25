@@ -4,14 +4,16 @@
  * out of the component: the author filter and the verdict a row shows.
  */
 
-import { currentAccount, onAccountChange } from '@/lib/account-change';
-import type { BranchLock } from './forge-branch-api';
-import type { LandingModeRead } from './project-integration-api';
-import type { PullAction, PullActionBlock, PullActionId, PullActions, PullBranchWork, PullRequestItem, ReviewVerdict } from '@/lib/kanban/pull-request-types';
+import {
+  currentAccount, onAccountChange, type PullAction, type PullActionBlock, type PullActionId, type PullActions, type PullBranchWork,
+  type PullRequestItem, type ReviewVerdict,
+} from '@timon/system';
+import type { BranchLock } from './forge-branch-api.js';
+import type { LandingModeRead } from './project-integration-api.js';
 
 export type {
   PullAction, PullActionBlock, PullActionId, PullActions, PullBranchWork, PullRequestItem, PullRequestLinks, PullReview, ReviewState, ReviewVerdict,
-} from '@/lib/kanban/pull-request-types';
+} from '@timon/system';
 
 export type PullRequestList = { repo: string; pulls: PullRequestItem[] };
 

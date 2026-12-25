@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * What a `forge.conflict.dialog` occupant reads (`conflict-dialog.tsx`): the
  * resolution being prepared and the host's gestures. Internal for now: the
@@ -9,7 +7,7 @@
  */
 
 import { createContext, useContext } from 'react';
-import type { ConflictView, FileResolution, ResolutionDiff } from './forge-branch-api';
+import type { ConflictView, FileResolution, ResolutionDiff } from './forge-branch-api.js';
 
 export type ConflictLoad = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' };
 export type ConflictBusy = { what: 'file' | 'suggest' | 'propose' | 'discard'; path?: string } | null;

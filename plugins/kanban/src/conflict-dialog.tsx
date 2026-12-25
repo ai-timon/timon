@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The host of "Resolve the conflict" (`forge.conflict.dialog`) of a
  * contributor's pull request (`docs/FORGE-FLOW-PLAN.md` §3.3, §6): the daemon
@@ -11,18 +9,16 @@
  * only its registered fallback holds the slot.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { CONFLICT_DIALOG_SLOT } from '@/lib/plugin-host/slots';
-import { t } from '@/lib/i18n';
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { CONFLICT_DIALOG_SLOT, SlotSingle, toast, useSlotEntries } from '@timon/system';
+import { t } from '@timon/ui';
+import { ConflictDialogContext, type ConflictBusy, type ConflictDialogValue, type ConflictLoad } from './conflict-dialog-context.js';
 import {
-  discardConflict, getConflict, prepareConflict, proposeResolution, resolveFile, suggestResolution,
-  type ConflictView, type FileResolution, type ResolutionDiff,
-} from './forge-branch-api';
-import { projectAccount } from './forge-proposals-api';
-import { ConflictDialogContext, type ConflictBusy, type ConflictDialogValue, type ConflictLoad } from './conflict-dialog-context';
-import { ProductConflictDialog } from './product-conflict-dialog';
+  discardConflict, getConflict, prepareConflict, proposeResolution, resolveFile, suggestResolution, type ConflictView, type FileResolution,
+  type ResolutionDiff,
+} from './forge-branch-api.js';
+import { projectAccount } from './forge-proposals-api.js';
+import { ProductConflictDialog } from './product-conflict-dialog.js';
 
 export type ConflictDialogProps = {
   project: string;

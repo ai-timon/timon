@@ -12,9 +12,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { toast } from 'sonner';
-import { waitUntil } from '../../lib/test-wait';
-import { templateBody, templateChanged, type StepTemplateView } from './step-library-api';
-import { changeTemplateAgentType, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from './step-library-model';
+import { waitUntil } from '../test-wait';
+import { templateBody, templateChanged, type StepTemplateView } from '../../../../plugins/kanban/src/step-library-api';
+import { changeTemplateAgentType, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from '../../../../plugins/kanban/src/step-library-model';
+import { boardSource } from './board-test-dom';
 
 /** The daemon's built-in templates, as `GET /api/kanban/steps` answers them. */
 async function builtins(): Promise<StepTemplateView[]> {
@@ -119,8 +120,8 @@ async function mount(options: { can?: boolean; respond?: (sent: Sent) => Respons
   const previousLocale = getLocale();
   setLocale('en');
   await (await import('@/hooks/use-me')).refreshMe();
-  const { StepLibrary } = await import('./step-library');
-  const { KanbanPipelinesPage } = await import('./pipelines-page');
+  const { StepLibrary } = await boardSource('step-library');
+  const { KanbanPipelinesPage } = await boardSource('pipelines-page');
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);
   const render = async () => {
@@ -296,7 +297,7 @@ test('an agent\'s change opened in the library: asks before replacing a draft, s
     },
   });
   const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
-  const { handOff } = await import('./proposal-handoff');
+  const { handOff } = await boardSource('proposal-handoff');
   const asked: string[] = [];
   let answer = false;
   answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
@@ -335,7 +336,7 @@ test('an agent\'s change opened in the library: asks before replacing a draft, s
 test('an agent\'s change of a template since deleted and created again is not opened in the library', async (t) => {
   const toasts = t.mock.method(toast, 'error', () => '');
   const m = await mount();
-  const { handOff } = await import('./proposal-handoff');
+  const { handOff } = await boardSource('proposal-handoff');
   const instructions = () => (document.querySelector('[data-edit-instructions]') as HTMLTextAreaElement | null)?.value;
   try {
     await m.render();
@@ -367,7 +368,7 @@ test('a change opened in the library saves naming the template it was proposed a
       return Response.json({ template: { ...SECURITY, version: 4, instructions: 'Plain save.' } });
     },
   });
-  const { handOff } = await import('./proposal-handoff');
+  const { handOff } = await boardSource('proposal-handoff');
   try {
     await m.render();
     await m.until(() => items().includes('security'), 'the library');

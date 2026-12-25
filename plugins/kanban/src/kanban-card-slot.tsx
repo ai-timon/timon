@@ -1,10 +1,6 @@
-'use client';
-
-import type { ReactElement } from 'react';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { KANBAN_CARD_SLOT } from '@/lib/plugin-host/slots';
-import { KanbanCardProvider, type KanbanCardValue } from '@/lib/kanban/kanban-card-context';
-import { ProductKanbanCard } from './product-kanban-card';
+import { createElement, type ReactElement } from 'react';
+import { KANBAN_CARD_SLOT, KanbanCardProvider, SlotSingle, useSlotEntries, type KanbanCardValue } from '@timon/system';
+import { ProductKanbanCard } from './product-kanban-card.js';
 
 /**
  * One item's tile: the occupant of `kanban.card` — the plugin that took it,

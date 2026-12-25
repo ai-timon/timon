@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The quick entry of an idea: the product's `todo.form` in creation (TODO
  * #837), laid out on `DetailShell` inside the host's `DetailFrame`.
@@ -14,19 +12,13 @@
  * asking the agent, and that is its whole point.
  */
 
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { toast } from 'sonner';
-import { AttachmentsField, pastedFiles } from '@/components/attachments-field';
-import { DetailShell } from '@/components/detail-shell';
-import { useAttachmentItems } from '@/components/use-attachment-items';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { t } from '@/lib/i18n';
-import type { TodoProgress, TodoUrgency } from '@/lib/project-todo-tags';
-import { ProgressPicker, UrgencyPicker } from './project-todo-tag-chips';
-import { RailGroup, TodoFormClose } from './todo-form-parts';
-import { useTodoForm, type TodoFormValue } from '@/lib/kanban/todo-form-context';
+import { createElement, Fragment, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  AttachmentsField, pastedFiles, Textarea, toast, useAttachmentItems, type TodoFormValue, type TodoProgress, type TodoUrgency,
+} from '@timon/system';
+import { Button, DetailShell, Input, t, useTodoForm } from '@timon/ui';
+import { ProgressPicker, UrgencyPicker } from './project-todo-tag-chips.js';
+import { RailGroup, TodoFormClose } from './todo-form-parts.js';
 
 function Champ({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (

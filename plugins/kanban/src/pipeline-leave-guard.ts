@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Asks before leaving a page that holds unsaved changes, in exactly two cases:
  *   - the page is closed or reloaded (or an address typed), through
@@ -18,8 +16,7 @@
  * comes back.
  */
 import { useEffect } from 'react';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { t } from '@/lib/i18n';
+import { confirmAction, t } from '@timon/ui';
 
 type Click = Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'target'>;
 

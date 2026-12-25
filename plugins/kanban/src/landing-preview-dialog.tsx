@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's job dialog (`kanban.job.dialog`, host `job-dialog.tsx`): what
  * the job's pull request brings (the diff, file by file, and the commits),
@@ -17,22 +15,19 @@
  * painted only once unfolded.
  */
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, CircleDot, CircleMinus, ExternalLink, GitPullRequest, LoaderCircle, MessageSquare, RefreshCw } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
-import { WidgetButton, widgetButtonClass } from '@/components/widget-toolbar';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { safeHref } from './project-todo-links';
-import { useJobDialog, type JobDialogValue } from '@/lib/kanban/job-dialog-context';
+import { createElement, Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import {
-  diffLineKind, landsInPlace, mainRepair, NO_LINKS, patchBody, previewLanding, repairsSpent,
-  type CheckStatus, type DiffLineKind, type Landing, type LandingPreview, type LinkedIssue, type Precheck, type PreviewFile,
-} from './landing-api';
-import { RepairIcon, repairHint, repairLabel } from './landing-repair';
-import { LandIcon, landLabel, prTitle } from './landing-land';
+  ChevronRight, CircleAlert, CircleCheck, CircleDot, CircleMinus, ExternalLink, GitPullRequest, LoaderCircle, MessageSquare, RefreshCw,
+} from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger, WidgetButton, widgetButtonClass, type JobDialogValue } from '@timon/system';
+import { cn, Dialog, DialogContent, DialogDescription, DialogTitle, Input, t, useJobDialog } from '@timon/ui';
+import {
+  diffLineKind, landsInPlace, mainRepair, NO_LINKS, patchBody, previewLanding, repairsSpent, type CheckStatus, type DiffLineKind, type Landing,
+  type LandingPreview, type LinkedIssue, type Precheck, type PreviewFile,
+} from './landing-api.js';
+import { LandIcon, landLabel, prTitle } from './landing-land.js';
+import { repairHint, RepairIcon, repairLabel } from './landing-repair.js';
+import { safeHref } from './project-todo-links.js';
 
 /** How each kind of diff line is painted, here and in the open pull requests' dialog. */
 export const DIFF_LINE_CLASS: Record<DiffLineKind, string> = {

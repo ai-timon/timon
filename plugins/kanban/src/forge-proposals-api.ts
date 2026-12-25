@@ -7,13 +7,11 @@
  * A write needs a signed-in person: the daemon refuses it from anyone else
  * (`person_required`), so nothing here ever publishes on its own.
  */
-import { apiErrorMessage, parseApiError } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import type { Answer } from './landing-api';
-import type { Landing } from './landing-api';
-import type { ForgeProposal, ForgeTargetType } from '@/lib/kanban/forge-proposal-types';
+import type { ForgeProposal, ForgeTargetType } from '@timon/system';
+import { apiErrorMessage, parseApiError, t } from '@timon/ui';
+import type { Answer, Landing } from './landing-api.js';
 
-export type { ForgeProposal, ForgeProposalKind, ForgeProposalState, ForgeProposalTrigger, ForgeTargetType } from '@/lib/kanban/forge-proposal-types';
+export type { ForgeProposal, ForgeProposalKind, ForgeProposalState, ForgeProposalTrigger, ForgeTargetType } from '@timon/system';
 
 /** Mirror of the daemon's `FORGE_PROPOSAL_BODY_LIMIT` (`ISSUE_COMMENT_LIMIT`). */
 export const PROPOSAL_BODY_LIMIT = 8000;

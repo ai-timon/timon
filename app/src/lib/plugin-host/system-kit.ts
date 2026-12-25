@@ -35,6 +35,8 @@ import type { ClientContext } from './loader';
 import type { PageOptions, WidgetOptions } from './slots';
 import { PACKAGE_SCOPE, PackageScopeContext } from './package-scope';
 
+export * from './system-kit-board';
+export { registerProposalKind } from '@/components/chat/packaged-proposal-kinds';
 export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
@@ -226,7 +228,11 @@ export type ProductPage = {
   /** How the island workspace paints it. */
   options?: PageOptions;
   /** Absent: a page reached from elsewhere, without an entry. */
-  nav?: { label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string };
+  nav?: {
+    label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string;
+    /** Routes below this one with an entry of their own: this entry stays unlit there. */
+    exceptRoutes?: readonly string[];
+  };
 };
 
 /**
@@ -243,9 +249,9 @@ export function registerProductPage(ctx: ClientContext, page: ProductPage): void
     () => ctx.slots.register(slot, Component),
   ));
   if (!nav) return;
-  const { label, icon, order, zone } = nav;
+  const { label, icon, order, zone, exceptRoutes } = nav;
   ctx.effect(() => nameNavPage(route, label));
-  const Entry = () => createElement(NavLink, { href: route, label: label(), icon });
+  const Entry = () => createElement(NavLink, { href: route, label: label(), icon, exceptRoutes });
   ctx.effect(() => whileAllowed(
     (caps) => isZoneVisible(caps, zone) && isNavSurfaceAllowed(caps, route, ctx.id),
     () => ctx.slots.register({ slot: 'nav.item', key: route, order }, Entry),

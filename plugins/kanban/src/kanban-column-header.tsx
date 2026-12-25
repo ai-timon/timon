@@ -1,7 +1,5 @@
-'use client';
-
-import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import { createElement, type ReactNode } from 'react';
+import { cn } from '@timon/ui';
 
 /**
  * Head of a Kanban column: colour dot, label, real count. Shared by the status

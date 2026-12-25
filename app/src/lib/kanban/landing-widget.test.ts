@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Landing, LandingPreview } from './landing-api';
+import type { Landing, LandingPreview } from '../../../../plugins/kanban/src/landing-api';
+import { boardSource } from './board-test-dom';
 
 /**
  * The jobs widget: one row per job with its state and checks, in groups by
@@ -86,7 +87,7 @@ async function show(run: (ctx: Ctx) => Promise<void>) {
     return Response.json({});
   });
   const { createRoot } = await import('react-dom/client');
-  const { LandingWidget } = await import('./landing-widget');
+  const { LandingWidget } = await boardSource('landing-widget');
   const root = createRoot(document.getElementById('root')!);
   try {
     await React.act(async () => {
@@ -179,7 +180,7 @@ test('the preview shows the diff, the commits and the dry pre-checks', async () 
 });
 
 test('diff lines, patch bodies and the jobs to refresh', async () => {
-  const { diffLineKind, patchBody, landingsToRefresh } = await import('./landing-api');
+  const { diffLineKind, patchBody, landingsToRefresh } = await boardSource('landing-api');
   assert.equal(diffLineKind('+++ b/x'), 'meta');
   assert.equal(diffLineKind('+x'), 'add');
   assert.equal(diffLineKind('-x'), 'del');
@@ -190,7 +191,7 @@ test('diff lines, patch bodies and the jobs to refresh', async () => {
 });
 
 test('the groups: what needs a gesture first, landed jobs for a week only', async () => {
-  const { groupLandings, landingGroup, landingAction, LANDED_WINDOW_MS } = await import('./landing-api');
+  const { groupLandings, landingGroup, landingAction, LANDED_WINDOW_MS } = await boardSource('landing-api');
   const now = 10 * LANDED_WINDOW_MS;
   const at = (l: Landing, updated: number): Landing => ({ ...l, updated_at: updated });
   const clean: Landing = {

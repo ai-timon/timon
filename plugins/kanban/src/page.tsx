@@ -1,6 +1,5 @@
-'use client';
-
-import { KanbanClient } from './kanban-page';
+import { createElement } from 'react';
+import { KanbanClient } from './kanban-page.js';
 
 export function KanbanPage(): React.ReactElement {
   return (

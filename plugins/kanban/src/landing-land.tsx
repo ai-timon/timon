@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Landing a job the planner kept on its branch (`POST …/landings/:id/land`):
  * its name, its icon, why it cannot start yet, and the gesture the Jobs
@@ -14,12 +12,11 @@
  * A job whose pull request was closed without a merge gets a new one.
  */
 
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { ArrowUpToLine, GitMerge, GitPullRequestArrow, LoaderCircle } from 'lucide-react';
-import { toast } from 'sonner';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { t } from '@/lib/i18n';
-import { landJob, landsInPlace, type Landing, type LandOutcome, type LandRequest } from './landing-api';
+import { toast } from '@timon/system';
+import { confirmAction, t } from '@timon/ui';
+import { landJob, landsInPlace, type Landing, type LandOutcome, type LandRequest } from './landing-api.js';
 
 /** "Merge into main", "Open the PR", or "Open a new PR" after a closed one. */
 export function landLabel(landing: Landing): string {

@@ -7,9 +7,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
-import { waitUntil } from '../../lib/test-wait';
-import { filterByLanding, showLandingFilter } from '../../lib/project-todo-filter';
+import { waitUntil } from '../test-wait';
+import { filterByLanding, showLandingFilter } from '../project-todo-filter';
 import type { ProjectTodo, TodoLanding, TodoLandingJob } from '@/lib/kanban/project-todo-types';
+import { boardSource } from './board-test-dom';
 
 const job = (state: TodoLandingJob['state'], branch: string, prNumber: number | null = null): TodoLandingJob => ({
   state, branch, prNumber, prUrl: prNumber === null ? null : `https://github.com/acme/app/pull/${prNumber}`,
@@ -118,7 +119,7 @@ const IDEAS = [
 test('the product badge says each state, and opens its job rather than the browser', async () => {
   const m = await mount();
   try {
-    const { TodoLandingSlot } = await import('./todo-landing-slot');
+    const { TodoLandingSlot } = await boardSource('todo-landing-slot');
     await m.render(m.React.createElement('div', null, IDEAS.map((it) =>
       m.React.createElement('div', { key: it.id, 'data-idea': it.id }, m.React.createElement(TodoLandingSlot, { item: it })))));
     const badge = (id: number) => document.querySelector(`[data-idea="${id}"] [data-todo-landing]`);
@@ -141,7 +142,7 @@ test('the product badge says each state, and opens its job rather than the brows
 test('several jobs: the worst one shows, every one is named', async () => {
   const m = await mount();
   try {
-    const { TodoLandingSlot } = await import('./todo-landing-slot');
+    const { TodoLandingSlot } = await boardSource('todo-landing-slot');
     await m.render(m.React.createElement(TodoLandingSlot, { item: IDEAS[6]! }));
     const chip = document.querySelector('[data-todo-landing]');
     assert.equal(chip?.getAttribute('data-todo-landing'), 'pending');
@@ -157,8 +158,8 @@ test('several jobs: the worst one shows, every one is named', async () => {
 test('a plugin that takes kanban.todo.landing paints in place of the product, from useTodoItem', async () => {
   const m = await mount();
   try {
-    const { TodoLandingSlot } = await import('./todo-landing-slot');
-    const { ProductTodoLanding } = await import('./product-todo-landing');
+    const { TodoLandingSlot } = await boardSource('todo-landing-slot');
+    const { ProductTodoLanding } = await boardSource('product-todo-landing');
     const { useTodoItem } = await import('@/components/kanban/todo-badge-slot');
     m.slots.register({ slot: 'kanban.todo.landing', fallback: true, pluginId: '@timon/kanban' }, ProductTodoLanding);
     const Acme: ComponentType = () => {
@@ -189,7 +190,7 @@ test('a plugin that takes kanban.todo.landing paints in place of the product, fr
 test('the TO DO widget filters on an open or a missing pull request', async () => {
   const m = await mount(IDEAS);
   try {
-    const { ProjectTodoTile } = await import('./project-todo-tile');
+    const { ProjectTodoTile } = await boardSource('project-todo-tile');
     await m.render(m.React.createElement(ProjectTodoTile, {
       scope: { kind: 'project', slug: 'timon' }, titre: 'Project TO DO', handle: null, realtime: { subscribe: () => () => {} }, editing: false,
     } as never));
@@ -224,7 +225,7 @@ test('filter helpers: a single state, shown once an idea could match', () => {
 test('a click on the badge of a TO DO line opens the job dialog, not the idea', async () => {
   const m = await mount(IDEAS);
   try {
-    const { ProjectTodoTile } = await import('./project-todo-tile');
+    const { ProjectTodoTile } = await boardSource('project-todo-tile');
     await m.render(m.React.createElement(ProjectTodoTile, {
       scope: { kind: 'project', slug: 'timon' }, titre: 'Project TO DO', handle: null, realtime: { subscribe: () => () => {} }, editing: false,
     } as never));
@@ -245,7 +246,7 @@ test('a badge that knows its job opens it by id, with no lookup by branch', asyn
   withId.jobs = [withId];
   const m = await mount();
   try {
-    const { TodoLandingSlot } = await import('./todo-landing-slot');
+    const { TodoLandingSlot } = await boardSource('todo-landing-slot');
     const original = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = String(input);
@@ -265,8 +266,8 @@ test('a badge that knows its job opens it by id, with no lookup by branch', asyn
 test('an idea shows its GitHub issues and whether a connector wrote it', async () => {
   const m = await mount();
   try {
-    const { TodoBadges, TodoMeta } = await import('./todo-card-parts');
-    const { todoIssues, todoIsExternal } = await import('./todo-issue-chips');
+    const { TodoBadges, TodoMeta } = await boardSource('todo-card-parts');
+    const { todoIssues, todoIsExternal } = await boardSource('todo-issue-chips');
     const link = (provider: string, ref: string, url: string | null, plugin_id: string | null) =>
       ({ provider, ref, url, label: null, plugin_id, created_at: 1 });
     const imported: ProjectTodo = {
@@ -313,7 +314,7 @@ test('a publication waiting on an idea\'s issue or its pull request shows on its
   ];
   const m = await mount();
   try {
-    const { TodoBadges, useTodoHasBadges } = await import('./todo-card-parts');
+    const { TodoBadges, useTodoHasBadges } = await boardSource('todo-card-parts');
     const github = { provider: 'github', ref: 'acme/app#212', url: 'https://github.com/acme/app/issues/212', label: null, plugin_id: null, created_at: 1 };
     const linked: ProjectTodo = { ...idea(10, landing(job('open', 'feat/open', 12))), links: [github] };
     const quiet: ProjectTodo = { ...idea(11, null), links: [{ ...github, ref: 'acme/app#5', url: null }] };

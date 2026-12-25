@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Repairing one of our jobs (`POST …/landings/:id/repairs`): the icon of each
  * kind, its name, the counter chip, and the gesture the Jobs widget and the
@@ -7,12 +5,11 @@
  * reads the forge again and refuses when there is nothing to fix.
  */
 
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { GitMerge, LoaderCircle, MessageSquareText, Wrench } from 'lucide-react';
-import { toast } from 'sonner';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { repairsSpent, requestLandingRepair, type Landing, type RepairKind } from './landing-api';
+import { toast } from '@timon/system';
+import { cn, t } from '@timon/ui';
+import { repairsSpent, requestLandingRepair, type Landing, type RepairKind } from './landing-api.js';
 
 const ICONS: Record<RepairKind, typeof Wrench> = { checks: Wrench, comments: MessageSquareText, conflict: GitMerge };
 

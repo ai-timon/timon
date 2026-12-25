@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Opens the "Publish on GitHub" dialog over any page when the address asks
  * for it (`?forge-proposal=<id>&forge-project=<slug>`): where the notification
@@ -7,17 +5,17 @@
  * (`lib/notification-href.ts`). Closing it takes the two parameters out of
  * the address and leaves the page as it was.
  *
- * The dialog is fetched on its first use, not with the layout every page loads.
+ * The dialog is fetched on its first use, not with the entry every page loads.
  */
 
-import type { ReactElement } from 'react';
-import dynamic from 'next/dynamic';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { FORGE_PROJECT_PARAM, FORGE_PROPOSAL_PARAM, isProposalAddress } from './forge-proposal-link';
+import { createElement, lazy, Suspense, type ReactElement } from 'react';
+import { usePathname, useRouter, useSearchParams } from '@timon/system';
+import { FORGE_PROJECT_PARAM, FORGE_PROPOSAL_PARAM, isProposalAddress } from './forge-proposal-link.js';
+import { Scope } from './scope.js';
 
-export { FORGE_PROJECT_PARAM, FORGE_PROPOSAL_PARAM } from './forge-proposal-link';
+export { FORGE_PROJECT_PARAM, FORGE_PROPOSAL_PARAM } from './forge-proposal-link.js';
 
-const PublishDialog = dynamic(() => import('./publish-dialog').then((m) => m.PublishDialog), { ssr: false });
+const PublishDialog = lazy(() => import('./publish-dialog.js').then((m) => ({ default: m.PublishDialog })));
 
 export function ForgeProposalDialogHost(): ReactElement | null {
   const params = useSearchParams();
@@ -33,5 +31,5 @@ export function ForgeProposalDialogHost(): ReactElement | null {
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
   };
-  return <PublishDialog key={`${project}:${id}`} project={project} proposalId={id} onClose={close} />;
+  return <Scope><Suspense fallback={null}><PublishDialog key={`${project}:${id}`} project={project} proposalId={id} onClose={close} /></Suspense></Scope>;
 }

@@ -10,9 +10,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentProps } from 'react';
-import type { KanbanTaskCard as Card } from './kanban-task-card';
+import type { KanbanTaskCard as Card } from '../../../../plugins/kanban/src/kanban-task-card';
 import type { Task } from '@/lib/kanban/kanban-task';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { boardSource } from './board-test-dom';
 
 const IDEA: ProjectTodo = {
   id: 42, text: 'An idea', project: 'timon', author: 'user', status: 'promoted', notes: null,
@@ -57,7 +58,7 @@ async function mount() {
   const { setLocale, getLocale } = await import('@/lib/i18n');
   const previousLocale = getLocale();
   setLocale('en');
-  const { KanbanTaskCard } = await import('./kanban-task-card');
+  const { KanbanTaskCard } = await boardSource('kanban-task-card');
 
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);

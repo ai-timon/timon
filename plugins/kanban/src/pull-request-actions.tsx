@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * How a pull request's gestures are painted, from the choice
  * `pullRequestActions` makes: as buttons of its window's status card (the
@@ -9,16 +7,14 @@
  * a screen reader; one under way shows a spinner.
  */
 
-import { useId, type ComponentType, type ReactElement } from 'react';
-import * as Dropdown from '@radix-ui/react-dropdown-menu';
+import { Dropdown } from '@timon/system';
+import { createElement, Fragment, useId, type ComponentType, type ReactElement } from 'react';
 import {
   ExternalLink, Eye, FileText, GitMerge, GitPullRequestArrow, Loader2, MessageSquarePlus, MessageSquareWarning, ScanSearch,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { JobLinksMenuItems } from './job-links-menu';
-import type { PullAction, PullActionBlock, PullActionId, PullRequestItem } from './pull-requests-model';
+import { Button, cn, t } from '@timon/ui';
+import { JobLinksMenuItems } from './job-links-menu.js';
+import type { PullAction, PullActionBlock, PullActionId, PullRequestItem } from './pull-requests-model.js';
 
 const ICON: Record<PullActionId, ComponentType<{ className?: string }>> = {
   review: ScanSearch,

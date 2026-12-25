@@ -1,17 +1,11 @@
-'use client';
-
 /**
  * A tile of the board's "Needs you" column: the job, the step its chain stops
  * at, who it waits for and until when. No agent's avatar: only a person moves
  * it. The answer button is there for whoever may answer, and nobody else.
  */
-import { createContext, type HTMLAttributes, type ReactElement } from 'react';
+import { createContext, createElement, Fragment, type HTMLAttributes, type ReactElement } from 'react';
 import { UserRound } from 'lucide-react';
-import { BoardCard } from '@/components/board-card';
-import { Button } from '@/components/ui/button';
-import { t } from '@/lib/i18n';
-import { formatDateTime } from '@/lib/intl';
-import { cn } from '@/lib/utils';
+import { BoardCard, Button, cn, formatDateTime, t } from '@timon/ui';
 
 /**
  * Opens a person's step form on its own. Given by the board to its cards,

@@ -1,9 +1,7 @@
-'use client';
-
-import { useAgentLabels } from '@/lib/agent-label';
+import { createElement } from 'react';
 import { Shuffle } from 'lucide-react';
-import { t as i18n } from '@/lib/i18n';
-import { runByTitle, type TaskRunBy } from '@/lib/task-runner';
+import { runByTitle, useAgentLabels, type TaskRunBy } from '@timon/system';
+import { t as i18n } from '@timon/ui';
 
 /** Kanban card chip for a task run by another agent than the one it names
  *  (TIM-0109, #1109): the card already shows the agent that runs it, the chip

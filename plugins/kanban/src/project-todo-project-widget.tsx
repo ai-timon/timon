@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "Project TO DO" — the notebook of ONE project.
  *
@@ -14,14 +12,10 @@
  * says it is waiting for a project.
  */
 
-import { useEffect, useMemo, useState } from 'react';
-import { useChatRail } from '@/components/chat/chat-rails';
-import { t } from '@/lib/i18n';
-import { sharedGet } from '@/lib/shared-read';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import type { ClientRealtime } from '@/lib/plugin-host/realtime';
-import { ProjectTodoTile } from './project-todo-tile';
-import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { createElement, useEffect, useMemo, useState } from 'react';
+import { machineScopedStorage, sharedGet, useChatRail, type ClientRealtime, type WidgetProps } from '@timon/system';
+import { t } from '@timon/ui';
+import { ProjectTodoTile } from './project-todo-tile.js';
 
 /** The project picked by hand, per browser and per machine: the widget can be placed in
  *  several views, and the same notebook is expected in each. */

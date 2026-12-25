@@ -25,7 +25,7 @@ const [ADD_WIDGET, ADD_WIDGET_2] = ADD_WIDGET_IDS as [string, string];
 
 /**
  * The "Git" stack: one card, one tab per widget, Branches in front. Each
- * widget stays its plugin's own (`@timon/git`, `@timon/kanban`, and Issues,
+ * widget stays its plugin's own (`@timon/git`, the `kanban` package, and Issues,
  * the browser half of the built-in `github-issues` plugin, which any plugin's
  * widget could be): the stack is an arrangement, not a merge, and any of them
  * can be moved out or removed like any widget. A widget added to this list
@@ -36,8 +36,8 @@ const GIT_STACK = [
   'plugin:@timon/git:branches',
   'plugin:@timon/git:graph',
   'plugin:@timon/git:publish',
-  'plugin:@timon/kanban:pull-requests',
-  'plugin:@timon/kanban:landings',
+  'plugin:kanban:pull-requests',
+  'plugin:kanban:landings',
   'plugin:github-issues:issues',
 ] as const;
 
@@ -57,7 +57,7 @@ const STARTERS: Record<string, Record<string, Starter>> = {
     'plugin:@timon/agents:notifications': { rail: 'gauche', rang: 0, hauteur: 520, heightMode: 'fill', fillPercent: 66, borderless: true, transparent: true },
     [ADD_WIDGET]: { rail: 'gauche', rang: 1, hauteur: 160, heightMode: 'fill', fillPercent: 34 },
     [MAIN_AGENT_WIDGET_ID]: { rail: 'centre', rang: 0, hauteur: 520, heightMode: 'fill', borderless: true, transparent: true },
-    'plugin:@timon/kanban:todo': { rail: 'droite', rang: 0, hauteur: 320, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
+    'plugin:kanban:todo': { rail: 'droite', rang: 0, hauteur: 320, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
     'plugin:@timon/agents:tasks': { rail: 'droite', rang: 1, hauteur: 400, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
   },
   // The agents canvas starts bare: one "Your widget here" at the foot of

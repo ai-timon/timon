@@ -6,8 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { waitUntil } from '../../lib/test-wait';
-import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from './landing-events';
+import { waitUntil } from '../test-wait';
+import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from '../../../../plugins/kanban/src/landing-events';
+import { boardSource } from './board-test-dom';
 
 test('a task card\'s idea tags are read again when a job lands, not when only its checks move', async () => {
   const { JSDOM } = await import('jsdom');
@@ -53,9 +54,9 @@ test('a task card\'s idea tags are read again when a job lands, not when only it
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
-  const { resetSlotsForTests } = await import('../../lib/plugin-host/slots');
+  const { resetSlotsForTests } = await import('../plugin-host/slots');
   resetSlotsForTests();
-  const { KanbanClient } = await import('./kanban-page');
+  const { KanbanClient } = await boardSource('kanban-page');
 
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * What an agent's proposal of a Kanban pipeline or step template shows on its
  * card in the conversation (`components/chat/kanban-proposal-kind.tsx`):
@@ -14,17 +12,16 @@
  *
  * Nothing here writes: the daemon stores the proposal on the person's click.
  */
-import type { ReactElement, ReactNode } from 'react';
-import { t } from '@/lib/i18n';
-import { proofText, visitBudget } from './pipeline-editor-model';
-import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
-import { AssigneeName, Canvas, modelText, runnerText, stepTitle } from './product-pipeline-editor';
-import { defaultRepositoryOf } from './agent-type-model';
-import { agentTypeLabel } from './pipeline-step-editing';
+import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
+import { isDaemonRunKind, isPluginStepKind, type KanbanPipelineView, type PipelineEditorValue, type PipelineOutputField } from '@timon/system';
+import { t } from '@timon/ui';
+import { defaultRepositoryOf } from './agent-type-model.js';
 import {
   fallbackLabel, isExpired, pipelineDiff, proposedPipelineView, templateDiff, type KanbanProposal, type PipelineProposal, type TemplateProposal,
-} from './kanban-proposal-model';
-import { isDaemonRunKind, isPluginStepKind, type KanbanPipelineView, type PipelineOutputField } from '@/lib/kanban/pipeline-types';
+} from './kanban-proposal-model.js';
+import { proofText, visitBudget } from './pipeline-editor-model.js';
+import { agentTypeLabel } from './pipeline-step-editing.js';
+import { AssigneeName, Canvas, modelText, runnerText, stepTitle } from './product-pipeline-editor.js';
 
 const noop = () => {};
 const NO_EXTENSIONS = { kinds: [], proofs: [] };

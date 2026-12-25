@@ -95,12 +95,28 @@ export function asBundled(name: string, module: PackageModule): BundledClientPlu
  * like the shipped half: for a test of a piece `lib/client.js` does not
  * export. The styles are left out.
  */
-export async function packagePart<T>(name: string, files: readonly string[]): Promise<T> {
+export function packagePart<T>(name: string, files: readonly string[]): Promise<T> {
+  return bundleSources<T>(name, files.map((file) => `export * from './src/${file}';`));
+}
+
+const sources = new Map<string, Promise<Record<string, unknown>>>();
+
+/** The same, each file by its name, read once: every caller gets the same modules. */
+export function packageSources(name: string, files: readonly string[]): Promise<Record<string, unknown>> {
+  const known = sources.get(name);
+  if (known) return known;
+  const bundled = bundleSources<Record<string, unknown>>(name, files.map((file, i) => `export * as file${i} from './src/${file}';`))
+    .then((all) => Object.fromEntries(files.map((file, i) => [file, all[`file${i}`]])));
+  sources.set(name, bundled);
+  return bundled;
+}
+
+async function bundleSources<T>(name: string, entry: readonly string[]): Promise<T> {
   const { build } = createRequire(join(process.cwd(), 'package.json'))('esbuild') as typeof import('esbuild');
   const dir = packageDir(name);
   const { names, bind } = await platform(name);
   const { outputFiles } = await build({
-    stdin: { contents: files.map((file) => `export * from './src/${file}';`).join('\n'), resolveDir: dir, loader: 'ts' },
+    stdin: { contents: entry.join('\n'), resolveDir: dir, loader: 'ts' },
     absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', platform: 'browser', charset: 'utf8', logLevel: 'silent', external: names,
     jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
     nodePaths: [resolve(process.cwd(), 'node_modules')],

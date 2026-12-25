@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { plainPreview } from '@/lib/plain-preview';
 import { t } from '@/lib/i18n';
 import { sseOn } from '@/lib/sse-stream';
+import { useBoardOn } from '@/components/kanban/board-link';
 import { notificationHref } from '@/lib/notification-href';
 import { useProviderAccess } from '@/hooks/use-me';
 import { reltime } from '@/app/agents/notification-rail';
@@ -200,6 +201,7 @@ export function NotificationFeed({
 }) {
   const { identityOf } = useAgentIdentities();
   const providers = useProviderAccess();
+  const board = useBoardOn();
   if (items.length === 0) {
     return (
       <div className={cn('flex flex-col items-center justify-center gap-2 py-6 text-center text-muted-foreground', className)}>
@@ -215,7 +217,7 @@ export function NotificationFeed({
     // Rows are set apart by space and their own hover surface, never by a rule.
     <ul className={cn('flex flex-col gap-0.5', className)}>
       {items.map((n) => {
-        const href = notificationHref(n, { providers });
+        const href = notificationHref(n, { providers, board });
         const display = systemNotificationText(n);
         const text = (
           <>

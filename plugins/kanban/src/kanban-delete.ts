@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { t } from '@timon/ui';
 
 const conflictKeys: Readonly<Record<string, string>> = {
   task_state: 'kanbanDelete.state',

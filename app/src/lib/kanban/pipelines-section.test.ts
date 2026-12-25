@@ -6,15 +6,20 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { packageClient } from '@/lib/package-client-test-dom';
 
 test('the pipeline rows get a Pipelines section right after Agents, the default pipeline first', async () => {
   const slots = await import('@/lib/plugin-host/slots');
   const { setLocale, t } = await import('@/lib/i18n');
-  const { kanbanClient } = await import('@/plugins-client/kanban');
+  const { JSDOM } = await import('jsdom');
+  const { window } = new JSDOM('');
+  Object.assign(globalThis, { document: window.document });
+  const kanbanClient = await packageClient('kanban');
   const { placeSections, projectSettingsSections } = await import('@/components/project-settings-slot');
   const { PROJECT_PANEL_SECTIONS } = await import('@/components/project-panel/project-panel');
   slots.resetSlotsForTests();
   setLocale('en');
+  const leave: Array<() => void> = [];
   kanbanClient.apply({
     id: kanbanClient.module,
     realtime: { subscribe: () => () => {} } as never,
@@ -24,7 +29,7 @@ test('the pipeline rows get a Pipelines section right after Agents, the default 
     register: (options, Component) => (options.slot === slots.PROJECT_SETTINGS_SLOT
       ? slots.register({ ...options, pluginId: kanbanClient.module }, Component)
       : () => {}),
-    onDispose: () => {},
+    onDispose: (dispose) => { leave.push(dispose); },
   });
   try {
     const entries = slots.slotEntries(slots.PROJECT_SETTINGS_SLOT);
@@ -36,6 +41,9 @@ test('the pipeline rows get a Pipelines section right after Agents, the default 
     assert.deepEqual(entries.filter((e) => e.section?.id === 'pipelines').map((e) => e.key), ['default-pipeline', 'pipeline-adjustments']);
     assert.deepEqual(entries.filter((e) => !e.section).map((e) => e.key), ['pull-requests', 'contributor-conflicts']);
   } finally {
+    for (const dispose of leave.reverse()) dispose();
+    Reflect.deleteProperty(globalThis, 'document');
+    window.close();
     slots.resetSlotsForTests();
   }
 });

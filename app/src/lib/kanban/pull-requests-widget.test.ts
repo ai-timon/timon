@@ -12,7 +12,8 @@ import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
 import {
   anyReviewRunning, filterByAuthor, pullAuthors, reviewBadge, type PullRequestItem,
-} from './pull-requests-model';
+} from '../../../../plugins/kanban/src/pull-requests-model';
+import { boardSource } from './board-test-dom';
 
 function pull(extra: Partial<PullRequestItem> = {}): PullRequestItem {
   return {
@@ -162,9 +163,9 @@ async function mount(list: PullRequestItem[], self?: Self, keepRead = false, wid
   const { setLocale, getLocale } = await import('@/lib/i18n');
   const previousLocale = getLocale();
   setLocale('en');
-  const { PullRequestsWidget } = await import('./pull-requests-widget');
+  const { PullRequestsWidget } = await boardSource('pull-requests-widget');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
-  if (!keepRead) (await import('./pull-requests-model')).forgetPullListsForTests();
+  if (!keepRead) (await boardSource('pull-requests-model')).forgetPullListsForTests();
   // A tab of the stack shows the stack's project, picked once.
   if (self) (await import('@/components/kanban/git-stack-project')).pickStackProject('acme');
   const root = createRoot(document.getElementById('root')!);
@@ -301,7 +302,7 @@ test('in the Git stack, a hidden PR tab reads the pull requests only when its co
     assert.equal(reads(front.calls), 1);
   } finally { await front.unmount(); }
 
-  const { shouldReadPulls } = await import('./pull-requests-model');
+  const { shouldReadPulls } = await boardSource('pull-requests-model');
   assert.equal(shouldReadPulls(false, 1_000, 60_999), false);
   assert.equal(shouldReadPulls(false, 1_000, 61_000), true, 'a minute later, a hidden tab reads again');
   assert.equal(shouldReadPulls(false, null, 1_000), true);
@@ -309,7 +310,7 @@ test('in the Git stack, a hidden PR tab reads the pull requests only when its co
 
 test('a hidden PR tab reads its list again once it has aged, without being brought forward', async (t) => {
   const reads = (calls: Call[]) => calls.filter((c) => c.url === '/api/ui/projects/acme/pull-requests').length;
-  const { HIDDEN_PULLS_CHECK_MS, keepPullList } = await import('./pull-requests-model');
+  const { HIDDEN_PULLS_CHECK_MS, keepPullList } = await boardSource('pull-requests-model');
   t.mock.timers.enable({ apis: ['setInterval'] });
   const list = [pull({ number: 12 })];
   const m = await mount(list, { tabbed: true, selected: false });
@@ -336,7 +337,7 @@ test('a hidden PR tab reads its list again once it has aged, without being broug
 
 test('a project that merges locally is never asked for its pull requests, hidden or in front', async (t) => {
   const reads = (calls: Call[]) => calls.filter((c) => c.url === '/api/ui/projects/acme/pull-requests').length;
-  const { HIDDEN_PULLS_CHECK_MS } = await import('./pull-requests-model');
+  const { HIDDEN_PULLS_CHECK_MS } = await boardSource('pull-requests-model');
   t.mock.timers.enable({ apis: ['setInterval'] });
   daemon.mode = { mode: 'local', configured: false, valid: true, forgeReady: false };
   const m = await mount([pull()], { tabbed: true, selected: false });
@@ -355,7 +356,7 @@ test('a project that merges locally is never asked for its pull requests, hidden
 
 test('a hidden PR tab refused by the daemon waits a minute before asking again', async (t) => {
   const reads = (calls: Call[]) => calls.filter((c) => c.url === '/api/ui/projects/acme/pull-requests').length;
-  const { HIDDEN_PULLS_CHECK_MS, notePullsTried } = await import('./pull-requests-model');
+  const { HIDDEN_PULLS_CHECK_MS, notePullsTried } = await boardSource('pull-requests-model');
   t.mock.timers.enable({ apis: ['setInterval'] });
   daemon.pulls = () => Response.json({ error: 'gh_failed' }, { status: 502 });
   const m = await mount([pull()], { tabbed: true, selected: false });
@@ -392,7 +393,7 @@ test('a hidden PR tab is not asked while the project names no GitHub remote; in 
 
 test("another account's pull requests are forgotten; naming the account the first time keeps them", async () => {
   const { announceAccount } = await import('@/lib/account-change');
-  const { keepPullList, lastPullList } = await import('./pull-requests-model');
+  const { keepPullList, lastPullList } = await boardSource('pull-requests-model');
   const list = { repo: 'acme/widgets', pulls: [pull()] };
   try {
     announceAccount(null);

@@ -11,9 +11,9 @@ const ids = [
   MAIN_AGENT_WIDGET_ID,
   'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks', 'plugin:@timon/ui-layout:clock',
   'plugin:@timon/missions:Missions', 'plugin:@timon/workflows:trace', 'plugin:files-widget:Files',
-  'plugin:@timon/kanban:project-todo', 'plugin:@timon/kanban:todo',
+  'plugin:kanban:project-todo', 'plugin:kanban:todo',
   'plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish',
-  'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
+  'plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
   'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
   'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
@@ -35,7 +35,7 @@ test('a fresh install opens on the short arrangement the product ships (05/11/20
   assert.deepEqual(byRail('gauche'), ['plugin:@timon/agents:notifications', add]);
   assert.deepEqual(shares(cockpit, 'gauche'), [66, 34], 'the notifications take two thirds, "Your widget here" the rest');
   assert.deepEqual(byRail('centre'), [MAIN_AGENT_WIDGET_ID]);
-  assert.deepEqual(byRail('droite'), ['plugin:@timon/kanban:todo', 'plugin:@timon/agents:tasks']);
+  assert.deepEqual(byRail('droite'), ['plugin:kanban:todo', 'plugin:@timon/agents:tasks']);
   assert.deepEqual(shares(cockpit, 'droite'), [50, 50]);
   // Frameless and transparent: the cockpit's cards sit on the background
   // rather than in boxes; the dashed placeholder draws its own outline.
@@ -80,7 +80,7 @@ test('a starter never places a widget this install does not have', () => {
   // without Docker, simply never registers. What is absent from the
   // catalogue is absent from the board — and the stack it belonged to keeps
   // its other tabs rather than breaking.
-  const partial = constraints.filter(c => c.id !== 'plugin:docker-supervision:docker' && !c.id.startsWith('plugin:@timon/kanban:')
+  const partial = constraints.filter(c => c.id !== 'plugin:docker-supervision:docker' && !c.id.startsWith('plugin:kanban:')
     && c.id !== 'plugin:github-issues:issues');
   const chat = mergeWorkspaceWidgets(null, partial, '/chat').filter(w => !w.removed);
   assert.ok(chat.every(w => !w.id.includes('docker')));
@@ -213,7 +213,7 @@ test('TODO #278: the Git widgets take over the place of the former publication c
 test('the Git card of a stored chat becomes the Git stack, at its place and height, with the pull requests and jobs', () => {
   const former = ['plugin:@timon/git:repository', 'plugin:@timon/git:git-remote', 'plugin:@timon/git:Git'];
   const parts = ['plugin:@timon/git:branches', 'plugin:@timon/git:graph', 'plugin:@timon/git:publish'];
-  const kanban = ['plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues'];
+  const kanban = ['plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues'];
   const docker = 'plugin:docker-supervision:docker';
   const withFormer = constraints.map(c => parts.includes(c.id) ? { ...c, formerIds: former } : c);
   // A chat row stored before the split: the Git card under Docker, the
@@ -251,21 +251,21 @@ test('a widget added to the Git stack later joins it where the person moved it',
   // The Git widgets moved into the left column, stacked there with Docker;
   // the jobs widget unknown to the row.
   const stored = mergeWorkspaceWidgets(null, constraints, '/chat')
-    .filter(w => w.id !== 'plugin:@timon/kanban:landings')
-    .map(w => (w.id.startsWith('plugin:@timon/git:') || w.id === 'plugin:@timon/kanban:pull-requests' || w.id === 'plugin:github-issues:issues' || w.id === docker
+    .filter(w => w.id !== 'plugin:kanban:landings')
+    .map(w => (w.id.startsWith('plugin:@timon/git:') || w.id === 'plugin:kanban:pull-requests' || w.id === 'plugin:github-issues:issues' || w.id === docker
       ? { ...w, rail: 'chat.left.widget', group: stack, activeTab: w.id === docker ? true : undefined, rang: 10 + w.rang }
       : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat');
-  const jobs = merged.find(w => w.id === 'plugin:@timon/kanban:landings')!;
+  const jobs = merged.find(w => w.id === 'plugin:kanban:landings')!;
   assert.equal(jobs.rail, 'chat.left.widget');
   assert.equal(jobs.group, stack);
   assert.ok(!jobs.activeTab && !jobs.removed);
   const tabs = merged.filter(w => !w.removed && w.group === stack).sort((a, b) => a.rang - b.rang).map(w => w.id);
-  assert.equal(tabs.at(-1), 'plugin:@timon/kanban:landings', 'at the end of the stack');
+  assert.equal(tabs.at(-1), 'plugin:kanban:landings', 'at the end of the stack');
 
   // A sibling taken out of every stack makes no new stack around it.
   const loose = stored.map(w => (w.group === stack ? { ...w, group: undefined, activeTab: undefined } : w));
-  assert.equal(mergeWorkspaceWidgets(loose, constraints, '/chat').find(w => w.id === 'plugin:@timon/kanban:landings')?.removed, true);
+  assert.equal(mergeWorkspaceWidgets(loose, constraints, '/chat').find(w => w.id === 'plugin:kanban:landings')?.removed, true);
 });
 
 test('Issues joins a Git stack stored before it, as its last tab, behind the one in front', () => {
@@ -273,11 +273,11 @@ test('Issues joins a Git stack stored before it, as its last tab, behind the one
   // A view saved with the five-tab stack, the person having brought Pull requests to the front.
   const stored = mergeWorkspaceWidgets(null, constraints, '/chat')
     .filter(w => w.id !== issues)
-    .map(w => (w.group ? { ...w, activeTab: w.id === 'plugin:@timon/kanban:pull-requests' ? true : undefined } : w));
+    .map(w => (w.group ? { ...w, activeTab: w.id === 'plugin:kanban:pull-requests' ? true : undefined } : w));
   const merged = mergeWorkspaceWidgets(stored, constraints, '/chat');
   const tabs = merged.filter(w => !w.removed && w.group === 'stack:git').sort((a, b) => a.rang - b.rang);
   assert.deepEqual(tabs.map(w => w.id.split(':').at(-1)), ['branches', 'graph', 'publish', 'pull-requests', 'landings', 'issues']);
-  assert.deepEqual(tabs.filter(w => w.activeTab).map(w => w.id), ['plugin:@timon/kanban:pull-requests'], 'the tab in front stays in front');
+  assert.deepEqual(tabs.filter(w => w.activeTab).map(w => w.id), ['plugin:kanban:pull-requests'], 'the tab in front stays in front');
   // Without the plugin, the widget never registers: the stack keeps its five tabs.
   const without = mergeWorkspaceWidgets(stored, constraints.filter(c => c.id !== issues), '/chat');
   assert.equal(without.filter(w => !w.removed && w.group === 'stack:git').length, 5);

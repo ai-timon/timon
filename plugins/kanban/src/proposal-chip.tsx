@@ -1,16 +1,13 @@
-'use client';
-
 /**
  * "To approve": a publication on GitHub waits for a person on this row. A
  * click opens the first one in the "Publish on GitHub" dialog; the others
  * follow once it is dealt with.
  */
 
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { Send } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import type { ForgeProposal } from './forge-proposals-api';
+import { cn, t } from '@timon/ui';
+import type { ForgeProposal } from './forge-proposals-api.js';
 
 export function ProposalChip({ proposals, onOpen, className }: {
   proposals: readonly ForgeProposal[];

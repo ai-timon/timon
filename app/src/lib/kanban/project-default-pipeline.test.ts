@@ -6,10 +6,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import { projectDefaultChoice } from '@/components/task-form/task-form-model';
 import { planBlocs } from '@/lib/series-plan-blocs';
 import type { KanbanPipelineView, PipelineStepView } from '@/lib/kanban/pipeline-types';
+import { boardSource } from './board-test-dom';
 
 const step = (id: string, kind: PipelineStepView['kind'], extra: Partial<PipelineStepView> = {}): PipelineStepView => ({
   id, kind, instructions: '', output: {}, proof: [], on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon', ...extra,
@@ -105,8 +106,8 @@ test('the project\'s row: the default with its steps and crew, a menu of the usa
   await (await import('@/hooks/use-me')).refreshMe();
   const slots = await import('@/lib/plugin-host/slots');
   slots.resetSlotsForTests();
-  const { ProjectDefaultPipelineSetting } = await import('./project-default-pipeline-setting');
-  const { PipelineAdjustmentsSetting } = await import('./pipeline-adjustments-setting');
+  const { ProjectDefaultPipelineSetting } = await boardSource('project-default-pipeline-setting');
+  const { PipelineAdjustmentsSetting } = await boardSource('pipeline-adjustments-setting');
   const { ProjectSettingsSlot } = await import('@/components/project-settings-slot');
   slots.register({ slot: 'project.settings', pluginId: '@timon/kanban', key: 'default-pipeline' }, ProjectDefaultPipelineSetting);
   slots.register({ slot: 'project.settings', pluginId: '@timon/kanban', key: 'pipeline-adjustments' }, PipelineAdjustmentsSetting);

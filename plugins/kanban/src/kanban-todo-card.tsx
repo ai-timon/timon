@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's tile of a TO DO idea (TODO #837), in both densities: the card
  * of the board's TO DO column and the row of the TO DO widgets. Laid out on
@@ -8,11 +6,11 @@
  * the gestures.
  */
 
-import type { ReactElement } from 'react';
-import { BoardCard } from '@/components/board-card';
-import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
-import { TodoRow } from './project-todo-row';
-import { TodoActions, TodoBadges, TodoMeta, todoAuthor, todoHasActions, useTodoHasBadges } from './todo-card-parts';
+import { createElement, Fragment, type ReactElement } from 'react';
+import type { KanbanTodoCardValue } from '@timon/system';
+import { BoardCard } from '@timon/ui';
+import { TodoRow } from './project-todo-row.js';
+import { TodoActions, todoAuthor, TodoBadges, todoHasActions, TodoMeta, useTodoHasBadges } from './todo-card-parts.js';
 
 export function KanbanTodoCard({ card }: { card: KanbanTodoCardValue }): ReactElement {
   const hasBadges = useTodoHasBadges(card.item);

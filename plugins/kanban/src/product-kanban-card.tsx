@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's occupant of `kanban.card`: today's tiles, read from the host
  * (`useKanbanCard()`) instead of props — the task card of the board, the idea
@@ -7,10 +5,10 @@
  * C of TODO #837 lay them out on `BoardCard`; the contract does not move.
  */
 
-import type { ReactElement } from 'react';
-import { KanbanTaskCard } from './kanban-task-card';
-import { KanbanTodoCard } from './kanban-todo-card';
-import { useKanbanCard } from '@/lib/kanban/kanban-card-context';
+import { createElement, type ReactElement } from 'react';
+import { useKanbanCard } from '@timon/ui';
+import { KanbanTaskCard } from './kanban-task-card.js';
+import { KanbanTodoCard } from './kanban-todo-card.js';
 
 export function ProductKanbanCard(): ReactElement | null {
   const card = useKanbanCard();

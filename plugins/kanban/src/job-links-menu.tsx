@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The way back from a job or a pull request to its ideas and its pilot
  * mission, as entries of a row's "…" menu (`docs/FORGE-FLOW-PLAN.md` §2 (d)):
@@ -7,13 +5,11 @@
  * mission that pilots its series. Nothing when the daemon sent no links.
  */
 
-import type { ReactElement } from 'react';
-import * as Dropdown from '@radix-ui/react-dropdown-menu';
+import { createElement, Fragment, type ReactElement } from 'react';
 import { ListTodo, MessageSquare } from 'lucide-react';
-import { chatMissionHref } from '@/lib/chat-island-params';
-import { t } from '@/lib/i18n';
-import { requestNavigation } from '@/lib/navigate-proposals';
-import type { JobLinks } from './landing-api';
+import { chatMissionHref, Dropdown, requestNavigation } from '@timon/system';
+import { t } from '@timon/ui';
+import type { JobLinks } from './landing-api.js';
 
 /** Ideas named in a menu: past that, the job's dialog lists them all. */
 const MENU_TODOS = 3;

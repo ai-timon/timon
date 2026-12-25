@@ -8,6 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { boardSource } from './board-test-dom';
 
 type Who = 'reader' | 'manager';
 type Call = { url: string; method: string };
@@ -74,10 +75,10 @@ async function mount(widget: 'pulls' | 'jobs', who: Who, integration: Record<str
   setLocale('en');
   const { refreshMe } = await import('@/hooks/use-me');
   await refreshMe().catch(() => undefined);
-  (await import('./pull-requests-model')).forgetPullListsForTests();
+  (await boardSource('pull-requests-model')).forgetPullListsForTests();
   (await import('@/components/kanban/git-stack-project')).pickStackProject('acme');
-  const { PullRequestsWidget } = await import('./pull-requests-widget');
-  const { LandingWidget } = await import('./landing-widget');
+  const { PullRequestsWidget } = await boardSource('pull-requests-widget');
+  const { LandingWidget } = await boardSource('landing-widget');
   const root = createRoot(document.getElementById('root')!);
   const Widget = widget === 'pulls' ? PullRequestsWidget : LandingWidget;
   await React.act(async () => { root.render(React.createElement(Widget, { handle: null })); });

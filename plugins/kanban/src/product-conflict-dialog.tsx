@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's "Resolve the conflict" dialog (`forge.conflict.dialog`, host
  * `conflict-dialog.tsx`) of a contributor's pull request
@@ -13,20 +11,15 @@
  * shown until the person applies it.
  */
 
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { createElement, Fragment, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Check, GitMerge, Loader2, Send } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
-import { WidgetButton } from '@/components/widget-toolbar';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import type { ConflictFile, FileResolution, ResolutionDiff } from './forge-branch-api';
-import { useConflictDialog, type ConflictBusy } from './conflict-dialog-context';
-import {
-  capLines, conflictBlocks, conflictHunks, hasConflictMarkers, shownDiff, type ShownLine,
-} from './conflict-model';
-import { diffLineKind } from './landing-api';
-import { DIFF_LINE_CLASS } from './landing-preview-dialog';
+import { Textarea, WidgetButton } from '@timon/system';
+import { cn, Dialog, DialogContent, DialogDescription, DialogTitle, t } from '@timon/ui';
+import { useConflictDialog, type ConflictBusy } from './conflict-dialog-context.js';
+import { capLines, conflictBlocks, conflictHunks, hasConflictMarkers, shownDiff, type ShownLine } from './conflict-model.js';
+import type { ConflictFile, FileResolution, ResolutionDiff } from './forge-branch-api.js';
+import { diffLineKind } from './landing-api.js';
+import { DIFF_LINE_CLASS } from './landing-preview-dialog.js';
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-medium';

@@ -10,12 +10,12 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { toast } from 'sonner';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { LayoutProposalView } from '@/lib/layout-proposals';
 import {
   baseReplaced, fallbackLabel, parseKanbanProposal, pipelineDiff, templateDiff, type PipelineProposal, type TemplateProposal,
-} from './kanban-proposal-model';
-import { handOff, handoffHref, takeHandoff } from './proposal-handoff';
+} from '../../../../plugins/kanban/src/kanban-proposal-model';
+import { handOff, handoffHref, takeHandoff } from '../../../../plugins/kanban/src/proposal-handoff';
 
 const REVIEW = {
   id: 'review', kind: 'review', role: 'review', scope: 'part', createdBy: 'daemon', terminal: false, maxIterations: 3, maxVisits: 2,

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's detail window of a pull request (`kanban.pull.dialog`, host
  * `pull-request-dialog.tsx`), opened by a click on its row in the Pull
@@ -22,29 +20,30 @@
  * room for the column: the card moves above the tabs, across the window.
  */
 
-import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import {
-  ChevronRight, CircleAlert, CircleCheck, CircleDot, CircleHelp, CircleMinus, ExternalLink, GitCommitHorizontal, GitMerge,
-  GitPullRequest, GitPullRequestArrow, GitPullRequestClosed, GitPullRequestDraft, LoaderCircle, Lock, MoreHorizontal, RefreshCw, ScrollText, Tag, X,
+  createContext, createElement, Fragment, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode,
+} from 'react';
+import {
+  ChevronRight, CircleAlert, CircleCheck, CircleDot, CircleHelp, CircleMinus, ExternalLink, GitCommitHorizontal, GitMerge, GitPullRequest,
+  GitPullRequestArrow, GitPullRequestClosed, GitPullRequestDraft, LoaderCircle, Lock, MoreHorizontal, RefreshCw, ScrollText, Tag, X,
 } from 'lucide-react';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { WidgetButton, widgetButtonClass } from '@/components/widget-toolbar';
-import { t } from '@/lib/i18n';
-import { formatDateTime, formatRelativeTime, numberFormat } from '@/lib/intl';
-import { NativeViewCover } from '@/lib/native-view-cover';
-import { cn } from '@/lib/utils';
-import { diffLineKind, patchBody } from './landing-api';
-import { DIFF_LINE_CLASS } from './landing-preview-dialog';
 import {
-  avatarOf, checkCounts, checkSeconds, forgeHref, forgeMarkdownHtml, isPageText, mergeState, placeThreads,
-  splitDiffByFile, type CheckLog, type ForgeLabel, type MergeState, type PageCheck, type PageEvent, type PageReaction, type PageThread,
-  type PageTimelineItem, type PullRequestPage, type Read, type ReactionContent,
-} from './pull-request-page-api';
-import { branchLock, reviewBadge, type PullActionId, type PullActions, type PullRequestItem } from './pull-requests-model';
-import { PullActionButton, PullActionMenuItems, PullLinkItems } from './pull-request-actions';
-import { usePullRequestDialog, type PullRequestDialogValue, type PullRequestPageLoad } from '@/lib/kanban/pull-request-dialog-context';
+  Dropdown, numberFormat, Tabs, TabsContent, TabsList, TabsTrigger, WidgetButton, widgetButtonClass, type PullRequestDialogValue,
+  type PullRequestPageLoad,
+} from '@timon/system';
+import {
+  cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, formatDateTime, formatRelativeTime, NativeViewCover, t,
+  usePullRequestDialog,
+} from '@timon/ui';
+import { diffLineKind, patchBody } from './landing-api.js';
+import { DIFF_LINE_CLASS } from './landing-preview-dialog.js';
+import { PullActionButton, PullActionMenuItems, PullLinkItems } from './pull-request-actions.js';
+import {
+  avatarOf, checkCounts, checkSeconds, forgeHref, forgeMarkdownHtml, isPageText, mergeState, placeThreads, splitDiffByFile, type CheckLog,
+  type ForgeLabel, type MergeState, type PageCheck, type PageEvent, type PageReaction, type PageThread, type PageTimelineItem,
+  type PullRequestPage, type ReactionContent, type Read,
+} from './pull-request-page-api.js';
+import { branchLock, reviewBadge, type PullActionId, type PullActions, type PullRequestItem } from './pull-requests-model.js';
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium tabular-nums';

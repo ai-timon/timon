@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The host of a Kanban job's dialog (`kanban.job.dialog`): the Jobs widget,
  * the landing badge of a TO DO idea and the Pull requests widget open the same
@@ -19,20 +17,16 @@
  * demand, and the dialog must not wait for it.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { JOB_DIALOG_SLOT } from '@/lib/plugin-host/slots';
-import { chatMissionHref } from '@/lib/chat-island-params';
-import { t } from '@/lib/i18n';
-import { requestNavigation } from '@/lib/navigate-proposals';
-import { ProductJobDialog } from './landing-preview-dialog';
-import { JobDialogContext, type JobDialogValue } from '@/lib/kanban/job-dialog-context';
-import { useAccess } from '@/hooks/use-me';
-import { getLanding, landable, previewLanding, refreshLandingChecks, type Landing, type LandRequest, type RepairKind } from './landing-api';
-import { askLand, landBlocked } from './landing-land';
-import { askRepair } from './landing-repair';
-import { useLandingChanges } from './landing-events';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  chatMissionHref, JOB_DIALOG_SLOT, JobDialogContext, requestNavigation, SlotSingle, toast, useAccess, useSlotEntries, type JobDialogValue,
+} from '@timon/system';
+import { t } from '@timon/ui';
+import { getLanding, landable, previewLanding, refreshLandingChecks, type Landing, type LandRequest, type RepairKind } from './landing-api.js';
+import { useLandingChanges } from './landing-events.js';
+import { askLand, landBlocked } from './landing-land.js';
+import { ProductJobDialog } from './landing-preview-dialog.js';
+import { askRepair } from './landing-repair.js';
 
 export function JobDialog({ landing, onClose, openTodo = null, onChange }: {
   landing: Landing;

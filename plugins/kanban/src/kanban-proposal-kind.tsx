@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * An agent proposes a Kanban pipeline or a step template
  * (`kanban_pipeline_propose`, `kanban_step_propose`). The shared proposal card
@@ -10,17 +8,13 @@
  * as it is.
  */
 
-import type { ReactElement } from 'react';
-import { t } from '@/lib/i18n';
-import {
-  KANBAN_PIPELINE_PROPOSAL_KIND, KANBAN_STEP_PROPOSAL_KIND, parseKanbanProposal, type KanbanProposal, type ProposalHandoff,
-} from '@/plugins-client/kanban/kanban-proposal-model';
-import { PipelineProposalPreview, TemplateProposalPreview } from '@/plugins-client/kanban/kanban-proposal-preview';
-import { handOff, handoffHref } from '@/plugins-client/kanban/proposal-handoff';
-import { templateBody } from '@/plugins-client/kanban/step-library-api';
-import type { ApplyResult, ProposalKindRenderer } from './layout-proposal-kinds';
-
-export { KANBAN_PIPELINE_PROPOSAL_KIND, KANBAN_STEP_PROPOSAL_KIND };
+import { createElement, type ReactElement } from 'react';
+import { scopedToPackage, type ApplyResult, type ProposalKindRenderer } from '@timon/system';
+import { t } from '@timon/ui';
+import { parseKanbanProposal, type KanbanProposal, type ProposalHandoff } from './kanban-proposal-model.js';
+import { PipelineProposalPreview, TemplateProposalPreview } from './kanban-proposal-preview.js';
+import { handOff, handoffHref } from './proposal-handoff.js';
+import { templateBody } from './step-library-api.js';
 
 function KanbanProposalPreview({ payload }: { payload: unknown; titleOf: (id: string) => string }): ReactElement {
   const proposal = parseKanbanProposal(payload);
@@ -54,7 +48,7 @@ async function applyKanbanProposal(): Promise<ApplyResult> {
 }
 
 export const KANBAN_PROPOSAL_RENDERER: ProposalKindRenderer = {
-  Preview: KanbanProposalPreview,
+  Preview: scopedToPackage('kanban', KanbanProposalPreview),
   apply: applyKanbanProposal,
   applyLabelOf: (payload) => (parseKanbanProposal(payload)?.op === 'update' ? 'kanbanPipelines.proposal.apply' : 'kanbanPipelines.proposal.create'),
   titleOf: kanbanProposalTitle,

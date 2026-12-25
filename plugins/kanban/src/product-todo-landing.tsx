@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's occupant of `kanban.todo.landing`: where the branch of an
  * idea's jobs stands, as one chip. Read-only and derived by the daemon; the
@@ -13,23 +11,19 @@
  * one furthest from landing and opens it, the tooltip lists them all.
  */
 
-import { lazy, Suspense, useState, type ReactElement, type SyntheticEvent } from 'react';
-import { toast } from 'sonner';
+import { createElement, Fragment, lazy, Suspense, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { GitBranch, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, type LucideIcon } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { safeHref } from './project-todo-links';
-import { useTodoItem } from '@/components/kanban/todo-badge-slot';
-import { findLanding, getLanding, listLandings, type Landing } from './landing-api';
+import { toast, type TodoLanding, type TodoLandingJob, type TodoLandingState } from '@timon/system';
+import { cn, t, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, useTodoItem } from '@timon/ui';
+import { findLanding, getLanding, listLandings, type Landing } from './landing-api.js';
+import { safeHref } from './project-todo-links.js';
 
 // Painted on every line of the TO DO: the dialog loads on the first click.
-const JobDialog = lazy(() => import('./job-dialog').then((m) => ({ default: m.JobDialog })));
+const JobDialog = lazy(() => import('./job-dialog.js').then((m) => ({ default: m.JobDialog })));
 
 /** React events bubble from a portal to the tree that holds it: the dialog's
  *  clicks and presses must not open the idea or drag its card. */
 const stop = (e: SyntheticEvent) => { e.stopPropagation(); };
-import type { TodoLanding, TodoLandingJob, TodoLandingState } from '@/lib/kanban/project-todo-types';
 
 // Same shape as the urgency and progress chips beside it.
 const CHIP = 'inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-[10.5px] font-medium leading-4';

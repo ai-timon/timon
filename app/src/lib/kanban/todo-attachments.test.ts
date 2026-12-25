@@ -11,10 +11,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ReactElement } from 'react';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 import type { TodoAttachment } from '@/lib/task-attachments';
+import { boardSource } from './board-test-dom';
 
 const IDEA: ProjectTodo = {
   id: 209, text: 'Unify the cards', project: 'timon', author: 'agent.main', status: 'open', notes: null,
@@ -270,7 +271,7 @@ test('the quick entry holds its files and sends them once the idea exists, under
 
 /** One idea's tile through the real host. */
 async function renderTile(m: Mounted, density: 'card' | 'row', item: ProjectTodo) {
-  const { KanbanCardHost } = await import('./kanban-card-slot');
+  const { KanbanCardHost } = await boardSource('kanban-card-slot');
   const value: KanbanTodoCardValue = {
     kind: 'todo', density, item, show: { id: true, author: true, project: true },
     open: () => {}, toggleDone: null, handoff: null, remove: null,

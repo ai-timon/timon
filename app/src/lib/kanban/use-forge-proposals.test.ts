@@ -8,8 +8,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { announceAccount } from '@/lib/account-change';
-import type { ForgeProposal } from './forge-proposals-api';
-import { changedProject } from './use-forge-proposals';
+import type { ForgeProposal } from '../../../../plugins/kanban/src/forge-proposals-api';
+import { changedProject } from '../../../../plugins/kanban/src/use-forge-proposals';
+import { boardSource } from './board-test-dom';
 
 const frame = (data: unknown) => ({ data }) as MessageEvent;
 
@@ -56,7 +57,7 @@ test('an account change empties the proposals held and reads them again for the 
   announceAccount('alice');
   const React = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { useForgeProposals } = await import('./use-forge-proposals');
+  const { useForgeProposals } = await boardSource('use-forge-proposals');
   const shown: string[][] = [];
   function Probe() {
     const { pending, reload } = useForgeProposals(['acme']);

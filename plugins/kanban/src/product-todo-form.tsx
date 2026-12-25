@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's occupant of `todo.form`: the idea's detail in edition, the
  * quick entry in creation, both laid out on `DetailShell` inside the host's
@@ -7,10 +5,10 @@
  * replacement (TODO #837).
  */
 
-import type { ReactElement } from 'react';
-import { ProjectTodoCreate } from './project-todo-create-dialog';
-import { ProjectTodoDetail } from './project-todo-detail-dialog';
-import { useTodoForm } from '@/lib/kanban/todo-form-context';
+import { createElement, type ReactElement } from 'react';
+import { useTodoForm } from '@timon/ui';
+import { ProjectTodoCreate } from './project-todo-create-dialog.js';
+import { ProjectTodoDetail } from './project-todo-detail-dialog.js';
 
 export function ProductTodoForm(): ReactElement | null {
   const host = useTodoForm();

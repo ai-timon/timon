@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Landing } from './landing-api';
+import type { Landing } from '../../../../plugins/kanban/src/landing-api';
 import {
   LANDING_COALESCE_MS, LANDING_EVENT, LANDING_MAX_WAIT_MS, inProject, movesTodoLanding, parseLandingChange,
   subscribeLandingChanges, type LandingChange,
-} from './landing-events';
+} from '../../../../plugins/kanban/src/landing-events';
+import { boardSource } from './board-test-dom';
 
 /**
  * `integration_changed` on the client: its body read defensively, a burst
@@ -151,7 +152,7 @@ test('the jobs widget reads its list again when the daemon announces a change', 
     return Response.json({});
   });
   const { createRoot } = await import('react-dom/client');
-  const { LandingWidget } = await import('./landing-widget');
+  const { LandingWidget } = await boardSource('landing-widget');
   const root = createRoot(document.getElementById('root')!);
   const settle = (ms: number) => React.act(async () => { await new Promise<void>((r) => setTimeout(r, ms)); });
   const announce = (body: LandingChange) => {

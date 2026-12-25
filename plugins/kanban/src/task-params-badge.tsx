@@ -1,19 +1,9 @@
-'use client';
-
-import { useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
-import { ModelPickerPopover, type CatalogTarget, type ModelPick } from '@/components/model-picker';
-import { BrandMark } from '@/components/brand-mark';
-import { backendShortName, useBackendCatalog } from '@/lib/backends';
-import { shortModelName, taskModelMark } from '@/lib/kanban-card';
-import { t as i18n } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { createElement, Fragment, useState, type ReactNode } from 'react';
 import {
-  canEditTaskModel,
-  saveTaskModel,
-  taskModelPick,
-  withTaskModel,
-} from '@/lib/task-model-pick';
+  backendShortName, canEditTaskModel, ModelPickerPopover, saveTaskModel, shortModelName, taskModelMark, taskModelPick, toast, withTaskModel,
+  type CatalogTarget, type ModelPick,
+} from '@timon/system';
+import { BrandMark, cn, t as i18n, useBackendCatalog } from '@timon/ui';
 
 /** The task fields the chip reads (the board's `Task` row carries them all). */
 export type TaskParamsSource = {

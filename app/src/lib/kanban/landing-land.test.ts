@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Landing, LandingPreview } from './landing-api';
+import type { Landing, LandingPreview } from '../../../../plugins/kanban/src/landing-api';
+import { boardSource } from './board-test-dom';
 
 /**
  * Landing a job the planner kept on its branch, from the Jobs widget: the row
@@ -112,7 +113,7 @@ async function show(opts: Options, run: (ctx: Ctx) => Promise<void>) {
   const { refreshMe } = await import('@/hooks/use-me');
   await refreshMe().catch(() => undefined);
   const { createRoot } = await import('react-dom/client');
-  const { LandingWidget } = await import('./landing-widget');
+  const { LandingWidget } = await boardSource('landing-widget');
   const root = createRoot(document.getElementById('root')!);
   const settle = async () => { await React.act(async () => { await new Promise<void>((r) => setTimeout(r, 30)); }); };
   const click = async (el: Element | null) => {
@@ -321,17 +322,17 @@ test('a kept job whose pull request was closed: its icon opens a new one, under 
 });
 
 test('the row\'s action and group of a kept job', async () => {
-  const { landingAction, landingGroup } = await import('./landing-api');
+  const { landingAction, landingGroup } = await boardSource('landing-api');
   assert.equal(landingAction(kept), 'land');
   assert.equal(landingGroup(kept, Date.now()), 'kept');
   assert.equal(landingAction({ ...kept, kept: false }), 'preview', 'a job still in progress is previewed');
   assert.equal(landingGroup({ ...kept, kept: false }, Date.now()), 'progress');
   assert.equal(landingAction({ ...keptPr, state: 'closed', pr_url: 'https://github.com/acme/app/pull/1' }), 'land');
   assert.equal(landingAction({ ...keptPr, state: 'closed', kept: false, pr_url: 'https://github.com/acme/app/pull/1' }), 'openPr');
-  const { followsKept } = await import('./landing-api');
+  const { followsKept } = await boardSource('landing-api');
   assert.equal(followsKept([kept]), true);
   assert.equal(followsKept([{ ...kept, kept: false }, merged(kept)]), false);
-  const { titleFromBranch } = await import('./landing-land');
+  const { titleFromBranch } = await boardSource('landing-land');
   assert.equal(titleFromBranch('feat/add-csv_export'), 'Add csv export');
   assert.equal(titleFromBranch('main'), 'Main');
 });
@@ -406,7 +407,7 @@ test('while a task of the job runs, or without projects:manage, the push waits a
 });
 
 test('the row\'s action of an open pull request: the repair first, then the push, else the preview', async () => {
-  const { landingAction, pushable, followsKept } = await import('./landing-api');
+  const { landingAction, pushable, followsKept } = await boardSource('landing-api');
   assert.equal(pushable(openAhead), true);
   assert.equal(pushable({ ...openAhead, ahead: 0 }), false);
   assert.equal(pushable({ ...openAhead, ahead: null }), false, 'unknown: nothing is offered');

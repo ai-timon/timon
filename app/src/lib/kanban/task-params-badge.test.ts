@@ -9,9 +9,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { BackendCatalog } from '@/lib/backends';
-import type { TaskParamsSource } from './task-params-badge';
+import type { TaskParamsSource } from '../../../../plugins/kanban/src/task-params-badge';
+import { boardSource } from './board-test-dom';
 
 const CATALOG: BackendCatalog = {
   defaultBackend: 'claude',
@@ -65,7 +66,7 @@ async function mount(task: TaskParamsSource, daemon: Daemon, catalog: BackendCat
   const { resetModelFavoritesForTest } = await import('@/hooks/use-model-favorites');
   invalidateBackendCatalog();
   resetModelFavoritesForTest();
-  const { TaskParamsBadge } = await import('./task-params-badge');
+  const { TaskParamsBadge } = await boardSource('task-params-badge');
 
   let cardClicks = 0;
   let reads = 0;

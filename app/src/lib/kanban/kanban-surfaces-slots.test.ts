@@ -10,10 +10,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { KanbanCardValue } from '@/lib/kanban/kanban-card-context';
 import type { TodoFormValue } from '@/lib/kanban/todo-form-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { boardSource } from './board-test-dom';
 
 const IDEA: ProjectTodo = {
   id: 209, text: 'Unify the cards', project: 'timon', author: 'Robin', status: 'open', notes: null,
@@ -69,8 +70,8 @@ async function mount() {
   slots.resetSlotsForTests();
   const cardContext = await import('@/lib/kanban/kanban-card-context');
   const formContext = await import('@/lib/kanban/todo-form-context');
-  const { ProductKanbanCard } = await import('./product-kanban-card');
-  const { ProductTodoForm } = await import('./product-todo-form');
+  const { ProductKanbanCard } = await boardSource('product-kanban-card');
+  const { ProductTodoForm } = await boardSource('product-todo-form');
 
   const root = createRoot(document.getElementById('root')!);
   const render = async (element: ReactElement) => { await React.act(async () => { root.render(element); }); };
@@ -132,7 +133,7 @@ test('the board paints its tasks through kanban.card: the product card by defaul
   const m = await mount();
   try {
     const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
-    const { KanbanClient } = await import('./kanban-page');
+    const { KanbanClient } = await boardSource('kanban-page');
     const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
     const product = m.registerProduct();
     await m.render(m.React.createElement(AppRouterContext.Provider, { value: router }, m.React.createElement(KanbanClient)));
@@ -163,7 +164,7 @@ test('the board paints its tasks through kanban.card: the product card by defaul
 test('the TO DO column paints its ideas through kanban.card and opens them through todo.form', async () => {
   const m = await mount();
   try {
-    const { KanbanTodoColumn } = await import('./kanban-todo-column');
+    const { KanbanTodoColumn } = await boardSource('kanban-todo-column');
     const product = m.registerProduct();
     await m.render(m.React.createElement(KanbanTodoColumn, { realtime: m.realtime } as never));
     await m.until(() => Array.from(document.querySelectorAll('article')).some((a) => a.textContent?.includes('#209')), 'the product idea card');
@@ -199,7 +200,7 @@ test('the TO DO column paints its ideas through kanban.card and opens them throu
 test('the TO DO widget paints its rows through kanban.card, and creates and edits through todo.form', async () => {
   const m = await mount();
   try {
-    const { ProjectTodoTile } = await import('./project-todo-tile');
+    const { ProjectTodoTile } = await boardSource('project-todo-tile');
     const product = m.registerProduct();
     await m.render(m.React.createElement(ProjectTodoTile, {
       scope: { kind: 'project', slug: 'timon' }, titre: 'Project TO DO', handle: null, realtime: m.realtime, editing: false,

@@ -8,6 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { boardSource } from './board-test-dom';
 
 type Call = { url: string; method: string; body: unknown };
 type Who = 'anonymous' | 'reader' | 'manager';
@@ -88,7 +89,7 @@ async function mount(opts: Options) {
   const { refreshMe } = await import('@/hooks/use-me');
   const slots = await import('@/lib/plugin-host/slots');
   slots.resetSlotsForTests();
-  const { PullRequestSetting } = await import('./pull-request-setting');
+  const { PullRequestSetting } = await boardSource('pull-request-setting');
   const dispose = slots.register({ slot: 'project.settings', pluginId: '@timon/kanban', key: 'pull-requests' }, PullRequestSetting);
   const { ProjectSettingsSlot } = await import('@/components/project-settings-slot');
   await refreshMe().catch(() => undefined);

@@ -1,4 +1,4 @@
-import type { ClientRealtime } from './plugin-host/realtime';
+import type { ClientRealtime } from '@timon/system';
 
 /** Coalesce agent batches into one notebook reload per quiet window. */
 export function subscribeProjectTodoChanges(realtime: ClientRealtime, reload: () => void): () => void {

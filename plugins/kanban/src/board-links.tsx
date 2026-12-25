@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * What the address asks the board to open: a person's step
  * (`?human-step=<id>`, where its notification leads: `lib/notification-href.ts`)
@@ -7,7 +5,7 @@
  * reload or the back button leaves the board as it was.
  */
 import { useEffect } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from '@timon/system';
 
 export const HUMAN_STEP_PARAM = 'human-step';
 export const TASK_PARAM = 'task';

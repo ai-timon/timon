@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The host of the "Publish on GitHub" dialog (`forge.publish.dialog`), the
  * one way a text of Timon's reaches the forge (`docs/FORGE-FLOW-PLAN.md` §3.3,
@@ -14,18 +12,17 @@
  * painted directly while only its registered fallback holds the slot.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { PUBLISH_DIALOG_SLOT } from '@/lib/plugin-host/slots';
-import { t } from '@/lib/i18n';
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import {
-  bodyProblem, createProposal, discardProposal, editProposal, getProposal, isEditable, projectAccount, publishProposal,
-  type ForgeProposal, type ForgeTargetType,
-} from './forge-proposals-api';
-import { PublishDialogContext, type PublishBusy, type PublishDialogValue } from '@/lib/kanban/publish-dialog-context';
-import { ProductPublishDialog } from './product-publish-dialog';
-import type { Answer } from './landing-api';
+  PUBLISH_DIALOG_SLOT, PublishDialogContext, SlotSingle, toast, useSlotEntries, type PublishBusy, type PublishDialogValue,
+} from '@timon/system';
+import { t } from '@timon/ui';
+import {
+  bodyProblem, createProposal, discardProposal, editProposal, getProposal, isEditable, projectAccount, publishProposal, type ForgeProposal,
+  type ForgeTargetType,
+} from './forge-proposals-api.js';
+import type { Answer } from './landing-api.js';
+import { ProductPublishDialog } from './product-publish-dialog.js';
 
 /** A new comment a person writes: where it would go. */
 export type PublishTarget = { type: ForgeTargetType; number: number; url: string | null; repo: string | null };

@@ -1,9 +1,7 @@
-'use client';
-
 /**
  * Fullscreen view of a task series as a graph.
  *
- * The layout is entirely deterministic (see `@/lib/series-graph`): one column
+ * The layout is entirely deterministic (see `series-graph.ts`): one column
  * per topological rank, so a column reads as a wave of parallelism. No force
  * simulation — a graph that moves between two renders cannot be compared with
  * the one you looked at five seconds ago, which is the whole point here.
@@ -13,25 +11,11 @@
  * so it refreshes exactly when the page underneath does.
  */
 
-import { useAgentLabels } from '@/lib/agent-label';
-import { useMemo, useState } from 'react';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { createElement, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
-import { RoleBadge } from '@/components/role-badge';
-import { BrandMark } from '@/components/brand-mark';
-import { useBackendCatalog, type BackendCatalog } from '@/lib/backends';
-import { taskRunView } from '@/lib/task-runner';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
-import {
-  buildSeriesGraph,
-  formatElapsed,
-  type SeriesGraphNode,
-  type SeriesTask,
-  type SeriesTaskStatus,
-} from '@/lib/series-graph';
-import { NativeViewCover } from '@/lib/native-view-cover';
+import { DialogPanel, RoleBadge, taskRunView, useAgentLabels, type BackendCatalog } from '@timon/system';
+import { BrandMark, cn, Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle, NativeViewCover, t, useBackendCatalog } from '@timon/ui';
+import { buildSeriesGraph, formatElapsed, type SeriesGraphNode, type SeriesTask, type SeriesTaskStatus } from './series-graph.js';
 
 // Fixed geometry: node boxes never resize, so edges drawn from these numbers
 // always land on the box they point at. Satellites open in an overlay rather
@@ -251,7 +235,7 @@ export function SeriesGraphDialog<T extends SeriesTask>({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogOverlay />
-        <DialogPrimitive.Content
+        <DialogPanel
           className="timon-below-window-band fixed inset-0 left-0 top-0 z-50 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 border-0 bg-background p-0 duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
           aria-describedby={undefined}
         >
@@ -271,12 +255,12 @@ export function SeriesGraphDialog<T extends SeriesTask>({
               })}
             </span>
             <div className="flex-1" />
-            <DialogPrimitive.Close
+            <DialogClose
               className="rounded-md border border-border p-1 text-muted-foreground transition-colors hover:text-foreground"
               aria-label={t('seriesGraph.close')}
             >
               <X className="size-4" />
-            </DialogPrimitive.Close>
+            </DialogClose>
           </header>
 
           {(graph.hasCycle || graph.ignoredDeps > 0) && (
@@ -342,7 +326,7 @@ export function SeriesGraphDialog<T extends SeriesTask>({
             </span>
             <span className="ml-auto">{t('seriesGraph.legendColumns')}</span>
           </footer>
-        </DialogPrimitive.Content>
+        </DialogPanel>
       </DialogPortal>
     </Dialog>
   );

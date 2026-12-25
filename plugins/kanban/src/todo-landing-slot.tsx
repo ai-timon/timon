@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * `kanban.todo.landing`: the landing badge of a TO DO idea, wherever its
  * badges show — the lines of the TO DO widgets, the Kanban TO DO column, the
@@ -11,12 +9,9 @@
  * `KanbanCardHost` does: a line never waits for a chunk to show its state.
  */
 
-import type { ReactElement } from 'react';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { TODO_LANDING_SLOT } from '@/lib/plugin-host/slots';
-import { ProductTodoLanding } from './product-todo-landing';
-import { TodoItemProvider } from '@/components/kanban/todo-badge-slot';
-import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { createElement, type ReactElement } from 'react';
+import { SlotSingle, TODO_LANDING_SLOT, TodoItemProvider, useSlotEntries, type ProjectTodo } from '@timon/system';
+import { ProductTodoLanding } from './product-todo-landing.js';
 
 /** A plugin holds the slot: its badge may show what the product's would not. */
 export function useTodoLandingReplaced(): boolean {

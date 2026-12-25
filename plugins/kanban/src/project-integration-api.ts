@@ -7,10 +7,9 @@
  * daemon pushes as. The mode alone (`readLandingMode`) is open to whoever
  * sees the project.
  */
-import { apiErrorMessage } from '@/lib/api-error';
-import type { GitRemoteEntry } from '@/lib/git-store';
-import { refusalText } from '@/lib/permission-refusal';
-import type { Answer } from './landing-api';
+import { refusalText, type GitRemoteEntry } from '@timon/system';
+import { apiErrorMessage } from '@timon/ui';
+import type { Answer } from './landing-api.js';
 
 export type IntegrationMode = 'local' | 'pr';
 

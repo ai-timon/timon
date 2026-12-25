@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The "TO DO" tile — the notebook edited outside the board.
  *
@@ -14,33 +12,20 @@
  * nothing away from the column.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GitPullRequest, GitPullRequestDraft, Lightbulb, Plus, Settings2 } from 'lucide-react';
-import * as Dropdown from '@radix-ui/react-dropdown-menu';
-import { Tile } from '@/components/tile';
-import { WidgetButton, widgetButtonClass, widgetSegmentClass } from '@/components/widget-toolbar';
-import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
-import { t } from '@/lib/i18n';
-import { sharedGet } from '@/lib/shared-read';
-import { KanbanCardHost } from './kanban-card-slot';
-import { TodoFormModal } from '@/components/kanban/todo-form-modal';
-import { handOffIdea } from '@/lib/kanban/todo-handoff';
-import { UntypedBadge, UrgencyBadge } from './project-todo-tag-chips';
-import { useStoredLayout } from '@/hooks/use-stored-layout';
-import { TODO_DISPLAY_SCOPE, readTodoDisplay, writeTodoDisplay, type TodoDisplay } from '@/lib/project-todo-display';
 import {
-  countByUrgency, filterByLanding, filterByUrgency, showLandingFilter, toggleUrgency, visibleUrgencyKeys,
-  LANDING_FILTER_KEYS, URGENCY_FILTER_KEYS, type LandingFilterKey, type UrgencyFilterKey,
-} from '@/lib/project-todo-filter';
-import {
-  statusTotal, TODO_SURFACE_LIMIT, type ProjectTodo, type ProjectTodoCounts, type ProjectTodoListResponse,
-} from '@/lib/kanban/project-todo-types';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import type { ClientRealtime } from '@/lib/plugin-host/realtime';
-import { subscribeProjectTodoChanges } from '@/lib/project-todo-realtime';
-import { movesTodoLanding, useLandingChanges } from './landing-events';
-import { cn } from '@/lib/utils';
-import { NativeViewCover } from '@/lib/native-view-cover';
+  countByUrgency, Dropdown, filterByLanding, filterByUrgency, handOffIdea, LANDING_FILTER_KEYS, sharedGet, showLandingFilter, statusTotal,
+  TODO_SURFACE_LIMIT, TodoFormModal, toggleUrgency, URGENCY_FILTER_KEYS, useStoredLayout, visibleUrgencyKeys, WidgetButton, widgetButtonClass,
+  widgetSegmentClass, type ClientRealtime, type LandingFilterKey, type ProjectTodo, type ProjectTodoCounts, type ProjectTodoListResponse,
+  type UrgencyFilterKey, type WidgetProps,
+} from '@timon/system';
+import { cn, HUD_SURFACE, NativeViewCover, t, Tile } from '@timon/ui';
+import { KanbanCardHost } from './kanban-card-slot.js';
+import { movesTodoLanding, useLandingChanges } from './landing-events.js';
+import { readTodoDisplay, TODO_DISPLAY_SCOPE, writeTodoDisplay, type TodoDisplay } from './project-todo-display.js';
+import { subscribeProjectTodoChanges } from './project-todo-realtime.js';
+import { UntypedBadge, UrgencyBadge } from './project-todo-tag-chips.js';
 
 /**
  * What the tile lists.

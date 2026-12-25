@@ -52,8 +52,9 @@ import {
 } from './task-form-model';
 import {
   AgentPicker, AttachmentsField, BlockedReasonField, ChoiceSelect, type ChoiceOption, ChipToggles, DepsList, DescriptionField, Field,
-  FIELD_PAPER_CLASS, INPUT_CLASS, PAPER_CLASS, StatusLabel, type DepCandidate,
+  FIELD_PAPER_CLASS, INPUT_CLASS, PAPER_CLASS, type DepCandidate,
 } from './task-form-parts';
+import { StatusLabel } from './status-label';
 
 type SkillSummary = { id: string };
 type McpSummary = { id: string; name?: string; source?: string };

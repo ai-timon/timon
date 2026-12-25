@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The project's row "Pull requests", under "Integrations" in the project's
  * window (`project.settings`): whether the project's Kanban jobs merge
@@ -13,21 +11,18 @@
  * the row stays, says so, and greys its action with the reason.
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { createElement, useCallback, useEffect, useState, type ReactElement } from 'react';
 import { MoreHorizontal, PlugZap, Undo2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { useProjectSettings } from '@/components/project-settings-slot';
-import { useAccess } from '@/hooks/use-me';
-import type { GitRemoteEntry } from '@/lib/git-store';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { useAccess, type GitRemoteEntry } from '@timon/system';
 import {
-  announceIntegrationChanged, checkIntegration, listRemotes, readIntegration, resetIntegration, saveIntegration,
-  type IntegrationCheck, type IntegrationPatch, type IntegrationRead,
-} from './project-integration-api';
+  Button, cn, Dialog, DialogContent, DialogDescription, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  Input, t, useProjectSettings,
+} from '@timon/ui';
+import {
+  announceIntegrationChanged, checkIntegration, listRemotes, readIntegration, resetIntegration, saveIntegration, type IntegrationCheck,
+  type IntegrationPatch, type IntegrationRead,
+} from './project-integration-api.js';
+import { Scope } from './scope.js';
 
 type Notice = { tone: 'ok' | 'warn'; text: string };
 
@@ -272,64 +267,66 @@ export function PullRequestSetting(): ReactElement | null {
   const menu = !!read && read.configured;
 
   return (
-    <div data-pr-setting={project} className="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-medium text-foreground">{t('prSetting.title')}</div>
-        <div data-pr-setting-status={status.key} title={status.title} className="truncate text-[11px] text-muted-foreground">{status.text}</div>
-        {notice && <NoticeLine notice={notice} attr="data-pr-setting-notice" />}
-      </div>
-      {/* A disabled button takes no pointer events: the wrapper carries the reason's tooltip. */}
-      <span title={manage.denied ?? undefined} data-pr-setting-reason={manage.denied ? '' : undefined} className="shrink-0">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setEditing(true)}
-          disabled={!read || busy}
-          aria-describedby={manage.denied ? `pr-setting-reason-${project}` : undefined}
-        >
-          <span data-pr-setting-configure="">{enabled ? t('prSetting.configure') : t('prSetting.setUp')}</span>
-        </Button>
-        {manage.denied && <span id={`pr-setting-reason-${project}`} className="sr-only">{manage.denied}</span>}
-      </span>
-      {menu && (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-8 shrink-0 text-muted-foreground"
-              aria-label={t('prSetting.more')}
-              title={t('prSetting.more')}
-              disabled={busy}
-              data-pr-setting-menu=""
-            >
-              <MoreHorizontal aria-hidden className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
-            {enabled && (
-              <DropdownMenuItem data-pr-setting-verify="" onSelect={() => { void verify(); }}>
-                <PlugZap aria-hidden />
-                {t('prSetting.verify')}
+    <Scope>
+      <div data-pr-setting={project} className="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-[12.5px] font-medium text-foreground">{t('prSetting.title')}</div>
+          <div data-pr-setting-status={status.key} title={status.title} className="truncate text-[11px] text-muted-foreground">{status.text}</div>
+          {notice && <NoticeLine notice={notice} attr="data-pr-setting-notice" />}
+        </div>
+        {/* A disabled button takes no pointer events: the wrapper carries the reason's tooltip. */}
+        <span title={manage.denied ?? undefined} data-pr-setting-reason={manage.denied ? '' : undefined} className="shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setEditing(true)}
+            disabled={!read || busy}
+            aria-describedby={manage.denied ? `pr-setting-reason-${project}` : undefined}
+          >
+            <span data-pr-setting-configure="">{enabled ? t('prSetting.configure') : t('prSetting.setUp')}</span>
+          </Button>
+          {manage.denied && <span id={`pr-setting-reason-${project}`} className="sr-only">{manage.denied}</span>}
+        </span>
+        {menu && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8 shrink-0 text-muted-foreground"
+                aria-label={t('prSetting.more')}
+                title={t('prSetting.more')}
+                disabled={busy}
+                data-pr-setting-menu=""
+              >
+                <MoreHorizontal aria-hidden className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              {enabled && (
+                <DropdownMenuItem data-pr-setting-verify="" onSelect={() => { void verify(); }}>
+                  <PlugZap aria-hidden />
+                  {t('prSetting.verify')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem data-pr-setting-local="" onSelect={() => { void backToLocal(); }}>
+                <Undo2 aria-hidden />
+                {t('prSetting.backToLocal')}
               </DropdownMenuItem>
-            )}
-            <DropdownMenuItem data-pr-setting-local="" onSelect={() => { void backToLocal(); }}>
-              <Undo2 aria-hidden />
-              {t('prSetting.backToLocal')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      {editing && read && (
-        <PullRequestSetupDialog
-          project={project}
-          current={read}
-          onClose={() => setEditing(false)}
-          onSaved={(next) => { applied(next); setNotice(null); setEditing(false); }}
-        />
-      )}
-    </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {editing && read && (
+          <PullRequestSetupDialog
+            project={project}
+            current={read}
+            onClose={() => setEditing(false)}
+            onSaved={(next) => { applied(next); setNotice(null); setEditing(false); }}
+          />
+        )}
+      </div>
+    </Scope>
   );
 }

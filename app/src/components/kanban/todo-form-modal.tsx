@@ -17,9 +17,8 @@ import { effectiveProgress } from '@/lib/project-todo-tags';
 import {
   deleteTodoAttachment, listTodoAttachments, todoAttachmentUrl, uploadTodoAttachment,
 } from '@/lib/task-attachments';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
+import { SlotSingle } from '@/lib/plugin-host/render';
 import { TODO_FORM_SLOT } from '@/lib/plugin-host/slots';
-import { ProductTodoForm } from '../../plugins-client/kanban/product-todo-form';
 import {
   TodoFormProvider, type TodoFormAttachments, type TodoFormBody, type TodoFormSubmitResult, type TodoFormValue,
 } from '@/lib/kanban/todo-form-context';
@@ -113,14 +112,12 @@ export function TodoFormModal({ item, defaultProject, onSaved, onDelete, onClose
     titleId,
   }), [item, defaultProject, attachments, refresh, finish, close, titleId, onDelete]);
 
-  // The product's form is painted directly while only the registered
-  // fallback holds the slot: that one is loaded on demand, and the frame would
-  // stay empty while its chunk arrives.
-  const occupant = useSlotEntries(TODO_FORM_SLOT)[0];
+  // The product's form is the `kanban` package's: without it nothing opens this
+  // modal, an idea is read from the package's own routes.
   return (
     <DetailFrame labelledBy={titleId} onClose={close}>
       <TodoFormProvider value={value}>
-        {occupant && !occupant.fallback ? <SlotSingle name={TODO_FORM_SLOT} /> : <ProductTodoForm />}
+        <SlotSingle name={TODO_FORM_SLOT} />
       </TodoFormProvider>
     </DetailFrame>
   );

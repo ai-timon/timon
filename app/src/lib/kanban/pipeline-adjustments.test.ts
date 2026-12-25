@@ -9,14 +9,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import {
   agentTypeOfPost, decidesOutcome, setAgentType, setPassWhen, setRepository, shownAgentType, toAgentStep, toPersonStep,
-} from './agent-type-model';
+} from '../../../../plugins/kanban/src/agent-type-model';
 import {
   adjustedFields, adjustedPipeline, adjustedStep, patchOf, placeAdjustmentIssues, resetField, withStepPatch,
-} from './pipeline-adjustment-model';
+} from '../../../../plugins/kanban/src/pipeline-adjustment-model';
 import type { KanbanPipelineView, PipelineStepView } from '@/lib/kanban/pipeline-types';
+import { boardSource } from './board-test-dom';
 
 const step = (id: string, kind: PipelineStepView['kind'], extra: Partial<PipelineStepView> = {}): PipelineStepView => ({
   id, kind, instructions: '', output: {}, proof: [], on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon', ...extra,
@@ -154,7 +155,7 @@ test('the project settings row opens the adjustments screen: structure read-only
   await (await import('@/hooks/use-me')).refreshMe();
   const slots = await import('@/lib/plugin-host/slots');
   slots.resetSlotsForTests();
-  const { PipelineAdjustmentsSetting } = await import('./pipeline-adjustments-setting');
+  const { PipelineAdjustmentsSetting } = await boardSource('pipeline-adjustments-setting');
   const { ProjectSettingsSlot } = await import('@/components/project-settings-slot');
   slots.register({ slot: 'project.settings', pluginId: '@timon/kanban', key: 'pipeline-adjustments' }, PipelineAdjustmentsSetting);
   const root = createRoot(document.getElementById('root')!);

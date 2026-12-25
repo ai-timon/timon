@@ -1,8 +1,6 @@
-'use client';
-
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { MarkMergedSection } from '@/components/mark-merged-section';
-import { t as i18n } from '@/lib/i18n';
+import { createElement } from 'react';
+import { MarkMergedSection } from '@timon/system';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, t as i18n } from '@timon/ui';
 
 /** "Merged outside Timon?" for a DONE card, whose click opens the mission
  *  chat, not the editor (TIM-0109). */

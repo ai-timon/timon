@@ -1,10 +1,8 @@
-'use client';
-
 /** Pieces shared by the popups of a TO DO idea, its detail and its creation (TODO #837). */
 
-import type { ReactElement, ReactNode } from 'react';
+import { createElement, type ReactElement, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { t } from '@timon/ui';
 
 /** A named group of the side rail: a quiet label, then its content. The label is
  *  the locale's lower-case word, capitalised by CSS. */

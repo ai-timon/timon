@@ -17,18 +17,15 @@
  * a proof on a field just removed) comes back from the API as issues, placed
  * on their step and field.
  */
-import { decidesOutcome, defaultRepositoryOf, passWhenOf } from './agent-type-model';
-import { savedLanding } from '@/lib/kanban/pipeline-landing';
 import {
-  GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind, REPOSITORY_KIND,
-  type PassWhen, type StepRepository,
-  type BuiltinStepKind, type ChainStepKind, type GithubStepKind, type KanbanPipelineView, type PipelineConfigValue, type PipelineLanding,
-  type PipelineExtensions, type PipelineFieldType, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof,
-  type PipelineStepView, type PluginFieldView, type PluginStepKindView,
-} from '@/lib/kanban/pipeline-types';
-import type { PipelineIssue } from '@/lib/kanban/pipeline-types';
+  GITHUB_STEP_KINDS, isGithubStepKind, isPluginStepKind, REPOSITORY_KIND, savedLanding, type BuiltinStepKind, type ChainStepKind,
+  type GithubStepKind, type KanbanPipelineView, type PassWhen, type PipelineConfigValue, type PipelineExtensions, type PipelineFieldType,
+  type PipelineIssue, type PipelineLanding, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof, type PipelineStepView,
+  type PluginFieldView, type PluginStepKindView, type StepRepository,
+} from '@timon/system';
+import { decidesOutcome, defaultRepositoryOf, passWhenOf } from './agent-type-model.js';
 
-export type { PipelineIssue } from '@/lib/kanban/pipeline-types';
+export type { PipelineIssue } from '@timon/system';
 
 /** The kinds the editor can insert, in the order a line runs them. */
 export const STEP_KIND_ORDER: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];

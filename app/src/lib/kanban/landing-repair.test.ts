@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Landing, LandingRepair, LandingRepairs, RepairKind } from './landing-api';
+import type { Landing, LandingRepair, LandingRepairs, RepairKind } from '../../../../plugins/kanban/src/landing-api';
+import { boardSource } from './board-test-dom';
 
 /**
  * Repairing our jobs from the Jobs widget and the job's window: the row's main
@@ -84,7 +85,7 @@ async function show(jobs: Landing[], run: (ctx: Ctx) => Promise<void>, refuse = 
     return Response.json({});
   });
   const { createRoot } = await import('react-dom/client');
-  const { LandingWidget } = await import('./landing-widget');
+  const { LandingWidget } = await boardSource('landing-widget');
   const root = createRoot(document.getElementById('root')!);
   const settle = async () => { await React.act(async () => { await new Promise<void>((r) => setTimeout(r, 30)); }); };
   const click = async (el: Element | null) => {
@@ -114,7 +115,7 @@ const row = (id: string) => document.querySelector<HTMLElement>(`[data-landing="
 const posts = (calls: string[]) => calls.filter((c) => c.includes('/repairs'));
 
 test('the main action, the menu and the counter follow what the forge calls for', async () => {
-  const { canRepair, landingAction, mainRepair, repairsNeeded, repairsSpent } = await import('./landing-api');
+  const { canRepair, landingAction, mainRepair, repairsNeeded, repairsSpent } = await boardSource('landing-api');
   assert.equal(mainRepair(base), 'checks');
   assert.equal(landingAction(base), 'repair');
   const both: Landing = { ...base, repairs: repairs({ needs: ['comments', 'checks', 'conflict'] }) };
@@ -224,7 +225,7 @@ test('spent repairs hand the pull request over; a refusal changes nothing', asyn
 /** The window alone, as the Pull requests widget or a TO DO's badge opens it. */
 async function showDialog(job: Landing, run: (ctx: Ctx) => Promise<void>, refuse = false) {
   await show([job], async (ctx) => {
-    const { JobDialog } = await import('./job-dialog');
+    const { JobDialog } = await boardSource('job-dialog');
     const host = document.createElement('div');
     document.body.append(host);
     const { createRoot } = await import('react-dom/client');

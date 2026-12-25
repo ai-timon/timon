@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { TaskLink } from './task-links-badge';
+import type { TaskLink } from '../../../../plugins/kanban/src/task-links-badge';
+import { boardSource } from './board-test-dom';
 
 /**
  * TIM-0078: the tasks that block a deletion must be readable without a mouse.
@@ -44,7 +45,7 @@ const LINKS: TaskLink[] = [
 async function renderBadge(run: (host: HTMLElement, cardClicks: () => number, react: typeof import('react')) => Promise<void>) {
   await withDom(async (React) => {
     const { createRoot } = await import('react-dom/client');
-    const { TaskLinksBadge } = await import('./task-links-badge');
+    const { TaskLinksBadge } = await boardSource('task-links-badge');
     const host = document.getElementById('root')!;
     const root = createRoot(host);
     let clicks = 0;

@@ -10,9 +10,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ReactElement } from 'react';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { boardSource } from './board-test-dom';
 
 const IDEA: ProjectTodo = {
   id: 209, text: 'Unify the cards', project: 'timon', author: 'agent.main', status: 'open', notes: 'Some **context**',
@@ -101,7 +102,7 @@ type Mounted = Awaited<ReturnType<typeof mount>>;
 
 /** One idea's tile through the real host, recording the gestures it hands. */
 async function renderTile(m: Mounted, density: 'card' | 'row', patch: Partial<KanbanTodoCardValue> = {}, item: ProjectTodo = IDEA) {
-  const { KanbanCardHost } = await import('./kanban-card-slot');
+  const { KanbanCardHost } = await boardSource('kanban-card-slot');
   const gestures: string[] = [];
   const value: KanbanTodoCardValue = {
     kind: 'todo', density, item, show: { id: true, author: true, project: true },

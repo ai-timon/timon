@@ -6,10 +6,10 @@
  * A template keeps nothing of a step's place in a graph (transitions, visit
  * budget, terminal flag): those belong to each pipeline that uses it.
  */
-import { defaultRepositoryOf, passWhenOf, setAgentType } from './agent-type-model';
-import type { PipelineIssue } from './pipeline-edit-model';
-import { REPOSITORY_KIND, type ChainStepKind, type PipelineStepView } from '@/lib/kanban/pipeline-types';
-import type { StepTemplateBody, StepTemplateView } from './step-library-api';
+import { REPOSITORY_KIND, type ChainStepKind, type PipelineStepView } from '@timon/system';
+import { defaultRepositoryOf, passWhenOf, setAgentType } from './agent-type-model.js';
+import type { PipelineIssue } from './pipeline-edit-model.js';
+import type { StepTemplateBody, StepTemplateView } from './step-library-api.js';
 
 /** The id the template's one step carries in the inspector. */
 export const TEMPLATE_STEP_ID = 'step';

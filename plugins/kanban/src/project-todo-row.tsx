@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * One idea of the TO DO widgets, as a compact line (TODO #837): the title that
  * opens the detail, the tags, then a foot line with the id and the gestures
@@ -7,12 +5,11 @@
  * `BoardCard` in its `row` density, the card of the board column's twin.
  */
 
-import type { ReactElement } from 'react';
-import { BoardCard } from '@/components/board-card';
-import { t } from '@/lib/i18n';
-import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
-import { AuthorBadge } from './project-todo-tag-chips';
-import { TodoActions, TodoAttachmentCount, TodoBadges, todoHasActions, useTodoHasBadges } from './todo-card-parts';
+import { createElement, Fragment, type ReactElement } from 'react';
+import type { KanbanTodoCardValue } from '@timon/system';
+import { BoardCard, t } from '@timon/ui';
+import { AuthorBadge } from './project-todo-tag-chips.js';
+import { TodoActions, TodoAttachmentCount, TodoBadges, todoHasActions, useTodoHasBadges } from './todo-card-parts.js';
 
 export function TodoRow({ card }: { card: KanbanTodoCardValue }): ReactElement {
   const { item, show } = card;

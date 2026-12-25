@@ -1,14 +1,11 @@
-'use client';
-
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { finishNewStepType, hasNewStepTypeOutcome, newStepTypePending, subscribeNewStepType } from './new-step-type';
-import Link from 'next/link';
+import { createElement, useCallback, useEffect, useState, type ReactElement } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { PipelineEditorHost } from './pipeline-editor-host';
-import { StepLibrary } from './step-library';
-import { WorkflowReturnLink } from '@/plugins-client/workflows/workflow-return-link';
+import { Link } from '@timon/system';
+import { cn, t } from '@timon/ui';
+import { finishNewStepType, hasNewStepTypeOutcome, newStepTypePending, subscribeNewStepType } from './new-step-type.js';
+import { PipelineEditorHost } from './pipeline-editor-host.js';
+import { StepLibrary } from './step-library.js';
+import { WorkflowReturnLink } from './workflow-return-link.js';
 
 type Tab = 'pipelines' | 'steps';
 

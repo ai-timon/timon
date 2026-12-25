@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ClientRealtime } from './plugin-host/realtime';
+import { boardSource } from './kanban/board-test-dom';
 
 /**
  * `kanban.todo.badge`: a plugin's badge is rendered on every line of the TO DO
@@ -55,7 +56,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 test('a badge in a TO DO widget line reads the idea of its line', async () => {
   await withBadge(async () => {
     const { React, root } = await installDom();
-    const { ProjectTodoTile } = await import('../plugins-client/kanban/project-todo-tile');
+    const { ProjectTodoTile } = await boardSource('project-todo-tile');
     await React.act(async () => {
       root.render(React.createElement(ProjectTodoTile, {
         scope: { kind: 'all' }, titre: 'Kanban TO DO', handle: null, realtime, editing: false,
@@ -75,7 +76,7 @@ test('a badge in a TO DO widget line reads the idea of its line', async () => {
 test('a badge in the Kanban TO DO column reads the idea of its card', async () => {
   await withBadge(async () => {
     const { React, root } = await installDom();
-    const { KanbanTodoColumn } = await import('../plugins-client/kanban/kanban-todo-column');
+    const { KanbanTodoColumn } = await boardSource('kanban-todo-column');
     await React.act(async () => { root.render(React.createElement(KanbanTodoColumn, { realtime })); });
     await React.act(settle);
     const cards = Array.from(document.querySelectorAll('article')).map((a) => a.textContent!);
@@ -112,7 +113,7 @@ test('without an occupant the slot paints nothing', async () => {
 
 test('the core author badge is generic: a Discord-made idea shows its author as text', async () => {
   const { React, root } = await installDom();
-  const { AuthorBadge } = await import('../plugins-client/kanban/project-todo-tag-chips');
+  const { AuthorBadge } = await boardSource('project-todo-tag-chips');
   await React.act(async () => {
     root.render(React.createElement(AuthorBadge, { author: 'trigger:discord-events' }));
   });

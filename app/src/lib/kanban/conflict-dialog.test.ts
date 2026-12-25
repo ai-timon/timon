@@ -10,8 +10,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   capLines, conflictBlocks, conflictHunks, hasConflictMarkers, lineDiff, MAX_SHOWN_LINES, shownDiff,
-} from './conflict-model';
-import { branchChip, type PullRequestItem } from './pull-requests-model';
+} from '../../../../plugins/kanban/src/conflict-model';
+import { branchChip, type PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
+import { boardSource } from './board-test-dom';
 
 const MERGED = [
   'import { app } from "electron";',
@@ -176,8 +177,8 @@ async function mount(list: PullRequestItem[]) {
   const previousLocale = getLocale();
   setLocale('en');
   localStorage.setItem('timon.git-stack.project', 'acme');
-  const { PullRequestsWidget } = await import('./pull-requests-widget');
-  (await import('./pull-requests-model')).forgetPullListsForTests();
+  const { PullRequestsWidget } = await boardSource('pull-requests-widget');
+  (await boardSource('pull-requests-model')).forgetPullListsForTests();
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => { root.render(React.createElement(PullRequestsWidget, { handle: null })); });
   const settle = async () => {
@@ -348,7 +349,7 @@ test('a plugin that takes forge.conflict.dialog paints it from the host\'s conte
   const m = await mount([pull({ mergeStateStatus: 'dirty', gestures: { update_branch: false, ask_contributor: true, resolve_conflict: true } })]);
   const slots = await import('@/lib/plugin-host/slots');
   const React = await import('react');
-  const { useConflictDialog } = await import('./conflict-dialog-context');
+  const { useConflictDialog } = await boardSource('conflict-dialog-context');
   slots.resetSlotsForTests();
   const Acme = () => {
     const host = useConflictDialog();

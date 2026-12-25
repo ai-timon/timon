@@ -1,31 +1,24 @@
-'use client';
-
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { useCan, useMe } from '@/hooks/use-me';
-import { actingUser } from '@/lib/auth';
-import { t } from '@/lib/i18n';
-import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
-import { PIPELINE_EDITOR_SLOT } from '@/lib/plugin-host/slots';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  actingUser, PIPELINE_EDITOR_SLOT, PipelineEditorProvider, SlotSingle, useCan, useMe, useSlotEntries, type KanbanPipelineView,
+  type PipelineEditorValue, type PipelineExtensions, type PipelineLanding, type PipelineStepView,
+} from '@timon/system';
+import { confirmAction, t } from '@timon/ui';
+import { baseReplaced } from './kanban-proposal-model.js';
+import { hasNewStepTypeOutcome, subscribeNewStepType, takeNewStepTypeOutcome } from './new-step-type.js';
 import {
   createKanbanPipeline, deleteKanbanPipeline, duplicateKanbanPipeline, listKanbanPipelines, readPipelineExtensions, readProjectRoleAgents,
   updateKanbanPipeline,
-} from './pipeline-api';
-import {
-  beginWrite, endWrite, isWriting, keptDrafts, subscribeDrafts, updateDrafts, type Drafts,
-} from './pipeline-draft-store';
+} from './pipeline-api.js';
+import { beginWrite, endWrite, isWriting, keptDrafts, subscribeDrafts, updateDrafts, type Drafts } from './pipeline-draft-store.js';
 import {
   definitionBody, hasChanges, insertBuiltStep, insertFirstStep, NEW_PIPELINE_ID, newPipelineDraft, replaceStep, templateStep, type PipelineIssue,
-} from './pipeline-edit-model';
-import { setReplaceNotice } from './replace-notice';
-import { hasNewStepTypeOutcome, subscribeNewStepType, takeNewStepTypeOutcome } from './new-step-type';
-import { PipelineEditorProvider, type PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
-import { orderPipelines } from './pipeline-editor-model';
-import { useLeaveGuard } from './pipeline-leave-guard';
-import { baseReplaced } from './kanban-proposal-model';
-import { subscribeHandoff, takeHandoff } from './proposal-handoff';
-import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
-import { ProductPipelineEditor } from './product-pipeline-editor';
+} from './pipeline-edit-model.js';
+import { orderPipelines } from './pipeline-editor-model.js';
+import { useLeaveGuard } from './pipeline-leave-guard.js';
+import { ProductPipelineEditor } from './product-pipeline-editor.js';
+import { subscribeHandoff, takeHandoff } from './proposal-handoff.js';
+import { setReplaceNotice } from './replace-notice.js';
 
 /** `?pipeline=<id>&project=<slug>`: what a link to the editor opens on. */
 export function readEditorQuery(search: string): { pipeline: string | null; project: string | null } {

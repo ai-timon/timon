@@ -6,9 +6,8 @@
  * DOM. The daemon judges the result on save.
  */
 import {
-  REPOSITORY_KIND, repositoryOfKind,
-  type PassWhen, type PipelineOutputField, type PipelineStepProof, type PipelineStepView, type StepRepository,
-} from '@/lib/kanban/pipeline-types';
+  REPOSITORY_KIND, repositoryOfKind, type PassWhen, type PipelineOutputField, type PipelineStepProof, type PipelineStepView, type StepRepository,
+} from '@timon/system';
 
 /** The agent types every instance has, in the roles page's order, for when
  *  the roles cannot be read. The orchestrator steers, it runs no step. */

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {
   avatarOf, forgeAvatarSrc,
   checkSeconds, forgeHref, forgeMarkdownHtml, placeThreads, splitDiffByFile, type PageThread,
-} from './pull-request-page-api';
+} from '../../../../plugins/kanban/src/pull-request-page-api';
 
 const DIFF = [
   'diff --git a/src/theme.ts b/src/theme.ts',

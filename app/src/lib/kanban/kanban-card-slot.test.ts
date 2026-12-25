@@ -12,10 +12,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { KanbanCardValue } from '@/lib/kanban/kanban-card-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 import type { Task } from '@/lib/kanban/kanban-task';
+import { boardSource } from './board-test-dom';
 
 const ACME = { id: 'acme-kanban-card', state: 'active', client: { url: '/x', rev: '1', slots: ['kanban.card'] } };
 
@@ -60,9 +61,9 @@ async function mount(plugins: unknown[] = []) {
   slots.resetSlotsForTests();
   const loader = await import('@/lib/plugin-host/loader');
   loader.resetClientPluginsForTests();
-  const { KanbanCardHost } = await import('./kanban-card-slot');
+  const { KanbanCardHost } = await boardSource('kanban-card-slot');
   const context = await import('@/lib/kanban/kanban-card-context');
-  const { ProductKanbanCard } = await import('./product-kanban-card');
+  const { ProductKanbanCard } = await boardSource('product-kanban-card');
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
 
   const root = createRoot(document.getElementById('root')!);
@@ -146,8 +147,8 @@ test('the slot is declared at boot, and an empty slot still paints the product t
 });
 
 test('the kanban module registers the product tiles as the fallback of kanban.card', () => {
-  const source = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'kanban.tsx'), 'utf8');
-  assert.match(source, /ctx\.register\(\{ slot: KANBAN_CARD_SLOT, fallback: true \}, ProductKanbanCard\)/);
+  const source = readFileSync(resolve(process.cwd(), '..', 'plugins', 'kanban', 'src', 'client.tsx'), 'utf8');
+  assert.match(source, /registerDefaultOccupant\(ctx, KANBAN_CARD_SLOT, ProductKanbanCard\)/);
 });
 
 test('a plugin takes every tile, reads its item, calls the host, and its removal gives the product tiles back', async () => {

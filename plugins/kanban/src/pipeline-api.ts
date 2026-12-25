@@ -4,13 +4,14 @@
  * daemon answers with what the signed-in account may see (the built-ins, then
  * its own pipelines).
  */
-import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
-import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model';
-import type { AdjustmentSteps } from './pipeline-adjustment-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
-import type { Read } from '@/lib/kanban/pipeline-list';
+import {
+  responseErrorMessage, type KanbanPipelineView, type PipelineExtensions, type PipelineLanding, type PipelineStepView, type Read,
+} from '@timon/system';
+import { apiErrorMessage } from '@timon/ui';
+import type { AdjustmentSteps } from './pipeline-adjustment-model.js';
+import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model.js';
 
-export { listKanbanPipelines, type Read } from '@/lib/kanban/pipeline-list';
+export { listKanbanPipelines, type Read } from '@timon/system';
 
 const BASE = '/api/ui/kanban/pipelines';
 

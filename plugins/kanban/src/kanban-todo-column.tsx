@@ -1,18 +1,14 @@
-'use client';
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClientRealtime } from '@/lib/plugin-host/realtime';
-import { subscribeProjectTodoChanges } from '@/lib/project-todo-realtime';
-import { movesTodoLanding, useLandingChanges } from './landing-events';
-import { KanbanCardHost } from './kanban-card-slot';
-import { TodoFormModal } from '@/components/kanban/todo-form-modal';
-import { handOffIdea } from '@/lib/kanban/todo-handoff';
-import { ALL_FILTER, filterTodoItems } from '@/lib/kanban-filters';
-import { useKanbanFilters } from '@/lib/kanban-filters-context';
-import { t } from '@/lib/i18n';
-import { formatNumber } from '@/lib/intl';
-import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header';
-import { TODO_SURFACE_LIMIT, type ProjectTodo, type ProjectTodoListResponse } from '@/lib/kanban/project-todo-types';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ALL_FILTER, filterTodoItems, handOffIdea, TODO_SURFACE_LIMIT, TodoFormModal, type ClientRealtime, type ProjectTodo,
+  type ProjectTodoListResponse,
+} from '@timon/system';
+import { formatNumber, t } from '@timon/ui';
+import { KanbanCardHost } from './kanban-card-slot.js';
+import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header.js';
+import { useKanbanFilters } from './kanban-filters-context.js';
+import { movesTodoLanding, useLandingChanges } from './landing-events.js';
+import { subscribeProjectTodoChanges } from './project-todo-realtime.js';
 
 /**
  * The Kanban "TO DO" column: the ideas in bulk, before they are tasks.

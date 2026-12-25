@@ -1,39 +1,32 @@
-'use client';
-
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import {
-  BookOpen, Code2, Copy, Flag, GitMerge, GitPullRequest, ListChecks, Lock, MoreHorizontal, Plus, Puzzle, Replace, SearchCheck, Shapes, Trash2, User, UserCheck,
-  type LucideIcon,
+  createElement, Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement,
+  type ReactNode,
+} from 'react';
+import {
+  BookOpen, Code2, Copy, Flag, GitMerge, GitPullRequest, ListChecks, Lock, MoreHorizontal, Plus, Puzzle, Replace, SearchCheck, Shapes, Trash2,
+  User, UserCheck, type LucideIcon,
 } from 'lucide-react';
-import { AnchoredPopover } from '@/components/anchored-popover';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
-import { hasKey, t } from '@/lib/i18n';
-import { formatDate } from '@/lib/intl';
-import { ListPane } from './list-pane';
-import { usePipelineEditor, type PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
+import {
+  hasKey, HumanStepForm, isDaemonRunKind, isGithubStepKind, isPluginProofId, isPluginStepKind, LANDING_CHOICES, landingChoice, landingOf,
+  landingView, type BuiltinStepKind, type ChainStepKind, type HumanStepKind, type KanbanPipelineView, type LandingChoice, type LandingView,
+  type PipelineEditorValue, type PipelineOutputField, type PipelineStepKind, type PipelineStepView, type PluginFieldView,
+} from '@timon/system';
+import { AnchoredPopover, Button, cn, confirmAction, formatDate, Input, t, usePipelineEditor } from '@timon/ui';
+import { ListPane } from './list-pane.js';
 import {
   canRemoveStep, needsRemoteWriteConfirmation, NEW_PIPELINE_ID, pipelineIssues, pluginKindOf, removeStep, stepIssues, writesOnForge,
   type PipelineIssue,
-} from './pipeline-edit-model';
-import { LANDING_CHOICES, landingChoice, landingOf, landingView, type LandingChoice, type LandingView } from '@/lib/kanban/pipeline-landing';
+} from './pipeline-edit-model.js';
 import {
-  AddJobStepButton, AddProof, AgentFields, agentTypeLabel, ContractFields, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, StepRunnerFields,
-  PublicationApprovalField, TransitionFields, AssigneeField, assigneeText, DeadlineField, HumanInstructionsField, usePeople,
-  canReplaceStep, FirstStepButton, ReplaceStepList, replaceRemovalText,
-} from './pipeline-step-editing';
-import { currentReplaceNotice, replaceNoticeFor, subscribeReplaceNotice } from './replace-notice';
-import { HumanStepForm } from '@/components/kanban/human-step-form';
+  approvalOtherwise, canvasArrows, canvasLayout, chainSummary, failGoesBack, goesBack, hasOwnInstructions, leavesWhen, orderPipelines,
+  passTarget, proofOtherwise, proofText, stepBehaviours, stepsInLoops, transitionRuns, visitBudget, type CanvasArrow, type CanvasArrowKind,
+} from './pipeline-editor-model.js';
 import {
-  canvasArrows, canvasLayout, chainSummary, approvalOtherwise, failGoesBack, hasOwnInstructions, leavesWhen, orderPipelines, passTarget, proofOtherwise,
-  proofText, stepBehaviours, transitionRuns, type CanvasArrow, type CanvasArrowKind, goesBack, stepsInLoops, visitBudget,
-} from './pipeline-editor-model';
-import {
-  isDaemonRunKind, isGithubStepKind, isPluginProofId, isPluginStepKind, type BuiltinStepKind, type ChainStepKind, type HumanStepKind, type KanbanPipelineView,
-  type PipelineOutputField, type PipelineStepKind, type PipelineStepView, type PluginFieldView,
-} from '@/lib/kanban/pipeline-types';
+  AddJobStepButton, AddProof, AgentFields, agentTypeLabel, AssigneeField, assigneeText, canReplaceStep, ContractFields, DeadlineField,
+  FirstStepButton, HumanInstructionsField, InsertStepButton, IssueLines, OnFailField, PluginConfigFields, ProofRow, PublicationApprovalField,
+  replaceRemovalText, ReplaceStepList, StepRunnerFields, TransitionFields, usePeople,
+} from './pipeline-step-editing.js';
+import { currentReplaceNotice, replaceNoticeFor, subscribeReplaceNotice } from './replace-notice.js';
 
 /** Each kind's picture and colour (theme tokens: the same in light and dark). */
 const KIND_LOOK: Record<BuiltinStepKind | HumanStepKind, { icon: LucideIcon; tint: string }> = {

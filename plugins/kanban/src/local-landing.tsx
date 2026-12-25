@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * What the "Git" stack's pull request widgets (Pull requests, Jobs) show while
  * their project merges its jobs locally: one short line, and an icon that
@@ -12,15 +10,14 @@
  * that can change it: without it no shortcut is offered.
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Settings2 } from 'lucide-react';
-import { WidgetButton } from '@/components/widget-toolbar';
-import { useAccess } from '@/hooks/use-me';
-import { t } from '@/lib/i18n';
-import { PullRequestSetupDialog } from './pull-request-setting';
+import { useAccess, WidgetButton } from '@timon/system';
+import { t } from '@timon/ui';
 import {
   announceIntegrationChanged, onIntegrationChanged, readIntegration, readLandingMode, type IntegrationRead, type LandingModeRead,
-} from './project-integration-api';
+} from './project-integration-api.js';
+import { PullRequestSetupDialog } from './pull-request-setting.js';
 
 /** How `project` lands, for any signed-in account, read again when its row changes it; `null` while unknown. */
 export function useLandingMode(project: string | null): LandingModeRead | null {

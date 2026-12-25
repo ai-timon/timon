@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
+import { boardSource } from './board-test-dom';
 
 test('a refused drop shows the daemon\'s reason in the reader\'s language', async () => {
   const { JSDOM } = await import('jsdom');
@@ -50,14 +51,14 @@ test('a refused drop shows the daemon\'s reason in the reader\'s language', asyn
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
-  const { resetSlotsForTests } = await import('../../lib/plugin-host/slots');
+  const { resetSlotsForTests } = await import('../plugin-host/slots');
   resetSlotsForTests();
   // The page loads sonner through `require` under the test runner: take the same instance.
   const { toast } = createRequire(`${process.cwd()}/package.json`)('sonner') as typeof import('sonner');
   const errors: string[] = [];
   const toastError = toast.error;
   toast.error = ((message: unknown) => { errors.push(String(message)); return 0; }) as typeof toast.error;
-  const { KanbanClient } = await import('./kanban-page');
+  const { KanbanClient } = await boardSource('kanban-page');
 
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);

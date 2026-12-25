@@ -1,9 +1,6 @@
-'use client';
-
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { currentAccount, onAccountChange } from '@/lib/account-change';
-import { sseOn } from '@/lib/sse-stream';
-import { isPending, listProposals, type ForgeProposal } from './forge-proposals-api';
+import { currentAccount, onAccountChange, sseOn } from '@timon/system';
+import { isPending, listProposals, type ForgeProposal } from './forge-proposals-api.js';
 
 /**
  * The proposals waiting for a person, per project, read once for the whole

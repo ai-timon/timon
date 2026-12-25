@@ -21,7 +21,7 @@
  * Keyed by pipeline id in a `Map`, never a plain object: an id comes from a
  * name the person chose, and `constructor` would read `Object.prototype`.
  */
-import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
+import type { KanbanPipelineView } from '@timon/system';
 
 export type Drafts = ReadonlyMap<string, KanbanPipelineView>;
 

@@ -13,9 +13,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
 import type { KanbanPipelineView, PipelineStepKind } from '@/lib/kanban/pipeline-types';
+import { boardSource } from './board-test-dom';
 
 const ACME = { id: 'acme-pipeline-editor', state: 'active', client: { url: '/x', rev: '1', slots: ['kanban.pipeline.editor'] } };
 
@@ -177,14 +178,14 @@ async function mount(plugins: unknown[] = [], options: {
   slots.resetSlotsForTests();
   const loader = await import('@/lib/plugin-host/loader');
   loader.resetClientPluginsForTests();
-  const { PipelineEditorHost } = await import('./pipeline-editor-host');
+  const { PipelineEditorHost } = await boardSource('pipeline-editor-host');
   const context = await import('@/lib/kanban/pipeline-editor-context');
-  const { ProductPipelineEditor } = await import('./product-pipeline-editor');
+  const { ProductPipelineEditor } = await boardSource('product-pipeline-editor');
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
   // The account is cached for the page: each mount reads its own.
   await (await import('@/hooks/use-me')).refreshMe();
   // Drafts outlive the page for the document; each mount is a new document.
-  (await import('./pipeline-draft-store')).resetKeptDraftsForTests();
+  (await boardSource('pipeline-draft-store')).resetKeptDraftsForTests();
 
   let root = createRoot(document.getElementById('root')!);
   const render = async () => {
@@ -240,7 +241,7 @@ async function addFirstStep(m: Awaited<ReturnType<typeof mount>>, kind = 'code')
 
 test('the model draws the three built-ins exactly as the daemon defines them', async () => {
   const { builtins, behaviours } = await daemon();
-  const model = await import('./pipeline-editor-model');
+  const model = await boardSource('pipeline-editor-model');
   const types = await import('@/lib/kanban/pipeline-types');
   const byId = Object.fromEntries(builtins.map((p) => [p.id, p]));
   assert.deepEqual(builtins.map((p) => p.id), [...types.BUILTIN_PIPELINE_IDS]);
@@ -593,11 +594,11 @@ test('the slot is declared at boot, and an empty slot still paints the product\'
 });
 
 test('the kanban module registers the page and the product editor as the fallback of kanban.pipeline.editor', () => {
-  const source = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'kanban.tsx'), 'utf8');
-  assert.match(source, /ctx\.register\(\{ slot: PIPELINE_EDITOR_SLOT, fallback: true \}, ProductPipelineEditor\)/);
-  assert.match(source, /registerPage\(ctx, \{ route: '\/kanban\/pipelines', Component: KanbanPipelinesPage \}\)/);
+  const source = readFileSync(resolve(process.cwd(), '..', 'plugins', 'kanban', 'src', 'client.tsx'), 'utf8');
+  assert.match(source, /registerDefaultOccupant\(ctx, PIPELINE_EDITOR_SLOT, ProductPipelineEditor\)/);
+  assert.match(source, /route: PIPELINES_PAGE,\s+Component: KanbanPipelinesPage/);
   // The board's header keeps its way there, in the project it filters on.
-  const board = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'kanban', 'kanban-page.tsx'), 'utf8');
+  const board = readFileSync(resolve(process.cwd(), '..', 'plugins', 'kanban', 'src', 'kanban-page.tsx'), 'utf8');
   assert.match(board, /'\/kanban\/pipelines' : `\/kanban\/pipelines\?project=\$\{encodeURIComponent\(filters\.project\)\}`/);
 });
 
@@ -1410,7 +1411,7 @@ test('a save still running when the page is left ends once: the page mounted aga
     await m.until(() => !document.querySelector('[data-pipeline-item=":new"]'), 'no draft left');
     assert.equal(posts().length, 1, 'one pipeline created');
     assert.ok(!document.querySelector('[data-unsaved-dot]'), 'nothing left unsaved');
-    const store = await import('./pipeline-draft-store');
+    const store = await boardSource('pipeline-draft-store');
     assert.equal(store.keptDrafts('').size, 0, 'no draft kept for the next visit');
     assert.equal(store.isWriting(''), false);
 
@@ -1614,7 +1615,7 @@ test('a pipeline stored as "constructor" is listed, edited, marked and saved lik
 });
 
 test('the draft store keys drafts by id: "constructor" is a pipeline, not Object.prototype\'s', async () => {
-  const store = await import('./pipeline-draft-store');
+  const store = await boardSource('pipeline-draft-store');
   store.resetKeptDraftsForTests();
   assert.equal(store.keptDrafts('u1').get('constructor'), undefined);
   assert.equal(store.keptDrafts('u1').has('constructor'), false);
@@ -1665,7 +1666,7 @@ test('while a conflict reload reads the list, Reload and editing wait, and only 
 
     // A newer draft of the same pipeline, put in by another way than this
     // editor while the read runs: it is not the one the person agreed to drop.
-    const store = await import('./pipeline-draft-store');
+    const store = await boardSource('pipeline-draft-store');
     const agreed = store.keptDrafts('').get('review-twice')!;
     const newer = { ...agreed, name: 'Newer than the reload' };
     await m.React.act(async () => { store.updateDrafts('', (all) => new Map(all).set('review-twice', newer)); });
@@ -1705,7 +1706,7 @@ test('the agreed draft alone goes after a delayed conflict reload', async () => 
     hold = false;
     await m.React.act(async () => { release!(); });
     await m.until(() => !document.querySelector('[data-pipeline-conflict]'), 'the conflict settled');
-    const store = await import('./pipeline-draft-store');
+    const store = await boardSource('pipeline-draft-store');
     assert.equal(store.keptDrafts('').has('review-twice'), false, 'the draft agreed to is gone');
     assert.equal((document.querySelector('[data-pipeline-name]') as HTMLInputElement).value, 'Review twice');
   } finally {
@@ -2309,7 +2310,7 @@ test('the "+" inserts a step from the account\'s library, linked to its template
 test('an agent\'s proposal opened in the editor: asks before replacing unsaved changes, saved from the version it was proposed against', async () => {
   const m = await mount([], { can: true });
   const { answerConfirmsForTests } = await import('@/components/confirm-dialog/confirm-dialog-context');
-  const { handOff } = await import('./proposal-handoff');
+  const { handOff } = await boardSource('proposal-handoff');
   const asked: string[] = [];
   let answer = false;
   answerConfirmsForTests((request) => { asked.push(request.title); return answer; });
@@ -2369,7 +2370,7 @@ test('a proposal opened in the editor saves naming the pipeline it was proposed 
       ? json(409, { error: 'pipeline "review-twice" was deleted and created again since: reload it', code: 'kanban_pipeline_conflict', params: { detail: 'x' } })
       : undefined),
   });
-  const { handOff } = await import('./proposal-handoff');
+  const { handOff } = await boardSource('proposal-handoff');
   try {
     await openUserPipeline(m);
     await m.React.act(async () => {
@@ -2458,7 +2459,7 @@ test('"Replace with…", from the step\'s menu or the inspector: the step keeps 
 });
 
 test('an empty pipeline\'s first step may come from "Create a new step type…": the saved template starts the chain', async () => {
-  const handoff = await import('./new-step-type');
+  const handoff = await boardSource('new-step-type');
   const m = await mount([], { can: true });
   try {
     await m.render();

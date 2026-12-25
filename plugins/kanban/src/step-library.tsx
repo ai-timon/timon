@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The step library, the "Steps" tab of `/kanban/pipelines`: the built-in
  * step templates and the account's own, each opened in the pipeline
@@ -13,42 +11,34 @@
  * fields are handed a one-step pipeline whose edits are read back into the
  * template (`step-library-model.ts`); nothing of a graph is shown.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { toast } from 'sonner';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ChevronDown, Copy, Plus, Trash2 } from 'lucide-react';
-import { AnchoredPopover } from '@/components/anchored-popover';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { useCan } from '@/hooks/use-me';
-import { hasKey, t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { HumanStepForm } from '@/components/kanban/human-step-form';
-import { proofText } from './pipeline-editor-model';
-import type { PipelineEditorValue } from '@/lib/kanban/pipeline-editor-context';
-import { MAX_PROOFS } from './pipeline-edit-model';
-import { useLeaveGuard } from './pipeline-leave-guard';
-import { ListPane } from './list-pane';
+import {
+  hasKey, HumanStepForm, repositoryOfKind, Textarea, toast, useAgents, useCan, type KanbanPipelineView, type PipelineEditorValue,
+  type PipelineOutputField,
+} from '@timon/system';
+import { AnchoredPopover, Button, cn, confirmAction, Input, t } from '@timon/ui';
+import { agentTypeOfPost, setPassWhen, setRepository, shownAgentType } from './agent-type-model.js';
+import { baseReplaced } from './kanban-proposal-model.js';
+import { ListPane } from './list-pane.js';
+import { finishNewStepType, newStepTypePending, subscribeNewStepType, type NewStepTypeRequest } from './new-step-type.js';
+import { MAX_PROOFS, type PipelineIssue } from './pipeline-edit-model.js';
+import { proofText } from './pipeline-editor-model.js';
+import { useLeaveGuard } from './pipeline-leave-guard.js';
 import {
   AddProof, AgentFields, agentTypeLabel, AssigneeField, assigneeText, ContractFields, HumanInstructionsField, IssueLines, Labelled, LegacyRunner,
   PassWhenField, PERSON, ProofRow, RepositoryField, RunnerField,
-} from './pipeline-step-editing';
-import { agentTypeOfPost, setPassWhen, setRepository, shownAgentType } from './agent-type-model';
-import { finishNewStepType, newStepTypePending, subscribeNewStepType, type NewStepTypeRequest } from './new-step-type';
-import { STEP_ICONS, templateIcon } from './step-icons';
-import { useAgents } from '@/lib/installed-agents';
-import { repositoryOfKind, type KanbanPipelineView, type PipelineOutputField } from '@/lib/kanban/pipeline-types';
+} from './pipeline-step-editing.js';
+import { subscribeHandoff, takeHandoff } from './proposal-handoff.js';
+import { STEP_ICONS, templateIcon } from './step-icons.js';
 import {
   createStepTemplate, deleteStepTemplate, duplicateStepTemplate, listStepTemplates, templateBody, templateChanged, updateStepTemplate,
   type StepTemplateBody, type StepTemplateView,
-} from './step-library-api';
+} from './step-library-api.js';
 import {
-  changeTemplateAgentType, namesAgentType, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues, templateOfStep,
-} from './step-library-model';
-import type { PipelineIssue } from './pipeline-edit-model';
-import { baseReplaced } from './kanban-proposal-model';
-import { subscribeHandoff, takeHandoff } from './proposal-handoff';
+  changeTemplateAgentType, namesAgentType, NEW_TEMPLATE_ID, newTemplateDraft, orderTemplates, stepOfTemplate, switchExecutor, templateIssues,
+  templateOfStep,
+} from './step-library-model.js';
 
 type TileTemplate = Pick<StepTemplateBody, 'icon' | 'executor' | 'kind' | 'agentType' | 'repository'>;
 

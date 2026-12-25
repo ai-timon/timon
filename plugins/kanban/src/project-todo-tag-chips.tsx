@@ -1,24 +1,17 @@
-'use client';
-
 /**
  * Tag chips of the TO DO notebook: a read-only badge for the lists, and a
  * picker for the dialogs. The vocabulary is closed (`lib/project-todo-tags.ts`),
  * so the picker is a row of chips rather than a free-text field.
  */
 
+import { createElement, type ReactNode } from 'react';
 import {
-  Bug, Check, ChevronDown, Circle, CircleCheck, CircleDotDashed, FlaskConical, Flame,
-  Lightbulb, Search, TriangleAlert, type LucideIcon,
+  Bug, Check, ChevronDown, Circle, CircleCheck, CircleDotDashed, Flame, FlaskConical, Lightbulb, Search, TriangleAlert, type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 import {
-  PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS,
-  type TodoProgress, type TodoUrgency,
-} from '@/lib/project-todo-tags';
-import type { ProjectTodoLink } from '@/lib/kanban/project-todo-types';
+  PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS, type ProjectTodoLink, type TodoProgress, type TodoUrgency,
+} from '@timon/system';
+import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, t } from '@timon/ui';
 
 const URGENCY_ICON: Record<TodoUrgency, LucideIcon> = {
   critical: Flame, bug: Bug, minor: TriangleAlert, idea: Lightbulb,

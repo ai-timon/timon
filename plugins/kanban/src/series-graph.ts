@@ -15,7 +15,7 @@
  * task (must still render something).
  */
 
-import type { TaskRunBy } from './task-runner';
+import type { TaskRunBy } from '@timon/system';
 
 export type SeriesTaskStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED';
 export type SeriesTaskType = 'code' | 'review' | 'merge' | 'research' | 'doc' | 'chore';

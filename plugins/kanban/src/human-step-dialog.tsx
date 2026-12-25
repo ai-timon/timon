@@ -1,11 +1,7 @@
-'use client';
-
 /** The form of one person's step on its own, over the board. */
-import type { ReactElement } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { t } from '@/lib/i18n';
-import type { HumanStepView } from '@/lib/kanban/human-step-api';
-import { HumanStepSection } from '@/components/kanban/human-step-section';
+import { createElement, type ReactElement } from 'react';
+import { HumanStepSection, type HumanStepView } from '@timon/system';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, t } from '@timon/ui';
 
 export function HumanStepDialog({ stepId, step, onClose, onAnswered }: {
   stepId: string;

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * When the Kanban board reads its tasks again. It used to poll every 5 s, a
  * hidden tab included, and each read cost the daemon a pass over the task
@@ -13,7 +11,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { sseOn } from '@/lib/sse-stream';
+import { sseOn } from '@timon/system';
 
 /** The slow poll behind the stream. */
 export const BOARD_POLL_MS = 30_000;

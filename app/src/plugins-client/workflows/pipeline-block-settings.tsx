@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { planPipelineOptions, unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 import { useProjects } from '@/lib/installed-agents';
 import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
+import { useBoardOn } from '@/components/kanban/board-link';
 import { pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref } from './pipeline-block-model';
 import type { Workflow, WorkflowNode } from './types';
 
@@ -98,6 +99,7 @@ export function PipelineBlockSettings({ workflow, node, onChange }: {
     if (created && created !== current.pipeline) change({ ...current, pipeline: created });
   }, [listed, workflowId, nodeId]);
 
+  const boardOn = useBoardOn();
   const returnTo = workflowNodeHref(workflow.slug, node.id);
   const leaveToCreate = () => rememberPipelineReturn({ workflowId: workflow.id, nodeId: node.id, known: (listed ?? []).map((p) => p.id) });
 
@@ -126,16 +128,18 @@ export function PipelineBlockSettings({ workflow, node, onChange }: {
         {chosen && reasonText(chosen) && <p className="text-[10.5px] leading-snug text-destructive" data-pipeline-unavailable="">{reasonText(chosen)}</p>}
         {pipeline && listed && !chosen && <p className="text-[10.5px] leading-snug text-destructive">{t('workflows.pipelineBlock.missingHint')}</p>}
       </Field>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        {chosen && (
-          <a href={pipelinesPageHref({ pipeline: chosen.id, project, returnTo })} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline" data-pipeline-open="">
-            <ExternalLink className="size-3" aria-hidden />{t('workflows.pipelineBlock.open')}
+      {boardOn && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {chosen && (
+            <a href={pipelinesPageHref({ pipeline: chosen.id, project, returnTo })} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline" data-pipeline-open="">
+              <ExternalLink className="size-3" aria-hidden />{t('workflows.pipelineBlock.open')}
+            </a>
+          )}
+          <a href={pipelinesPageHref({ project, returnTo })} onClick={leaveToCreate} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline" data-pipeline-new="">
+            <Plus className="size-3" aria-hidden />{t('workflows.pipelineBlock.new')}
           </a>
-        )}
-        <a href={pipelinesPageHref({ project, returnTo })} onClick={leaveToCreate} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline" data-pipeline-new="">
-          <Plus className="size-3" aria-hidden />{t('workflows.pipelineBlock.new')}
-        </a>
-      </div>
+        </div>
+      )}
       <Field label={t('workflows.fields.title')} hint={t('workflows.pipelineBlock.titleHint')}>
         {/* i18n-exempt: a sample template path, read as typed */}
         <Input value={str(config.title)} placeholder="{{input.text}}" onChange={(event) => set({ title: event.target.value })} className={INPUT} />

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The person's steps waiting for the signed-in person, for the board. Their own
  * way in: a step names its assignee, who may hold no right on the chain's
@@ -8,7 +6,7 @@
  * alone.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { listHumanSteps, type HumanStepView } from '@/lib/kanban/human-step-api';
+import { listHumanSteps, type HumanStepView } from '@timon/system';
 
 /** How often the list is read again: a step opens when a chain reaches it. */
 const POLL_MS = 15_000;

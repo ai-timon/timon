@@ -1,63 +1,28 @@
-'use client';
-
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
+import { createElement, Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Plus, Route, Search } from 'lucide-react';
-import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { TaskFormModal } from '@/components/task-form-modal';
-import { agentIdentity, pseudoIdentity, type AgentIdentity } from '@/components/agent-avatar';
-import { useProjectMeta } from '@/hooks/use-project-meta';
-import { t as i18n } from '@/lib/i18n';
-import { apiErrorMessage } from '@/lib/api-error';
-import { formatNumber } from '@/lib/intl';
-import { resolveRole } from '@/lib/roles';
-import { taskRunAgent } from '@/lib/task-runner';
-import { SeriesGraphDialog } from '@/components/series-graph-dialog';
-import { useSlotEntries } from '@/lib/plugin-host/render';
-import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
-import { kanbanGridClass } from '@/lib/kanban-grid';
-import { deleteKanbanTask } from '@/lib/kanban-delete';
-import { columnStatus, splitBoard, waitsForPerson } from '@/lib/kanban-columns';
-import { useMe } from '@/hooks/use-me';
-import { actingUser } from '@/lib/auth';
 import {
-  ALL_FILTER,
-  DEFAULT_KANBAN_FILTERS,
-  agentOptions,
-  boardTaskQuery,
-  filterBoardTasks,
-  isFiltered,
-  projectOptions,
-  readKanbanFilters,
-  withProject,
-  writeKanbanFilters,
-  type KanbanFilters,
-} from '@/lib/kanban-filters';
-import { KanbanFiltersContext } from '@/lib/kanban-filters-context';
-import { MarkMergedDialog } from './mark-merged-dialog';
-import { BoardLinks } from './board-links';
-import { HumanStepDialog } from './human-step-dialog';
-import { AnswerStepContext, NeedsYouCard } from './needs-you-card';
-import { inboxSteps, useHumanSteps } from './use-human-steps';
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
-import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header';
-import { KanbanCardHost } from './kanban-card-slot';
-import type { Agent, Task, TaskStatus } from '@/lib/kanban/kanban-task';
-import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
-import { movesTodoLanding, useLandingChanges } from './landing-events';
-import { useBoardRefresh } from './board-refresh';
-import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
-import { subscribeMissionsPermissionChanges } from '@/lib/pending-permission-events';
-import { sharedGet } from '@/lib/shared-read';
+  actingUser, agentIdentity, agentOptions, ALL_FILTER, boardTaskQuery, DEFAULT_KANBAN_FILTERS, filterBoardTasks, isFiltered, Link,
+  machineLocalStorage, PluginBoundary, projectOptions, pseudoIdentity, readKanbanFilters, resolveRole, sharedGet,
+  subscribeMissionsPermissionChanges, TaskFormModal, taskRunAgent, toast, useMe, useProjectMeta, useSlotEntries, withProject, writeKanbanFilters,
+  type Agent, type AgentIdentity, type KanbanFilters, type ProjectTodo, type Task, type TaskStatus,
+} from '@timon/system';
+import {
+  apiErrorMessage, Button, cn, confirmAction, formatNumber, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t as i18n,
+} from '@timon/ui';
+import { BoardLinks } from './board-links.js';
+import { useBoardRefresh } from './board-refresh.js';
+import { HumanStepDialog } from './human-step-dialog.js';
+import { KanbanCardHost } from './kanban-card-slot.js';
+import { KanbanColumnEmpty, KanbanColumnHeader } from './kanban-column-header.js';
+import { columnStatus, splitBoard, waitsForPerson } from './kanban-columns.js';
+import { deleteKanbanTask } from './kanban-delete.js';
+import { KanbanFiltersContext } from './kanban-filters-context.js';
+import { kanbanGridClass } from './kanban-grid.js';
+import { movesTodoLanding, useLandingChanges } from './landing-events.js';
+import { MarkMergedDialog } from './mark-merged-dialog.js';
+import { AnswerStepContext, NeedsYouCard } from './needs-you-card.js';
+import { SeriesGraphDialog } from './series-graph-dialog.js';
+import { inboxSteps, useHumanSteps } from './use-human-steps.js';
 
 /** `tint`: the theme token (an HSL triple) the column's corner wash is drawn with. */
 type ColumnDef = { key: TaskStatus; labelKey: string; emptyKey: string; dot: string; tint: string };

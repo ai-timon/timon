@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BOARD_COALESCE_MS, BOARD_POLL_MS, BOARD_TASK_EVENTS, startBoardRefresh } from './board-refresh';
+import { BOARD_COALESCE_MS, BOARD_POLL_MS, BOARD_TASK_EVENTS, startBoardRefresh } from '../../../../plugins/kanban/src/board-refresh';
 
 /**
  * The board's reads: a task event reads it soon, a burst once; a slow poll

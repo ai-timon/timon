@@ -8,7 +8,7 @@
  * A module, not the address: a definition does not fit in a URL, and nothing
  * of it should travel in one.
  */
-import type { ProposalHandoff } from './kanban-proposal-model';
+import type { ProposalHandoff } from './kanban-proposal-model.js';
 
 let pending: ProposalHandoff | null = null;
 const listeners = new Set<() => void>();

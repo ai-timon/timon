@@ -9,11 +9,12 @@
  * daemon's code.
  */
 import { useEffect, useState } from 'react';
-import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
-import { readIssues, type PipelineIssue } from './pipeline-edit-model';
-import type {
-  ChainStepKind, PassWhen, PipelineOutputField, PipelineStepAssignee, PipelineStepCapability, PipelineStepProof, StepRepository,
-} from '@/lib/kanban/pipeline-types';
+import {
+  responseErrorMessage, type ChainStepKind, type PassWhen, type PipelineOutputField, type PipelineStepAssignee, type PipelineStepCapability,
+  type PipelineStepProof, type StepRepository,
+} from '@timon/system';
+import { apiErrorMessage } from '@timon/ui';
+import { readIssues, type PipelineIssue } from './pipeline-edit-model.js';
 
 /** Who runs a step made from the template. */
 export type StepExecutor = 'agent' | 'human';

@@ -7,10 +7,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
-import { waitUntil } from '../../lib/test-wait';
-import type { Landing, LandingPreview } from './landing-api';
+import { waitUntil } from '../test-wait';
+import type { Landing, LandingPreview } from '../../../../plugins/kanban/src/landing-api';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
-import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from './landing-events';
+import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from '../../../../plugins/kanban/src/landing-events';
+import { boardSource } from './board-test-dom';
 
 const JOB: Landing = {
   id: 'job-51', project: 'acme', series_id: 's1', branch: 'feat/add-csv-export', remote: 'origin', target: 'main',
@@ -113,7 +114,7 @@ async function mount() {
 /** The dialog as a screen opens it: closing it unmounts it, the idea's form lives beside it. */
 async function Screen(): Promise<ComponentType> {
   const React = await import('react');
-  const { JobDialog } = await import('./job-dialog');
+  const { JobDialog } = await boardSource('job-dialog');
   const { useTodoOpener } = await import('@/components/kanban/todo-opener');
   return function Screen() {
     const [open, setOpen] = React.useState(true);
@@ -175,7 +176,7 @@ test('an idea of the links closes the dialog and opens in its form; the pilot op
 test('a job\'s row reaches its ideas and its pilot from its menu', async () => {
   const m = await mount();
   try {
-    const { LandingWidget } = await import('./landing-widget');
+    const { LandingWidget } = await boardSource('landing-widget');
     const bare: Landing = { ...JOB, id: 'job-bare', branch: 'feat/bare', pr_title: 'Bare', links: undefined };
     const original = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL | Request) => {
@@ -211,7 +212,7 @@ test('a job\'s row reaches its ideas and its pilot from its menu', async () => {
 test('a plugin that takes kanban.job.dialog paints the dialog from useJobDialog', async () => {
   const m = await mount();
   try {
-    const { JobDialog } = await import('./job-dialog');
+    const { JobDialog } = await boardSource('job-dialog');
     const { useJobDialog } = await import('@/lib/kanban/job-dialog-context');
     const Acme: ComponentType = () => {
       const host = useJobDialog();
@@ -230,7 +231,7 @@ test('a plugin that takes kanban.job.dialog paints the dialog from useJobDialog'
 test('an open dialog reads its job again when the daemon says it moved, and only its own', async () => {
   const m = await mount();
   try {
-    const { JobDialog } = await import('./job-dialog');
+    const { JobDialog } = await boardSource('job-dialog');
     const handed: Landing[] = [];
     await m.render(m.React.createElement(JobDialog, { landing: JOB, onClose: () => {}, onChange: (l: Landing) => { handed.push(l); } }));
     await m.until(() => /PR #51/.test(document.querySelector('[role="dialog"]')?.textContent ?? ''), 'the dialog');

@@ -6,6 +6,7 @@ import { Bell } from 'lucide-react';
 import { TopBar } from '@/components/topbar';
 import { NotificationFeedSettings } from '@/plugins-client/notifications/notification-feed-settings';
 import { cn } from '@/lib/utils';
+import { useBoardOn } from '@/components/kanban/board-link';
 import { notificationHref } from '@/lib/notification-href';
 import { useProviderAccess } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
@@ -51,6 +52,7 @@ function fmtDate(ts: number): string {
 export default function NotificationsPage() {
   const caps = useCapabilities();
   const providers = useProviderAccess();
+  const board = useBoardOn();
   // This device's switch only: the other notification settings stay in the settings.
   const pushSettings = useSlotEntries('settings.notifications').filter((entry) => entry.key === 'push');
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -130,7 +132,7 @@ export default function NotificationsPage() {
             ) : (
               <div className="flex flex-col gap-2">
                 {notifications.map((n) => {
-                  const href = notificationHref(n, { providers });
+                  const href = notificationHref(n, { providers, board });
                   const display = systemNotificationText(n);
 
                   const card = (

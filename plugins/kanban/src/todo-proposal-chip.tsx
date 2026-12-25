@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "To approve" on a TO DO idea: a publication on GitHub waits for a person on
  * one of the idea's issues, or on the pull request of one of its jobs (the
@@ -7,13 +5,13 @@
  * "Publish on GitHub" over the page; the row itself is not opened.
  */
 
-import { useMemo, type ReactElement } from 'react';
-import { isPending, type ForgeProposal } from './forge-proposals-api';
-import { openForgeProposal } from './forge-proposal-link';
-import { ProposalChip } from './proposal-chip';
-import { todoIssues } from './todo-issue-chips';
-import { useForgeProposals } from './use-forge-proposals';
-import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { createElement, useMemo, type ReactElement } from 'react';
+import type { ProjectTodo } from '@timon/system';
+import { openForgeProposal } from './forge-proposal-link.js';
+import { isPending, type ForgeProposal } from './forge-proposals-api.js';
+import { ProposalChip } from './proposal-chip.js';
+import { todoIssues } from './todo-issue-chips.js';
+import { useForgeProposals } from './use-forge-proposals.js';
 
 const PR_URL = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

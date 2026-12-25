@@ -1,27 +1,18 @@
-'use client';
-
 /**
  * The zones of a TO DO idea's tile, shared by its two densities (TODO #837):
  * the board column's card and the TO DO widgets' row. Each is a node handed to
  * `BoardCard`, which owns the layout.
  */
 
-import type { ReactElement } from 'react';
+import { createElement, Fragment, type ReactElement } from 'react';
 import { CircleCheck, Link2, Paperclip, RotateCcw, Send, Trash2 } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { t } from '@/lib/i18n';
-import { formatDate, formatDateTime } from '@/lib/intl';
-import { useSlotEntries } from '@/lib/plugin-host/render';
-import { effectiveProgress } from '@/lib/project-todo-tags';
-import { cn } from '@/lib/utils';
-import { ProgressBadge, UrgencyBadge, todoAuthorLabel } from './project-todo-tag-chips';
-import { safeHref } from './project-todo-links';
-import { TODO_BADGE_SLOT, TodoBadgeSlot } from '@/components/kanban/todo-badge-slot';
-import { TodoLandingSlot, useTodoLandingReplaced } from './todo-landing-slot';
-import { linkIssue, todoHasOrigin, TodoOriginChips } from './todo-issue-chips';
-import { TodoProposalChip, useTodoProposals } from './todo-proposal-chip';
-import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
-import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { effectiveProgress, TODO_BADGE_SLOT, TodoBadgeSlot, useSlotEntries, type KanbanTodoCardValue, type ProjectTodo } from '@timon/system';
+import { cn, formatDate, formatDateTime, t, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@timon/ui';
+import { safeHref } from './project-todo-links.js';
+import { ProgressBadge, todoAuthorLabel, UrgencyBadge } from './project-todo-tag-chips.js';
+import { linkIssue, todoHasOrigin, TodoOriginChips } from './todo-issue-chips.js';
+import { TodoLandingSlot, useTodoLandingReplaced } from './todo-landing-slot.js';
+import { TodoProposalChip, useTodoProposals } from './todo-proposal-chip.js';
 
 // Same shape as the task card's icon buttons, kept here: that file belongs to the task tile.
 export const TODO_ICON_BUTTON = 'grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';

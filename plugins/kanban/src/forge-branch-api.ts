@@ -6,12 +6,11 @@
  * tree. Every write needs a signed-in person; each one ends as a proposal
  * published from "Publish on GitHub", never directly.
  */
-import { apiErrorMessage, parseApiError } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
-import type { Answer } from './landing-api';
-import type { ForgeProposal } from './forge-proposals-api';
+import { apiErrorMessage, parseApiError, t } from '@timon/ui';
+import type { ForgeProposal } from './forge-proposals-api.js';
+import type { Answer } from './landing-api.js';
 
-export type { BranchGestures, BranchLock } from '@/lib/kanban/pull-request-types';
+export type { BranchGestures, BranchLock } from '@timon/system';
 
 export type ConflictChoice = 'contributor' | 'target' | 'text';
 export type ConflictState = 'open' | 'proposed' | 'published' | 'discarded';

@@ -9,7 +9,6 @@
  * is refused there whatever this screen shows.
  */
 import { useEffect, useState, type ReactElement } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import { UserRound } from 'lucide-react';
 import { ClampedText } from '@/components/clamped-text';
@@ -18,6 +17,7 @@ import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
 import { closeHumanStep, readHumanStep, type AwaitingPerson, type HumanStepView, type PreviousClosing } from '@/lib/kanban/human-step-api';
 import { formOutput, type HumanFormValues } from '@/lib/kanban/human-step-form-model';
+import { BoardLink } from './board-link';
 import { HumanStepForm } from './human-step-form';
 
 /** The field a refusal is about: the first part of its path that names one. */
@@ -40,9 +40,9 @@ function PreviousBlock({ kind, label, closing }: { kind: 'code' | 'review'; labe
         expandedClassName="max-h-60 overflow-y-auto"
       />
       {kind === 'code' && closing.task_id && (
-        <Link href={`/kanban?task=${encodeURIComponent(closing.task_id)}`} className="self-start text-xs text-primary hover:underline">
+        <BoardLink href={`/kanban?task=${encodeURIComponent(closing.task_id)}`} className="self-start text-xs text-primary hover:underline">
           {t('kanbanPipelines.humanForm.openCodeTask')}
-        </Link>
+        </BoardLink>
       )}
     </div>
   );

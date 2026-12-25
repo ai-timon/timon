@@ -4,10 +4,12 @@
  * it, and the arrows of the transitions. Pure, so the layout of the three
  * built-ins is tested without a DOM.
  */
-import type { KanbanPipelineView, PipelineStepKind, PipelineStepProof, PipelineStepView } from '@/lib/kanban/pipeline-types';
-import { isDaemonRunKind, isPluginStepKind, STEP_KIND_BEHAVIOURS } from '@/lib/kanban/pipeline-types';
-import { MAX_VISITS } from './pipeline-edit-model';
-import { decidesOutcome } from './agent-type-model';
+import {
+  isDaemonRunKind, isPluginStepKind, STEP_KIND_BEHAVIOURS, type KanbanPipelineView, type PipelineStepKind, type PipelineStepProof,
+  type PipelineStepView,
+} from '@timon/system';
+import { decidesOutcome } from './agent-type-model.js';
+import { MAX_VISITS } from './pipeline-edit-model.js';
 
 /**
  * The canvas, top to bottom. The chain of one part is drawn once, as a stack

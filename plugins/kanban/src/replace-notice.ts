@@ -5,8 +5,8 @@
  * host, the notice is drawn by the editor, and the canvas menu and the
  * inspector both start one.
  */
-import type { PipelineStepView } from '@/lib/kanban/pipeline-types';
-import type { ReplaceRemoval } from './pipeline-edit-model';
+import type { PipelineStepView } from '@timon/system';
+import type { ReplaceRemoval } from './pipeline-edit-model.js';
 
 /** `after`: the steps the replacement produced; the notice holds while they are unchanged. */
 export type ReplaceNotice = { pipelineId: string; stepId: string; after: string; removed: ReplaceRemoval[] };

@@ -3,11 +3,9 @@
  * step library, the canvas's "+" and the cards of the steps made from a
  * template.
  */
-import {
-  BookOpen, Bug, Code2, FileText, GitMerge, Rocket, SearchCheck, ShieldCheck, Shapes, User, type LucideIcon,
-} from 'lucide-react';
-import { defaultRepositoryOf } from './agent-type-model';
-import type { StepTemplateBody } from './step-library-api';
+import { BookOpen, Bug, Code2, FileText, GitMerge, Rocket, SearchCheck, Shapes, ShieldCheck, User, type LucideIcon } from 'lucide-react';
+import { defaultRepositoryOf } from './agent-type-model.js';
+import type { StepTemplateBody } from './step-library-api.js';
 
 export const STEP_ICONS: Readonly<Record<string, LucideIcon>> = {
   code: Code2, 'search-check': SearchCheck, 'git-merge': GitMerge, 'book-open': BookOpen, user: User,

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The product's "Publish on GitHub" dialog (`forge.publish.dialog`, host
  * `publish-dialog.tsx`): on the left the exact text that would leave, read
@@ -14,19 +12,15 @@
  * of its own.
  */
 
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { createElement, Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { ExternalLink, Loader2, Send } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
-import { useAccess } from '@/hooks/use-me';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { Textarea, useAccess } from '@timon/system';
+import { Button, cn, Dialog, DialogContent, DialogDescription, DialogTitle, t, usePublishDialog } from '@timon/ui';
 import {
-  branchDeleteDetails, branchUpdateDetails, conflictPushDetails, isPending, issueCloseDetails, PROPOSAL_BODY_LIMIT, publishRefusal, type ForgeProposal,
-} from './forge-proposals-api';
-import { safeHref } from './project-todo-links';
-import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
+  branchDeleteDetails, branchUpdateDetails, conflictPushDetails, isPending, issueCloseDetails, PROPOSAL_BODY_LIMIT, publishRefusal,
+  type ForgeProposal,
+} from './forge-proposals-api.js';
+import { safeHref } from './project-todo-links.js';
 
 const ISLAND = 'rounded-lg bg-foreground/[0.035]';
 const CHIP = 'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-medium';

@@ -12,9 +12,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
-import { waitUntil } from '../../lib/test-wait';
+import { waitUntil } from '../test-wait';
 import type { TodoFormValue } from '@/lib/kanban/todo-form-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
+import { boardSource } from './board-test-dom';
 
 const ACME = { id: 'acme-todo-form', state: 'active', client: { url: '/x', rev: '1', slots: ['todo.form'] } };
 
@@ -67,7 +68,7 @@ async function mount(plugins: unknown[] = []) {
   const loader = await import('@/lib/plugin-host/loader');
   loader.resetClientPluginsForTests();
   const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
-  const { ProductTodoForm } = await import('./product-todo-form');
+  const { ProductTodoForm } = await boardSource('product-todo-form');
   const context = await import('@/lib/kanban/todo-form-context');
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
 
@@ -151,8 +152,8 @@ test('the slot is declared at boot, and an empty slot still paints the product d
 });
 
 test('the kanban module registers the product form as the fallback of todo.form', () => {
-  const source = readFileSync(resolve(process.cwd(), 'src', 'plugins-client', 'kanban.tsx'), 'utf8');
-  assert.match(source, /ctx\.register\(\{ slot: TODO_FORM_SLOT, fallback: true \}, ProductTodoForm\)/);
+  const source = readFileSync(resolve(process.cwd(), '..', 'plugins', 'kanban', 'src', 'client.tsx'), 'utf8');
+  assert.match(source, /registerDefaultOccupant\(ctx, TODO_FORM_SLOT, ProductTodoForm\)/);
 });
 
 test('a plugin takes the slot inside the host frame, reads the idea, saves and hands off through it, and its removal gives the product form back', async () => {

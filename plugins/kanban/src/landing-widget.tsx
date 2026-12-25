@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "Jobs" — the Kanban jobs that land through a pull request, in four groups:
  * what needs a gesture (a check fails, a conflict, changes asked, a pull
@@ -31,35 +29,30 @@
  * A slow poll stays behind it.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpToLine, CircleAlert, CircleCheck, CircleDashed, CircleHelp, ExternalLink, Eye, GitCommitHorizontal, GitPullRequest, ListTodo, LoaderCircle, MoreHorizontal, RefreshCw } from 'lucide-react';
-import * as Dropdown from '@radix-ui/react-dropdown-menu';
-import { Tile } from '@/components/tile';
-import { WidgetButton, widgetButtonClass } from '@/components/widget-toolbar';
-import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '@/components/widget-host/widget-self';
-import { useAccess } from '@/hooks/use-me';
-import { t } from '@/lib/i18n';
-import { formatDateTime, formatRelativeTime } from '@/lib/intl';
-import { NativeViewCover } from '@/lib/native-view-cover';
-import { cn } from '@/lib/utils';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpToLine, CircleAlert, CircleCheck, CircleDashed, CircleHelp, ExternalLink, Eye, GitCommitHorizontal, GitPullRequest, ListTodo,
+  LoaderCircle, MoreHorizontal, RefreshCw,
+} from 'lucide-react';
+import { Dropdown, StackProjectPicker, useAccess, useStackProject, WidgetButton, widgetButtonClass, type WidgetProps } from '@timon/system';
+import {
+  cn, formatDateTime, formatRelativeTime, HUD_SURFACE, NativeViewCover, t, Tile, useTodoOpener, useWidgetAttention, useWidgetCount,
+  useWidgetInFront, useWidgetMenu,
+} from '@timon/ui';
+import { proposalsForLanding, waitingCount, type ForgeProposal } from './forge-proposals-api.js';
+import { JobDialog } from './job-dialog.js';
+import { JobLinksMenuItems } from './job-links-menu.js';
 import {
   canRepair, CHECKS_REFRESH_MS, followsKept, groupLandings, KEPT_REFRESH_MS, landingAction, landingsToRefresh, listLandings, mainRepair,
   previewLanding, pushable, refreshLandingChecks, repairsNeeded, waitingTodos, type Landing, type LandingGroup, type RepairKind,
-} from './landing-api';
-import { askLand, askPush, landBlocked, LandIcon, landLabel, PushIcon, pushLabel } from './landing-land';
-import { askRepair, RepairChip, RepairIcon, repairLabel } from './landing-repair';
-import { JobDialog } from './job-dialog';
-import { JobLinksMenuItems } from './job-links-menu';
-import { useTodoOpener } from '@/components/kanban/todo-opener';
-import { proposalsForLanding, waitingCount, type ForgeProposal } from './forge-proposals-api';
-import { ProposalChip } from './proposal-chip';
-import { PublishDialog } from './publish-dialog';
-import { useForgeProposals } from './use-forge-proposals';
-import { StackProjectPicker, useStackProject } from '@/components/kanban/git-stack-project';
-import { inProject, useLandingChanges, useLandingFallbackPoll } from './landing-events';
-import { landsLocally, LocalLandingEmpty, useLandingMode } from './local-landing';
+} from './landing-api.js';
+import { inProject, useLandingChanges, useLandingFallbackPoll } from './landing-events.js';
+import { askLand, askPush, landBlocked, LandIcon, landLabel, PushIcon, pushLabel } from './landing-land.js';
+import { askRepair, RepairChip, RepairIcon, repairLabel } from './landing-repair.js';
+import { landsLocally, LocalLandingEmpty, useLandingMode } from './local-landing.js';
+import { ProposalChip } from './proposal-chip.js';
+import { PublishDialog } from './publish-dialog.js';
+import { useForgeProposals } from './use-forge-proposals.js';
 
 const BADGE = 'inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium tabular-nums';
 
