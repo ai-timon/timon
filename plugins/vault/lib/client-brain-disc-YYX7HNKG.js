@@ -15,7 +15,7 @@ import { machineScopedStorage, useColorScheme } from "@timon/system";
 import { formatDateTime, getLocale } from "@timon/ui";
 
 // src/vault-switcher.tsx
-import { createElement, useCallback, useEffect, useState } from "react";
+import { createElement, Fragment, useCallback, useEffect, useState } from "react";
 import { apiErrorMessage, Button, confirmAction, Input } from "@timon/ui";
 var ALL_VAULTS = "all";
 async function fetchVaults() {

@@ -17,7 +17,7 @@ var styles_default = ':where([data-timon-plugin="vault"]) .visible {\nvisibility
 
 // src/page.tsx
 import { createElement, lazy, Suspense } from "react";
-var BrainDisc = lazy(() => import("/api/ui/plugin-bundles/vault/client-brain-disc-DWAI6BRL.js"));
+var BrainDisc = lazy(() => import("/api/ui/plugin-bundles/vault/client-brain-disc-YYX7HNKG.js"));
 function BrainPage() {
   return /* @__PURE__ */ createElement("div", { className: "flex min-h-0 flex-1 flex-col overflow-hidden" }, /* @__PURE__ */ createElement(Suspense, { fallback: /* @__PURE__ */ createElement("div", { className: "flex min-h-0 flex-1 items-center justify-center text-xs text-muted-foreground" }, t("ui.loadingDisc")) }, /* @__PURE__ */ createElement(BrainDisc, null)));
 }
