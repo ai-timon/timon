@@ -33,6 +33,7 @@ import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import type { ClientContext } from './loader';
 import type { WidgetOptions } from './slots';
+import { PACKAGE_SCOPE, PackageScopeContext } from './package-scope';
 
 export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
@@ -104,8 +105,6 @@ export function AgentConversation({ agent }: { agent: string }) {
   return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
 }
 
-const SCOPE = 'data-timon-plugin';
-
 /**
  * Lays down the styles `scripts/build-package.mjs` compiled for a package.
  *
@@ -120,10 +119,11 @@ export function installPackageStyles(pluginId: string, css: string): () => void 
   return () => { style.remove(); };
 }
 
-/** The component inside the scope its styles are written for. The wrapper has no box of its own. */
+/** The component inside the scope its styles are written for, the panels it opens in the body included. The wrapper has no box of its own. */
 export function scopedToPackage<P extends object = Record<string, never>>(pluginId: string, Component: ComponentType<P>): ComponentType<P> {
   function Scoped(props: P) {
-    return createElement('div', { [SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props));
+    return createElement(PackageScopeContext.Provider, { value: pluginId },
+      createElement('div', { [PACKAGE_SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props)));
   }
   return Scoped;
 }

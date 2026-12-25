@@ -14,7 +14,9 @@
  * reads them as `import css from 'timon:styles'` and hands them to
  * `installPackageStyles`, which puts them before the app's sheet.
  *
- * Each rule applies inside the package only (`scopedToPackage`). A plain rule
+ * Each rule applies inside the package only (`scopedToPackage`): under the node
+ * that carries its id, and on that node itself, which a dialog or a menu painted
+ * in the body is (`app/src/lib/plugin-host/package-scope.ts`). A plain rule
  * weighs what the app's weighs, so the app wins inside its own components; a
  * rule under a media query weighs more, or the app's plain `grid-cols-1` would
  * beat the package's `md:grid-cols-7`.
@@ -68,7 +70,7 @@ export async function packageStyles(dir, id) {
     if (rule.parent?.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
     // The defaults of the `--tw-*` variables: the app's sheet already lays them on every element.
     if (!rule.selector.includes(scope)) { rule.remove(); return; }
-    if (!underMedia(rule)) rule.selector = rule.selector.replaceAll(scope, `:where(${scope})`);
+    rule.selector = rule.selector.replaceAll(`${scope} `, `${underMedia(rule) ? ':is' : ':where'}(${scope},${scope} *)`);
   });
   root.walkComments((comment) => { comment.remove(); });
   return root.toString().split('\n').map((line) => line.trim()).filter(Boolean).join('\n');

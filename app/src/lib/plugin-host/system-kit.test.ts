@@ -1,6 +1,8 @@
 /** `@timon/system`: the names it opens, and how a package's styles stay in their place. */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PLATFORM_MODULES } from './modules';
@@ -30,6 +32,16 @@ test('the module serves exactly the names of the kit, and no other', () => {
 test('a package is painted inside its scope, in a wrapper without a box, its props untouched', () => {
   const Scoped = system.scopedToPackage('acme', ({ name }: { name: string }) => React.createElement('b', null, name));
   assert.equal(renderToStaticMarkup(React.createElement(Scoped, { name: 'x' })), '<div data-timon-plugin="acme" style="display:contents"><b>x</b></div>');
+});
+
+test('what a package paints in the body carries its scope, and an app component outside a package none', async () => {
+  const { usePackageScope } = await import('./package-scope');
+  const Panel = () => React.createElement('i', usePackageScope());
+  assert.equal(renderToStaticMarkup(React.createElement(Panel)), '<i></i>');
+  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('acme', Panel))), /<i data-timon-plugin="acme"><\/i>/);
+  const { packageStyles } = await import(pathToFileURL(join(process.cwd(), '..', 'scripts', 'build-package.mjs')).href) as { packageStyles: (dir: string, id: string) => Promise<string> };
+  const css = await packageStyles(join(process.cwd(), '..', 'plugins', 'dreams'), 'dreams');
+  assert.match(css, /^:where\(\[data-timon-plugin="dreams"\],\[data-timon-plugin="dreams"\] \*\)\.flex \{/m);
 });
 
 test('its styles come before the app\'s, and leave with it', async (t) => {
