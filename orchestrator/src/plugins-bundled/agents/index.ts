@@ -124,7 +124,7 @@ export function apply(ctx: Context): void {
 
   // Google content agents read expires after 30 days and a disconnect's
   // revocation is retried until Google answers (Workspace AI Tools Addendum):
-  // here, not in `@timon/google-connector`, so switching it off stops neither.
+  // here, not in the Google connector's package, so removing it stops neither.
   ctx.effect(() => startGoogleRetention());
 
   // Deleted agents past their retention leave the trash: once at boot, then

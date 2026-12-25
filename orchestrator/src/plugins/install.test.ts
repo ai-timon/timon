@@ -37,8 +37,8 @@ const { UserConnectionService, UserConnectionStore } = await import('./user-conn
 import type { StoredUserConnection } from './user-connections.js';
 const { daemonUserConnectionHost, withdrawPluginUserConnections } = await import('./user-connections-host.js');
 const { DestinationRefusedError } = await import('./net-guard.js');
-const { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } = await import('../plugins-bundled/google-connector/plugin-grants.js');
-const { createGooglePluginConsent, getGooglePluginConsent } = await import('../plugins-bundled/google-connector/plugin-consents.js');
+const { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } = await import('../google-plugin-grants.js');
+const { createGooglePluginConsent, getGooglePluginConsent } = await import('../google-plugin-consents.js');
 const { UpdateStore } = await import('./marketplace/update-store.js');
 const { marketplaceCacheDir } = await import('./marketplace/store.js');
 const { TIMON_HOME } = await import('../paths.js');

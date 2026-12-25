@@ -182,10 +182,6 @@
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
-      },
       "@timon/triggers": {
         "label": "Disparadores",
         "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
@@ -515,6 +511,14 @@
         "label": "Daemon",
         "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
       },
+      "browser-recording": {
+        "label": "Grabación del navegador",
+        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
+      },
+      "todo-outcomes": {
+        "label": "Resultados de TODO",
+        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
+      },
       "terminal-web": {
         "label": "Terminal integrado",
         "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
@@ -523,9 +527,25 @@
         "label": "Voz",
         "description": "Síntesis de voz para la salida de las misiones."
       },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiales",
+        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
+      },
       "ui-documents": {
         "label": "Documentos en el chat",
         "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
+      },
+      "routines": {
+        "label": "Rutinas",
+        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
       },
       "grepai": {
         "label": "Grepai",
@@ -542,26 +562,6 @@
       "resources-guard": {
         "label": "Guardián de recursos",
         "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
-      },
-      "browser-recording": {
-        "label": "Grabación del navegador",
-        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
-      },
-      "todo-outcomes": {
-        "label": "Resultados de TODO",
-        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
-      },
-      "web-push": {
-        "label": "Web push",
-        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
-      },
-      "mcp-apps": {
-        "label": "Conectores oficiales",
-        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
-      },
-      "routines": {
-        "label": "Rutinas",
-        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
       },
       "vault": {
         "label": "Vault",

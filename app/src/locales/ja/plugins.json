@@ -182,10 +182,6 @@
         "label": "通知",
         "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
-      },
       "@timon/triggers": {
         "label": "トリガー",
         "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
@@ -515,6 +511,14 @@
         "label": "デーモン",
         "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
       },
+      "browser-recording": {
+        "label": "ブラウザーの記録",
+        "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
+      },
+      "todo-outcomes": {
+        "label": "TODO の結果",
+        "description": "TO DO のアイデアに結果と作成者向けの公開メモを付け、todo_resolved イベントでアイデアの出所のチャネルに通知します。使うには設定で「アイデアの結果」をオンにしてください。"
+      },
       "terminal-web": {
         "label": "組み込みターミナル",
         "description": "Timon 内のターミナル (デスクトップ、ブラウザー、スマートフォン) で、このマシン上のシェルを実行します。開く権限のあるアカウント専用です。"
@@ -523,9 +527,25 @@
         "label": "読み上げ",
         "description": "ミッションの出力のテキスト読み上げ。"
       },
+      "web-push": {
+        "label": "Web プッシュ",
+        "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"
+      },
+      "mcp-apps": {
+        "label": "公式コネクタ",
+        "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
+      },
       "ui-documents": {
         "label": "チャット内のドキュメント",
         "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
+      },
+      "routines": {
+        "label": "ルーティン",
+        "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
+      },
+      "git": {
+        "label": "Git",
+        "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
       },
       "grepai": {
         "label": "Grepai",
@@ -542,26 +562,6 @@
       "resources-guard": {
         "label": "リソースガード",
         "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
-      },
-      "browser-recording": {
-        "label": "ブラウザーの記録",
-        "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
-      },
-      "todo-outcomes": {
-        "label": "TODO の結果",
-        "description": "TO DO のアイデアに結果と作成者向けの公開メモを付け、todo_resolved イベントでアイデアの出所のチャネルに通知します。使うには設定で「アイデアの結果」をオンにしてください。"
-      },
-      "web-push": {
-        "label": "Web プッシュ",
-        "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"
-      },
-      "mcp-apps": {
-        "label": "公式コネクタ",
-        "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
-      },
-      "routines": {
-        "label": "ルーティン",
-        "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
       },
       "vault": {
         "label": "ボールト",

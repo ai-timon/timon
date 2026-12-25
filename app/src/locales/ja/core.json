@@ -1213,25 +1213,6 @@
     "close": "閉じる",
     "save": "保存"
   },
-  "gitRemoteCreate": {
-    "title": "リモートリポジトリを作成",
-    "repoName": "リポジトリ名",
-    "charsReplaced": "使用できない文字は「-」に置き換えられます",
-    "visibility": "公開範囲",
-    "private": "非公開",
-    "public": "公開",
-    "publicWarning": "公開 = 誰でもすぐにインデックス化・クローンできます。",
-    "publicWarningEnd": "と、履歴にシークレットが含まれていないことを確認してください。",
-    "description": "説明",
-    "optional": "任意",
-    "branchPushed": "プッシュするブランチ",
-    "becomesDefault": "リポジトリの既定ブランチになります。",
-    "commitsWillLeave": "最初のプッシュで {count} 件のコミットが送信されます。",
-    "account": "アカウント",
-    "unknown": "不明",
-    "creating": "作成中…",
-    "createAndPush": "作成してプッシュ"
-  },
   "browserToggle": {
     "close": "ブラウザーを折りたたむ",
     "open": "ブラウザーを開く"
@@ -2147,11 +2128,9 @@
     "openRootInExplorer": "ルートをシステムのエクスプローラーで開く",
     "revealNoDesktop": "このファイルは Timon デーモンを実行しているコンピューターにありますが、そこには表示するためのデスクトップセッションがありません。そのコンピューターの Timon デスクトップアプリから開いてください。",
     "refreshFiles": "ファイルを更新",
-    "cannotOpen": "{path} を開けませんでした",
     "dirtyWorkingTreeConfirm": "作業ツリーに未コミットの変更があります (ファイル {count} 件)。それでも「{branch}」に切り替えますか？",
     "checkoutFailed": "チェックアウトに失敗しました",
     "refresh": "更新",
-    "clean": "クリーン",
     "occupiedByWorktree": "ワークツリーで使用中",
     "currentBranch": "現在のブランチ",
     "openInSystemExplorer": "システムのエクスプローラーで開く — {name}",
@@ -2544,18 +2523,6 @@
     "missionsList": {
       "title": "ミッション一覧",
       "description": "チャットで開いているエージェントのミッション。選択、新規開始、停止ができます。"
-    },
-    "gitBranches": {
-      "title": "ブランチ",
-      "description": "リポジトリの作業ツリーとブランチ: 変更の確認、ブランチの切り替え。"
-    },
-    "gitGraph": {
-      "title": "グラフ",
-      "description": "リポジトリのコミットグラフとブランチ、ワークツリー。"
-    },
-    "gitPublish": {
-      "title": "公開",
-      "description": "リポジトリの公開状況: リモート、プッシュ待ちのコミット、プッシュとフェッチ。"
     },
     "agentTasks": {
       "title": "エージェントのタスクリスト",

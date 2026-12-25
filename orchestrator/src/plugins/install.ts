@@ -42,8 +42,8 @@ import { closePluginLaunchCard } from '../backends/launch-card.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './policy.js';
 import { withdrawPluginUserConnections } from './user-connections-host.js';
 import { revokePluginAccountLinks } from './account-links-store.js';
-import { dropGooglePluginConsentsOf } from '../plugins-bundled/google-connector/plugin-consents.js';
-import { dropGooglePluginGrantsOf } from '../plugins-bundled/google-connector/plugin-grants.js';
+import { dropGooglePluginConsentsOf } from '../google-plugin-consents.js';
+import { dropGooglePluginGrantsOf } from '../google-plugin-grants.js';
 import { DEFAULT_TAR_LIMITS, readTarGz } from './tar-reader.js';
 
 /** A line of `timon plugin list`. Built offline, without a daemon. */

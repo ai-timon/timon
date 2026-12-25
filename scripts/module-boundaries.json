@@ -1,11 +1,6 @@
 {
   "daemon": {
-    "imports": [
-      "plugins/install.ts -> plugins-bundled/google-connector/plugin-consents.ts",
-      "plugins/install.ts -> plugins-bundled/google-connector/plugin-grants.ts",
-      "plugins/package-binding.ts -> plugins-bundled/google-connector/plugin-consents.ts",
-      "plugins/package-binding.ts -> plugins-bundled/google-connector/plugin-grants.ts"
-    ],
+    "imports": [],
     "cycles": [
       [
         "agent-pair-breaker.ts",
@@ -112,9 +107,7 @@
       "app/notifications/page.tsx -> plugins-client/notifications/notification-feed-settings.tsx",
       "app/notifications/page.tsx -> plugins-client/notifications/notification-icon.tsx",
       "components/agent-editor/agent-editor.tsx -> plugins-client/secrets-vault/sheets/agent-secrets-tab.tsx",
-      "components/chat/chat-rails.tsx -> plugins-client/git/git-panel.tsx",
       "components/chat/chat-rails.tsx -> plugins-client/workflows/chat-trace-widget.tsx",
-      "components/chat/composer.tsx -> plugins-client/git/git-branch-picker.tsx",
       "components/chat/glass-bubbles.ts -> plugins-client/ui-theme-variants.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-model.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-preview.tsx",
@@ -123,8 +116,6 @@
       "components/glass-profiles.tsx -> plugins-client/ui-theme-variants.ts",
       "components/glass-scope.tsx -> plugins-client/ui-theme-variants.ts",
       "components/notification-bell.tsx -> plugins-client/notifications/notification-feed.tsx",
-      "components/plugins-area/connectors/parts.tsx -> plugins-client/google-connector/model.ts",
-      "components/plugins-area/connectors/screens/item-screen.tsx -> plugins-client/google-connector/model.ts",
       "components/project-panel/project-panel.tsx -> plugins-client/secrets-vault/sheets/project-secrets-section.tsx",
       "components/series-plan-form.tsx -> plugins-client/kanban/inspector-select.tsx",
       "components/series-plan-form.tsx -> plugins-client/kanban/pipeline-api.ts",

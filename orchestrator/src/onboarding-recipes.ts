@@ -198,7 +198,7 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       widgets: {
         zones: {
           'chat.left.widget': ['plugin:@timon/missions:Missions', 'plugin:files-widget:Files'],
-          'chat.right.widget': ['plugin:kanban:project-todo', 'plugin:@timon/git:branches'],
+          'chat.right.widget': ['plugin:kanban:project-todo', 'plugin:git:branches'],
         },
       },
     },
