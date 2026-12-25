@@ -1,15 +1,15 @@
 {
   "title": "Anonyme Nutzungsstatistik",
   "share": "Anonyme Nutzungsstatistik teilen",
-  "turnOff": "Turn off",
-  "turnOn": "Turn on",
-  "details": "What is sent",
-  "more": "More actions",
-  "close": "Close",
+  "turnOff": "Ausschalten",
+  "turnOn": "Einschalten",
+  "details": "Was gesendet wird",
+  "more": "Weitere Aktionen",
+  "close": "Schließen",
   "sentTitle": "Was gesendet wird",
-  "sent": "App version, operating system, processor type and licence tier; app starts and updates; which parts of the app are opened; setup steps; features used and whether they worked; turns, their duration, outcome and token counts; which built-in tools and AI providers are used; a daily count of agents, projects and plugins; task, plugin, licence and browser actions.",
+  "sent": "App-Version, Betriebssystem, Prozessortyp und Lizenzstufe; Starts und Updates der App; welche Bereiche der App geöffnet werden; Einrichtungsschritte; genutzte Funktionen und ob sie funktioniert haben; Durchläufe mit Dauer, Ergebnis und Token-Anzahl; welche eingebauten Werkzeuge und KI-Anbieter genutzt werden; eine tägliche Zahl der Agenten, Projekte und Plugins; Aktionen zu Aufgaben, Plugins, Lizenz und Browser.",
   "neverTitle": "Was nie gesendet wird",
-  "never": "Your prompts, answers or files; names of your projects, agents, skills, routines or MCP servers; paths, URLs and commands; error messages; your email, user name or computer name. Your network address is never put in an event, though the server sees it, like any server.",
+  "never": "Deine Prompts, Antworten oder Dateien; Namen deiner Projekte, Agenten, Skills, Routinen oder MCP-Server; Pfade, URLs und Befehle; Fehlermeldungen; deine E-Mail-Adresse, dein Benutzername oder Computername. Deine Netzwerkadresse steht nie in einem Ereignis, auch wenn der Server sie sieht, wie jeder Server.",
   "learnMore": "Datenschutzhinweis lesen",
   "loadFailed": "Diese Einstellung konnte nicht gelesen werden."
 }

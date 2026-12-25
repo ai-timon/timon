@@ -33,10 +33,10 @@
     "stopContainers": "コンテナを停止",
     "openUrl": "{url} を開く",
     "problem": {
-      "dockerStopped": "{count, plural, one {# container stopped} other {# containers stopped}}"
+      "dockerStopped": "{count, plural, other {停止中のコンテナ #個}}"
     },
-    "startAll": "Start all ({count})",
-    "dockerProjects": "{count, plural, one {project with containers down} other {projects with containers down}}",
-    "containers": "Containers"
+    "startAll": "すべて起動({count})",
+    "dockerProjects": "{count, plural, other {コンテナが停止中のプロジェクト}}",
+    "containers": "コンテナ"
   }
 }

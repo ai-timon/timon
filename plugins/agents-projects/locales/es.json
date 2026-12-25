@@ -1,69 +1,69 @@
 {
   "agentsGrid": {
-    "archivedProjects": "archived · {count}",
+    "archivedProjects": "archivados · {count}",
     "band": {
       "bulk": {
-        "done": "{count, plural, one {# project done} other {# projects done}}",
-        "doneWithFailures": "{done} done · {failed} failed",
-        "oneByOne": "Confirmed on each project",
+        "done": "{count, plural, one {# proyecto hecho} other {# proyectos hechos}}",
+        "doneWithFailures": "{done} hechos · {failed} con error",
+        "oneByOne": "Se confirma en cada proyecto",
         "running": "{done}/{total}…"
       },
-      "filter": "Show only: {label}",
-      "filterBar": "Active filter",
+      "filter": "Mostrar solo: {label}",
+      "filterBar": "Filtro activo",
       "layout": {
-        "cards": "Cards",
-        "label": "Layout",
-        "list": "List"
+        "cards": "Tarjetas",
+        "label": "Vista",
+        "list": "Lista"
       },
-      "showAll": "Show all",
-      "showing": "{count, plural, one {# project shown} other {# projects shown}}",
+      "showAll": "Mostrar todo",
+      "showing": "{count, plural, one {# proyecto mostrado} other {# proyectos mostrados}}",
       "signals": {
-        "hide": "Hide the indications (git, containers…)",
-        "label": "Indications",
-        "show": "Show the indications (git, containers…)"
+        "hide": "Ocultar las indicaciones (git, contenedores…)",
+        "label": "Indicaciones",
+        "show": "Mostrar las indicaciones (git, contenedores…)"
       },
       "sort": {
-        "activity": "Activity",
-        "current": "Sort: {mode}",
-        "label": "Sort",
-        "name": "Name",
-        "urgency": "Urgency"
+        "activity": "Actividad",
+        "current": "Orden: {mode}",
+        "label": "Orden",
+        "name": "Nombre",
+        "urgency": "Urgencia"
       },
-      "title": "To do"
+      "title": "Por hacer"
     },
     "card": {
-      "actions": "Actions for {name}",
+      "actions": "Acciones de {name}",
       "agentTip": "{name} · {role}",
-      "archived": "Archived",
-      "atWork": "{count, plural, one {# agent at work} other {# agents at work}}",
-      "decideCommands": "Decide the waiting commands with {name}",
-      "decideCommandsHere": "Open the project to see the waiting commands",
-      "edit": "Edit the project",
-      "hidden": "Hidden from the grid",
-      "moreAgents": "{count, plural, one {# more agent} other {# more agents}}",
-      "open": "Open {name}",
-      "openTerminal": "Open a terminal in its folder",
-      "terminalRefused": "No terminal can open on this page."
+      "archived": "Archivado",
+      "atWork": "{count, plural, one {# agente trabajando} other {# agentes trabajando}}",
+      "decideCommands": "Decidir los comandos en espera con {name}",
+      "decideCommandsHere": "Abre el proyecto para ver los comandos en espera",
+      "edit": "Editar el proyecto",
+      "hidden": "Oculto en la cuadrícula",
+      "moreAgents": "{count, plural, one {# agente más} other {# agentes más}}",
+      "open": "Abrir {name}",
+      "openTerminal": "Abrir un terminal en su carpeta",
+      "terminalRefused": "No se puede abrir ningún terminal en esta página."
     },
     "filterProject": "Filtrar un proyecto…",
     "hiddenProjects": "ocultos · {count}",
-    "hideArchivedProjects": "Hide archived projects again",
+    "hideArchivedProjects": "Volver a ocultar los proyectos archivados",
     "hideHiddenProjects": "Volver a ocultar los proyectos apartados",
     "hideProject": "Ocultar este proyecto de la cuadrícula",
     "loading": "Cargando…",
     "noMatchingProject": "Ningún proyecto coincide con el filtro.",
     "openAgent": "Abrir {name}",
-    "showArchivedProjects": "Show archived projects",
+    "showArchivedProjects": "Mostrar los proyectos archivados",
     "showHiddenProjects": "Mostrar proyectos ocultos",
     "showProject": "Mostrar este proyecto",
     "workspaceBar": {
-      "all": "All",
-      "label": "Workspaces"
+      "all": "Todos",
+      "label": "Espacios de trabajo"
     }
   },
   "agentsPage": {
     "actionFailed": "No se pudo aplicar el cambio: {error}",
-    "confirmApply": "Confirm",
+    "confirmApply": "Confirmar",
     "confirmNoPole": "sin espacio de trabajo",
     "removedProject": "El proyecto {project} ya no está en ningún espacio de trabajo",
     "undo": "Deshacer",
@@ -71,7 +71,7 @@
   },
   "agentsViews": {
     "projects": "Proyectos",
-    "workspaceActions": "Actions for {name}"
+    "workspaceActions": "Acciones de {name}"
   },
   "confirmDialog": {
     "delete": "Eliminar"
@@ -80,18 +80,18 @@
     "projects": "Proyectos"
   },
   "projectSections": {
-    "asleepSince": "No activity for more than 30 days",
-    "collapse": "Collapse",
-    "counts": "{projects, plural, one {# project} other {# projects}} · {agents, plural, one {# agent} other {# agents}}",
-    "curve": "{count, plural, one {# mission} other {# missions}} over the last 7 days",
-    "edit": "Edit",
-    "empty": "No project yet.",
-    "emptyDrop": "No project yet. Drop a project card here to move it into this workspace.",
-    "expand": "Expand",
-    "fold": "Fold {count, plural, one {# sleeping project} other {# sleeping projects}}",
-    "lead": "Lead: {name}",
-    "show": "Show {count, plural, one {# sleeping project} other {# sleeping projects}}",
-    "unsorted": "To sort",
-    "working": "{count, number} at work"
+    "asleepSince": "Sin actividad desde hace más de 30 días",
+    "collapse": "Contraer",
+    "counts": "{projects, plural, one {# proyecto} other {# proyectos}} · {agents, plural, one {# agente} other {# agentes}}",
+    "curve": "{count, plural, one {# misión} other {# misiones}} en los últimos 7 días",
+    "edit": "Editar",
+    "empty": "Aún no hay proyectos.",
+    "emptyDrop": "Aún no hay proyectos. Suelta aquí la tarjeta de un proyecto para moverlo a este espacio de trabajo.",
+    "expand": "Expandir",
+    "fold": "Contraer {count, plural, one {# proyecto inactivo} other {# proyectos inactivos}}",
+    "lead": "Responsable: {name}",
+    "show": "Mostrar {count, plural, one {# proyecto inactivo} other {# proyectos inactivos}}",
+    "unsorted": "Por clasificar",
+    "working": "{count, number} trabajando"
   }
 }

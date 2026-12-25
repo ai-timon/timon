@@ -31,8 +31,8 @@
     "crossTeamRefused": "Rechazado: {from} y {to} no están en el mismo equipo.",
     "emptyTitle": "Elige un TIM a la izquierda para hablar con él.",
     "showRail": "Mostrar la lista de TIMs",
-    "expandProject": "Show the agents of {project}",
-    "collapseProject": "Fold the agents of {project}"
+    "expandProject": "Mostrar los agentes de {project}",
+    "collapseProject": "Contraer los agentes de {project}"
   },
   "nav": {
     "bots": "TIMs"

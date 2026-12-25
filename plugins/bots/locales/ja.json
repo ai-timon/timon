@@ -31,8 +31,8 @@
     "crossTeamRefused": "拒否: {from} と {to} は同じチームではありません。",
     "emptyTitle": "会話するTIMを左から選んでください。",
     "showRail": "TIM一覧を表示",
-    "expandProject": "Show the agents of {project}",
-    "collapseProject": "Fold the agents of {project}"
+    "expandProject": "{project}のエージェントを表示",
+    "collapseProject": "{project}のエージェントを折りたたむ"
   },
   "nav": {
     "bots": "TIMs"

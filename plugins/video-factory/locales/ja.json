@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "残り約{duration}",
+    "stalledFor": "{duration}停滞中"
   },
   "widget": {
     "title": "動画ファクトリー",

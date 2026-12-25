@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "~{duration} rimanenti",
+    "stalledFor": "fermo da {duration}"
   },
   "widget": {
     "title": "Video factory",

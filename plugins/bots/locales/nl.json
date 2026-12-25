@@ -31,8 +31,8 @@
     "crossTeamRefused": "Geweigerd: {from} en {to} zitten niet in hetzelfde team.",
     "emptyTitle": "Kies links een TIM om ermee te praten.",
     "showRail": "TIM-lijst tonen",
-    "expandProject": "Show the agents of {project}",
-    "collapseProject": "Fold the agents of {project}"
+    "expandProject": "De agents van {project} tonen",
+    "collapseProject": "De agents van {project} inklappen"
   },
   "nav": {
     "bots": "TIMs"

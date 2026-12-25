@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "quedan ~{duration}",
+    "stalledFor": "detenido desde hace {duration}"
   },
   "widget": {
     "title": "Fábrica de vídeo",

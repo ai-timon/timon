@@ -1,15 +1,15 @@
 {
   "title": "匿名の使用状況統計",
   "share": "匿名の使用状況統計を共有",
-  "turnOff": "Turn off",
-  "turnOn": "Turn on",
-  "details": "What is sent",
-  "more": "More actions",
-  "close": "Close",
+  "turnOff": "オフにする",
+  "turnOn": "オンにする",
+  "details": "送信される内容",
+  "more": "その他の操作",
+  "close": "閉じる",
   "sentTitle": "送信されるもの",
-  "sent": "App version, operating system, processor type and licence tier; app starts and updates; which parts of the app are opened; setup steps; features used and whether they worked; turns, their duration, outcome and token counts; which built-in tools and AI providers are used; a daily count of agents, projects and plugins; task, plugin, licence and browser actions.",
+  "sent": "アプリのバージョン、オペレーティングシステム、プロセッサの種類、ライセンスの種別。アプリの起動と更新。開かれたアプリの画面。セットアップの手順。使用した機能とその成否。ターンの所要時間、結果、トークン数。使用した組み込みツールとAIプロバイダー。エージェント、プロジェクト、プラグインの1日ごとの数。タスク、プラグイン、ライセンス、ブラウザーの操作。",
   "neverTitle": "送信されないもの",
-  "never": "Your prompts, answers or files; names of your projects, agents, skills, routines or MCP servers; paths, URLs and commands; error messages; your email, user name or computer name. Your network address is never put in an event, though the server sees it, like any server.",
+  "never": "プロンプト、回答、ファイル。プロジェクト、エージェント、スキル、ルーティン、MCPサーバーの名前。パス、URL、コマンド。エラーメッセージ。メールアドレス、ユーザー名、コンピューター名。ネットワークアドレスがイベントに含まれることはありませんが、どのサーバーでも同じように、サーバー側からは見えます。",
   "learnMore": "プライバシーに関する通知を読む",
   "loadFailed": "この設定を読み取れませんでした。"
 }

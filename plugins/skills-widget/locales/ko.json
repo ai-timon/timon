@@ -1,6 +1,6 @@
 {
   "panel": {
-    "empty": "No skills installed. Create one from",
+    "empty": "설치된 스킬이 없습니다. 만들 곳:",
     "less": "접기",
     "attached": "연결됨 — 클릭하면 해제",
     "attach": "클릭해 에이전트에 연결",

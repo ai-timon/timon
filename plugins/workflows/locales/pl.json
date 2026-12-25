@@ -361,62 +361,62 @@
       },
       "kanban_pipeline": {
         "label": "Pipeline",
-        "desc": "Runs a Kanban pipeline and waits for its result."
+        "desc": "Uruchamia potok Kanban i czeka na jego wynik."
       }
     },
     "noMission": "Brak otwartej misji.",
     "pipelineBlock": {
-      "pipeline": "Kanban pipeline",
-      "pickProject": "Pick the project first: the list then shows which pipelines can run there.",
+      "pipeline": "Potok Kanban",
+      "pickProject": "Najpierw wybierz projekt: lista pokaże wtedy, które potoki mogą w nim działać.",
       "optionUnavailable": "{name} — {reason}",
-      "missing": "{id} (not found)",
-      "missingHint": "This pipeline no longer exists, or you cannot use it: pick another one.",
-      "noPipeline": "No pipeline",
-      "open": "Open this pipeline",
-      "new": "New pipeline…",
-      "titleHint": "The title of the root task on the board. Reads the run like an agent's input.",
-      "base": "Base branch",
-      "baseHint": "Optional: the branch the chain starts from, as with timon task create --base.",
-      "explain": "The block starts the pipeline on the board and waits for its end. Its steps, their agents and their settings come from the pipeline and the project."
+      "missing": "{id} (nie znaleziono)",
+      "missingHint": "Ten potok już nie istnieje lub nie możesz go używać: wybierz inny.",
+      "noPipeline": "Brak potoku",
+      "open": "Otwórz ten potok",
+      "new": "Nowy potok…",
+      "titleHint": "Tytuł zadania głównego na tablicy. Odczytuje przebieg tak jak dane wejściowe agenta.",
+      "base": "Gałąź bazowa",
+      "baseHint": "Opcjonalnie: gałąź, od której zaczyna się łańcuch, jak w timon task create --base.",
+      "explain": "Blok uruchamia potok na tablicy i czeka na jego koniec. Kroki, ich agenci i ustawienia pochodzą z potoku i projektu."
     },
     "pipelineRun": {
       "state": {
-        "running": "The pipeline is running on the board.",
-        "done": "The pipeline reached its end.",
-        "failed": "The pipeline stopped.",
-        "cancelled": "Run cancelled."
+        "running": "Potok działa na tablicy.",
+        "done": "Potok dotarł do końca.",
+        "failed": "Potok się zatrzymał.",
+        "cancelled": "Przebieg anulowany."
       },
       "reason": {
-        "pipeline_unknown": "The pipeline does not exist, or the workflow owner cannot use it.",
-        "project_unknown": "The project does not exist.",
-        "pipeline_unavailable": "The pipeline cannot run in this project.",
-        "not_permitted": "The workflow owner may not start this pipeline.",
-        "no_agent": "No agent of the project can run the first step.",
-        "task_refused": "The board refused the root task.",
-        "root_deleted": "The root task was deleted.",
-        "root_blocked": "The root task is blocked.",
-        "step_blocked": "A task of the chain is blocked.",
-        "chain_stopped": "The chain ended before its last step."
+        "pipeline_unknown": "Potok nie istnieje lub właściciel przepływu nie może go używać.",
+        "project_unknown": "Projekt nie istnieje.",
+        "pipeline_unavailable": "Potok nie może działać w tym projekcie.",
+        "not_permitted": "Właściciel przepływu nie może uruchomić tego potoku.",
+        "no_agent": "Żaden agent projektu nie może wykonać pierwszego kroku.",
+        "task_refused": "Tablica odrzuciła zadanie główne.",
+        "root_deleted": "Zadanie główne zostało usunięte.",
+        "root_blocked": "Zadanie główne jest zablokowane.",
+        "step_blocked": "Zadanie z łańcucha jest zablokowane.",
+        "chain_stopped": "Łańcuch zakończył się przed ostatnim krokiem."
       },
-      "cancelledHint": "Cancelling the run did not stop the pipeline: it keeps running on the board, stop it there.",
-      "cancelKeepsChain": "The pipelines this run started keep running on the board.",
-      "merged": "Merged as {sha}",
-      "openTask": "Open the root task on the board"
+      "cancelledHint": "Anulowanie przebiegu nie zatrzymało potoku: nadal działa na tablicy, zatrzymaj go tam.",
+      "cancelKeepsChain": "Potoki uruchomione przez ten przebieg nadal działają na tablicy.",
+      "merged": "Scalono jako {sha}",
+      "openTask": "Otwórz zadanie główne na tablicy"
     },
     "builder": {
-      "variableName": "name",
+      "variableName": "nazwa",
       "onError": {
-        "fail": "fail",
-        "continue": "continue"
+        "fail": "zakończ błędem",
+        "continue": "kontynuuj"
       },
       "overlap": {
-        "skip": "skip",
-        "queue": "queue",
-        "parallel": "parallel"
+        "skip": "pomiń",
+        "queue": "dodaj do kolejki",
+        "parallel": "równolegle"
       },
       "tokens": "{n} tok",
-      "undo": "Undo (⌘Z)",
-      "redo": "Redo (⇧⌘Z)"
+      "undo": "Cofnij (⌘Z)",
+      "redo": "Ponów (⇧⌘Z)"
     }
   },
   "agentChat": {

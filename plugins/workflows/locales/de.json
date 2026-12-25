@@ -361,62 +361,62 @@
       },
       "kanban_pipeline": {
         "label": "Pipeline",
-        "desc": "Runs a Kanban pipeline and waits for its result."
+        "desc": "Führt eine Kanban-Pipeline aus und wartet auf ihr Ergebnis."
       }
     },
     "noMission": "Keine Mission geöffnet.",
     "pipelineBlock": {
-      "pipeline": "Kanban pipeline",
-      "pickProject": "Pick the project first: the list then shows which pipelines can run there.",
+      "pipeline": "Kanban-Pipeline",
+      "pickProject": "Wähle zuerst das Projekt: Die Liste zeigt dann, welche Pipelines dort laufen können.",
       "optionUnavailable": "{name} — {reason}",
-      "missing": "{id} (not found)",
-      "missingHint": "This pipeline no longer exists, or you cannot use it: pick another one.",
-      "noPipeline": "No pipeline",
-      "open": "Open this pipeline",
-      "new": "New pipeline…",
-      "titleHint": "The title of the root task on the board. Reads the run like an agent's input.",
-      "base": "Base branch",
-      "baseHint": "Optional: the branch the chain starts from, as with timon task create --base.",
-      "explain": "The block starts the pipeline on the board and waits for its end. Its steps, their agents and their settings come from the pipeline and the project."
+      "missing": "{id} (nicht gefunden)",
+      "missingHint": "Diese Pipeline existiert nicht mehr oder du kannst sie nicht verwenden: Wähle eine andere.",
+      "noPipeline": "Keine Pipeline",
+      "open": "Diese Pipeline öffnen",
+      "new": "Neue Pipeline…",
+      "titleHint": "Der Titel der Stammaufgabe auf dem Board. Liest den Lauf wie die Eingabe eines Agenten.",
+      "base": "Basis-Branch",
+      "baseHint": "Optional: der Branch, von dem die Kette ausgeht, wie bei timon task create --base.",
+      "explain": "Der Block startet die Pipeline auf dem Board und wartet auf ihr Ende. Ihre Schritte, deren Agenten und deren Einstellungen kommen aus der Pipeline und dem Projekt."
     },
     "pipelineRun": {
       "state": {
-        "running": "The pipeline is running on the board.",
-        "done": "The pipeline reached its end.",
-        "failed": "The pipeline stopped.",
-        "cancelled": "Run cancelled."
+        "running": "Die Pipeline läuft auf dem Board.",
+        "done": "Die Pipeline ist am Ende angekommen.",
+        "failed": "Die Pipeline wurde angehalten.",
+        "cancelled": "Lauf abgebrochen."
       },
       "reason": {
-        "pipeline_unknown": "The pipeline does not exist, or the workflow owner cannot use it.",
-        "project_unknown": "The project does not exist.",
-        "pipeline_unavailable": "The pipeline cannot run in this project.",
-        "not_permitted": "The workflow owner may not start this pipeline.",
-        "no_agent": "No agent of the project can run the first step.",
-        "task_refused": "The board refused the root task.",
-        "root_deleted": "The root task was deleted.",
-        "root_blocked": "The root task is blocked.",
-        "step_blocked": "A task of the chain is blocked.",
-        "chain_stopped": "The chain ended before its last step."
+        "pipeline_unknown": "Die Pipeline existiert nicht, oder der Besitzer des Workflows kann sie nicht verwenden.",
+        "project_unknown": "Das Projekt existiert nicht.",
+        "pipeline_unavailable": "Die Pipeline kann in diesem Projekt nicht laufen.",
+        "not_permitted": "Der Besitzer des Workflows darf diese Pipeline nicht starten.",
+        "no_agent": "Kein Agent des Projekts kann den ersten Schritt ausführen.",
+        "task_refused": "Das Board hat die Stammaufgabe abgelehnt.",
+        "root_deleted": "Die Stammaufgabe wurde gelöscht.",
+        "root_blocked": "Die Stammaufgabe ist blockiert.",
+        "step_blocked": "Eine Aufgabe der Kette ist blockiert.",
+        "chain_stopped": "Die Kette endete vor ihrem letzten Schritt."
       },
-      "cancelledHint": "Cancelling the run did not stop the pipeline: it keeps running on the board, stop it there.",
-      "cancelKeepsChain": "The pipelines this run started keep running on the board.",
-      "merged": "Merged as {sha}",
-      "openTask": "Open the root task on the board"
+      "cancelledHint": "Der Abbruch des Laufs hat die Pipeline nicht angehalten: Sie läuft auf dem Board weiter, halte sie dort an.",
+      "cancelKeepsChain": "Die von diesem Lauf gestarteten Pipelines laufen auf dem Board weiter.",
+      "merged": "Gemergt als {sha}",
+      "openTask": "Stammaufgabe auf dem Board öffnen"
     },
     "builder": {
-      "variableName": "name",
+      "variableName": "Name",
       "onError": {
-        "fail": "fail",
-        "continue": "continue"
+        "fail": "fehlschlagen",
+        "continue": "fortfahren"
       },
       "overlap": {
-        "skip": "skip",
-        "queue": "queue",
+        "skip": "überspringen",
+        "queue": "einreihen",
         "parallel": "parallel"
       },
       "tokens": "{n} tok",
-      "undo": "Undo (⌘Z)",
-      "redo": "Redo (⇧⌘Z)"
+      "undo": "Rückgängig (⌘Z)",
+      "redo": "Wiederholen (⇧⌘Z)"
     }
   },
   "agentChat": {

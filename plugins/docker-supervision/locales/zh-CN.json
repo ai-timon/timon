@@ -33,10 +33,10 @@
     "stopContainers": "停止容器",
     "openUrl": "打开 {url}",
     "problem": {
-      "dockerStopped": "{count, plural, one {# container stopped} other {# containers stopped}}"
+      "dockerStopped": "{count, plural, other {# 个容器已停止}}"
     },
-    "startAll": "Start all ({count})",
-    "dockerProjects": "{count, plural, one {project with containers down} other {projects with containers down}}",
-    "containers": "Containers"
+    "startAll": "全部启动（{count}）",
+    "dockerProjects": "{count, plural, other {个项目有已停止的容器}}",
+    "containers": "容器"
   }
 }

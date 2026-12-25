@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "pozostało ~{duration}",
+    "stalledFor": "bez postępu od {duration}"
   },
   "widget": {
     "title": "Fabryka wideo",
