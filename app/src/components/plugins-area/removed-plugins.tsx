@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { ProviderSettingRow } from '@/components/provider-page/provider-section';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
+import { removedPluginWords } from '@/lib/plugin-gallery';
 import { reinstallPlugin, type RemovedPlugin } from '@/lib/plugin-uninstall';
 
 export function RemovedPlugins({ plugins, onRestored }: { plugins: readonly RemovedPlugin[]; onRestored: () => Promise<void> }): ReactElement | null {
@@ -35,13 +36,13 @@ export function RemovedPlugins({ plugins, onRestored }: { plugins: readonly Remo
       </header>
       <div className="rounded-[20px] bg-card p-2">
         {plugins.map((plugin) => {
-          const name = plugin.label ?? plugin.id;
+          const { name, description } = removedPluginWords(plugin);
           return (
             <ProviderSettingRow
               key={plugin.id}
               data-removed-plugin={plugin.id}
               title={name}
-              status={plugin.description ?? undefined}
+              status={description ?? undefined}
               action={(
                 <Button type="button" size="sm" variant="secondary" disabled={busy !== null} aria-label={t('pluginsInstalled.reinstallNamed', { name })} onClick={() => void reinstall(plugin)}>
                   {t('pluginsInstalled.reinstall')}
