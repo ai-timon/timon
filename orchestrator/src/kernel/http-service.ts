@@ -117,13 +117,18 @@ export class HttpService extends Service {
 
   private readonly upgradeAuth: UpgradeAuthResolver;
 
-  constructor(ctx: Context, options: { app: Express; upgradeAuth?: UpgradeAuthResolver }) {
+  /** Holds every mounted router, whenever it mounts: `unserved` stays behind them all. */
+  private readonly mounted: Router = express.Router();
+
+  constructor(ctx: Context, options: { app: Express; upgradeAuth?: UpgradeAuthResolver; unserved?: RequestHandler }) {
     super(ctx, 'http');
     this.app = options.app;
     this.upgradeAuth = options.upgradeAuth ?? (() => undefined);
     // Before any module mounts a route: a rejected async handler must reach
     // `next(err)`, not take the daemon down (TODO #580).
     catchAsyncHandlers();
+    this.app.use(this.mounted);
+    if (options.unserved) this.app.use(options.unserved);
   }
 
   /**
@@ -137,7 +142,7 @@ export class HttpService extends Service {
       if (!live) return next();
       live(req, res, routeErrorHandler(owner, req, res, next));
     });
-    this.app.use(prefix, shell);
+    this.mounted.use(prefix, shell);
     return () => { live = null; };
   }
 
@@ -270,13 +275,15 @@ export const name = 'timon-http';
 /**
  * `@timon/http` plugin: publishes the Express app passed by `boot.ts`.
  * `upgradeAuth` resolves who sent a WebSocket upgrade; without it, every
- * upgrade is anonymous and a `required` route refuses them all.
+ * upgrade is anonymous and a `required` route refuses them all. `unserved` is
+ * asked about a request no module answered, and passes on what it has nothing
+ * to say about.
  */
-export function createHttpPlugin(app: Express, options: { upgradeAuth?: UpgradeAuthResolver } = {}) {
+export function createHttpPlugin(app: Express, options: { upgradeAuth?: UpgradeAuthResolver; unserved?: RequestHandler } = {}) {
   return {
     name,
     apply(ctx: Context) {
-      ctx.plugin(HttpService, { app, upgradeAuth: options.upgradeAuth });
+      ctx.plugin(HttpService, { app, upgradeAuth: options.upgradeAuth, unserved: options.unserved });
     },
   };
 }

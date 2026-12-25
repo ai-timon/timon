@@ -4812,7 +4812,7 @@ async function cmdNotifyDismiss(argv) {
       process.stdout.write(`dismissed: ${id}\n`);
     } else {
       failed++;
-      process.stderr.write(`timon notify dismiss ${id} → ${r.status}${r.status === 404 ? ' (not found or already dismissed)' : ''}\n`);
+      process.stderr.write(`timon notify dismiss ${id} → ${r.status}${r.status !== 404 ? '' : r.body?.code === 'module_unavailable' ? `: ${r.body.error}` : ' (not found or already dismissed)'}\n`);
     }
   }
   if (failed > 0) process.exit(2);
@@ -4873,7 +4873,8 @@ async function cmdNotify(argv) {
   // failure (403, 500, …) still exits non-zero so the caller sees it.
   const r = await httpRaw('POST', '/api/notifications', { type, urgent: urgent ? 1 : 0, title, body, task_id: taskId, mission_id: missionId, ...lifecycle });
   if (r.status === 404 || r.status === 503) {
-    process.stdout.write(`notifications module disabled — dropped: ${type} ${title}\n`);
+    const why = r.body?.code === 'module_unavailable' ? r.body.error : 'notifications module disabled';
+    process.stdout.write(`${why} — dropped: ${type} ${title}\n`);
     return;
   }
   if (!r.ok) {

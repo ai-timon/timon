@@ -115,6 +115,7 @@ import { closePluginLaunchCard } from './backends/launch-card.js';
 import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed } from './plugins/pubkey.js';
 import { presentBuiltins } from './plugins/removed-builtins.js';
 import { daemonHost } from './plugins/context.js';
+import { absentPackageAnswer } from './plugins/absent-package.js';
 import { attachPluginLoader, galleryPlugins, loaderFromApp, packagedStatesOf, publicPlugins, setGallerySource } from './plugins/runtime.js';
 import { mascotPartsOf } from './plugins/mascot-packs.js';
 import { setMascotPartSource } from './agent-look.js';
@@ -254,7 +255,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown')));
 
   await ctx.plugin(Timer);
-  await ctx.plugin(createHttpPlugin(app, { upgradeAuth }));
+  await ctx.plugin(createHttpPlugin(app, { upgradeAuth, unserved: absentPackageAnswer({ records: () => loaderFromApp(app)?.list() ?? null }) }));
   await ctx.plugin(createHostPlugin(host));
   await ctx.plugin({ name: 'timon-bus-bridge', apply: applyBusBridge });
   await ctx.plugin(Loader);
