@@ -51,6 +51,6 @@ test('its page is also a tab of Activity, which empties with the package', async
 
   await React.act(async () => { unmount(); });
   assert.equal(slots.slotEntry('page', '/memory'), null);
-  assert.equal(host.querySelector('[data-timon-plugin="memory"]'), null);
+  assert.ok(!host.querySelector('[data-timon-plugin="memory"]'));
   await React.act(async () => root.unmount());
 });
