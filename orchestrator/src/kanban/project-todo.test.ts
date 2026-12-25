@@ -126,7 +126,7 @@ test('todo mutations publish once after writing, addressed to the row owner', as
     assert.deepEqual(events.map(({ status }) => status), ['open', 'done', undefined]);
     for (const { event } of events) {
       assert.deepEqual(event, {
-        kind: 'plugin_realtime', pluginId: '@timon/kanban', topic: 'project-todo.changed',
+        kind: 'plugin_realtime', pluginId: 'kanban', topic: 'project-todo.changed',
         ownerUserId: owner, payload: { id: item.id },
       });
     }

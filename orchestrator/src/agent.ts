@@ -1011,6 +1011,7 @@ ${browserMethodLine()}`;
 /** Only while `@timon/ui-documents` runs: switched off, `ui_render` answers that the module is
  *  disabled, and an agent told to use it would draw its tables there for nothing. */
 const UI_DOCUMENTS_MODULE_ID = '@timon/ui-documents';
+const KANBAN_MODULE_ID = '@timon/kanban';
 
 /** Tools of the `timon` MCP: absent for a backend that declares `timonMcp: false`. */
 function timonMediaBullets(latitude: ModeLatitude): string {
@@ -1069,6 +1070,15 @@ function commandsBullet(latitude: ModeLatitude): string {
 `;
 }
 
+/** The board can be uninstalled: an agent that plans a job on it anyway would only collect refusals. */
+function boardAbsentNote(): string {
+  return `**The Kanban plugin is off or uninstalled here**: whatever these instructions say of it, no task can be
+created or run. Do not call the \`kanban_*\` and \`project_todo_*\` tools: do the work in this mission, or
+delegate it with \`mission_spawn\`. If the user asks for a task, say that the plugin is missing.
+
+`;
+}
+
 /** Notifications and the table of Timon's MCP tools. */
 function timonOfficialTools(): string {
   return `## Notifying the user
@@ -1082,7 +1092,7 @@ you are blocked and \`question\` does not fit. One short report beats three.
 Find tools by short name. CLI prefixes vary (\`mcp__timon__kanban_add\` / \`mcp__timon_ask__question\`
 or \`timon_kanban_add\` / \`timon_ask_question\`). CLI todos (\`TaskCreate\`, \`TaskList\`…) never affect Timon.
 
-| Goal | Tool |
+${moduleActive(KANBAN_MODULE_ID) ? '' : boardAbsentNote()}| Goal | Tool |
 |---|---|
 | **Create Kanban tasks, start a job** | \`kanban_plan\` (MCP \`timon_ask\`) **first** |
 | One-off user decision | \`question\` (MCP \`timon_ask\`) |

@@ -170,7 +170,7 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       zones: {
         gauche: ['plugin:@timon/projects:overview', 'plugin:@timon/agents:tasks'],
         centre: ['plugin:@timon/missions:recent'],
-        droite: ['plugin:@timon/kanban:todo', 'plugin:@timon/agents:notifications'],
+        droite: ['plugin:kanban:todo', 'plugin:@timon/agents:notifications'],
       },
     },
   },
@@ -198,7 +198,7 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       widgets: {
         zones: {
           'chat.left.widget': ['plugin:@timon/missions:Missions', 'plugin:files-widget:Files'],
-          'chat.right.widget': ['plugin:@timon/kanban:project-todo', 'plugin:git:branches'],
+          'chat.right.widget': ['plugin:kanban:project-todo', 'plugin:git:branches'],
         },
       },
     },

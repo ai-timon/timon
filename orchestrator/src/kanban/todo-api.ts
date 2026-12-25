@@ -198,7 +198,7 @@ export type TodoApi = {
 export function publishTodoChanged(row: ProjectTodoRow): void {
   // System rows have no account to address; realtime never broadcasts them.
   if (!row.owner_user_id) return;
-  publishPluginRealtime('@timon/kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
+  publishPluginRealtime('kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
 }
 
 function write(id: number, fields: TodoCoreFields): ProjectTodoRow | undefined {

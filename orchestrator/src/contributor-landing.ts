@@ -49,7 +49,7 @@ const candidatesStmt = db.prepare(`
 function publishTodoChanged(row: ProjectTodoRow): void {
   // Same event as the notebook routes: the TO DO widgets refresh on it.
   if (!row.owner_user_id) return;
-  publishPluginRealtime('@timon/kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
+  publishPluginRealtime('kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
 }
 
 /** Whether GitHub says this issue was fixed by a merged pull request of `repo`. */
