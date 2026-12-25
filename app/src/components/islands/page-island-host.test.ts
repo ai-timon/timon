@@ -22,7 +22,7 @@ const HOSTS: readonly string[] = [
 /** Bodies that live in the route's island from another file: the island's height, the island's width. */
 const BODIES: readonly string[] = [
   join('app', 'agents', 'agents-client.tsx'),
-  join('app', 'agents-grid', 'agents-grid-client.tsx'),
+  join('..', '..', 'plugins', 'agents-projects', 'src', 'agents-grid-client.tsx'),
   join('app', 'agents', 'agents-view-selector.tsx'),
 ];
 

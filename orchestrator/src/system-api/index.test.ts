@@ -106,8 +106,8 @@ const SURFACE: Record<string, string[]> = {
   http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
     'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth',
-    'isSessionAuth', 'placesVisibleTo', 'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride',
-    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
+    'isSessionAuth', 'placesVisibleTo', 'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfNotDaemonToken', 'rejectIfProjectDenied',
+    'rejectOverride', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
     'trackLiveConnection', 'viewerFromRequest',
   ],
   kanban: [
@@ -187,6 +187,12 @@ const SURFACE: Record<string, string[]> = {
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingBool', 'settingInt', 'settingNum', 'settingStr'],
   speech: ['service'],
+  telemetry: [
+    'accountRank', 'agentBackends', 'baseBackendId', 'buildChannel', 'builtinProviderIds', 'claimOnce', 'configuredPreference', 'count',
+    'daemonMode', 'daemonStopping', 'edition', 'hasAccounts', 'home', 'isCatalogModel', 'isPackaged', 'license', 'mission', 'onRequestFinished',
+    'onboarding', 'plugins', 'rateLimitOf', 'reviewVerdictOf', 'servesApp', 'signedByMarketplace', 'storePreference', 'storedPreference', 'task',
+    'usageKind', 'version',
+  ],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus', 'isKnownCwd', 'isSameOriginUpgrade',
     'openSessions', 'scopeCwd', 'shell',

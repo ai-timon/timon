@@ -8,7 +8,7 @@ import { isMissionToken } from '../users/conversion-mission.js';
 import { placeVisibility, type SharedPlace } from '../users/agent-access.js';
 import { trackDeviceConnection } from '../users/device-connections.js';
 import {
-  forbidden, forbiddenBody, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfProjectDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
+  forbidden, forbiddenBody, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectIfProjectDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
 } from '../users/identity.js';
 import { trackLiveConnection } from '../users/live-connections.js';
 import { userAllows } from '../users/permissions.js';
@@ -20,7 +20,8 @@ type SeesPlace = (place: SharedPlace) => boolean;
 
 export function open() {
   return {
-    forbidden, forbiddenBody, isPersonAuth, isSessionAuth, rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
+    forbidden, forbiddenBody, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth,
+    viewerFromRequest,
     /** Project sharing: true once the request was refused, for a project or for an agent of one. */
     rejectIfProjectDenied, rejectIfAgentDenied,
     /** What a mission may see beyond its team; `null` when nothing is hidden. */

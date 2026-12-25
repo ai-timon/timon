@@ -357,6 +357,14 @@
       "machines": {
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
+      },
+      "telemetry": {
+        "label": "Statistiques d’usage",
+        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
+      },
+      "agents-projects": {
+        "label": "Agents · Projects",
+        "description": "Vos agents regroupés par projet."
       }
     },
     "modules": {
@@ -431,14 +439,6 @@
       "@timon/marketplace": {
         "label": "Catalogue de plugins",
         "description": "Le catalogue de plugins en ligne. Éteint, Timon ne le contacte jamais."
-      },
-      "@timon/telemetry": {
-        "label": "Statistiques d’usage",
-        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projects",
-        "description": "Vos agents regroupés par projet."
       }
     },
     "install": {

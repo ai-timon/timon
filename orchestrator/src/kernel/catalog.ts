@@ -27,7 +27,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/backends', name: './plugins-bundled/backends/index.js', tier: 'core' },
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
-  { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
@@ -37,8 +36,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },
   // The online plugin catalog (docs/MARKETPLACE-CDC.md §6.1): off, nothing contacts the site.
   { id: '@timon/marketplace', name: './plugins-bundled/marketplace/index.js', tier: 'std' },
-  // Anonymous product analytics (docs/TELEMETRY.md); its own setting turns the sending off.
-  { id: '@timon/telemetry', name: './plugins-bundled/telemetry/index.js', tier: 'std' },
 ];
 
 /**

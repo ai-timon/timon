@@ -37,7 +37,7 @@ import { useCapabilities } from '@/lib/capabilities';
 import { fileViewer } from '@/lib/file-viewer';
 import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
-import type { PageOptions, WidgetOptions } from './slots';
+import { AGENTS_VIEW_SLOT, type AgentsViewOptions, type PageOptions, type WidgetOptions } from './slots';
 
 export { default as Link } from 'next/link';
 export { usePathname, useRouter } from 'next/navigation';
@@ -88,8 +88,26 @@ export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotatio
 export { replaceBrowserRecording } from '@/lib/browser-recording';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
-export { cwdValue } from '@/app/agents-grid/cwd-value';
-export { humanAge, type CwdReport } from '@/app/agents-grid/types';
+export { cwdValue } from '@/lib/cwd-value';
+export { humanAge, lastSeenLabel, type Agent as ListedAgent, type CwdReport, type Project as ListedProject } from '@/lib/project-records';
+export { cardPrimary, commandsProblem, HOST_SOURCE, isAsleep, readProject, type ProjectReading } from '@/lib/project-health';
+export { agentsInMission, EMPTY_PROJECTS_ACTIVITY, projectLastActivity, useProjectsActivity } from '@/lib/projects-activity';
+export { pendingFor } from '@/lib/command-requests';
+export { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
+export { useReportedProblems, useReportedProblemsOf, type ProjectProblem } from '@/components/project-signal/problems';
+export { ProjectSignalReporters, ProjectSignalSlot } from '@/components/project-signal/project-signal';
+export { ATTENTION_TEXT, BROKEN_TEXT, GestureLink, isExternalHref, Tip } from '@/components/project-signal/signal-line';
+export { ProjectDisc } from '@/components/project-disc';
+export type { PoleRecord } from '@/app/agents/agents-client';
+export { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
+export { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
+export { setProjectPole } from '@/app/agents/hierarchy-actions';
+export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
+export { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
+export { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
+export { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
+export { defaultLookFor } from '@/components/mascot/agent-look';
+export { resolveRole } from '@/lib/roles';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { useSearchParams } from 'next/navigation';
 export { SlotRegion, useSlotEntries } from './render';
@@ -107,6 +125,11 @@ export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';
 // The chat names the account behind a Google result: read again after one is connected or removed.
 export { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
+// The onboarding reads and writes the same choice.
+export {
+  PRIVACY_DOCS_URL, fetchTelemetryPreference, putTelemetryPreference, telemetryStatusText, type TelemetryPreferenceView,
+} from '@/lib/telemetry-preference';
+export { reportUsage, usageSurface, type UsageEvent, type UsageSurface } from '@/lib/usage-events';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';
@@ -157,9 +180,9 @@ export const AgentFiles = dynamic(() => import('@/components/chat/file-browser')
 export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
 export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
 export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
-export { ActiveAgentAvatar, AgentAvatar, agentIdentity } from '@/components/agent-avatar';
+export { ActiveAgentAvatar, AgentAvatar, agentIdentity, isHttpUrl, showsMascot } from '@/components/agent-avatar';
 export { useActiveAgents } from '@/lib/active-agents';
-export type { ActiveState } from '@/lib/agent-state';
+export { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 export { isGlobalAgent } from '@/lib/global-agents';
 export { mainAgentChatMode, useEndedWelcome, type EndedWelcome } from '@/components/onboarding/ended-welcome';
 export { agentLabel } from '@/lib/agent-label';
@@ -176,6 +199,8 @@ export { AgentMenuSlot } from '@/components/agent-editor/agent-menu-slot';
 // The app's own dialogs and fields, fetched when one opens.
 export const DuplicateAgentDialog = dynamic(() => import('@/components/duplicate-agent-dialog').then((m) => m.DuplicateAgentDialog), { ssr: false });
 export const RenameAgentDialog = dynamic(() => import('@/components/agent-editor/rename-agent-dialog').then((m) => m.RenameAgentDialog), { ssr: false });
+export const ProjectEditDialog = dynamic(() => import('@/components/project-edit-dialog').then((m) => m.ProjectEditDialog), { ssr: false });
+export const PoleDialog = dynamic(() => import('@/app/agents/pole-dialog').then((m) => m.PoleDialog), { ssr: false });
 export const LogoField = dynamic(() => import('@/components/logo-field').then((m) => m.LogoField), { ssr: false });
 
 const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComplet: boolean }>(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
@@ -363,6 +388,37 @@ export function registerProductPage(ctx: ClientContext, page: ProductPage): void
   ctx.effect(() => whileAllowed(
     (caps) => isZoneVisible(caps, zone) && [route, ...formerRoutes].some((path) => isNavSurfaceAllowed(caps, path, ctx.id)),
     () => ctx.slots.register({ slot: 'nav.item', key: route, order }, Entry),
+  ));
+}
+
+/** A view of the Agents page that used to be a page of its own. */
+export type AgentsPageView = {
+  /** Names it in the address, `/agents?view=<key>`. */
+  key: string;
+  view: AgentsViewOptions;
+  Component: ComponentType;
+  former: { route: string; label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number };
+};
+
+/**
+ * Registers a view of the Agents page that was a module's. It opens with that
+ * page, and to a role granted the view alone, by its address or by the page it
+ * was: such a role has no Agents entry in its menu, so it keeps the former
+ * page's, which leads to the view. Never both entries at once.
+ */
+export function registerAgentsView(ctx: ClientContext, { key, view, Component, former }: AgentsPageView): void {
+  const alone = (caps: Capabilities | null) => [former.route, `/agents?view=${key}`].some((page) => isPageSurfaceAllowed(caps, page));
+  ctx.effect(() => whileAllowed(
+    (caps) => isPageSurfaceAllowed(caps, '/agents') || alone(caps),
+    () => ctx.slots.register({ slot: AGENTS_VIEW_SLOT, key, view }, Component),
+  ));
+  const Entry = () => createElement(NavLink, { href: former.route, label: former.label(), icon: former.icon, activeRoutes: ['/agents'] });
+  ctx.effect(() => whileAllowed(
+    (caps) => alone(caps) && !isNavSurfaceAllowed(caps, '/agents', '@timon/agents') && isNavSurfaceAllowed(caps, former.route, ctx.id),
+    () => {
+      const leave = [nameNavPage(former.route, former.label), ctx.slots.register({ slot: 'nav.item', key: former.route, order: former.order }, Entry)];
+      return () => { for (const stop of leave) stop(); };
+    },
   ));
 }
 

@@ -145,7 +145,7 @@ test('the kanban module registers the product form as the fallback of task.form'
   for (const screen of ['src/plugins-client/kanban/kanban-page.tsx', 'src/app/agents/agents-action-dialogs.tsx']) {
     assert.match(readFileSync(resolve(process.cwd(), screen), 'utf8'), /<TaskFormModal/, `${screen} opens the form through its host`);
   }
-  for (const screen of ['src/app/agents/agents-client.tsx', 'src/app/agents-grid/agents-grid-client.tsx']) {
+  for (const screen of ['src/app/agents/agents-client.tsx', '../plugins/agents-projects/src/agents-grid-client.tsx']) {
     assert.doesNotMatch(readFileSync(resolve(process.cwd(), screen), 'utf8'), /<TaskForm(?:Modal)?\b/, `${screen} holds no second host nor a bare form`);
   }
 });

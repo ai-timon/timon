@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "archived · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# project done} other {# projects done}}",
+        "doneWithFailures": "{done} done · {failed} failed",
+        "oneByOne": "Confirmed on each project",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Show only: {label}",
+      "filterBar": "Active filter",
+      "layout": {
+        "cards": "Cards",
+        "label": "Layout",
+        "list": "List"
+      },
+      "showAll": "Show all",
+      "showing": "{count, plural, one {# project shown} other {# projects shown}}",
+      "signals": {
+        "hide": "Hide the indications (git, containers…)",
+        "label": "Indications",
+        "show": "Show the indications (git, containers…)"
+      },
+      "sort": {
+        "activity": "Activity",
+        "current": "Sort: {mode}",
+        "label": "Sort",
+        "name": "Name",
+        "urgency": "Urgency"
+      },
+      "title": "To do"
+    },
+    "card": {
+      "actions": "Actions for {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Archived",
+      "atWork": "{count, plural, one {# agent at work} other {# agents at work}}",
+      "decideCommands": "Decide the waiting commands with {name}",
+      "decideCommandsHere": "Open the project to see the waiting commands",
+      "edit": "Edit the project",
+      "hidden": "Hidden from the grid",
+      "moreAgents": "{count, plural, one {# more agent} other {# more agents}}",
+      "open": "Open {name}",
+      "openTerminal": "Open a terminal in its folder",
+      "terminalRefused": "No terminal can open on this page."
+    },
+    "filterProject": "프로젝트 필터…",
+    "hiddenProjects": "숨김 · {count}",
+    "hideArchivedProjects": "Hide archived projects again",
+    "hideHiddenProjects": "제외한 프로젝트 다시 숨기기",
+    "hideProject": "그리드에서 이 프로젝트 숨기기",
+    "loading": "불러오는 중…",
+    "noMatchingProject": "필터와 일치하는 프로젝트가 없습니다.",
+    "openAgent": "{name} 열기",
+    "showArchivedProjects": "Show archived projects",
+    "showHiddenProjects": "숨긴 프로젝트 표시",
+    "showProject": "이 프로젝트 표시",
+    "workspaceBar": {
+      "all": "All",
+      "label": "Workspaces"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "변경을 적용할 수 없습니다: {error}",
+    "confirmApply": "Confirm",
+    "confirmNoPole": "워크스페이스 없음",
+    "removedProject": "프로젝트 {project}은(는) 더 이상 워크스페이스에 속하지 않습니다",
+    "undo": "실행 취소",
+    "undone": "변경이 취소되었습니다"
+  },
+  "agentsViews": {
+    "projects": "프로젝트",
+    "workspaceActions": "Actions for {name}"
+  },
+  "confirmDialog": {
+    "delete": "삭제"
+  },
+  "nav": {
+    "projects": "프로젝트"
+  },
+  "projectSections": {
+    "asleepSince": "No activity for more than 30 days",
+    "collapse": "Collapse",
+    "counts": "{projects, plural, one {# project} other {# projects}} · {agents, plural, one {# agent} other {# agents}}",
+    "curve": "{count, plural, one {# mission} other {# missions}} over the last 7 days",
+    "edit": "Edit",
+    "empty": "No project yet.",
+    "emptyDrop": "No project yet. Drop a project card here to move it into this workspace.",
+    "expand": "Expand",
+    "fold": "Fold {count, plural, one {# sleeping project} other {# sleeping projects}}",
+    "lead": "Lead: {name}",
+    "show": "Show {count, plural, one {# sleeping project} other {# sleeping projects}}",
+    "unsorted": "To sort",
+    "working": "{count, number} at work"
+  }
+}

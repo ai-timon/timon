@@ -195,6 +195,7 @@ const PACKAGES: Package[] = [
     },
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/agents-projects', route: null, seed: nothingStored },
   { module: '@timon/bots', route: null, seed: nothingStored },
   { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },
   { module: '@timon/agent-chat', route: null, seed: agentChatCards },
@@ -267,6 +268,14 @@ const PACKAGES: Package[] = [
       resolveMasterKey({ keyring: null });
       assert.equal(saveGoogleAccountRow('0123456789abcdef/1', '{"sub":"1"}'), true);
       return () => assert.equal(getGoogleAccountRow('0123456789abcdef/1'), '{"sub":"1"}', 'the account is still there');
+    },
+  },
+  {
+    module: '@timon/telemetry',
+    route: '/api/telemetry/preference',
+    seed() {
+      dbApi.setSetting('TIMON_TELEMETRY', '0');
+      return () => assert.equal(dbApi.getAllSettings().TIMON_TELEMETRY, '0', 'the refusal to share is still there');
     },
   },
 ];

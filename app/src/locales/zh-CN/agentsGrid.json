@@ -1,8 +1,5 @@
 {
   "agentsGrid": {
-    "showProject": "显示此项目",
-    "hideProject": "在网格中隐藏此项目",
-    "openAgent": "打开 {name}",
     "noOrchestrator": "此项目没有协调器智能体",
     "noOrchestratorNothingToOpen": "没有可打开的协调器智能体",
     "noWorkingDirectory": "未设置工作目录",
@@ -15,12 +12,6 @@
     "dockerContainers": "Docker 容器",
     "publish": "发布",
     "push": "推送 {count} 个提交",
-    "filterProject": "筛选项目…",
-    "hideHiddenProjects": "再次隐藏已隐藏的项目",
-    "showHiddenProjects": "显示隐藏的项目",
-    "hiddenProjects": "已隐藏 · {count} 个项目",
-    "loading": "正在加载…",
-    "noMatchingProject": "没有符合筛选条件的项目。",
     "newTask": "新建任务",
     "newProject": "新建项目",
     "newAgent": "新建智能体",

@@ -5,7 +5,7 @@
  * then releases the module tree (each module's disposers: timers, listeners,
  * the telemetry queue flushed), then `process.exit(0)`. Exiting is the point:
  * a signal left to its default ends the process without an `exit` event, and
- * what records how the last run ended (`telemetry/runtime.ts`) then reads it
+ * what records how the last run ended (`plugins/telemetry/src/runtime.ts`) then reads it
  * as `unknown` at the next start.
  *
  * Before this module, only `resources-guard` caught the signals, and only

@@ -321,7 +321,6 @@
     "chat": "Chat",
     "agents": "Agentes",
     "multichat": "Multichat",
-    "projects": "Proyectos",
     "kanban": "Kanban",
     "git": "Git",
     "routines": "Rutinas",
@@ -3608,10 +3607,7 @@
     "lockedConfig": "Definido por telemetry.enabled en timon.config.json: cámbialo allí.",
     "lockedConfigMalformed": "telemetry.enabled en timon.config.json no es ni true ni false: el uso compartido está desactivado.",
     "inactiveBuild": "Esta compilación de Timon no envía nada, sea cual sea este ajuste.",
-    "sentTitle": "Qué se envía",
-    "neverTitle": "Qué nunca se envía",
     "learnMore": "Leer el aviso de privacidad",
-    "loadFailed": "No se pudo leer este ajuste.",
     "saveFailed": "No se pudo guardar este ajuste.",
     "forbidden": "Solo un administrador de este Timon puede cambiar este ajuste."
   },

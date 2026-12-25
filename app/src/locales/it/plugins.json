@@ -193,14 +193,6 @@
       "@timon/marketplace": {
         "label": "Catalogo dei plugin",
         "description": "Sfoglia il catalogo online dei plugin su timon-ai.com, firmato da Timon, e lo conserva per l'uso offline. Disattivato, nulla contatta il sito e Marketplace elenca solo i plugin installati."
-      },
-      "@timon/telemetry": {
-        "label": "Statistiche d’uso",
-        "description": "Invia statistiche d’uso anonime al team di Timon: quali funzioni si usano, come vanno i turni, dove si ferma la configurazione. Mai i tuoi contenuti, nomi o percorsi. Si può disattivare nelle impostazioni Privacy."
-      },
-      "@timon/agents-projects": {
-        "label": "Agenti · Progetti",
-        "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
       }
     },
     "install": {
@@ -610,6 +602,14 @@
       "machines": {
         "label": "Macchine",
         "description": "Abbina altre macchine Timon a questa e conserva il loro accesso nel vault, per passare l’interfaccia da una macchina all’altra. Disattivato finché non lo attivi."
+      },
+      "telemetry": {
+        "label": "Statistiche d’uso",
+        "description": "Invia statistiche d’uso anonime al team di Timon: quali funzioni si usano, come vanno i turni, dove si ferma la configurazione. Mai i tuoi contenuti, nomi o percorsi. Si può disattivare nelle impostazioni Privacy."
+      },
+      "agents-projects": {
+        "label": "Agenti · Progetti",
+        "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
       }
     }
   },

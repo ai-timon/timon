@@ -1,8 +1,5 @@
 {
   "agentsGrid": {
-    "showProject": "Dit project tonen",
-    "hideProject": "Dit project in het raster verbergen",
-    "openAgent": "{name} openen",
     "noOrchestrator": "Geen orchestrator-agent voor dit project",
     "noOrchestratorNothingToOpen": "Geen orchestrator-agent — niets te openen",
     "noWorkingDirectory": "geen werkmap",
@@ -15,12 +12,6 @@
     "dockerContainers": "Docker-containers",
     "publish": "Publiceren",
     "push": "{count} pushen",
-    "filterProject": "Project filteren…",
-    "hideHiddenProjects": "Opzijgezette projecten weer verbergen",
-    "showHiddenProjects": "Verborgen projecten tonen",
-    "hiddenProjects": "verborgen · {count}",
-    "loading": "Laden…",
-    "noMatchingProject": "Geen project komt overeen met het filter.",
     "newTask": "Nieuwe taak",
     "newProject": "Nieuw project",
     "newAgent": "Nieuwe agent",

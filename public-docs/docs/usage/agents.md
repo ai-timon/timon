@@ -21,7 +21,7 @@ An account whose role may see the former **Projects** page but not the **Agents*
 
 What you had arranged on the former **Projects** page follows you once: if you had not placed the cards of the **Agents** page yet, it takes the cards of **Projects** the first time you open it, and the arrangements you had saved under a name on **Projects** join those of the **Agents** page in the appearance menu (one with the same name already there is kept instead).
 
-The **Projects** view can be switched off on its own in **Marketplace**; a plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
+The **Projects** view is a plugin: switch it off or uninstall it on its own in **Marketplace**. The **Agents** page then opens on the canvas, `/projects` included, and your projects, workspaces and sort choices are kept for the day you install it again. A plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
 
 A notice card at the bottom left stacks above the canvas's arrangement buttons.
 

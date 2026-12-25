@@ -357,6 +357,14 @@
       "machines": {
         "label": "Machines",
         "description": "Switch the interface between your Timon machines."
+      },
+      "telemetry": {
+        "label": "Usage statistics",
+        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
+      },
+      "agents-projects": {
+        "label": "Agents · Projects",
+        "description": "Your agents grouped by project."
       }
     },
     "modules": {
@@ -431,14 +439,6 @@
       "@timon/marketplace": {
         "label": "Plugin catalog",
         "description": "The online plugin catalog. Turned off, Timon never contacts it."
-      },
-      "@timon/telemetry": {
-        "label": "Usage statistics",
-        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projects",
-        "description": "Your agents grouped by project."
       }
     },
     "install": {

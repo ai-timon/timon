@@ -1,8 +1,5 @@
 {
   "agentsGrid": {
-    "showProject": "Dieses Projekt anzeigen",
-    "hideProject": "Dieses Projekt im Raster ausblenden",
-    "openAgent": "{name} öffnen",
     "noOrchestrator": "Kein Orchestrator-Agent für dieses Projekt",
     "noOrchestratorNothingToOpen": "Kein Orchestrator-Agent — nichts zu öffnen",
     "noWorkingDirectory": "kein Arbeitsverzeichnis",
@@ -15,12 +12,6 @@
     "dockerContainers": "Docker-Container",
     "publish": "Veröffentlichen",
     "push": "{count} pushen",
-    "filterProject": "Projekt filtern…",
-    "hideHiddenProjects": "Zurückgestellte Projekte wieder ausblenden",
-    "showHiddenProjects": "Ausgeblendete Projekte anzeigen",
-    "hiddenProjects": "ausgeblendet · {count}",
-    "loading": "Wird geladen…",
-    "noMatchingProject": "Kein Projekt entspricht dem Filter.",
     "newTask": "Neue Aufgabe",
     "newProject": "Neues Projekt",
     "newAgent": "Neuer Agent",

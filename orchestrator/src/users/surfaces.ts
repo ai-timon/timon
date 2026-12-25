@@ -16,7 +16,7 @@
  * the daemon-token) carries `*` and so does a grant of `*` itself
  * (Administration preset).
  */
-import { formerModuleId } from '../kernel/legacy-ids.js';
+import { FORMER_PACKAGE_PAGES, formerModuleId } from '../kernel/legacy-ids.js';
 import { BUNDLED_IDENTITY } from '../plugins/bundled-identity.js';
 import type { PluginPublic } from '../plugins/public.js';
 import { userAllows } from './permissions.js';
@@ -124,6 +124,19 @@ export const paintsOnlyProjectLines = (slots: readonly string[]): boolean =>
 const seesProjectLines = (viewer: DbViewer | null | undefined, short: string): boolean =>
   ['page:/agents', 'projects:manage', `widget:${short}`].some((grant) => viewerAllows(viewer, grant));
 
+/** What `kinds` says of a package that paints a view of the Agents page (see `thirdPartyAssetVisible`). */
+export const AGENTS_VIEW = 'agents.view';
+
+/**
+ * The view a former module paints on the Agents page shows to whoever sees
+ * that page, as it did while the app carried it, and to the roles that name
+ * the view alone. It opens the view, never the rest of the package.
+ */
+const seesAgentsView = (viewer: DbViewer | null | undefined, id: string): boolean => {
+  const former = FORMER_PACKAGE_PAGES[id];
+  return viewerAllows(viewer, 'page:/agents') || (former !== undefined && viewerAllows(viewer, `page:${former}`));
+};
+
 /**
  * A third-party plugin is visible with `plugin:<id>` (or `plugin:*` / `*`),
  * or — when it is a `kind: theme` / `kind: layout` — with the matching
@@ -134,6 +147,11 @@ const seesProjectLines = (viewer: DbViewer | null | undefined, short: string): b
  * `widget:dreams`, `nav:projects`, `theme:<id>`).
  */
 export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | undefined): boolean {
+  return pluginGranted(plugin, viewer) || (formerModuleId(plugin.id) !== null && plugin.slots.includes(AGENTS_VIEW) && seesAgentsView(viewer, plugin.id));
+}
+
+/** The same without the view it lends to a page: what the interface reads as "this role has the plugin", its own page included. */
+function pluginGranted(plugin: PluginPublic, viewer: DbViewer | null | undefined): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
   if (viewerAllowsPlugin(viewer, plugin.id)) return true;
   const short = shortPluginId(plugin.id);
@@ -171,6 +189,8 @@ export function declaredPages(plugins: readonly PluginPublic[] = []): string[] {
   }
   for (const plugin of plugins) {
     if (plugin.route) pages.add(plugin.route);
+    const former = FORMER_PACKAGE_PAGES[plugin.id];
+    if (former) pages.add(former);
   }
   return [...pages].sort();
 }
@@ -197,7 +217,7 @@ export function surfacesForViewer(
   }
 
   for (const plugin of plugins) {
-    if (pluginVisible(plugin, viewer)) {
+    if (pluginGranted(plugin, viewer)) {
       pluginIds.add(plugin.id);
       // The interface still asks by the former id where a surface of its own leads to the package.
       const former = formerModuleId(plugin.id);
@@ -295,8 +315,9 @@ export function thirdPartyPluginVisible(
  * resolved package kind really contains `theme` / `layout`
  * (`docs/MULTI-THEME.md` §3.3).
  *
- * `kinds` is the resolved identity of that id (its `kind`, `page:<route>` for the page it has, and
- * `PROJECT_LINE` for a package that only paints lines on the projects), read from the loader at the
+ * `kinds` is the resolved identity of that id (its `kind`, `page:<route>` for the page it has,
+ * `PROJECT_LINE` for a package that only paints lines on the projects, `AGENTS_VIEW` for one that
+ * paints a view of the Agents page), read from the loader at the
  * route (`plugins-bundled/plugins/routes.ts`), never inferred from the
  * permission. An id the loader does not know yields an empty list, which
  * falls back to the strict `plugin:<id>` curtain — absence of kind is never
@@ -318,6 +339,7 @@ export function thirdPartyAssetVisible(
   if (formerModuleId(id) !== null) {
     if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
     if (kinds.includes(PROJECT_LINE) && seesProjectLines(viewer, short)) return true;
+    if (kinds.includes(AGENTS_VIEW) && seesAgentsView(viewer, id)) return true;
     if (opensPaintedPage(viewer, id)) return true;
     const routes = kinds.filter((entry) => entry.startsWith('page:'));
     // Its menu entry is painted by the same code.

@@ -9,7 +9,6 @@
 import type { BundledClientPlugin } from './types';
 import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
-import { agentsProjectsClient } from './agents-projects';
 import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
@@ -29,14 +28,12 @@ import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
 import { chromeExtensionClient } from './chrome-extension';
-import { telemetryClient } from './telemetry';
 import { updatesClient } from './updates';
 
 export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   uiThemeClient,
   uiLayoutClient,
   coreAgentsClient,
-  agentsProjectsClient,
   coreMissionsClient,
   projectsClient,
   kanbanClient,
@@ -55,6 +52,5 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   browserEmbeddedClient,
   widgetCardIslandClient,
   chromeExtensionClient,
-  telemetryClient,
   updatesClient,
 ];

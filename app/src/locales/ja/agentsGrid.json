@@ -1,8 +1,5 @@
 {
   "agentsGrid": {
-    "showProject": "このプロジェクトを表示",
-    "hideProject": "このプロジェクトをグリッドから隠す",
-    "openAgent": "{name} を開く",
     "noOrchestrator": "このプロジェクトにはオーケストレーターエージェントがありません",
     "noOrchestratorNothingToOpen": "オーケストレーターエージェントがないため、開くものはありません",
     "noWorkingDirectory": "作業ディレクトリなし",
@@ -15,12 +12,6 @@
     "dockerContainers": "Docker コンテナ",
     "publish": "公開",
     "push": "{count} 件をプッシュ",
-    "filterProject": "プロジェクトを絞り込む…",
-    "hideHiddenProjects": "除外したプロジェクトを再び隠す",
-    "showHiddenProjects": "非表示のプロジェクトを表示",
-    "hiddenProjects": "非表示 · {count}",
-    "loading": "読み込み中…",
-    "noMatchingProject": "条件に一致するプロジェクトはありません。",
     "newTask": "新しいタスク",
     "newProject": "新しいプロジェクト",
     "newAgent": "新しいエージェント",

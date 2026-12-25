@@ -204,18 +204,18 @@ test('the retention settings live in System › Privacy, above the telemetry pan
     { key: 'TIMON_LEARNINGS_RETENTION_DAYS', group: 'Infra', advanced: false },
     { key: 'TIMON_LOG_RETENTION_DAYS', group: 'Infra', advanced: false },
   ];
-  const telemetry = { id: '@timon/telemetry', origin: 'occupant' as const, label: 'Privacy' };
+  const telemetry = { id: 'telemetry', origin: 'occupant' as const, label: 'Privacy' };
   const layout = buildSettingsLayout(input({ rows, plugins: [telemetry] }));
   const system = layout.find((c) => c.id === 'system');
   const privacy = system?.tabs.find((t) => t.id === 'privacy');
   assert.ok(privacy && privacy.kind === 'native' && privacy.pane === 'privacy');
   assert.deepEqual(privacy.keys, ['TIMON_EVENTS_RETENTION_DAYS', 'TIMON_LEARNINGS_RETENTION_DAYS']);
-  assert.deepEqual(privacy.hosted, { pluginId: '@timon/telemetry', origin: 'occupant' });
+  assert.deepEqual(privacy.hosted, { pluginId: 'telemetry', origin: 'occupant' });
   const diagnostics = system?.tabs.find((t) => t.id === 'diagnostics');
   assert.ok(diagnostics && diagnostics.kind === 'rows');
   assert.deepEqual(diagnostics.keys, ['TIMON_LOG_RETENTION_DAYS']);
   assert.equal(layout.some((c) => c.id === 'plugins'), false, 'the hosted pane does not show again under Plugins');
-  assert.deepEqual(legacyGroupTarget('@timon/telemetry'), { category: 'system', tab: 'privacy' });
+  assert.deepEqual(legacyGroupTarget('telemetry'), { category: 'system', tab: 'privacy' });
 
   // Telemetry off: the retention rows keep the tab alive; with neither, it goes.
   const alone = buildSettingsLayout(input({ rows }));
@@ -230,20 +230,20 @@ test('telemetry turned off: Privacy keeps a stand-in for it, even without retent
     .find((c) => c.id === 'system')?.tabs.find((t) => t.id === 'privacy');
 
   for (const state of ['disabled', 'skipped', 'failed']) {
-    const off = privacyOf({ rows, pluginStates: new Map([['@timon/telemetry', state]]) });
+    const off = privacyOf({ rows, pluginStates: new Map([['telemetry', state]]) });
     assert.ok(off && off.kind === 'native', state);
     assert.equal(off.hosted, undefined, state);
-    assert.deepEqual(off.hostedOff, { pluginId: '@timon/telemetry', state }, state);
+    assert.deepEqual(off.hostedOff, { pluginId: 'telemetry', state }, state);
   }
 
   // The stand-in alone keeps the tab: the user must find where telemetry went.
-  const alone = privacyOf({ rows: [], pluginStates: new Map([['@timon/telemetry', 'disabled']]) });
+  const alone = privacyOf({ rows: [], pluginStates: new Map([['telemetry', 'disabled']]) });
   assert.ok(alone && alone.kind === 'native');
-  assert.deepEqual(alone.hostedOff, { pluginId: '@timon/telemetry', state: 'disabled' });
+  assert.deepEqual(alone.hostedOff, { pluginId: 'telemetry', state: 'disabled' });
 
   // Running (its half mounted), or not in the catalogue yet: no stand-in.
-  const telemetry = { id: '@timon/telemetry', origin: 'occupant' as const, label: 'Privacy' };
-  const on = privacyOf({ rows, plugins: [telemetry], pluginStates: new Map([['@timon/telemetry', 'active']]) });
+  const telemetry = { id: 'telemetry', origin: 'occupant' as const, label: 'Privacy' };
+  const on = privacyOf({ rows, plugins: [telemetry], pluginStates: new Map([['telemetry', 'active']]) });
   assert.ok(on && on.kind === 'native' && on.hostedOff === undefined);
   const unknown = privacyOf({ rows });
   assert.ok(unknown && unknown.kind === 'native' && unknown.hostedOff === undefined);
