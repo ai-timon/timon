@@ -186,6 +186,10 @@
     {
       "pkg": "@timon-ai/plugin-bots",
       "source": "../plugins/bots"
+    },
+    {
+      "pkg": "@timon-ai/plugin-agents-projects",
+      "source": "../plugins/agents-projects"
     }
   ]
 }

@@ -1,8 +1,5 @@
 {
   "agentsGrid": {
-    "showProject": "Pokaż ten projekt",
-    "hideProject": "Ukryj ten projekt w siatce",
-    "openAgent": "Otwórz {name}",
     "noOrchestrator": "Brak agenta-orkiestratora w tym projekcie",
     "noOrchestratorNothingToOpen": "Brak agenta-orkiestratora — nie ma czego otworzyć",
     "noWorkingDirectory": "brak katalogu roboczego",
@@ -25,12 +22,6 @@
     "gitPush": "git push — {count} {count, plural, one {commit} few {commity} many {commitów} other {commita}}",
     "push": "Wypchnij {count}",
     "gitFetch": "git fetch",
-    "filterProject": "Filtruj projekty…",
-    "hideHiddenProjects": "Ponownie ukryj odłożone projekty",
-    "showHiddenProjects": "Pokaż ukryte projekty",
-    "hiddenProjects": "ukryte · {count}",
-    "loading": "Wczytywanie…",
-    "noMatchingProject": "Żaden projekt nie pasuje do filtra.",
     "newTask": "Nowe zadanie",
     "newProject": "Nowy projekt",
     "newAgent": "Nowy agent",

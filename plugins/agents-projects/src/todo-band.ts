@@ -10,9 +10,8 @@
  * Nothing here knows git, Docker or an index: a line that offers no grouped
  * gesture, like a push, is confirmed on each project.
  */
-
-import { compareText } from '@/lib/intl';
-import type { ProjectProblem, ProjectReading } from '@/lib/project-health';
+import { compareText } from '@timon/ui';
+import type { ProjectProblem, ProjectReading } from '@timon/system';
 
 export type BandBox = {
   /** The problem's `key` (`<source>:<kind>`). */

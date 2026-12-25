@@ -213,10 +213,6 @@
       "@timon/machines": {
         "label": "Rechner",
         "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
-      },
-      "@timon/agents-projects": {
-        "label": "Agenten · Projekte",
-        "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
+      },
+      "agents-projects": {
+        "label": "Agenten · Projekte",
+        "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
       }
     }
   },

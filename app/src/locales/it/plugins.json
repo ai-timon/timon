@@ -213,10 +213,6 @@
       "@timon/machines": {
         "label": "Macchine",
         "description": "Abbina altre macchine Timon a questa e conserva il loro accesso nel vault, per passare l’interfaccia da una macchina all’altra. Disattivato finché non lo attivi."
-      },
-      "@timon/agents-projects": {
-        "label": "Agenti · Progetti",
-        "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
+      },
+      "agents-projects": {
+        "label": "Agenti · Progetti",
+        "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
       }
     }
   },

@@ -26,7 +26,7 @@ test('every module of the catalog is filed in a group, and every filed one exist
 
 test('a module the app does not know falls in the foundation', () => {
   assert.equal(moduleGroupOf('@timon/from-a-newer-daemon'), 'foundation');
-  assert.equal(moduleGroupOf('@timon/kanban'), 'work');
+  assert.equal(moduleGroupOf('@timon/git'), 'work');
 });
 
 test('why a module does not run, in words', () => {

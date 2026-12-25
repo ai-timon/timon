@@ -7,10 +7,27 @@
  * activity, the agents and the menu.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
+import type { ComponentType } from 'react';
 import { setLocale } from '@/lib/i18n';
-import { reportProblems, resetProblemsForTests, toProjectProblem } from '@/components/project-signal/problems';
+import { reportProblems, resetProblemsForTests, toProjectProblem, type ProjectProblem } from '@/components/project-signal/problems';
+import { packagePart } from '@/lib/package-client-test-dom';
+import { waitUntil } from '@/lib/test-wait';
 import type { Agent, Project } from '@/lib/project-records';
+import type { ActiveState } from '@/lib/agent-state';
+
+/** The props of the card, said here: the app does not compile the screens of a package. */
+type CardProps = {
+  project: Project; main: Agent | null; secondaries: Agent[]; stateByAgent: Map<string, ActiveState>; hidden: boolean;
+  onToggleHidden: () => void; onEdited: () => void; pendingCommands?: number; lastActivity?: number | null; layout?: 'card' | 'row'; signals?: 'shown' | 'hidden';
+};
+type Card = {
+  ProjectCard: ComponentType<CardProps>;
+  CardPrimaryAction: ComponentType<{ problem: ProjectProblem; busy: boolean; onRun: (run: () => unknown) => void }>;
+};
+let loaded: Promise<Card> | null = null;
+/** Loaded once a DOM is up, and once: its parts share the app's modules. */
+const cardPart = (): Promise<Card> => (loaded ??= packagePart<Card>('agents-projects', ['project-card.tsx']));
 
 setLocale('en');
 
@@ -24,7 +41,7 @@ async function withDom<T>(run: (react: typeof import('react')) => Promise<T>): P
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
   install('self', dom.window);
-  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Node', 'MutationObserver', 'Event', 'MouseEvent', 'getComputedStyle']) {
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Element', 'DocumentFragment', 'Node', 'NodeFilter', 'MutationObserver', 'Event', 'CustomEvent', 'MouseEvent', 'getComputedStyle']) {
     install(key, key === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[key]);
   }
   install('IS_REACT_ACT_ENVIRONMENT', true);
@@ -40,6 +57,9 @@ async function withDom<T>(run: (react: typeof import('react')) => Promise<T>): P
     }
   }
 }
+
+// `next/dynamic` decides once, when it is loaded, whether it runs in a browser: the parts a card opens on demand need a page there by then.
+before(async () => { await withDom(async () => { await cardPart(); }); });
 
 /** The project's window reads its record when it opens: what was asked says it opened. */
 const asked: string[] = [];
@@ -66,9 +86,9 @@ const team = [
   agent('acme.ops', 'ops'), agent('acme.librarian', 'librarian'), agent('acme.research', 'research'), agent('acme.extra', 'coder'),
 ];
 
-async function card(props: Partial<import('./project-card').ProjectCardProps> = {}) {
+async function card(props: Partial<CardProps> = {}) {
   const React = await import('react');
-  const { ProjectCard } = await import('./project-card');
+  const { ProjectCard } = await cardPart();
   return React.createElement(ProjectCard, {
     project, main: agent('acme.main', 'orchestrator'), secondaries: team, stateByAgent: new Map(),
     hidden: false, onToggleHidden: () => {}, onEdited: () => {}, lastActivity: Date.now() - 60_000, ...props,
@@ -125,7 +145,8 @@ test('a click on a face opens its chat, not the project; a click on the card sti
       const article = host.querySelector('article');
       assert.ok(article);
       await React.act(async () => { article.click(); });
-      assert.equal(opened(), true, 'the rest of the card opens it');
+      // The window of the project is loaded on demand.
+      await waitUntil(React.act, opened, 'the project to open');
     } finally {
       document.removeEventListener('click', stop, true);
     }
@@ -163,7 +184,7 @@ test('no health dot beside the activity, on a card or a list row, whatever the p
 
 test('the main action opens a page outside the app in a new tab, never through the chat navigation', async () => {
   const React = await import('react');
-  const { CardPrimaryAction } = await import('./project-card');
+  const { CardPrimaryAction } = await cardPart();
   const { TooltipProvider } = await import('@/components/ui/tooltip');
   const external = toProjectProblem('timon', { kind: 'ci', tone: 'broken', label: 'CI is red', action: { label: 'Open the build', href: 'https://ci.example.com/acme' } });
   const inApp = toProjectProblem('timon', { kind: 'commands', tone: 'attention', label: '2 commands', action: { label: 'Decide', href: '/chat?agent=acme.main' } });

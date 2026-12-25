@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The top of the Projects view: the "To do" band, the bar of the filter a box
  * sets with its grouped action, and the controls of the page's order (a
@@ -10,21 +8,17 @@
  * surface, its number and label neutral text; only its picto takes a tint,
  * the one attention tint, or red for what is broken.
  */
-
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import Link from 'next/link';
+import { createElement, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { Activity, Check, CircleAlert, LayoutGrid, List, ListFilter, Loader2, X } from 'lucide-react';
-import { external } from '@/components/project-signal/external-href';
-import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { t } from '@/lib/i18n';
-import { MENU_FOLLOWS } from '@/lib/menu-colours';
-import { cn } from '@/lib/utils';
+import {
+  Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+} from '@timon/ui';
+import { isExternalHref, Link, MENU_FOLLOWS } from '@timon/system';
+import { t } from './strings.js';
 import {
   bandColumns, boxText, bulkActionOf, LAYOUTS, SORT_MODES,
   type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
-} from './todo-band';
+} from './todo-band.js';
 
 /** The one attention tint: muted enough not to glare on a dark background. */
 const ATTENTION_TINT = 'text-amber-700/80 dark:text-amber-300/70';
@@ -114,7 +108,7 @@ export function FilterBar({ box, shown, pending, progress, nameOf, onRun, onClea
   } else if (action?.kind === 'open') {
     control = (
       <Button asChild size="sm" className="h-8">
-        {external(action.href)
+        {isExternalHref(action.href)
           ? <a href={action.href} target="_blank" rel="noreferrer">{action.label}</a>
           : <Link href={action.href} prefetch={false}>{action.label}</Link>}
       </Button>
@@ -243,7 +237,7 @@ export function SortMenu({ value, onChange }: { value: SortMode; onChange: (mode
                 data-sort-mode={mode}
                 onSelect={() => onChange(mode)}
               >
-                <Check aria-hidden className={cn(MENU_FOLLOWS, !on && 'invisible')} />
+                <Check aria-hidden className={MENU_FOLLOWS} style={on ? undefined : { visibility: 'hidden' }} />
                 {SORT_LABEL[mode]()}
               </DropdownMenuItem>
             );

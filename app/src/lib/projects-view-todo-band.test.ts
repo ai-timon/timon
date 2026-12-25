@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import { toProjectProblem, type ProjectProblem, type ProjectSignalProblem } from '@/components/project-signal/problems';
-import {
-  bandColumns, boxText, buildTodoBand, bulkActionOf, compareProjects, parseLayout, parseSignals, parseSortMode, runBulk,
-  type BulkProgress, type Sortable,
-} from './todo-band';
+import type { ProjectReading } from '@/lib/project-health';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+/** What `todo-band.ts` gives, said here: the app does not compile a file of a package built on `@timon/ui`. */
+type BandBox = { key: string; slugs: string[]; total: number; problem: ProjectProblem };
+type BulkProgress = { total: number; done: number; failures: { slug: string; error: string }[]; running: boolean };
+type Sortable = { name: string; rank: number; at: number; reading: Pick<ProjectReading, 'health' | 'problems'> };
+type Band = {
+  bandColumns(boxes: number): number;
+  boxText(box: BandBox): string;
+  buildTodoBand(entries: readonly { slug: string; problems: readonly ProjectProblem[] }[]): BandBox[];
+  bulkActionOf(box: BandBox, projects: number): { kind: string; label: string; href?: string } | null;
+  compareProjects(mode: 'activity' | 'urgency' | 'name', a: Sortable, b: Sortable): number;
+  parseLayout(raw: string | null): string;
+  parseSignals(raw: string | null): string;
+  parseSortMode(raw: string | null): string;
+  runBulk(slugs: readonly string[], step: (slug: string) => Promise<void>, onProgress: (progress: BulkProgress) => void): Promise<BulkProgress>;
+};
+let bandColumns: Band['bandColumns'], boxText: Band['boxText'], buildTodoBand: Band['buildTodoBand'], bulkActionOf: Band['bulkActionOf'], compareProjects: Band['compareProjects'];
+let parseLayout: Band['parseLayout'], parseSignals: Band['parseSignals'], parseSortMode: Band['parseSortMode'], runBulk: Band['runBulk'];
+before(async () => {
+  ({ bandColumns, boxText, buildTodoBand, bulkActionOf, compareProjects, parseLayout, parseSignals, parseSortMode, runBulk } =
+    await packagePart<Band>('agents-projects', ['todo-band.ts']));
+});
 
 function problem(source: string, kind: string, patch: Partial<ProjectSignalProblem> = {}): ProjectProblem {
   const p = toProjectProblem(source, { kind, tone: 'attention', label: kind, ...patch });
@@ -82,7 +102,7 @@ test('the three sorts: activity, urgency, name', () => {
   const warnTwice = item('Gamma', { at: 10, reading: { health: 'warn', problems: [push(), commands()] } });
   const warnOnce = item('Delta', { at: 200, reading: { health: 'warn', problems: [push()] } });
   const all = [quietRecent, waiting, alert, warnTwice, warnOnce];
-  const sorted = (mode: Parameters<typeof compareProjects>[0]) => [...all].sort((a, b) => compareProjects(mode, a, b)).map((g) => g.name);
+  const sorted = (mode: Parameters<Band['compareProjects']>[0]) => [...all].sort((a, b) => compareProjects(mode, a, b)).map((g) => g.name);
   assert.deepEqual(sorted('activity'), ['Beta', 'Zeta', 'Delta', 'Alpha', 'Gamma']);
   assert.deepEqual(sorted('urgency'), ['Alpha', 'Gamma', 'Delta', 'Beta', 'Zeta']);
   assert.deepEqual(sorted('name'), ['Alpha', 'Beta', 'Delta', 'Gamma', 'Zeta']);

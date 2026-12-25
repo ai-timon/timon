@@ -5,8 +5,12 @@
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import type { ComponentType } from 'react';
 import { setLocale } from '@/lib/i18n';
-import type { SortMode } from './todo-band';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type SortMode = 'activity' | 'urgency' | 'name';
+type View = { SortMenu: ComponentType<{ value: SortMode; onChange: (mode: SortMode) => void }> };
 
 setLocale('en');
 
@@ -25,7 +29,7 @@ async function mount(ctx: TestContext, value: SortMode, chosen: SortMode[]) {
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { SortMenu } = await import('./todo-band-view');
+  const { SortMenu } = await packagePart<View>('agents-projects', ['todo-band-view.tsx']);
   const host = document.getElementById('root');
   assert.ok(host);
   const root = createRoot(host);
@@ -60,7 +64,7 @@ test('the funnel names the sort in force and opens the three orders, the current
   assert.deepEqual(items.map((item) => item.getAttribute('aria-checked')), ['false', 'true', 'false']);
   assert.deepEqual(items.map((item) => item.getAttribute('role')), ['menuitemradio', 'menuitemradio', 'menuitemradio']);
   assert.deepEqual(
-    items.map((item) => item.querySelector('svg')?.getAttribute('class')?.includes('invisible') ?? null),
+    items.map((item) => item.querySelector('svg')?.style.visibility === 'hidden'),
     [true, false, true],
     'the check shows on the current order only, the others keep its room',
   );

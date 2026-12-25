@@ -172,8 +172,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     // `skills.*`: who receives a skill, and the agents it can be given to.
     slots: ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access'],
   }),
-  // The Projects view of `/agents`, picked in the page's view selector.
-  '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
   // Accounts and tokens only for now: its page comes with the interface step.
   '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),

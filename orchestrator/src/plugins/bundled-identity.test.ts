@@ -37,7 +37,6 @@ test('Settings is a page, the kernel a backend, the layout also a widget', () =>
   // One menu entry for agents and projects: the grid is a view of `/agents`.
   assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);
   assert.equal(bundledIdentity('@timon/projects').route, '/projects');
-  assert.equal(bundledIdentity('@timon/agents-projects').route, '/agents?view=projects');
   // A host module that also paints in a screen of the product: still `behavior`, its slots named.
   assert.deepEqual(bundledIdentity('@timon/updates').kind, ['behavior']);
   assert.deepEqual(bundledIdentity('@timon/updates').slots, ['notices', 'updates.dialog']);

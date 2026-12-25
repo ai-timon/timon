@@ -213,10 +213,6 @@
       "@timon/machines": {
         "label": "Machines",
         "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projecten",
-        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
+      },
+      "agents-projects": {
+        "label": "Agents · Projecten",
+        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
       }
     }
   },

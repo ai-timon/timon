@@ -285,7 +285,7 @@ const FORMER_PAGES_OF: Readonly<Record<string, readonly string[]>> = {
  * grant of one of its views (`page:/agents?view=projects`, a route the
  * catalogue lists for the module that holds the view), or the grant of a
  * former page that is now one of its views. The route opens, and each view
- * still checks its own grant: `agents-projects.tsx` accepts any of the three,
+ * still checks its own grant: the package `agents-projects` accepts any of the three,
  * the canvas only `/agents`. Never a substitute for `isPageSurfaceAllowed` on
  * what the route holds beside that view.
  */

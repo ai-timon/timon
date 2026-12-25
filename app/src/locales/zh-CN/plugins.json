@@ -245,6 +245,10 @@
       "bots": {
         "label": "TIMs",
         "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
+      },
+      "agents-projects": {
+        "label": "智能体 · 项目",
+        "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
       }
     },
     "modules": {
@@ -335,10 +339,6 @@
       "@timon/machines": {
         "label": "设备",
         "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
-      },
-      "@timon/agents-projects": {
-        "label": "智能体 · 项目",
-        "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
       }
     },
     "install": {

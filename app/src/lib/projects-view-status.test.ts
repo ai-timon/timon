@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { isArchivedProject } from './project-status';
+import { before, test } from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Status from '../../../plugins/agents-projects/src/project-status';
+
+let isArchivedProject: typeof Status.isArchivedProject;
+before(async () => { ({ isArchivedProject } = await packagePart<typeof Status>('agents-projects', ['project-status.ts'])); });
 
 test('only the archived status counts as archived', () => {
   assert.equal(isArchivedProject({ status: 'archived' }), true);

@@ -1,32 +1,24 @@
-'use client';
-
-import dynamic from 'next/dynamic';
+/** The browser half of the Projects package: the Projects view of the Agents page (`/agents?view=projects`), a project per card. */
+import { createElement, lazy, Suspense } from 'react';
 import { FolderKanban } from 'lucide-react';
-import { AGENTS_VIEW_SLOT } from '@/lib/plugin-host/slots';
-import { isNavSurfaceAllowed, isPageSurfaceAllowed } from '@/lib/capabilities';
-import { registerNavItem } from './nav';
-import type { BundledClientPlugin } from './types';
+import { installPackageStyles, registerAgentsView, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
+import { PLUGIN } from './scope.js';
+import { t } from './strings.js';
 
-// Loaded on demand (docs/BUNDLE-SIZE.md): statically imported, every page of the app paid for it.
-const AgentsGridClient = dynamic(() => import('@/app/agents-grid/agents-grid-client').then((m) => m.AgentsGridClient), { ssr: false });
+const PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg>';
 
-/** The page the grid had before it became a view of `/agents`: its grant still opens the grid. */
-const FORMER_PROJECTS_PAGE = '/projects';
-/** The route the catalogue lists for this module (`bundled-identity.ts`): `page:` of it grants the view alone. */
-const PROJECTS_VIEW_PAGE = '/agents?view=projects';
+const Grid = lazy(() => import('./agents-grid-client.js').then((m) => ({ default: m.AgentsGridClient })));
+const ProjectsView = () => <Suspense fallback={null}><Grid /></Suspense>;
 
-/** The Projects view of `/agents` (`?view=projects`) has its own switch in the plugin catalog. */
-export const agentsProjectsClient: BundledClientPlugin = {
-  module: '@timon/agents-projects',
-  apply(ctx) {
-    const viewOnly = isPageSurfaceAllowed(ctx.caps, FORMER_PROJECTS_PAGE) || isPageSurfaceAllowed(ctx.caps, PROJECTS_VIEW_PAGE);
-    if (!isPageSurfaceAllowed(ctx.caps, '/agents') && !viewOnly) return;
-    ctx.register({ slot: AGENTS_VIEW_SLOT, key: 'projects', view: { label: 'agentsViews.projects', Icon: FolderKanban, order: 20 } }, AgentsGridClient);
-    // A role granted the grid but not the Agents page has no Agents entry in
-    // the menu (`@timon/agents` checks `/agents`): it keeps the Projects entry
-    // it had, which leads to the same view. Never both entries at once.
-    if (viewOnly && !isNavSurfaceAllowed(ctx.caps, '/agents', '@timon/agents')) {
-      registerNavItem(ctx, { href: FORMER_PROJECTS_PAGE, labelKey: 'nav.projects', icon: FolderKanban, order: 30, activeRoutes: ['/agents'] });
-    }
-  },
-};
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  registerAgentsView(ctx, {
+    key: 'projects',
+    // Read when the selector paints, so that the name follows a language switch.
+    view: { get label() { return t('agentsViews.projects'); }, icon: PICTO, order: 20 },
+    // The page it was: its grant still opens the view, from the menu entry it had.
+    former: { route: '/projects', label: () => t('nav.projects'), icon: FolderKanban, order: 30 },
+    Component: scopedToPackage(PLUGIN, ProjectsView),
+  });
+}

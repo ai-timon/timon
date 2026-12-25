@@ -213,10 +213,6 @@
       "@timon/machines": {
         "label": "Máquinas",
         "description": "Pareie outras máquinas Timon com esta e guarde o acesso a elas no cofre, para alternar a interface de uma máquina para outra. Desligado até você ativá-lo."
-      },
-      "@timon/agents-projects": {
-        "label": "Agentes · Projetos",
-        "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Seus TIMs e os agentes dos seus projetos, agrupados por equipe e por projeto, com o chat do que você escolher."
+      },
+      "agents-projects": {
+        "label": "Agentes · Projetos",
+        "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
       }
     }
   },

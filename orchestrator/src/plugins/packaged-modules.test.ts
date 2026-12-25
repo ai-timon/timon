@@ -172,6 +172,7 @@ const PACKAGES: Package[] = [
     },
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/agents-projects', route: null, seed: nothingStored },
   { module: '@timon/bots', route: null, seed: nothingStored },
   { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },
   { module: '@timon/agent-chat', route: null, seed: agentChatCards },

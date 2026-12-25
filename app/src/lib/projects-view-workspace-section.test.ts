@@ -6,10 +6,24 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ComponentType } from 'react';
 import { setLocale } from '@/lib/i18n';
 import type { PoleRecord } from '@/app/agents/agents-client';
-import type { ProjectSection } from './project-sections';
-import type { SectionGroup, SectionStats } from './workspace-section';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type { Agent, Project } from '@/lib/project-records';
+import type { ProjectSection, SectionMember } from '../../../plugins/agents-projects/src/project-sections';
+
+type SectionGroup = SectionMember & { project: Project; main: Agent | null; secondaries: Agent[] };
+type SectionStats = { agents: number; working: number; lead: Agent | null; missionsPerDay: number[] };
+type Part = {
+  WorkspaceSection: ComponentType<{
+    section: ProjectSection<SectionGroup>; stats: SectionStats; projectsBySlug: ReadonlyMap<string, Project>; canManage: boolean;
+    onEdit: () => void; onDelete: () => void; onDropProject: () => void; renderCard: () => null; onToggleFold?: () => void;
+  }>;
+  headerClickFolds(header: Element, target: EventTarget | null, selection: string): boolean;
+};
+let loaded: Promise<Part> | null = null;
+const sectionPart = (): Promise<Part> => (loaded ??= packagePart<Part>('agents-projects', ['workspace-section.tsx']));
 
 setLocale('en');
 
@@ -46,7 +60,7 @@ const stats: SectionStats = { agents: 0, working: 0, lead: null, missionsPerDay:
 async function mount(withFold: boolean, run: (host: HTMLElement, toggles: () => number, react: typeof import('react')) => Promise<void>) {
   await withDom(async (React) => {
     const { createRoot } = await import('react-dom/client');
-    const { WorkspaceSection } = await import('./workspace-section');
+    const { WorkspaceSection } = await sectionPart();
     const host = document.getElementById('root');
     assert.ok(host);
     let count = 0;
@@ -110,7 +124,7 @@ test('the header no longer links to the canvas', async () => {
 
 test('only a plain click in the header itself folds', async () => {
   await withDom(async () => {
-    const { headerClickFolds } = await import('./workspace-section');
+    const { headerClickFolds } = await sectionPart();
     const header = document.createElement('header');
     header.innerHTML = '<h2>Studio</h2><button type="button"><svg></svg></button><a href="/x">x</a>';
     document.body.append(header);
