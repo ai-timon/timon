@@ -178,10 +178,6 @@
         "label": "プロジェクト",
         "description": "プロジェクトの登録: cwd、ロール、フォルダーとエージェントの対応付け。"
       },
-      "@timon/notifications": {
-        "label": "通知",
-        "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
@@ -610,6 +606,10 @@
       "browser-embedded": {
         "label": "埋め込みブラウザー",
         "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
+      },
+      "notifications": {
+        "label": "通知",
+        "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       }
     }
   },

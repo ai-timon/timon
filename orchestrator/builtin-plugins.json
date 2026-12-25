@@ -196,12 +196,16 @@
       "source": "../plugins/bots"
     },
     {
-      "pkg": "@timon-ai/plugin-telemetry",
-      "source": "../plugins/telemetry"
-    },
-    {
       "pkg": "@timon-ai/plugin-agents-projects",
       "source": "../plugins/agents-projects"
+    },
+    {
+      "pkg": "@timon-ai/plugin-notifications",
+      "source": "../plugins/notifications"
+    },
+    {
+      "pkg": "@timon-ai/plugin-telemetry",
+      "source": "../plugins/telemetry"
     },
     {
       "pkg": "@timon-ai/plugin-workflows",

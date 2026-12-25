@@ -28,7 +28,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
-  { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.

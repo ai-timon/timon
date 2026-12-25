@@ -178,10 +178,6 @@
         "label": "Proyectos",
         "description": "Registro de proyectos: cwd, roles y la asignación de una carpeta a un agente."
       },
-      "@timon/notifications": {
-        "label": "Notificaciones",
-        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
@@ -610,6 +606,10 @@
       "browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
+      },
+      "notifications": {
+        "label": "Notificaciones",
+        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       }
     }
   },

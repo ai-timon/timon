@@ -587,83 +587,10 @@
       "report": "Report"
     },
     "urgent": "Urgent",
-    "dismissed": "Dismissed",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy (clipboard denied by the browser)",
-    "archiveTitle": "Notifications — Archive",
-    "loading": "Loading…",
-    "empty": "No notifications.",
-    "emptyFiltered": "No notifications of the kinds shown here.",
-    "prefs": {
-      "title": "Bell menu",
-      "hint": "What the bell's menu and the Notifications widget list, for this account.",
-      "types": "Kinds shown",
-      "type": {
-        "action_required": "Need you",
-        "alert": "Alerts",
-        "report": "Reports"
-      },
-      "lastType": "At least one kind stays shown.",
-      "max": "Show at most",
-      "maxRange": "notifications ({min}–{max})"
-    },
-    "sounds": {
-      "title": "Sounds",
-      "hint": "A sound when something happens, for this account. One open tab or window plays it, once you have clicked in it.",
-      "volume": "Volume",
-      "muted": "Muted",
-      "sound": "Sound",
-      "listen": "Listen to {sound}",
-      "enable": "Sound for “{event}”",
-      "event": {
-        "taskStarted": {
-          "label": "Task started",
-          "description": "A Kanban task of yours starts running: once per task, not again when it is retried. Review, merge and doc follow-ups stay silent.",
-          "toast": "Also show a notification",
-          "toastDescription": "An on-screen notice with the task's title, even with the sound off."
-        },
-        "taskDone": {
-          "label": "Task done",
-          "description": "A Kanban task is marked done."
-        },
-        "taskBlocked": {
-          "label": "Task blocked or failed",
-          "description": "A Kanban task stops: blocked, failed, or out of quota."
-        },
-        "missionDone": {
-          "label": "Mission finished",
-          "description": "An agent ends its turn in a conversation you started — not the missions of Kanban tasks, which have their own sounds."
-        },
-        "approval": {
-          "label": "Approval needed",
-          "description": "An agent waits on you: a permission or a question card."
-        }
-      },
-      "toast": {
-        "taskStarted": "Task started"
-      },
-      "custom": {
-        "option": "My file",
-        "browse": "Choose a sound file for “{event}”",
-        "clear": "Remove {name}",
-        "error": {
-          "too_large": "That file is over {kib} KiB.",
-          "too_long": "That sound is longer than {seconds} seconds.",
-          "unsupported": "This browser cannot play that file. Try WAV, MP3, OGG, FLAC or M4A.",
-          "no_audio": "No audio output is available.",
-          "failed": "The sound could not be saved. Try again."
-        }
-      },
-      "name": {
-        "chime": "Chime",
-        "bell": "Bell",
-        "pop": "Pop",
-        "ping": "Ping",
-        "rise": "Rise",
-        "fall": "Fall"
-      }
-    }
+    "empty": "No notifications."
   },
   "settings": {
     "title": "Settings",
@@ -2298,9 +2225,6 @@
   "route": {
     "unknown": "No page is registered for {path}.",
     "loading": "Loading plugins…",
-    "pluginOff": "This plugin is off.",
-    "pluginOffHint": "Turn it on from the Marketplace to use {path}.",
-    "openPlugins": "Open Marketplace",
     "forbiddenTitle": "Access denied",
     "forbidden": "You do not have permission to see this page."
   },
@@ -2376,10 +2300,6 @@
     "injections": {
       "title": "Agent injections",
       "description": "Everything Timon hands an agent when it starts (rules, memory, skills), to understand one that drifts."
-    },
-    "bell": {
-      "title": "Notification bell",
-      "description": "A bell with the number of active notifications; the list opens on click."
     },
     "missionsList": {
       "title": "Missions list",

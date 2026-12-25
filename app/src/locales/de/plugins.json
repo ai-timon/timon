@@ -178,10 +178,6 @@
         "label": "Projekte",
         "description": "Projektregister: cwd, Rollen und die Zuordnung eines Ordners zu einem Agenten."
       },
-      "@timon/notifications": {
-        "label": "Benachrichtigungen",
-        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
@@ -610,6 +606,10 @@
       "browser-embedded": {
         "label": "Eingebetteter Browser",
         "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
+      },
+      "notifications": {
+        "label": "Benachrichtigungen",
+        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       }
     }
   },

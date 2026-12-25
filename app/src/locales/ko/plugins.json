@@ -178,10 +178,6 @@
         "label": "프로젝트",
         "description": "프로젝트 등록: cwd, 역할, 폴더와 에이전트의 연결."
       },
-      "@timon/notifications": {
-        "label": "알림",
-        "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
-      },
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
@@ -610,6 +606,10 @@
       "browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
+      },
+      "notifications": {
+        "label": "알림",
+        "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       }
     }
   },

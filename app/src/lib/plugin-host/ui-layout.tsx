@@ -172,7 +172,7 @@ export function isOverlayGatedPath(pathname: string): boolean {
 
 /**
  * The overlay layer, mounted once on the root layout (not on `AppFrame`):
- * `/agents`, `/multichat`, `/chat`, `/notifications`, `/events` and
+ * `/agents`, `/multichat`, `/chat`, `/events` and
  * `/projects` render their own chrome without going through `AppFrame`, and
  * an overlay plugin (a mascot with no route filtering of its own) never
  * painted there. Gated by `isOverlayGatedPath` so it stays empty on the

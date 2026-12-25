@@ -29,6 +29,8 @@ export function open({ root, ctx, pluginId }: SystemScope) {
     whenListening: whenHttpListening,
     /** Reads a body as text, whatever type it claims, up to `limit`. */
     textBody: (limit: string | number) => express.text({ type: '*/*', limit }),
+    /** Reads a body as bytes, whatever type it claims, up to `limit`; a compressed one is refused. */
+    rawBody: (limit: string | number) => express.raw({ type: () => true, limit, inflate: false }),
     WebSocketServer,
   };
 }

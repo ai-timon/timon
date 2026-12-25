@@ -238,14 +238,6 @@
         "label": "Daemon",
         "description": "Restart and rebuild Timon from the interface."
       },
-      "browser-recording": {
-        "label": "Browser recording",
-        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
-      },
-      "todo-outcomes": {
-        "label": "TODO outcomes",
-        "description": "Records how an idea ended and tells the person who asked for it."
-      },
       "terminal-web": {
         "label": "Built-in terminal",
         "description": "A terminal inside Timon, for the accounts allowed to open one."
@@ -254,29 +246,9 @@
         "label": "Speech",
         "description": "Reads answers aloud."
       },
-      "web-push": {
-        "label": "Web push",
-        "description": "Sends your notifications to your phone."
-      },
-      "mcp-apps": {
-        "label": "Official connectors",
-        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
-      },
       "ui-documents": {
         "label": "Documents in the chat",
         "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
-      },
-      "routines": {
-        "label": "Routines",
-        "description": "Starts work at set times."
-      },
-      "git": {
-        "label": "Git",
-        "description": "Your project's Git branches and GitHub repository, next to the chat."
-      },
-      "google-connector": {
-        "label": "Google for agents",
-        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       },
       "computer-use": {
         "label": "Computer use",
@@ -297,6 +269,26 @@
       "resources-guard": {
         "label": "Resource guard",
         "description": "Stops missions from overloading the machine."
+      },
+      "browser-recording": {
+        "label": "Browser recording",
+        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
+      },
+      "todo-outcomes": {
+        "label": "TODO outcomes",
+        "description": "Records how an idea ended and tells the person who asked for it."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Sends your notifications to your phone."
+      },
+      "mcp-apps": {
+        "label": "Official connectors",
+        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Starts work at set times."
       },
       "vault": {
         "label": "Vault",
@@ -346,13 +338,25 @@
         "label": "TIMs",
         "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
       },
-      "telemetry": {
-        "label": "Usage statistics",
-        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
-      },
       "agents-projects": {
         "label": "Agents · Projects",
         "description": "Your agents grouped by project."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Your project's Git branches and GitHub repository, next to the chat."
+      },
+      "google-connector": {
+        "label": "Google for agents",
+        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "Where your agents alert you inside Timon."
+      },
+      "telemetry": {
+        "label": "Usage statistics",
+        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
       },
       "workflows": {
         "label": "Workflows",
@@ -415,10 +419,6 @@
       "@timon/projects": {
         "label": "Projects",
         "description": "Links your folders to projects and their agents."
-      },
-      "@timon/notifications": {
-        "label": "Notifications",
-        "description": "Where your agents alert you inside Timon."
       },
       "@timon/chrome-extension": {
         "label": "Chrome extension",

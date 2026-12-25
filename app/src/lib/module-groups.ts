@@ -18,7 +18,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   ],
   chat: [],
   connections: [
-    'backends', 'notifications', 'chrome-extension',
+    'backends', 'chrome-extension',
     'machines', 'marketplace',
   ],
   machine: [],

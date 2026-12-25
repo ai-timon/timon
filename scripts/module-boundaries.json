@@ -98,13 +98,8 @@
   },
   "app": {
     "imports": [
-      "app/agents/notification-rail.tsx -> plugins-client/notifications/copy-notification-button.tsx",
-      "app/agents/notification-rail.tsx -> plugins-client/notifications/notification-icon.tsx",
       "app/layout.tsx -> plugins-client/kanban/forge-proposal-host.tsx",
       "app/layout.tsx -> plugins-client/ui-theme-variants.ts",
-      "app/notifications/page.tsx -> plugins-client/notifications/copy-notification-button.tsx",
-      "app/notifications/page.tsx -> plugins-client/notifications/notification-feed-settings.tsx",
-      "app/notifications/page.tsx -> plugins-client/notifications/notification-icon.tsx",
       "components/agent-editor/agent-editor.tsx -> plugins-client/secrets-vault/sheets/agent-secrets-tab.tsx",
       "components/chat/glass-bubbles.ts -> plugins-client/ui-theme-variants.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-model.ts",
@@ -113,7 +108,6 @@
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/step-library-api.ts",
       "components/glass-profiles.tsx -> plugins-client/ui-theme-variants.ts",
       "components/glass-scope.tsx -> plugins-client/ui-theme-variants.ts",
-      "components/notification-bell.tsx -> plugins-client/notifications/notification-feed.tsx",
       "components/project-panel/project-panel.tsx -> plugins-client/secrets-vault/sheets/project-secrets-section.tsx",
       "components/series-plan-form.tsx -> plugins-client/kanban/inspector-select.tsx",
       "components/series-plan-form.tsx -> plugins-client/kanban/pipeline-api.ts",

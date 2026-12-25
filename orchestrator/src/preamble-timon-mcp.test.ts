@@ -139,3 +139,13 @@ test('without the built-in browser, the prompt names neither it nor its tools, a
     assert.equal(chromeDevtoolsMcpEntry({ browser_profile_id: null }), null);
   } finally { resetActiveModules(); }
 });
+
+test('an agent is told when nothing it notifies is kept', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  try {
+    assert.match(preambleFor('claude'), /posts to the notification center/);
+    setPackagedStates(new Map());
+    assert.match(preambleFor('claude'), /Notifications plugin is off or uninstalled/);
+    assert.doesNotMatch(preambleFor('claude'), /posts to the notification center/);
+  } finally { resetActiveModules(); }
+});

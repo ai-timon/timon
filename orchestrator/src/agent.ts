@@ -26,7 +26,7 @@ import {
   missionMemoryDir,
 } from './paths.js';
 import { appendDatedLog } from './log-file.js';
-import { createNotification } from './notifications.js';
+import { createNotification, notificationsEnabled } from './notifications.js';
 import { db, dbApi, type MissionRow, type RenamedAgentTrigger, type Source, type MemoryRuleRow, type WorkflowRunRow } from './db.js';
 import { assistantCostDelta, newCostTally, resultCostDelta, type CostTally } from './mission-cost.js';
 import { originFromSpawnSource, type UserEventOrigin } from './user-origin.js';
@@ -1081,14 +1081,24 @@ delegate it with \`mission_spawn\`. If the user asks for a task, say that the pl
 `;
 }
 
+/** The notification centre can be uninstalled: what an agent sends there is dropped, and it must know nobody read it. */
+function notifyingTheUser(): string {
+  if (!notificationsEnabled()) {
+    return `The Notifications plugin is off or uninstalled here: what \`timon notify\` sends is dropped. Say what matters
+in your answer, and use \`question\` when you are blocked.
+`;
+  }
+  return `\`timon notify report|alert "<text>" [--urgent] [--task-id <id>]\` posts to the notification center.
+Send a \`report\` after a completed task whose result deserves to be seen, an \`alert --urgent\` when
+you are blocked and \`question\` does not fit. One short report beats three.
+`;
+}
+
 /** Notifications and the table of Timon's MCP tools. */
 function timonOfficialTools(): string {
   return `## Notifying the user
 
-\`timon notify report|alert "<text>" [--urgent] [--task-id <id>]\` posts to the notification center.
-Send a \`report\` after a completed task whose result deserves to be seen, an \`alert --urgent\` when
-you are blocked and \`question\` does not fit. One short report beats three.
-
+${notifyingTheUser()}
 ## Official Timon tools (MCP \`timon\` and \`timon_ask\`)
 
 Find tools by short name. CLI prefixes vary (\`mcp__timon__kanban_add\` / \`mcp__timon_ask__question\`

@@ -112,7 +112,7 @@ const SURFACE: Record<string, string[]> = {
     'sealGoogleRevocation', 'setGoogleTouchPurgePending', 'transaction',
   ],
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
-  http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
+  http: ['WebSocketServer', 'rawBody', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
     'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth',
     'isSessionAuth', 'llmChoiceRefusal', 'missionOverrideAuthority', 'overrideAuthority', 'placesVisibleTo', 'reauthenticate',
@@ -167,7 +167,9 @@ const SURFACE: Record<string, string[]> = {
     'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'events', 'exists', 'get', 'notifyResourceKill', 'record',
     'runSubagent', 'sendTurn', 'spawn',
   ],
-  notifications: ['create', 'daemonMessage', 'resolveAnchor'],
+  notifications: [
+    'DISMISS_ON', 'agentsOf', 'centreOf', 'closePushFor', 'create', 'daemonMessage', 'dismiss', 'presentationsOf', 'resolveAnchor', 'soundsDir', 'startResolver',
+  ],
   oauth: [
     'OAUTH_RETURN_PATHS', 'OAuthFlowError', 'OAuthRefreshError', 'buildAuthorizeUrl', 'exchangeCodeWithIdToken', 'forgetOAuthFlows',
     'isLoopbackHost', 'loopbackRedirect', 'oauthReturnPath', 'oauthState', 'pkcePair', 'putPending', 'refreshTokens',
