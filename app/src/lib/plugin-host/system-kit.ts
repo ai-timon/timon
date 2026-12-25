@@ -62,7 +62,21 @@ export type { BackendCatalog } from '@/lib/backends';
 export { isModuleExplicitlyOn, isModuleOn, useCapabilities } from '@/lib/capabilities';
 export { chatMissionHref } from '@/lib/chat-island-params';
 export { dateTimeFormat } from '@/lib/intl';
-export { machineSessionStorage } from '@/lib/machines/machine-storage';
+export { activeMachineId, machineSessionStorage } from '@/lib/machines/machine-storage';
+export { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
+export { apiLevelVerdict } from '@/lib/machines/api-level';
+// Settings → Devices asks for the form of a new machine too.
+export { onAddRequest, requestAddMachine, takeAddRequest } from '@/lib/machines/add-request';
+export {
+  MACHINE_NAME_MAX, MACHINE_URL_MAX, cleanMachineName, fleetErrorKind, listMachines, normalizeMachineUrl, pairMachine, probeMachine, remoteAccountLabel,
+  removeMachine, renameMachine, switchToLocal, switchToMachine, type FleetFailure, type FleetMachine, type MachineStatus,
+} from '@/lib/machines/fleet';
+export { BackToLocalButton } from '@/components/machines/back-to-local';
+export {
+  DEFAULT_EXCLUDED_APPS, computerAppMode, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp, type ComputerAppMode,
+} from '@/lib/computer-use';
+export { useHoldNavExpanded, useNavChrome } from '@/components/nav-link';
+export { DropdownMenuGroup } from '@/components/ui/dropdown-menu';
 export { planPipelineOptions, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 export { sharedGet } from '@/lib/shared-read';
 export { taskModelPick } from '@/lib/task-model-pick';
@@ -86,8 +100,6 @@ export { useIslandUnderPopup } from '@/lib/island-cover';
 export { useIslandGesture } from '@/lib/island-drag';
 export { useNativeViewsCovered } from '@/lib/native-view-cover';
 export { cachedUiZoom, readUiZoom, subscribeUiZoom } from '@/lib/ui-zoom';
-export { activeMachineId } from '@/lib/machines/machine-storage';
-export { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 export { SegmentedChoice } from '@/components/settings/row-controls';
 export { pickLabel, type ModelPickerFilter } from '@/components/model-picker/picker-model';
 export { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
@@ -187,6 +199,8 @@ export { sseOn } from '@/lib/sse-stream';
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */
 export const ConversationView = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+/** The applications an agent may never drive on this computer, edited as a list. */
+export const ExcludedAppsDialog = dynamic(() => import('@/components/agent-editor/computer-use-all-apps').then((m) => m.ExcludedAppsDialog), { ssr: false });
 /** The choice of several values by name: skills, servers. */
 export const ChipToggles = dynamic(() => import('@/components/task-form/task-form-parts').then((m) => m.ChipToggles), { ssr: false });
 /** The model of one step, and the browser profile it may use. */

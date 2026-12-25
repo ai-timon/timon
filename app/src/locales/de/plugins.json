@@ -185,10 +185,6 @@
       "@timon/marketplace": {
         "label": "Plugin-Katalog",
         "description": "Durchsucht den von Timon signierten Online-Katalog der Plugins auf timon-ai.com und hält ihn offline bereit. Ausgeschaltet kontaktiert nichts die Website, und der Marketplace zeigt nur die installierten Plugins."
-      },
-      "@timon/machines": {
-        "label": "Rechner",
-        "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "notifications": {
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
+      },
+      "machines": {
+        "label": "Rechner",
+        "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
       }
     }
   },

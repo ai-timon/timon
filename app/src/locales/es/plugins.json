@@ -185,10 +185,6 @@
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
         "description": "Explora el catálogo en línea de plugins en timon-ai.com, firmado por Timon, y lo conserva para usarlo sin conexión. Desactivado, nada contacta el sitio y Marketplace solo muestra los plugins instalados."
-      },
-      "@timon/machines": {
-        "label": "Máquinas",
-        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "notifications": {
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
+      },
+      "machines": {
+        "label": "Máquinas",
+        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
       }
     }
   },

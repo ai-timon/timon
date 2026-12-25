@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The fleet, shared by every surface of the Machines plugin on screen: the
  * switcher is mounted twice (the rail and the mobile drawer), the settings
@@ -7,12 +5,7 @@
  * times. One module-level value, subscribers, one request in flight at most.
  */
 import { useEffect, useState } from 'react';
-import { resetAddRequest } from '@/lib/machines/add-request';
-import { listMachines, type FleetMachine } from '@/lib/machines/fleet';
-
-// Moved to the core so that Settings → Devices can ask for the form without
-// importing the plugin; re-exported for the plugin's own surfaces.
-export { onAddRequest, requestAddMachine, takeAddRequest } from '@/lib/machines/add-request';
+import { type FleetMachine, listMachines } from '@timon/system';
 
 export type FleetState = {
   /** `null` until the first answer. */
@@ -61,5 +54,4 @@ export function useFleet(): FleetState {
 export function resetFleetStore(): void {
   state = { machines: null, failed: false };
   inFlight = null;
-  resetAddRequest();
 }

@@ -4,7 +4,18 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseConsentRequests, parseSharingPolicy, withAgentAllApps, withAgentApps, withoutAgent, type SharingPolicy } from '@/lib/machines/computer-sharing';
+import type { ComponentType } from 'react';
+import type { ConsentRequest, SharingPolicy } from '../../../plugins/machines/src/sharing-policy';
+import { packagePart } from './package-client-test-dom';
+
+type ViewProps = {
+  machineName: string; policy: SharingPolicy; requests: ConsentRequest[]; busy: boolean;
+  onShare(share: boolean): void; onPolicy(policy: SharingPolicy): void; onAnswer(request: ConsentRequest, decision: 'allow' | 'refuse'): void;
+};
+type Parts = typeof import('../../../plugins/machines/src/sharing-policy') & { ComputerSharingView: ComponentType<ViewProps> };
+let parts: Parts;
+// Under a DOM: what the kit loads on demand decides at its first reading that it is on a server.
+test.before(() => withDom(async () => { parts = await packagePart<Parts>('machines', ['sharing-policy.ts', 'computer-sharing.tsx']); }));
 
 async function withDom<T>(run: (ctx: { React: typeof import('react'); root: import('react-dom/client').Root; doc: Document }) => Promise<T>): Promise<T> {
   const { JSDOM } = await import('jsdom');
@@ -37,26 +48,24 @@ async function withDom<T>(run: (ctx: { React: typeof import('react'); root: impo
   }
 }
 
-
-
 test('parseSharingPolicy reads the daemon answer and shares nothing on anything else', () => {
-  assert.deepEqual(parseSharingPolicy({ policy: { share: true, agents: [{ agent: 'bot', apps: [{ app: 'Notes', mode: 'background' }, 'Mail'] }, { agent: '' }, 3] } }),
+  assert.deepEqual(parts.parseSharingPolicy({ policy: { share: true, agents: [{ agent: 'bot', apps: [{ app: 'Notes', mode: 'background' }, 'Mail'] }, { agent: '' }, 3] } }),
     { share: true, agents: [{ agent: 'bot', apps: [{ app: 'Notes', mode: 'background' }, { app: 'Mail', mode: 'foreground' }] }] });
-  assert.deepEqual(parseSharingPolicy(null), { share: false, agents: [] });
-  assert.deepEqual(parseSharingPolicy({ policy: { share: 'yes' } }), { share: false, agents: [] });
-  assert.deepEqual(parseConsentRequests({ requests: [{ id: 'r1', agent: 'bot', apps: [{ app: 'Notes', mode: 'foreground' }], at: 5 }, { id: 2 }] }),
+  assert.deepEqual(parts.parseSharingPolicy(null), { share: false, agents: [] });
+  assert.deepEqual(parts.parseSharingPolicy({ policy: { share: 'yes' } }), { share: false, agents: [] });
+  assert.deepEqual(parts.parseConsentRequests({ requests: [{ id: 'r1', agent: 'bot', apps: [{ app: 'Notes', mode: 'foreground' }], at: 5 }, { id: 2 }] }),
     [{ id: 'r1', agent: 'bot', apps: [{ app: 'Notes', mode: 'foreground' }], at: 5 }]);
 });
 
 test('withAgentApps adds or replaces one agent, withoutAgent drops it, the rest is untouched', () => {
   const base: SharingPolicy = { share: true, agents: [{ agent: 'a', apps: [] }] };
-  assert.deepEqual(withAgentApps(base, 'b', []).agents.map((e) => e.agent), ['a', 'b']);
-  assert.deepEqual(withAgentApps(base, 'a', [{ app: 'Notes', mode: 'background' }]).agents, [{ agent: 'a', apps: [{ app: 'Notes', mode: 'background' }] }]);
-  assert.deepEqual(withoutAgent(base, 'a'), { share: true, agents: [] });
+  assert.deepEqual(parts.withAgentApps(base, 'b', []).agents.map((e) => e.agent), ['a', 'b']);
+  assert.deepEqual(parts.withAgentApps(base, 'a', [{ app: 'Notes', mode: 'background' }]).agents, [{ agent: 'a', apps: [{ app: 'Notes', mode: 'background' }] }]);
+  assert.deepEqual(parts.withoutAgent(base, 'a'), { share: true, agents: [] });
 });
 
 test('"All applications" is read from the daemon, defaults when the exclusions are absent, and survives an application edit', () => {
-  const read = parseSharingPolicy({ policy: { share: true, agents: [
+  const read = parts.parseSharingPolicy({ policy: { share: true, agents: [
     { agent: 'a', apps: [], allApps: true, excludedApps: ['Vault', ' vault ', ''] },
     { agent: 'b', apps: [], allApps: true },
     { agent: 'c', apps: [], allApps: 'yes', excludedApps: ['x'] },
@@ -64,20 +73,20 @@ test('"All applications" is read from the daemon, defaults when the exclusions a
   assert.deepEqual(read.agents[0], { agent: 'a', apps: [], allApps: true, excludedApps: ['Vault'] });
   assert.ok(read.agents[1]!.excludedApps!.includes('Terminal'));
   assert.deepEqual(read.agents[2], { agent: 'c', apps: [] });
-  assert.equal(withAgentApps(read, 'a', [{ app: 'Notes', mode: 'background' }]).agents[0]!.allApps, true);
-  const off = withAgentAllApps(read, 'a', { on: false });
+  assert.equal(parts.withAgentApps(read, 'a', [{ app: 'Notes', mode: 'background' }]).agents[0]!.allApps, true);
+  const off = parts.withAgentAllApps(read, 'a', { on: false });
   assert.deepEqual(off.agents[0], { agent: 'a', apps: [] });
-  assert.deepEqual(withAgentAllApps(off, 'a', { on: true, excluded: ['Mail'] }).agents[0], { agent: 'a', apps: [], allApps: true, excludedApps: ['Mail'] });
+  assert.deepEqual(parts.withAgentAllApps(off, 'a', { on: true, excluded: ['Mail'] }).agents[0], { agent: 'a', apps: [], allApps: true, excludedApps: ['Mail'] });
 });
 
 const policy: SharingPolicy = { share: true, agents: [{ agent: 'bot', apps: [{ app: 'Notes', mode: 'foreground' }] }] };
 
 async function mount(React: typeof import('react'), root: import('react-dom/client').Root, props: Record<string, unknown>) {
-  const { ComputerSharingView } = await import('./computer-sharing');
+  const { ComputerSharingView } = parts;
   await React.act(async () => {
     root.render(React.createElement(ComputerSharingView, {
       machineName: 'VPS', policy, requests: [], busy: false, onShare: () => {}, onPolicy: () => {}, onAnswer: () => {}, ...props,
-    } as Parameters<typeof ComputerSharingView>[0]));
+    } as ViewProps));
   });
 }
 
@@ -129,10 +138,10 @@ test('an "All applications" request says so on the card, and a confirmed agent k
     assert.ok(doc.querySelector('[data-computer-request-allow]'));
   });
   const raw = { policy: { share: true, agents: [{ agent: 'bot', apps: [], allApps: true }] } };
-  const parsed = parseSharingPolicy(raw);
+  const parsed = parts.parseSharingPolicy(raw);
   assert.equal(parsed.agents[0]!.allApps, true);
-  assert.equal(withAgentApps(parsed, 'bot', [{ app: 'Notes', mode: 'foreground' }]).agents[0]!.allApps, true);
-  assert.equal(parseConsentRequests({ requests: [{ id: 'r', agent: 'bot', allApps: true }] })[0]!.allApps, true);
+  assert.equal(parts.withAgentApps(parsed, 'bot', [{ app: 'Notes', mode: 'foreground' }]).agents[0]!.allApps, true);
+  assert.equal(parts.parseConsentRequests({ requests: [{ id: 'r', agent: 'bot', allApps: true }] })[0]!.allApps, true);
 });
 
 test('each agent has an "All applications" switch with a short warning and its exclusions, edited in a dialog', async () => {
@@ -153,6 +162,10 @@ test('each agent has an "All applications" switch with a short warning and its e
     assert.match(doc.querySelector('[data-computer-sharing-all-apps]')!.textContent ?? '', /trust/);
     assert.match(doc.querySelector('[data-computer-sharing-excluded-count]')!.textContent ?? '', /1/);
     await React.act(async () => { (doc.querySelector('[data-computer-sharing-excluded-edit]') as HTMLElement).click(); });
+    // Read when first opened.
+    for (let i = 0; i < 50 && !doc.querySelector('[data-computer-use-excluded-dialog]'); i++) {
+      await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    }
     assert.ok(doc.querySelector('[data-computer-use-excluded-dialog]'), 'the exclusions open in a dialog');
   });
 });

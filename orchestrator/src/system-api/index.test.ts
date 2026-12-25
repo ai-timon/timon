@@ -156,6 +156,13 @@ const SURFACE: Record<string, string[]> = {
     'writeOriginFromRequest',
   ],
   kit: ['apiError', 'z'],
+  machines: [
+    'MACHINES_PER_OWNER', 'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MachineRequestError', 'checkThrottle', 'clearThrottle', 'computerHostChanged',
+    'computerHostPolicySchema', 'countOwnedMachines', 'deleteMachine', 'findOwnedMachineByUrl', 'fleetChanged', 'getOwnedMachine', 'isAppRelay',
+    'isVaultFailure', 'listConsentRequests', 'listMachines', 'machineComputerPolicy', 'machineRequest', 'machineToken', 'noteAuthFailure',
+    'parseMachineUrl', 'recordMachineStatus', 'renameMachine', 'resolveConsentRequest', 'savePairedMachine', 'sendThrottled',
+    'setMachineComputerPolicy', 'startRelays', 'throttleKeys', 'toPublicMachine', 'vaultEnabled',
+  ],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
   memory: [
     'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',

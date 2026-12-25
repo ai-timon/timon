@@ -218,6 +218,11 @@
     {
       "pkg": "@timon-ai/plugin-browser-embedded",
       "source": "../plugins/browser-embedded"
+    },
+    {
+      "pkg": "@timon-ai/plugin-machines",
+      "source": "../plugins/machines",
+      "enabledByDefault": false
     }
   ]
 }

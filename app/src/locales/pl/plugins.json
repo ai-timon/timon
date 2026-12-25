@@ -185,10 +185,6 @@
       "@timon/marketplace": {
         "label": "Katalog wtyczek",
         "description": "Przegląda podpisany przez Timon katalog wtyczek online na timon-ai.com i przechowuje go do użytku offline. Po wyłączeniu nic nie łączy się ze stroną, a Marketplace pokazuje tylko zainstalowane wtyczki."
-      },
-      "@timon/machines": {
-        "label": "Maszyny",
-        "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "notifications": {
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
+      },
+      "machines": {
+        "label": "Maszyny",
+        "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
       }
     }
   },

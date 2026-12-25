@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The machine switcher, at the foot of the nav (`nav.footer`): the machine
  * this window drives, with its state, and a menu of the fleet — this computer
@@ -14,25 +12,17 @@
  * On a remote machine it also says under which account this computer acts
  * there: the device token's, which may not be the account signed in here.
  */
-import { useEffect, useState, type ReactElement } from 'react';
+import { createElement, Fragment, useEffect, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronsUpDown, Laptop, Plus, Server, Settings2 } from 'lucide-react';
-import { toast } from 'sonner';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { useHoldNavExpanded, useNavChrome } from '@/components/nav-link';
-import { fleetErrorKind, remoteAccountLabel, switchToMachine, type FleetMachine, type MachineStatus } from '@/lib/machines/fleet';
-import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
-import { activeMachineId } from '@/lib/machines/machine-storage';
-import { useSettingsNavigation } from '@/lib/settings-navigation';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { MENU_DIMMED, MENU_FOLLOWS } from '@/lib/menu-colours';
-import { MachineBanner } from './banner';
-import { refreshFleet, requestAddMachine, useFleet } from './fleet-store';
-import { MACHINES_SETTINGS_TARGET } from './settings-target';
-import { StatusDot } from './status-dot';
+import { activeMachineId, DropdownMenuGroup, fleetErrorKind, type FleetMachine, LOCAL_MACHINE_ID, type MachineStatus, MENU_DIMMED, MENU_FOLLOWS, remoteAccountLabel, requestAddMachine, switchToMachine, toast, useHoldNavExpanded, useNavChrome, useSettingsNavigation } from '@timon/system';
+import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@timon/ui';
+import { t } from './strings.js';
+import { MachineBanner } from './banner.js';
+import { refreshFleet, useFleet } from './fleet-store.js';
+import { PackageScope } from './scope.js';
+import { MACHINES_SETTINGS_TARGET } from './settings-target.js';
+import { StatusDot } from './status-dot.js';
 
 function MachineIcon({ local, status }: { local: boolean; status: MachineStatus }): ReactElement {
   const Icon = local ? Laptop : Server;
@@ -114,7 +104,7 @@ export function MachineSwitcher(): ReactElement {
         </DropdownMenuTrigger>
         {/* Above the trigger, from the nav's left edge: on the right it left
             the rail, which folded under it. */}
-        <DropdownMenuContent side="top" align="start" className="w-72 max-w-[calc(100vw-1rem)]">
+        <DropdownMenuContent side="top" align="start" style={{ width: '18rem', maxWidth: 'calc(100vw - 1rem)' }}><PackageScope>
           <DropdownMenuLabel className="text-[12px] text-muted-foreground">{t('machines.switcher.menuTitle')}</DropdownMenuLabel>
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={() => void go(LOCAL_MACHINE_ID, t('machines.thisComputer'))} className="gap-2.5">
@@ -149,13 +139,13 @@ export function MachineSwitcher(): ReactElement {
               {t('machines.switcher.manage')}
             </DropdownMenuItem>
           </DropdownMenuGroup>
-        </DropdownMenuContent>
+        </PackageScope></DropdownMenuContent>
       </DropdownMenu>
       {/* The rail and the drawer both mount a switcher; one banner is enough,
           and the rail's is mounted on every screen size (the drawer is only
           translated off-screen, the rail only hidden by CSS). */}
       {!forceLabel && !local && typeof document !== 'undefined'
-        && createPortal(<MachineBanner machineId={activeId} machine={active} />, document.body)}
+        && createPortal(<PackageScope><MachineBanner machineId={activeId} machine={active} /></PackageScope>, document.body)}
     </>
   );
 }

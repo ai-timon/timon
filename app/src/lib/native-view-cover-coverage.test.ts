@@ -37,7 +37,6 @@ const PORTAL_EXEMPT: Record<string, string> = {
   'components/background/background-provider.tsx': 'the wallpaper, under everything',
   'components/chat/quote-selection.tsx': 'a passing button beside every text selection, like a tooltip',
   'components/window-frame.tsx': 'the window controls, drawn for good in the title strip',
-  'plugins-client/machines/switcher.tsx': 'a banner, shown for good',
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
   'app/agents/workspace-sheet.tsx': 'the sheet is SteppedSheet, which poses the marker in bottom-sheet.tsx',

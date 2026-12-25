@@ -42,7 +42,7 @@ const runs = await ctx.businessEvents.publish(`${ctx.id}:issue.created@1`, { id:
 An event reaches, for the account it was published for:
 
 - the account's enabled **workflows** that start from it;
-- the account's **event triggers** that name it (see [Triggers](../usage/triggers.md#events)), even when the Workflows module is switched off;
+- the account's **event triggers** that name it (see [Triggers](../usage/triggers.md#events)), even when the Workflows plugin is switched off or uninstalled;
 - the **plugins** that listen to it, described below.
 
 All three get the same event, with the same `id`, and none of them can change what the others receive.

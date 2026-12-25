@@ -1,9 +1,8 @@
-'use client';
-
 import type { ReactElement } from 'react';
-import type { MachineStatus } from '@/lib/machines/fleet';
-import { t } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { createElement } from 'react';
+import { type MachineStatus } from '@timon/system';
+import { cn } from '@timon/ui';
+import { t } from './strings.js';
 
 const TONE: Record<MachineStatus, string> = {
   online: 'bg-emerald-500',

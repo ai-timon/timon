@@ -48,6 +48,7 @@ const { TimonConfigSchema } = await import('../config/schema.js');
 const { readMeta, writeMeta } = await import('../projects.js');
 const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
+const { getMachineById, machineToken, savePairedMachine } = await import('../machines/store.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
 const { getGoogleAccountRow, saveGoogleAccountRow } = await import('../google-accounts-store.js');
 const { createRoutine } = await import('../routines.js');
@@ -97,6 +98,16 @@ const channelConfig = () => {
   mkdirSync(CHANNELS_DIR, { recursive: true });
   writeFileSync(file, '{"type":"telegram"}');
   return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
+};
+/** A computer of the fleet, its device token sealed in the vault. */
+const aPairedMachine = () => {
+  resolveMasterKey({ keyring: null });
+  const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+  const { row } = savePairedMachine({
+    ownerUserId: owner.id, name: 'NAS', url: `https://${randomUUID()}.example.test`, token: 'tdev_cycle', remoteDeviceId: 'dev-1',
+    remoteUser: { email: 'a@example.test', name: 'A', is_superadmin: false },
+  });
+  return () => assert.equal(machineToken(getMachineById(row.id)!), 'tdev_cycle', 'the machine is still paired');
 };
 /** A workflow as it is drawn: its draft, before any version. */
 const workflowRow = () => {
@@ -217,6 +228,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
+  { module: '@timon/machines', route: '/api/machines', seed: aPairedMachine, offByDefault: true },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
   {
     module: '@timon/todo-outcomes',

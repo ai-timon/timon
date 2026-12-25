@@ -369,6 +369,10 @@
       "browser-embedded": {
         "label": "Navigateur embarqué",
         "description": "Un navigateur propre à chaque projet, dans Timon."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Passez l’interface d’une de vos machines Timon à l’autre."
       }
     },
     "modules": {
@@ -435,10 +439,6 @@
       "@timon/marketplace": {
         "label": "Catalogue de plugins",
         "description": "Le catalogue de plugins en ligne. Éteint, Timon ne le contacte jamais."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Passez l’interface d’une de vos machines Timon à l’autre."
       }
     },
     "install": {
