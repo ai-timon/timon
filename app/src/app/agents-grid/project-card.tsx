@@ -60,9 +60,9 @@ import { openTerminalWindow } from '@/lib/terminal-web';
 import { agentLabel } from '@/lib/agent-label';
 import { resolveRole } from '@/lib/roles';
 import { isArchivedProject } from './project-status';
-import { lastSeenLabel, type Agent, type Project } from './types';
-import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from './project-health';
-import { ProjectDisc } from './project-disc';
+import { lastSeenLabel, type Agent, type Project } from '@/lib/project-records';
+import { cardPrimary, commandsProblem, HOST_SOURCE, readProject } from '@/lib/project-health';
+import { ProjectDisc } from '@/components/project-disc';
 
 /** Whether the card shows the project's state lines; the view's switch flips it for every card. */
 export type ProjectCardSignals = 'shown' | 'hidden';

@@ -53,7 +53,7 @@ import { ProjectCard } from './project-card';
 import { isArchivedProject } from './project-status';
 import { ProjectSignalReporters } from '@/components/project-signal/project-signal';
 import { useReportedProblemsOf } from '@/components/project-signal/problems';
-import { commandsProblem, isAsleep, readProject, type ProjectReading } from './project-health';
+import { commandsProblem, isAsleep, readProject, type ProjectReading } from '@/lib/project-health';
 import {
   buildTodoBand, compareProjects, LAYOUT_STORAGE_KEY, parseLayout, parseSignals, parseSortMode, runBulk,
   SIGNALS_STORAGE_KEY, SORT_STORAGE_KEY, type BandBox, type BulkProgress, type Layout, type SignalsMode, type SortMode,
@@ -61,7 +61,7 @@ import {
 import { FilterBar, LayoutToggle, SignalsToggle, SortMenu, TodoBand } from './todo-band-view';
 import { pendingFor } from '@/lib/command-requests';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
-import type { Agent, Project } from './types';
+import type { Agent, Project } from '@/lib/project-records';
 import { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { useCan } from '@/hooks/use-me';

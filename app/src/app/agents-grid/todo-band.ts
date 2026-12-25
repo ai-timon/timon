@@ -12,7 +12,7 @@
  */
 
 import { compareText } from '@/lib/intl';
-import type { ProjectProblem, ProjectReading } from './project-health';
+import type { ProjectProblem, ProjectReading } from '@/lib/project-health';
 
 export type BandBox = {
   /** The problem's `key` (`<source>:<kind>`). */

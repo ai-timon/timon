@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import type { ProjectSignalProblem } from '@/components/project-signal/problems';
 import { t } from '@/lib/i18n';
 import type { GitRemote } from '@/lib/git-store';
-import { cwdValue } from '@/app/agents-grid/cwd-value';
+import { cwdValue } from '@/lib/cwd-value';
 import type { PastilleTone, Signal } from './signal';
 
 export function gitSignal(git: GitRemote | null): Signal {

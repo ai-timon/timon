@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLocale } from '@/lib/i18n';
 import { reportProblems, resetProblemsForTests, toProjectProblem } from '@/components/project-signal/problems';
-import type { Agent, Project } from './types';
+import type { Agent, Project } from '@/lib/project-records';
 
 setLocale('en');
 

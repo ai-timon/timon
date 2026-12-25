@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
 import type { PoleRecord } from '@/app/agents/agents-client';
 import { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
 import type { ProjectSection, SectionMember } from './project-sections';
-import type { Agent, Project } from './types';
+import type { Agent, Project } from '@/lib/project-records';
 
 /** The type a dragged project carries: only this view's sections accept it. */
 export const PROJECT_DRAG_TYPE = 'application/x-timon-project';

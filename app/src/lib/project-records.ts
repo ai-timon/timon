@@ -1,4 +1,4 @@
-/** Types + helpers shared by the project grid and its cards. */
+/** A project and an agent as the lists of the daemon give them, and how their age reads: shared by the screens that show projects. */
 
 import { t } from '@/lib/i18n';
 
