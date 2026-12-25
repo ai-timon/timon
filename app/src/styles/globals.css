@@ -906,14 +906,17 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
    being written (`data-voice-call="writing"`), on keyboard focus (a focused
    field always counts, a button clicked with the mouse does not), with one of
    its menus open, and under the pointer anywhere but on the hang-up button.
-   The sphere then steps back instead. */
+   The sphere then steps back instead.
+   Each part that fades is named: with `:has()` in front, a target that could be
+   any element (`> :not(…)`) had the browser restyle the whole page at every
+   letter typed, call or no call. */
 /* The sphere reaches below a short composer: unclipped, that made the column
    scrollable and focusing the field slid the whole chat up. */
 [data-chat-shell]:has(> [data-voice-stage]) { overflow: clip; }
 [data-composer-dock] [data-voice-fade],
 [data-voice-stage] { transition: opacity 0.3s ease; }
 [data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
-  :is([data-voice-fade], [data-voice-actions] > :not([data-voice-keep])) { opacity: 0.12; }
+  [data-voice-fade] { opacity: 0.12; }
 /* The card's own surface holds that button too: its colours fade, through the
    `transition-colors` it already has. */
 [data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
@@ -923,8 +926,7 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 @media (prefers-reduced-motion: reduce) {
   [data-composer-dock] [data-voice-fade],
   [data-voice-stage],
-  [data-voice-call] [data-voice-surface],
-  [data-voice-call] [data-voice-actions] > * { transition: none; }
+  [data-voice-call] [data-voice-surface] { transition: none; }
 }
 /* A widget's header is its toolbar, not a heading to rule off from the body. */
 .widget-frame > .widget-content > section > header { border-bottom: 0; }

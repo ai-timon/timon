@@ -677,7 +677,9 @@ function ChatComposer() {
         onReasoningEffort={applyReasoningEffort}
         onOpenLlm={() => setLlmOpen(true)}
       />
-      <div data-voice-actions="" className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-0.5">
+        {/* Two groups fade during a voice call, around the button that ends it. */}
+        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         {recording && (
           <div
             className="mr-1 flex h-8 items-center gap-2 rounded-full bg-destructive/10 px-2.5 text-xs font-medium text-destructive"
@@ -742,6 +744,7 @@ function ChatComposer() {
             <Paperclip className="size-4" />
           </button>
         </span>
+        </div>
         {gptLive && (
           <button
             type="button"
@@ -762,6 +765,7 @@ function ChatComposer() {
               : <AudioLines className={cn('size-4', gptLive.state === 'live' && 'motion-safe:animate-pulse')} />}
           </button>
         )}
+        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
@@ -800,6 +804,7 @@ function ChatComposer() {
             <Mic className="size-4" />
           </ActionButton>
         )}
+        </div>
       </div>
     </div>
     <input
