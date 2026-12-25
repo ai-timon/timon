@@ -1868,6 +1868,7 @@
     "newPole": "Nowy obszar roboczy",
     "editPoleNamed": "Edytuj obszar roboczy {name}",
     "poleName": "Nazwa",
+    "poleLogo": "Logo",
     "poleColor": "Kolor",
     "poleNoColor": "Bez koloru",
     "poleLead": "Agent prowadzący",

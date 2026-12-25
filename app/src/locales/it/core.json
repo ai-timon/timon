@@ -1868,6 +1868,7 @@
     "newPole": "Nuova area di lavoro",
     "editPoleNamed": "Modifica l'area di lavoro {name}",
     "poleName": "Nome",
+    "poleLogo": "Logo",
     "poleColor": "Colore",
     "poleNoColor": "Nessun colore",
     "poleLead": "Agente responsabile",
