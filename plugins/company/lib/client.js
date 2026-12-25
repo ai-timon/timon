@@ -1,7 +1,7 @@
 // src/client.tsx
 import { createElement, lazy, Suspense } from "react";
 import { registerProductPage, whilePageAllowed } from "@timon/system";
-var Chart = lazy(() => import("/api/ui/plugin-bundles/company/client-company-view-LTV5OAKI.js").then((m) => ({ default: m.CompanyView })));
+var Chart = lazy(() => import("/api/ui/plugin-bundles/company/client-company-view-G7O64ZCT.js").then((m) => ({ default: m.CompanyView })));
 var CompanyView = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Chart, null));
 function apply(ctx) {
   registerProductPage(ctx, { route: "/company", Component: CompanyView });

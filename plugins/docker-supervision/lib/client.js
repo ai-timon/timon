@@ -163,11 +163,11 @@ var de_default = {
     stopContainers: "Container stoppen",
     openUrl: "{url} öffnen",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, one {# Container gestoppt} other {# Container gestoppt}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "Alle starten ({count})",
+    dockerProjects: "{count, plural, one {Projekt mit gestoppten Containern} other {Projekte mit gestoppten Containern}}",
+    containers: "Container"
   }
 };
 
@@ -251,11 +251,11 @@ var es_default = {
     stopContainers: "Detener los contenedores",
     openUrl: "Abrir {url}",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, one {# contenedor detenido} other {# contenedores detenidos}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "Iniciar todos ({count})",
+    dockerProjects: "{count, plural, one {proyecto con contenedores detenidos} other {proyectos con contenedores detenidos}}",
+    containers: "Contenedores"
   }
 };
 
@@ -339,11 +339,11 @@ var it_default = {
     stopContainers: "Ferma i container",
     openUrl: "Apri {url}",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, one {# container fermo} other {# container fermi}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "Avvia tutti ({count})",
+    dockerProjects: "{count, plural, one {progetto con container fermi} other {progetti con container fermi}}",
+    containers: "Container"
   }
 };
 
@@ -383,11 +383,11 @@ var ja_default = {
     stopContainers: "コンテナを停止",
     openUrl: "{url} を開く",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, other {停止中のコンテナ #個}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "すべて起動({count})",
+    dockerProjects: "{count, plural, other {コンテナが停止中のプロジェクト}}",
+    containers: "コンテナ"
   }
 };
 
@@ -427,11 +427,11 @@ var ko_default = {
     stopContainers: "컨테이너 중지",
     openUrl: "{url} 열기",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, other {중지된 컨테이너 #개}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "모두 시작({count})",
+    dockerProjects: "{count, plural, other {컨테이너가 중지된 프로젝트}}",
+    containers: "컨테이너"
   }
 };
 
@@ -471,10 +471,10 @@ var nl_default = {
     stopContainers: "Containers stoppen",
     openUrl: "{url} openen",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, one {# container gestopt} other {# containers gestopt}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
+    startAll: "Alles starten ({count})",
+    dockerProjects: "{count, plural, one {project met gestopte containers} other {projecten met gestopte containers}}",
     containers: "Containers"
   }
 };
@@ -515,11 +515,11 @@ var pl_default = {
     stopContainers: "Zatrzymaj kontenery",
     openUrl: "Otwórz {url}",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, one {# zatrzymany kontener} few {# zatrzymane kontenery} many {# zatrzymanych kontenerów} other {# zatrzymanego kontenera}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "Uruchom wszystkie ({count})",
+    dockerProjects: "{count, plural, one {projekt z zatrzymanymi kontenerami} few {projekty z zatrzymanymi kontenerami} many {projektów z zatrzymanymi kontenerami} other {projektu z zatrzymanymi kontenerami}}",
+    containers: "Kontenery"
   }
 };
 
@@ -559,11 +559,11 @@ var pt_BR_default = {
     stopContainers: "Parar os contêineres",
     openUrl: "Abrir {url}",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, one {# contêiner parado} other {# contêineres parados}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "Iniciar todos ({count})",
+    dockerProjects: "{count, plural, one {projeto com contêineres parados} other {projetos com contêineres parados}}",
+    containers: "Contêineres"
   }
 };
 
@@ -603,11 +603,11 @@ var zh_CN_default = {
     stopContainers: "停止容器",
     openUrl: "打开 {url}",
     problem: {
-      dockerStopped: "{count, plural, one {# container stopped} other {# containers stopped}}"
+      dockerStopped: "{count, plural, other {# 个容器已停止}}"
     },
-    startAll: "Start all ({count})",
-    dockerProjects: "{count, plural, one {project with containers down} other {projects with containers down}}",
-    containers: "Containers"
+    startAll: "全部启动（{count}）",
+    dockerProjects: "{count, plural, other {个项目有已停止的容器}}",
+    containers: "容器"
   }
 };
 

@@ -4,7 +4,7 @@ import {
 import {
   Workflow,
   t
-} from "/api/ui/plugin-bundles/workflows/client-chunk-J46JZYWA.js";
+} from "/api/ui/plugin-bundles/workflows/client-chunk-4ZWGBD2M.js";
 
 // src/client.tsx
 import { createElement, lazy, Suspense } from "react";
@@ -26,12 +26,12 @@ function onDemand(load) {
   const Screen = lazy(load);
   return (props) => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Screen, { ...props }));
 }
-var WorkflowsPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-page-ET2IXOVX.js").then((m) => ({ default: m.WorkflowsPage })));
-var WorkflowBuilder = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-builder-44J6KUYO.js").then((m) => ({ default: m.WorkflowBuilder })));
-var WorkflowRunPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-run-page-G5V5AFZ2.js").then((m) => ({ default: m.WorkflowRunPage })));
-var TracePage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-trace-page-NNYEX7HR.js").then((m) => ({ default: m.TracePage })));
-var WorkflowRunsWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-widget-LZXGPTMC.js").then((m) => ({ default: m.WorkflowRunsWidget })));
-var ChatTraceWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-chat-trace-widget-K7M2BKB4.js").then((m) => ({ default: m.ChatTraceWidget })));
+var WorkflowsPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-page-7JEBFSLL.js").then((m) => ({ default: m.WorkflowsPage })));
+var WorkflowBuilder = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-builder-UD4M672Q.js").then((m) => ({ default: m.WorkflowBuilder })));
+var WorkflowRunPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-run-page-IVBM4ELA.js").then((m) => ({ default: m.WorkflowRunPage })));
+var TracePage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-trace-page-PLALLSYS.js").then((m) => ({ default: m.TracePage })));
+var WorkflowRunsWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-widget-MWAAFJOK.js").then((m) => ({ default: m.WorkflowRunsWidget })));
+var ChatTraceWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-chat-trace-widget-ALGNV3VH.js").then((m) => ({ default: m.ChatTraceWidget })));
 function pathSegments(pathname) {
   return (pathname ?? "").split("/").filter(Boolean).map(decodeURIComponent);
 }

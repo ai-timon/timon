@@ -11,8 +11,8 @@ var styles_default = ':where([data-timon-plugin="google-connector"],[data-timon-
 
 // src/client.tsx
 var PLUGIN = "google-connector";
-var Row = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-connector-row-DLUMXGNE.js").then((m) => ({ default: m.GoogleConnectorRow })));
-var Page = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-google-page-ORGVVGFP.js").then((m) => ({ default: m.GoogleConnectorPage })));
+var Row = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-connector-row-LRUQJABG.js").then((m) => ({ default: m.GoogleConnectorRow })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/google-connector/client-google-page-RXFL7E27.js").then((m) => ({ default: m.GoogleConnectorPage })));
 var RowWhenRead = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Row, null));
 var PageWhenRead = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Page, null));
 function apply(ctx) {

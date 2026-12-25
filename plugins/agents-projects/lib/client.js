@@ -1,7 +1,7 @@
 import {
   FolderKanban,
   t
-} from "/api/ui/plugin-bundles/agents-projects/client-chunk-3ZQLCTL4.js";
+} from "/api/ui/plugin-bundles/agents-projects/client-chunk-33LFJK6H.js";
 
 // src/client.tsx
 import { createElement as createElement2, lazy, Suspense } from "react";
@@ -18,7 +18,7 @@ var Scope = scopedToPackage(PLUGIN, ({ children }) => /* @__PURE__ */ createElem
 
 // src/client.tsx
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg>';
-var Grid = lazy(() => import("/api/ui/plugin-bundles/agents-projects/client-agents-grid-client-3UYO4GKC.js").then((m) => ({ default: m.AgentsGridClient })));
+var Grid = lazy(() => import("/api/ui/plugin-bundles/agents-projects/client-agents-grid-client-CE6LUGUB.js").then((m) => ({ default: m.AgentsGridClient })));
 var ProjectsView = () => /* @__PURE__ */ createElement2(Suspense, { fallback: null }, /* @__PURE__ */ createElement2(Grid, null));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));

@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/git/client-chunk-5LYW7SOQ.js";
+} from "/api/ui/plugin-bundles/git/client-chunk-6O7PQ5T2.js";
 
 // src/client.tsx
 import { Suspense, createElement, lazy } from "react";
@@ -30,7 +30,7 @@ function chatCard(load) {
     return chat && /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Panel, { agentId: chat.agentId, slug: chat.slug }));
   });
 }
-var Line = lazy(() => import("/api/ui/plugin-bundles/git/client-git-line-6WL46YJQ.js").then((m) => ({ default: m.GitSignalLine })));
+var Line = lazy(() => import("/api/ui/plugin-bundles/git/client-git-line-DW6GZT4S.js").then((m) => ({ default: m.GitSignalLine })));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   ctx.slots.register({ slot: "project.signal", key: "git", order: 10 }, () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Line, null)));
@@ -47,9 +47,9 @@ function apply(ctx) {
       formerIds: [`plugin:@timon/git:${key}`, ...FORMER_CARD]
     }
   }, Component);
-  register("branches", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-6IWGICTY.js").then((m) => ({ default: m.GitBranchesPanel }))));
-  register("graph", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-6IWGICTY.js").then((m) => ({ default: m.GitGraphPanel }))));
-  const Publish = chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-6IWGICTY.js").then((m) => ({ default: m.GitPublishPanel })));
+  register("branches", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-4HEXEGB4.js").then((m) => ({ default: m.GitBranchesPanel }))));
+  register("graph", chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-4HEXEGB4.js").then((m) => ({ default: m.GitGraphPanel }))));
+  const Publish = chatCard(() => import("/api/ui/plugin-bundles/git/client-git-panel-4HEXEGB4.js").then((m) => ({ default: m.GitPublishPanel })));
   ctx.effect(() => whileZoneVisible("chat.panel.git-remote", () => register("publish", Publish)));
 }
 export {

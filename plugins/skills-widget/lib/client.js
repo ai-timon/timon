@@ -106,7 +106,7 @@ import { createTranslator } from "@timon/ui";
 // locales/de.json
 var de_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "Keine Skills installiert. Erstelle einen über",
     less: "weniger",
     attached: "Zugeordnet — klicken zum Lösen",
     attach: "Klicken, um dem Agenten zuzuordnen",
@@ -142,7 +142,7 @@ var en_default = {
 // locales/es.json
 var es_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "Ninguna skill instalada. Crea una desde",
     less: "menos",
     attached: "Adjunta — haz clic para desadjuntar",
     attach: "Haz clic para adjuntar al agente",
@@ -178,7 +178,7 @@ var fr_default = {
 // locales/it.json
 var it_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "Nessuna skill installata. Creane una da",
     less: "meno",
     attached: "Collegata — clicca per scollegare",
     attach: "Clicca per collegarla all’agente",
@@ -196,7 +196,7 @@ var it_default = {
 // locales/ja.json
 var ja_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "インストール済みのスキルはありません。作成はこちら:",
     less: "閉じる",
     attached: "割り当て済み — クリックで解除",
     attach: "クリックしてエージェントに割り当て",
@@ -214,7 +214,7 @@ var ja_default = {
 // locales/ko.json
 var ko_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "설치된 스킬이 없습니다. 만들 곳:",
     less: "접기",
     attached: "연결됨 — 클릭하면 해제",
     attach: "클릭해 에이전트에 연결",
@@ -232,7 +232,7 @@ var ko_default = {
 // locales/nl.json
 var nl_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "Geen skills geïnstalleerd. Maak er een via",
     less: "minder",
     attached: "Gekoppeld — klik om los te koppelen",
     attach: "Klik om aan de agent te koppelen",
@@ -250,7 +250,7 @@ var nl_default = {
 // locales/pl.json
 var pl_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "Brak zainstalowanych umiejętności. Utwórz je w",
     less: "mniej",
     attached: "Dołączona — kliknij, aby odłączyć",
     attach: "Kliknij, aby dołączyć do agenta",
@@ -268,7 +268,7 @@ var pl_default = {
 // locales/pt-BR.json
 var pt_BR_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "Nenhuma skill instalada. Crie uma em",
     less: "menos",
     attached: "Anexada — clique para desanexar",
     attach: "Clique para anexar ao agente",
@@ -286,7 +286,7 @@ var pt_BR_default = {
 // locales/zh-CN.json
 var zh_CN_default = {
   panel: {
-    empty: "No skills installed. Create one from",
+    empty: "尚未安装技能。创建位置：",
     less: "收起",
     attached: "已添加，点击移除",
     attach: "点击添加到智能体",
