@@ -47,8 +47,10 @@ const { registerRoutes: registerUiDocumentRoutes } = await import('../../plugins
 const { useTimon: useDocuments } = await import('../../plugins/ui-documents/src/timon.js');
 const { systemApi: documentsApi } = await import('../tests/helpers/system-api.js');
 useDocuments(await documentsApi('ui-documents'));
-const { registerRoutes: registerWorkflowRoutes } = await import('./plugins-bundled/workflows/routes.js');
-const { registerRoutes: registerTriggerRoutes } = await import('./plugins-bundled/triggers/routes.js');
+const { useTimon: useWorkflows } = await import('../../plugins/workflows/src/timon.js');
+const { registerRoutes: registerWorkflowRoutes } = await import('../../plugins/workflows/src/routes.js');
+const { registerRoutes: registerTriggerRoutes } = await import('../../plugins/triggers/src/routes.js');
+(await import('../../plugins/triggers/src/timon.js')).useTimon(await (await import('../tests/helpers/system-api.js')).systemApi('triggers'));
 await import('../tests/helpers/board.js');
 const { registerKanbanProposalRoutes } = await import('../../plugins/kanban/src/kanban-proposal-routes.js');
 
@@ -85,6 +87,7 @@ registerComputerRoutes(app, { call: async () => ({}) });
 registerProposalRoute(app, { waitMs: () => 1, permissionModel: () => 'mcp-bridge', deliverLate: () => {} });
 registerSecretRoutes(app);
 registerUiDocumentRoutes(app, { waitMs: () => 1 });
+useWorkflows(await computerApi('workflows'));
 registerWorkflowRoutes(app);
 registerTriggerRoutes(app, { listensOnLoopback: () => true });
 registerKanbanProposalRoutes(app);

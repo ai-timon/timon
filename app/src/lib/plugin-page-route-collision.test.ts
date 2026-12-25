@@ -60,7 +60,7 @@ test('every page a bundled module registers is reserved', () => {
   declareLayoutSlots();
   mountBundledClients(null);
   const keys = slotEntries('page').map((entry) => entry.key).filter((key): key is string => !!key?.startsWith('/'));
-  assert.ok(keys.includes('/kanban') && keys.includes('/workflows/*'), 'the bundled pages are in the slot');
+  assert.ok(keys.includes('/kanban') && keys.includes('/kanban/pipelines'), 'the bundled pages are in the slot');
   for (const key of keys) assert.ok(reservedRouteSegment(key), `${key} is a bundled page that no list reserves`);
 });
 

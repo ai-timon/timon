@@ -182,14 +182,6 @@
         "label": "알림",
         "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       },
-      "@timon/triggers": {
-        "label": "트리거",
-        "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
-      },
-      "@timon/workflows": {
-        "label": "워크플로",
-        "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
-      },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
@@ -610,6 +602,14 @@
       "agents-projects": {
         "label": "에이전트 · 프로젝트",
         "description": "프로젝트별로 묶은 에이전트. 캔버스와 별도로 끌 수 있습니다."
+      },
+      "workflows": {
+        "label": "워크플로",
+        "description": "시각적 자동화 흐름, 실행, 그 전체 실행 추적."
+      },
+      "triggers": {
+        "label": "트리거",
+        "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
       }
     }
   },

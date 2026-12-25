@@ -30,10 +30,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
-  { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std' },
-  // No `dependsOn`: workflows only inject core services and spawn their own
-  // missions; the trigger action follows `triggers` through an optional sub-fiber.
-  { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.

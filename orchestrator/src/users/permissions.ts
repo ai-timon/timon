@@ -233,7 +233,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  *
  * `triggers:manage` (TODO #216): an agent may create a trigger, but the
  * trigger's actions are frozen to what the token itself holds, and an agent
- * can never create an unauthenticated webhook (`plugins-bundled/triggers`).
+ * can never create an unauthenticated webhook (`plugins/triggers`).
  *
  * `missions:stop`: an orchestrator told "STOP" by its user must be able to
  * turn it into the technical stop (`POST /api/stop`). Owner-bounded like every

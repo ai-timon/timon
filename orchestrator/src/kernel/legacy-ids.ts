@@ -79,6 +79,8 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
   '@timon/telemetry': 'telemetry',
+  '@timon/triggers': 'triggers',
+  '@timon/workflows': 'workflows',
   '@timon/google-connector': 'google-connector',
   '@timon/git': 'git',
   '@timon/kanban-code': 'kanban-code',

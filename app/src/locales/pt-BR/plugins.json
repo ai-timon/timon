@@ -182,14 +182,6 @@
         "label": "Notificações",
         "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       },
-      "@timon/triggers": {
-        "label": "Gatilhos",
-        "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Fluxos de automação visuais, execuções e seu rastro completo."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
@@ -610,6 +602,14 @@
       "agents-projects": {
         "label": "Agentes · Projetos",
         "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Fluxos de automação visuais, execuções e seu rastro completo."
+      },
+      "triggers": {
+        "label": "Gatilhos",
+        "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
       }
     }
   },

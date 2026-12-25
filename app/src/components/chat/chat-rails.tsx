@@ -72,7 +72,6 @@ import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-colum
 
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
-const ChatTraceWidget = dynamic(() => import('@/plugins-client/workflows/chat-trace-widget').then((m) => m.ChatTraceWidget), { ssr: false });
 
 /**
  * The two chat columns, as widget zones (§10.12).
@@ -381,13 +380,6 @@ const REGISTRATIONS: Registration[] = [
     key: 'mission',
     widget: card('missionDetails', { height: 260, minHeight: 150 }),
     Component: MissionCardWidget,
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/workflows',
-    key: 'trace',
-    widget: card('trace', { height: 300, minHeight: 160 }),
-    Component: () => <ChatTraceWidget />,
   },
 ];
 

@@ -202,6 +202,14 @@
     {
       "pkg": "@timon-ai/plugin-agents-projects",
       "source": "../plugins/agents-projects"
+    },
+    {
+      "pkg": "@timon-ai/plugin-workflows",
+      "source": "../plugins/workflows"
+    },
+    {
+      "pkg": "@timon-ai/plugin-triggers",
+      "source": "../plugins/triggers"
     }
   ]
 }

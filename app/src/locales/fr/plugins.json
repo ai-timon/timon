@@ -353,6 +353,14 @@
       "agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Lance du travail à une heure donnée ou quand un événement survient."
       }
     },
     "modules": {
@@ -411,14 +419,6 @@
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Lance du travail à une heure donnée ou quand un événement survient."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
       },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",

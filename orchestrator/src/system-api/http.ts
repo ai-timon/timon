@@ -8,6 +8,7 @@
  */
 import express, { type Router } from 'express';
 import { WebSocketServer } from 'ws';
+import { whenHttpListening } from '../http-ready.js';
 import type { UpgradeRoute } from '../kernel/http-service.js';
 import type { SystemScope } from './index.js';
 
@@ -24,6 +25,8 @@ export function open({ root, ctx, pluginId }: SystemScope) {
     router: (prefix = '/'): Router => service().routerFor(ctx, `plugin:${pluginId}`, prefix),
     /** A WebSocket route, removed with the package. It declares its authentication (`auth`) like any other. */
     upgrade: (route: UpgradeRoute): void => service().upgradeFor(ctx, route),
+    /** Runs once the daemon answers requests, at once when it already does. Returns the way out. */
+    whenListening: whenHttpListening,
     /** Reads a body as text, whatever type it claims, up to `limit`. */
     textBody: (limit: string | number) => express.text({ type: '*/*', limit }),
     WebSocketServer,
