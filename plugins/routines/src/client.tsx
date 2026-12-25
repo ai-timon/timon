@@ -14,6 +14,9 @@ export function apply(ctx: ClientContext): void {
       void import('./stand-in.js').then(({ standIn }) => {
         if (gone) return;
         standIn({ ...held, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
+      }).catch((err: unknown) => {
+        // Switching the Kanban off takes both packages: this one may be gone before its page arrives.
+        if (!gone) console.warn('The routines page could not be loaded', err);
       });
       return () => {
         gone = true;

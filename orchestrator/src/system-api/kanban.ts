@@ -6,6 +6,7 @@
  * area `forge`.
  */
 import { loadConfig } from '../agent-config.js';
+import { previewRoleAgent, roleForTaskType } from '../agent-seed.js';
 import { isValidAgentName } from '../agent-name.js';
 import { isRunning, listAgents } from '../agent.js';
 import {
@@ -48,6 +49,7 @@ import { isClosingOnly, parseStrictBody, parseTaskUpdateBody } from '../kanban/t
 import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskRetryBody } from '../kanban/task-write-bodies.js';
 import { CORE_FIELDS, patchTodo, publishTodoChanged, todoApi, withLinks, withLinksOne } from '../kanban/todo-api.js';
 import { alreadyPromoted, promoteTodoItem } from '../kanban/todo-promote.js';
+import { moduleActive } from '../kernel/module-state.js';
 import { orchestratorForProject } from '../main-agent.js';
 import { codeAwaitsMerge } from '../merge-gate.js';
 import { missionComesFromTask } from '../mission-tasks.js';
@@ -67,7 +69,7 @@ import { projectDefaultPipeline, projectsByDefaultPipeline, viewerPipelineLookup
 import { announceProjectUpdated } from '../project-service.js';
 import { TodoExtensionError, todoExtensionFields } from '../project-todo-extensions.js';
 import { TODO_PROGRESSES, TODO_URGENCIES, parseTodoProgress, parseTodoUrgency } from '../project-todo-tags.js';
-import { readMeta } from '../projects.js';
+import { readMeta, readRoles } from '../projects.js';
 import {
   SeriesParamSchema, SeriesServiceError, clearSeriesFallbackRule, clearSeriesRoleChoice, listSeriesFallbackRules,
   listSeriesRoleChoices, resolveSeriesId, seriesVisibleTo, setSeriesFallbackRule, setSeriesRoleChoice,
@@ -95,6 +97,8 @@ export function open() {
   return {
     // agent-config
     loadConfig,
+    // agent-seed
+    previewRoleAgent, roleForTaskType,
     // agent-name
     isValidAgentName,
     // agent
@@ -201,7 +205,7 @@ export function open() {
     // project-todo-tags
     TODO_PROGRESSES, TODO_URGENCIES, parseTodoProgress, parseTodoUrgency,
     // projects
-    readMeta,
+    readMeta, readRoles,
     // series-service
     SeriesParamSchema, SeriesServiceError, clearSeriesFallbackRule, clearSeriesRoleChoice, listSeriesFallbackRules,
     listSeriesRoleChoices, resolveSeriesId, seriesVisibleTo, setSeriesFallbackRule, setSeriesRoleChoice,
@@ -239,6 +243,8 @@ export function open() {
     sweepBlockedTasksAtBoot,
     // write-origin
     writeOriginFromRequest,
+    /** Whether the board itself runs: the package may be off or uninstalled, the rules above stay. */
+    boardOn: (): boolean => moduleActive('@timon/kanban'),
     /** The rows the board reads and writes itself, by name: never the whole store. */
     db: boundMethods(dbApi, [
       'appendTaskDoneComment', 'attachTasksToSeries', 'chainApprovalOfTask', 'deferTask', 'deleteProjectTodo', 'deleteTask', 'gateDefinitionOf',

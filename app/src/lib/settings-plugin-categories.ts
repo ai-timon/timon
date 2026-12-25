@@ -8,7 +8,6 @@
  * row is no longer `active`.
  */
 import { APPEARANCE_PLUGIN_ID } from './appearance-options';
-import { CHROME_EXTENSION_MODULE } from './chrome-extension/pairing';
 import { MACHINES_PLUGIN } from './machines/fleet';
 import { TELEMETRY_MODULE } from './telemetry-preference';
 import { t } from './i18n';
@@ -55,7 +54,6 @@ function pluginLabel(row: PluginCatalogRow | undefined, fallbackId: string): str
   // Read from the local daemon whatever machine is active: the remote's
   // catalogue may not even know the package.
   if (fallbackId === MACHINES_PLUGIN) return t('machines.title');
-  if (fallbackId === CHROME_EXTENSION_MODULE) return t('chromeExtension.title');
   if (fallbackId === TELEMETRY_MODULE) return t('telemetrySettings.tab');
   if (row) return pluginGalleryLabel(row);
   return fallbackId;

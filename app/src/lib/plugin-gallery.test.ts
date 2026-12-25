@@ -10,7 +10,7 @@ import {
   GALLERY_TYPES,
   blockedTone, containedEntries, countByProvenance, coverProxyUrl, filterGallery, groupBySource, iconProxyUrl, kindLabel,
   mediaSlides, splitSettingLabel, stillProxyUrl,
-  provenanceOf, sortForGallery, toCardData, type PluginPublic,
+  provenanceOf, removedPluginWords, sortForGallery, toCardData, type PluginPublic,
 } from './plugin-gallery';
 import { pictoSrc } from './picto';
 import { getLocale, setLocale } from './i18n';
@@ -366,4 +366,17 @@ test('a setting label splits into a title and its fine print, never inside brack
     { title: 'Local MCP server (127.0.0.1, one token per agent)', detail: 'Agents need no token' },
   );
   assert.deepEqual(splitSettingLabel('A key, e.g. the default one'), { title: 'A key, e.g. the default one', detail: null });
+});
+
+test('an uninstalled plugin of Timon keeps its name in the reader\'s language, another its own words', () => {
+  const before = getLocale();
+  try {
+    setLocale('fr');
+    const words = removedPluginWords({ id: 'routines', label: 'Routines', description: 'Starts work at set times.' });
+    assert.equal(words.description, toCardData(plugin({ id: 'routines', builtin: true })).description);
+    assert.notEqual(words.description, 'Starts work at set times.');
+    assert.deepEqual(removedPluginWords({ id: 'acme', label: null, description: null }), { name: 'acme', description: null });
+  } finally {
+    setLocale(before);
+  }
 });

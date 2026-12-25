@@ -11,6 +11,7 @@ import { dbApi } from '../db.js';
 import { sendMissionTurn } from '../plugins-bundled/missions/routes.js';
 import { authorizeSubagent } from '../plugins-bundled/missions/subagent-routes.js';
 import { runSubagent } from '../plugins-bundled/missions/subagents.js';
+import { sseHandler } from '../sse.js';
 import { scopedDb } from '../users/scoped-db.js';
 
 type Viewer = Parameters<typeof scopedDb>[0];
@@ -52,6 +53,9 @@ export function open() {
       return !!mission && answersElicitations(missionBackend(mission));
     },
     sendTurn: sendMissionTurn,
+    /** The live stream of the events a request may see, narrowed to one mission by its `id` parameter. */
+    stream: sseHandler,
+    backendOf: missionBackend,
     spawn: spawnAgent,
     BackendExhaustedError,
     /** The mission behind a request that may ask another model a short question, and asking it. */

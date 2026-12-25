@@ -14,6 +14,7 @@ import { t } from '@/lib/i18n';
 import { fetchCatalogVersions } from '@/lib/marketplace';
 import { GALLERY_PROVENANCES, GALLERY_TYPES, kindLabel, matchesFilter, type GalleryType, type PluginProvenance } from '@/lib/plugin-gallery';
 import { attentionReason, releaseNoteLine, type PendingUpdate, type UpdateOutcome } from '@/lib/plugin-installed';
+import { removedPluginWords } from '@/lib/plugin-gallery';
 import { searchTerms } from '@/lib/plugin-search';
 import { fold, groupInstalled, matchesName, type InstalledGroup, type PluginView } from '@/lib/plugin-view';
 import {
@@ -184,7 +185,7 @@ export function InstalledScreen(): ReactElement {
   const unread = (status: string): boolean => status === 'idle' || status === 'loading';
   const reading = (connectors !== null && unread(connectors.status)) || (skillSource !== null && unread(skillSource.status));
   const noneByName = everything > 0 && !reading && q.trim() !== ''
-    && !mine.some((view) => matchesName(view, q)) && !removed.some((plugin) => fold(plugin.label ?? plugin.id).includes(fold(q))) && !declared.some(named) && !skills.some(skillNamed);
+    && !mine.some((view) => matchesName(view, q)) && !removed.some((plugin) => fold(removedPluginWords(plugin).name).includes(fold(q))) && !declared.some(named) && !skills.some(skillNamed);
   const everywhere = useSearchEverywhere(q);
 
   const outcomeOf = (view: PluginView): UpdateOutcome | undefined => (view.update ? batch.outcomes[outcomeKey(view.id, view.update)] : undefined);
@@ -264,7 +265,7 @@ export function InstalledScreen(): ReactElement {
         </section>
       ))}
       {!pluginsOnly && (
-        <RemovedPlugins plugins={removed.filter((plugin) => fold(plugin.label ?? plugin.id).includes(fold(q)))} onRestored={reload} />
+        <RemovedPlugins plugins={removed.filter((plugin) => fold(removedPluginWords(plugin).name).includes(fold(q)))} onRestored={reload} />
       )}
       {connectors && <SourceNotice space="connectors" standing={connectors} />}
       {linked.length > 0 && (
