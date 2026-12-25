@@ -333,6 +333,10 @@
       "kanban-code": {
         "label": "Pipeline code",
         "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       }
     },
     "modules": {
@@ -431,10 +435,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
       },
       "@timon/google-connector": {
         "label": "Google pour les agents",

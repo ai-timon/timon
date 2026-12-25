@@ -217,10 +217,6 @@
       "@timon/agents-projects": {
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "kanban-code": {
         "label": "Pipeline de código",
         "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
       }
     }
   },

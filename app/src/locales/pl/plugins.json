@@ -217,10 +217,6 @@
       "@timon/agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "kanban-code": {
         "label": "Potok kodu",
         "description": "Daje każdemu zadaniu kodu własne worktree git i gałąź, a następnie je przegląda i scala. Wymaga git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
       }
     }
   },

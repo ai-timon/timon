@@ -217,10 +217,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projecten",
         "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "kanban-code": {
         "label": "Codepipeline",
         "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
       }
     }
   },

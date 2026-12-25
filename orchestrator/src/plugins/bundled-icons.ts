@@ -37,8 +37,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5.5"/><circle cx="12" cy="4.2" r="1.2"/><circle cx="9.5" cy="12.8" r=".9"/><circle cx="14.5" cy="12.8" r=".9"/><path d="M10 16h4"/><path d="M3 12.5v2.5M21 12.5v2.5"/>',
   '@timon/agents-projects':
     '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.3" r="1.9"/><path d="M8.7 17.5c.6-1.3 1.9-2 3.3-2s2.7.7 3.3 2"/>',
-  '@timon/bots':
-    '<path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5v-3.5H6a2 2 0 0 1-2-2z"/><circle cx="9" cy="10.5" r=".9"/><circle cx="15" cy="10.5" r=".9"/><path d="M12 4.5V2.5"/>',
   '@timon/google-connector':
     '<circle cx="12" cy="12" r="8.5"/><path d="M16.8 10.8H12v2.6h2.6a3 3 0 1 1-.9-3.4"/>',
   '@timon/missions':

@@ -5,7 +5,8 @@
       "blocked": "Name vergeben"
     },
     "action": {
-      "connect": "Verbinden",      "disconnect": "Trennen"
+      "connect": "Verbinden",
+      "disconnect": "Trennen"
     },
     "details": {
       "status": {
@@ -225,44 +226,71 @@
     "workspaceSaved": "Arbeitsbereich {name} gespeichert",
     "workspaceDeleted": "Arbeitsbereich {name} gelöscht"
   },
-  "agentsActions": {"createWorkspace": "Arbeitsbereich erstellen"},
-  "agentsWheel": {"label": "Arbeitsbereich wählen", "all": "Alle Arbeitsbereiche", "card": "{name}: {projects, plural, one {# Projekt} other {# Projekte}}, {agents, plural, one {# Agent} other {# Agenten}}", "projects": "{count, plural, one {# Projekt} other {# Projekte}}", "agents": "{count, plural, one {# Agent} other {# Agenten}}", "edit": "{name} bearbeiten", "fold": "Arbeitsbereich-Karten einklappen", "unfold": "Arbeitsbereich-Karten anzeigen", "unfoldNamed": "{name}: Arbeitsbereich-Karten anzeigen"},
-  "agentsArrangement": {"label": "Canvas-Anordnung", "free": "Freie Konstellation", "circle": "Kreis", "line": "Linie", "orgChart": "Organigramm", "back": "{name}: erneut auswählen, um zu {fallback} zurückzukehren"},
-  "agentsMobile": {"all": "Alle", "menu": "Optionen", "help": "Hilfe", "workspace": "Arbeitsbereich: {name}. Einen anderen wählen", "close": "Schließen", "expandWorkspaces": "Seite Arbeitsbereiche öffnen", "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche", "carousel": "Karussell", "slide": "Karte", "slidePosition": "{index} von {count}"},
-  "agentsSearch": {"label": "Agent finden", "placeholder": "Name, Projekt oder Workspace", "results": "Passende Agenten", "empty": "Kein Agent passt", "working": "Bei der Arbeit", "needsYou": "Braucht dich", "resting": "In Ruhe"},
-  "agentsHelp": {"searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).", "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).", "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.", "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.", "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.", "label": "Hilfe zur Agenten-Seite", "title": "So funktioniert diese Seite", "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.", "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.", "project": "Ein Projekt hat einen oder mehrere Agenten.", "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.", "free": "Ein Agent kann frei sein, ohne Projekt.", "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.", "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.", "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.", "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.", "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.", "diagramWorkspace": "Arbeitsbereich", "diagramProject": "Projekt", "diagramAgents": "Agenten", "diagramFree": "Freier Agent"},
-  "bots": {
-    "back": "Zurück",
-    "botMenu": "Menü von {name}",
-    "teamMenu": "Menü des Teams {team}",
-    "noTeamYet": "Noch kein Team: Erstelle eines über die Leiste unten.",
-    "teamEmpty": "Noch kein TIM: Verschiebe einen über sein Menü hierher.",
-    "noMatch": "Kein passender TIM.",
-    "search": "Suchen",
-    "clearSearch": "Suche löschen",
-    "noTeam": "Kein Team",
-    "newTeam": "Neues Team",
-    "renameTeam": "Team umbenennen",
-    "deleteTeam": "Team löschen",
-    "teamName": "Name",
-    "create": "Erstellen",
-    "save": "Speichern",
-    "teamCreated": "Team erstellt",
-    "teamRenamed": "Team gespeichert",
-    "teamDeleted": "Team „{team}“ gelöscht — seine TIMs bleiben, jetzt ohne Team",
-    "teamsExplain": "TIMs desselben Teams dürfen miteinander sprechen; TIMs verschiedener Teams nicht.",
-    "moveToTeam": "In ein Team verschieben",
-    "leaveTeam": "Team verlassen",
-    "forbidden": "Dein Konto darf Teams nicht ändern.",
-    "daemonUnreachable": "Timon ist nicht erreichbar.",
-    "writeFailed": "Die Änderung wurde abgelehnt.",
-    "newBot": "Neuer TIM",
-    "emptyNoBots": "Noch kein TIM. Erstelle einen und sprich dann hier mit ihm.",
-    "talksWithTeam": "{bot} ist im Team {team}: Er spricht nur mit TIMs dieses Teams.",
-    "talksWithAll": "{bot} ist in keinem Team: Er kann mit allen TIMs sprechen.",
-    "crossTeamRefused": "Abgelehnt: {from} und {to} sind nicht im selben Team.",
-    "emptyTitle": "Wähle links einen TIM, um mit ihm zu sprechen.",
-    "showRail": "TIM-Liste anzeigen"
+  "agentsActions": {
+    "createWorkspace": "Arbeitsbereich erstellen"
+  },
+  "agentsWheel": {
+    "label": "Arbeitsbereich wählen",
+    "all": "Alle Arbeitsbereiche",
+    "card": "{name}: {projects, plural, one {# Projekt} other {# Projekte}}, {agents, plural, one {# Agent} other {# Agenten}}",
+    "projects": "{count, plural, one {# Projekt} other {# Projekte}}",
+    "agents": "{count, plural, one {# Agent} other {# Agenten}}",
+    "edit": "{name} bearbeiten",
+    "fold": "Arbeitsbereich-Karten einklappen",
+    "unfold": "Arbeitsbereich-Karten anzeigen",
+    "unfoldNamed": "{name}: Arbeitsbereich-Karten anzeigen"
+  },
+  "agentsArrangement": {
+    "label": "Canvas-Anordnung",
+    "free": "Freie Konstellation",
+    "circle": "Kreis",
+    "line": "Linie",
+    "orgChart": "Organigramm",
+    "back": "{name}: erneut auswählen, um zu {fallback} zurückzukehren"
+  },
+  "agentsMobile": {
+    "all": "Alle",
+    "menu": "Optionen",
+    "help": "Hilfe",
+    "workspace": "Arbeitsbereich: {name}. Einen anderen wählen",
+    "close": "Schließen",
+    "expandWorkspaces": "Seite Arbeitsbereiche öffnen",
+    "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche",
+    "carousel": "Karussell",
+    "slide": "Karte",
+    "slidePosition": "{index} von {count}"
+  },
+  "agentsSearch": {
+    "label": "Agent finden",
+    "placeholder": "Name, Projekt oder Workspace",
+    "results": "Passende Agenten",
+    "empty": "Kein Agent passt",
+    "working": "Bei der Arbeit",
+    "needsYou": "Braucht dich",
+    "resting": "In Ruhe"
+  },
+  "agentsHelp": {
+    "searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).",
+    "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).",
+    "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.",
+    "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.",
+    "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.",
+    "label": "Hilfe zur Agenten-Seite",
+    "title": "So funktioniert diese Seite",
+    "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.",
+    "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.",
+    "project": "Ein Projekt hat einen oder mehrere Agenten.",
+    "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.",
+    "free": "Ein Agent kann frei sein, ohne Projekt.",
+    "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.",
+    "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.",
+    "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.",
+    "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.",
+    "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.",
+    "diagramWorkspace": "Arbeitsbereich",
+    "diagramProject": "Projekt",
+    "diagramAgents": "Agenten",
+    "diagramFree": "Freier Agent"
   },
   "workingAgents": {
     "options": "Optionen für arbeitende Agenten",
@@ -292,7 +320,6 @@
     "cockpit": "Cockpit",
     "chat": "Chat",
     "agents": "Agenten",
-    "bots": "TIMs",
     "multichat": "Multichat",
     "projects": "Projekte",
     "kanban": "Kanban",
@@ -2462,10 +2489,6 @@
     "topbarCenterWidgets": "Mitte der oberen Leiste"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert: Wähle einen, um seinen Chat zu öffnen."
-    },
     "clock": {
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
@@ -4325,6 +4348,54 @@
       "progress": "Downloadfortschritt"
     }
   },
-  "agencyOffer": {"label": "Partner", "title": "Partnerprogramm", "status": {"none": "Noch nicht beworben", "sent": "Bewerbung gesendet", "sentOn": "Bewerbung gesendet am {date}", "pending": "Bewerbung wartet auf den Versand", "withdrawing": "Rückzug wartet auf den Versand", "invalid": "Bewerbung abgelehnt: prüfe sie und bewirb dich erneut", "refused": "Bewerbung nicht gesendet: bewirb dich erneut"}, "apply": "Bewerben", "update": "Bewerbung aktualisieren", "withdraw": "Bewerbung zurückziehen", "more": "Mehr", "loadFailed": "Die Bewerbung für das Partnerprogramm konnte nicht gelesen werden.", "failed": "Die Anfrage konnte nicht gespeichert werden. Versuche es noch einmal.", "withdrawn": "Bewerbung zurückgezogen.", "recorded": "Bewerbung gespeichert."},
-  "agencyApplication": {"title": "Für das Partnerprogramm bewerben", "description": "Erzähl uns von deiner Agentur. Das Timon-Team antwortet per E-Mail.", "agencyName": "Name der Agentur", "firstName": "Vorname", "lastName": "Nachname", "email": "E-Mail-Adresse", "phone": "Telefon", "country": "Land", "countryPlaceholder": "Land wählen", "message": "Nachricht", "optional": "Optional", "consent": "Ich bin einverstanden, dass Timon diese Angaben zur Bearbeitung meiner Bewerbung verwendet.", "privacyLink": "Datenschutzerklärung", "submit": "Bewerbung senden", "sending": "Wird gesendet…", "cancel": "Abbrechen", "failed": "Die Bewerbung konnte nicht gespeichert werden. Versuche es noch einmal.", "rejected": "Die Bewerbung wurde abgelehnt. Prüfe die Felder und versuche es noch einmal.", "error": {"required": "Pflichtfeld.", "tooLong": "Höchstens {max} Zeichen.", "singleLine": "Nur eine Zeile.", "email": "Gib eine gültige E-Mail-Adresse ein.", "phone": "Nur Ziffern, Leerzeichen und + ( ) . -", "country": "Wähle ein Land.", "consent": "Setze das Häkchen, um dich zu bewerben."}}
+  "agencyOffer": {
+    "label": "Partner",
+    "title": "Partnerprogramm",
+    "status": {
+      "none": "Noch nicht beworben",
+      "sent": "Bewerbung gesendet",
+      "sentOn": "Bewerbung gesendet am {date}",
+      "pending": "Bewerbung wartet auf den Versand",
+      "withdrawing": "Rückzug wartet auf den Versand",
+      "invalid": "Bewerbung abgelehnt: prüfe sie und bewirb dich erneut",
+      "refused": "Bewerbung nicht gesendet: bewirb dich erneut"
+    },
+    "apply": "Bewerben",
+    "update": "Bewerbung aktualisieren",
+    "withdraw": "Bewerbung zurückziehen",
+    "more": "Mehr",
+    "loadFailed": "Die Bewerbung für das Partnerprogramm konnte nicht gelesen werden.",
+    "failed": "Die Anfrage konnte nicht gespeichert werden. Versuche es noch einmal.",
+    "withdrawn": "Bewerbung zurückgezogen.",
+    "recorded": "Bewerbung gespeichert."
+  },
+  "agencyApplication": {
+    "title": "Für das Partnerprogramm bewerben",
+    "description": "Erzähl uns von deiner Agentur. Das Timon-Team antwortet per E-Mail.",
+    "agencyName": "Name der Agentur",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "email": "E-Mail-Adresse",
+    "phone": "Telefon",
+    "country": "Land",
+    "countryPlaceholder": "Land wählen",
+    "message": "Nachricht",
+    "optional": "Optional",
+    "consent": "Ich bin einverstanden, dass Timon diese Angaben zur Bearbeitung meiner Bewerbung verwendet.",
+    "privacyLink": "Datenschutzerklärung",
+    "submit": "Bewerbung senden",
+    "sending": "Wird gesendet…",
+    "cancel": "Abbrechen",
+    "failed": "Die Bewerbung konnte nicht gespeichert werden. Versuche es noch einmal.",
+    "rejected": "Die Bewerbung wurde abgelehnt. Prüfe die Felder und versuche es noch einmal.",
+    "error": {
+      "required": "Pflichtfeld.",
+      "tooLong": "Höchstens {max} Zeichen.",
+      "singleLine": "Nur eine Zeile.",
+      "email": "Gib eine gültige E-Mail-Adresse ein.",
+      "phone": "Nur Ziffern, Leerzeichen und + ( ) . -",
+      "country": "Wähle ein Land.",
+      "consent": "Setze das Häkchen, um dich zu bewerben."
+    }
+  }
 }

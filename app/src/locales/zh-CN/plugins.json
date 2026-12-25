@@ -241,6 +241,10 @@
       "kanban-code": {
         "label": "代码流水线",
         "description": "为每项代码任务分配独立的 Git 工作树和分支，然后审查并合并代码。需要 git。"
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       }
     },
     "modules": {
@@ -335,10 +339,6 @@
       "@timon/agents-projects": {
         "label": "智能体 · 项目",
         "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
       }
     },
     "install": {

@@ -8,17 +8,21 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'Badge', 'ChatLink', 'ConnectorCards',
-  'DuplicateAgentDialog', 'FaceAgent', 'FileContextMenu', 'FramedFace', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'RenameAgentDialog',
-  'TERMINAL_SHOWN_EVENT', 'Textarea', 'UiDocumentNote', 'activateIslandTab', 'agentFace', 'agentLabel', 'annotationElementLabel',
-  'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'chatHref', 'connectorCategories', 'copyToClipboard',
-  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame', 'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText',
-  'humanAge', 'installPackageStyles', 'islandTabOf', 'loadLayout', 'machineScopedStorage', 'mainAgentOf', 'mdToSafeHtml', 'newestBrowserAnnotation',
-  'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor', 'openChat', 'openTerminalWindow', 'postProjectAction', 'readAnnotationAttachment',
-  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'resolveHierarchy', 'responseErrorMessage',
-  'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'settingsPath', 'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState',
-  'useAgentLabels', 'useAgents', 'useCan', 'useChatMcp', 'useChatProject', 'useChatSkills', 'useColorScheme', 'useIslandBus', 'useProjects',
-  'useSearchParams', 'useSettingsNavigation', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
+  'AGENTS_CHANGED_EVENT', 'ActiveAgentAvatar', 'AgentAvatar', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentMenuSlot',
+  'AgentPointerMenu', 'Badge', 'CHAT_ISLAND_TYPE', 'ChatLink', 'ConnectorCards', 'DuplicateAgentDialog', 'EndedMainAgentWelcome', 'FaceAgent',
+  'FileContextMenu', 'FramedFace', 'HOST_ROUTE', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'MENU_DIMMED', 'MainAgentWelcome', 'RenameAgentDialog',
+  'Sheet', 'SheetContent', 'SheetTitle', 'SlotRegion', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'UiDocumentNote', 'accentVars', 'activateIslandTab',
+  'agentFace', 'agentIdentity', 'agentLabel', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage',
+  'autoColor', 'chatHref', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame',
+  'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText', 'humanAge', 'installPackageStyles', 'isGlobalAgent', 'isIconUrl', 'islandTabOf',
+  'loadLayout', 'machineLocalStorage', 'machineScopedStorage', 'mainAgentChatMode', 'mainAgentOf', 'mdToSafeHtml', 'newIslandId',
+  'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor', 'openChat', 'openIslandTab', 'openTerminalWindow',
+  'postProjectAction', 'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording',
+  'resolveHierarchy', 'responseErrorMessage', 'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setIslandTabParams', 'settingsPath',
+  'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useActiveAgents', 'useAgentLabels', 'useAgents', 'useCan', 'useCapabilities',
+  'useChatMcp', 'useChatProject', 'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useInIsland', 'useIslandBus', 'usePathname', 'useProjects',
+  'useRouter', 'useSearchParams', 'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'whileModuleOption', 'whilePageAllowed',
+  'whileZoneVisible', 'widgetButtonClass',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

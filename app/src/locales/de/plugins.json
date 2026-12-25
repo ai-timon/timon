@@ -217,10 +217,6 @@
       "@timon/agents-projects": {
         "label": "Agenten · Projekte",
         "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       }
     },
     "install": {
@@ -610,6 +606,10 @@
       "kanban-code": {
         "label": "Code-Pipeline",
         "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       }
     }
   },
