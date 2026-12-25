@@ -2281,10 +2281,6 @@
       "tab": "PR",
       "description": "Les pull requests ouvertes sur le dépôt d'un projet, leur diff et le brief de leur relecture."
     },
-    "projects": {
-      "title": "Aperçu des projets",
-      "description": "Vos projets ; un clic ouvre le projet dans Agents."
-    },
     "workingAgents": {
       "title": "Agents au travail",
       "description": "Vos agents au travail, les épinglés en tête ; un clic ouvre le chat de l'agent. Options : tous les agents, orchestrateurs seuls, regroupés par projet."

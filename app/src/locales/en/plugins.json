@@ -365,6 +365,10 @@
       "triggers": {
         "label": "Triggers",
         "description": "Starts work on a schedule or when something happens."
+      },
+      "projects": {
+        "label": "Projects",
+        "description": "Your projects at a glance, their activity and what they consumed."
       }
     },
     "modules": {
@@ -411,10 +415,6 @@
       "@timon/missions": {
         "label": "Missions",
         "description": "Starts, follows and keeps your agents' conversations."
-      },
-      "@timon/projects": {
-        "label": "Projects",
-        "description": "Links your folders to projects and their agents."
       },
       "@timon/chrome-extension": {
         "label": "Chrome extension",

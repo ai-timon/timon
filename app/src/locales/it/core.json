@@ -2053,10 +2053,6 @@
       "title": "TO DO del progetto",
       "description": "Il blocco TO DO di un progetto: idee da smistare, trasformare in attività o chiudere."
     },
-    "projects": {
-      "title": "Panoramica dei progetti",
-      "description": "I tuoi progetti; un clic apre il progetto in Agents."
-    },
     "workingAgents": {
       "title": "Agenti al lavoro",
       "description": "I tuoi agenti al lavoro, quelli fissati per primi; un clic apre la chat dell’agente. Opzioni: tutti gli agenti, solo orchestratori, raggruppati per progetto."

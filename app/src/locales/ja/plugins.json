@@ -174,10 +174,6 @@
         "label": "ミッション",
         "description": "ミッションを起動、追跡、記録します。ページ: /missions、/multichat、/messages。"
       },
-      "@timon/projects": {
-        "label": "プロジェクト",
-        "description": "プロジェクトの登録: cwd、ロール、フォルダーとエージェントの対応付け。"
-      },
       "@timon/browser-embedded": {
         "label": "埋め込みブラウザー",
         "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "トリガー",
         "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
+      },
+      "projects": {
+        "label": "プロジェクト",
+        "description": "プロジェクトの一覧、その活動と消費量。"
       }
     }
   },

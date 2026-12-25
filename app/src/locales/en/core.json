@@ -2281,10 +2281,6 @@
       "tab": "PR",
       "description": "The pull requests open on one project's repository, their diff and the brief of their review."
     },
-    "projects": {
-      "title": "Projects overview",
-      "description": "Your projects; a click opens the project in Agents."
-    },
     "workingAgents": {
       "title": "Working agents",
       "description": "Your agents at work, pinned ones first; a click opens the agent's chat. Options: every agent, orchestrators only, grouped by project."

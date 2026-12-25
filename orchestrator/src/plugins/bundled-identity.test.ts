@@ -34,9 +34,6 @@ test('Settings is a page, the kernel a backend, the layout also a widget', () =>
   // TODO #356, #357: the chat's Files, Skills and MCP cards are packages of their own, so the
   // agents module leaves both chat rails.
   assert.deepEqual(bundledIdentity('@timon/agents').slots, ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access']);
-  // One menu entry for agents and projects: the grid is a view of `/agents`.
-  assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);
-  assert.equal(bundledIdentity('@timon/projects').route, '/projects');
   // A host module that also paints in a screen of the product: still `behavior`, its slots named.
   assert.deepEqual(bundledIdentity('@timon/updates').kind, ['behavior']);
   assert.deepEqual(bundledIdentity('@timon/updates').slots, ['notices', 'updates.dialog']);
@@ -102,7 +99,7 @@ test('every catalogue module has a gallery picto, served as an SVG data URL', ()
     assert.doesNotMatch(body, /<script|href|url\(|<text|on\w+=/i, id);
     assert.equal(toPublicBundled({ id, tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' }).icon, bundledIconUrl(id));
   }
-  assert.match(bundledIconUrl('@timon/projects') ?? '', /^data:image\/svg\+xml,%3Csvg/);
+  assert.match(bundledIconUrl('@timon/settings') ?? '', /^data:image\/svg\+xml,%3Csvg/);
   assert.equal(bundledIconUrl('@timon/absent'), null);
 });
 

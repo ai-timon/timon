@@ -2053,10 +2053,6 @@
       "title": "TO DO des Projekts",
       "description": "Das TO-DO-Notizbuch eines Projekts: Ideen zum Sortieren, zum Umwandeln in Aufgaben oder zum Schließen."
     },
-    "projects": {
-      "title": "Projektübersicht",
-      "description": "Deine Projekte; ein Klick öffnet das Projekt unter Agenten."
-    },
     "workingAgents": {
       "title": "Arbeitende Agenten",
       "description": "Deine Agenten bei der Arbeit, angeheftete zuerst; ein Klick öffnet den Chat des Agenten. Optionen: alle Agenten, nur Orchestratoren, nach Projekt gruppiert."

@@ -2053,10 +2053,6 @@
       "title": "TO DO del proyecto",
       "description": "El cuaderno TO DO de un proyecto: ideas para ordenar, convertir en tareas o cerrar."
     },
-    "projects": {
-      "title": "Resumen de proyectos",
-      "description": "Tus proyectos; un clic abre el proyecto en Agentes."
-    },
     "workingAgents": {
       "title": "Agentes trabajando",
       "description": "Tus agentes en plena faena, los fijados primero; un clic abre el chat del agente. Opciones: todos los agentes, solo orquestadores, agrupados por proyecto."

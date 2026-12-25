@@ -174,10 +174,6 @@
         "label": "Missioni",
         "description": "Avvia, segue e registra le missioni. Pagine: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Progetti",
-        "description": "Registro dei progetti: cwd, ruoli e associazione tra una cartella e un agente."
-      },
       "@timon/browser-embedded": {
         "label": "Browser integrato",
         "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
+      },
+      "projects": {
+        "label": "Progetti",
+        "description": "I tuoi progetti a colpo d’occhio, la loro attività e i loro consumi."
       }
     }
   },

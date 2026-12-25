@@ -23,9 +23,6 @@
     "icon": "icon.svg",
     "permissions": [],
     "route": "/projects",
-    "requires": {
-      "@timon/projects": "0.1.18"
-    },
     "system": ["kit"],
     "client": {
       "slots": ["nav.item", "page", "agents.view"],

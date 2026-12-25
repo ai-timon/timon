@@ -1,14 +1,11 @@
 /** `GET /api/projects/activity`: what `activity.ts` reads, for one viewer. */
 import type { Router } from 'express';
-import { listAgents } from '../../agent.js';
-import { apiError } from '../../api-error.js';
-import { dbApi } from '../../db.js';
-import { requireAuth, viewerFromRequest } from '../../users/identity.js';
-import { visibleProjectSlugs } from '../../users/project-access.js';
-import { listWorkspaceRecords } from '../../workspaces.js';
-import { agentsInMission, projectsActivityResponseSchema, workspaceMissionsPerDay } from './activity.js';
+import { agentsInMission, projectsActivityResponse, workspaceMissionsPerDay } from './activity.js';
+import { timon } from './timon.js';
 
 export function registerProjectActivityRoutes(app: Router): void {
+  const { requireAuth, viewerFromRequest } = timon.identity;
+  const { listAgents, listWorkspaceRecords, visibleProjectSlugs } = timon.projects;
   // Signed-in callers only: the live part names the agents in a mission, and
   // both new parts are scoped to the caller's own missions.
   app.get('/api/projects/activity', (req, res) => {
@@ -24,14 +21,14 @@ export function registerProjectActivityRoutes(app: Router): void {
         byProject.set(key, Math.max(byProject.get(key) ?? 0, at));
       };
 
-      for (const row of dbApi.listProjectRows()) bump(row.slug, row.last_activity);
+      for (const row of timon.projects.listProjectRows()) bump(row.slug, row.last_activity);
 
       const agents = listAgents();
       const projectOfAgent = new Map<string, string>();
       for (const a of agents) {
         if (a.project) projectOfAgent.set(a.name, a.project);
       }
-      for (const r of dbApi.lastActivityByAgent()) {
+      for (const r of timon.projects.lastActivityByAgent()) {
         bump(projectOfAgent.get(r.agent_name), r.at);
       }
 
@@ -40,13 +37,13 @@ export function registerProjectActivityRoutes(app: Router): void {
       // The caller's own missions, still filtered: removed from a project, one
       // no longer learns who works on it.
       const inMission = Object.entries(agentsInMission(agents, viewer, now)).filter(([slug]) => !seen || seen.has(slug));
-      res.json(projectsActivityResponseSchema.parse({
+      res.json(projectsActivityResponse().parse({
         activity: Object.fromEntries(byProject),
         in_mission: Object.fromEntries(inMission),
         ...workspaceMissionsPerDay(listWorkspaceRecords(), agents, viewer, now),
       }));
     } catch (err) {
-      res.status(500).json(apiError('project_request_failed', (err as Error).message, { detail: (err as Error).message }));
+      res.status(500).json(timon.kit.apiError('project_request_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 }

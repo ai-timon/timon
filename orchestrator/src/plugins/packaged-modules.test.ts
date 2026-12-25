@@ -133,6 +133,12 @@ const theBoard = () => {
     assert.equal(dbApi.getTask(task)?.status, 'DONE', 'the task is still there');
   };
 };
+/** The projects belong to the foundation: uninstalling the card keeps them all, and their settings. */
+const aProject = () => {
+  const slug = `cycle-${randomUUID().slice(0, 8)}`;
+  writeMeta(slug, { name: 'Cycle' });
+  return () => assert.equal(readMeta(slug).name, 'Cycle', 'the project is still there');
+};
 /** A card, and the setting of the sounds: both wait for the package to come back. */
 const aCard = () => {
   const card = createNotification({ type: 'report', title: `cycle ${randomUUID()}` });
@@ -192,6 +198,7 @@ const PACKAGES: Package[] = [
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
   { module: '@timon/notifications', route: '/api/notifications', seed: aCard },
+  { module: '@timon/projects', route: '/api/projects/activity', seed: aProject },
   { module: '@timon/agents-projects', route: null, seed: nothingStored },
   { module: '@timon/bots', route: null, seed: nothingStored },
   { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },

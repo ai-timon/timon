@@ -191,10 +191,10 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
 });
 
 /** TODO #645: each remaining card of the chat's rails has a grant the role editor can offer. */
-test('every card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
+test('a card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const modules = ['@timon/missions', '@timon/projects'];
+  const modules = ['@timon/missions'];
   const gallery = modules.map((id) => toPublicBundled(row(id)));
   for (const id of modules) {
     const short = id.slice('@timon/'.length);
@@ -489,6 +489,15 @@ test('the view a former module paints on the Agents page follows that page, with
   assert.deepEqual([surfaces(company, 'page:/agents').plugins, surfaces(company, 'page:/agents').pages], [[], ['/agents']]);
   // A stranger's view keeps its curtain.
   assert.equal(pluginVisible(plugin({ id: 'acme-orbit', kind: ['behavior'], slots: ['agents.view'] }), holding('page:/agents')), false);
+});
+
+test('the page grant that showed the Projects card still shows it, its menu grant still does not', () => {
+  const card = plugin({ id: 'projects', kind: ['widget'], slots: ['cockpit.widget'] });
+  const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
+  for (const [grant, sees] of [['page:/projects', true], ['widget:projects', true], ['plugin:@timon/projects', true], ['nav:projects', false], ['page:/agents', false]] as const) {
+    assert.equal(pluginVisible(card, holding(grant)), sees, grant);
+    assert.equal(thirdPartyAssetVisible(holding(grant), 'projects', card.kind), sees, `${grant}: its code follows`);
+  }
 });
 
 test('a role written for a module still opens the package it became, and only that one', () => {

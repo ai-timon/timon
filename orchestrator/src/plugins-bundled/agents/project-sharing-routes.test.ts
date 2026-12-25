@@ -21,8 +21,11 @@ const { createProject } = await import('../../projects.js');
 const { registerProjectRoutes } = await import('./project-routes.js');
 const { registerProjectCardTimeoutRoutes } = await import('./project-card-timeout-routes.js');
 const { registerProjectExtraDirsRoutes } = await import('./project-extra-dirs-routes.js');
-const { registerProjectActivityRoutes } = await import('../projects/activity-routes.js');
-const { registerProjectUsageRoutes } = await import('../projects/usage-routes.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useProjects } = await import('../../../../plugins/projects/src/timon.js');
+useProjects(await systemApi('projects'));
+const { registerProjectActivityRoutes } = await import('../../../../plugins/projects/src/activity-routes.js');
+const { registerProjectUsageRoutes } = await import('../../../../plugins/projects/src/usage-routes.js');
 const { registerProjectMembershipSource } = await import('../../users/project-access.js');
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 

@@ -1,33 +1,17 @@
 /**
- * Module `@timon/projects` — what happens on the projects: their activity and
- * what they consumed. The registry itself belongs to `@timon/agents`.
+ * What happens on the projects: their activity and what they consumed, for the
+ * card, the Agents page, the project panel and the command line. The projects
+ * themselves (their list, settings and roles) belong to the foundation: this
+ * package gone, they are all still there.
  */
-import type { Context } from '@deepseek-ai/cordis';
-import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerProjectActivityRoutes } from './activity-routes.js';
+import { useTimon, type Timon } from './timon.js';
 import { registerProjectUsageRoutes } from './usage-routes.js';
 
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    /** Ordering token. */
-    '@timon/projects': Record<string, never>;
-  }
-}
-
-export const manifest: ModuleManifest = {
-  name: '@timon/projects',
-  tier: 'core',
-  inject: ['http', 'db'],
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
-  // Mounted at the root: the routes already carry their public prefix,
-  // moving them would break the front proxy, the CLI and the agents.
-  registerProjectActivityRoutes(ctx.http.router());
-  registerProjectUsageRoutes(ctx.http.router());
-
-  ctx.provide('@timon/projects', {});
+export function apply(ctx: { timon: Timon }): void {
+  useTimon(ctx.timon);
+  // Mounted at the root: the routes carry their public prefix, the one the front proxy and the CLI call.
+  const router = ctx.timon.http.router();
+  registerProjectActivityRoutes(router);
+  registerProjectUsageRoutes(router);
 }

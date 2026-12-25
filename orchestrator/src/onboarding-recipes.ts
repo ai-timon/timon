@@ -168,7 +168,7 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       view: '/',
       project: '',
       zones: {
-        gauche: ['plugin:@timon/projects:overview', 'plugin:@timon/agents:tasks'],
+        gauche: ['plugin:projects:overview', 'plugin:@timon/agents:tasks'],
         centre: ['plugin:@timon/missions:recent'],
         droite: ['plugin:kanban:todo', 'plugin:@timon/agents:notifications'],
       },

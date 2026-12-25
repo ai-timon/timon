@@ -214,6 +214,10 @@
     {
       "pkg": "@timon-ai/plugin-triggers",
       "source": "../plugins/triggers"
+    },
+    {
+      "pkg": "@timon-ai/plugin-projects",
+      "source": "../plugins/projects"
     }
   ]
 }

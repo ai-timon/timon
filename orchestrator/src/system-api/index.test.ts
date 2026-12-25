@@ -165,8 +165,9 @@ const SURFACE: Record<string, string[]> = {
     'registerOAuthFlowCompletion', 'trustedReturnOrigin',
   ],
   projects: [
-    'autoColorFor', 'isKnownCwd', 'listProjectRows', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd',
-    'visibleProjectSlugs', 'writeMeta',
+    'autoColorFor', 'isKnownCwd', 'lastActivityByAgent', 'listActiveMissions', 'listAgents', 'listProjectRows', 'listProjects',
+    'listWorkspaceRecords', 'missionStartsByDay', 'missionTurnActive', 'parseTimeBound', 'projectDir', 'projectUsage', 'readMeta', 'reportOf',
+    'resolveProjectCwd', 'visibleProjectSlugs', 'writeMeta',
   ],
   proposals: ['create', 'decide', 'get', 'listByKind', 'registerKind', 'splitCardMessage', 'view'],
   push: [

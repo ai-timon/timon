@@ -174,10 +174,6 @@
         "label": "Missões",
         "description": "Cria, acompanha e registra missões. Páginas: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Projetos",
-        "description": "Registro de projetos: cwd, papéis e o mapeamento de uma pasta para um agente."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
+      },
+      "projects": {
+        "label": "Projetos",
+        "description": "Seus projetos em um relance, a atividade e o consumo deles."
       }
     }
   },

@@ -174,10 +174,6 @@
         "label": "미션",
         "description": "미션을 생성하고, 추적하고, 기록합니다. 페이지: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "프로젝트",
-        "description": "프로젝트 등록: cwd, 역할, 폴더와 에이전트의 연결."
-      },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "트리거",
         "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
+      },
+      "projects": {
+        "label": "프로젝트",
+        "description": "프로젝트 한눈에 보기, 활동과 사용량."
       }
     }
   },
