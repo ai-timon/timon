@@ -2,11 +2,12 @@
  * A bundled module that paints a widget is a `widget` in the plugin gallery:
  * its filter must list every module the widget window draws from. The
  * gallery reads `orchestrator/src/plugins/bundled-identity.ts`, the widget
- * window reads the registrations here, so the two are compared as text.
+ * window reads the registrations here, so the two are compared as text. A
+ * module that became a package says its kind in its manifest instead.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const APP = process.cwd();
@@ -29,10 +30,23 @@ function widgetModules(): string[] {
   return [...out].sort();
 }
 
+/** The packages shipped with the product whose browser half registers a card, with the kinds of their manifest. */
+function widgetPackages(): { id: string; kind: readonly string[] }[] {
+  return readdirSync(join(APP, '..', 'plugins')).flatMap((name) => {
+    if (!existsSync(join(APP, '..', 'plugins', name, 'src', 'client.tsx'))) return [];
+    if (!/registerCockpitCard\(|slot: '[a-z.]+\.widget'/.test(read('..', 'plugins', name, 'src', 'client.tsx'))) return [];
+    const { id, kind } = (JSON.parse(read('..', 'plugins', name, 'package.json')) as { timon: { id: string; kind: string | string[] } }).timon;
+    return [{ id, kind: [kind].flat() }];
+  });
+}
+
 test('every module that paints a widget is a widget in the gallery', () => {
   const identity = read('..', 'orchestrator', 'src', 'plugins', 'bundled-identity.ts');
   const modules = widgetModules();
-  assert.ok(modules.length >= 16, `only ${modules.length} widget modules found — the scan is broken`);
+  const packages = widgetPackages();
+  const found = modules.length + packages.length;
+  assert.ok(found >= 16, `only ${found} widget modules found — the scan is broken`);
+  for (const { id, kind } of packages) assert.ok(kind.includes('widget'), `${id} paints a widget but its manifest does not say so`);
   for (const id of modules) {
     const start = identity.indexOf(`'${id}':`);
     assert.notEqual(start, -1, `${id} has no gallery identity`);
