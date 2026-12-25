@@ -124,7 +124,7 @@ Any other pattern or substring that reads the new name differently is left uncha
 | **TO DO idea** | Adds an idea to a project's TO DO notebook: text, notes, project and urgency (`critical`, `bug`, `minor`, `idea`). No agent runs, no token is spent. |
 | **Agent task** | Creates a Kanban task for the agent you choose, with your prompt. The task is dispatched like any other. Tick **Silent return** when the agent reports somewhere else (an idea's notes, a notification): its return then never reaches your orchestrator. |
 | **Notification** | Sends a report or an alert to the notification center, optionally urgent. |
-| **Run a workflow** | Starts a workflow at one of its entry nodes. Offered only while the Workflows module is on. |
+| **Run a workflow** | Starts a workflow at one of its entry nodes. Offered only while the Workflows plugin is on. |
 | **Webhook (send)** | POSTs `{"type", "timestamp", "data"}` to an https address you choose, `data` being what the trigger received and `type` its event (or `webhook` / `schedule`). Needs the **Outbound HTTP calls** permission. |
 | **Script (run)** | Runs a program on your computer, with no agent and no model: a tick spends no token. Needs the **Run scripts on the host** permission; an agent can only propose one for you to approve, unless its conversation runs in **Bypass**. See [Running a script](#running-a-script). |
 
