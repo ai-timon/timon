@@ -4,11 +4,11 @@
  * decisions are in `schedule.ts` and `automations.ts`; this file only words them.
  */
 
-import { t } from '@/lib/i18n';
-import { formatDate, formatList, formatRelativeTime, formatTime } from '@/lib/intl';
-import type { Attention, Automation } from './automations';
-import { isEventKind, type TriggerAction, type WebhookConfig, type EventConfig } from './model';
-import { describeCron, type Clock } from './schedule';
+import { formatDate, formatList, formatRelativeTime, formatTime } from '@timon/ui';
+import { t } from './strings.js';
+import type { Attention, Automation } from './automations.js';
+import { isEventKind, type TriggerAction, type WebhookConfig, type EventConfig } from './model.js';
+import { describeCron, type Clock } from './schedule.js';
 
 /** 8:00 the language's way ("8:00 AM", `08:00`), from a date that has no zone to cross. */
 export function clockText(clock: Clock): string {

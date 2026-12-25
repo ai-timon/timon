@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
       },
-      "@timon/triggers": {
-        "label": "Trigger",
-        "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
-      },
       "@timon/agent-chat": {
         "label": "Chat dell’agente",
         "description": "Una scheda, il thread di un agente. Ogni istanza sceglie il suo agente e i sotto-agenti elencati sotto l’avatar."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sogni",
         "description": "Il passaggio notturno: piste di miglioramento e opportunità proposte dall’orchestratore, e il punteggio dei progetti che le classifica."
+      },
+      "triggers": {
+        "label": "Trigger",
+        "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
       }
     }
   },

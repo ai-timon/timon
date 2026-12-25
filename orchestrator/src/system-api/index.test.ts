@@ -26,7 +26,7 @@ const SURFACE: Record<string, string[]> = {
     'RevealUnavailableError', 'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName',
     'normalizeAgentNameParam', 'projectAccess', 'readSkillsAllowedTools', 'revealAgentPath',
   ],
-  automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
+  automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'missionBypasses', 'traceUnattended', 'unattendedMessage'],
   backends: ['BackendAccountError', 'signInFolder'],
   browser: ['NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject'],
   'browser-annotations': [
@@ -63,11 +63,11 @@ const SURFACE: Record<string, string[]> = {
   ],
   events: ['on', 'publish'],
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
-  http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
+  http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
-    'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride',
-    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'trackDeviceConnection', 'trackLiveConnection',
-    'viewerFromRequest',
+    'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegatingAgent', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth',
+    'reauthenticate', 'rejectIfDenied', 'rejectOverride', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied',
+    'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
@@ -77,6 +77,7 @@ const SURFACE: Record<string, string[]> = {
     'autoColorFor', 'isKnownCwd', 'listProjectRows', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd',
     'visibleProjectSlugs', 'writeMeta',
   ],
+  proposals: ['create', 'decide', 'get', 'listByKind', 'registerKind', 'splitCardMessage', 'view'],
   push: [
     'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey', 'recordDelivery',
     'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
@@ -84,7 +85,7 @@ const SURFACE: Record<string, string[]> = {
   resources: ['onAlert', 'onMissionKill', 'startGuard'],
   routines: [
     'backupStatus', 'createRoutine', 'delete', 'enableBackupRoutine', 'get', 'isTaskType', 'list', 'routineStrictRefusal', 'routineTaskExtras',
-    'startRoutines', 'updateRoutine',
+    'setStrictAgent', 'startRoutines', 'updateRoutine',
   ],
   secrets: ['createSecret', 'deleteSecret', 'vaultEnabled'],
   service: ['rebuild', 'restart', 'status'],
@@ -95,6 +96,15 @@ const SURFACE: Record<string, string[]> = {
     'openSessions', 'scopeCwd', 'shell',
   ],
   todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
+  triggers: [
+    'ACTION_PERMISSION', 'ACTION_UNAVAILABLE', 'TRIGGER_SOURCES', 'actionProvider', 'actionSchema', 'armSchedules', 'businessEventsFor',
+    'createEventDispatcher', 'deleteTrigger', 'disableUnapprovedAgentTriggers', 'eventTriggerUnavailable', 'generateSecret', 'getScriptPins',
+    'getTriggerRow', 'grantsAllow', 'insertTrigger', 'listDeliveries', 'listTriggerRows', 'nextScheduleAt', 'ownedByPlugin', 'parseTrigger',
+    'pinScripts', 'providedSecretSchema', 'registerTriggerWebhook', 'runTriggerTest', 'scheduleCadenceProblem', 'scriptApprovalState',
+    'scriptCwd', 'sealLegacyTriggerSecrets', 'setScriptPins', 'setTriggerOutboundSecret', 'setTriggerSecret', 'startBusinessEventSource',
+    'startWebhookOutbox', 'stopCoalescing', 'stopScripts', 'testTriggerSchema', 'tickSchedules', 'triggerDefinitionSchema',
+    'unauthenticatedHooksPossible', 'updateTriggerRow', 'updateTriggerSchema', 'webhookUrlRefusal',
+  ],
   upkeep: ['rule', 'settingInt'],
   vault: [
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',

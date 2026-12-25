@@ -84,8 +84,16 @@ test('the daemon\'s menu mirror (`NAV_PAGES`) lists every entry the product regi
     });
     // Registered only for a role that may see the grid and not the Agents page.
   }).filter((href) => href !== '/projects');
-  // The entry registered by hand (`triggers.tsx`).
-  registered.push('/triggers');
+  // The entries of the packages that ship with the product, by the route of their page.
+  const packages = join(process.cwd(), '..', 'plugins');
+  for (const entry of readdirSync(packages, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const { timon } = JSON.parse(readFileSync(join(packages, entry.name, 'package.json'), 'utf8')) as {
+      timon: { route?: string; system?: string[]; client?: { slots?: string[] } };
+    };
+    if (timon.system && timon.route && timon.client?.slots?.includes('nav.item')) registered.push(timon.route);
+  }
+  assert.ok(registered.includes('/triggers'));
   assert.ok(registered.length > 10);
   for (const href of registered) assert.ok(mirrored.has(href), `${href} is missing from NAV_PAGES`);
 });

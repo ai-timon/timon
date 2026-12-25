@@ -4,7 +4,8 @@
  * instead of a bare status.
  */
 
-import { apiErrorMessage } from '@/lib/api-error';
+
+import { apiErrorMessage } from '@timon/ui';
 
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: string };
 

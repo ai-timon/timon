@@ -1,18 +1,15 @@
-'use client';
-
-import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
-import { requestJson, triggerApi, TRIGGERS_API } from './api';
-import { SchedulePicker } from './schedule-picker';
-import { TriggerModal, TriggerModalTitle } from './modal';
+import { createElement, Fragment, useEffect, useRef, useState } from 'react';
+import { Button, cn } from '@timon/ui';
+import { t } from './strings.js';
+import { requestJson, triggerApi, TRIGGERS_API } from './api.js';
+import { SchedulePicker } from './schedule-picker.js';
+import { TriggerModal, TriggerModalTitle } from './modal.js';
 import {
   ACTION_TYPES, AUTH_SCHEMES, EVENT_KINDS, EVENT_VARIABLES, FILTER_OPS, MAX_ACTIONS, SCHEDULE_VARIABLES, TASK_TYPES, URGENCIES,
   draftFromTrigger, draftToBody, emptyAction, emptyCondition, isEventKind, PATH_RE, slugify, strictTypeMatters,
   type ActionDraft, type ActionType, type AuthScheme, type ConditionDraft, type BusinessEventInfo, type DraftProblem, type FilterDraft,
   type FilterOp, type TriggerDraft, type TriggerPublic, type TriggerSource,
-} from './model';
+} from './model.js';
 
 export const INPUT = 'w-full rounded-md border border-border bg-field-page px-3 py-1.5 text-sm [@media_(pointer:coarse)]:text-[16px] focus:outline-none focus:ring-1 focus:ring-primary';
 const SELECT = 'w-full rounded-md border border-border bg-field-page px-2 py-1.5 text-sm [@media_(pointer:coarse)]:text-[16px] focus:outline-none focus:ring-1 focus:ring-primary';

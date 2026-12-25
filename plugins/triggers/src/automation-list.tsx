@@ -1,17 +1,15 @@
-'use client';
-
 /**
  * The list half of the Triggers page: the filters (a column on a wide screen,
  * a menu on a phone) and one line per automation, read as a sentence.
  */
 
 import { Bell, Bot, CircleAlert, Clock, Layers, Lightbulb, Send, Terminal, Webhook, Workflow, Zap } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { formatRelativeTime } from '@/lib/intl';
-import { cn } from '@/lib/utils';
-import { attentionTag, thenText, whenText } from './automation-text';
-import { ACTION_FILTERS, countBy, filterToSearch, filterFromSearch, sameFilter, SOURCE_ORDER, type Automation, type ViewFilter, type Group } from './automations';
-import type { TriggerAction, TriggerSource } from './model';
+import { createElement } from 'react';
+import { cn, formatRelativeTime } from '@timon/ui';
+import { t } from './strings.js';
+import { attentionTag, thenText, whenText } from './automation-text.js';
+import { ACTION_FILTERS, countBy, filterToSearch, filterFromSearch, sameFilter, SOURCE_ORDER, type Automation, type ViewFilter, type Group } from './automations.js';
+import type { TriggerAction, TriggerSource } from './model.js';
 
 export const SOURCE_ICON: Record<TriggerSource, React.ComponentType<{ className?: string }>> = {
   schedule: Clock,

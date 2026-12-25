@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
       },
-      "@timon/triggers": {
-        "label": "Disparadores",
-        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
-      },
       "@timon/agent-chat": {
         "label": "Chat del agente",
         "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sueños",
         "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
+      },
+      "triggers": {
+        "label": "Disparadores",
+        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
       }
     }
   },

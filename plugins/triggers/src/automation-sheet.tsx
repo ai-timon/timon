@@ -1,23 +1,18 @@
-'use client';
-
 /**
  * The sheet of one automation: When / If / Then in plain words, what needs a
  * look, every action as a visible button (nothing waits for a hover), and its
  * last runs.
  */
 
-import { useEffect, useState } from 'react';
+import { createElement, Fragment, useEffect, useState } from 'react';
 import { ArrowLeft, Copy, History, KeyRound, Pencil, Play, Trash2, Workflow } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { t } from '@/lib/i18n';
-import { formatDateTime, formatRelativeTime } from '@/lib/intl';
-import { cn } from '@/lib/utils';
-import { requestJson, triggerApi } from './api';
-import { actionDetail, actionText, attentionText, eventLabel, scheduleText } from './automation-text';
-import type { Automation } from './automations';
-import { ACTION_ICON, SourceTile } from './automation-list';
-import { hookUrl, isScriptRun, type Delivery, type EventConfig, type Filter, type FilterLeaf, type WebhookConfig } from './model';
+import { Button, cn, formatDateTime, formatRelativeTime, Switch } from '@timon/ui';
+import { t } from './strings.js';
+import { requestJson, triggerApi } from './api.js';
+import { actionDetail, actionText, attentionText, eventLabel, scheduleText } from './automation-text.js';
+import type { Automation } from './automations.js';
+import { ACTION_ICON, SourceTile } from './automation-list.js';
+import { hookUrl, isScriptRun, type Delivery, type EventConfig, type Filter, type FilterLeaf, type WebhookConfig } from './model.js';
 
 export type SheetHandlers = {
   onBack: () => void;

@@ -96,6 +96,19 @@ function viewerAllowsPlugin(viewer: DbViewer | null | undefined, id: string): bo
 const opensBySurface = (plugin: Pick<PluginPublic, 'id' | 'source'>): boolean =>
   plugin.source === 'bundled' || formerModuleId(plugin.id) !== null;
 
+/**
+ * Pages a package paints beside the `route` of its manifest, by plugin id: the
+ * Triggers page had another address, and the routines keep it while the
+ * triggers are off. A role written for one of them must receive that code.
+ */
+const ALSO_PAINTS: Readonly<Record<string, readonly string[]>> = {
+  triggers: ['/routines'],
+  routines: ['/routines', '/triggers'],
+};
+
+const opensPaintedPage = (viewer: DbViewer | null | undefined, id: string): boolean => (ALSO_PAINTS[id] ?? [])
+  .some((page) => viewerAllows(viewer, `page:${page}`) || viewerAllows(viewer, `nav:${navSlug(page)}`));
+
 /** What `kinds` says of a package that only paints lines on the projects (see `thirdPartyAssetVisible`). */
 export const PROJECT_LINE = 'project.signal';
 
@@ -131,6 +144,7 @@ export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | un
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (plugin.kind.includes('layout') && viewerAllows(viewer, `layout:${short}`)) return true;
   if (!opensBySurface(plugin)) return false;
+  if (opensPaintedPage(viewer, plugin.id)) return true;
   if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) return true;
   if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
   if (formerModuleId(plugin.id) !== null && paintsOnlyProjectLines(plugin.slots) && seesProjectLines(viewer, short)) return true;
@@ -304,6 +318,7 @@ export function thirdPartyAssetVisible(
   if (formerModuleId(id) !== null) {
     if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
     if (kinds.includes(PROJECT_LINE) && seesProjectLines(viewer, short)) return true;
+    if (opensPaintedPage(viewer, id)) return true;
     const routes = kinds.filter((entry) => entry.startsWith('page:'));
     // Its menu entry is painted by the same code.
     if (routes.some((entry) => viewerAllows(viewer, entry) || viewerAllows(viewer, `nav:${navSlug(entry.slice('page:'.length))}`))) return true;

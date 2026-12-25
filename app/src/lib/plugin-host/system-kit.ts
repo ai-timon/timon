@@ -19,7 +19,7 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  isModuleOn, isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
   type Capabilities,
 } from '@/lib/capabilities';
 import type { AppCardCategory } from '@/components/app-card/app-card-context';
@@ -41,6 +41,7 @@ export { useChatRail } from '@/components/chat/chat-rails';
 export { ChatLink } from '@/components/chat/chat-link';
 export type { ModelPick } from '@/components/model-picker';
 export { SegControl } from '@/components/seg-control';
+export { parseJsonList } from '@/components/task-form/task-form-model';
 export { useColorScheme } from '@/components/theme-provider';
 export { formatDuration, formatTokens, safeJson, type TraceSpan } from '@/components/trace/format';
 export { RunStatusBadge } from '@/components/trace/run-status-badge';
@@ -53,7 +54,9 @@ export { useStoredLayout } from '@/hooks/use-stored-layout';
 export { pickableServers, type AccountConnectorsState } from '@/lib/account-connectors';
 export { useAgentLabels } from '@/lib/agent-label';
 export type { BackendCatalog } from '@/lib/backends';
+export { isModuleExplicitlyOn, isModuleOn, useCapabilities } from '@/lib/capabilities';
 export { chatMissionHref } from '@/lib/chat-island-params';
+export { dateTimeFormat } from '@/lib/intl';
 export { machineSessionStorage } from '@/lib/machines/machine-storage';
 export { planPipelineOptions, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 export { sharedGet } from '@/lib/shared-read';
@@ -97,6 +100,8 @@ export { sseOn } from '@/lib/sse-stream';
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */
 export const ConversationView = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+/** The choice of several values by name: skills, servers. */
+export const ChipToggles = dynamic(() => import('@/components/task-form/task-form-parts').then((m) => m.ChipToggles), { ssr: false });
 /** The model of one step, and the browser profile it may use. */
 export const ModelPickerPopover = dynamic(() => import('@/components/model-picker').then((m) => m.ModelPickerPopover), { ssr: false });
 export const BrowserProfileSelect = dynamic(() => import('@/components/browser-profile-select').then((m) => m.BrowserProfileSelect), { ssr: false });
@@ -200,7 +205,21 @@ export function registerDefaultOccupant(ctx: ClientContext, slot: string, Compon
  * read under the id it had as a module. Held back until that is known.
  */
 export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
-  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+  holdWhile(ctx, (caps) => moduleOptions(caps, module)[option] === true, surfaces);
+}
+
+/**
+ * Keeps surfaces up while another module is off or gone, for a package that
+ * stands in for its page. Held back until that is known: both would claim the
+ * same address.
+ */
+export function whileModuleOff(ctx: ClientContext, module: string, surfaces: (held: ClientContext) => void): void {
+  holdWhile(ctx, (caps) => caps !== null && !isModuleOn(caps, module), surfaces);
+}
+
+/** `surfaces` through a context whose effects leave as soon as the capabilities no longer allow them. */
+function holdWhile(ctx: ClientContext, allowed: (caps: Capabilities | null) => boolean, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed(allowed, () => {
     const leaves: Array<() => void> = [];
     surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
     return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
@@ -212,6 +231,8 @@ export type ProductPage = {
   /** Its path. The order, the pins and the hidden entries of a person's menu refer to it. */
   route: string;
   Component: ComponentType;
+  /** The addresses it had before: a grant written for one still opens it, and its entry is lit there too. */
+  formerRoutes?: string[];
   /** Absent: a page reached from elsewhere, without an entry. */
   nav?: { label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string };
 };
@@ -222,17 +243,17 @@ export type ProductPage = {
  * `plugins-client/nav.tsx`).
  */
 export function registerProductPage(ctx: ClientContext, page: ProductPage): void {
-  const { route, Component, nav } = page;
+  const { route, Component, nav, formerRoutes = [] } = page;
   ctx.effect(() => whileAllowed(
-    (caps) => isPageSurfaceAllowed(caps, route) || isPluginSurfaceAllowed(caps, ctx.id),
+    (caps) => [route, ...formerRoutes].some((path) => isPageSurfaceAllowed(caps, path)) || isPluginSurfaceAllowed(caps, ctx.id),
     () => ctx.slots.register({ slot: 'page', key: route }, Component),
   ));
   if (!nav) return;
   const { label, icon, order, zone } = nav;
   ctx.effect(() => nameNavPage(route, label));
-  const Entry = () => createElement(NavLink, { href: route, label: label(), icon });
+  const Entry = () => createElement(NavLink, { href: route, label: label(), icon, activeRoutes: formerRoutes });
   ctx.effect(() => whileAllowed(
-    (caps) => isZoneVisible(caps, zone) && isNavSurfaceAllowed(caps, route, ctx.id),
+    (caps) => isZoneVisible(caps, zone) && [route, ...formerRoutes].some((path) => isNavSurfaceAllowed(caps, path, ctx.id)),
     () => ctx.slots.register({ slot: 'nav.item', key: route, order }, Entry),
   ));
 }

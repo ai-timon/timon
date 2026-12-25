@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
       },
-      "@timon/triggers": {
-        "label": "Gatilhos",
-        "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
-      },
       "@timon/agent-chat": {
         "label": "Chat do agente",
         "description": "Um cartão, a conversa de um agente. Cada instância escolhe seu agente e os subagentes listados sob o avatar."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sonhos",
         "description": "A passagem noturna: pistas de melhoria e oportunidades que o orquestrador propõe, e a pontuação de projetos que as classifica."
+      },
+      "triggers": {
+        "label": "Gatilhos",
+        "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
       }
     }
   },

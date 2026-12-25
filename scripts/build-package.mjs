@@ -85,12 +85,18 @@ async function tailwindConfig() {
   return module.exports.default ?? module.exports;
 }
 
+/** The packages whose sources this one compiles into itself (`'../../<name>/src/…'`): their classes are its own too. */
+function borrowed(dir) {
+  const sources = readdirSync(join(dir, 'src')).filter((name) => /\.tsx?$/.test(name)).map((name) => readFileSync(join(dir, 'src', name), 'utf8'));
+  return [...new Set(sources.flatMap((text) => [...text.matchAll(/'\.\.\/\.\.\/([\w-]+)\/src\//g)].map((match) => join(dir, '..', match[1]))))].sort();
+}
+
 export async function packageStyles(dir, id) {
   const postcss = fromApp('postcss');
   const tailwind = fromApp('tailwindcss');
   const scope = `[data-timon-plugin="${id}"]`;
   const config = await tailwindConfig();
-  const content = [join(dir, 'src').split('\\').join('/') + '/**/*.{ts,tsx}'];
+  const content = [dir, ...borrowed(dir)].map((source) => join(source, 'src').split('\\').join('/') + '/**/*.{ts,tsx}');
   const { root } = await postcss([tailwind({ ...config, content, important: scope })]).process('@tailwind utilities;', { from: undefined });
   const underMedia = (rule) => {
     for (let node = rule.parent; node && node.type !== 'root'; node = node.parent) if (node.type === 'atrule' && node.name === 'media') return true;

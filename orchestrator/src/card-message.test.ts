@@ -49,7 +49,8 @@ const { systemApi: documentsApi } = await import('../tests/helpers/system-api.js
 useDocuments(await documentsApi('ui-documents'));
 const { useTimon: useWorkflows } = await import('../../plugins/workflows/src/timon.js');
 const { registerRoutes: registerWorkflowRoutes } = await import('../../plugins/workflows/src/routes.js');
-const { registerRoutes: registerTriggerRoutes } = await import('./plugins-bundled/triggers/routes.js');
+const { registerRoutes: registerTriggerRoutes } = await import('../../plugins/triggers/src/routes.js');
+(await import('../../plugins/triggers/src/timon.js')).useTimon(await (await import('../tests/helpers/system-api.js')).systemApi('triggers'));
 const { registerKanbanProposalRoutes } = await import('./plugins-bundled/kanban/kanban-proposal-routes.js');
 
 type CardTool = (typeof CARD_TOOLS)[number];

@@ -213,6 +213,10 @@
       "dreams": {
         "label": "梦境",
         "description": "协调器在夜间寻找并提出改进线索和机会，再根据项目评分对其排序。"
+      },
+      "triggers": {
+        "label": "触发器",
+        "description": "原生触发器：通过定时计划、Webhook 或内部事件处理待办想法、运行智能体任务或发送通知。"
       }
     },
     "modules": {
@@ -283,10 +287,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
-      },
-      "@timon/triggers": {
-        "label": "触发器",
-        "description": "原生触发器：通过定时计划、Webhook 或内部事件处理待办想法、运行智能体任务或发送通知。"
       },
       "@timon/agent-chat": {
         "label": "智能体聊天",

@@ -305,6 +305,10 @@
       "dreams": {
         "label": "Rêves",
         "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Lance du travail à une heure donnée ou quand un événement survient."
       }
     },
     "modules": {
@@ -379,10 +383,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Lance du travail à une heure donnée ou quand un événement survient."
       },
       "@timon/agent-chat": {
         "label": "Chat d'agent",

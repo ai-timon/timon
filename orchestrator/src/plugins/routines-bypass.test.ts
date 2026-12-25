@@ -25,11 +25,12 @@ const { registerRoutes } = await import('../../../plugins/routines/src/routes.js
 const { useTimon } = await import('../../../plugins/routines/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('routines'));
-const { registerRoutes: registerTriggerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes: registerTriggerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { createRoutine } = await import('../routines.js');
 const { createBodyParser } = await import('../kernel/body-parser.js');
 const { TRIGGER_CREATED_UNATTENDED_EVENT } = await import('../triggers/unattended.js');
-const { switchOffUnapprovedAgentTriggers } = await import('../plugins-bundled/triggers/index.js');
+const { switchOffUnapprovedAgentTriggers } = await import('../../../plugins/triggers/src/index.js');
 
 const owner = createTestAccount(dbApi, { email: 'routine-bypass@example.com', name: 'Owner', passwordHash: 'x', isSuperadmin: false });
 mkdirSync(join(AGENTS_DIR, 'helper'), { recursive: true });

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * "When" for a schedule, without cron: every N minutes or hours, every day,
  * some days of the week or one day of the month, at one or more times. The
@@ -7,16 +5,15 @@
  * under the picker so the person sees what they set.
  */
 
-import { useState } from 'react';
+import { createElement, Fragment, useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { t } from '@/lib/i18n';
-import { formatDateTime, formatList } from '@/lib/intl';
-import { cn } from '@/lib/utils';
-import { dayName } from './automation-text';
+import { cn, formatDateTime, formatList } from '@timon/ui';
+import { t } from './strings.js';
+import { dayName } from './automation-text.js';
 import {
   cronFromDraft, draftFromCron, nextRuns, SCHEDULE_MODES, switchMode,
   type Clock, type ScheduleDraft, type ScheduleMode, type ScheduleProblem,
-} from './schedule';
+} from './schedule.js';
 
 export const PICKER_INPUT = 'h-9 rounded-lg bg-field-page px-2.5 text-[13px] outline-none ring-1 ring-border [@media_(pointer:coarse)]:text-[16px] focus-visible:ring-primary';
 /** Monday first, as a week is read where the interface is used most; Sunday is 0. */

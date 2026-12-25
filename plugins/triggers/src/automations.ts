@@ -9,8 +9,8 @@
  * this file decides.
  */
 
-import { needsScriptApproval, type DeliveryStatus, type ScheduleConfig, type TriggerAction, type TriggerPublic, type TriggerSource } from './model';
-import { nextRuns } from './schedule';
+import { needsScriptApproval, type DeliveryStatus, type ScheduleConfig, type TriggerAction, type TriggerPublic, type TriggerSource } from './model.js';
+import { nextRuns } from './schedule.js';
 
 /** A row of `/api/routines`: what the routine editor reads and writes. */
 export type RoutineRow = {

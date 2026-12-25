@@ -1,10 +1,9 @@
-'use client';
+import { createElement } from 'react';
+import { copyToClipboard, toast } from '@timon/system';
+import { cn, Dialog, DialogContent, DialogTitle } from '@timon/ui';
+import { PackageScope } from './scope.js';
+import { t } from './strings.js';
 
-import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { copyToClipboard } from '@/lib/clipboard';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
 
 /**
  * Every window of the Triggers page is the shared Dialog: focus stays inside
@@ -34,7 +33,7 @@ export function TriggerModal({ onClose, className, escapeCloses = true, onEscape
         }}
         className={cn('flex max-h-[90vh] max-w-xl flex-col gap-0 rounded-xl border-border p-5 sm:rounded-xl', className)}
       >
-        {children}
+        <PackageScope>{children}</PackageScope>
       </DialogContent>
     </Dialog>
   );

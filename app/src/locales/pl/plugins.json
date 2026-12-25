@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
       },
-      "@timon/triggers": {
-        "label": "Wyzwalacze",
-        "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
-      },
       "@timon/agent-chat": {
         "label": "Czat z agentem",
         "description": "Jedna karta, jeden wątek agenta. Każda instancja wybiera swojego agenta i podagentów wymienionych pod awatarem."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "Sny",
         "description": "Nocny przebieg: tropy usprawnień i okazje proponowane przez orkiestratora oraz ocena projektów, która je szereguje."
+      },
+      "triggers": {
+        "label": "Wyzwalacze",
+        "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
       }
     }
   },

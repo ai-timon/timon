@@ -198,10 +198,6 @@
         "label": "Git",
         "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
       },
-      "@timon/triggers": {
-        "label": "트리거",
-        "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
-      },
       "@timon/agent-chat": {
         "label": "에이전트 채팅",
         "description": "카드 하나에 에이전트 하나의 스레드. 각 인스턴스가 에이전트와 아바타 아래 나열되는 하위 에이전트를 고릅니다."
@@ -610,6 +606,10 @@
       "dreams": {
         "label": "드림",
         "description": "야간 처리: 오케스트레이터가 제안하는 개선 단서와 기회, 그리고 이를 순위 매기는 프로젝트 점수."
+      },
+      "triggers": {
+        "label": "트리거",
+        "description": "기본 트리거: 일정, webhook, 내부 이벤트가 TO DO 아이디어, 에이전트 작업, 알림을 실행합니다."
       }
     }
   },

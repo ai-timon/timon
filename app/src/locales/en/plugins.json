@@ -305,6 +305,10 @@
       "dreams": {
         "label": "Dreams",
         "description": "Overnight, suggests what to improve in your projects."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Starts work on a schedule or when something happens."
       }
     },
     "modules": {
@@ -379,10 +383,6 @@
       "@timon/git": {
         "label": "Git",
         "description": "Your project's Git branches and GitHub repository, next to the chat."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Starts work on a schedule or when something happens."
       },
       "@timon/agent-chat": {
         "label": "Agent chat",

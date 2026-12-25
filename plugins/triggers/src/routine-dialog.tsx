@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The routine editor: a schedule that hands a task to an agent through the
  * Kanban (`/api/routines`). The Triggers page lists routines with every other
@@ -8,20 +6,14 @@
  * project, MCP servers).
  */
 
-import { useAgentLabels } from '@/lib/agent-label';
-import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
-import { t } from '@/lib/i18n';
-import { responseErrorMessage } from '@/lib/api-error';
-import { ChipToggles } from '@/components/task-form/task-form-parts';
-import { parseJsonList } from '@/components/task-form/task-form-model';
-import type { RoutineRow } from './automations';
-import { strictTypeMatters } from './model';
-import { TriggerModal, TriggerModalTitle } from './modal';
-import { PICKER_INPUT, SchedulePicker, type ScheduleValue } from './schedule-picker';
-import { cn } from '@/lib/utils';
-import { pickableServers, type AccountConnectorsState } from '@/lib/account-connectors';
+import { createElement, useEffect, useState } from 'react';
+import { type AccountConnectorsState, ChipToggles, parseJsonList, pickableServers, responseErrorMessage, toast, useAgentLabels } from '@timon/system';
+import { Button, cn } from '@timon/ui';
+import { t } from './strings.js';
+import type { RoutineRow } from './automations.js';
+import { strictTypeMatters } from './model.js';
+import { TriggerModal, TriggerModalTitle } from './modal.js';
+import { PICKER_INPUT, SchedulePicker, type ScheduleValue } from './schedule-picker.js';
 
 type Agent = { name: string; project?: string | null; role?: string | null };
 type McpSummary = { id: string; source?: string };

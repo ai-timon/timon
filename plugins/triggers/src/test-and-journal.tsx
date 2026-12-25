@@ -1,14 +1,10 @@
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
-import { formatDateTime } from '@/lib/intl';
-import { requestJson, triggerApi, TRIGGERS_API } from './api';
-import { isEventKind, isScriptRun, PATH_RE, type ActionOutcome, type BusinessEventInfo, type Delivery, type DeliveryStatus, type ScriptRun, type TriggerPublic } from './model';
-import { TriggerModal, TriggerModalTitle } from './modal';
-import { INPUT, pluginPayload } from './trigger-editor';
+import { createElement, Fragment, useCallback, useEffect, useState } from 'react';
+import { Button, cn, formatDateTime } from '@timon/ui';
+import { t } from './strings.js';
+import { requestJson, triggerApi, TRIGGERS_API } from './api.js';
+import { isEventKind, isScriptRun, PATH_RE, type ActionOutcome, type BusinessEventInfo, type Delivery, type DeliveryStatus, type ScriptRun, type TriggerPublic } from './model.js';
+import { TriggerModal, TriggerModalTitle } from './modal.js';
+import { INPUT, pluginPayload } from './trigger-editor.js';
 
 const STATUS_TONE: Record<DeliveryStatus, string> = {
   received: 'border-[hsl(var(--success)/0.4)] text-[hsl(var(--success))]',

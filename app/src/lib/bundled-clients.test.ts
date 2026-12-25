@@ -470,63 +470,15 @@ test('extracted product pages occupy the `page` slot at their own route, and onl
   mountLayout();
   mountBundledClients(null);
   assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
-  assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
-  assert.equal(slotEntry('page', '/routines')?.pluginId, '@timon/triggers', 'the former address redirects');
   assert.equal(slotEntry('page', '/memory')?.pluginId, '@timon/memory');
   assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
   assert.equal(slotEntry('page', '/memory')?.pluginId, '@timon/memory');
 
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/triggers', tier: 'std', active: false, reason: null, missing: [] }, { id: '@timon/routines', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/kanban', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntry('page', '/triggers'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
-});
-
-// ── Triggers: the Routines page renamed, held by `@timon/triggers` ──────────
-
-test('the Triggers page belongs to triggers; routines stand in only when it is off', () => {
-  const owner = (key: string) => slotEntry('page', key)?.pluginId ?? null;
-  const navOf = (id: string) => slotEntries('nav.item').filter((e) => e.pluginId === id).length;
-  const mod = (id: string, active: boolean) => ({ id, tier: 'std' as const, active, reason: null, missing: [] });
-
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', true), mod('@timon/routines', true)] }));
-  assert.equal(owner('/triggers'), '@timon/triggers');
-  assert.equal(owner('/routines'), '@timon/triggers');
-  assert.equal(navOf('@timon/triggers'), 1);
-  assert.equal(navOf('@timon/routines'), 0, 'one entry for the renamed page, not two');
-
-  // A Free licence minted before the module existed: routines keep a page.
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false), mod('@timon/routines', true)] }));
-  assert.equal(owner('/triggers'), '@timon/routines');
-  assert.equal(owner('/routines'), '@timon/routines');
-  assert.equal(navOf('@timon/routines'), 1);
-
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false), mod('@timon/routines', false)] }));
-  assert.equal(owner('/triggers'), null);
-  assert.equal(owner('/routines'), null);
-
-  // The routines package removed: the capabilities no longer name it.
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false)] }));
-  assert.equal(owner('/triggers'), null);
-  assert.equal(owner('/routines'), null);
-  assert.equal(navOf('@timon/routines'), 0);
-});
-
-test('a grant written for the former Routines page still opens the Triggers page', () => {
-  const restricted = (pages: string[], nav: string[]) => capabilities({ surfaces: {
-    pages, nav, widgets: [], plugins: [], themes: [], layouts: [],
-  } });
-  mountLayout();
-  mountBundledClients(restricted(['/routines'], ['routines']));
-  assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
-  mountLayout();
-  mountBundledClients(restricted([], []));
-  assert.equal(slotEntry('page', '/triggers'), null);
+  assert.equal(slotEntry('page', '/kanban'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
 });
 
 // ── @timon/agent-chat: one card per instance ────────────────────────────────

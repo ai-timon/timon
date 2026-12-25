@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The Triggers page's data: the routines and the triggers, read together and
  * polled, and the last line of each journal (what "needs a look" rests on),
@@ -7,9 +5,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { requestJson, triggerApi, TRIGGERS_API } from './api';
-import { mergeAutomations, type Automation, type LastDelivery, type RoutineRow } from './automations';
-import type { Delivery, TriggerPublic } from './model';
+import { requestJson, triggerApi, TRIGGERS_API } from './api.js';
+import { mergeAutomations, type Automation, type LastDelivery, type RoutineRow } from './automations.js';
+import type { Delivery, TriggerPublic } from './model.js';
 
 export type AutomationsState =
   | { kind: 'loading' }

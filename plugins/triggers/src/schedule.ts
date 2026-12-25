@@ -8,7 +8,8 @@
  * the judge of what runs (`cron-parser`); this side only reads the five fields
  * it is given, the same way, and says nothing it cannot read.
  */
-import { dateTimeFormat } from '@/lib/intl';
+
+import { dateTimeFormat } from '@timon/system';
 
 /** One field of a cron expression: the values it allows, or null for `*` (any). */
 export type CronFields = {

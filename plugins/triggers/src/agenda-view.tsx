@@ -1,17 +1,15 @@
-'use client';
-
 /**
  * "Upcoming runs": the schedules over the next seven days, day by day, and
  * beside them what can fire at any time (calls from a service, events). A
  * paused schedule is shown where it would have run, saying it will not.
  */
 
-import { t } from '@/lib/i18n';
-import { formatDate, formatTime } from '@/lib/intl';
-import { cn } from '@/lib/utils';
-import { thenText, whenText } from './automation-text';
-import { agendaRuns, type Automation } from './automations';
-import { SourceTile } from './automation-list';
+import { createElement } from 'react';
+import { cn, formatDate, formatTime } from '@timon/ui';
+import { t } from './strings.js';
+import { thenText, whenText } from './automation-text.js';
+import { agendaRuns, type Automation } from './automations.js';
+import { SourceTile } from './automation-list.js';
 
 const DAYS = 7;
 

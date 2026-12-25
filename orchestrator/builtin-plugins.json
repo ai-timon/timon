@@ -153,6 +153,10 @@
     {
       "pkg": "@timon-ai/plugin-dreams",
       "source": "../plugins/dreams"
+    },
+    {
+      "pkg": "@timon-ai/plugin-triggers",
+      "source": "../plugins/triggers"
     }
   ]
 }

@@ -1,9 +1,7 @@
-'use client';
-
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { t } from '@/lib/i18n';
-import { sourceHref } from './model';
+import { createElement, useEffect } from 'react';
+import { useRouter } from '@timon/system';
+import { t } from './strings.js';
+import { sourceHref } from './model.js';
 
 /** `/routines` became the scheduled triggers of `/triggers`: old links still land. */
 export function RoutinesRedirect(): React.ReactElement {

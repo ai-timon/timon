@@ -141,8 +141,8 @@ test('legacy screens expose Trace and Convert to workflow, the pipelines one Ope
   const pipelines = read('../app/(main)/pipelines/pipelines-client.tsx');
   assert.match(pipelines, /workflows\.openInCanvas/);
   assert.match(pipelines, /\/trace\/\$\{run\.run\.run_id\}/);
-  assert.match(read('../plugins-client/triggers/automation-sheet.tsx'), /workflows\.convertToWorkflow/);
-  assert.match(read('../plugins-client/triggers/triggers-page.tsx'), /workflows\.convertConfirm/);
+  assert.match(read('../../../plugins/triggers/src/automation-sheet.tsx'), /workflows\.convertToWorkflow/);
+  assert.match(read('../../../plugins/triggers/src/triggers-page.tsx'), /workflows\.convertConfirm/);
   const missions = read('../app/(main)/missions/missions-client.tsx');
   assert.match(missions, /MissionTrace missionId/);
 });

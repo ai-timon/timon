@@ -1,11 +1,12 @@
 /** #290: the schedule source fires nothing until the HTTP API listens. */
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { startScheduleSource } = await import('./index.js');
-const ready = await import('../../http-ready.js');
+const { startScheduleSource } = await import('../../../plugins/triggers/src/index.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
+const ready = await import('../http-ready.js');
 
 test('no tick before the API listens, first tick right after, then the interval', (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });

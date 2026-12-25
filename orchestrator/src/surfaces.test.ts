@@ -366,6 +366,19 @@ test('a grant for the former Routines page holds without the routines package', 
   assert.equal((await import('./users/permission-catalog.js')).surfaceActions([]).filter((a) => a.permission === 'page:/routines').length, 1);
 });
 
+test('a role written for the former Routines page still receives the code of the page it became', () => {
+  const page = (id: string, route: string | null): PluginPublic => ({ ...kanban, id, source: 'third-party', kind: ['page'], route, slots: ['nav.item', 'page'] });
+  for (const permission of ['page:/routines', 'nav:routines']) {
+    const viewer = { ...ada, permissions: [permission] };
+    for (const plugin of [page('triggers', '/triggers'), page('routines', null)]) {
+      assert.equal(pluginVisible(plugin, viewer), true, `${plugin.id} with ${permission}`);
+      assert.equal(thirdPartyAssetVisible(viewer, plugin.id), true, `${plugin.id} with ${permission}`);
+      assert.equal(thirdPartyPluginVisible(viewer, plugin.id), false, 'its host half stays behind `plugin:<id>`');
+    }
+    assert.equal(pluginVisible(page('workflows', '/workflows'), viewer), false);
+  }
+});
+
 test('attachSurfaces keeps the original payload and adds `surfaces`', () => {
   const payload = { edition: 'expert', modules: [{ id: '@timon/kanban', active: true }] };
   const out = attachSurfaces(payload, ada, [kanban]);

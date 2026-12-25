@@ -138,7 +138,7 @@ test('without git the Kanban runs, warns, and its git half is off', () => {
   const kanban = decisions.get('@timon/kanban')!;
   assert.equal(kanban.disabled, false);
   assert.match(kanban.warning ?? '', /^git not found on this host: code, review and merge tasks of a git project are refused/);
-  assert.equal(decisions.get('@timon/triggers')?.disabled, false);
+  assert.equal(decisions.get('@timon/notifications')?.disabled, false);
   assert.equal(decisions.get('@timon/git')?.disabled, true);
   assert.equal(decisions.get('@timon/kanban-code')?.disabled, true);
 

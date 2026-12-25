@@ -1,11 +1,9 @@
-'use client';
-
-import { useState } from 'react';
+import { createElement, useState } from 'react';
 import { Copy } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { t } from '@/lib/i18n';
-import type { AuthScheme } from './model';
-import { copyWithToast, TriggerModal, TriggerModalTitle } from './modal';
+import { Button } from '@timon/ui';
+import { t } from './strings.js';
+import type { AuthScheme } from './model.js';
+import { copyWithToast, TriggerModal, TriggerModalTitle } from './modal.js';
 
 /**
  * The secret of a webhook, the one time the daemon hands it out (creation,

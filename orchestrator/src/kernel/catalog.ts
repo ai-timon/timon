@@ -49,7 +49,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/kanban', name: './plugins-bundled/kanban/index.js', tier: 'std', recommends: { git: 'code, review and merge tasks of a git project are refused' } },
   { id: '@timon/git', name: './plugins-bundled/git/index.js', tier: 'std', requires: ['git'] },
   { id: '@timon/kanban-code', name: './plugins-bundled/kanban-code/index.js', tier: 'dev', requires: ['git'], licensed: true, dependsOn: ['@timon/kanban', '@timon/git'] },
-  { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std', dependsOn: ['@timon/kanban'] },
   { id: '@timon/agent-chat', name: './plugins-bundled/agent-chat/client.js', tier: 'std', clientOnly: true },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },

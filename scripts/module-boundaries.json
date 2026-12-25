@@ -157,7 +157,6 @@
       "components/task-form/task-form.tsx -> plugins-client/kanban/pipeline-types.ts",
       "components/theme-provider.tsx -> plugins-client/ui-theme-variants.ts",
       "components/widget-host/use-widget-style.ts -> plugins-client/ui-theme-variants.ts",
-      "lib/agent-rename.ts -> plugins-client/triggers/model.ts",
       "lib/chat-entry.ts -> plugins-client/agent-chat/instances.ts",
       "lib/error-to-agent.ts -> plugins-client/agent-chat/instances.ts",
       "lib/glass-profiles.ts -> plugins-client/ui-theme-variants.ts",

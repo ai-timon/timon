@@ -12,17 +12,18 @@
 /** The runtime names of `system-kit.ts`, held to it by `system-kit.test.ts`. */
 const SYSTEM_NAMES = [
   'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'Badge',
-  'BrowserProfileSelect', 'ChatLink', 'chatMissionHref', 'ConnectorCards', 'connectorCategories', 'ConversationView', 'copyToClipboard',
-  'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'fetchTerminalStatus', 'FileContextMenu', 'formatDuration', 'formatTokens',
-  'humanAge', 'installPackageStyles', 'ISLAND_ICON_TERMINAL', 'islandTabOf', 'Link', 'machineScopedStorage', 'machineSessionStorage',
-  'mdToSafeHtml', 'MissionSpansTimeline', 'ModelPickerPopover', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat',
-  'openTerminalWindow', 'pickableServers', 'pipelineOptionName', 'pipelineRefusal', 'planPipelineOptions', 'postProjectAction',
-  'readAnnotationAttachment', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording',
-  'responseErrorMessage', 'RunStatusBadge', 'safeJson', 'scopedToPackage', 'scopeFromKey', 'scopeKey', 'SegControl', 'settingsPath', 'sharedGet',
-  'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle', 'sseOn', 'taskModelPick', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'thinkingBarFor',
-  'thinkingValues', 'toast', 'TraceTimeline', 'UiDocumentNote', 'updateBrowserAnnotationState', 'useAgentLabels', 'useChatProject',
-  'useChatRail', 'useColorScheme', 'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useSettingsNavigation', 'useStoredLayout',
-  'useWorkspaceLayout', 'whileModuleOption', 'whileZoneVisible', 'workspaceRowHandover',
+  'BrowserProfileSelect', 'ChatLink', 'chatMissionHref', 'ChipToggles', 'ConnectorCards', 'connectorCategories', 'ConversationView',
+  'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'dateTimeFormat', 'detectTerminalPlatform', 'fetchTerminalStatus',
+  'FileContextMenu', 'formatDuration', 'formatTokens', 'humanAge', 'installPackageStyles', 'ISLAND_ICON_TERMINAL', 'islandTabOf',
+  'isModuleExplicitlyOn', 'isModuleOn', 'Link', 'machineScopedStorage', 'machineSessionStorage', 'mdToSafeHtml', 'MissionSpansTimeline',
+  'ModelPickerPopover', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen', 'openChat', 'openTerminalWindow', 'parseJsonList',
+  'pickableServers', 'pipelineOptionName', 'pipelineRefusal', 'planPipelineOptions', 'postProjectAction', 'readAnnotationAttachment',
+  'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'responseErrorMessage', 'RunStatusBadge',
+  'safeJson', 'scopedToPackage', 'scopeFromKey', 'scopeKey', 'SegControl', 'settingsPath', 'sharedGet', 'Sheet', 'SheetContent', 'SheetHeader',
+  'SheetTitle', 'sseOn', 'taskModelPick', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'thinkingBarFor', 'thinkingValues', 'toast', 'TraceTimeline',
+  'UiDocumentNote', 'updateBrowserAnnotationState', 'useAgentLabels', 'useCapabilities', 'useChatProject', 'useChatRail', 'useColorScheme',
+  'useIslandBus', 'usePathname', 'useProjects', 'useRouter', 'useSettingsNavigation', 'useStoredLayout', 'useWorkspaceLayout', 'whileModuleOff',
+  'whileModuleOption', 'whileZoneVisible', 'workspaceRowHandover',
 ] as const;
 
 export const PLATFORM_MODULE_SOURCES: Record<string, string> = {

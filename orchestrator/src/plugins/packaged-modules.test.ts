@@ -48,6 +48,7 @@ const { getBrowserRecording, saveBrowserRecording } = await import('../browser-r
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
 const { createRoutine } = await import('../routines.js');
+const { getTriggerRow, insertTrigger } = await import('../triggers/store.js');
 const { addVault, declaredVaults } = await import('../vault-root.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
@@ -186,6 +187,18 @@ const PACKAGES: Package[] = [
     seed() {
       upsertMcp({ id: 'app-linear', name: 'app-linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp' }, appSlug: 'linear' });
       return () => assert.equal(getMcp('app-linear')?.app_slug, 'linear', 'the connected server is still there');
+    },
+  },
+  {
+    module: '@timon/triggers',
+    route: '/api/triggers',
+    seed() {
+      const row = insertTrigger({
+        name: 'Morning', slug: null, source: 'schedule', enabled: true, config: { cron: '0 9 * * *' }, filter: null,
+        actions: [{ type: 'notify', title: 'Hello' }], secret: null, ownerUserId: null, createdBy: 'user', creatorAgent: null, actingAgent: null,
+        grants: ['*'], nextRunAt: null,
+      });
+      return () => assert.equal(getTriggerRow(row.id)?.name, 'Morning');
     },
   },
   {
