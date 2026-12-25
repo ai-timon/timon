@@ -51,7 +51,7 @@ A row shows the plugin's name, description and version, with one action. A disab
 
 - **To check**: what should run and does not (not loaded, altered files, revoked, refused for another reason, or waiting for your approval), each with the reason. **View** opens its page.
 - **To update**: the installed and the new version, with the first line of what changed. **Update** shows what the version asks for before installing it. **Update all** applies, one after the other, only the updates that ask for nothing new. The others stay listed with **Needs your approval**: give it one by one. An update that fails says why on its row and does not stop the following ones.
-- **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**.
+- **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**. A built-in plugin this machine cannot run (Docker without a container engine, for example) is **Off**, and its row says what is missing.
 - **Removed**: the plugins shipped with Timon that you uninstalled, each with **Reinstall**. Only a superadmin sees this group.
 
 Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest.
@@ -62,7 +62,7 @@ The area's search narrows the list by name. When nothing matches, **Search the w
 
 These are the parts the rest stands on: accounts, agents, missions, settings, secrets, the marketplace, updates and the interface itself. Everything else that ships with Timon, the Kanban included, is a [built-in plugin](#built-in-plugins) you can uninstall.
 
-**Timon modules** groups the parts of Timon by use: **Work**, **Chat and widgets**, **Connections**, **Browser and machine** and **Foundation**. A module Timon needs says **Always on**. A module that does not run says why: your licence does not include it, this machine lacks something it needs, or another module must be turned on first.
+**Timon modules** groups the parts of Timon by use: **Work**, **Connections** and **Foundation**. A module Timon needs says **Always on**. A module that does not run says why: your licence does not include it, this machine lacks something it needs, or another module must be turned on first.
 
 ## Enable or disable
 

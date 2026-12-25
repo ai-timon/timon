@@ -9,18 +9,16 @@ import { moduleOffCause } from './module-off-reason';
 import { t } from './i18n';
 import { pluginGalleryLabel, type PluginPublic } from './plugin-gallery';
 
-export const MODULE_GROUPS = ['work', 'chat', 'connections', 'machine', 'foundation'] as const;
+export const MODULE_GROUPS = ['work', 'connections', 'foundation'] as const;
 export type ModuleGroup = (typeof MODULE_GROUPS)[number];
 
 const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   work: [
     'agents', 'missions',
   ],
-  chat: [],
   connections: [
     'backends', 'marketplace',
   ],
-  machine: [],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
     'web-app', 'updates',
