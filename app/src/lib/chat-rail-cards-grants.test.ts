@@ -25,7 +25,6 @@ const restricted = (widgets: string[], plugins: string[] = []): Capabilities['su
 
 const CARDS: readonly { plugin: string; short: string; keys: readonly string[] }[] = [
   { plugin: '@timon/missions', short: 'missions', keys: ['Missions', 'agent-todos', 'mission'] },
-  { plugin: '@timon/workflows', short: 'workflows', keys: ['trace'] },
 ];
 
 test('a role that opens the chat without any grant sees no card', async () => {

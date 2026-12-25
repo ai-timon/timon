@@ -174,22 +174,6 @@
         "label": "Missies",
         "description": "Start, volgt en legt missies vast. Pagina's: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Projecten",
-        "description": "Projectregister: cwd, rollen en de koppeling van een map aan een agent."
-      },
-      "@timon/notifications": {
-        "label": "Meldingen",
-        "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
-      },
       "@timon/browser-embedded": {
         "label": "Ingebouwde browser",
         "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
@@ -201,18 +185,6 @@
       "@timon/marketplace": {
         "label": "Plugincatalogus",
         "description": "Doorzoekt de online catalogus van plugins op timon-ai.com, ondertekend door Timon, en bewaart die voor offline gebruik. Uitgeschakeld maakt niets contact met de site en toont Marketplace alleen de geïnstalleerde plugins."
-      },
-      "@timon/telemetry": {
-        "label": "Gebruiksstatistieken",
-        "description": "Stuurt anonieme gebruiksstatistieken naar het Timon-team: welke functies worden gebruikt, hoe beurten verlopen, waar de configuratie stokt. Nooit je inhoud, namen of paden. Kan worden uitgezet in de privacyinstellingen."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projecten",
-        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
       }
     },
     "install": {
@@ -610,6 +582,34 @@
       "bots": {
         "label": "TIMs",
         "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
+      },
+      "agents-projects": {
+        "label": "Agents · Projecten",
+        "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
+      },
+      "notifications": {
+        "label": "Meldingen",
+        "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
+      },
+      "telemetry": {
+        "label": "Gebruiksstatistieken",
+        "description": "Stuurt anonieme gebruiksstatistieken naar het Timon-team: welke functies worden gebruikt, hoe beurten verlopen, waar de configuratie stokt. Nooit je inhoud, namen of paden. Kan worden uitgezet in de privacyinstellingen."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Native triggers: een planning, een webhook of een interne gebeurtenis voert een TO DO-idee, een agenttaak of een melding uit."
+      },
+      "projects": {
+        "label": "Projecten",
+        "description": "Je projecten in één oogopslag, hun activiteit en verbruik."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
       }
     }
   },

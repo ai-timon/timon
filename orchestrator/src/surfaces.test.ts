@@ -191,10 +191,10 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
 });
 
 /** TODO #645: each remaining card of the chat's rails has a grant the role editor can offer. */
-test('every card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
+test('a card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const modules = ['@timon/missions', '@timon/workflows'];
+  const modules = ['@timon/missions'];
   const gallery = modules.map((id) => toPublicBundled(row(id)));
   for (const id of modules) {
     const short = id.slice('@timon/'.length);
@@ -367,6 +367,19 @@ test('a grant for the former Routines page holds without the routines package', 
   assert.equal((await import('./users/permission-catalog.js')).surfaceActions([]).filter((a) => a.permission === 'page:/routines').length, 1);
 });
 
+test('a role written for the former Routines page still receives the code of the page it became', () => {
+  const page = (id: string, route: string | null): PluginPublic => ({ ...kanban, id, source: 'third-party', kind: ['page'], route, slots: ['nav.item', 'page'] });
+  for (const permission of ['page:/routines', 'nav:routines']) {
+    const viewer = { ...ada, permissions: [permission] };
+    for (const plugin of [page('triggers', '/triggers'), page('routines', null)]) {
+      assert.equal(pluginVisible(plugin, viewer), true, `${plugin.id} with ${permission}`);
+      assert.equal(thirdPartyAssetVisible(viewer, plugin.id), true, `${plugin.id} with ${permission}`);
+      assert.equal(thirdPartyPluginVisible(viewer, plugin.id), false, 'its host half stays behind `plugin:<id>`');
+    }
+    assert.equal(pluginVisible(page('workflows', '/workflows'), viewer), false);
+  }
+});
+
 test('attachSurfaces keeps the original payload and adds `surfaces`', () => {
   const payload = { edition: 'expert', modules: [{ id: '@timon/kanban', active: true }] };
   const out = attachSurfaces(payload, ada, [kanban]);
@@ -450,6 +463,41 @@ test('the line a former module paints on the projects follows the projects, not 
   const card = plugin({ id: 'docker-supervision', slots: ['chat.right.widget', 'project.signal'] });
   assert.equal(pluginVisible(card, holding('page:/agents')), false);
   assert.equal(pluginVisible(plugin({ id: 'acme-ci', kind: ['behavior'], slots: ['project.signal'] }), holding('page:/agents')), false);
+});
+
+test('the view a former module paints on the Agents page follows that page, without opening the rest of the package', () => {
+  const projects = plugin({ id: 'agents-projects', kind: ['page'], route: '/projects', slots: ['nav.item', 'agents.view'] });
+  const company = plugin({ id: 'company', kind: ['page'], route: '/company', slots: ['page', 'agents.view'] });
+  const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
+  const seen = (row: typeof projects, ...permissions: string[]) => {
+    const viewer = holding(...permissions);
+    const served = thirdPartyAssetVisible(viewer, row.id, [...row.kind, `page:${row.route}`, 'agents.view']);
+    assert.equal(served, pluginVisible(row, viewer), `${row.id}, ${permissions}: its code follows its view`);
+    return served;
+  };
+  const surfaces = (row: typeof projects, ...permissions: string[]) => {
+    const view = surfacesForViewer(holding(...permissions), [row]);
+    assert.ok(!view.all);
+    return view;
+  };
+  for (const grant of ['page:/agents', 'page:/projects', 'page:/agents?view=projects', 'plugin:@timon/agents-projects']) assert.equal(seen(projects, grant), true, grant);
+  assert.equal(seen(projects, 'page:/chat'), false);
+  assert.ok(surfaces(projects, 'page:/agents?view=projects').pages.includes('/agents?view=projects'), 'a role written for the address of the view keeps it');
+  assert.ok(!surfaces(projects, 'page:/agents?view=projects').pages.includes('/agents'), 'and gets no other view');
+  // The chart shows on the Agents page; its own page stays shut.
+  assert.equal(seen(company, 'page:/agents'), true);
+  assert.deepEqual([surfaces(company, 'page:/agents').plugins, surfaces(company, 'page:/agents').pages], [[], ['/agents']]);
+  // A stranger's view keeps its curtain.
+  assert.equal(pluginVisible(plugin({ id: 'acme-orbit', kind: ['behavior'], slots: ['agents.view'] }), holding('page:/agents')), false);
+});
+
+test('the page grant that showed the Projects card still shows it, its menu grant still does not', () => {
+  const card = plugin({ id: 'projects', kind: ['widget'], slots: ['cockpit.widget'] });
+  const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
+  for (const [grant, sees] of [['page:/projects', true], ['widget:projects', true], ['plugin:@timon/projects', true], ['nav:projects', false], ['page:/agents', false]] as const) {
+    assert.equal(pluginVisible(card, holding(grant)), sees, grant);
+    assert.equal(thirdPartyAssetVisible(holding(grant), 'projects', card.kind), sees, `${grant}: its code follows`);
+  }
 });
 
 test('a role written for a module still opens the package it became, and only that one', () => {

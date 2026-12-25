@@ -1,8 +1,5 @@
 {
   "agentsGrid": {
-    "showProject": "Réafficher ce projet",
-    "hideProject": "Masquer ce projet de la grille",
-    "openAgent": "Ouvrir {name}",
     "noOrchestrator": "Aucun agent orchestrateur pour ce projet",
     "noOrchestratorNothingToOpen": "Aucun agent orchestrateur — rien à ouvrir",
     "noWorkingDirectory": "pas de working directory",
@@ -15,19 +12,6 @@
     "dockerContainers": "Conteneurs Docker",
     "publish": "Publier",
     "push": "Push {count}",
-    "filterProject": "Filtrer un projet…",
-    "hideHiddenProjects": "Masquer à nouveau les projets mis de côté",
-    "showHiddenProjects": "Afficher les projets masqués",
-    "hiddenProjects": "masqués · {count}",
-    "hideArchivedProjects": "Masquer à nouveau les projets archivés",
-    "showArchivedProjects": "Afficher les projets archivés",
-    "archivedProjects": "archivés · {count}",
-    "loading": "Chargement…",
-    "noMatchingProject": "Aucun projet ne correspond au filtre.",
-    "workspaceBar": {
-      "label": "Workspaces",
-      "all": "Tous"
-    },
     "newTask": "Nouvelle tâche",
     "newProject": "Nouveau projet",
     "newAgent": "Nouvel agent",
@@ -35,55 +19,18 @@
     "mainAgentFallback": "l'agent principal",
     "card": {
       "open": "Ouvrir {name}",
-      "actions": "Actions du projet {name}",
-      "edit": "Modifier le projet",
-      "hidden": "Masqué de la grille",
-      "archived": "Archivé",
       "activeAgo": "actif il y a {age}",
       "noActivity": "aucune activité",
-      "agentTip": "{name} · {role}",
-      "moreAgents": "{count, plural, one {# autre agent} other {# autres agents}}",
-      "atWork": "{count, plural, one {# agent au travail} other {# agents au travail}}",
-      "openTerminal": "Ouvrir un terminal dans son dossier",
-      "terminalRefused": "Aucun terminal ne peut s'ouvrir sur cette page.",
-      "decideCommands": "Trancher les commandes en attente avec {name}",
-      "decideCommandsHere": "Ouvrir le projet pour voir les commandes en attente",
       "problem": {
         "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}"
       }
     },
     "band": {
-      "title": "À traiter",
-      "filter": "N'afficher que : {label}",
-      "filterBar": "Filtre actif",
-      "showing": "{count, plural, one {# projet affiché} other {# projets affichés}}",
-      "showAll": "Tout afficher",
       "box": {
         "commandsProjects": "{count, plural, one {projet avec des commandes en attente} other {projets avec des commandes en attente}}"
       },
       "bulk": {
-        "openQueue": "Ouvrir la file",
-        "running": "{done}/{total}…",
-        "done": "{count, plural, one {# projet traité} other {# projets traités}}",
-        "doneWithFailures": "{done} traités · {failed} en échec",
-        "oneByOne": "À confirmer projet par projet"
-      },
-      "sort": {
-        "label": "Tri",
-        "current": "Tri : {mode}",
-        "activity": "Activité",
-        "urgency": "Urgence",
-        "name": "Nom"
-      },
-      "layout": {
-        "label": "Affichage",
-        "cards": "Cartes",
-        "list": "Liste"
-      },
-      "signals": {
-        "label": "Indications",
-        "show": "Afficher les indications (git, conteneurs…)",
-        "hide": "Masquer les indications (git, conteneurs…)"
+        "openQueue": "Ouvrir la file"
       }
     }
   }

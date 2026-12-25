@@ -38,6 +38,7 @@ const { inventory } = await import('./install.js');
 const { resolveId } = await import('./toggle.js');
 const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
+const { createNotification } = await import('../notifications.js');
 const { addMemoryRule } = await import('../memory-rule-add.js');
 const { createBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
@@ -47,9 +48,11 @@ const { TimonConfigSchema } = await import('../config/schema.js');
 const { readMeta, writeMeta } = await import('../projects.js');
 const { getBrowserRecording, saveBrowserRecording } = await import('../browser-recordings.js');
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
+const { getMachineById, machineToken, savePairedMachine } = await import('../machines/store.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
 const { getGoogleAccountRow, saveGoogleAccountRow } = await import('../google-accounts-store.js');
 const { createRoutine } = await import('../routines.js');
+const { getTriggerRow, insertTrigger } = await import('../triggers/store.js');
 const { addVault, declaredVaults } = await import('../vault-root.js');
 const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
@@ -96,6 +99,26 @@ const channelConfig = () => {
   writeFileSync(file, '{"type":"telegram"}');
   return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
 };
+/** A computer of the fleet, its device token sealed in the vault. */
+const aPairedMachine = () => {
+  resolveMasterKey({ keyring: null });
+  const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+  const { row } = savePairedMachine({
+    ownerUserId: owner.id, name: 'NAS', url: `https://${randomUUID()}.example.test`, token: 'tdev_cycle', remoteDeviceId: 'dev-1',
+    remoteUser: { email: 'a@example.test', name: 'A', is_superadmin: false },
+  });
+  return () => assert.equal(machineToken(getMachineById(row.id)!), 'tdev_cycle', 'the machine is still paired');
+};
+/** A workflow as it is drawn: its draft, before any version. */
+const workflowRow = () => {
+  const id = randomUUID();
+  const now = Date.now();
+  dbApi.insertWorkflow({
+    id, slug: `cycle-${id.slice(0, 8)}`, name: 'Cycle', description: null, project: null, owner_user_id: null,
+    draft: '{"schemaVersion":1,"nodes":[],"edges":[],"variables":[],"settings":{}}', published_version: null, enabled: 1, created_at: now, updated_at: now, agent_name: null,
+  });
+  return () => assert.equal(dbApi.getWorkflow(id)?.name, 'Cycle', 'the workflow is still there');
+};
 const aRule = () => {
   const { id } = addMemoryRule({ scope: 'global', kind: 'pitfall', text: `cycle ${randomUUID()}` }) as { id: number };
   return () => assert.equal(dbApi.getRule(id)?.id, id, 'the rule is still there');
@@ -121,6 +144,18 @@ const theBoard = () => {
     assert.equal(dbApi.getTask(task)?.status, 'DONE', 'the task is still there');
   };
 };
+/** The projects belong to the foundation: uninstalling the card keeps them all, and their settings. */
+const aProject = () => {
+  const slug = `cycle-${randomUUID().slice(0, 8)}`;
+  writeMeta(slug, { name: 'Cycle' });
+  return () => assert.equal(readMeta(slug).name, 'Cycle', 'the project is still there');
+};
+/** A card, and the setting of the sounds: both wait for the package to come back. */
+const aCard = () => {
+  const card = createNotification({ type: 'report', title: `cycle ${randomUUID()}` });
+  return () => assert.ok(card && dbApi.getNotification(card.id), 'the card is still there');
+};
+
 const PACKAGES: Package[] = [
   { module: '@timon/kanban', route: '/api/tasks', seed: theBoard },
   { module: '@timon/kanban-code', route: 'POST /api/tasks/cycle/worktree', seed: theBoard },
@@ -173,6 +208,9 @@ const PACKAGES: Package[] = [
     },
   },
   { module: '@timon/orchestrator-self', route: '/api/orchestrator/self', seed: nothingStored },
+  { module: '@timon/notifications', route: '/api/notifications', seed: aCard },
+  { module: '@timon/projects', route: '/api/projects/activity', seed: aProject },
+  { module: '@timon/agents-projects', route: null, seed: nothingStored },
   { module: '@timon/bots', route: null, seed: nothingStored },
   { module: '@timon/company', route: null, seed: orgChart, offByDefault: { ui: true } },
   { module: '@timon/agent-chat', route: null, seed: agentChatCards },
@@ -182,11 +220,13 @@ const PACKAGES: Package[] = [
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
+  { module: '@timon/workflows', route: '/api/workflows', seed: workflowRow },
   { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
   { module: '@timon/memory', route: '/api/memory/rules', seed: aRule },
   { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },
   { module: '@timon/resources-guard', route: null, seed: nothingStored },
+  { module: '@timon/machines', route: '/api/machines', seed: aPairedMachine, offByDefault: true },
   { module: '@timon/telegram', route: null, seed: channelConfig, offByDefault: true },
   {
     module: '@timon/todo-outcomes',
@@ -215,6 +255,18 @@ const PACKAGES: Package[] = [
     },
   },
   {
+    module: '@timon/triggers',
+    route: '/api/triggers',
+    seed() {
+      const row = insertTrigger({
+        name: 'Morning', slug: null, source: 'schedule', enabled: true, config: { cron: '0 9 * * *' }, filter: null,
+        actions: [{ type: 'notify', title: 'Hello' }], secret: null, ownerUserId: null, createdBy: 'user', creatorAgent: null, actingAgent: null,
+        grants: ['*'], nextRunAt: null,
+      });
+      return () => assert.equal(getTriggerRow(row.id)?.name, 'Morning');
+    },
+  },
+  {
     module: '@timon/routines',
     route: '/api/routines',
     seed() {
@@ -231,6 +283,14 @@ const PACKAGES: Package[] = [
       resolveMasterKey({ keyring: null });
       assert.equal(saveGoogleAccountRow('0123456789abcdef/1', '{"sub":"1"}'), true);
       return () => assert.equal(getGoogleAccountRow('0123456789abcdef/1'), '{"sub":"1"}', 'the account is still there');
+    },
+  },
+  {
+    module: '@timon/telemetry',
+    route: '/api/telemetry/preference',
+    seed() {
+      dbApi.setSetting('TIMON_TELEMETRY', '0');
+      return () => assert.equal(dbApi.getAllSettings().TIMON_TELEMETRY, '0', 'the refusal to share is still there');
     },
   },
 ];

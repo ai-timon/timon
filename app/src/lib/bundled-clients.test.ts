@@ -14,9 +14,7 @@ import { NAV_SECONDARY_ORDER } from '@/plugins-client/nav';
 import {
   isNavSurfaceAllowed,
   isPageSurfaceAllowed,
-  isProductPageOn,
   isWidgetSurfaceAllowed,
-  PAGE_MODULE,
   type Capabilities,
 } from './capabilities';
 
@@ -45,7 +43,7 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
   mountBundledClients(null);
   const entries = slotEntries('nav.item');
   // Named, not counted: an entry whose module became a package comes with that package.
-  for (const href of ['/', '/agents', '/multichat', '/activity', '/workflows', '/plugins']) {
+  for (const href of ['/', '/agents', '/multichat', '/activity', '/plugins']) {
     assert.ok(entries.some((e) => e.key === href), `no entry for ${href}`);
   }
   // One entry for plugins, connectors and skills.
@@ -64,10 +62,10 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
 test('a module switched off takes its nav entry away', () => {
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/workflows', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/missions', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/workflows'), false);
-  assert.equal(slotEntries('nav.item').some((e) => e.key === '/multichat'), true);
+  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'), false);
+  assert.equal(slotEntries('nav.item').some((e) => e.key === '/agents'), true);
 });
 
 test('a zone hidden by config takes the entry away without touching the module', () => {
@@ -145,13 +143,10 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/missions:egress', 'Mission network', 'chat.right.widget', 320, 160],
       // What the open mission received at launch and did with secrets since.
       ['plugin:@timon/missions:secrets', 'Mission secrets', 'chat.right.widget', 280, 140],
-      ['plugin:@timon/projects:overview', 'Projects overview', 'gauche', 300, 150],
       // No Dreams tile: the module holds back its surfaces for the beta
       // as long as its `ui` option is not true (see the dedicated test below).
-      ['plugin:@timon/workflows:workflow-runs', 'Workflow runs', 'gauche', 240, 140],
       // The bell: one widget, first placed on the top bar's line; a button in
       // a sidebar, a card of the dropdown's list in a wide zone.
-      ['plugin:@timon/notifications:bell', 'Notification bell', 'topbar.widget', 320, 160],
       // Home card while no Chrome profile is connected (it hides itself once one is).
       ['plugin:@timon/chrome-extension:connect', 'Connect Chrome', 'gauche', 220, 150],
     ],
@@ -207,23 +202,6 @@ test('every tile registers with a key: without one, a card loses its place on re
   for (const entry of slotEntries('cockpit.widget')) {
     assert.ok(entry.key, `${entry.pluginId} registers a widget without a key`);
   }
-});
-
-test('a disableable product page follows its module, a core page does not', () => {
-  // `/notifications` stays a Next route on purpose (see its own page.tsx):
-  // it must render outside `ui-layout`, so it cannot be a `page`-slot
-  // occupant, which only exists as a child of the `root` it declares.
-  assert.equal(PAGE_MODULE['/notifications'], '@timon/notifications');
-  assert.equal(PAGE_MODULE['/settings'], undefined);
-  assert.equal(PAGE_MODULE['/users'], undefined, 'account administration is a plugin page now');
-  const off = capabilities({
-    modules: [
-      { id: '@timon/notifications', tier: 'std', active: false, reason: 'disabled in timon.config.json', missing: [] },
-    ],
-  });
-  assert.equal(isProductPageOn(off, '/notifications'), false);
-  assert.equal(isProductPageOn(off, '/settings'), true);
-  assert.equal(isProductPageOn(null, '/notifications'), true, 'caps not loaded yet: show, do not flash empty');
 });
 
 function employeeCaps(): Capabilities {
@@ -329,12 +307,12 @@ test('SlotRoot occupies root once the layout surface is granted', () => {
 
 test('denying the layout surface does not filter other bundled halves', () => {
   mountLayout();
-  mountBundledClients(restrictedLayoutCaps([], { pages: ['/workflows'], nav: ['workflows'] }));
+  mountBundledClients(restrictedLayoutCaps([], { pages: ['/multichat'], nav: ['multichat'] }));
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === UI_LAYOUT_MODULE), false);
   assert.equal(
-    slotEntries('nav.item').some((e) => e.pluginId === '@timon/workflows'),
+    slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'),
     true,
-    'workflows is not a layout: the layout curtain must not skip it',
+    'missions is not a layout: the layout curtain must not skip it',
   );
 });
 
@@ -349,42 +327,32 @@ test('a widget grant opens the card, not a nav entry to a forbidden page (TODO #
   assert.equal(isNavSurfaceAllowed(wholePackage, '/multichat', '@timon/missions'), true);
 });
 
-test('an employee without the surface grant does not see workflows, settings, or the cards of the agents', () => {
+test('an employee without the surface grant does not see the parallel chats, the secrets, settings, or the cards of the agents', () => {
   const caps = employeeCaps();
   assert.equal(isPageSurfaceAllowed(caps, '/'), true);
   assert.equal(isPageSurfaceAllowed(caps, '/chat'), true);
-  assert.equal(isPageSurfaceAllowed(caps, '/workflows'), false);
+  assert.equal(isPageSurfaceAllowed(caps, '/secrets'), false);
   assert.equal(isPageSurfaceAllowed(caps, '/settings'), false);
-  assert.equal(isProductPageOn(caps, '/settings'), false);
-  assert.equal(isNavSurfaceAllowed(caps, '/workflows', '@timon/workflows'), false);
+  assert.equal(isNavSurfaceAllowed(caps, '/multichat', '@timon/missions'), false);
   assert.equal(isNavSurfaceAllowed(caps, '/', '@timon/ui-layout'), true);
   assert.equal(isWidgetSurfaceAllowed(caps, '@timon/agents', 'injections'), false);
 
   mountLayout();
   mountBundledClients(caps);
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/workflows'), false);
+  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'), false);
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/ui-layout'), true);
-  assert.equal(slotEntry('page', '/workflows'), null);
+  assert.equal(slotEntry('page', '/secrets'), null);
   assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/agents'), false);
 });
 
 test('superadmin-shaped capabilities (`surfaces.all`) keep every product surface', () => {
   const caps = capabilities({ surfaces: { all: true } });
-  assert.equal(isPageSurfaceAllowed(caps, '/workflows'), true);
+  assert.equal(isPageSurfaceAllowed(caps, '/secrets'), true);
   assert.equal(isPageSurfaceAllowed(caps, '/settings'), true);
   mountLayout();
   mountBundledClients(caps);
-  assert.equal(slotEntry('page', '/workflows')?.pluginId, '@timon/workflows');
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/workflows'), true);
-});
-
-test('pages extracted into the `page` slot are not in PAGE_MODULE: they disappear on their own', () => {
-  // These used to need this table too (module-page-gate.tsx). They no
-  // longer do: each is a plugin now, registered by its module's client
-  // half, and the catch-all is its off-switch.
-  for (const route of ['/dreams', '/kanban', '/routines', '/memory', '/secrets', '/brain']) {
-    assert.equal(PAGE_MODULE[route], undefined, route);
-  }
+  assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
+  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'), true);
 });
 
 
@@ -393,61 +361,13 @@ test('pages extracted into the `page` slot are not in PAGE_MODULE: they disappea
 test('extracted product pages occupy the `page` slot at their own route, and only while on', () => {
   mountLayout();
   mountBundledClients(null);
-  assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
-  assert.equal(slotEntry('page', '/routines')?.pluginId, '@timon/triggers', 'the former address redirects');
   assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
 
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/triggers', tier: 'std', active: false, reason: null, missing: [] }, { id: '@timon/routines', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/secrets-vault', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntry('page', '/triggers'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
-});
-
-// ── Triggers: the Routines page renamed, held by `@timon/triggers` ──────────
-
-test('the Triggers page belongs to triggers; routines stand in only when it is off', () => {
-  const owner = (key: string) => slotEntry('page', key)?.pluginId ?? null;
-  const navOf = (id: string) => slotEntries('nav.item').filter((e) => e.pluginId === id).length;
-  const mod = (id: string, active: boolean) => ({ id, tier: 'std' as const, active, reason: null, missing: [] });
-
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', true), mod('@timon/routines', true)] }));
-  assert.equal(owner('/triggers'), '@timon/triggers');
-  assert.equal(owner('/routines'), '@timon/triggers');
-  assert.equal(navOf('@timon/triggers'), 1);
-  assert.equal(navOf('@timon/routines'), 0, 'one entry for the renamed page, not two');
-
-  // A Free licence minted before the module existed: routines keep a page.
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false), mod('@timon/routines', true)] }));
-  assert.equal(owner('/triggers'), '@timon/routines');
-  assert.equal(owner('/routines'), '@timon/routines');
-  assert.equal(navOf('@timon/routines'), 1);
-
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false), mod('@timon/routines', false)] }));
-  assert.equal(owner('/triggers'), null);
-  assert.equal(owner('/routines'), null);
-
-  // The routines package removed: the capabilities no longer name it.
-  mountLayout();
-  mountBundledClients(capabilities({ modules: [mod('@timon/triggers', false)] }));
-  assert.equal(owner('/triggers'), null);
-  assert.equal(owner('/routines'), null);
-  assert.equal(navOf('@timon/routines'), 0);
-});
-
-test('a grant written for the former Routines page still opens the Triggers page', () => {
-  const restricted = (pages: string[], nav: string[]) => capabilities({ surfaces: {
-    pages, nav, widgets: [], plugins: [], themes: [], layouts: [],
-  } });
-  mountLayout();
-  mountBundledClients(restricted(['/routines'], ['routines']));
-  assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers');
-  mountLayout();
-  mountBundledClients(restricted([], []));
-  assert.equal(slotEntry('page', '/triggers'), null);
+  assert.equal(slotEntry('page', '/secrets'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
 });
 
 test('the retired mail placement is ignored without a gap or a transfer to the third-party widget', () => {
@@ -472,64 +392,4 @@ test('the retired mail placement is ignored without a gap or a transfer to the t
   const widget = installed.find((entry) => entry.id === 'plugin:old-mail:old-mail');
   assert.ok(widget);
   assert.notEqual(widget.hauteur, retired.hauteur, 'the new widget uses its own defaults');
-});
-
-// ---- Machines (TODO #329): a half anchored on this computer ----------------
-
-const MACHINES = '@timon/machines';
-const machinesModule = (active: boolean) => capabilities({
-  modules: [{ id: MACHINES, tier: 'opt', active, reason: active ? null : 'off by default', missing: [] }],
-});
-const machinesSurfaces = () => ({
-  footer: slotEntries('nav.footer').some((e) => e.pluginId === MACHINES),
-  settings: slotEntries('settings.section').some((e) => e.pluginId === MACHINES),
-});
-
-/** The page as rendered for machine `id` (`<html data-timon-machine>`). */
-function onMachine<T>(id: string, run: () => T): T {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: { documentElement: { getAttribute: (name: string) => (name === 'data-timon-machine' ? id : null) } },
-  });
-  try {
-    return run();
-  } finally {
-    if (saved) Object.defineProperty(globalThis, 'document', saved);
-    else Reflect.deleteProperty(globalThis, 'document');
-  }
-}
-
-test('Machines on this computer: its switcher and settings follow the local module', () => {
-  mountLayout();
-  const off = mountBundledClients(machinesModule(false));
-  assert.deepEqual(machinesSurfaces(), { footer: false, settings: false });
-  off();
-  const on = mountBundledClients(machinesModule(true));
-  assert.deepEqual(machinesSurfaces(), { footer: true, settings: true });
-  on();
-});
-
-test('Machines is never shown on a guess: capabilities not loaded, or silent about it', () => {
-  mountLayout();
-  const unloaded = mountBundledClients(null);
-  assert.deepEqual(machinesSurfaces(), { footer: false, settings: false });
-  unloaded();
-  const silent = mountBundledClients(capabilities());
-  assert.deepEqual(machinesSurfaces(), { footer: false, settings: false });
-  silent();
-});
-
-test('on a remote machine without the plugin, the switcher and the way back stay', () => {
-  mountLayout();
-  // The capabilities are the remote's: there, the module is off.
-  const dispose = onMachine('vps', () => mountBundledClients(machinesModule(false)));
-  assert.deepEqual(machinesSurfaces(), { footer: true, settings: true });
-  // Other halves still follow the remote's capabilities.
-  dispose();
-  const workflowsOff = onMachine('vps', () => mountBundledClients(capabilities({
-    modules: [{ id: '@timon/workflows', tier: 'std', active: false, reason: null, missing: [] }],
-  })));
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/workflows'), false);
-  workflowsOff();
 });

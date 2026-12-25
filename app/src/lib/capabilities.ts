@@ -100,28 +100,6 @@ const ZONE_MODULE: Record<string, string> = {
   'nav.terminal': '@timon/terminal-web',
 };
 
-/**
- * Product pages that still live as Next routes, keyed by path. A disableable
- * module owns the page: switching it off must not keep a shell that fetches
- * a daemon route that is no longer there ("could not load dreams").
- *
- * Every other extractable page has moved to a `page`-slot plugin (Phase U):
- * `/dreams`, `/kanban`, `/git`, `/triggers` (and its `/routines` redirect), `/memory`,
- * `/secrets`, `/brain`. Each disappears on its own when its module is off —
- * the catch-all shows "unknown route" for it exactly like a third-party
- * plugin — so this table would be a second, redundant way to hide it.
- *
- * `/notifications` stays here on purpose: it renders its own `TopBar` and
- * must work even with `ui-layout` off (reachable in one tap, including on
- * phone, see its own `page.tsx`). The `page` slot only exists as a child of
- * the `root` that `ui-layout` declares, so it cannot host this one. Core
- * pages (`/settings`, `/agents`, `/missions`…) stay out too — they cannot be
- * switched off.
- */
-export const PAGE_MODULE: Record<string, string> = {
-  '/notifications': '@timon/notifications',
-};
-
 let cache: Capabilities | null = null;
 let inFlight: Promise<Capabilities | null> | null = null;
 const listeners = new Set<(c: Capabilities | null) => void>();
@@ -226,13 +204,6 @@ export function isZoneVisible(caps: Capabilities | null, zone: string): boolean 
   return required ? isModuleOn(caps, required) : true;
 }
 
-/** True when this path has no owning module, or that module is running. */
-export function isProductPageOn(caps: Capabilities | null, pathname: string): boolean {
-  if (!isPageSurfaceAllowed(caps, pathname)) return false;
-  const required = PAGE_MODULE[pathname];
-  return required ? isModuleOn(caps, required) : true;
-}
-
 function surfacesUnrestricted(caps: Capabilities | null): boolean {
   if (!caps) return true;
   if (!caps.surfaces) return true;
@@ -285,7 +256,7 @@ const FORMER_PAGES_OF: Readonly<Record<string, readonly string[]>> = {
  * grant of one of its views (`page:/agents?view=projects`, a route the
  * catalogue lists for the module that holds the view), or the grant of a
  * former page that is now one of its views. The route opens, and each view
- * still checks its own grant: `agents-projects.tsx` accepts any of the three,
+ * still checks its own grant: the package `agents-projects` accepts any of the three,
  * the canvas only `/agents`. Never a substitute for `isPageSurfaceAllowed` on
  * what the route holds beside that view.
  */

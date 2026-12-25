@@ -78,10 +78,17 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  * one under `plugins`, and holds the package to the second.
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/projects': 'projects',
+  '@timon/machines': 'machines',
+  '@timon/notifications': 'notifications',
+  '@timon/telemetry': 'telemetry',
+  '@timon/triggers': 'triggers',
+  '@timon/workflows': 'workflows',
   '@timon/google-connector': 'google-connector',
   '@timon/git': 'git',
   '@timon/kanban-code': 'kanban-code',
   '@timon/kanban': 'kanban',
+  '@timon/agents-projects': 'agents-projects',
   '@timon/bots': 'bots',
   '@timon/computer-use': 'computer-use',
   '@timon/routines': 'routines',
@@ -111,15 +118,33 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
   '@timon/docker-supervision': 'docker-supervision',
 });
 
+/**
+ * Pages a role may still name for a package that has another route since: the
+ * Projects view of the Agents page was listed under its address there, a query
+ * the route of a manifest cannot carry.
+ */
+export const FORMER_PACKAGE_PAGES: Readonly<Record<string, string>> = Object.freeze({
+  'agents-projects': '/agents?view=projects',
+});
+
+/**
+ * Pages that opened a module by its route and open the card it became: a role
+ * holding `page:/projects` saw the Projects card, though the page itself is the
+ * Projects view of the Agents page, another package.
+ */
+export const FORMER_PACKAGE_ROUTES: Readonly<Record<string, string>> = Object.freeze({
+  projects: '/projects',
+});
+
 /** Packages shipped switched off: only there does `true` say more than a plugin's own default. */
-const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(['@timon/telegram']);
+const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(['@timon/machines', '@timon/telegram']);
 
 /**
  * Those of them a licence sells one by one (`licensed` in the catalog), by
  * their former id: a licence that names its modules must name them. Written
  * here and not in the manifest, which is a file of the package.
  */
-export const SOLD_PACKAGES: readonly string[] = Object.freeze(['@timon/dreams', '@timon/kanban-code']);
+export const SOLD_PACKAGES: readonly string[] = Object.freeze(['@timon/dreams', '@timon/kanban-code', '@timon/machines']);
 
 /** The catalog id a plugin had while it was a module, `null` for any other. */
 export function formerModuleId(pluginId: string): string | null {

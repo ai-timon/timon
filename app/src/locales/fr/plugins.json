@@ -238,14 +238,6 @@
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
       },
-      "browser-recording": {
-        "label": "Enregistrement du navigateur",
-        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
-      },
-      "todo-outcomes": {
-        "label": "Issues des TODO",
-        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
-      },
       "terminal-web": {
         "label": "Terminal intégré",
         "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
@@ -254,29 +246,9 @@
         "label": "Voix",
         "description": "Lit les réponses à voix haute."
       },
-      "web-push": {
-        "label": "Push web",
-        "description": "Envoie vos notifications sur votre téléphone."
-      },
-      "mcp-apps": {
-        "label": "Connecteurs officiels",
-        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
-      },
       "ui-documents": {
         "label": "Documents dans le chat",
         "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
-      },
-      "routines": {
-        "label": "Routines",
-        "description": "Lance du travail à heures fixes."
-      },
-      "git": {
-        "label": "Git",
-        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
-      "google-connector": {
-        "label": "Google pour les agents",
-        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       },
       "computer-use": {
         "label": "Contrôle de l'ordinateur",
@@ -297,6 +269,26 @@
       "resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."
+      },
+      "browser-recording": {
+        "label": "Enregistrement du navigateur",
+        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
+      },
+      "todo-outcomes": {
+        "label": "Issues des TODO",
+        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
+      },
+      "web-push": {
+        "label": "Push web",
+        "description": "Envoie vos notifications sur votre téléphone."
+      },
+      "mcp-apps": {
+        "label": "Connecteurs officiels",
+        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Lance du travail à heures fixes."
       },
       "vault": {
         "label": "Vault",
@@ -345,6 +337,42 @@
       "bots": {
         "label": "TIMs",
         "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
+      },
+      "agents-projects": {
+        "label": "Agents · Projects",
+        "description": "Vos agents regroupés par projet."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
+      },
+      "google-connector": {
+        "label": "Google pour les agents",
+        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "L'endroit où vos agents vous alertent dans Timon."
+      },
+      "telemetry": {
+        "label": "Statistiques d’usage",
+        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Lance du travail à une heure donnée ou quand un événement survient."
+      },
+      "projects": {
+        "label": "Projets",
+        "description": "Vos projets en un coup d'œil, leur activité et ce qu'ils ont consommé."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Passez l’interface d’une de vos machines Timon à l’autre."
       }
     },
     "modules": {
@@ -392,25 +420,9 @@
         "label": "Missions",
         "description": "Lance, suit et conserve les conversations de vos agents."
       },
-      "@timon/projects": {
-        "label": "Projets",
-        "description": "Relie vos dossiers à des projets et à leurs agents."
-      },
-      "@timon/notifications": {
-        "label": "Notifications",
-        "description": "L'endroit où vos agents vous alertent dans Timon."
-      },
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Lance du travail à une heure donnée ou quand un événement survient."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
       },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
@@ -427,18 +439,6 @@
       "@timon/marketplace": {
         "label": "Catalogue de plugins",
         "description": "Le catalogue de plugins en ligne. Éteint, Timon ne le contacte jamais."
-      },
-      "@timon/telemetry": {
-        "label": "Statistiques d’usage",
-        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Passez l’interface d’une de vos machines Timon à l’autre."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projects",
-        "description": "Vos agents regroupés par projet."
       }
     },
     "install": {

@@ -5,7 +5,6 @@
  * so a test mounts it with `mountBundledClients`, permissions included.
  */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -44,7 +43,7 @@ const packageDir = (name: string): string => resolve(process.cwd(), '..', 'plugi
 const manifestOf = (name: string): Manifest['timon'] => (JSON.parse(readFileSync(join(packageDir(name), 'package.json'), 'utf8')) as Manifest).timon;
 
 /** What the platform serves, and the reading of an import from it. */
-async function platform(name: string): Promise<{ names: string[]; bind: (code: string) => string }> {
+async function platform(name: string): Promise<{ bind: (code: string) => string }> {
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
   const { Slot, SlotKeyed } = await import('@/lib/plugin-host/render');
   const modules: Record<string, unknown> = {
@@ -55,7 +54,6 @@ async function platform(name: string): Promise<{ names: string[]; bind: (code: s
   };
   (globalThis as Record<string, unknown>).__timonPackageModules = modules;
   return {
-    names: Object.keys(modules),
     bind: (code) => code.replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line: string, names: string, module: string) => {
       if (module.startsWith('./')) return line; // a file of the package itself
       if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
@@ -112,23 +110,10 @@ export function packageSources(name: string, files: readonly string[]): Promise<
 }
 
 async function bundleSources<T>(name: string, entry: readonly string[]): Promise<T> {
-  const { build } = createRequire(join(process.cwd(), 'package.json'))('esbuild') as typeof import('esbuild');
-  const dir = packageDir(name);
-  const { names, bind } = await platform(name);
-  const { outputFiles } = await build({
-    stdin: { contents: entry.join('\n'), resolveDir: dir, loader: 'ts' },
-    absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', platform: 'browser', charset: 'utf8', logLevel: 'silent', external: names,
-    jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
-    nodePaths: [resolve(process.cwd(), 'node_modules')],
-    plugins: [{
-      name: 'no-styles',
-      setup(b) {
-        b.onResolve({ filter: /^timon:styles$/ }, () => ({ path: 'styles', namespace: 'timon' }));
-        b.onLoad({ filter: /.*/, namespace: 'timon' }, () => ({ contents: '', loader: 'text' }));
-      },
-    }],
-  });
-  const tmp = writeModules(name, { 'part.js': bind(outputFiles[0]!.text) });
+  const script = pathToFileURL(resolve(process.cwd(), '..', 'scripts', 'build-package.mjs')).href;
+  const { buildSources } = await import(script) as { buildSources(dir: string, entry: readonly string[]): Promise<string> };
+  const { bind } = await platform(name);
+  const tmp = writeModules(name, { 'part.js': bind(await buildSources(packageDir(name), entry)) });
   return await import(pathToFileURL(join(tmp, 'part.js')).href) as T;
 }
 

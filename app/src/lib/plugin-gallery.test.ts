@@ -174,10 +174,10 @@ test('a missing host capability explains without taking the toggle away', () => 
 });
 
 test('a bundled module the licence leaves out reads as refused, not as turned on', () => {
-  // Machines enabled in the config, skipped by the daemon: the switch lit on
+  // Dreams enabled in the config, skipped by the daemon: the switch lit on
   // the wish told the user it ran, and nothing on screen said otherwise.
   for (const reason of ['non couvert par la licence', 'not included in this licence']) {
-    const card = toCardData(bundled({ id: '@timon/machines', tier: 'opt', wanted: true, state: 'skipped', reason }));
+    const card = toCardData(bundled({ id: '@timon/dreams', tier: 'opt', wanted: true, state: 'skipped', reason }));
     assert.equal(card.enabled, false);
     assert.equal(card.blockedReason, 'Not included in your licence');
     assert.equal(card.note, null, 'the raw sentence of the daemon is not repeated under it');

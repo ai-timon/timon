@@ -78,10 +78,6 @@
     "save": "Salva"
   },
   "notifications": {
-    "bell": {
-      "open": "Notifiche",
-      "unread": "Notifiche — {count} non lette"
-    },
     "dismiss": "Ignora",
     "center": "Centro notifiche",
     "sure": "Sicuro?",
@@ -96,15 +92,7 @@
     "reports": "Report",
     "ago": "fa",
     "showMore": "Mostra di più",
-    "showLess": "Mostra meno",
-    "feed": {
-      "markRead": "Segna come letta",
-      "markAllRead": "Segna tutte come lette",
-      "seeAll": "Vedi tutte le notifiche",
-      "actionOnly": "Solo da gestire",
-      "actionOnlyHint": "Mostra solo le notifiche che aspettano un tuo intervento",
-      "emptyActionOnly": "Niente ti sta aspettando."
-    }
+    "showLess": "Mostra meno"
   },
   "multichat": {
     "desktopOnly": "Multichat — solo desktop",

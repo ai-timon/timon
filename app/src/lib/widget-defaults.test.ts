@@ -10,13 +10,13 @@ import { ADD_WIDGET_IDS, isAddWidgetPlaceholder } from '../components/widget-hos
 const ids = [
   MAIN_AGENT_WIDGET_ID,
   'plugin:@timon/agents:notifications', 'plugin:@timon/agents:tasks', 'plugin:@timon/ui-layout:clock',
-  'plugin:@timon/missions:Missions', 'plugin:@timon/workflows:trace', 'plugin:files-widget:Files',
+  'plugin:@timon/missions:Missions', 'plugin:workflows:trace', 'plugin:files-widget:Files',
   'plugin:kanban:project-todo', 'plugin:kanban:todo',
   'plugin:git:branches', 'plugin:git:graph', 'plugin:git:publish',
   'plugin:kanban:pull-requests', 'plugin:kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
   'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
-  'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
+  'plugin:projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
 

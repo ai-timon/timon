@@ -24,7 +24,7 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 | `standalone` | The page offered as an app of the person's system, in a window of its own: `enabled`, `route` (relative to `route`), `defaultName`, `icon`, `minSize`, `permissions`. For `kind: page` only; needs `apiVersion: 30`. Unlike the rest of the manifest, an unknown key in it is refused ([Standalone apps](page.md#standalone-apps)) |
 | `modifies` | Informational list of affected surfaces; default `[]` |
 | `contains` | Child manifest IDs for bundles only |
-| `requires` | The plugins, by ID, and Timon modules (`@timon/kanban`) this plugin cannot run without, each with the oldest version that will do. Needs `apiVersion: 38` ([below](#dependencies)) |
+| `requires` | The plugins and Timon's own parts (`@timon/kanban`), by ID, this plugin cannot run without, each with the oldest version that will do. Needs `apiVersion: 38` ([below](#dependencies)) |
 | `hostCapabilities` | What the machine must offer for this plugin to run, as `timon doctor` names it: `systemd`, `containers`, `gui`, `git`, `grepai`, `uvx`, `keyring`. Needs `apiVersion: 38` ([below](#dependencies)) |
 | `system` | Reserved for packages signed by Timon. Any other plugin that sets it is refused |
 | `team.manifest` | Package-relative path of the `timon-agent-import` document of a [team pack](team.md); required for `kind: team`, refused otherwise. Needs `apiVersion: 21` |
@@ -51,7 +51,7 @@ A plugin that cannot run without another one names it in `requires`, with the ol
 }
 ```
 
-- A plugin is named by its manifest ID, a module of Timon by its `@timon/…` ID. The version of a module is the version of Timon.
+- A plugin is named by its manifest ID, and what ships with Timon, built-in plugins included, by its `@timon/…` ID, whose version is the version of Timon.
 - The version is a floor of the form `x.y.z`, not a range. A later version is always accepted, and prerelease tags are ignored.
 - A dependency that is missing, switched off, refused or too old leaves your plugin installed, with its data, in the state `skipped:dependency`. It starts on its own as soon as the dependency runs.
 - Dependencies start before the plugins that need them. Plugins that require each other in a loop are all refused.

@@ -174,22 +174,6 @@
         "label": "Misiones",
         "description": "Lanza, sigue y registra misiones. Páginas: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Proyectos",
-        "description": "Registro de proyectos: cwd, roles y la asignación de una carpeta a un agente."
-      },
-      "@timon/notifications": {
-        "label": "Notificaciones",
-        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
-      },
-      "@timon/triggers": {
-        "label": "Disparadores",
-        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
-      },
       "@timon/browser-embedded": {
         "label": "Navegador integrado",
         "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
@@ -201,18 +185,6 @@
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
         "description": "Explora el catálogo en línea de plugins en timon-ai.com, firmado por Timon, y lo conserva para usarlo sin conexión. Desactivado, nada contacta el sitio y Marketplace solo muestra los plugins instalados."
-      },
-      "@timon/telemetry": {
-        "label": "Estadísticas de uso",
-        "description": "Envía estadísticas de uso anónimas al equipo de Timon: qué funciones se usan, cómo van los turnos, dónde se detiene la configuración. Nunca tu contenido, nombres ni rutas. Se puede desactivar en los ajustes de Privacidad."
-      },
-      "@timon/machines": {
-        "label": "Máquinas",
-        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
-      },
-      "@timon/agents-projects": {
-        "label": "Agentes · Proyectos",
-        "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
       }
     },
     "install": {
@@ -610,6 +582,34 @@
       "bots": {
         "label": "TIMs",
         "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
+      },
+      "agents-projects": {
+        "label": "Agentes · Proyectos",
+        "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
+      },
+      "notifications": {
+        "label": "Notificaciones",
+        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
+      },
+      "telemetry": {
+        "label": "Estadísticas de uso",
+        "description": "Envía estadísticas de uso anónimas al equipo de Timon: qué funciones se usan, cómo van los turnos, dónde se detiene la configuración. Nunca tu contenido, nombres ni rutas. Se puede desactivar en los ajustes de Privacidad."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
+      },
+      "triggers": {
+        "label": "Disparadores",
+        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
+      },
+      "projects": {
+        "label": "Proyectos",
+        "description": "Tus proyectos de un vistazo, su actividad y lo que han consumido."
+      },
+      "machines": {
+        "label": "Máquinas",
+        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
       }
     }
   },

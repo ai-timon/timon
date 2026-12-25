@@ -11,6 +11,7 @@ export function open() {
     list: () => dbApi.listRoutines(),
     get: (id: string) => dbApi.getRoutine(id) ?? null,
     delete: (id: string): void => { dbApi.deleteRoutine(id); },
+    setStrictAgent: (id: string, strict: boolean): void => { dbApi.updateRoutine(id, { strict_agent: strict }); },
     createRoutine, updateRoutine, isTaskType, routineStrictRefusal, routineTaskExtras,
     /** Runs the clock; what it returns stops it. */
     startRoutines,

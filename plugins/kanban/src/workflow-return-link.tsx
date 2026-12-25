@@ -5,8 +5,9 @@
  */
 import { createElement, useEffect, useState, type ReactElement } from 'react';
 import { Workflow } from 'lucide-react';
-import { Link, workflowReturnOf } from '@timon/system';
+import { Link } from '@timon/system';
 import { t } from '@timon/ui';
+import { workflowReturnOf } from './workflow-return.js';
 
 export function WorkflowReturnLink(): ReactElement | null {
   const [href, setHref] = useState<string | null>(null);

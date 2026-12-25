@@ -14,19 +14,18 @@ export type ModuleGroup = (typeof MODULE_GROUPS)[number];
 
 const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   work: [
-    'agents', 'missions', 'agents-projects', 'projects', 'triggers', 'workflows',
+    'agents', 'missions',
   ],
   chat: [],
   connections: [
-    'backends', 'notifications', 'chrome-extension',
-    'machines', 'marketplace',
+    'backends', 'chrome-extension', 'marketplace',
   ],
   machine: [
     'browser-embedded',
   ],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
-    'web-app', 'updates', 'telemetry',
+    'web-app', 'updates',
   ],
 };
 

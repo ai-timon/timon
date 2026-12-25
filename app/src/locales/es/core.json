@@ -321,7 +321,6 @@
     "chat": "Chat",
     "agents": "Agentes",
     "multichat": "Multichat",
-    "projects": "Proyectos",
     "kanban": "Kanban",
     "git": "Git",
     "routines": "Rutinas",
@@ -366,161 +365,18 @@
     }
   },
   "workflows": {
-    "agent": "Agente piloto",
-    "agentHint": "Un agente existente: responde en el chat del lienzo y se despierta en cada ejecución.",
-    "agentRequired": "Elige el agente que pilota este workflow.",
-    "noAgent": "Sin agente asignado",
-    "agentSaveError": "No se pudo cambiar el agente.",
-    "runNeedsAgent": "Asigna un agente piloto en Configuración antes de ejecutar.",
-    "runNeedsPublish": "Publica el workflow para ejecutar una versión.",
-    "issuesTitle": "El workflow aún no se puede ejecutar.",
-    "issuesHint": "Corrige los nodos de abajo y vuelve a publicar o ejecutar.",
-    "triggerNativeHint": "Este nodo es un disparador nativo: su diario, su límite de frecuencia y su filtro están en la página Disparadores.",
-    "regenerateSecret": "Regenerar el secreto de firma",
-    "secretShownOnce": "Secreto de firma, mostrado una sola vez: entrégaselo a quien envía.",
-    "secretError": "No se pudo regenerar el secreto.",
-    "title": "Workflows",
-    "description": "Crea, ejecuta e inspecciona flujos autónomos de agentes.",
-    "new": "Nuevo workflow",
-    "createTitle": "Nuevo workflow",
-    "create": "Crear",
-    "name": "Nombre",
-    "slug": "Slug del workflow",
-    "slugHint": "Letras minúsculas, dígitos, puntos, guiones y guiones bajos.",
-    "creating": "Creando…",
-    "createError": "No se pudo crear el workflow.",
-    "notFound": "Este workflow no existe.",
-    "backToList": "Volver a los workflows",
-    "emptyTitle": "Aún no hay workflows",
-    "emptyHint": "Un workflow es un grafo de disparadores, agentes y condiciones. Dibuja uno, publícalo y cada ejecución muestra lo que hizo cada agente.",
-    "neverRun": "Nunca ejecutado",
-    "runCount": "{n, plural, one {# ejecución} other {# ejecuciones}}",
-    "draftOnly": "Borrador",
-    "enabled": "Activado",
-    "disabled": "Desactivado",
-    "add": "Añadir",
-    "nodeCount": "{n, plural, one {# nodo} other {# nodos}}",
-    "label": "Etiqueta",
-    "deleteNode": "Eliminar nodo",
-    "identityRef": "Agente existente",
-    "identityInline": "Identidad en línea",
-    "agentRef": "Agente",
-    "agentRefHint": "Su config.json y su prompt de sistema se leen en el momento de la ejecución; los ajustes de abajo los sobrescriben.",
-    "inline": "Identidad en línea",
-    "instructions": "Instrucciones",
-    "instructionsHint": "Prompt de sistema del agente efímero creado al publicar.",
-    "model": "Modelo",
-    "modelInheritRef": "El modelo del agente referenciado",
-    "modelInheritPilot": "El modelo de la misión que ejecuta el workflow",
-    "reasoning": "Razonamiento",
-    "permissionMode": "Modo de permisos",
-    "inherit": "Heredar",
-    "skills": "Skills",
-    "mcpServers": "Servidores MCP",
-    "allowedTools": "Herramientas",
-    "allowedToolsHint": "Nombres o patrones de herramientas separados por comas, combinados con la lista propia del agente.",
-    "noCatalogue": "Aún no hay nada en el catálogo.",
-    "filter": "Filtrar…",
-    "execution": "Ejecución",
-    "inputHint": "Encargo enviado al agente. Plantillas: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
-    "routesHint": "Puertos de salida adicionales que el agente puede elegir con un bloque ```json timon:output ('{ \"route\": \"…\" }').",
-    "headersHint": "Un secreto del almacén va en el valor de una cabecera como '{{secrets.NAME}}', nunca en la URL ni en el cuerpo.",
-    "allowPrivateNetworkHint": "Permite que la solicitud llegue a esta máquina, a la red local o a Tailscale. Solo el workflow de un administrador puede activarlo.",
-    "completionHint": "turn: el nodo termina con el primer resultado de turno. explicit: el agente llama a `timon workflow node done`.",
-    "triggerState": "Disparador",
-    "triggerNotArmed": "Se crea al publicar. Publica el workflow para obtener su disparador nativo.",
-    "webhookHint": "Envía con POST un cuerpo JSON a esta ruta nativa, firmado con su secreto (Standard Webhooks por defecto).",
-    "copied": "Copiado",
-    "nextRun": "Próxima ejecución",
-    "lastRun": "Última ejecución",
-    "nativeStartedBy": "Iniciado por estos disparadores nativos:",
-    "nativeNone": "Ningún disparador nativo inicia este nodo. Añade la acción «Ejecutar un workflow» a un disparador:",
-    "nativeOpen": "abrir Disparadores",
-    "nativeDisabled": "desactivado",
-    "connections": "Conexiones",
-    "noConnections": "Aún sin conectar. Arrastra desde un puerto hasta otro nodo.",
-    "incoming": "Entrantes",
-    "outgoing": "Salientes",
-    "removeEdge": "Quitar conexión",
-    "ports": "Puertos",
-    "edge": "Conexión",
-    "condition": "Condición",
-    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
-    "conditionHint": "Opcional. Rutas, literales, == != < <= > >= contains matches exists y and / or / not.",
-    "loopEdge": "Conexión de bucle",
-    "loopHint": "Cada vez que se recorre esta conexión, su destino y los nodos siguientes se ejecutan de nuevo, hasta el máximo de iteraciones (100 como mucho).",
-    "maxIterations": "Máx. de iteraciones",
-    "invalidJson": "JSON no válido.",
-    "tidy": "Ordenar",
-    "variables": "Variables",
-    "variablesHint": "Disponibles como '{{vars.name}}' en todas las plantillas y condiciones.",
-    "noVariables": "Aún no hay variables.",
-    "addVariable": "Añadir variable",
-    "settings": "Ajustes",
-    "settingsHint": "onError: fail detiene la ejecución en el primer nodo fallido; continue deja terminar las demás ramas. overlap: qué hace un disparador mientras una ejecución sigue activa.",
-    "runs": "Ejecuciones",
-    "noRuns": "Aún no hay ejecuciones.",
-    "runVersion": "Ejecutar v{n}",
-    "neverPublished": "No publicado",
-    "runDraft": "Ejecutar borrador",
-    "publish": "Publicar",
-    "published": "v{n} publicada",
-    "publishError": "No se pudo publicar el workflow.",
-    "runError": "No se pudo iniciar la ejecución.",
-    "deleteWorkflow": "Eliminar workflow",
-    "deleteConfirm": "¿Eliminar “{name}” con todas sus versiones y ejecuciones? No se puede deshacer.",
-    "deleteError": "No se pudo eliminar el workflow.",
-    "save": {
-      "dirty": "Sin guardar",
-      "saving": "Guardando…",
-      "saved": "Guardado",
-      "error": "Error al guardar"
-    },
     "trace": "Traza",
     "allKinds": "Todos",
     "openChat": "Abrir chat",
     "openTrace": "Abrir traza",
-    "openRun": "Abrir ejecución",
-    "wholeRun": "Ejecución completa",
     "loadOlder": "Cargar spans anteriores ({count} más)",
-    "spansTruncated": "Se muestran los últimos {shown} de {total} spans. Selecciona una misión para explorar todos sus spans.",
-    "runSpansTruncated": "Se muestran {shown} de los {total} spans de esta ejecución: sus pasos de workflow y los demás más recientes.",
     "spansPruned": "La línea de tiempo de esta misión ({count, plural, one {# span} other {# spans}}) fue eliminada por la retención. Sus herramientas, errores y duración siguen contabilizados, y sus eventos están intactos.",
     "rebuildSpans": "Reconstruir la línea de tiempo",
     "rebuildFailed": "No se pudo reconstruir la línea de tiempo.",
-    "tracePruned": "{count, plural, one {# span anterior de esta traza fue eliminado} other {# spans anteriores de esta traza fueron eliminados}} por la retención. Selecciona una misión para reconstruir su línea de tiempo.",
     "noSpans": "Ningún span registrado.",
-    "traceWaiting": "Esperando el primer span…",
     "noPayload": "Sin contenido.",
     "input": "Entrada",
     "output": "Salida",
-    "run": "Ejecución",
-    "draft": "borrador",
-    "runNotFound": "Esta ejecución no existe.",
-    "backToBuilder": "Volver al editor",
-    "cancelRun": "Cancelar ejecución",
-    "cancelConfirm": "Confirmar cancelación",
-    "cancelError": "No se pudo cancelar la ejecución.",
-    "openInBuilder": "Abrir en el editor",
-    "noAgentNode": "Este workflow no tiene ningún nodo de agente.",
-    "traceNotFound": "Esta traza no existe.",
-    "backToMissions": "Misiones",
-    "allMissions": "Todas las misiones",
-    "tasks": "Tareas",
-    "messages": "Mensajes",
-    "mode": {
-      "graph": "Grafo",
-      "agent": "Agente"
-    },
-    "status": {
-      "ok": "Completado",
-      "running": "En ejecución",
-      "waiting": "En espera",
-      "error": "Fallido",
-      "cancelled": "Cancelado",
-      "skipped": "Omitido",
-      "idle": "Inactivo"
-    },
     "runStatus": {
       "pending": "En cola",
       "running": "En ejecución",
@@ -549,224 +405,7 @@
       "node": "Nodo",
       "workflow": "Workflow"
     },
-    "human": {
-      "title": "Esperándote",
-      "stale": "Esta pregunta ya no está en espera."
-    },
-    "kpi": {
-      "missions": "Misiones",
-      "tools": "Herramientas",
-      "errors": "Errores",
-      "duration": "Duración",
-      "tokens": "Tokens",
-      "cost": "Coste"
-    },
-    "facets": {
-      "agent": "Agente",
-      "instructions": "Instrucciones",
-      "noInstructions": "Aún no hay instrucciones.",
-      "refInstructions": "Prompt de sistema de @{agent} (system-prompt.md).",
-      "schedule": "Programación",
-      "noSchedule": "Ningún disparador de programación.",
-      "triggers": "Disparadores",
-      "noTriggers": "Ningún disparador conectado.",
-      "channels": "Canales",
-      "channelWorkflow": "Iniciado por el motor de workflows",
-      "channelChat": "Se puede reanudar en el chat tras la ejecución",
-      "setIdentity": "Definir identidad",
-      "memory": "Memoria",
-      "noMemory": "Ningún nodo de memoria cerca.",
-      "memoryScope": "Ámbito de la memoria",
-      "tools": "Herramientas",
-      "inherited": "Heredado de la configuración del agente.",
-      "subagents": "Subagentes",
-      "noSubagents": "Ningún subagente.",
-      "observed": "observado en la ejecución",
-      "skills": "Skills",
-      "noSkills": "Ninguna skill."
-    },
-    "buildWithAi": "Crear con IA",
-    "resizeChat": "Cambiar el tamaño del chat del workflow",
-    "chatAgentError": "No se pudo cargar el agente del workflow.",
-    "retryChatAgent": "Reintentar",
-    "architectError": "No se pudo contactar con el arquitecto.",
-    "proposal": "Propuesta",
-    "accept": "Aceptar",
-    "reject": "Rechazar",
-    "noDiff": "Ningún cambio propuesto.",
-    "nodesAdded": "Añadidos",
-    "nodesRemoved": "Quitados",
-    "nodesModified": "Modificados",
-    "openInCanvas": "Abrir en el lienzo",
-    "convertToWorkflow": "Convertir en workflow",
-    "convertConfirm": "¿Convertir esta rutina en un workflow? La rutina se desactivará, no se eliminará.",
-    "widget": {
-      "title": "Ejecuciones de workflows",
-      "all": "Todos los workflows",
-      "empty": "Aún no hay ejecuciones."
-    },
-    "palette": {
-      "search": "Buscar nodos…",
-      "hint": "Arrastra al lienzo o haz clic para añadir junto a la selección.",
-      "noMatch": "Ningún nodo coincide."
-    },
-    "cat": {
-      "trigger": "Disparadores",
-      "agent": "Agentes",
-      "logic": "Lógica",
-      "action": "Acciones",
-      "human": "Humano",
-      "memory": "Memoria",
-      "end": "Salida"
-    },
-    "cron": {
-      "hourly": "Cada hora",
-      "daily": "Diario 9:00",
-      "night": "Nocturno 2:00",
-      "weekly": "Lunes 9:00",
-      "monthly": "Día 1 del mes"
-    },
-    "summary": {
-      "manual": "Botón Ejecutar, CLI o API",
-      "noCron": "Sin programación definida",
-      "webhook": "POST /api/triggers/hooks/…",
-      "noEvent": "Sin tipo de evento",
-      "explicit": "finalización explícita",
-      "noSkill": "Sin skill definida",
-      "noExpr": "Sin expresión",
-      "cases": "{n, plural, one {# caso} other {# casos}}",
-      "noBin": "Sin comando",
-      "noUrl": "Sin URL",
-      "parallel": "Difusión a todas las conexiones salientes",
-      "noQuestion": "Sin pregunta",
-      "noDelay": "Sin retardo",
-      "noTemplate": "Sin plantilla"
-    },
-    "fields": {
-      "slug": "Ruta",
-      "auth": "Firma",
-      "cron": "Cron",
-      "tz": "Zona horaria",
-      "kind": "Tipo",
-      "filter": "Filtro",
-      "input": "Encargo",
-      "completion": "Finalización",
-      "routes": "Rutas de salida",
-      "timeoutMs": "Tiempo límite (ms)",
-      "retries": "Reintentos",
-      "skillId": "Skill",
-      "expr": "Expresión",
-      "on": "Ruta del valor",
-      "cases": "Casos",
-      "bin": "Comando",
-      "url": "URL",
-      "method": "Método",
-      "headers": "Cabeceras",
-      "allowPrivateNetwork": "Red privada (administradores)",
-      "args": "Argumentos",
-      "cwd": "Directorio de trabajo",
-      "env": "Secretos (nombres)",
-      "mode": "Modo",
-      "n": "N",
-      "question": "Pregunta",
-      "options": "Opciones",
-      "type": "Tipo",
-      "title": "Título",
-      "body": "Cuerpo",
-      "scope": "Ámbito",
-      "query": "Consulta",
-      "text": "Texto",
-      "agent": "Agente",
-      "project": "Proyecto",
-      "role": "Rol",
-      "ms": "Retardo (ms)",
-      "template": "Plantilla",
-      "name": "Nombre",
-      "default": "Valor por defecto",
-      "description": "Descripción"
-    },
-    "settingsKeys": {
-      "maxParallel": "Máx. de nodos en paralelo",
-      "onError": "Al producirse un error",
-      "overlap": "Solapamiento",
-      "timeoutMs": "Tiempo límite de la ejecución (ms)",
-      "maxCostUsd": "Coste máx. (USD)"
-    },
-    "node": {
-      "trigger_manual": {
-        "label": "Inicio manual",
-        "desc": "Botón Ejecutar, CLI o API."
-      },
-      "trigger_schedule": {
-        "label": "Programación",
-        "desc": "Una programación nativa: expresión cron, con zona horaria."
-      },
-      "trigger_webhook": {
-        "label": "Webhook",
-        "desc": "Una ruta de webhook nativa, firmada, con un cuerpo JSON como entrada."
-      },
-      "trigger_event": {
-        "label": "Evento",
-        "desc": "Un disparador de eventos nativo: misión completada, tarea terminada, TO DO…"
-      },
-      "agent": {
-        "label": "Agente",
-        "desc": "Una misión sobre un agente existente o en línea."
-      },
-      "skill": {
-        "label": "Skill",
-        "desc": "Un agente que aplica una skill a la entrada."
-      },
-      "condition": {
-        "label": "Condición",
-        "desc": "Verdadero / falso sobre una expresión."
-      },
-      "switch": {
-        "label": "Switch",
-        "desc": "Un puerto por cada caso coincidente."
-      },
-      "script": {
-        "label": "Script",
-        "desc": "Un comando acotado; la salida estándar se convierte en salida."
-      },
-      "http": {
-        "label": "Solicitud HTTP",
-        "desc": "Una llamada acotada a un servicio web; la respuesta se convierte en salida."
-      },
-      "parallel": {
-        "label": "Paralelo",
-        "desc": "Difusión a todas las conexiones salientes."
-      },
-      "join": {
-        "label": "Unión",
-        "desc": "Convergencia: todas, cualquiera o n ramas."
-      },
-      "human": {
-        "label": "Humano",
-        "desc": "Hace una pregunta y espera la respuesta."
-      },
-      "notify": {
-        "label": "Notificar",
-        "desc": "Un informe o una alerta en el centro de notificaciones."
-      },
-      "memory_read": {
-        "label": "Leer memoria",
-        "desc": "Busca en las reglas de memoria."
-      },
-      "memory_write": {
-        "label": "Escribir memoria",
-        "desc": "Registra un aprendizaje o una regla."
-      },
-      "wait": {
-        "label": "Esperar",
-        "desc": "Pausa durante un retardo, a prueba de reinicios."
-      },
-      "output": {
-        "label": "Salida",
-        "desc": "Termina la ejecución con una salida basada en plantilla."
-      }
-    },
-    "noMission": "Ninguna misión abierta."
+    "openInCanvas": "Abrir en el lienzo"
   },
   "session": {
     "logout": "Cerrar sesión",
@@ -901,83 +540,10 @@
       "report": "Informe"
     },
     "urgent": "Urgente",
-    "dismissed": "Descartada",
     "copy": "Copiar",
     "copied": "Copiado",
     "copyFailed": "No se pudo copiar (portapapeles denegado por el navegador)",
-    "archiveTitle": "Notificaciones — Archivo",
-    "loading": "Cargando…",
-    "empty": "No hay notificaciones.",
-    "emptyFiltered": "No hay notificaciones de los tipos mostrados aquí.",
-    "prefs": {
-      "title": "Menú de la campana",
-      "hint": "Lo que lista el menú de la campana y el widget Notificaciones, para esta cuenta.",
-      "types": "Tipos mostrados",
-      "type": {
-        "action_required": "Te necesitan",
-        "alert": "Alertas",
-        "report": "Informes"
-      },
-      "lastType": "Al menos un tipo debe seguir mostrándose.",
-      "max": "Mostrar como máximo",
-      "maxRange": "notificaciones ({min}–{max})"
-    },
-    "sounds": {
-      "title": "Sonidos",
-      "hint": "Un sonido cuando ocurre algo, para esta cuenta. Lo reproduce una pestaña o ventana abierta, una vez que has hecho clic en ella.",
-      "volume": "Volumen",
-      "muted": "Silenciado",
-      "sound": "Sonido",
-      "listen": "Escuchar {sound}",
-      "enable": "Sonido para «{event}»",
-      "event": {
-        "taskStarted": {
-          "label": "Tarea iniciada",
-          "description": "Una tarea Kanban tuya empieza a ejecutarse: una vez por tarea, no de nuevo al reintentarla. Los seguimientos de revisión, merge y documentación permanecen en silencio.",
-          "toast": "Mostrar también una notificación",
-          "toastDescription": "Un aviso en pantalla con el título de la tarea, incluso con el sonido desactivado."
-        },
-        "taskDone": {
-          "label": "Tarea terminada",
-          "description": "Una tarea Kanban se marca como terminada."
-        },
-        "taskBlocked": {
-          "label": "Tarea bloqueada o fallida",
-          "description": "Una tarea Kanban se detiene: bloqueada, fallida o sin cuota."
-        },
-        "missionDone": {
-          "label": "Misión terminada",
-          "description": "Un agente termina su turno en una conversación que iniciaste tú; no las misiones de las tareas Kanban, que tienen sus propios sonidos."
-        },
-        "approval": {
-          "label": "Aprobación necesaria",
-          "description": "Un agente te espera: una tarjeta de permiso o de pregunta."
-        }
-      },
-      "toast": {
-        "taskStarted": "Tarea iniciada"
-      },
-      "custom": {
-        "option": "Mi archivo",
-        "browse": "Elegir un archivo de sonido para «{event}»",
-        "clear": "Quitar {name}",
-        "error": {
-          "too_large": "Ese archivo supera {kib} KiB.",
-          "too_long": "Ese sonido dura más de {seconds} segundos.",
-          "unsupported": "Este navegador no puede reproducir ese archivo. Prueba con WAV, MP3, OGG, FLAC o M4A.",
-          "no_audio": "No hay ninguna salida de audio disponible.",
-          "failed": "No se pudo guardar el sonido. Vuelve a intentarlo."
-        }
-      },
-      "name": {
-        "chime": "Campanilla",
-        "bell": "Campana",
-        "pop": "Pop",
-        "ping": "Ping",
-        "rise": "Ascenso",
-        "fall": "Descenso"
-      }
-    }
+    "empty": "No hay notificaciones."
   },
   "settings": {
     "title": "Configuración",
@@ -2320,8 +1886,6 @@
     "deactivate": "Desactivar",
     "restore": "Restaurar",
     "switch": "Cambiar de todos modos",
-    "convert": "Convertir",
-    "renew": "Renovar",
     "detach": "Desadjuntar",
     "cut": "Cortar de todos modos",
     "discardChanges": "¿Descartar los cambios sin guardar?",
@@ -2454,9 +2018,6 @@
   "route": {
     "unknown": "No hay ninguna página registrada para {path}.",
     "loading": "Cargando plugins…",
-    "pluginOff": "Este plugin está desactivado.",
-    "pluginOffHint": "Actívalo desde Marketplace para usar {path}.",
-    "openPlugins": "Abrir Marketplace",
     "forbiddenTitle": "Acceso denegado",
     "forbidden": "No tienes permiso para ver esta página."
   },
@@ -2492,14 +2053,6 @@
       "title": "TO DO del proyecto",
       "description": "El cuaderno TO DO de un proyecto: ideas para ordenar, convertir en tareas o cerrar."
     },
-    "workflowRuns": {
-      "title": "Ejecuciones de workflows",
-      "description": "Las últimas ejecuciones de tus workflows y cómo terminó cada una."
-    },
-    "projects": {
-      "title": "Resumen de proyectos",
-      "description": "Tus proyectos; un clic abre el proyecto en Agentes."
-    },
     "workingAgents": {
       "title": "Agentes trabajando",
       "description": "Tus agentes en plena faena, los fijados primero; un clic abre el chat del agente. Opciones: todos los agentes, solo orquestadores, agrupados por proyecto."
@@ -2516,10 +2069,6 @@
       "title": "Inyecciones del agente",
       "description": "Todo lo que Timon entrega a un agente al arrancar (reglas, memoria, skills), para entender uno que se desvía."
     },
-    "bell": {
-      "title": "Campana de notificaciones",
-      "description": "Una campana con el número de notificaciones activas; la lista se abre al hacer clic."
-    },
     "missionsList": {
       "title": "Lista de misiones",
       "description": "Las misiones del agente abierto en el chat; elige una, inicia una nueva o detén una."
@@ -2531,10 +2080,6 @@
     "missionDetails": {
       "title": "Detalles de la misión",
       "description": "La misión abierta en el chat: su estado, modelo y coste."
-    },
-    "trace": {
-      "title": "Traza de la misión",
-      "description": "La traza paso a paso de la misión abierta en el chat: sus turnos y llamadas a herramientas."
     }
   },
   "widgets": {
@@ -3533,68 +3078,7 @@
     "voiceUserHint": "Dicho durante una conversación GPT-Live (transcripción)",
     "voiceAgentHint": "Dicho en voz alta por GPT-Live"
   },
-  "routinesPage": {
-    "edit": "Editar rutina",
-    "new": "Nueva rutina",
-    "close": "Cerrar",
-    "name": "Nombre *",
-    "namePlaceholder": "Copia de seguridad diaria, auditoría semanal…",
-    "prompt": "Prompt / descripción de la tarea *",
-    "promptPlaceholder": "Lo que debe hacer el agente en cada ejecución",
-    "agent": "Agente *",
-    "taskType": "Tipo de tarea",
-    "project": "Proyecto (slug, opcional)",
-    "enabled": "Activada",
-    "mcpServers": "Servidores MCP de cada tarea",
-    "mcpServersHint": "Una tarea empieza sin servidor MCP: elige los que el agente necesita en cada ejecución.",
-    "noMcpServers": "Ningún servidor MCP configurado",
-    "cancel": "Cancelar",
-    "saving": "Guardando…",
-    "creating": "Creando…",
-    "save": "Guardar",
-    "create": "Crear rutina",
-    "updated": "Rutina actualizada",
-    "created": "Rutina creada",
-    "failed": "Error: {status}",
-    "conversionFailed": "La conversión falló",
-    "workflowCreated": "Workflow creado"
-  },
   "triggersPage": {
-    "eventUnavailable": {
-      "event_not_registered": "Este evento de complemento no está registrado actualmente.",
-      "owner_not_an_account": "Este disparador no pertenece a ninguna cuenta que pueda recibir eventos de complementos.",
-      "owner_cannot_use_plugin": "El propietario del disparador no puede usar este complemento."
-    },
-    "title": "Disparadores",
-    "redirecting": "La página Rutinas ahora es la pestaña Rutinas de Disparadores…",
-    "loopback": {
-      "none": "Una ruta sin autenticación solo responde a llamadas hechas en este equipo, directamente al daemon: nunca la expongas mediante un túnel."
-    },
-    "loading": "Cargando…",
-    "forbidden": "Tu cuenta no puede gestionar disparadores (permiso triggers:manage).",
-    "loadFailed": "No se pudieron cargar los disparadores: {error}",
-    "deleteConfirm": "¿Eliminar el disparador «{name}»? Su diario se elimina con él.",
-    "deleted": "Disparador eliminado",
-    "copyUrl": "Copiar la dirección del webhook",
-    "urlCopied": "Dirección copiada",
-    "copyFailed": "No se pudo copiar: el portapapeles lo rechazó.",
-    "byAgent": "por {agent}",
-    "auth": {
-      "github": "Firma de GitHub",
-      "gitlab": "Token de GitLab",
-      "standard": "Standard Webhooks",
-      "generic": "Firma de Timon",
-      "none": "Sin autenticación"
-    },
-    "events": {
-      "task_done": "Tarea hecha",
-      "task_blocked": "Tarea bloqueada",
-      "mission_complete": "Misión terminada",
-      "agent_message": "Mensaje de agente",
-      "notification": "Notificación",
-      "todo_done": "Idea TO DO hecha",
-      "todo_resolved": "Resultado de idea TO DO"
-    },
     "actions": {
       "todo": "Idea TO DO",
       "task": "Tarea de agente",
@@ -3602,208 +3086,6 @@
       "workflow": "Ejecutar un workflow",
       "webhook": "Webhook (enviar)",
       "script": "Script (ejecutar)"
-    },
-    "sources": {
-      "schedule": "programación",
-      "webhook": "webhook",
-      "event": "evento"
-    },
-    "saved": "Disparador guardado",
-    "rotateConfirm": "¿Dar a «{name}» un secreto nuevo? El actual deja de funcionar de inmediato: hay que actualizar al remitente.",
-    "rotateFailed": "El daemon no devolvió ningún secreto",
-    "rotateOutboundConfirm": "¿Dar a «{name}» un secreto de firma nuevo? El receptor rechaza sus llamadas hasta que tenga el nuevo.",
-    "scriptApproval": {
-      "unapproved": "Script no aprobado",
-      "changed": "Script modificado desde su aprobación",
-      "reapprove": "Volver a aprobar",
-      "confirm": "¿Aprobar el script de «{name}» tal como está ahora? Sus próximas ejecuciones usarán estos archivos.",
-      "done": "Script aprobado"
-    },
-    "secret": {
-      "title": "Secreto del webhook",
-      "outboundTitle": "Secreto de firma de las llamadas que envía",
-      "howtoOutbound": "Pégalo en el servicio receptor: cada llamada lleva webhook-id, webhook-timestamp y webhook-signature (Standard Webhooks, HMAC-SHA256 de \"id.timestamp.body\" con este secreto whsec_). No es el secreto de ningún webhook que reciba Timon.",
-      "once": "Cópialo ahora: no se volverá a mostrar. Si lo pierdes, da al webhook uno nuevo.",
-      "label": "Secreto (oculto)",
-      "copy": "Copiar el secreto",
-      "copied": "Secreto copiado",
-      "copyFailed": "No se pudo copiar: el secreto se muestra aquí, seleccionado; cópialo a mano (Ctrl+C / ⌘C) antes de cerrar.",
-      "revealedLabel": "Secreto (visible porque la copia falló)",
-      "done": "Ya lo copié",
-      "howto": {
-        "github": "GitHub: Settings del repositorio → Webhooks → Add webhook. Payload URL: la dirección de abajo, content type application/json, Secret: este.",
-        "gitlab": "GitLab: Settings → Webhooks. URL: la dirección de abajo, Secret token: este. GitLab lo envía tal cual, así que una llamada capturada puede reproducirse: prefiere un esquema firmado cuando el remitente lo ofrezca.",
-        "standard": "Standard Webhooks (Svix, Clerk, Resend…): pega este secreto de firma (whsec_…) en los ajustes del endpoint del proveedor.",
-        "generic": "Tu propio remitente: envía X-Timon-Timestamp (segundos Unix) y X-Timon-Signature: sha256=<HMAC-SHA256 en hexadecimal de \"timestamp.body\" con este secreto>. Las llamadas de más de 5 minutos se rechazan.",
-        "none": "Sin secreto: esta ruta solo responde a llamadas hechas en este equipo."
-      }
-    },
-    "editor": {
-      "newTitle": "Nuevo disparador de tipo {source}",
-      "editTitle": "Editar disparador de tipo {source}",
-      "create": "Crear disparador",
-      "refused": "Rechazado por el daemon: {error}",
-      "discardPrompt": "¿Descartar tus cambios en este disparador?",
-      "keepEditing": "Seguir editando",
-      "discard": "Descartar",
-      "name": "Nombre *",
-      "namePlaceholder": {
-        "schedule": "Resumen semanal",
-        "webhook": "Issues de GitHub",
-        "event": "Alerta de tareas bloqueadas"
-      },
-      "tz": "Zona horaria (opcional)",
-      "tzHint": "Nombre IANA. Vacío: la zona horaria del daemon.",
-      "slug": "Nombre de la ruta *",
-      "slugHint": "Minúsculas, dígitos y guiones. Es el final de la dirección a la que llama el remitente.",
-      "auth": "Autenticación",
-      "authHint": {
-        "github": "X-Hub-Signature-256: HMAC del cuerpo. El secreto se genera al crear.",
-        "gitlab": "X-Gitlab-Token: el propio secreto, enviado en cada llamada.",
-        "standard": "Encabezados webhook-id, webhook-timestamp y webhook-signature, ±5 minutos.",
-        "generic": "X-Timon-Timestamp y X-Timon-Signature, ±5 minutos.",
-        "none": "Sin prueba de origen: solo se aceptan llamadas hechas en este equipo, directamente al daemon."
-      },
-      "event": "Evento",
-      "advanced": "Límite de frecuencia y agrupación",
-      "rateLimit": "Llamadas por minuto (por defecto 30)",
-      "coalesceKey": "Agrupar por (ruta)",
-      "coalesceQuiet": "Periodo de calma (segundos)",
-      "coalesceMax": "Tope (segundos, opcional)",
-      "coalesceHint": "Una ráfaga de llamadas sobre la misma entidad ejecuta las acciones una sola vez, tras el periodo de calma; una ráfaga que nunca se calma se ejecuta igualmente al alcanzar el tope.",
-      "enabled": "Activado",
-      "noFilterForSchedule": "Una programación no recibe datos: no hay nada que filtrar. Pasa a las acciones.",
-      "filterMode": "Filtro",
-      "filterModes": {
-        "none": "Todas las llamadas",
-        "simple": "Condiciones",
-        "json": "JSON (avanzado)"
-      },
-      "combine": "Ejecutar cuando",
-      "combineAll": "se cumplan todas las condiciones",
-      "combineAny": "se cumpla alguna condición",
-      "conditionPath": "Ruta de la condición {n}",
-      "conditionOp": "Operador de la condición {n}",
-      "conditionValue": "Valor de la condición {n}",
-      "removeCondition": "Quitar la condición {n}",
-      "caseInsensitive": "ignorar mayúsculas",
-      "addCondition": "+ Condición",
-      "ops": {
-        "equals": "es igual a",
-        "not_equals": "es distinto de",
-        "contains": "contiene",
-        "in": "es uno de",
-        "regex": "coincide con (regex)",
-        "exists": "está presente",
-        "missing": "está ausente"
-      },
-      "pathHint": "Rutas con puntos dentro de los datos: issue.title, commits.0.id; headers.X-GitHub-Event lee un encabezado. «es uno de» admite valores separados por comas.",
-      "filterJson": "Filtro (JSON)",
-      "filterJsonHint": "Hojas '{\"op\", \"path\", …}' combinadas con '{\"all\": […]}', '{\"any\": […]}' o '{\"not\": …}'.",
-      "filterIgnored": "Una llamada que el filtro rechaza recibe la respuesta «ignored» y se registra, sin ejecutar nada.",
-      "templateHint": "Inserta un valor de los datos con '{field.path}', p. ej. '{issue.title}'.",
-      "variables": "Disponibles aquí:",
-      "untrusted": "Los valores de los datos son una entrada no fiable: un prompt de tarea los recibe tras una advertencia, y el agente se elige aquí, nunca por los datos.",
-      "actionN": "Acción {n}",
-      "actionType": "Tipo de la acción {n}",
-      "webhookUrl": "Dirección (https) *",
-      "webhookHint": "Timon hace POST de '{type, timestamp, data}' aquí, siendo data los datos tal como se recibieron, firmados con un secreto que se muestra una sola vez al guardar. Se reintenta con espera creciente hasta 10 intentos. Todo lo que el filtro deja pasar sale de este equipo.",
-      "removeAction": "quitar",
-      "addAction": "+ Acción",
-      "todoText": "Idea *",
-      "todoNotes": "Notas",
-      "project": "Proyecto (slug)",
-      "urgency": "Urgencia",
-      "urgencyHint": "Solo se conserva si resulta en uno de: {list}.",
-      "agent": "Agente *",
-      "agentHint": "El agente que recibe la tarea.",
-      "taskType": "Tipo de tarea",
-      "taskTitle": "Título de la tarea",
-      "taskPrompt": "Prompt *",
-      "rawPrompt": "Este prompt se envía tal como está escrito, plantillas incluidas.",
-      "priority": "Prioridad",
-      "notifyTitle": "Título *",
-      "notifyBody": "Cuerpo",
-      "levelReport": "Informe",
-      "levelAlert": "Alerta",
-      "urgent": "Urgente",
-      "silentReturn": "Retorno silencioso",
-      "silentReturnHint": "El informe del agente se queda donde lo deja la tarea (las notas de una idea, una notificación); su retorno nunca sube al orquestador.",
-      "workflow": "Workflow",
-      "workflowHint": "Se ejecuta su versión publicada; los datos pasan a ser la entrada de la ejecución.",
-      "workflowUnpublished": "{name} (sin publicar)",
-      "workflowNode": "Empezar en",
-      "workflowNoEntry": "Este workflow no tiene nodo de entrada (manual, programación, webhook o evento) desde el que empezar.",
-      "workflowsOff": "El módulo Workflows está desactivado: esta acción no hace nada hasta que lo vuelvas a activar.",
-      "scriptNote": "Ejecuta un programa en este equipo, sin agente ni modelo: una ejecución no cuesta ningún token. Solo tú puedes configurarlo; un agente nunca puede.",
-      "scriptCommand": "Programa *",
-      "scriptCommandHint": "Un nombre del PATH, una ruta absoluta o una ruta relativa a la carpeta. Sin shell: para usar una, escríbela explícitamente (bash, luego -c y la línea como argumentos).",
-      "scriptArgs": "Argumentos",
-      "scriptArgsHint": "Uno por línea, pasados tal cual. Nunca se inserta nada de los datos.",
-      "scriptCwd": "Carpeta *",
-      "scriptCwdHint": "Ruta absoluta dentro de un proyecto registrado. El programa se ejecuta ahí.",
-      "scriptEnv": "Secretos a inyectar",
-      "scriptEnvHint": "Nombres de secretos del almacén, separados por comas (modo inyección, asignados globalmente o a este proyecto). Sus valores nunca aparecen en el diario.",
-      "scriptTimeout": "Límite de tiempo (s)",
-      "scriptNotify": "Avisarme si falla",
-      "scriptOverlap": "Permitir que una ejecución empiece mientras la anterior sigue en curso"
-    },
-    "errors": {
-      "name": "Pon un nombre al disparador.",
-      "cron": "Introduce una expresión cron.",
-      "slug": "Nombre de la ruta: minúsculas, dígitos y guiones, empezando por una letra o un dígito.",
-      "rateLimit": "Llamadas por minuto: un número entero mayor que cero.",
-      "coalesceQuiet": "Periodo de calma: entre 0,5 y 3600 segundos.",
-      "coalesceMax": "Tope: entre 0,5 y 86400 segundos, o vacío.",
-      "path": "Ruta no válida: {path}",
-      "value": "Condición sobre {path}: introduce un valor.",
-      "filterJson": "El filtro no es un objeto JSON válido.",
-      "noAction": "Añade al menos una acción.",
-      "todoText": "Acción {n}: la idea necesita un texto.",
-      "webhookUrl": "Acción {n}: una dirección https, sin nombre de usuario ni contraseña.",
-      "taskAgent": "Acción {n}: elige un agente.",
-      "taskPrompt": "Acción {n}: la tarea necesita un prompt.",
-      "notifyTitle": "Acción {n}: la notificación necesita un título.",
-      "workflowTarget": "Acción {n}: elige un workflow y el nodo en el que empieza.",
-      "scriptCommand": "Acción {n}: indica el programa que se ejecutará.",
-      "scriptCwd": "Acción {n}: la carpeta debe ser una ruta absoluta.",
-      "scriptEnv": "Acción {n}: «{name}» no es un nombre de secreto (A-Z, 0-9, _).",
-      "scriptTimeout": "Acción {n}: el límite de tiempo es un número entero de segundos, de 1 a {max}."
-    },
-    "status": {
-      "received": "recibido",
-      "ignored": "ignorado",
-      "duplicate": "duplicado",
-      "coalesced": "agrupado",
-      "error": "error",
-      "rejected": "rechazado",
-      "test": "prueba",
-      "dry_run": "simulación"
-    },
-    "test": {
-      "title": "Enviar un ejemplo — {name}",
-      "payload": "Datos (JSON, pegados)",
-      "headers": "Encabezados (JSON, opcional)",
-      "schedule": "Una programación no tiene datos: el ejemplo usa la hora del clic.",
-      "execute": "Ejecutar de verdad las acciones",
-      "dryRunHint": "Simulación: muestra lo que crearían las acciones, sin crear nada.",
-      "executeHint": "Las acciones se ejecutan de verdad y la llamada queda registrada en el diario como prueba.",
-      "send": "Enviar el ejemplo",
-      "badPayload": "Los datos no son un JSON válido.",
-      "badHeaders": "Encabezados: un objeto JSON de valores de texto, p. ej. '{\"X-GitHub-Event\": \"issues\"}'.",
-      "ignored": "El filtro rechaza estos datos: no se ejecutaría nada.",
-      "done": "creado ({id})"
-    },
-    "journal": {
-      "title": "Diario — {name}",
-      "hint": "Las últimas llamadas: recibidas, ignoradas por el filtro, error, duplicadas (repetición o reintento ya visto)…",
-      "refresh": "Actualizar",
-      "empty": "Aún no hay ninguna llamada.",
-      "payload": "Datos recibidos",
-      "scriptExit": "código de salida {code}",
-      "scriptTimedOut": "detenido al alcanzar su límite de tiempo",
-      "scriptNotStarted": "no se inició",
-      "scriptDuration": "{s} s"
     }
   },
   "backendAccounts": {
@@ -4241,10 +3523,7 @@
     "lockedConfig": "Definido por telemetry.enabled en timon.config.json: cámbialo allí.",
     "lockedConfigMalformed": "telemetry.enabled en timon.config.json no es ni true ni false: el uso compartido está desactivado.",
     "inactiveBuild": "Esta compilación de Timon no envía nada, sea cual sea este ajuste.",
-    "sentTitle": "Qué se envía",
-    "neverTitle": "Qué nunca se envía",
     "learnMore": "Leer el aviso de privacidad",
-    "loadFailed": "No se pudo leer este ajuste.",
     "saveFailed": "No se pudo guardar este ajuste.",
     "forbidden": "Solo un administrador de este Timon puede cambiar este ajuste."
   },

@@ -25,7 +25,7 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { MissionTrace } from '@/plugins-client/workflows/mission-trace';
+import { MissionTrace } from '@/components/trace/mission-trace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ProjectBadge } from '@/components/project-badge';

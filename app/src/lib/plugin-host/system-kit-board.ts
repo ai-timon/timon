@@ -12,9 +12,8 @@ import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu';
 import dynamic from 'next/dynamic';
 import { usePackageScope } from './package-scope';
 
-export { pseudoIdentity, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
+export { pseudoIdentity, type AgentIdentity } from '@/components/agent-avatar';
 export { AttachmentsField, pastedFiles } from '@/components/attachments-field';
-export { useChatRail } from '@/components/chat/chat-rails';
 export type { ApplyResult, ProposalKindRenderer } from '@/components/chat/layout-proposal-kinds';
 export { ClampedText } from '@/components/clamped-text';
 export { crewFaces, CrewStack } from '@/components/crew-stack';
@@ -22,22 +21,19 @@ export { StackProjectPicker, useStackProject } from '@/components/kanban/git-sta
 export { INSPECTOR_FIELD, InspectorSelect } from '@/components/kanban/inspector-select';
 export { TODO_BADGE_SLOT, TodoBadgeSlot, TodoItemProvider } from '@/components/kanban/todo-badge-slot';
 export { TodoDetailSlot } from '@/components/kanban/todo-detail-slot';
-export type { CatalogTarget, ModelPick, ModelPickerTriggerProps } from '@/components/model-picker';
+export type { CatalogTarget, ModelPickerTriggerProps } from '@/components/model-picker';
 export { RoleBadge } from '@/components/role-badge';
 export { StatusLabel } from '@/components/task-form/status-label';
 export { DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 export { useAttachmentItems } from '@/components/use-attachment-items';
-export { WIDGET_SELECT, WidgetButton, widgetSegmentClass } from '@/components/widget-toolbar';
-export { useAccess, useMe } from '@/hooks/use-me';
+export { widgetSegmentClass } from '@/components/widget-toolbar';
+export { useMe } from '@/hooks/use-me';
 export { useProjectMeta } from '@/hooks/use-project-meta';
-export { useStoredLayout } from '@/hooks/use-stored-layout';
 export { currentAccount, onAccountChange } from '@/lib/account-change';
 export { daemonMessageText } from '@/lib/api-error';
 export { actingUser } from '@/lib/auth';
-export { backendShortName, type BackendCatalog } from '@/lib/backends';
-export { chatMissionHref } from '@/lib/chat-island-params';
-export type { GitRemoteEntry } from '@/lib/git-store';
+export { backendShortName } from '@/lib/backends';
 export { hasKey } from '@/lib/i18n';
 export { interruptionLabel } from '@/lib/interruption-labels';
 export { numberFormat } from '@/lib/intl';
@@ -107,14 +103,13 @@ export {
 export {
   effectiveProgress, PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS, type TodoProgress, type TodoUrgency,
 } from '@/lib/project-todo-tags';
-export { resolveRole } from '@/lib/roles';
 export { blocCrew } from '@/lib/series-plan-crew';
-export { planPipelineOptions, projectDefaultRefusalText, type ProjectDefaultRefusal } from '@/lib/series-plan-pipelines';
+export { projectDefaultRefusalText, type ProjectDefaultRefusal } from '@/lib/series-plan-pipelines';
 export { approvalPill } from '@/lib/task-approval';
-export { canEditTaskModel, saveTaskModel, taskModelPick, withTaskModel } from '@/lib/task-model-pick';
+export { canEditTaskModel, saveTaskModel, withTaskModel } from '@/lib/task-model-pick';
 export { runByTitle, taskRunAgent, taskRunView, type TaskRunBy, type TaskRunSource } from '@/lib/task-runner';
 export { widgetPicto } from '@/plugins-client/widget-pictos';
-export { workflowReturnOf } from '@/plugins-client/workflows/pipeline-block-model';
+export { BoardLink, useBoardOn } from '@/components/kanban/board-link';
 
 // The app's own forms and fields, fetched when one paints: every page loads this kit.
 export const HumanStepForm = dynamic(() => import('@/components/kanban/human-step-form').then((m) => m.HumanStepForm), { ssr: false });

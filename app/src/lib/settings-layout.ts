@@ -129,7 +129,7 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     { id: 'desktop', kind: 'native', pane: 'desktop' },
     // What Timon keeps on the computer and for how long, then the anonymous
     // usage statistics of the telemetry module, painted below.
-    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: '@timon/telemetry' },
+    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: 'telemetry' },
   ],
   secrets: [
     { id: 'vault', kind: 'native', pane: 'secrets' },

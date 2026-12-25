@@ -19,6 +19,8 @@ From a terminal, `timon notify list` lists the active notifications (`--archived
 
 The **Copy** button of a notification (in the bell's menu, the Notifications widget, the notification column and the archive) puts its title and its whole text on the clipboard, to paste an error message elsewhere. It works over plain HTTP on a local network too.
 
+Notifications are a [built-in plugin](plugins-gallery.md#built-in-plugins): you can disable or uninstall them. The bell, the archive and the sounds go with it, **Web Push** needs it, and Timon raises no notification until it is back. What was already there, your settings and your imported sounds are kept.
+
 ## Choose what the bell's menu lists
 
 On the archive page, the **Bell menu** block sets what the bell's menu and the Notifications widget list:

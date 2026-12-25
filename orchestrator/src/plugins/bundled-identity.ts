@@ -172,21 +172,8 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     // `skills.*`: who receives a skill, and the agents it can be given to.
     slots: ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access'],
   }),
-  // The Projects view of `/agents`, picked in the page's view selector.
-  '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
-  // No menu entry of its own any more: `/projects` redirects to the Projects
-  // view of `/agents`. The route stays named, so a grant written for it
-  // (`page:/projects`) still opens the module's card.
-  '@timon/projects': identity(['page', 'widget'], { route: '/projects', slots: ['cockpit.widget'] }),
-  // The bell (top bar) and the same list as a movable card.
-  '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
-  // The Triggers page (TODO #216) is the former Routines page, renamed:
-  // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
-  // page stands in for the `routines` package when `@timon/triggers` is off.
-  '@timon/triggers': page('/triggers'),
-  '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
@@ -194,10 +181,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/updates': identity('behavior', { slots: ['notices', 'updates.dialog'] }),
   // Its client half is the default occupant of a catalog card and of a plugin's page in the app.
   '@timon/marketplace': identity('behavior', { slots: ['marketplace.card', 'marketplace.page'] }),
-  // Its client half paints the Privacy pane of the settings.
-  '@timon/telemetry': identity('behavior', { slots: ['settings.section'] }),
-  // Host half only for now: the settings page and the switcher come with its client half (P3d).
-  '@timon/machines': identity('behavior'),
 });
 
 export function bundledIdentity(id: string): BundledIdentity {
