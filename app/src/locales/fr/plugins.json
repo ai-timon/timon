@@ -377,6 +377,10 @@
       "projects": {
         "label": "Projets",
         "description": "Vos projets en un coup d'œil, leur activité et ce qu'ils ont consommé."
+      },
+      "chrome-extension": {
+        "label": "Extension Chrome",
+        "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       }
     },
     "modules": {
@@ -423,10 +427,6 @@
       "@timon/missions": {
         "label": "Missions",
         "description": "Lance, suit et conserve les conversations de vos agents."
-      },
-      "@timon/chrome-extension": {
-        "label": "Extension Chrome",
-        "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       },
       "@timon/web-app": {
         "label": "App web",

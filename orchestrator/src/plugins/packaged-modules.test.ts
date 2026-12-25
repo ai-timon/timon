@@ -51,6 +51,7 @@ const { getBrowserRecording, saveBrowserRecording } = await import('../browser-r
 const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-outcomes.js');
 const { getMachineById, machineToken, savePairedMachine } = await import('../machines/store.js');
 const { getMcp, upsertMcp } = await import('../mcp.js');
+const { getExtensionToken, grantExtensionToken } = await import('../chrome-extension/store.js');
 const { getGoogleAccountRow, saveGoogleAccountRow } = await import('../google-accounts-store.js');
 const { createRoutine } = await import('../routines.js');
 const { getTriggerRow, insertTrigger } = await import('../triggers/store.js');
@@ -296,6 +297,15 @@ const PACKAGES: Package[] = [
       resolveMasterKey({ keyring: null });
       assert.equal(saveGoogleAccountRow('0123456789abcdef/1', '{"sub":"1"}'), true);
       return () => assert.equal(getGoogleAccountRow('0123456789abcdef/1'), '{"sub":"1"}', 'the account is still there');
+    },
+  },
+  {
+    module: '@timon/chrome-extension',
+    route: '/api/chrome-extension/hello',
+    seed() {
+      const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+      const { row } = grantExtensionToken(owner.id, 'a'.repeat(32), 'Chrome');
+      return () => assert.equal(getExtensionToken(row.id)?.revoked_at, null, 'the Chrome paired with it still is');
     },
   },
   {

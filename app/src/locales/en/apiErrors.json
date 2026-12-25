@@ -30,6 +30,8 @@
     "mission_task_closed": "This task is finished ({task_status}) and its working copy was cleaned up. Send new work to the orchestrator, or open a new task.",
     "unknown": "Something went wrong.",
     "http_status": "HTTP {status}",
+    "board_absent": "The Kanban plugin is off or uninstalled: no task or idea can be kept.",
+    "triggers_absent": "The Triggers plugin is off or uninstalled: teach the journey without a routine.",
     "module_unavailable": "This feature is not available on this install: the module that serves it is turned off or not installed.",
     "daemon_html_response": "The daemon answered HTTP {status} with a web page instead of data.",
     "not_found": "Not found.",

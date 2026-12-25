@@ -147,8 +147,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       // as long as its `ui` option is not true (see the dedicated test below).
       // The bell: one widget, first placed on the top bar's line; a button in
       // a sidebar, a card of the dropdown's list in a wide zone.
-      // Home card while no Chrome profile is connected (it hides itself once one is).
-      ['plugin:@timon/chrome-extension:connect', 'Connect Chrome', 'gauche', 220, 150],
     ],
   );
 });

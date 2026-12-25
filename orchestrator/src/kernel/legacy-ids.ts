@@ -78,6 +78,7 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  * one under `plugins`, and holds the package to the second.
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/chrome-extension': 'chrome-extension',
   '@timon/browser-embedded': 'browser-embedded',
   '@timon/projects': 'projects',
   '@timon/machines': 'machines',
