@@ -71,7 +71,7 @@ function windowReporterHost(win) {
 
 // src/client.tsx
 var PLUGIN = "telemetry";
-var Row = lazy(() => import("/api/ui/plugin-bundles/telemetry/client-settings-E7OZSETW.js").then((m) => ({ default: m.TelemetrySettings })));
+var Row = lazy(() => import("/api/ui/plugin-bundles/telemetry/client-settings-RJ7WJCYV.js").then((m) => ({ default: m.TelemetrySettings })));
 function Settings() {
   return /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Row, null));
 }

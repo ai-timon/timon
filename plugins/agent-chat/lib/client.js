@@ -10,7 +10,7 @@ import {
   saveInstance,
   subscribeInstances,
   t
-} from "/api/ui/plugin-bundles/agent-chat/client-chunk-WJNI3PFE.js";
+} from "/api/ui/plugin-bundles/agent-chat/client-chunk-C7TBGLG2.js";
 
 // src/client.tsx
 import { createElement, lazy, Suspense, useSyncExternalStore } from "react";
@@ -23,8 +23,8 @@ var styles_default = ':where([data-timon-plugin="agent-chat"],[data-timon-plugin
 // src/client.tsx
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.5V13h-.5a2 2 0 0 1-2-2z"/><path d="M15.5 8.5h3a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-.5v2.5L15 17h-3a2 2 0 0 1-2-2v-.5"/></svg>';
 var PICTO_NEW = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4 3.5V17H6a2 2 0 0 1-2-2z"/><path d="M12 7.5v6M9 10.5h6"/></svg>';
-var AgentChatCard = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-agent-chat-card-NEEU7LEW.js").then((m) => ({ default: m.AgentChatCard })));
-var InstanceConfig = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-instance-config-TGQYL6CD.js").then((m) => ({ default: m.InstanceConfig })));
+var AgentChatCard = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-agent-chat-card-2FHPNNXH.js").then((m) => ({ default: m.AgentChatCard })));
+var InstanceConfig = lazy(() => import("/api/ui/plugin-bundles/agent-chat/client-instance-config-GKQNN2FU.js").then((m) => ({ default: m.InstanceConfig })));
 var CLE_NOUVELLE_CARTE = "new";
 var formerId = (key) => `plugin:@timon/agent-chat:${key}`;
 var HAUTEUR_DEFAUT = 520;

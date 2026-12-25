@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "nog ~{duration}",
+    "stalledFor": "loopt al {duration} vast"
   },
   "widget": {
     "title": "Videofabriek",

@@ -1,14 +1,14 @@
 {
   "line": {
     "commitsAcross": "{count, plural, one {# commit} other {# commits}}",
-    "projectsToPush": "{count, plural, one {branch to push} other {branches to push}}",
-    "projectsUnpublished": "{count, plural, one {never published} other {never published}}",
-    "open": "Open the repository",
+    "projectsToPush": "{count, plural, other {个分支待推送}}",
+    "projectsUnpublished": "{count, plural, other {个从未发布}}",
+    "open": "打开仓库",
     "problem": {
-      "push": "{count, plural, one {# commit to push} other {# commits to push}}",
-      "unpublished": "never published"
+      "push": "{count, plural, other {# 个提交待推送}}",
+      "unpublished": "从未发布"
     },
-    "unpublished": "unpublished",
+    "unpublished": "未发布",
     "createAndPush": "创建远程仓库并推送",
     "folderDenied": "访问被拒绝（{code}）· {path}",
     "folderMissing": "找不到文件夹 · {path}",

@@ -15,8 +15,8 @@ import { createTranslator } from "@timon/ui";
 // locales/de.json
 var de_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "noch ~{duration}",
+    stalledFor: "seit {duration} ohne Fortschritt"
   },
   widget: {
     title: "Videofabrik",
@@ -39,8 +39,8 @@ var en_default = {
 // locales/es.json
 var es_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "quedan ~{duration}",
+    stalledFor: "detenido desde hace {duration}"
   },
   widget: {
     title: "Fábrica de vídeo",
@@ -63,8 +63,8 @@ var fr_default = {
 // locales/it.json
 var it_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "~{duration} rimanenti",
+    stalledFor: "fermo da {duration}"
   },
   widget: {
     title: "Video factory",
@@ -75,8 +75,8 @@ var it_default = {
 // locales/ja.json
 var ja_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "残り約{duration}",
+    stalledFor: "{duration}停滞中"
   },
   widget: {
     title: "動画ファクトリー",
@@ -87,8 +87,8 @@ var ja_default = {
 // locales/ko.json
 var ko_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "약 {duration} 남음",
+    stalledFor: "{duration} 동안 멈춤"
   },
   widget: {
     title: "비디오 팩토리",
@@ -99,8 +99,8 @@ var ko_default = {
 // locales/nl.json
 var nl_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "nog ~{duration}",
+    stalledFor: "loopt al {duration} vast"
   },
   widget: {
     title: "Videofabriek",
@@ -111,8 +111,8 @@ var nl_default = {
 // locales/pl.json
 var pl_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "pozostało ~{duration}",
+    stalledFor: "bez postępu od {duration}"
   },
   widget: {
     title: "Fabryka wideo",
@@ -123,8 +123,8 @@ var pl_default = {
 // locales/pt-BR.json
 var pt_BR_default = {
   panel: {
-    remaining: "~{duration} left",
-    stalledFor: "stalled for {duration}"
+    remaining: "restam ~{duration}",
+    stalledFor: "parado há {duration}"
   },
   widget: {
     title: "Fábrica de vídeo",

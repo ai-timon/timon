@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "noch ~{duration}",
+    "stalledFor": "seit {duration} ohne Fortschritt"
   },
   "widget": {
     "title": "Videofabrik",

@@ -141,14 +141,14 @@ var de_default = {
     index: "Projekt indexieren (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "Index-Überwachung gestoppt",
+    neverIndexed: "nie indexiert"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "Alle neu starten ({count})",
+    indexAll: "Alle indexieren ({count})",
+    stopped: "{count, plural, one {Überwachung gestoppt} other {Überwachungen gestoppt}}",
+    neverIndexed: "{count, plural, one {nie indexiert} other {nie indexiert}}"
   }
 };
 
@@ -203,14 +203,14 @@ var es_default = {
     index: "Indexar el proyecto (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "vigilante del índice detenido",
+    neverIndexed: "nunca indexado"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "Reiniciar todos ({count})",
+    indexAll: "Indexar todos ({count})",
+    stopped: "{count, plural, one {vigilante detenido} other {vigilantes detenidos}}",
+    neverIndexed: "{count, plural, one {nunca indexado} other {nunca indexados}}"
   }
 };
 
@@ -265,14 +265,14 @@ var it_default = {
     index: "Indicizza il progetto (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "monitoraggio dell’indice fermo",
+    neverIndexed: "mai indicizzato"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "Riavvia tutti ({count})",
+    indexAll: "Indicizza tutti ({count})",
+    stopped: "{count, plural, one {monitoraggio fermo} other {monitoraggi fermi}}",
+    neverIndexed: "{count, plural, one {mai indicizzato} other {mai indicizzati}}"
   }
 };
 
@@ -296,14 +296,14 @@ var ja_default = {
     index: "プロジェクトをインデックス (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "インデックスの監視が停止中",
+    neverIndexed: "未インデックス"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "すべて再起動({count})",
+    indexAll: "すべてインデックス化({count})",
+    stopped: "{count, plural, other {監視が停止中}}",
+    neverIndexed: "{count, plural, other {未インデックス}}"
   }
 };
 
@@ -327,14 +327,14 @@ var ko_default = {
     index: "프로젝트 인덱싱 (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "인덱스 감시 중지됨",
+    neverIndexed: "인덱싱된 적 없음"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "모두 다시 시작({count})",
+    indexAll: "모두 인덱싱({count})",
+    stopped: "{count, plural, other {감시 중지됨}}",
+    neverIndexed: "{count, plural, other {인덱싱된 적 없음}}"
   }
 };
 
@@ -358,14 +358,14 @@ var nl_default = {
     index: "Project indexeren (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "indexbewaking gestopt",
+    neverIndexed: "nooit geïndexeerd"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "Alles herstarten ({count})",
+    indexAll: "Alles indexeren ({count})",
+    stopped: "{count, plural, one {bewaking gestopt} other {bewakingen gestopt}}",
+    neverIndexed: "{count, plural, one {nooit geïndexeerd} other {nooit geïndexeerd}}"
   }
 };
 
@@ -389,14 +389,14 @@ var pl_default = {
     index: "Zindeksuj projekt (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "monitor indeksu zatrzymany",
+    neverIndexed: "nigdy nieindeksowany"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "Uruchom ponownie wszystkie ({count})",
+    indexAll: "Zindeksuj wszystkie ({count})",
+    stopped: "{count, plural, one {zatrzymany monitor} few {zatrzymane monitory} many {zatrzymanych monitorów} other {zatrzymanego monitora}}",
+    neverIndexed: "{count, plural, one {nigdy nieindeksowany} few {nigdy nieindeksowane} many {nigdy nieindeksowanych} other {nigdy nieindeksowanego}}"
   }
 };
 
@@ -420,14 +420,14 @@ var pt_BR_default = {
     index: "Indexar o projeto (grepai index)"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "monitor do índice parado",
+    neverIndexed: "nunca indexado"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "Reiniciar todos ({count})",
+    indexAll: "Indexar todos ({count})",
+    stopped: "{count, plural, one {monitor parado} other {monitores parados}}",
+    neverIndexed: "{count, plural, one {nunca indexado} other {nunca indexados}}"
   }
 };
 
@@ -451,14 +451,14 @@ var zh_CN_default = {
     index: "为项目建立索引（grepai index）"
   },
   problem: {
-    stopped: "index watcher stopped",
-    neverIndexed: "never indexed"
+    stopped: "索引监视器已停止",
+    neverIndexed: "从未建立索引"
   },
   band: {
-    restartAll: "Restart all ({count})",
-    indexAll: "Index all ({count})",
-    stopped: "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    neverIndexed: "{count, plural, one {never indexed} other {never indexed}}"
+    restartAll: "全部重启（{count}）",
+    indexAll: "全部建立索引（{count}）",
+    stopped: "{count, plural, other {个监视器已停止}}",
+    neverIndexed: "{count, plural, other {个从未建立索引}}"
   }
 };
 

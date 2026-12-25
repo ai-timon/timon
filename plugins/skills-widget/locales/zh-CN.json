@@ -1,6 +1,6 @@
 {
   "panel": {
-    "empty": "No skills installed. Create one from",
+    "empty": "尚未安装技能。创建位置：",
     "less": "收起",
     "attached": "已添加，点击移除",
     "attach": "点击添加到智能体",

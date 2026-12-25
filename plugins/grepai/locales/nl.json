@@ -17,13 +17,13 @@
     "index": "Project indexeren (grepai index)"
   },
   "problem": {
-    "stopped": "index watcher stopped",
-    "neverIndexed": "never indexed"
+    "stopped": "indexbewaking gestopt",
+    "neverIndexed": "nooit geïndexeerd"
   },
   "band": {
-    "restartAll": "Restart all ({count})",
-    "indexAll": "Index all ({count})",
-    "stopped": "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    "neverIndexed": "{count, plural, one {never indexed} other {never indexed}}"
+    "restartAll": "Alles herstarten ({count})",
+    "indexAll": "Alles indexeren ({count})",
+    "stopped": "{count, plural, one {bewaking gestopt} other {bewakingen gestopt}}",
+    "neverIndexed": "{count, plural, one {nooit geïndexeerd} other {nooit geïndexeerd}}"
   }
 }

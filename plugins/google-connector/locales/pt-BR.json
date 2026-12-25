@@ -1,131 +1,131 @@
 {
   "name": "Google",
-  "title": "Google for agents",
-  "rowTitle": "Gmail, Calendar and Drive",
-  "breadcrumb": "Location",
-  "breadcrumbRoot": "Connectors",
-  "levelFor": "Access to {service}",
+  "title": "Google para agentes",
+  "rowTitle": "Gmail, Agenda e Drive",
+  "breadcrumb": "Local",
+  "breadcrumbRoot": "Conectores",
+  "levelFor": "Acesso a {service}",
   "service": {
     "gmail": "Gmail",
-    "calendar": "Calendar",
+    "calendar": "Agenda",
     "drive": "Drive"
   },
   "level": {
-    "none": "Off",
-    "read": "Read",
-    "draft": "Draft",
-    "organize": "Organize",
-    "edit": "Edit"
+    "none": "Desativado",
+    "read": "Leitura",
+    "draft": "Rascunhos",
+    "organize": "Organização",
+    "edit": "Edição"
   },
   "levelHint": {
     "gmail": {
-      "none": "No access",
-      "read": "Search and read mail",
-      "draft": "Also write drafts",
-      "organize": "Also label, archive and trash"
+      "none": "Sem acesso",
+      "read": "Buscar e ler e-mails",
+      "draft": "Também escrever rascunhos",
+      "organize": "Também etiquetar, arquivar e enviar para a lixeira"
     },
     "calendar": {
-      "none": "No access",
-      "read": "Read events and free time",
-      "draft": "Also create and change events"
+      "none": "Sem acesso",
+      "read": "Ler eventos e horários livres",
+      "draft": "Também criar e alterar eventos"
     },
     "drive": {
-      "none": "No access",
-      "read": "Search and read files",
-      "draft": "Also create files and change them"
+      "none": "Sem acesso",
+      "read": "Buscar e ler arquivos",
+      "draft": "Também criar arquivos e alterá-los"
     }
   },
   "status": {
-    "misconfigured": "Google client misconfigured",
-    "vaultOff": "Needs the secrets vault",
-    "reconnect": "{count, plural, one {# account to reconnect} other {# accounts to reconnect}}",
-    "none": "No account connected",
-    "accounts": "{count, plural, one {# account connected} other {# accounts connected}}",
-    "testing": "Google asks to reconnect every 7 days while Timon's access is in review"
+    "misconfigured": "Cliente do Google mal configurado",
+    "vaultOff": "Precisa do cofre de segredos",
+    "reconnect": "{count, plural, one {# conta para reconectar} other {# contas para reconectar}}",
+    "none": "Nenhuma conta conectada",
+    "accounts": "{count, plural, one {# conta conectada} other {# contas conectadas}}",
+    "testing": "O Google pede para reconectar a cada 7 dias enquanto o acesso do Timon está em análise"
   },
   "section": {
-    "accounts": "Accounts",
-    "access": "Access",
+    "accounts": "Contas",
+    "access": "Acesso",
     "agents": "Agents",
     "plugins": "Plugins",
-    "account": "Account"
+    "account": "Conta"
   },
   "account": {
-    "connected": "Connected",
-    "partial": "Connected, with less access than asked",
-    "noService": "No service",
-    "gone": "This account is not connected anymore."
+    "connected": "Conectada",
+    "partial": "Conectada, com menos acesso do que o solicitado",
+    "noService": "Nenhum serviço",
+    "gone": "Esta conta não está mais conectada."
   },
   "reconnect": {
-    "invalid_grant": "Reconnect required: Google ended the access",
-    "no_refresh_token": "Reconnect required: Google gave no lasting access",
-    "unauthorized": "Reconnect required: Google refused the access",
-    "client_changed": "Reconnect required: connected from another Timon build",
-    "generic": "Reconnect required"
+    "invalid_grant": "É preciso reconectar: o Google encerrou o acesso",
+    "no_refresh_token": "É preciso reconectar: o Google não concedeu acesso duradouro",
+    "unauthorized": "É preciso reconectar: o Google recusou o acesso",
+    "client_changed": "É preciso reconectar: conectada a partir de outra compilação do Timon",
+    "generic": "É preciso reconectar"
   },
   "state": {
-    "off": "Off",
-    "notGranted": "Not granted by Google",
-    "partial": "{level} only, {asked} was not granted"
+    "off": "Desativado",
+    "notGranted": "Não concedido pelo Google",
+    "partial": "Só {level}, {asked} não foi concedido"
   },
   "agents": {
-    "none": "No agent",
-    "unavailable": "Not granted by Google",
-    "title": "Agents with {service} of {email}",
-    "noAgent": "No agent to give it to yet."
+    "none": "Nenhum agente",
+    "unavailable": "Não concedido pelo Google",
+    "title": "Agentes com {service} de {email}",
+    "noAgent": "Ainda não há agente para receber o acesso."
   },
   "plugins": {
-    "none": "No plugin has access",
-    "withdrawTitle": "Withdraw {email} from {plugin}?"
+    "none": "Nenhum plugin tem acesso",
+    "withdrawTitle": "Retirar {email} de {plugin}?"
   },
   "disconnect": {
-    "row": "Disconnect this account",
-    "status": "Revokes Timon's access at Google",
-    "title": "Disconnect {email}?",
-    "detail": "Google revokes Timon's access. Agents lose Gmail, Calendar and Drive at once, and what they read from this account is erased from Timon. Memory written from it before cannot be traced."
+    "row": "Desconectar esta conta",
+    "status": "Revoga o acesso do Timon no Google",
+    "title": "Desconectar {email}?",
+    "detail": "O Google revoga o acesso do Timon. Os agentes perdem Gmail, Agenda e Drive imediatamente, e o que leram desta conta é apagado do Timon. Memórias escritas antes a partir dela não podem ser rastreadas."
   },
   "connect": {
-    "first": "Connect a Google account",
-    "another": "Connect another account",
-    "services": "Gmail, Calendar and Drive for your agents",
-    "misconfigured": "Check {setting}: it does not hold a valid Google client",
-    "vaultOff": "Turn the secrets vault on first",
-    "remote": "Google comes back to 127.0.0.1: finish on the computer that runs Timon."
+    "first": "Conectar uma conta do Google",
+    "another": "Conectar outra conta",
+    "services": "Gmail, Agenda e Drive para seus agentes",
+    "misconfigured": "Verifique {setting}: não contém um cliente do Google válido",
+    "vaultOff": "Ative primeiro o cofre de segredos",
+    "remote": "O Google volta para 127.0.0.1: conclua no computador que executa o Timon."
   },
   "consent": {
-    "title": "{plugin} asks for a Google account",
-    "waiting": "Waiting for your answer",
-    "request": "Request",
+    "title": "{plugin} pede uma conta do Google",
+    "waiting": "Aguardando sua resposta",
+    "request": "Solicitação",
     "plugin": "Plugin",
-    "account": "Account",
-    "anyAccount": "The account you choose at Google",
-    "gone": "This request has expired or was already answered.",
-    "back": "Back to the accounts",
-    "crumb": "Plugin request"
+    "account": "Conta",
+    "anyAccount": "A conta que você escolher no Google",
+    "gone": "Esta solicitação expirou ou já foi respondida.",
+    "back": "Voltar às contas",
+    "crumb": "Solicitação de plugin"
   },
   "action": {
-    "connect": "Connect",
-    "reconnect": "Reconnect",
-    "disconnect": "Disconnect",
-    "choose": "Choose",
-    "withdraw": "Withdraw",
-    "authorize": "Authorize",
-    "decline": "Decline",
+    "connect": "Conectar",
+    "reconnect": "Reconectar",
+    "disconnect": "Desconectar",
+    "choose": "Escolher",
+    "withdraw": "Retirar",
+    "authorize": "Autorizar",
+    "decline": "Recusar",
     "cancel": "Cancelar",
     "save": "Salvar"
   },
   "toast": {
-    "connected": "Google account connected",
-    "consentFailed": "Google did not connect: {error}",
-    "consentOpened": "Finish at Google, in the window that opened",
-    "levelsSaved": "Access updated",
-    "disconnected": "{email} disconnected",
-    "revocationPending": "{email} disconnected. Google could not be reached: Timon will revoke the access again.",
-    "agentsSaved": "Agents with {service} updated",
-    "agentsFailed": "Some agents were not updated: {error}",
-    "withdrawn": "{plugin} no longer has {email}",
-    "declined": "Request of {plugin} declined",
-    "granted": "{plugin} now has access"
+    "connected": "Conta do Google conectada",
+    "consentFailed": "O Google não foi conectado: {error}",
+    "consentOpened": "Conclua no Google, na janela que se abriu",
+    "levelsSaved": "Acesso atualizado",
+    "disconnected": "{email} desconectada",
+    "revocationPending": "{email} desconectada. Não foi possível contatar o Google: o Timon tentará revogar o acesso novamente.",
+    "agentsSaved": "Agentes com {service} atualizados",
+    "agentsFailed": "Alguns agentes não foram atualizados: {error}",
+    "withdrawn": "{plugin} não tem mais {email}",
+    "declined": "Solicitação de {plugin} recusada",
+    "granted": "{plugin} agora tem acesso"
   },
   "loading": "Carregando…",
   "page": {

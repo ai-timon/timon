@@ -1,7 +1,7 @@
 {
   "panel": {
-    "remaining": "~{duration} left",
-    "stalledFor": "stalled for {duration}"
+    "remaining": "약 {duration} 남음",
+    "stalledFor": "{duration} 동안 멈춤"
   },
   "widget": {
     "title": "비디오 팩토리",

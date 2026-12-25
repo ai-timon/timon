@@ -361,62 +361,62 @@
       },
       "kanban_pipeline": {
         "label": "Pipeline",
-        "desc": "Runs a Kanban pipeline and waits for its result."
+        "desc": "Kanban 파이프라인을 실행하고 결과를 기다립니다."
       }
     },
     "noMission": "열린 미션이 없습니다.",
     "pipelineBlock": {
-      "pipeline": "Kanban pipeline",
-      "pickProject": "Pick the project first: the list then shows which pipelines can run there.",
+      "pipeline": "Kanban 파이프라인",
+      "pickProject": "먼저 프로젝트를 선택하세요. 그곳에서 실행할 수 있는 파이프라인이 목록에 표시됩니다.",
       "optionUnavailable": "{name} — {reason}",
-      "missing": "{id} (not found)",
-      "missingHint": "This pipeline no longer exists, or you cannot use it: pick another one.",
-      "noPipeline": "No pipeline",
-      "open": "Open this pipeline",
-      "new": "New pipeline…",
-      "titleHint": "The title of the root task on the board. Reads the run like an agent's input.",
-      "base": "Base branch",
-      "baseHint": "Optional: the branch the chain starts from, as with timon task create --base.",
-      "explain": "The block starts the pipeline on the board and waits for its end. Its steps, their agents and their settings come from the pipeline and the project."
+      "missing": "{id}(찾을 수 없음)",
+      "missingHint": "이 파이프라인은 더 이상 없거나 사용할 수 없습니다. 다른 것을 선택하세요.",
+      "noPipeline": "파이프라인 없음",
+      "open": "이 파이프라인 열기",
+      "new": "새 파이프라인…",
+      "titleHint": "보드에 표시되는 루트 작업의 제목입니다. 에이전트의 입력처럼 실행 값을 읽습니다.",
+      "base": "기준 브랜치",
+      "baseHint": "선택 사항: 체인이 시작되는 브랜치로, timon task create --base와 같습니다.",
+      "explain": "이 블록은 보드에서 파이프라인을 시작하고 끝날 때까지 기다립니다. 단계, 담당 에이전트, 설정은 파이프라인과 프로젝트에서 가져옵니다."
     },
     "pipelineRun": {
       "state": {
-        "running": "The pipeline is running on the board.",
-        "done": "The pipeline reached its end.",
-        "failed": "The pipeline stopped.",
-        "cancelled": "Run cancelled."
+        "running": "파이프라인이 보드에서 실행 중입니다.",
+        "done": "파이프라인이 끝까지 완료되었습니다.",
+        "failed": "파이프라인이 중지되었습니다.",
+        "cancelled": "실행이 취소되었습니다."
       },
       "reason": {
-        "pipeline_unknown": "The pipeline does not exist, or the workflow owner cannot use it.",
-        "project_unknown": "The project does not exist.",
-        "pipeline_unavailable": "The pipeline cannot run in this project.",
-        "not_permitted": "The workflow owner may not start this pipeline.",
-        "no_agent": "No agent of the project can run the first step.",
-        "task_refused": "The board refused the root task.",
-        "root_deleted": "The root task was deleted.",
-        "root_blocked": "The root task is blocked.",
-        "step_blocked": "A task of the chain is blocked.",
-        "chain_stopped": "The chain ended before its last step."
+        "pipeline_unknown": "파이프라인이 없거나 워크플로 소유자가 사용할 수 없습니다.",
+        "project_unknown": "프로젝트가 없습니다.",
+        "pipeline_unavailable": "이 프로젝트에서는 파이프라인을 실행할 수 없습니다.",
+        "not_permitted": "워크플로 소유자에게 이 파이프라인을 시작할 권한이 없습니다.",
+        "no_agent": "첫 단계를 실행할 수 있는 에이전트가 프로젝트에 없습니다.",
+        "task_refused": "보드가 루트 작업을 거부했습니다.",
+        "root_deleted": "루트 작업이 삭제되었습니다.",
+        "root_blocked": "루트 작업이 차단되었습니다.",
+        "step_blocked": "체인의 작업이 차단되었습니다.",
+        "chain_stopped": "체인이 마지막 단계 전에 끝났습니다."
       },
-      "cancelledHint": "Cancelling the run did not stop the pipeline: it keeps running on the board, stop it there.",
-      "cancelKeepsChain": "The pipelines this run started keep running on the board.",
-      "merged": "Merged as {sha}",
-      "openTask": "Open the root task on the board"
+      "cancelledHint": "실행을 취소해도 파이프라인은 중지되지 않았습니다. 보드에서 계속 실행 중이니 그곳에서 중지하세요.",
+      "cancelKeepsChain": "이 실행이 시작한 파이프라인은 보드에서 계속 실행됩니다.",
+      "merged": "{sha}(으)로 병합됨",
+      "openTask": "보드에서 루트 작업 열기"
     },
     "builder": {
-      "variableName": "name",
+      "variableName": "이름",
       "onError": {
-        "fail": "fail",
-        "continue": "continue"
+        "fail": "실패 처리",
+        "continue": "계속"
       },
       "overlap": {
-        "skip": "skip",
-        "queue": "queue",
-        "parallel": "parallel"
+        "skip": "건너뛰기",
+        "queue": "대기열에 추가",
+        "parallel": "병렬 실행"
       },
       "tokens": "{n} tok",
-      "undo": "Undo (⌘Z)",
-      "redo": "Redo (⇧⌘Z)"
+      "undo": "실행 취소(⌘Z)",
+      "redo": "다시 실행(⇧⌘Z)"
     }
   },
   "agentChat": {

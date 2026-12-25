@@ -17,13 +17,13 @@
     "index": "프로젝트 인덱싱 (grepai index)"
   },
   "problem": {
-    "stopped": "index watcher stopped",
-    "neverIndexed": "never indexed"
+    "stopped": "인덱스 감시 중지됨",
+    "neverIndexed": "인덱싱된 적 없음"
   },
   "band": {
-    "restartAll": "Restart all ({count})",
-    "indexAll": "Index all ({count})",
-    "stopped": "{count, plural, one {watcher stopped} other {watchers stopped}}",
-    "neverIndexed": "{count, plural, one {never indexed} other {never indexed}}"
+    "restartAll": "모두 다시 시작({count})",
+    "indexAll": "모두 인덱싱({count})",
+    "stopped": "{count, plural, other {감시 중지됨}}",
+    "neverIndexed": "{count, plural, other {인덱싱된 적 없음}}"
   }
 }

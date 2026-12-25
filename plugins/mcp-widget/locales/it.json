@@ -1,12 +1,12 @@
 {
   "panel": {
-    "noAccountConnectors": "Block all account connectors",
-    "accountConnectorsBlocked": "Account connectors are blocked for every agent. Change it at the bottom of Marketplace → MCP connectors.",
-    "empty": "No MCP servers. Add some from",
-    "externalToggle": "turn it off to deny it with --disallowedTools",
+    "noAccountConnectors": "Blocca tutti i connettori dell’account",
+    "accountConnectorsBlocked": "I connettori dell’account sono bloccati per tutti gli agenti. Puoi cambiarlo in fondo a Marketplace → Connettori MCP.",
+    "empty": "Nessun server MCP. Aggiungine da",
+    "externalToggle": "disattivalo per negarlo con --disallowedTools",
     "fromAccount": "claude.ai",
     "fromMachine": "claude (config locale)",
-    "toolCount": "{count, plural, one {# tool} other {# tools}}",
+    "toolCount": "{count, plural, one {# strumento} other {# strumenti}}",
     "everyAgent": "Tutto Timon",
     "manage": "Gestisci",
     "loading": "Caricamento…"

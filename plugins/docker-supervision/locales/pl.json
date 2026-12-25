@@ -33,10 +33,10 @@
     "stopContainers": "Zatrzymaj kontenery",
     "openUrl": "Otwórz {url}",
     "problem": {
-      "dockerStopped": "{count, plural, one {# container stopped} other {# containers stopped}}"
+      "dockerStopped": "{count, plural, one {# zatrzymany kontener} few {# zatrzymane kontenery} many {# zatrzymanych kontenerów} other {# zatrzymanego kontenera}}"
     },
-    "startAll": "Start all ({count})",
-    "dockerProjects": "{count, plural, one {project with containers down} other {projects with containers down}}",
-    "containers": "Containers"
+    "startAll": "Uruchom wszystkie ({count})",
+    "dockerProjects": "{count, plural, one {projekt z zatrzymanymi kontenerami} few {projekty z zatrzymanymi kontenerami} many {projektów z zatrzymanymi kontenerami} other {projektu z zatrzymanymi kontenerami}}",
+    "containers": "Kontenery"
   }
 }

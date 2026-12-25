@@ -361,62 +361,62 @@
       },
       "kanban_pipeline": {
         "label": "Pipeline",
-        "desc": "Runs a Kanban pipeline and waits for its result."
+        "desc": "Kanbanパイプラインを実行し、結果を待ちます。"
       }
     },
     "noMission": "開いているミッションはありません。",
     "pipelineBlock": {
-      "pipeline": "Kanban pipeline",
-      "pickProject": "Pick the project first: the list then shows which pipelines can run there.",
+      "pipeline": "Kanbanパイプライン",
+      "pickProject": "先にプロジェクトを選んでください。そこで実行できるパイプラインが一覧に表示されます。",
       "optionUnavailable": "{name} — {reason}",
-      "missing": "{id} (not found)",
-      "missingHint": "This pipeline no longer exists, or you cannot use it: pick another one.",
-      "noPipeline": "No pipeline",
-      "open": "Open this pipeline",
-      "new": "New pipeline…",
-      "titleHint": "The title of the root task on the board. Reads the run like an agent's input.",
-      "base": "Base branch",
-      "baseHint": "Optional: the branch the chain starts from, as with timon task create --base.",
-      "explain": "The block starts the pipeline on the board and waits for its end. Its steps, their agents and their settings come from the pipeline and the project."
+      "missing": "{id}(見つかりません)",
+      "missingHint": "このパイプラインはもう存在しないか、使用できません。別のものを選んでください。",
+      "noPipeline": "パイプラインなし",
+      "open": "このパイプラインを開く",
+      "new": "新しいパイプライン…",
+      "titleHint": "ボード上のルートタスクのタイトル。エージェントの入力と同じように、実行の値を読み取ります。",
+      "base": "ベースブランチ",
+      "baseHint": "任意: チェーンの開始元となるブランチ。timon task create --baseと同じです。",
+      "explain": "このブロックは、ボードでパイプラインを開始し、終了を待ちます。手順、担当エージェント、設定は、パイプラインとプロジェクトのものが使われます。"
     },
     "pipelineRun": {
       "state": {
-        "running": "The pipeline is running on the board.",
-        "done": "The pipeline reached its end.",
-        "failed": "The pipeline stopped.",
-        "cancelled": "Run cancelled."
+        "running": "パイプラインはボードで実行中です。",
+        "done": "パイプラインが最後まで完了しました。",
+        "failed": "パイプラインが停止しました。",
+        "cancelled": "実行をキャンセルしました。"
       },
       "reason": {
-        "pipeline_unknown": "The pipeline does not exist, or the workflow owner cannot use it.",
-        "project_unknown": "The project does not exist.",
-        "pipeline_unavailable": "The pipeline cannot run in this project.",
-        "not_permitted": "The workflow owner may not start this pipeline.",
-        "no_agent": "No agent of the project can run the first step.",
-        "task_refused": "The board refused the root task.",
-        "root_deleted": "The root task was deleted.",
-        "root_blocked": "The root task is blocked.",
-        "step_blocked": "A task of the chain is blocked.",
-        "chain_stopped": "The chain ended before its last step."
+        "pipeline_unknown": "パイプラインが存在しないか、ワークフローの所有者が使用できません。",
+        "project_unknown": "プロジェクトが存在しません。",
+        "pipeline_unavailable": "このプロジェクトではパイプラインを実行できません。",
+        "not_permitted": "ワークフローの所有者には、このパイプラインを開始する権限がありません。",
+        "no_agent": "最初の手順を実行できるエージェントがプロジェクトにいません。",
+        "task_refused": "ボードがルートタスクを拒否しました。",
+        "root_deleted": "ルートタスクが削除されました。",
+        "root_blocked": "ルートタスクがブロックされています。",
+        "step_blocked": "チェーン内のタスクがブロックされています。",
+        "chain_stopped": "チェーンが最後の手順の前に終了しました。"
       },
-      "cancelledHint": "Cancelling the run did not stop the pipeline: it keeps running on the board, stop it there.",
-      "cancelKeepsChain": "The pipelines this run started keep running on the board.",
-      "merged": "Merged as {sha}",
-      "openTask": "Open the root task on the board"
+      "cancelledHint": "実行をキャンセルしてもパイプラインは停止していません。ボードで動き続けているので、ボードで停止してください。",
+      "cancelKeepsChain": "この実行が開始したパイプラインは、ボードで動き続けます。",
+      "merged": "{sha}としてマージ済み",
+      "openTask": "ボードでルートタスクを開く"
     },
     "builder": {
-      "variableName": "name",
+      "variableName": "名前",
       "onError": {
-        "fail": "fail",
-        "continue": "continue"
+        "fail": "失敗にする",
+        "continue": "続行"
       },
       "overlap": {
-        "skip": "skip",
-        "queue": "queue",
-        "parallel": "parallel"
+        "skip": "スキップ",
+        "queue": "キューに追加",
+        "parallel": "並列実行"
       },
       "tokens": "{n} tok",
-      "undo": "Undo (⌘Z)",
-      "redo": "Redo (⇧⌘Z)"
+      "undo": "元に戻す(⌘Z)",
+      "redo": "やり直す(⇧⌘Z)"
     }
   },
   "agentChat": {

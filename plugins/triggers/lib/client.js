@@ -5,7 +5,7 @@ import {
   paintedBy,
   sourceHref,
   t
-} from "/api/ui/plugin-bundles/triggers/client-chunk-XFM7FHA5.js";
+} from "/api/ui/plugin-bundles/triggers/client-chunk-JUVQVBKI.js";
 
 // src/client.tsx
 import { installPackageStyles } from "@timon/system";
@@ -29,7 +29,7 @@ function RoutinesRedirect() {
 }
 
 // src/surfaces.tsx
-var Page = lazy(() => import("/api/ui/plugin-bundles/triggers/client-triggers-page-S4XV4HKW.js").then((m) => ({ default: m.TriggersPage })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/triggers/client-triggers-page-T7SMTDHO.js").then((m) => ({ default: m.TriggersPage })));
 function TriggersPage() {
   return /* @__PURE__ */ createElement2(Suspense, { fallback: null }, /* @__PURE__ */ createElement2(Page, null));
 }

@@ -1,6 +1,6 @@
 {
   "panel": {
-    "empty": "No skills installed. Create one from",
+    "empty": "インストール済みのスキルはありません。作成はこちら:",
     "less": "閉じる",
     "attached": "割り当て済み — クリックで解除",
     "attach": "クリックしてエージェントに割り当て",

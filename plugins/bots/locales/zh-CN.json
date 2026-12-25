@@ -31,8 +31,8 @@
     "crossTeamRefused": "请求被拒绝：{from} 和 {to} 不在同一团队。",
     "emptyTitle": "从左侧选择一个 TIM 开始对话。",
     "showRail": "显示 TIM 列表",
-    "expandProject": "Show the agents of {project}",
-    "collapseProject": "Fold the agents of {project}"
+    "expandProject": "显示 {project} 的智能体",
+    "collapseProject": "收起 {project} 的智能体"
   },
   "nav": {
     "bots": "TIM 列表"

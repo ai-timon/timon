@@ -1,15 +1,15 @@
 {
   "title": "Anonimowe statystyki użycia",
   "share": "Udostępniaj anonimowe statystyki użycia",
-  "turnOff": "Turn off",
-  "turnOn": "Turn on",
-  "details": "What is sent",
-  "more": "More actions",
-  "close": "Close",
+  "turnOff": "Wyłącz",
+  "turnOn": "Włącz",
+  "details": "Co jest wysyłane",
+  "more": "Więcej działań",
+  "close": "Zamknij",
   "sentTitle": "Co jest wysyłane",
-  "sent": "App version, operating system, processor type and licence tier; app starts and updates; which parts of the app are opened; setup steps; features used and whether they worked; turns, their duration, outcome and token counts; which built-in tools and AI providers are used; a daily count of agents, projects and plugins; task, plugin, licence and browser actions.",
+  "sent": "Wersja aplikacji, system operacyjny, typ procesora i poziom licencji; uruchomienia i aktualizacje aplikacji; otwierane części aplikacji; kroki konfiguracji; używane funkcje i to, czy zadziałały; tury, ich czas trwania, wynik i liczba tokenów; używane wbudowane narzędzia i dostawcy AI; dzienna liczba agentów, projektów i wtyczek; działania dotyczące zadań, wtyczek, licencji i przeglądarki.",
   "neverTitle": "Co nigdy nie jest wysyłane",
-  "never": "Your prompts, answers or files; names of your projects, agents, skills, routines or MCP servers; paths, URLs and commands; error messages; your email, user name or computer name. Your network address is never put in an event, though the server sees it, like any server.",
+  "never": "Twoje prompty, odpowiedzi i pliki; nazwy twoich projektów, agentów, umiejętności, rutyn i serwerów MCP; ścieżki, adresy URL i polecenia; komunikaty o błędach; twój e-mail, nazwa użytkownika i nazwa komputera. Twój adres sieciowy nigdy nie trafia do zdarzenia, choć serwer go widzi, jak każdy serwer.",
   "learnMore": "Przeczytaj informację o prywatności",
   "loadFailed": "Nie udało się odczytać tego ustawienia."
 }

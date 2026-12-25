@@ -361,62 +361,62 @@
       },
       "kanban_pipeline": {
         "label": "Pipeline",
-        "desc": "Runs a Kanban pipeline and waits for its result."
+        "desc": "运行看板流水线并等待其结果。"
       }
     },
     "noMission": "未打开任务会话。",
     "pipelineBlock": {
-      "pipeline": "Kanban pipeline",
-      "pickProject": "Pick the project first: the list then shows which pipelines can run there.",
+      "pipeline": "看板流水线",
+      "pickProject": "请先选择项目：列表随后会显示可在其中运行的流水线。",
       "optionUnavailable": "{name} — {reason}",
-      "missing": "{id} (not found)",
-      "missingHint": "This pipeline no longer exists, or you cannot use it: pick another one.",
-      "noPipeline": "No pipeline",
-      "open": "Open this pipeline",
-      "new": "New pipeline…",
-      "titleHint": "The title of the root task on the board. Reads the run like an agent's input.",
-      "base": "Base branch",
-      "baseHint": "Optional: the branch the chain starts from, as with timon task create --base.",
-      "explain": "The block starts the pipeline on the board and waits for its end. Its steps, their agents and their settings come from the pipeline and the project."
+      "missing": "{id}（未找到）",
+      "missingHint": "此流水线已不存在，或你无法使用它：请选择其他流水线。",
+      "noPipeline": "无流水线",
+      "open": "打开此流水线",
+      "new": "新建流水线…",
+      "titleHint": "看板上根任务的标题。与智能体的输入一样，可读取本次运行的值。",
+      "base": "基础分支",
+      "baseHint": "可选：链条起始的分支，与 timon task create --base 相同。",
+      "explain": "此节点在看板上启动流水线并等待其结束。其步骤、智能体和设置均来自流水线和项目。"
     },
     "pipelineRun": {
       "state": {
-        "running": "The pipeline is running on the board.",
-        "done": "The pipeline reached its end.",
-        "failed": "The pipeline stopped.",
-        "cancelled": "Run cancelled."
+        "running": "流水线正在看板上运行。",
+        "done": "流水线已运行到终点。",
+        "failed": "流水线已停止。",
+        "cancelled": "运行已取消。"
       },
       "reason": {
-        "pipeline_unknown": "The pipeline does not exist, or the workflow owner cannot use it.",
-        "project_unknown": "The project does not exist.",
-        "pipeline_unavailable": "The pipeline cannot run in this project.",
-        "not_permitted": "The workflow owner may not start this pipeline.",
-        "no_agent": "No agent of the project can run the first step.",
-        "task_refused": "The board refused the root task.",
-        "root_deleted": "The root task was deleted.",
-        "root_blocked": "The root task is blocked.",
-        "step_blocked": "A task of the chain is blocked.",
-        "chain_stopped": "The chain ended before its last step."
+        "pipeline_unknown": "流水线不存在，或工作流所有者无法使用它。",
+        "project_unknown": "项目不存在。",
+        "pipeline_unavailable": "流水线无法在此项目中运行。",
+        "not_permitted": "工作流所有者无权启动此流水线。",
+        "no_agent": "项目中没有智能体可以执行第一步。",
+        "task_refused": "看板拒绝了根任务。",
+        "root_deleted": "根任务已删除。",
+        "root_blocked": "根任务已阻塞。",
+        "step_blocked": "链条中的一个任务已阻塞。",
+        "chain_stopped": "链条在最后一步之前结束。"
       },
-      "cancelledHint": "Cancelling the run did not stop the pipeline: it keeps running on the board, stop it there.",
-      "cancelKeepsChain": "The pipelines this run started keep running on the board.",
-      "merged": "Merged as {sha}",
-      "openTask": "Open the root task on the board"
+      "cancelledHint": "取消运行并未停止流水线：它仍在看板上运行，请在那里停止。",
+      "cancelKeepsChain": "本次运行启动的流水线会继续在看板上运行。",
+      "merged": "已合并为 {sha}",
+      "openTask": "在看板上打开根任务"
     },
     "builder": {
-      "variableName": "name",
+      "variableName": "名称",
       "onError": {
-        "fail": "fail",
-        "continue": "continue"
+        "fail": "失败",
+        "continue": "继续"
       },
       "overlap": {
-        "skip": "skip",
-        "queue": "queue",
-        "parallel": "parallel"
+        "skip": "跳过",
+        "queue": "排队",
+        "parallel": "并行"
       },
       "tokens": "{n} tok",
-      "undo": "Undo (⌘Z)",
-      "redo": "Redo (⇧⌘Z)"
+      "undo": "撤销 (⌘Z)",
+      "redo": "重做 (⇧⌘Z)"
     }
   },
   "agentChat": {

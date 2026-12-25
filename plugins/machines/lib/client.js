@@ -10,7 +10,7 @@ import {
   t,
   updateFleetMachine,
   useFleet
-} from "/api/ui/plugin-bundles/machines/client-chunk-Q6I5SOHF.js";
+} from "/api/ui/plugin-bundles/machines/client-chunk-2K5YL5KK.js";
 
 // src/client.tsx
 import { createElement as createElement4, lazy, Suspense } from "react";
@@ -154,7 +154,7 @@ function MachineSwitcher() {
 }
 
 // src/client.tsx
-var Settings = lazy(() => import("/api/ui/plugin-bundles/machines/client-settings-NOC4LEJM.js").then((m) => ({ default: m.MachinesSettings })));
+var Settings = lazy(() => import("/api/ui/plugin-bundles/machines/client-settings-J7SRON4J.js").then((m) => ({ default: m.MachinesSettings })));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   ctx.effect(() => ctx.slots.register({ slot: "settings.section" }, scopedToPackage2(PLUGIN, () => /* @__PURE__ */ createElement4(Suspense, { fallback: null }, /* @__PURE__ */ createElement4(Settings, null)))));

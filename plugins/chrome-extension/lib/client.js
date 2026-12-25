@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-RHXT4SM7.js";
+} from "/api/ui/plugin-bundles/chrome-extension/client-chunk-CZOG56YB.js";
 
 // src/client.tsx
 import { createElement, lazy, Suspense } from "react";
@@ -11,8 +11,8 @@ var styles_default = ':where([data-timon-plugin="chrome-extension"],[data-timon-
 
 // src/client.tsx
 var PLUGIN = "chrome-extension";
-var Settings = lazy(() => import("/api/ui/plugin-bundles/chrome-extension/client-settings-FLNSGRPX.js").then((m) => ({ default: m.ChromeExtensionSettings })));
-var ConnectCard = lazy(() => import("/api/ui/plugin-bundles/chrome-extension/client-connect-chrome-6YKZ4ROY.js").then((m) => ({ default: m.ConnectChromeCard })));
+var Settings = lazy(() => import("/api/ui/plugin-bundles/chrome-extension/client-settings-PMQJI7PV.js").then((m) => ({ default: m.ChromeExtensionSettings })));
+var ConnectCard = lazy(() => import("/api/ui/plugin-bundles/chrome-extension/client-connect-chrome-FSFYT5SA.js").then((m) => ({ default: m.ConnectChromeCard })));
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   ctx.effect(() => ctx.slots.register({ slot: "settings.section" }, scopedToPackage(PLUGIN, () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Settings, null)))));

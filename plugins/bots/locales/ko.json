@@ -31,8 +31,8 @@
     "crossTeamRefused": "거부됨: {from}와(과) {to}은(는) 같은 팀이 아닙니다.",
     "emptyTitle": "왼쪽에서 대화할 TIM을 선택하세요.",
     "showRail": "TIM 목록 표시",
-    "expandProject": "Show the agents of {project}",
-    "collapseProject": "Fold the agents of {project}"
+    "expandProject": "{project}의 에이전트 표시",
+    "collapseProject": "{project}의 에이전트 접기"
   },
   "nav": {
     "bots": "TIMs"

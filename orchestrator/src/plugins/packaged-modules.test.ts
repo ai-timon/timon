@@ -23,7 +23,7 @@ import type { PluginPublicKey } from './pubkey.js';
 // The guard's package mounts here: it must not write the machine's systemd units.
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { createHttpPlugin } = await import('../kernel/http-service.js');
+const { createHttpPlugin, routeClaimKey } = await import('../kernel/http-service.js');
 const { CATALOG } = await import('../kernel/catalog.js');
 const { formerModuleId, PACKAGED_MODULES, SOLD_PACKAGES } = await import('../kernel/legacy-ids.js');
 const { setModuleEnabled } = await import('../kernel/module-config.js');
@@ -33,6 +33,7 @@ const { PluginLoader, configuredPlugins, hasHostHalf } = await import('./loader.
 const { daemonHost } = await import('./context.js');
 const { hashPluginDirectory } = await import('./signature.js');
 const { markBuiltinRemoved, presentBuiltins, removedBuiltins } = await import('./removed-builtins.js');
+const { absentPackageAnswer, shippedRoutes } = await import('./absent-package.js');
 const { restoreBuiltin, RestoreRefusal } = await import('./restore-builtin.js');
 const { inventory } = await import('./install.js');
 const { resolveId } = await import('./toggle.js');
@@ -58,6 +59,9 @@ const { addVault, declaredVaults } = await import('../vault-root.js');
 const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
 const { createTestAccount } = await import('../../tests/helpers/accounts.js');
+
+/** The daemon's own code mounts it for the triggers, for senders outside: anonymous, they are not told which plugin is off. */
+const PUBLIC_HOOK = 'POST /api/triggers/hooks/:';
 
 const HOST_CAPABILITIES = ['systemd', 'containers', 'gui', 'git', 'grepai', 'uvx', 'keyring'];
 
@@ -335,10 +339,13 @@ function home(t: TestContext) {
 async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: typeof allShipped, keys: PluginPublicKey[] = []) {
   const app = express();
   const ctx = new Context();
-  await ctx.plugin(createHttpPlugin(app));
+  let loader: InstanceType<typeof PluginLoader> | null = null;
+  await ctx.plugin(createHttpPlugin(app, {
+    unserved: absentPackageAnswer({ records: () => loader?.list() ?? null, builtins: () => shipped, config: install.config }),
+  }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
-  const loader = new PluginLoader(ctx, {
+  const plugins = loader = new PluginLoader(ctx, {
     dir: install.root, host: daemonHost(ctx), publicKeys: keys, allowUnsigned: () => false,
     // A machine with everything: what a package asks of it is `dependencies.test.ts`'s business.
     hostCapabilities: () => HOST_CAPABILITIES,
@@ -350,26 +357,38 @@ async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: t
   const stop = async () => {
     if (!running) return;
     running = false;
-    await loader.dispose(); server.close(); await ctx.fiber.dispose();
+    await plugins.dispose(); server.close(); await ctx.fiber.dispose();
   };
   t.after(stop);
-  return {
+  const daemon = {
     stop,
-    record: async (id: string) => (await loader.update()).find((r) => r.id === id),
-    /** A page saying 404 is Express with no such route: a mounted one answers in JSON, "no such task" included. */
+    record: async (id: string) => (await plugins.update()).find((r) => r.id === id),
+    /** The method and path of every route the package holds right now. */
+    claims: (id: string): string[] => {
+      const { claims } = ctx.http as unknown as { claims: Map<string, string> };
+      return [...claims].filter(([, owner]) => owner === `plugin:${id}`).map(([key]) => key).sort();
+    },
+    /** What a caller reads on a route: the answer of the package, or the sentence that says how to bring it back. */
+    ask: async (line: string) => {
+      const [path, method] = line.split(' ').reverse();
+      const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method: method ?? 'GET' });
+      const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() as { error?: string; code?: string } : null;
+      return { status: res.status, json };
+    },
+    /** A 404 of an unmounted route names the plugin: a mounted one answers for itself, "no such task" included. */
     mounted: async (route: string | null, id: string) => {
-      const record = (await loader.update()).find((r) => r.id === id);
-      const ask = async (line: string) => {
-        const [path, method] = line.split(' ').reverse();
-        const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method: method ?? 'GET' });
-        return res.status !== 404 || (res.headers.get('content-type') ?? '').includes('json');
+      const record = (await plugins.update()).find((r) => r.id === id);
+      const served = async (line: string) => {
+        const { status, json } = await daemon.ask(line);
+        return status !== 404 || (json !== null && json.code !== 'module_unavailable');
       };
-      const up = route === null ? record?.state === 'active' : await ask(route);
+      const up = route === null ? record?.state === 'active' : await served(route);
       // The browser half, where there is one, is offered to the interface exactly while the package runs.
-      assert.equal(loader.bundles.get(id) !== null, up && record?.client === true, `${id}: its browser half`);
+      assert.equal(plugins.bundles.get(id) !== null, up && record?.client === true, `${id}: its browser half`);
       return up;
     },
   };
+  return daemon;
 }
 
 /** The package as the marketplace installs it, signed by a key of Timon. */
@@ -407,12 +426,19 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     const running = await first.record(id);
     assert.equal(running?.state, 'active', running?.error ?? '');
     assert.equal(await first.mounted(route, id), true);
+    // What a request reads once the package is gone comes from its shipped code: all of its routes must be found there.
+    assert.deepEqual(shippedRoutes(builtin.dir).map((r) => routeClaimKey(r.method, '/', r.path)).sort(), first.claims(id).filter((key) => key !== PUBLIC_HOOK));
     const manifest = JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as Record<string, unknown>;
     assert.ok(route === null || hasHostHalf(builtin.dir, manifest, running!.manifest!), 'a route takes a daemon half');
 
     markBuiltinRemoved(id, install.config);
     assert.equal(await first.record(id), undefined, 'gone without a restart');
     assert.equal(await first.mounted(route, id), false);
+    if (route !== null) {
+      const { status, json } = await first.ask(route);
+      assert.deepEqual([status, json?.code], [404, 'module_unavailable']);
+      assert.match(json?.error ?? '', new RegExp(`^The .+ plugin is not installed\\. Put it back with \`timon plugin restore ${id}\`\\.$`));
+    }
     await first.stop();
 
     const second = await boot(t, install, shipped);
@@ -466,6 +492,7 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
       assert.equal(await state({ modules: { [module]: { ...(offByDefault === true ? {} : offByDefault), enabled: true } } }), 'active');
     }
     assert.equal(await state({ modules: { [module]: false } }), 'disabled');
+    if (route !== null) assert.match((await daemon.ask(route)).json?.error ?? '', new RegExp(`^The .+ plugin is turned off\\. Turn it on with \`timon plugin enable ${id}\`\\.$`));
     assert.equal(inventory(install.root, install.config, shipped).find((p) => p.id === id)?.enabled, false, 'and offline too');
     assert.equal(await state({ modules: { [module]: { enabled: false } } }), 'disabled');
     assert.equal(await state({ modules: { [module]: false }, plugins: { [id]: true } }), 'active', 'the plugin setting wins');

@@ -4,7 +4,7 @@ import {
 import {
   PLUGIN,
   t
-} from "/api/ui/plugin-bundles/vault/client-chunk-6SRC37PE.js";
+} from "/api/ui/plugin-bundles/vault/client-chunk-ND4OAT2C.js";
 import "/api/ui/plugin-bundles/vault/client-chunk-U4N76QLL.js";
 import "/api/ui/plugin-bundles/vault/client-chunk-L5S7XGT6.js";
 
@@ -17,14 +17,14 @@ var styles_default = ':where([data-timon-plugin="vault"],[data-timon-plugin="vau
 
 // src/page.tsx
 import { createElement, lazy, Suspense } from "react";
-var BrainDisc = lazy(() => import("/api/ui/plugin-bundles/vault/client-brain-disc-YYX7HNKG.js"));
+var BrainDisc = lazy(() => import("/api/ui/plugin-bundles/vault/client-brain-disc-3VOMCPUF.js"));
 function BrainPage() {
   return /* @__PURE__ */ createElement("div", { className: "flex min-h-0 flex-1 flex-col overflow-hidden" }, /* @__PURE__ */ createElement(Suspense, { fallback: /* @__PURE__ */ createElement("div", { className: "flex min-h-0 flex-1 items-center justify-center text-xs text-muted-foreground" }, t("ui.loadingDisc")) }, /* @__PURE__ */ createElement(BrainDisc, null)));
 }
 
 // src/client.tsx
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5a3 3 0 0 0-5.5-1A3 3 0 0 0 4 9a3 3 0 0 0 0 5 3 3 0 0 0 2.5 4.5A3 3 0 0 0 12 19.5z"/><path d="M12 5.5a3 3 0 0 1 5.5-1A3 3 0 0 1 20 9a3 3 0 0 1 0 5 3 3 0 0 1-2.5 4.5A3 3 0 0 1 12 19.5z"/><path d="M12 5.5v14"/><path d="M8 10.5c1 0 2 .7 2 2M16 10.5c-1 0-2 .7-2 2"/></svg>';
-var GraphTile = lazy2(() => import("/api/ui/plugin-bundles/vault/client-cockpit-vault-graph-tile-RBRGNSEA.js"));
+var GraphTile = lazy2(() => import("/api/ui/plugin-bundles/vault/client-cockpit-vault-graph-tile-SFTNQVR3.js"));
 function GraphCard(props) {
   return /* @__PURE__ */ createElement2(Suspense2, { fallback: null }, /* @__PURE__ */ createElement2(GraphTile, { ...props }));
 }
