@@ -1,139 +1,139 @@
 {
-  "description": "Talk to your agents from the Chrome side panel. Authorize the extension once: this page gives it a token of its own, which you can revoke at any time.",
+  "description": "Praat met je agents vanuit het zijpaneel van Chrome. Autoriseer de extensie één keer: deze pagina geeft haar een eigen token, dat je op elk moment kunt intrekken.",
   "authorize": {
-    "title": "Authorize the Chrome extension",
-    "notChrome": "This browser cannot reach the extension. Open this page in Chrome, or use a one-time code below.",
-    "idLabel": "Extension ID (32 letters, a to p)",
-    "nameLabel": "Name (optional)",
-    "namePlaceholder": "Chrome on my laptop",
-    "submit": "Authorize",
-    "working": "Authorizing…",
-    "success": "The extension is authorized.",
+    "title": "De Chrome-extensie autoriseren",
+    "notChrome": "Deze browser kan de extensie niet bereiken. Open deze pagina in Chrome of gebruik hieronder een eenmalige code.",
+    "idLabel": "Extensie-ID (32 letters, a tot en met p)",
+    "nameLabel": "Naam (optioneel)",
+    "namePlaceholder": "Chrome op mijn laptop",
+    "submit": "Autoriseren",
+    "working": "Bezig met autoriseren…",
+    "success": "De extensie is geautoriseerd.",
     "errors": {
-      "invalid_id": "An extension ID is 32 letters from a to p.",
-      "unavailable": "This browser cannot message extensions. Open this page in Chrome, or use a one-time code.",
-      "no_extension": "The extension did not answer. Check its ID, that it is installed and enabled, then try again.",
-      "rejected": "The extension refused the pairing. Check that it comes from this Timon.",
-      "rejected_origin": "The extension refused the pairing: this page is not a local Timon page.",
-      "rejected_verify": "The extension could not confirm the token with the Timon daemon. Try again, or use a one-time code.",
-      "rejected_unreachable": "The extension could not reach the Timon daemon. Check that it is running, then try again.",
-      "rejected_existing": "The extension is already connected to another Timon. Disconnect it in the extension first, then authorize again.",
-      "request": "Timon could not authorize the extension. Try again."
+      "invalid_id": "Een extensie-ID bestaat uit 32 letters van a tot en met p.",
+      "unavailable": "Deze browser kan geen berichten naar extensies sturen. Open deze pagina in Chrome of gebruik een eenmalige code.",
+      "no_extension": "De extensie heeft niet geantwoord. Controleer de ID en of ze is geïnstalleerd en ingeschakeld, en probeer het opnieuw.",
+      "rejected": "De extensie heeft de koppeling geweigerd. Controleer of ze van deze Timon afkomstig is.",
+      "rejected_origin": "De extensie heeft de koppeling geweigerd: deze pagina is geen lokale Timon-pagina.",
+      "rejected_verify": "De extensie kon het token niet bevestigen bij de Timon-daemon. Probeer het opnieuw of gebruik een eenmalige code.",
+      "rejected_unreachable": "De extensie kon de Timon-daemon niet bereiken. Controleer of die draait en probeer het opnieuw.",
+      "rejected_existing": "De extensie is al verbonden met een andere Timon. Verbreek eerst de verbinding in de extensie en autoriseer haar daarna opnieuw.",
+      "request": "Timon kon de extensie niet autoriseren. Probeer het opnieuw."
     }
   },
   "code": {
-    "title": "One-time code",
-    "hint": "If the button above does not work, generate a code and type it in the extension. It is valid 5 minutes and works once.",
-    "generate": "Generate a code",
-    "error": "The code could not be generated. At most 5 can wait at a time.",
-    "address": "Address to enter in the extension:",
-    "expires": "Expires {date}",
-    "remoteAddress": "A Chrome on another computer uses this address instead:",
-    "remoteHint": "In that Chrome, open the Timon extension, choose “Timon on another computer”, enter this HTTPS address and the code. A Timon on this machine will then be able to read and act in that Chrome, according to your settings: switch autonomy on only for a Chrome you trust."
+    "title": "Eenmalige code",
+    "hint": "Werkt de knop hierboven niet, genereer dan een code en typ die in de extensie. De code is 5 minuten geldig en werkt één keer.",
+    "generate": "Een code genereren",
+    "error": "De code kon niet worden gegenereerd. Er kunnen er hoogstens 5 tegelijk openstaan.",
+    "address": "Adres om in de extensie in te voeren:",
+    "expires": "Verloopt: {date}",
+    "remoteAddress": "Een Chrome op een andere computer gebruikt in plaats daarvan dit adres:",
+    "remoteHint": "Open in die Chrome de Timon-extensie, kies ‘Timon op een andere computer’ en voer dit HTTPS-adres en de code in. Een Timon op deze computer kan dan in die Chrome lezen en handelen, volgens jouw instellingen: schakel autonomie alleen in voor een Chrome die je vertrouwt."
   },
   "list": {
-    "title": "Paired extensions",
-    "empty": "No extension is paired.",
-    "loadError": "The paired extensions could not be loaded.",
+    "title": "Gekoppelde extensies",
+    "empty": "Er is geen extensie gekoppeld.",
+    "loadError": "De gekoppelde extensies konden niet worden geladen.",
     "extensionId": "ID {id}",
-    "lastSeen": "Last activity {date}",
-    "neverSeen": "No activity yet",
-    "revoke": "Revoke",
-    "revoked": "Extension revoked.",
-    "revokeError": "The extension could not be revoked.",
-    "remote": "Chrome on another computer · {origin}"
+    "lastSeen": "Laatste activiteit {date}",
+    "neverSeen": "Nog geen activiteit",
+    "revoke": "Intrekken",
+    "revoked": "Extensie ingetrokken.",
+    "revokeError": "De extensie kon niet worden ingetrokken.",
+    "remote": "Chrome op een andere computer · {origin}"
   },
   "all": {
-    "requestsTitle": "A Chrome profile asks to connect",
-    "requestText": "The Chrome profile “{label}” asks to connect to Timon on this computer.",
-    "allow": "Allow",
-    "deny": "Refuse",
-    "requestGone": "This request was already decided or has expired."
+    "requestsTitle": "Een Chrome-profiel vraagt om verbinding",
+    "requestText": "Het Chrome-profiel ‘{label}’ vraagt om verbinding met Timon op deze computer.",
+    "allow": "Toestaan",
+    "deny": "Weigeren",
+    "requestGone": "Over dit verzoek is al beslist of het is verlopen."
   },
   "connect": {
-    "title": "Connect Chrome",
-    "intro": "Timon works in your Chrome through a small extension. Add it to each profile you use: one click per profile, nothing to type.",
-    "none": "No Chrome profile was found on this computer. Install Chrome, open it once, then come back.",
-    "loadError": "Timon could not read your Chrome profiles.",
-    "refresh": "Refresh",
+    "title": "Chrome verbinden",
+    "intro": "Timon werkt in jouw Chrome via een kleine extensie. Voeg haar toe aan elk profiel dat je gebruikt: één klik per profiel, niets te typen.",
+    "none": "Er is geen Chrome-profiel gevonden op deze computer. Installeer Chrome, open het één keer en kom dan terug.",
+    "loadError": "Timon kon je Chrome-profielen niet lezen.",
+    "refresh": "Vernieuwen",
     "state": {
-      "connected": "Connected",
-      "paired": "Connected (window closed)",
-      "installed": "Extension installed, not connected",
-      "not_installed": "Extension not added",
-      "removed": "Extension removed from this profile"
+      "connected": "Verbonden",
+      "paired": "Verbonden (venster gesloten)",
+      "installed": "Extensie geïnstalleerd, niet verbonden",
+      "not_installed": "Extensie niet toegevoegd",
+      "removed": "Extensie verwijderd uit dit profiel"
     },
     "action": {
-      "add": "Add to this profile",
-      "pair": "Connect this profile",
-      "waiting": "Waiting for the extension…",
-      "retry": "Try again"
+      "add": "Aan dit profiel toevoegen",
+      "pair": "Dit profiel verbinden",
+      "waiting": "Wachten op de extensie…",
+      "retry": "Opnieuw proberen"
     },
-    "waitingHint": "Add the extension in that profile (Chrome asks you to enable it): this row turns to “Connected” by itself.",
-    "failedHint": "The extension did not show up in time.",
+    "waitingHint": "Voeg de extensie toe in dat profiel (Chrome vraagt je haar in te schakelen): deze rij springt vanzelf op ‘Verbonden’.",
+    "failedHint": "De extensie verscheen niet op tijd.",
     "browserProfile": "{name} ({browser})",
     "store": {
-      "title": "From the Chrome Web Store",
-      "body": "“Add to this profile” opens the Timon extension page in that profile."
+      "title": "Uit de Chrome Web Store",
+      "body": "‘Aan dit profiel toevoegen’ opent de pagina van de Timon-extensie in dat profiel."
     },
     "provisional": {
-      "title": "Provisional: not on the Chrome Web Store yet",
-      "body": "Until the extension is published, “Add to this profile” opens a help page for contributors (Developer mode, Load unpacked). It is not meant for everyone yet."
+      "title": "Voorlopig: nog niet in de Chrome Web Store",
+      "body": "Tot de extensie is gepubliceerd, opent ‘Aan dit profiel toevoegen’ een hulppagina voor bijdragers (ontwikkelaarsmodus, uitgepakte extensie laden). Ze is nog niet voor iedereen bedoeld."
     },
     "autonomy": {
-      "title": "Let my agents browse on their own",
-      "intro": "One switch for all your connected profiles. On by default; switch it off at any time.",
-      "on": "Agents may browse on their own in every connected profile.",
-      "off": "Agents cannot browse on their own.",
-      "applied": "{count} of {total} connected profiles apply it.",
-      "enable": "Switch on…",
-      "disable": "Switch off",
-      "consentTitle": "What agents will be able to do",
-      "consentBody": "Agents Timon starts (routines, tasks, other agents) will open sites in a window of their own in your connected Chrome profiles, with the accounts you are signed in to there, and click and type without you being at the screen. They never type in a password field and never see your other tabs.",
-      "guardrails": "Your limits: block sites, ask before each new site, switch JavaScript off, pause or stop everything from the extension. An agent can never switch this on by itself: only you, here or in the extension.",
-      "agree": "I understand and I agree",
-      "confirm": "Switch on",
-      "cancel": "Cancel",
-      "error": "The setting could not be changed."
+      "title": "Mijn agents zelfstandig laten browsen",
+      "intro": "Eén schakelaar voor al je verbonden profielen. Standaard aan; je kunt hem op elk moment uitzetten.",
+      "on": "Agents mogen zelfstandig browsen in elk verbonden profiel.",
+      "off": "Agents kunnen niet zelfstandig browsen.",
+      "applied": "{count} van {total} verbonden profielen passen het toe.",
+      "enable": "Inschakelen…",
+      "disable": "Uitschakelen",
+      "consentTitle": "Wat agents kunnen doen",
+      "consentBody": "Agents die Timon start (routines, taken, andere agents) openen sites in een eigen venster in je verbonden Chrome-profielen, met de accounts waarmee je daar bent aangemeld, en klikken en typen zonder dat jij achter het scherm zit. Ze typen nooit in een wachtwoordveld en zien nooit je andere tabbladen.",
+      "guardrails": "Jouw grenzen: sites blokkeren, laten vragen vóór elke nieuwe site, JavaScript uitschakelen, alles pauzeren of stoppen vanuit de extensie. Een agent kan dit nooit zelf inschakelen: alleen jij, hier of in de extensie.",
+      "agree": "Ik begrijp het en ga akkoord",
+      "confirm": "Inschakelen",
+      "cancel": "Annuleren",
+      "error": "De instelling kon niet worden gewijzigd."
     },
     "advanced": {
-      "title": "Advanced",
-      "hint": "Authorization by extension ID, and the paired extensions to revoke. Most people never need this."
+      "title": "Geavanceerd",
+      "hint": "Autorisatie via extensie-ID en de gekoppelde extensies om in te trekken. De meeste mensen hebben dit nooit nodig."
     },
     "card": {
-      "title": "Connect Chrome",
-      "body": "Let your agents work in your browser. It takes a minute and nothing to type.",
-      "action": "Connect Chrome",
-      "pending": "A Chrome profile asks to connect. Allow it below."
+      "title": "Chrome verbinden",
+      "body": "Laat je agents in jouw browser werken. Het kost een minuut en je hoeft niets te typen.",
+      "action": "Chrome verbinden",
+      "pending": "Een Chrome-profiel vraagt om verbinding. Sta het hieronder toe."
     },
     "everywhere": {
-      "title": "All my profiles at once",
-      "intro": "One click offers the extension to every profile of the Chrome-based browsers on this computer. Chrome will ask you to enable the extension in each profile; each row below turns to “Connected” as you do.",
-      "unavailable": "Available as soon as the extension is published on the Chrome Web Store.",
-      "add": "Add to all my profiles",
-      "placed": "Done: your browsers now offer the extension in every profile.",
-      "waiting": "Waiting for you to enable it in {count} profile(s).",
-      "remove": "Remove from all my profiles",
-      "removeHint": "This stops offering the extension. An extension already installed stays until you remove it from Chrome (chrome://extensions).",
-      "error": "The browsers could not be updated."
+      "title": "Al mijn profielen tegelijk",
+      "intro": "Eén klik biedt de extensie aan in elk profiel van de op Chrome gebaseerde browsers op deze computer. Chrome vraagt je de extensie in elk profiel in te schakelen; elke rij hieronder springt dan op ‘Verbonden’.",
+      "unavailable": "Beschikbaar zodra de extensie in de Chrome Web Store is gepubliceerd.",
+      "add": "Aan al mijn profielen toevoegen",
+      "placed": "Klaar: je browsers bieden de extensie nu in elk profiel aan.",
+      "waiting": "Wachten tot je haar inschakelt. Profielen: {count}.",
+      "remove": "Uit al mijn profielen verwijderen",
+      "removeHint": "De extensie wordt dan niet meer aangeboden. Een al geïnstalleerde extensie blijft staan tot je haar uit Chrome verwijdert (chrome://extensions).",
+      "error": "De browsers konden niet worden bijgewerkt."
     },
     "remote": {
-      "label": "{name} · on another computer ({origin})",
-      "note": "This Chrome is on another computer: only its connected profiles can be driven. Timon cannot open or add profiles there."
+      "label": "{name} · op een andere computer ({origin})",
+      "note": "Deze Chrome staat op een andere computer: alleen de verbonden profielen kunnen worden bestuurd. Timon kan daar geen profielen openen of toevoegen."
     }
   },
   "pair": {
-    "title": "Connect a browser",
-    "connected": "A browser is connected.",
-    "another": "Connect another browser",
-    "step1": "1. Generate a code.",
-    "step2": "2. In the Timon extension, enter this address and this code.",
-    "step2Wait": "The address and the code appear here.",
-    "regenerate": "New code",
-    "addressLabel": "Address:",
+    "title": "Een browser verbinden",
+    "connected": "Er is een browser verbonden.",
+    "another": "Nog een browser verbinden",
+    "step1": "1. Genereer een code.",
+    "step2": "2. Voer in de Timon-extensie dit adres en deze code in.",
+    "step2Wait": "Het adres en de code verschijnen hier.",
+    "regenerate": "Nieuwe code",
+    "addressLabel": "Adres:",
     "codeLabel": "Code:",
-    "copy": "Copy",
-    "copied": "Copied.",
-    "copyError": "Could not copy."
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd.",
+    "copyError": "Kopiëren is niet gelukt."
   }
 }
