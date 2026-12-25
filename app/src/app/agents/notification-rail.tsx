@@ -9,14 +9,15 @@ import { X, Bell, Trash2, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { plainPreview } from '@/lib/plain-preview';
 import { sseOn } from '@/lib/sse-stream';
+import { reltime } from '@/lib/notification-age';
 import { useActiveNotificationCount } from '@/lib/use-notification-count';
 import { notificationHref } from '@/lib/notification-href';
 import { useProviderAccess } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
 import { BRAND } from '@/lib/brand';
 import { isZoneVisible, useCapabilities } from '@/lib/capabilities';
-import { CopyNotificationButton } from '@/plugins-client/notifications/copy-notification-button';
-import { NotificationKindBadge } from '@/plugins-client/notifications/notification-icon';
+import { CopyNotificationButton } from '@/components/notifications/copy-notification-button';
+import { NotificationKindBadge } from '@/components/notifications/notification-icon';
 import { systemNotificationText, type SystemNotificationPresentation } from '@/lib/system-notifications';
 import { useAgentLabels } from '@/lib/agent-label';
 import { PluginPermissionNotificationAction } from '@/components/plugin-permissions/notification-action';
@@ -43,14 +44,6 @@ type Notification = {
 };
 
 type Counts = Record<NotificationType, number>;
-
-export function reltime(ts: number): string {
-  const diff = Math.floor((Date.now() - ts) / 1000);
-  if (diff < 60) return `${diff}s`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-  return `${Math.floor(diff / 86400)}d`;
-}
 
 /** Past these lengths the collapsed card cuts the text (two-line title,
  *  two-line body at the rail's width). A length test rather than measuring

@@ -10,11 +10,11 @@ import { t } from '@/lib/i18n';
 import { sseOn } from '@/lib/sse-stream';
 import { notificationHref } from '@/lib/notification-href';
 import { useProviderAccess } from '@/hooks/use-me';
-import { reltime } from '@/app/agents/notification-rail';
-import { NotificationIconBadge, UrgentPill } from './notification-icon';
+import { reltime } from '@/lib/notification-age';
+import { NotificationIconBadge, UrgentPill } from '@/components/notifications/notification-icon';
 import { AgentAvatar, useAgentIdentities } from '@/components/agent-avatar';
 import { BRAND } from '@/lib/brand';
-import { CopyNotificationButton } from './copy-notification-button';
+import { CopyNotificationButton } from '@/components/notifications/copy-notification-button';
 import { useNotificationPrefs } from '@/hooks/use-notification-prefs';
 import {
   applyNotificationPrefs,
