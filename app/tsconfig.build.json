@@ -11,6 +11,7 @@
     "node_modules",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
-    "src/lib/kanban/board-test-dom.ts"
+    "src/lib/kanban/board-test-dom.ts",
+    "src/**/*.fixture.ts"
   ]
 }

@@ -25,9 +25,9 @@ function parse(file: string): ts.ParsedCommandLine {
   return ts.parseJsonConfigFileContent(read.config, ts.sys, APP);
 }
 
-/** A test, or the DOM harness the board's tests share: only tests import it. */
+/** A test, or a file only tests import: the board's DOM harness, a fixture. */
 function isTest(file: string): boolean {
-  return /(?:\.test\.tsx?|[\\/]board-test-dom\.ts)$/.test(file);
+  return /(?:\.test\.tsx?|[\\/]board-test-dom\.ts|\.fixture\.ts)$/.test(file);
 }
 
 test('next build type-checks tsconfig.build.json', async () => {

@@ -1,7 +1,7 @@
 /**
  * The packages built by `scripts/build-package.mjs`: what they ship is what
  * their sources say, and every language of the app is there with the same keys as English.
- * Their types are `official-packages-types.test.ts`.
+ * Their types are `official-packages-types.test.ts` and `official-packages-client-types.test.ts`.
  *
  * It runs with the app because the build takes its tools (esbuild, Tailwind)
  * from here, and because a utility class changed in the app's config changes
