@@ -37,7 +37,7 @@ import {
 import { agentTypeOfPost, setPassWhen, setRepository, shownAgentType } from './agent-type-model';
 import { finishNewStepType, newStepTypePending, subscribeNewStepType, type NewStepTypeRequest } from './new-step-type';
 import { STEP_ICONS, templateIcon } from './step-icons';
-import { useAgents } from '@/plugins-client/agent-chat/use-agents';
+import { useAgents } from '@/lib/installed-agents';
 import { repositoryOfKind, type KanbanPipelineView, type PipelineOutputField } from './pipeline-types';
 import {
   createStepTemplate, deleteStepTemplate, duplicateStepTemplate, listStepTemplates, templateBody, templateChanged, updateStepTemplate,

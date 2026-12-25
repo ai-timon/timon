@@ -68,7 +68,7 @@ export function movedRoute(p: NavigateProposalPayload): { payload: NavigatePropo
   };
 }
 
-/** Titles of the bundled pages that are menu entries but not `CORE_ROUTES` (`NAV_PAGES` mirror). */
+/** Titles of the product's pages, of a module or of a package that took its place, that are menu entries but not `CORE_ROUTES` (`NAV_PAGES` mirror). */
 const BUNDLED_TITLES: Readonly<Record<string, string>> = {
   '/brain': 'Brain',
   '/bots': 'TIMs',
@@ -115,7 +115,7 @@ export function pluginPages(plugins: readonly PluginPublic[], allowed: (pluginId
     const bundled = p.source === 'bundled';
     pages.set(path, {
       path,
-      title: cleanTitle(bundled ? BUNDLED_TITLES[path] ?? null : p.label, path),
+      title: cleanTitle(BUNDLED_TITLES[path] ?? (bundled ? null : p.label), path),
       origin: bundled ? 'bundled' : 'third-party',
       plugin: p.id,
     });

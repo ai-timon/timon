@@ -3,7 +3,7 @@
  * and starts them. A read goes through a viewer: a package never sees a mission
  * the person or the token behind the request could not.
  */
-import { BackendExhaustedError, isAutonomousMission, spawnAgent } from '../agent.js';
+import { BackendExhaustedError, isAutonomousMission, notifyMissionResourceKill, spawnAgent } from '../agent.js';
 import { loadConfig } from '../agent-config.js';
 import { defaultBackendName, getBackend } from '../backends/index.js';
 import { bus } from '../bus.js';
@@ -36,6 +36,8 @@ function answersElicitations(backend: string): boolean {
 export function open() {
   return {
     get: (viewer: Viewer, id: string) => scopedDb(viewer).getMission(id) ?? null,
+    /** Its history, or `null` for a mission this viewer may not read. */
+    events: (viewer: Viewer, id: string) => (scopedDb(viewer).getMission(id) ? dbApi.listEvents(id) : null),
     exists: (id: string): boolean => !!dbApi.getMission(id),
     /** Whether a person is in front of the mission; `null` for an unknown one. */
     attended(id: string): boolean | null {
@@ -50,10 +52,13 @@ export function open() {
     sendTurn: sendMissionTurn,
     spawn: spawnAgent,
     BackendExhaustedError,
+    /** Tells the live missions of a scope why one of their processes was killed. */
+    notifyResourceKill: notifyMissionResourceKill,
     /** Keeps an event in the mission's thread and shows it live. */
-    record(missionId: string, type: string, payload: Record<string, unknown>): void {
+    record(missionId: string, type: string, payload: Record<string, unknown>): { id: number; timestamp: number } {
       const row = dbApi.insertEvent(missionId, type, payload);
       bus.publish({ kind: 'event', missionId, type, timestamp: row.timestamp, payload });
+      return { id: row.id, timestamp: row.timestamp };
     },
   };
 }

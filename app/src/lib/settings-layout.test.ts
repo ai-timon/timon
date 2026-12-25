@@ -69,9 +69,9 @@ test('an owner with a functional home files there, any other owner under Plugins
 });
 
 test('the built-in terminal switch sits in Interface › Terminal, where "terminal unavailable" points', () => {
-  const row: SettingsRowLike = { key: 'TIMON_TERMINAL_WEB_ENABLED', group: 'Terminal', advanced: false, owner: '@timon/terminal-web' };
+  const row: SettingsRowLike = { key: 'TIMON_TERMINAL_WEB_ENABLED', group: 'Terminal', advanced: false, owner: 'terminal-web' };
   assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'terminal' });
-  assert.ok(!tabIds(buildSettingsLayout(input({ rows: [...ROWS, row] })), 'plugins').includes('@timon/terminal-web'));
+  assert.ok(!tabIds(buildSettingsLayout(input({ rows: [...ROWS, row] })), 'plugins').includes('terminal-web'));
 });
 
 test('the Misc and Infra strays with a home leave Diagnostics', () => {
@@ -308,10 +308,10 @@ test('legacy ?group= slugs map to their new home', () => {
 });
 
 test('the GPT-Live switch lives in the Voice pane, not in a tab of its own under Plugins', () => {
-  const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: '@timon/gpt-live' };
+  const row: SettingsRowLike = { key: 'TIMON_GPT_LIVE_ENABLED', group: 'Voice', advanced: false, owner: 'gpt-live' };
   assert.deepEqual(placeSetting(row), { category: 'interface', tab: 'voice' });
   const layout = buildSettingsLayout(input({ rows: [...ROWS, row] }));
-  assert.ok(!tabIds(layout, 'plugins').includes('@timon/gpt-live'));
+  assert.ok(!tabIds(layout, 'plugins').includes('gpt-live'));
   const voice = layout.find((c) => c.id === 'interface')?.tabs.find((t) => t.id === 'voice');
   assert.equal(voice?.kind, 'native');
 });

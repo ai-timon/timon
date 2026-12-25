@@ -5,7 +5,8 @@
       "blocked": "Name vergeben"
     },
     "action": {
-      "connect": "Verbinden",      "disconnect": "Trennen"
+      "connect": "Verbinden",
+      "disconnect": "Trennen"
     },
     "details": {
       "status": {
@@ -225,13 +226,72 @@
     "workspaceSaved": "Arbeitsbereich {name} gespeichert",
     "workspaceDeleted": "Arbeitsbereich {name} gelöscht"
   },
-  "agentsActions": {"createWorkspace": "Arbeitsbereich erstellen"},
-  "agentsWheel": {"label": "Arbeitsbereich wählen", "all": "Alle Arbeitsbereiche", "card": "{name}: {projects, plural, one {# Projekt} other {# Projekte}}, {agents, plural, one {# Agent} other {# Agenten}}", "projects": "{count, plural, one {# Projekt} other {# Projekte}}", "agents": "{count, plural, one {# Agent} other {# Agenten}}", "edit": "{name} bearbeiten", "fold": "Arbeitsbereich-Karten einklappen", "unfold": "Arbeitsbereich-Karten anzeigen", "unfoldNamed": "{name}: Arbeitsbereich-Karten anzeigen"},
-  "agentsArrangement": {"label": "Canvas-Anordnung", "free": "Freie Konstellation", "circle": "Kreis", "line": "Linie", "orgChart": "Organigramm", "back": "{name}: erneut auswählen, um zu {fallback} zurückzukehren"},
-  "agentsMobile": {"all": "Alle", "menu": "Optionen", "help": "Hilfe", "workspace": "Arbeitsbereich: {name}. Einen anderen wählen", "close": "Schließen", "expandWorkspaces": "Seite Arbeitsbereiche öffnen", "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche", "carousel": "Karussell", "slide": "Karte", "slidePosition": "{index} von {count}"},
-  "agentsSearch": {"label": "Agent finden", "placeholder": "Name, Projekt oder Workspace", "results": "Passende Agenten", "empty": "Kein Agent passt", "working": "Bei der Arbeit", "needsYou": "Braucht dich", "resting": "In Ruhe"},
-  "agentsHelp": {"searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).", "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).", "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.", "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.", "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.", "label": "Hilfe zur Agenten-Seite", "title": "So funktioniert diese Seite", "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.", "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.", "project": "Ein Projekt hat einen oder mehrere Agenten.", "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.", "free": "Ein Agent kann frei sein, ohne Projekt.", "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.", "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.", "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.", "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.", "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.", "diagramWorkspace": "Arbeitsbereich", "diagramProject": "Projekt", "diagramAgents": "Agenten", "diagramFree": "Freier Agent"},
-  "vaultNotConfigured": "Wähle deinen Vault in den Einstellungen, um deine Notizen anzuzeigen.",
+  "agentsActions": {
+    "createWorkspace": "Arbeitsbereich erstellen"
+  },
+  "agentsWheel": {
+    "label": "Arbeitsbereich wählen",
+    "all": "Alle Arbeitsbereiche",
+    "card": "{name}: {projects, plural, one {# Projekt} other {# Projekte}}, {agents, plural, one {# Agent} other {# Agenten}}",
+    "projects": "{count, plural, one {# Projekt} other {# Projekte}}",
+    "agents": "{count, plural, one {# Agent} other {# Agenten}}",
+    "edit": "{name} bearbeiten",
+    "fold": "Arbeitsbereich-Karten einklappen",
+    "unfold": "Arbeitsbereich-Karten anzeigen",
+    "unfoldNamed": "{name}: Arbeitsbereich-Karten anzeigen"
+  },
+  "agentsArrangement": {
+    "label": "Canvas-Anordnung",
+    "free": "Freie Konstellation",
+    "circle": "Kreis",
+    "line": "Linie",
+    "orgChart": "Organigramm",
+    "back": "{name}: erneut auswählen, um zu {fallback} zurückzukehren"
+  },
+  "agentsMobile": {
+    "all": "Alle",
+    "menu": "Optionen",
+    "help": "Hilfe",
+    "workspace": "Arbeitsbereich: {name}. Einen anderen wählen",
+    "close": "Schließen",
+    "expandWorkspaces": "Seite Arbeitsbereiche öffnen",
+    "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche",
+    "carousel": "Karussell",
+    "slide": "Karte",
+    "slidePosition": "{index} von {count}"
+  },
+  "agentsSearch": {
+    "label": "Agent finden",
+    "placeholder": "Name, Projekt oder Workspace",
+    "results": "Passende Agenten",
+    "empty": "Kein Agent passt",
+    "working": "Bei der Arbeit",
+    "needsYou": "Braucht dich",
+    "resting": "In Ruhe"
+  },
+  "agentsHelp": {
+    "searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).",
+    "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).",
+    "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.",
+    "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.",
+    "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.",
+    "label": "Hilfe zur Agenten-Seite",
+    "title": "So funktioniert diese Seite",
+    "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.",
+    "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.",
+    "project": "Ein Projekt hat einen oder mehrere Agenten.",
+    "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.",
+    "free": "Ein Agent kann frei sein, ohne Projekt.",
+    "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.",
+    "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.",
+    "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.",
+    "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.",
+    "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.",
+    "diagramWorkspace": "Arbeitsbereich",
+    "diagramProject": "Projekt",
+    "diagramAgents": "Agenten",
+    "diagramFree": "Freier Agent"
+  },
   "bots": {
     "back": "Zurück",
     "botMenu": "Menü von {name}",
@@ -292,7 +352,6 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agenten",
     "bots": "TIMs",
     "multichat": "Multichat",
@@ -303,7 +362,6 @@
     "triggers": "Trigger",
     "workflows": "Workflows",
     "memory": "Gedächtnis",
-    "dreams": "Träume",
     "settings": "Einstellungen",
     "stats": "Statistik",
     "missions": "Missionen",
@@ -1648,45 +1706,6 @@
     "clear": "Entfernen",
     "saveFailed": "Das Ausweichmodell konnte nicht gespeichert werden"
   },
-  "dreamsPage": {
-    "improve": "Verbesserung",
-    "opportunity": "Chance",
-    "loadInstrError": "Anweisungen konnten nicht geladen werden",
-    "instrSaved": "Anweisungen gespeichert — gelten beim nächsten Traum",
-    "loadError": "Träume konnten nicht geladen werden",
-    "kept": "behalten",
-    "rejected": "abgelehnt",
-    "snoozed": "zurückgestellt",
-    "dreamStatus": "Traum {label}",
-    "dreamingToast": "Träumt… (bis zu einige Min.)",
-    "failed": "fehlgeschlagen",
-    "dreamDone": "Traum fertig: {improve, plural, one {# Verbesserung} other {# Verbesserungen}} + {opportunity, plural, one {# Chance} other {# Chancen}}",
-    "dreamingEnabled": "Träumen aktiviert — heute Nacht läuft ein Durchgang",
-    "dreamingDisabled": "Träumen deaktiviert (z. B. Urlaub) — kein nächtlicher Durchgang",
-    "tabActive": "Zu prüfen",
-    "tabAccepted": "Behalten",
-    "tabSnoozed": "Zurückgestellt",
-    "tabRejected": "Abgelehnt",
-    "toggleOnTitle": "Träumen aktiv — klicken zum Deaktivieren (z. B. Urlaub)",
-    "toggleOffTitle": "Träumen deaktiviert — klicken zum Reaktivieren",
-    "dreamingOn": "Träumen AN",
-    "dreamingOff": "Träumen AUS",
-    "instructions": "Anweisungen",
-    "dreaming": "Träumt…",
-    "dreamNow": "Jetzt träumen",
-    "instrHelp1": "Jede Nacht gelesene Anweisungen — sie lenken den Inhalt der Träume (aktueller Fokus, Blickwinkel, was zu meiden ist). Abschnitte",
-    "instrHelp2": "Das Ausgabeformat bleibt fest.",
-    "saving": "Wird gespeichert…",
-    "activeHelp": "Jede Nacht erträumte Ideen. Behalten = selbst in eine Aufgabe verwandeln (nichts läuft von allein). Zurückstellen = kommt in 14 T. wieder. Ablehnen = wird nicht erneut vorgeschlagen.",
-    "noneActive": "Keine Idee zu prüfen. Das Träumen läuft heute Nacht (oder klicke auf „Jetzt träumen“).",
-    "nothingHere": "Hier ist nichts.",
-    "effort": "Aufwand",
-    "conviction": "Überzeugung",
-    "source": "Quelle",
-    "keep": "Behalten",
-    "snooze": "Zurückstellen",
-    "reject": "Ablehnen"
-  },
   "llmDialog": {
     "missingModel": "Modell fehlt",
     "switchFailed": "Das LLM konnte nicht gewechselt werden",
@@ -2162,10 +2181,6 @@
       "pathCopied": "Pfad kopiert",
       "pathCopyFailed": "Der Pfad konnte nicht kopiert werden (Zwischenablage vom Browser verweigert)"
     },
-    "less": "weniger",
-    "attachedClickToDetach": "Zugeordnet — klicken zum Lösen",
-    "clickToAttach": "Klicken, um dem Agenten zuzuordnen",
-    "availableNatively": "Nur von Claude-Code-Agenten nativ geladen, nicht von anderen Backends wie Codex (nicht zuordenbar)",
     "stepIndex": "Schritt {n}",
     "editAgent": "{name} bearbeiten",
     "thinkingLabel": "Reasoning",
@@ -2495,14 +2510,6 @@
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
     },
-    "dreams": {
-      "title": "Träume",
-      "description": "Was die Agenten über Nacht erträumt haben: Verbesserungen und Chancen, die auf deine Prüfung warten."
-    },
-    "vault": {
-      "title": "Vault-Graph",
-      "description": "Die Notizen deines Wissens-Vaults und ihre Verknüpfungen als Graph."
-    },
     "recentMissions": {
       "title": "Letzte Missionen",
       "description": "Die neuesten Missionen all deiner Agenten; ein Klick öffnet die Unterhaltung."
@@ -2551,21 +2558,9 @@
       "title": "Benachrichtigungsglocke",
       "description": "Eine Glocke mit der Zahl aktiver Benachrichtigungen; die Liste öffnet sich per Klick."
     },
-    "newAgentChat": {
-      "title": "Neuer Agenten-Chat",
-      "description": "Eine leere Karte, um eine Chatkarte für einen weiteren Agenten zu beginnen."
-    },
-    "agentChat": {
-      "title": "Agenten-Chat",
-      "description": "Chatte mit {agent} aus dem Cockpit; füge oben Avatare anderer Agenten hinzu, um zwischen ihnen zu wechseln."
-    },
     "missionsList": {
       "title": "Missionsliste",
       "description": "Die Missionen des im Chat geöffneten Agenten; wähle eine, starte eine neue oder stoppe eine."
-    },
-    "files": {
-      "title": "Dateien",
-      "description": "Dateien im Arbeitsordner des Projekts durchsuchen und bearbeiten."
     },
     "agentTasks": {
       "title": "Aufgabenliste des Agenten",
@@ -2574,14 +2569,6 @@
     "missionDetails": {
       "title": "Missionsdetails",
       "description": "Die im Chat geöffnete Mission: Zustand, Modell und Kosten."
-    },
-    "agentSkills": {
-      "title": "Agenten-Skills",
-      "description": "Die Skills des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
-    },
-    "mcpServers": {
-      "title": "MCP-Server",
-      "description": "Die MCP-Server des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
     },
     "trace": {
       "title": "Missions-Trace",
@@ -2643,7 +2630,6 @@
     "transparent": "Transparenter Hintergrund",
     "untitled": "Titel ausblenden",
     "detach": "Tab lösen",
-    "manage": "Verwalten",
     "tabs": "Widgets",
     "insert": "Hier einfügen",
     "append": "Darunter hinzufügen",
@@ -3936,12 +3922,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector aus deinem claude.ai-Konto — schreibgeschützt",
         "hint": "Von claude aus deinem claude.ai-Konto geladen — pro Agent in der Chat-Seitenleiste umschalten"
       },
       "claudeCli": {
-        "badge": "claude (lokale Konfiguration)",
         "readOnly": "Server aus deiner lokalen claude-Konfiguration — schreibgeschützt",
         "hint": "Von claude aus seiner eigenen Konfiguration auf diesem Rechner geladen (~/.claude.json, .mcp.json eines Projekts, ein Plugin) — pro Agent in der Chat-Seitenleiste umschalten"
       }
@@ -4369,6 +4353,54 @@
       "progress": "Downloadfortschritt"
     }
   },
-  "agencyOffer": {"label": "Partner", "title": "Partnerprogramm", "status": {"none": "Noch nicht beworben", "sent": "Bewerbung gesendet", "sentOn": "Bewerbung gesendet am {date}", "pending": "Bewerbung wartet auf den Versand", "withdrawing": "Rückzug wartet auf den Versand", "invalid": "Bewerbung abgelehnt: prüfe sie und bewirb dich erneut", "refused": "Bewerbung nicht gesendet: bewirb dich erneut"}, "apply": "Bewerben", "update": "Bewerbung aktualisieren", "withdraw": "Bewerbung zurückziehen", "more": "Mehr", "loadFailed": "Die Bewerbung für das Partnerprogramm konnte nicht gelesen werden.", "failed": "Die Anfrage konnte nicht gespeichert werden. Versuche es noch einmal.", "withdrawn": "Bewerbung zurückgezogen.", "recorded": "Bewerbung gespeichert."},
-  "agencyApplication": {"title": "Für das Partnerprogramm bewerben", "description": "Erzähl uns von deiner Agentur. Das Timon-Team antwortet per E-Mail.", "agencyName": "Name der Agentur", "firstName": "Vorname", "lastName": "Nachname", "email": "E-Mail-Adresse", "phone": "Telefon", "country": "Land", "countryPlaceholder": "Land wählen", "message": "Nachricht", "optional": "Optional", "consent": "Ich bin einverstanden, dass Timon diese Angaben zur Bearbeitung meiner Bewerbung verwendet.", "privacyLink": "Datenschutzerklärung", "submit": "Bewerbung senden", "sending": "Wird gesendet…", "cancel": "Abbrechen", "failed": "Die Bewerbung konnte nicht gespeichert werden. Versuche es noch einmal.", "rejected": "Die Bewerbung wurde abgelehnt. Prüfe die Felder und versuche es noch einmal.", "error": {"required": "Pflichtfeld.", "tooLong": "Höchstens {max} Zeichen.", "singleLine": "Nur eine Zeile.", "email": "Gib eine gültige E-Mail-Adresse ein.", "phone": "Nur Ziffern, Leerzeichen und + ( ) . -", "country": "Wähle ein Land.", "consent": "Setze das Häkchen, um dich zu bewerben."}}
+  "agencyOffer": {
+    "label": "Partner",
+    "title": "Partnerprogramm",
+    "status": {
+      "none": "Noch nicht beworben",
+      "sent": "Bewerbung gesendet",
+      "sentOn": "Bewerbung gesendet am {date}",
+      "pending": "Bewerbung wartet auf den Versand",
+      "withdrawing": "Rückzug wartet auf den Versand",
+      "invalid": "Bewerbung abgelehnt: prüfe sie und bewirb dich erneut",
+      "refused": "Bewerbung nicht gesendet: bewirb dich erneut"
+    },
+    "apply": "Bewerben",
+    "update": "Bewerbung aktualisieren",
+    "withdraw": "Bewerbung zurückziehen",
+    "more": "Mehr",
+    "loadFailed": "Die Bewerbung für das Partnerprogramm konnte nicht gelesen werden.",
+    "failed": "Die Anfrage konnte nicht gespeichert werden. Versuche es noch einmal.",
+    "withdrawn": "Bewerbung zurückgezogen.",
+    "recorded": "Bewerbung gespeichert."
+  },
+  "agencyApplication": {
+    "title": "Für das Partnerprogramm bewerben",
+    "description": "Erzähl uns von deiner Agentur. Das Timon-Team antwortet per E-Mail.",
+    "agencyName": "Name der Agentur",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "email": "E-Mail-Adresse",
+    "phone": "Telefon",
+    "country": "Land",
+    "countryPlaceholder": "Land wählen",
+    "message": "Nachricht",
+    "optional": "Optional",
+    "consent": "Ich bin einverstanden, dass Timon diese Angaben zur Bearbeitung meiner Bewerbung verwendet.",
+    "privacyLink": "Datenschutzerklärung",
+    "submit": "Bewerbung senden",
+    "sending": "Wird gesendet…",
+    "cancel": "Abbrechen",
+    "failed": "Die Bewerbung konnte nicht gespeichert werden. Versuche es noch einmal.",
+    "rejected": "Die Bewerbung wurde abgelehnt. Prüfe die Felder und versuche es noch einmal.",
+    "error": {
+      "required": "Pflichtfeld.",
+      "tooLong": "Höchstens {max} Zeichen.",
+      "singleLine": "Nur eine Zeile.",
+      "email": "Gib eine gültige E-Mail-Adresse ein.",
+      "phone": "Nur Ziffern, Leerzeichen und + ( ) . -",
+      "country": "Wähle ein Land.",
+      "consent": "Setze das Häkchen, um dich zu bewerben."
+    }
+  }
 }

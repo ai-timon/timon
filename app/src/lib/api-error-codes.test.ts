@@ -76,7 +76,8 @@ function daemonUses(): { uses: Use[]; dynamic: string[] } {
         if (codeArg && ts.isStringLiteral(codeArg)) {
           const paramsArg = node.arguments[offset + 2];
           uses.push({ code: codeArg.text, params: paramsArg ? literalKeys(paramsArg) : [], where });
-        } else if (codeArg) dynamic.push(where);
+          // A package's own `apiError` passes everything on: its callers are the ones read.
+        } else if (codeArg && !ts.isSpreadElement(codeArg)) dynamic.push(where);
       }
       ts.forEachChild(node, visit);
     };

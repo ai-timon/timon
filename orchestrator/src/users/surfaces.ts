@@ -96,6 +96,21 @@ function viewerAllowsPlugin(viewer: DbViewer | null | undefined, id: string): bo
 const opensBySurface = (plugin: Pick<PluginPublic, 'id' | 'source'>): boolean =>
   plugin.source === 'bundled' || formerModuleId(plugin.id) !== null;
 
+/** What `kinds` says of a package that only paints lines on the projects (see `thirdPartyAssetVisible`). */
+export const PROJECT_LINE = 'project.signal';
+
+/** Its one surface is the state line of the projects. With a card besides, the card's own grant decides. */
+export const paintsOnlyProjectLines = (slots: readonly string[]): boolean =>
+  slots.includes(PROJECT_LINE) && !slots.some((slot) => slot.endsWith('.widget'));
+
+/**
+ * The line a former module paints on the projects shows to whoever sees the
+ * projects, as it did while the app carried it; `widget:<short>` is the grant
+ * the role editor offered for it then.
+ */
+const seesProjectLines = (viewer: DbViewer | null | undefined, short: string): boolean =>
+  ['page:/agents', 'projects:manage', `widget:${short}`].some((grant) => viewerAllows(viewer, grant));
+
 /**
  * A third-party plugin is visible with `plugin:<id>` (or `plugin:*` / `*`),
  * or — when it is a `kind: theme` / `kind: layout` — with the matching
@@ -118,6 +133,7 @@ export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | un
   if (!opensBySurface(plugin)) return false;
   if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) return true;
   if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
+  if (formerModuleId(plugin.id) !== null && paintsOnlyProjectLines(plugin.slots) && seesProjectLines(viewer, short)) return true;
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (plugin.slots.includes('nav.item')) {
     const slug = plugin.route ? navSlug(plugin.route) : short;
@@ -265,7 +281,8 @@ export function thirdPartyPluginVisible(
  * resolved package kind really contains `theme` / `layout`
  * (`docs/MULTI-THEME.md` §3.3).
  *
- * `kinds` is the resolved identity of that id (its `kind`, and `page:<route>` for the page it has), read from the loader at the
+ * `kinds` is the resolved identity of that id (its `kind`, `page:<route>` for the page it has, and
+ * `PROJECT_LINE` for a package that only paints lines on the projects), read from the loader at the
  * route (`plugins-bundled/plugins/routes.ts`), never inferred from the
  * permission. An id the loader does not know yields an empty list, which
  * falls back to the strict `plugin:<id>` curtain — absence of kind is never
@@ -286,6 +303,7 @@ export function thirdPartyAssetVisible(
   // The card of a former module opens on its own; its page needs its code just as much.
   if (formerModuleId(id) !== null) {
     if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
+    if (kinds.includes(PROJECT_LINE) && seesProjectLines(viewer, short)) return true;
     const routes = kinds.filter((entry) => entry.startsWith('page:'));
     // Its menu entry is painted by the same code.
     if (routes.some((entry) => viewerAllows(viewer, entry) || viewerAllows(viewer, `nav:${navSlug(entry.slice('page:'.length))}`))) return true;

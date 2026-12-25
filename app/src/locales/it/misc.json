@@ -106,26 +106,6 @@
       "emptyActionOnly": "Niente ti sta aspettando."
     }
   },
-  "vault": {
-    "filter": "filtra le note…",
-    "closeSearch": "Chiudi la ricerca",
-    "graph3d": "Grafo 3D",
-    "filterNotes": "Filtra le note",
-    "enterFullscreen": "Apri a schermo intero",
-    "exitFullscreen": "Esci dallo schermo intero",
-    "openFullscreen": "grafo aperto a schermo intero",
-    "loadingGraph": "caricamento del grafo…",
-    "graphUnavailable": "grafo non disponibile ({error})",
-    "noNodes": "nessun nodo nel vault",
-    "unknownError": "Errore sconosciuto",
-    "loadingDisc": "caricamento del disco…",
-    "discError": "disco: {error}",
-    "loadFailed": "caricamento non riuscito",
-    "invalidMarkup": "markup vault-graph non valido",
-    "closeNote": "Chiudi",
-    "noteNotFound": "nota non trovata",
-    "loadingNote": "caricamento…"
-  },
   "multichat": {
     "desktopOnly": "Multichat — solo desktop",
     "mobileHint": "La griglia di chat parallele non è utile in verticale sul cellulare. Apri",

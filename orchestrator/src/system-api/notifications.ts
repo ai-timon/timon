@@ -1,4 +1,4 @@
-/** System area `notifications`: the notification centre, as the daemon itself writes to it. */
+/** System area `notifications`: the notification centre, and the push that follows it. */
 import { daemonMessage } from '../daemon-message.js';
 import { createNotification, resolveAnchor } from '../notifications.js';
 

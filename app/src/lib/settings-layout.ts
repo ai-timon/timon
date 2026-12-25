@@ -214,16 +214,16 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_UPDATE_CHANNEL: { category: 'system', tab: 'updates' },
 };
 
-/** Bundled plugins whose settings belong to a functional category. */
+/** Plugins of Timon whose settings belong to a functional category, by short id: a module that becomes a package keeps its tab. */
 const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
-  '@timon/browser-embedded': { category: 'network', tab: 'browser' },
+  'browser-embedded': { category: 'network', tab: 'browser' },
   'browser-recording': { category: 'network', tab: 'browser' },
   'browser-annotations': { category: 'network', tab: 'browser' },
   'web-push': { category: 'network', tab: 'urls' },
-  '@timon/terminal-native': { category: 'interface', tab: 'terminal' },
+  'terminal-native': { category: 'interface', tab: 'terminal' },
   // The built-in terminal's own switch: "terminal unavailable" sends people to Interface › Terminal.
-  '@timon/terminal-web': { category: 'interface', tab: 'terminal' },
-  '@timon/dreams': { category: 'memory', tab: 'dreaming' },
+  'terminal-web': { category: 'interface', tab: 'terminal' },
+  dreams: { category: 'memory', tab: 'dreaming' },
 };
 
 /** Graft slot of each native group → the tab that paints it. */
@@ -255,7 +255,7 @@ export type SettingsRowLike = {
 export function placeSetting(row: SettingsRowLike): Placement {
   const byKey = KEY_PLACEMENT[row.key];
   if (byKey) return byKey;
-  if (row.owner) return OWNER_PLACEMENT[row.owner] ?? { category: 'plugins', tab: row.owner };
+  if (row.owner) return OWNER_PLACEMENT[row.owner.replace(/^@timon\//, '')] ?? { category: 'plugins', tab: row.owner };
   if (row.group === 'LLM fallback') return splitFallback(row.key) ?? GROUP_PLACEMENT[row.group]!;
   return GROUP_PLACEMENT[row.group] ?? { category: 'system', tab: 'diagnostics' };
 }

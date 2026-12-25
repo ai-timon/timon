@@ -8,15 +8,19 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'ConnectorCards', 'FileContextMenu', 'ISLAND_ICON_TERMINAL', 'TERMINAL_SHOWN_EVENT', 'TonePill', 'UiDocumentNote', 'WIDGET_SELECT',
-  'WidgetButton', 'activateIslandTab', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage',
-  'apiErrorMessageOrNull', 'checkoutBranch', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore', 'detectTerminalPlatform',
-  'fetchTerminalStatus', 'gitRepoId', 'installPackageStyles', 'invalidateGit', 'islandTabOf', 'newestBrowserAnnotation', 'onConnectorsChanged',
-  'onTerminalOpen', 'openChat', 'openTerminalWindow', 'openTextFile', 'postProjectAction', 'readAnnotationAttachment', 'refreshGit',
-  'refreshGoogleAccountNames', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording',
-  'responseErrorText', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setGitRemote', 'settingsPath', 'sseOn', 'toast',
-  'updateBrowserAnnotationState', 'useAccess', 'useAgentLabels', 'useChatProject', 'useGit', 'useIslandBus', 'usePageAddress', 'useZoneVisible',
-  'whileZoneVisible',
+  'AGENTS_CHANGED_EVENT', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentPointerMenu', 'Badge', 'ChatLink', 'ConnectorCards',
+  'DuplicateAgentDialog', 'FaceAgent', 'FileContextMenu', 'FramedFace', 'ISLAND_ICON_TERMINAL', 'Link', 'LogoField', 'RenameAgentDialog',
+  'TERMINAL_SHOWN_EVENT', 'Textarea', 'TonePill', 'UiDocumentNote', 'WIDGET_SELECT', 'WidgetButton', 'activateIslandTab', 'agentFace', 'agentLabel',
+  'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'apiErrorMessageOrNull', 'chatHref',
+  'checkoutBranch', 'connectorCategories', 'copyToClipboard', 'createProjectStatusStore', 'cwdValue', 'detectTerminalPlatform', 'faceFrame',
+  'fetchTerminalStatus', 'findAgent', 'findProject', 'foldText', 'gitRepoId', 'humanAge', 'installPackageStyles', 'invalidateGit', 'islandTabOf',
+  'loadLayout', 'machineScopedStorage', 'mainAgentOf', 'mdToSafeHtml', 'newestBrowserAnnotation', 'onConnectorsChanged', 'onTerminalOpen',
+  'openAgentEditor', 'openChat', 'openTerminalWindow', 'openTextFile', 'postProjectAction', 'readAnnotationAttachment', 'refreshGit',
+  'refreshGoogleAccountNames', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'replaceBrowserRecording', 'resolveHierarchy',
+  'responseErrorMessage', 'responseErrorText', 'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setGitRemote', 'settingsPath',
+  'sharedGet', 'sseOn', 'toast', 'updateBrowserAnnotationState', 'useAccess', 'useAgentLabels', 'useAgents', 'useCan', 'useChatMcp', 'useChatProject',
+  'useChatSkills', 'useColorScheme', 'useGit', 'useIslandBus', 'usePageAddress', 'useProjects', 'useSearchParams', 'useSettingsNavigation',
+  'useZoneVisible', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {

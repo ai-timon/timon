@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import type { FunctionComponent } from 'react';
-import { packageSource } from './package-client-test-dom';
+import { packagePart } from './package-client-test-dom';
 import type { GoogleAccount, GoogleAccountsAnswer } from '../../../plugins/google-connector/src/model.js';
 
 type PageProps = { params: URLSearchParams; go: (href: string) => void };
@@ -110,7 +110,7 @@ async function mount(answer: Answer) {
   const confirm = await import('@/components/confirm-dialog/confirm-dialog-context');
   const confirmed: string[] = [];
   confirm.answerConfirmsForTests((request) => { confirmed.push(request.title); return true; });
-  const page = await packageSource<{ GoogleConnectorView: FunctionComponent<PageProps> }>('google-connector', 'google-page.tsx');
+  const page = await packagePart<{ GoogleConnectorView: FunctionComponent<PageProps> }>('google-connector', ['google-page.tsx']);
 
   const root = createRoot(document.getElementById('root')!);
   const moves: string[] = [];
@@ -361,7 +361,7 @@ test('a plugin\'s request: shown with its plugin, account and scopes; only Autho
 });
 
 test('the Connectors tab row matches its name and services, in English and in the viewer\'s words', async () => {
-  const { googleRowMatches } = await packageSource<{ googleRowMatches: (query: string) => boolean }>('google-connector', 'connector-row.tsx');
+  const { googleRowMatches } = await packagePart<{ googleRowMatches: (query: string) => boolean }>('google-connector', ['connector-row.tsx']);
   for (const q of ['', 'goo', 'GMAIL', 'drive', 'Calendar']) assert.equal(googleRowMatches(q), true, q);
   assert.equal(googleRowMatches('github'), false);
 });

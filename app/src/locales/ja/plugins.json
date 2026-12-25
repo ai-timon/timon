@@ -182,10 +182,6 @@
         "label": "通知",
         "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       },
-      "@timon/memory": {
-        "label": "メモリ",
-        "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
@@ -202,45 +198,13 @@
         "label": "ワークフロー",
         "description": "視覚的な自動化フロー、実行、その完全な実行トレース。"
       },
-      "@timon/dreams": {
-        "label": "ドリーム",
-        "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
-      },
-      "@timon/agent-chat": {
-        "label": "エージェントチャット",
-        "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
-      },
-      "@timon/resources-guard": {
-        "label": "リソースガード",
-        "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
-      },
-      "@timon/vault": {
-        "label": "ボールト",
-        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
-      },
       "@timon/browser-embedded": {
         "label": "埋め込みブラウザー",
         "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
       },
-      "@timon/terminal-native": {
-        "label": "ホストのターミナル",
-        "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live 音声",
-        "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
       },
       "@timon/marketplace": {
         "label": "プラグインカタログ",
@@ -254,10 +218,6 @@
         "label": "マシン",
         "description": "他の Timon マシンをこのマシンとペアリングし、そのアクセス権を保管庫に保持して、インターフェースをマシン間で切り替えます。オンにするまでオフです。"
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "エージェントを編集可能な組織図で整理します。"
-      },
       "@timon/agents-projects": {
         "label": "エージェント · プロジェクト",
         "description": "プロジェクトごとにまとめたエージェント。キャンバスとは別に無効にできます。"
@@ -265,18 +225,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
-      },
-      "@timon/files-widget": {
-        "label": "ファイル",
-        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
-      },
-      "@timon/skills-widget": {
-        "label": "スキル",
-        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
       }
     },
     "install": {
@@ -610,6 +558,58 @@
       "git": {
         "label": "Git",
         "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
+      },
+      "terminal-native": {
+        "label": "ホストのターミナル",
+        "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
+      },
+      "resources-guard": {
+        "label": "リソースガード",
+        "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
+      },
+      "vault": {
+        "label": "ボールト",
+        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
+      },
+      "gpt-live": {
+        "label": "GPT-Live 音声",
+        "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
+      },
+      "dreams": {
+        "label": "ドリーム",
+        "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
+      },
+      "memory": {
+        "label": "メモリ",
+        "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
+      },
+      "skills-widget": {
+        "label": "スキル",
+        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
+      },
+      "files-widget": {
+        "label": "ファイル",
+        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
+      },
+      "agent-chat": {
+        "label": "エージェントチャット",
+        "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
+      },
+      "company": {
+        "label": "Company",
+        "description": "エージェントを編集可能な組織図で整理します。"
       }
     }
   },

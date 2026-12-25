@@ -23,10 +23,12 @@ const { loadSystemAreas, SYSTEM_AREAS, systemRefusal } = await import('./index.j
 /** Every function a signed package can call. Adding a name here is opening the daemon a little more. */
 const SURFACE: Record<string, string[]> = {
   agents: [
-    'canonicalAgentName', 'exists', 'isValidAgentName', 'loadConfig', 'mainAgentName', 'names', 'normalizeAgentName', 'patchConfig',
-    'projectAccess', 'readSkillsAllowedTools',
+    'RevealUnavailableError', 'canonicalAgentName', 'delegatingAgent', 'exists', 'getAgent', 'isValidAgentName', 'loadConfig', 'mainAgentName',
+    'names', 'normalizeAgentName', 'normalizeAgentNameParam', 'patchConfig', 'projectAccess', 'promptRewriteRefusal', 'readSkillsAllowedTools',
+    'recordWriteOrigin', 'rejectOverride', 'revealAgentPath',
   ],
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
+  backends: ['BackendAccountError', 'signInFolder'],
   browser: [
     'NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject',
   ],
@@ -43,12 +45,24 @@ const SURFACE: Record<string, string[]> = {
     'publishBrowserRecordingLearned', 'publishBrowserRecordingStarted', 'purgeBrowserRecordings', 'readBrowserRecordingSteps',
     'revertBrowserRecordingLearning', 'stopBrowserRecording',
   ],
+  computer: [
+    'API_ERROR_CODE', 'HOST_POLL_MAX_S', 'NativeComputerError', 'SCHEMAS', 'accessOf', 'actionRules', 'announceHost', 'appOfResult',
+    'callNativeComputer', 'commandTimeout', 'completeCommand', 'computerErrorBody', 'dispatchToHost', 'forgetConversationGrants', 'getHost',
+    'isAutonomousMission', 'isComputerCommand', 'isDesktopMissing', 'isGuardedComputerCommand', 'journalArgs', 'journalOfAgent',
+    'journalOfMission', 'listHosts', 'machineDisplayName', 'mission', 'nextCommand', 'offerAfterRefusal', 'parseGuardedComputerCommand',
+    'preparedAction', 'proposeComputerUse', 'readThumbnail', 'recordJournal', 'reducedArgs', 'refusalOfferMessage', 'registerProposalKind',
+    'requestPermission', 'saveThumbnail', 'timonPageMessage', 'withoutThumbData',
+  ],
   database: ['openReadOnly'],
   documents: [
     'CreateBody', 'DocumentId', 'HtmlFileError', 'ListQuery', 'MAX_DOCUMENTS_PER_MISSION', 'MAX_HTML_BYTES', 'MAX_REPLY_BYTES',
     'MAX_REPLY_DEPTH', 'PENDING_REPLY', 'ReplyBody', 'UNATTENDED_REPLY', 'createUiDocument', 'defaultProposalWaitMs', 'documentHeaders',
     'documentReplyText', 'get', 'injectBootstrap', 'isAutonomousMission', 'list', 'mission', 'missionPermissionModel', 'nestingDepth',
     'projectUiDocument', 'purge', 'readHtml', 'replyDeliverable', 'resolveUiDocument', 'splitCardMessage', 'waitForDocumentReply',
+  ],
+  dreams: [
+    'decide', 'isDreamEnabled', 'list', 'readDreamInstructionsRaw', 'runDreamNow', 'runScoringNow', 'setDreamEnabled', 'startNightly',
+    'writeDreamInstructions',
   ],
   events: ['on', 'publish'],
   git: [
@@ -67,27 +81,39 @@ const SURFACE: Record<string, string[]> = {
     'registerGooglePluginApi', 'revocationAnchor', 'revokeGooglePluginGrant', 'revokeSealedGoogleTokens', 'saveGoogleAccountRow',
     'sealGoogleRevocation', 'setGoogleTouchPurgePending', 'transaction',
   ],
-  host: ['getHost'],
-  http: ['WebSocketServer', 'router', 'upgrade'],
+  host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
+  http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
   identity: [
-    'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'reauthenticate', 'rejectIfDenied', 'rejectOverride',
-    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'trackDeviceConnection', 'trackLiveConnection',
-    'viewerFromRequest',
+    'auditRequest', 'delegationRefusal', 'forbidden', 'isMissionToken', 'isPersonAuth', 'placesVisibleTo', 'reauthenticate',
+    'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth',
+    'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection', 'trackLiveConnection', 'viewerFromRequest',
   ],
   kit: ['apiError', 'z'],
   mcp: ['deleteMcp', 'getMcp', 'globalRefusal', 'listMcp', 'upsertMcp'],
-  missions: ['BackendExhaustedError', 'answersElicitations', 'attended', 'exists', 'get', 'record', 'sendTurn', 'spawn'],
+  memory: [
+    'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
+    'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
+    'memoryOverview', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill', 'runSynthesisNow', 'searchMemoryHits',
+    'start', 'writeDoc', 'writeMemory', 'writeProjectMemory',
+  ],
+  missions: [
+    'BackendExhaustedError', 'answersElicitations', 'attended', 'events', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn',
+  ],
   notifications: ['create', 'daemonMessage', 'resolveAnchor'],
   oauth: [
     'OAUTH_RETURN_PATHS', 'OAuthFlowError', 'OAuthRefreshError', 'buildAuthorizeUrl', 'exchangeCodeWithIdToken', 'forgetOAuthFlows',
     'isLoopbackHost', 'loopbackRedirect', 'oauthReturnPath', 'oauthState', 'pkcePair', 'putPending', 'refreshTokens',
     'registerOAuthFlowCompletion', 'trustedReturnOrigin',
   ],
-  projects: ['listProjects', 'reportOf', 'resolveProjectCwd', 'visibleProjectSlugs'],
+  projects: [
+    'autoColorFor', 'isKnownCwd', 'listProjectRows', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd',
+    'visibleProjectSlugs', 'writeMeta',
+  ],
   push: [
     'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey', 'recordDelivery',
     'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
   ],
+  resources: ['onAlert', 'onMissionKill', 'startGuard'],
   routines: [
     'backupStatus', 'createRoutine', 'delete', 'enableBackupRoutine', 'get', 'isTaskType', 'list', 'routineStrictRefusal', 'routineTaskExtras',
     'startRoutines', 'updateRoutine',
@@ -102,6 +128,13 @@ const SURFACE: Record<string, string[]> = {
   ],
   todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
   upkeep: ['rule', 'settingInt'],
+  vault: [
+    'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
+  ],
+  workers: [
+    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
+    'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+  ],
 };
 
 test('the system API opens these names and no other', async () => {

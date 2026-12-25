@@ -182,10 +182,6 @@
         "label": "Meldingen",
         "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
       },
-      "@timon/memory": {
-        "label": "Geheugen",
-        "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
@@ -202,45 +198,13 @@
         "label": "Workflows",
         "description": "Visuele automatiseringsflows, runs en hun volledige uitvoeringstrace."
       },
-      "@timon/dreams": {
-        "label": "Dromen",
-        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
-      },
-      "@timon/agent-chat": {
-        "label": "Agentchat",
-        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
-      },
-      "@timon/resources-guard": {
-        "label": "Bewaker van middelen",
-        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
-      },
       "@timon/browser-embedded": {
         "label": "Ingebouwde browser",
         "description": "Chromium per project met een blijvend profiel, gepubliceerd via Traefik."
       },
-      "@timon/terminal-native": {
-        "label": "Hostterminal",
-        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
-      },
       "@timon/web-app": {
         "label": "Webapp",
         "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live-stem",
-        "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
       },
       "@timon/marketplace": {
         "label": "Plugincatalogus",
@@ -254,10 +218,6 @@
         "label": "Machines",
         "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Orden je agents in een bewerkbaar organigram."
-      },
       "@timon/agents-projects": {
         "label": "Agents · Projecten",
         "description": "Agents gegroepeerd per project. Los van het canvas uit te schakelen."
@@ -265,18 +225,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Je TIMs en de agents van je projecten, gegroepeerd per team en per project, met de chat van de gekozen agent."
-      },
-      "@timon/files-widget": {
-        "label": "Bestanden",
-        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
       }
     },
     "install": {
@@ -610,6 +558,58 @@
       "git": {
         "label": "Git",
         "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Semantische index van een project. Vereist de grepai-binary en systemd om de watcher in leven te houden."
+      },
+      "terminal-native": {
+        "label": "Hostterminal",
+        "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
+      },
+      "resources-guard": {
+        "label": "Bewaker van middelen",
+        "description": "Voorkomt dat missie-cgroups zich opstapelen. Vereist systemd; zonder systemd schakelen twee daemons op dezelfde machine elkaar uit."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
+      },
+      "gpt-live": {
+        "label": "GPT-Live-stem",
+        "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dromen",
+        "description": "De nachtelijke ronde: verbeterpunten en kansen die de orchestrator voorstelt, en de projectscore die ze rangschikt."
+      },
+      "memory": {
+        "label": "Geheugen",
+        "description": "Regels voor het langetermijngeheugen en de controle van wat in missies wordt geïnjecteerd."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "De kaart MCP van de chat: de MCP-servers van de agent aan- en uitzetten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "De kaart Skills van de chat: de skills van de agent aan- en uitzetten."
+      },
+      "files-widget": {
+        "label": "Bestanden",
+        "description": "De kaart Bestanden van de chat: de bestanden van de werkmap van de agent doorbladeren en bewerken."
+      },
+      "agent-chat": {
+        "label": "Agentchat",
+        "description": "Eén kaart, de draad van één agent. Elke instantie kiest haar agent en de subagents onder de avatar."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Orden je agents in een bewerkbaar organigram."
       }
     }
   },

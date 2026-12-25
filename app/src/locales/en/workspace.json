@@ -48,23 +48,6 @@
     "deleting": "Deleting…", "dangerZone": "Danger zone", "dangerZoneHint": "Deleting a project is permanent.", "integrations": "Integrations"
   },
   "projectPanel": {"usage": {"title": "Usage", "none": "Nothing consumed over this period.", "tokens": "{input, number} in · {output, number} out", "tokensWithCache": "{input, number} in · {output, number} out · {cache, number} cached", "period": {"label": "Period", "24h": "Last 24 hours", "7d": "Last 7 days", "30d": "Last 30 days"}}, "newProject": "New project", "close": "Close the panel", "more": "More actions", "delete": "Delete", "activeAgo": "active {age} ago", "neverActive": "no activity yet", "noWorkspace": "No workspace", "notCreated": "not created yet", "section": {"project": "Project", "agents": "Agents", "git": "Git", "services": "Services"}, "todo": "To do", "missions": "Missions in progress", "missionSince": "{state} · for {age}", "openConversation": "Open the project's conversation", "openChat": "Open the conversation with {name}", "orchestrator": "Orchestrator", "noRole": "No role", "idle": "Idle", "colorAuto": "Automatic", "create": "Create the project", "creating": "Creating…", "nameRequired": "A name is required.", "slugTaken": "Another project already uses this slug.", "slugFixed": "set at creation", "saving": "Saving…", "saved": "Saved", "auto": "Auto", "description": "Description", "noWorkspaceChoice": "None (unsorted)", "archived": "Archived", "archivedHint": "hidden from the Projects view unless you show archived projects"},
-  "memoryPage": {
-    "saveError": "Could not save {title}: {error}",
-    "title": "Memory", "dashboard": "Dashboard", "browse": "Browse", "loading": "Loading…",
-    "curationRun": "Curation run", "decisionsRun": "{count, plural, one {# decision} other {# decisions}} · run {run}",
-    "detailError": "Could not load details", "noAudit": "No record for this run.", "reverted": "reverted", "noCandidateText": "(no text — see the targeted rule)", "textDeletedWithRule": "Text deleted with the rule", "action": {"new": "+ added", "merge": "⧉ merged", "supersede": "↻ superseded", "reject": "✕ rejected", "archive": "⌁ archived", "rescope": "⇄ rescoped", "retier": "★ retiered", "manual_delete": "− deleted"},
-    "facts": "Facts", "pitfalls": "Pitfalls", "pending": "Pending", "projects": "Projects", "agents": "Agents",
-    "pendingPromotions": "Pending promotions", "noProposals": "No pending proposals.", "latestRuns": "Latest curation runs",
-    "noRuns": "No recorded runs.", "promote": "Promote", "reject": "Reject", "rejected": "Rejected",
-    "promoted": "Promoted → {target}", "projectFile": "project file", "target": "target",
-    "noProjects": "No projects.", "noAgents": "No agents.", "chooseProject": "Choose a project.", "chooseAgent": "Choose an agent.",
-    "permanentInstructions": "Permanent instructions (always injected)", "technicalDecisions": "Technical decisions",
-    "editorPlaceholder": "No {file} for {slug}. Write permanent rules — they will be injected into every project agent.",
-    "noCapturedMemory": "No memory captured for {agent} (at least 3 turns and capture must be enabled).",
-    "injectedPitfalls": "Injected pitfalls (pieges.md)", "saving": "saving…", "saved": "saved ✓", "saveFailed": "failed", "readFailed": "could not be read: nothing will be saved", "retryRead": "Retry",
-    "conflict": "changed elsewhere since you opened it (another window or an agent): your text is kept here, not saved", "conflictReload": "Load the other version", "conflictOverwrite": "Overwrite it with mine",
-    "browseByProject": "Browse by project"
-  },
   "gitWidget": {
     "detached": "detached HEAD",
     "branches": {"worktree": "worktree", "checkout": "Switch to {branch}", "switched": "Switched to {branch}"},

@@ -277,6 +277,62 @@
       "google-connector": {
         "label": "Google pour les agents",
         "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
+      },
+      "computer-use": {
+        "label": "Contrôle de l'ordinateur",
+        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Permet à vos agents de chercher dans un projet par le sens."
+      },
+      "terminal-native": {
+        "label": "Terminal hôte",
+        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Parlez à un agent depuis Telegram."
+      },
+      "resources-guard": {
+        "label": "Garde-fous ressources",
+        "description": "Empêche les missions de saturer la machine."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Affiche vos notes Obsidian sous forme de graphe."
+      },
+      "gpt-live": {
+        "label": "Voix GPT-Live",
+        "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Rêves",
+        "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
+      },
+      "memory": {
+        "label": "Mémoire",
+        "description": "Ce que vos agents retiennent d'une conversation à l'autre."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
+      },
+      "files-widget": {
+        "label": "Fichiers",
+        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
+      },
+      "agent-chat": {
+        "label": "Chat d'agent",
+        "description": "Une carte avec la conversation d'un agent."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organisez vos agents dans un organigramme modifiable."
       }
     },
     "modules": {
@@ -336,10 +392,6 @@
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       },
-      "@timon/memory": {
-        "label": "Mémoire",
-        "description": "Ce que vos agents retiennent d'une conversation à l'autre."
-      },
       "@timon/kanban": {
         "label": "Kanban",
         "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
@@ -356,49 +408,13 @@
         "label": "Workflows",
         "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
       },
-      "@timon/dreams": {
-        "label": "Rêves",
-        "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat d'agent",
-        "description": "Une carte avec la conversation d'un agent."
-      },
-      "@timon/resources-guard": {
-        "label": "Garde-fous ressources",
-        "description": "Empêche les missions de saturer la machine."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Affiche vos notes Obsidian sous forme de graphe."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Permet à vos agents de chercher dans un projet par le sens."
-      },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
         "description": "Un navigateur propre à chaque projet, dans Timon."
       },
-      "@timon/computer-use": {
-        "label": "Contrôle de l'ordinateur",
-        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
-      },
-      "@timon/terminal-native": {
-        "label": "Terminal hôte",
-        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Fait tourner l'interface web de Timon."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Parlez à un agent depuis Telegram."
-      },
-      "@timon/gpt-live": {
-        "label": "Voix GPT-Live",
-        "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
       },
       "@timon/updates": {
         "label": "Mises à jour de Timon",
@@ -416,10 +432,6 @@
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
       },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Organisez vos agents dans un organigramme modifiable."
-      },
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
@@ -427,18 +439,6 @@
       "@timon/bots": {
         "label": "TIMs",
         "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
-      },
-      "@timon/files-widget": {
-        "label": "Fichiers",
-        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
       }
     },
     "install": {

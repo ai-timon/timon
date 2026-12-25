@@ -78,6 +78,11 @@ export function registerProposalKind(kind: string, handler: ProposalKind): void 
   KINDS.set(kind, handler);
 }
 
+/** A kind leaves with the package that serves it: its pending cards can no longer be applied. */
+export function unregisterProposalKind(kind: string): void {
+  KINDS.delete(kind);
+}
+
 /** The proposal as the card and the agent see it, in the events and the routes alike. */
 export type LayoutProposalView = {
   id: string;

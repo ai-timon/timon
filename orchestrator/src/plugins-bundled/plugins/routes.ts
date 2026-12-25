@@ -40,7 +40,7 @@ import { dbApi } from '../../db.js';
 import { isSealed } from '../../secrets/box.js';
 import { sealPluginKvValue } from '../../secrets/plugins.js';
 import { forbidden, rejectIfDenied, rejectIfNotSuperadmin, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
-import { filterGallery, pluginVisible, thirdPartyPluginVisible } from '../../users/surfaces.js';
+import { filterGallery, paintsOnlyProjectLines, pluginVisible, PROJECT_LINE, thirdPartyPluginVisible } from '../../users/surfaces.js';
 import { LicenseCapabilityError } from '../../license/index.js';
 import { collectUsage } from '../../usage.js';
 import {
@@ -69,7 +69,11 @@ function pluginKindsOf(req: { app: { get(key: string): unknown; set(key: string,
   // gallery page fires one per card), and building the public shape of every
   // installed plugin to read one `kind` would pay N times for one lookup.
   const manifest = loader.list().find((s) => s.id === id)?.manifest;
-  return manifest ? [...manifest.kind, ...(manifest.route ? [`page:${manifest.route}`] : [])] : [];
+  return manifest ? [
+    ...manifest.kind,
+    ...(manifest.route ? [`page:${manifest.route}`] : []),
+    ...(paintsOnlyProjectLines(manifest.client?.slots ?? []) ? [PROJECT_LINE] : []),
+  ] : [];
 }
 
 function settingKvKey(key: string): string {

@@ -13,14 +13,15 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import { createElement, useCallback, type ComponentProps, type ComponentType } from 'react';
+import { createElement, Suspense, useCallback, type ComponentProps, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, onCapabilities, type Capabilities,
+  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  type Capabilities,
 } from '@/lib/capabilities';
 import type { AppCardCategory } from '@/components/app-card/app-card-context';
 import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/catalogue';
@@ -44,11 +45,20 @@ export { replaceBrowserRecording } from '@/lib/browser-recording';
 export { useAgentLabels } from '@/lib/agent-label';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
+export { cwdValue } from '@/app/agents-grid/cwd-value';
+export { humanAge, type CwdReport } from '@/app/agents-grid/types';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
+export { default as Link } from 'next/link';
+export { useSearchParams } from 'next/navigation';
+export { widgetButtonClass } from '@/components/widget-toolbar';
+export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
-export { apiErrorMessage, apiErrorMessageOrNull } from '@/lib/api-error';
+export { Badge } from '@/components/ui/badge';
+export { Textarea } from '@/components/ui/textarea';
+export { apiErrorMessage, apiErrorMessageOrNull, responseErrorMessage } from '@/lib/api-error';
+export { sharedGet } from '@/lib/shared-read';
 export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';
 // The chat names the account behind a Google result: read again after one is connected or removed.
@@ -72,10 +82,44 @@ export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
+export { useColorScheme } from '@/components/theme-provider';
+export { machineScopedStorage } from '@/lib/machines/machine-storage';
+export { mdToSafeHtml } from '@/lib/markdown';
+export { useSettingsNavigation } from '@/lib/settings-navigation';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
+export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+
+/** The file tree of an agent's folder, fetched when it first paints. Its files open in the app's viewer. */
+export const AgentFiles = dynamic(() => import('@/components/chat/file-browser').then((m) => m.FileBrowser), { ssr: false });
+
+export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
+export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
+export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
+export { agentLabel } from '@/lib/agent-label';
+export { resolveHierarchy, type HierarchyWorkspace } from '@/lib/hierarchy';
+export { chatHref } from '@/lib/chat-island-params';
+export { ChatLink } from '@/components/chat/chat-link';
+export { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
+export { foldText } from '@/lib/multichat-rail';
+export { loadLayout, saveLayout } from '@/lib/ui-layout-store';
+export { useCan } from '@/hooks/use-me';
+export { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
+export { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/agent-menu';
+
+// The app's own dialogs and fields, fetched when one opens.
+export const DuplicateAgentDialog = dynamic(() => import('@/components/duplicate-agent-dialog').then((m) => m.DuplicateAgentDialog), { ssr: false });
+export const RenameAgentDialog = dynamic(() => import('@/components/agent-editor/rename-agent-dialog').then((m) => m.RenameAgentDialog), { ssr: false });
+export const LogoField = dynamic(() => import('@/components/logo-field').then((m) => m.LogoField), { ssr: false });
+
+const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComplet: boolean }>(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+
+/** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
+export function AgentConversation({ agent }: { agent: string }) {
+  return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
+}
 
 const SCOPE = 'data-timon-plugin';
 
@@ -173,6 +217,23 @@ export function usePageAddress(): { params: URLSearchParams; go: (href: string, 
     if (push) router.push(href, { scroll: false }); else router.replace(href, { scroll: false });
   }, [router]);
   return { params, go };
+}
+
+/**
+ * Keeps surfaces up while the configuration turns on `option` of the package,
+ * read under the id it had as a module. Held back until that is known.
+ */
+export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+    const leaves: Array<() => void> = [];
+    surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
+    return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
+  }));
+}
+
+/** Keeps a surface up while the person's roles open a page of the app: for a view painted inside that page. */
+export function whilePageAllowed(route: string, show: () => () => void): () => void {
+  return whileAllowed((caps) => isPageSurfaceAllowed(caps, route), show);
 }
 
 /** A page of the product and its entry in the side menu. */

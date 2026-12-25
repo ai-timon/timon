@@ -31,6 +31,7 @@ import type { Duplex } from 'node:stream';
 import express, { type Express, type Router, type RequestHandler } from 'express';
 import { Service, type Context } from '@deepseek-ai/cordis';
 import { CATALOG } from './catalog.js';
+import { formerModuleId, SOLD_PACKAGES } from './legacy-ids.js';
 import { covers, fixedComposition, licenseCurrentlyValid, licenseState } from '../license/index.js';
 import { catchAsyncHandlers, routeErrorHandler } from './async-routes.js';
 import { config } from '../config/load.js';
@@ -219,7 +220,11 @@ export class HttpService extends Service {
    */
   private claimRoutesOf(router: Router, prefix: string, owner: string): () => void {
     const mine: string[] = [];
-    const module = CATALOG.find((entry) => entry.id === owner || entry.name === owner);
+    // A package that was a module (`system-api/http.ts` names its owner so) keeps the module's terms.
+    const former = owner.startsWith('plugin:') ? formerModuleId(owner.slice('plugin:'.length)) : null;
+    const module = former !== null
+      ? { id: former, tier: 'opt', licensed: SOLD_PACKAGES.includes(former) }
+      : CATALOG.find((entry) => entry.id === owner || entry.name === owner);
     const checkLicense: RequestHandler = (_req, res, next) => {
       if (module) {
         const state = licenseState();

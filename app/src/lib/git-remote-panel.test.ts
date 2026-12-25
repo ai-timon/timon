@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FunctionComponent } from 'react';
 import type { GitRemote } from '@/lib/git-store';
-import { packageSource } from '@/lib/package-client-test-dom';
+import { packagePart } from '@/lib/package-client-test-dom';
 
-const publishTab = () => packageSource<{ GitPublish: FunctionComponent<{ g: GitRemote }> }>('git', 'git-remote-panel.tsx');
+const publishTab = () => packagePart<{ GitPublish: FunctionComponent<{ g: GitRemote }> }>('git', ['git-remote-panel.tsx']);
 
 type Call = { url: string; method: string; body?: string };
 

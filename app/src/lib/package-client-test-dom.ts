@@ -5,9 +5,12 @@
  * so a test mounts it with `mountBundledClients`, permissions included.
  */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { ComponentType } from 'react';
+import type { WidgetOptions } from '@/lib/plugin-host/slots';
 import type { BundledClientPlugin } from '@/plugins-client/types';
 
 type PackageModule = { apply(ctx: unknown): void | (() => void) };
@@ -23,8 +26,25 @@ export function packageClient(name: string): Promise<BundledClientPlugin> {
   return loading;
 }
 
-/** What the platform serves a package, by module name. */
-async function platformModules(): Promise<Record<string, unknown>> {
+type Registered = { slot: string; key?: string; widget?: WidgetOptions; Component: ComponentType };
+
+/** What the package registers, without a slot registry: for a test that paints one of its cards itself. */
+export async function packageSurfaces(name: string): Promise<{ surfaces: Registered[]; dispose: () => void }> {
+  const surfaces: Registered[] = [];
+  const leave: Array<() => void> = [];
+  const client = await packageClient(name);
+  client.apply({
+    register: (options: Omit<Registered, 'Component'>, Component: ComponentType) => { surfaces.push({ ...options, Component }); return () => {}; },
+    onDispose: (dispose: () => void) => { leave.push(dispose); },
+  } as never);
+  return { surfaces, dispose: () => { for (const dispose of leave.reverse()) dispose(); } };
+}
+
+const packageDir = (name: string): string => resolve(process.cwd(), '..', 'plugins', name);
+const manifestOf = (name: string): Manifest['timon'] => (JSON.parse(readFileSync(join(packageDir(name), 'package.json'), 'utf8')) as Manifest).timon;
+
+/** What the platform serves, and the reading of an import from it. */
+async function platform(name: string): Promise<{ names: string[]; bind: (code: string) => string }> {
   const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
   const { Slot, SlotKeyed } = await import('@/lib/plugin-host/render');
   const modules: Record<string, unknown> = {
@@ -34,57 +54,28 @@ async function platformModules(): Promise<Record<string, unknown>> {
     '@timon/system': await import('@/lib/plugin-host/system-kit'),
   };
   (globalThis as Record<string, unknown>).__timonPackageModules = modules;
-  return modules;
+  return {
+    names: Object.keys(modules),
+    bind: (code) => code.replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line: string, names: string, module: string) => {
+      if (module.startsWith('./')) return line; // a file of the package itself
+      if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
+      return `const ${names.replace(/ as /g, ': ')} = globalThis.__timonPackageModules[${JSON.stringify(module)}];`;
+    }),
+  };
 }
 
-/** `code` with its imports of the platform read from the app's own modules. */
-function bind(name: string, modules: Record<string, unknown>, code: string): string {
-  return code.replace(/^import (\{[^}]*\}|\w+) from "([^"]+)";$/gm, (line, names: string, module: string) => {
-    // A chunk two parts share.
-    if (module.startsWith('./')) return line;
-    if (!(module in modules)) throw new Error(`${name}: \`${module}\` is not served by the platform`);
-    return `const ${names.replace(/ as /g, ': ')} = globalThis.__timonPackageModules[${JSON.stringify(module)}];`;
-  });
-}
-
-function moduleFolder(name: string): string {
+/** Writes the files as one ES module folder, there until the process ends: a part is read when its screen opens. */
+function writeModules(name: string, files: Record<string, string>): string {
   const tmp = mkdtempSync(join(tmpdir(), `timon-package-${name}-`));
-  // Until the process ends: a part is read when its screen opens.
   process.once('exit', () => rmSync(tmp, { recursive: true, force: true }));
   writeFileSync(join(tmp, 'package.json'), '{"type":"module"}');
+  for (const [file, code] of Object.entries(files)) writeFileSync(join(tmp, file), code);
   return tmp;
 }
 
-/**
- * One source file of a package (`src/<file>`), bundled as the package's build
- * does it and bound like its shipped half: for a component the package does not
- * export. The caller names what it reads, since the app does not compile the
- * sources of a package.
- */
-export async function packageSource<T>(name: string, file: string): Promise<T> {
-  const modules = await platformModules();
-  const { build } = await import('esbuild');
-  const { outputFiles } = await build({
-    entryPoints: [resolve(process.cwd(), '..', 'plugins', name, 'src', file)],
-    bundle: true, write: false, format: 'esm', target: 'es2022', platform: 'browser', external: Object.keys(modules),
-    jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
-    alias: { 'lucide-react': resolve(process.cwd(), 'node_modules', 'lucide-react') },
-  });
-  const out = join(moduleFolder(name), 'source.js');
-  writeFileSync(out, bind(name, modules, outputFiles[0]!.text));
-  return await import(pathToFileURL(out).href) as T;
-}
-
-async function load(name: string): Promise<BundledClientPlugin> {
-  const dir = resolve(process.cwd(), '..', 'plugins', name);
-  const { timon } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
-  const modules = await platformModules();
-  const bound = (file: string) => bind(name, modules, readFileSync(join(dir, 'lib', file), 'utf8')
-    // A part is asked for by its address on the app: here, the file beside this one.
-    .replaceAll(`"/api/ui/plugin-bundles/${timon.id}/`, '"./'));
-  const tmp = moduleFolder(name);
-  for (const file of readdirSync(join(dir, 'lib')).filter((entry) => /^client.*\.js$/.test(entry))) writeFileSync(join(tmp, file), bound(file));
-  const module = await import(pathToFileURL(join(tmp, 'client.js')).href) as PackageModule;
+/** The module of a browser half, in the shape of a bundled one. */
+export function asBundled(name: string, module: PackageModule): BundledClientPlugin {
+  const timon = manifestOf(name);
   return {
     module: timon.id,
     permissions: timon.permissions as BundledClientPlugin['permissions'],
@@ -97,4 +88,41 @@ async function load(name: string): Promise<BundledClientPlugin> {
       if (dispose) ctx.onDispose(dispose);
     },
   };
+}
+
+/**
+ * Files of a package's `src/`, bundled on the spot into one module and bound
+ * like the shipped half: for a test of a piece `lib/client.js` does not
+ * export. The styles are left out.
+ */
+export async function packagePart<T>(name: string, files: readonly string[]): Promise<T> {
+  const { build } = createRequire(join(process.cwd(), 'package.json'))('esbuild') as typeof import('esbuild');
+  const dir = packageDir(name);
+  const { names, bind } = await platform(name);
+  const { outputFiles } = await build({
+    stdin: { contents: files.map((file) => `export * from './src/${file}';`).join('\n'), resolveDir: dir, loader: 'ts' },
+    absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', platform: 'browser', charset: 'utf8', logLevel: 'silent', external: names,
+    jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
+    nodePaths: [resolve(process.cwd(), 'node_modules')],
+    plugins: [{
+      name: 'no-styles',
+      setup(b) {
+        b.onResolve({ filter: /^timon:styles$/ }, () => ({ path: 'styles', namespace: 'timon' }));
+        b.onLoad({ filter: /.*/, namespace: 'timon' }, () => ({ contents: '', loader: 'text' }));
+      },
+    }],
+  });
+  const tmp = writeModules(name, { 'part.js': bind(outputFiles[0]!.text) });
+  return await import(pathToFileURL(join(tmp, 'part.js')).href) as T;
+}
+
+async function load(name: string): Promise<BundledClientPlugin> {
+  const lib = join(packageDir(name), 'lib');
+  const { bind } = await platform(name);
+  const tmp = writeModules(name, Object.fromEntries(readdirSync(lib).filter((entry) => /^client.*\.js$/.test(entry)).map((file) => [
+    file,
+    // A part is asked for by its address on the app: here, the file beside this one.
+    bind(readFileSync(join(lib, file), 'utf8').replaceAll(`"/api/ui/plugin-bundles/${manifestOf(name).id}/`, '"./')),
+  ])));
+  return asBundled(name, await import(pathToFileURL(join(tmp, 'client.js')).href) as PackageModule);
 }

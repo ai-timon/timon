@@ -26,11 +26,11 @@ function bundled(id: string, active = true): PluginPublic {
   return toPublicBundled({ id, tier: 'optional', active, reason: null, missing: [], wanted: true });
 }
 function thirdParty(id: string, route: string, label: string | null, state: PluginPublic['state'] = 'active'): PluginPublic {
-  return { ...bundled('@timon/dreams'), id, pkg: id, version: '1.0.0', source: 'third-party', tier: null, wanted: null,
+  return { ...bundled('@timon/triggers'), id, pkg: id, version: '1.0.0', source: 'third-party', tier: null, wanted: null,
     kind: ['page'], label, route, state, slots: ['page'] };
 }
 const PLUGINS: PluginPublic[] = [
-  bundled('@timon/dreams'),
+  bundled('@timon/triggers'),
   bundled('@timon/workflows', false),
   // A query in the route: not a view path ui_navigate would accept.
   bundled('@timon/agents-projects'),
@@ -148,7 +148,7 @@ test('the page list adds the pages of the active plugins the owner can open, mar
   const routes = await listed(asAgent);
   const byPath = new Map(routes.map((r) => [r.path, r]));
   assert.deepEqual(byPath.get('/kanban'), { path: '/kanban', title: 'Kanban', params: null, origin: 'core', plugin: null });
-  assert.deepEqual(byPath.get('/dreams'), { path: '/dreams', title: 'Dreams', params: null, origin: 'bundled', plugin: '@timon/dreams' });
+  assert.deepEqual(byPath.get('/triggers'), { path: '/triggers', title: 'Triggers', params: null, origin: 'bundled', plugin: '@timon/triggers' });
   const acme = byPath.get('/acme');
   assert.equal(acme?.origin, 'third-party');
   assert.equal(acme?.plugin, 'acme-crm');
@@ -166,7 +166,7 @@ test('a plugin page is listed only to an owner whose grants open the plugin', as
   assert.ok(paths.includes('/acme'));
   // Neither the plugin the owner was not granted, nor a bundled module their grants do not open.
   assert.equal(paths.includes('/hidden'), false);
-  assert.equal(paths.includes('/dreams'), false);
+  assert.equal(paths.includes('/triggers'), false);
   assert.equal((await call('GET', '/api/navigate/routes', null)).status, 401);
 });
 

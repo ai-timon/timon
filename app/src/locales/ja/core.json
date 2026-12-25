@@ -5,7 +5,8 @@
       "blocked": "名前が使用済み"
     },
     "action": {
-      "connect": "接続",      "disconnect": "切断"
+      "connect": "接続",
+      "disconnect": "切断"
     },
     "details": {
       "status": {
@@ -225,13 +226,72 @@
     "workspaceSaved": "ワークスペース {name} を保存しました",
     "workspaceDeleted": "ワークスペース {name} を削除しました"
   },
-  "agentsActions": {"createWorkspace": "ワークスペースを作成"},
-  "agentsWheel": {"label": "ワークスペースを選択", "all": "すべてのワークスペース", "card": "{name}：プロジェクト {projects} 件、エージェント {agents} 体", "projects": "プロジェクト {count} 件", "agents": "エージェント {count} 体", "edit": "{name} を編集", "fold": "ワークスペースのカードを折りたたむ", "unfold": "ワークスペースのカードを表示", "unfoldNamed": "{name}：ワークスペースのカードを表示"},
-  "agentsArrangement": {"label": "キャンバスの配置", "free": "自由なコンステレーション", "circle": "円", "line": "横一列", "orgChart": "組織図", "back": "{name}：もう一度選択すると{fallback}に戻ります"},
-  "agentsMobile": {"all": "すべて", "menu": "オプション", "help": "ヘルプ", "workspace": "ワークスペース：{name}。別のものを選ぶ", "close": "閉じる", "expandWorkspaces": "ワークスペースページを開く", "collapseWorkspaces": "ワークスペースのホイールに戻る", "carousel": "カルーセル", "slide": "カード", "slidePosition": "{index} / {count}"},
-  "agentsSearch": {"label": "エージェントを探す", "placeholder": "名前、プロジェクト、ワークスペース", "results": "一致するエージェント", "empty": "一致するエージェントはありません", "working": "作業中", "needsYou": "対応待ち", "resting": "待機中"},
-  "agentsHelp": {"searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。", "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。", "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。", "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。", "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。", "label": "エージェントページのヘルプ", "title": "このページの使い方", "workspace": "ワークスペースはプロジェクトをまとめます。", "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。", "project": "プロジェクトには 1 つ以上のエージェントがいます。", "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。", "free": "エージェントはプロジェクトに属さず自由でいられます。", "main": "上位のいないエージェントはメインオーケストレーターに報告します。", "drag": "エージェントを別のノードにドラッグすると紐付けられます。", "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。", "menu": "背景を右クリックするか + ボタンで操作が表示されます。", "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。", "diagramWorkspace": "ワークスペース", "diagramProject": "プロジェクト", "diagramAgents": "エージェント", "diagramFree": "フリー"},
-  "vaultNotConfigured": "ノートを表示するには、設定でボールトを選択してください。",
+  "agentsActions": {
+    "createWorkspace": "ワークスペースを作成"
+  },
+  "agentsWheel": {
+    "label": "ワークスペースを選択",
+    "all": "すべてのワークスペース",
+    "card": "{name}：プロジェクト {projects} 件、エージェント {agents} 体",
+    "projects": "プロジェクト {count} 件",
+    "agents": "エージェント {count} 体",
+    "edit": "{name} を編集",
+    "fold": "ワークスペースのカードを折りたたむ",
+    "unfold": "ワークスペースのカードを表示",
+    "unfoldNamed": "{name}：ワークスペースのカードを表示"
+  },
+  "agentsArrangement": {
+    "label": "キャンバスの配置",
+    "free": "自由なコンステレーション",
+    "circle": "円",
+    "line": "横一列",
+    "orgChart": "組織図",
+    "back": "{name}：もう一度選択すると{fallback}に戻ります"
+  },
+  "agentsMobile": {
+    "all": "すべて",
+    "menu": "オプション",
+    "help": "ヘルプ",
+    "workspace": "ワークスペース：{name}。別のものを選ぶ",
+    "close": "閉じる",
+    "expandWorkspaces": "ワークスペースページを開く",
+    "collapseWorkspaces": "ワークスペースのホイールに戻る",
+    "carousel": "カルーセル",
+    "slide": "カード",
+    "slidePosition": "{index} / {count}"
+  },
+  "agentsSearch": {
+    "label": "エージェントを探す",
+    "placeholder": "名前、プロジェクト、ワークスペース",
+    "results": "一致するエージェント",
+    "empty": "一致するエージェントはありません",
+    "working": "作業中",
+    "needsYou": "対応待ち",
+    "resting": "待機中"
+  },
+  "agentsHelp": {
+    "searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。",
+    "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。",
+    "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。",
+    "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。",
+    "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。",
+    "label": "エージェントページのヘルプ",
+    "title": "このページの使い方",
+    "workspace": "ワークスペースはプロジェクトをまとめます。",
+    "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。",
+    "project": "プロジェクトには 1 つ以上のエージェントがいます。",
+    "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。",
+    "free": "エージェントはプロジェクトに属さず自由でいられます。",
+    "main": "上位のいないエージェントはメインオーケストレーターに報告します。",
+    "drag": "エージェントを別のノードにドラッグすると紐付けられます。",
+    "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。",
+    "menu": "背景を右クリックするか + ボタンで操作が表示されます。",
+    "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。",
+    "diagramWorkspace": "ワークスペース",
+    "diagramProject": "プロジェクト",
+    "diagramAgents": "エージェント",
+    "diagramFree": "フリー"
+  },
   "bots": {
     "back": "戻る",
     "botMenu": "{name} のメニュー",
@@ -292,7 +352,6 @@
   "nav": {
     "cockpit": "コックピット",
     "chat": "チャット",
-    "brain": "ブレイン",
     "agents": "エージェント",
     "bots": "TIMs",
     "multichat": "マルチチャット",
@@ -303,7 +362,6 @@
     "triggers": "トリガー",
     "workflows": "ワークフロー",
     "memory": "メモリ",
-    "dreams": "ドリーム",
     "settings": "設定",
     "stats": "統計",
     "missions": "ミッション",
@@ -1648,45 +1706,6 @@
     "clear": "削除",
     "saveFailed": "フォールバックモデルを保存できませんでした"
   },
-  "dreamsPage": {
-    "improve": "改善",
-    "opportunity": "機会",
-    "loadInstrError": "指示を読み込めませんでした",
-    "instrSaved": "指示を保存しました — 次のドリームから適用されます",
-    "loadError": "ドリームを読み込めませんでした",
-    "kept": "採用",
-    "rejected": "却下",
-    "snoozed": "スヌーズ",
-    "dreamStatus": "ドリーム {label}",
-    "dreamingToast": "ドリーム中… (最大数分)",
-    "failed": "失敗",
-    "dreamDone": "ドリーム完了: 改善 {improve} 件 + 機会 {opportunity} 件",
-    "dreamingEnabled": "ドリームを有効にしました — 今夜実行されます",
-    "dreamingDisabled": "ドリームを無効にしました (休暇中など) — 夜間の実行はありません",
-    "tabActive": "確認待ち",
-    "tabAccepted": "採用",
-    "tabSnoozed": "スヌーズ",
-    "tabRejected": "却下",
-    "toggleOnTitle": "ドリーム有効 — クリックで無効化 (休暇中など)",
-    "toggleOffTitle": "ドリーム無効 — クリックで再度有効化",
-    "dreamingOn": "ドリーム オン",
-    "dreamingOff": "ドリーム オフ",
-    "instructions": "指示",
-    "dreaming": "ドリーム中…",
-    "dreamNow": "今すぐドリーム",
-    "instrHelp1": "毎晩読み込まれる指示です。ドリームの内容 (現在の焦点、切り口、避けること) を方向づけます。セクション",
-    "instrHelp2": "出力形式は固定です。",
-    "saving": "保存中…",
-    "activeHelp": "毎晩ドリームで生まれたアイデアです。採用 = 自分でタスクにする (自動では何も実行されません)。スヌーズ = 14 日後に再表示。却下 = 今後提案されません。",
-    "noneActive": "確認するアイデアはありません。ドリームは今夜実行されます (または「今すぐドリーム」をクリック)。",
-    "nothingHere": "ここには何もありません。",
-    "effort": "労力",
-    "conviction": "確信度",
-    "source": "ソース",
-    "keep": "採用",
-    "snooze": "スヌーズ",
-    "reject": "却下"
-  },
   "llmDialog": {
     "missingModel": "モデルがありません",
     "switchFailed": "LLM を変更できませんでした",
@@ -2162,10 +2181,6 @@
       "pathCopied": "パスをコピーしました",
       "pathCopyFailed": "パスをコピーできませんでした (ブラウザーがクリップボードへのアクセスを拒否しました)"
     },
-    "less": "閉じる",
-    "attachedClickToDetach": "割り当て済み — クリックで解除",
-    "clickToAttach": "クリックしてエージェントに割り当て",
-    "availableNatively": "Claude Code エージェントだけがネイティブに読み込み、Codex など他のバックエンドは読み込みません (割り当て不可)",
     "stepIndex": "ステップ {n}",
     "editAgent": "{name} を編集",
     "thinkingLabel": "推論",
@@ -2495,14 +2510,6 @@
       "title": "時計",
       "description": "時刻と日付。"
     },
-    "dreams": {
-      "title": "ドリーム",
-      "description": "エージェントが夜の間に考え出した、確認待ちの改善と機会。"
-    },
-    "vault": {
-      "title": "ボールトのグラフ",
-      "description": "ナレッジボールトのノートとそのリンクをグラフで表示。"
-    },
     "recentMissions": {
       "title": "最近のミッション",
       "description": "すべてのエージェントの最新のミッション。クリックで会話が開きます。"
@@ -2551,21 +2558,9 @@
       "title": "通知ベル",
       "description": "有効な通知の数を示すベル。クリックで一覧が開きます。"
     },
-    "newAgentChat": {
-      "title": "新しいエージェントチャット",
-      "description": "別のエージェントのチャットカードを始めるための空白のカード。"
-    },
-    "agentChat": {
-      "title": "エージェントチャット",
-      "description": "コックピットから {agent} とチャットします。上部に他のエージェントのアバターを追加すると切り替えられます。"
-    },
     "missionsList": {
       "title": "ミッション一覧",
       "description": "チャットで開いているエージェントのミッション。選択、新規開始、停止ができます。"
-    },
-    "files": {
-      "title": "ファイル",
-      "description": "プロジェクトの作業フォルダーのファイルを閲覧・編集します。"
     },
     "agentTasks": {
       "title": "エージェントのタスクリスト",
@@ -2574,14 +2569,6 @@
     "missionDetails": {
       "title": "ミッションの詳細",
       "description": "チャットで開いているミッション: 状態、モデル、コスト。"
-    },
-    "agentSkills": {
-      "title": "エージェントのスキル",
-      "description": "チャットで開いているエージェントのスキル。オン・オフを切り替えられます。"
-    },
-    "mcpServers": {
-      "title": "MCP サーバー",
-      "description": "チャットで開いているエージェントの MCP サーバー。オン・オフを切り替えられます。"
     },
     "trace": {
       "title": "ミッションのトレース",
@@ -2643,7 +2630,6 @@
     "transparent": "透明な背景",
     "untitled": "タイトルを隠す",
     "detach": "タブを切り離す",
-    "manage": "管理",
     "tabs": "ウィジェット",
     "insert": "ここに挿入",
     "append": "下に追加",
@@ -3936,12 +3922,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "claude.ai アカウントのコネクター — 読み取り専用",
         "hint": "claude が claude.ai アカウントから読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       },
       "claudeCli": {
-        "badge": "claude (ローカル設定)",
         "readOnly": "ローカルの claude 設定のサーバー — 読み取り専用",
         "hint": "claude がこのマシン上の自身の設定 (~/.claude.json、プロジェクトの .mcp.json、プラグイン) から読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       }
@@ -4369,6 +4353,54 @@
       "progress": "ダウンロードの進行状況"
     }
   },
-  "agencyOffer": {"label": "パートナー", "title": "パートナープログラム", "status": {"none": "まだ応募していません", "sent": "応募を送信済み", "sentOn": "{date} に応募を送信", "pending": "応募は送信待ちです", "withdrawing": "取り下げは送信待ちです", "invalid": "応募が受け付けられませんでした。確認して再度応募してください", "refused": "応募は送信されていません。再度応募してください"}, "apply": "応募する", "update": "応募内容を更新", "withdraw": "応募を取り下げる", "more": "その他", "loadFailed": "パートナープログラムの応募を読み込めませんでした。", "failed": "リクエストを記録できませんでした。もう一度お試しください。", "withdrawn": "応募を取り下げました。", "recorded": "応募を記録しました。"},
-  "agencyApplication": {"title": "パートナープログラムに応募", "description": "エージェンシーについて教えてください。Timonチームからメールでご連絡します。", "agencyName": "エージェンシー名", "firstName": "名", "lastName": "姓", "email": "メールアドレス", "phone": "電話番号", "country": "国", "countryPlaceholder": "国を選択", "message": "メッセージ", "optional": "任意", "consent": "応募の処理のためにTimonがこの情報を使用することに同意します。", "privacyLink": "プライバシーポリシー", "submit": "応募を送信", "sending": "送信中…", "cancel": "キャンセル", "failed": "応募を記録できませんでした。もう一度お試しください。", "rejected": "応募は受け付けられませんでした。入力内容を確認して、もう一度お試しください。", "error": {"required": "必須項目です。", "tooLong": "{max}文字以内で入力してください。", "singleLine": "1行で入力してください。", "email": "有効なメールアドレスを入力してください。", "phone": "数字、スペース、+ ( ) . - のみ使用できます。", "country": "国を選択してください。", "consent": "応募するにはチェックを入れてください。"}}
+  "agencyOffer": {
+    "label": "パートナー",
+    "title": "パートナープログラム",
+    "status": {
+      "none": "まだ応募していません",
+      "sent": "応募を送信済み",
+      "sentOn": "{date} に応募を送信",
+      "pending": "応募は送信待ちです",
+      "withdrawing": "取り下げは送信待ちです",
+      "invalid": "応募が受け付けられませんでした。確認して再度応募してください",
+      "refused": "応募は送信されていません。再度応募してください"
+    },
+    "apply": "応募する",
+    "update": "応募内容を更新",
+    "withdraw": "応募を取り下げる",
+    "more": "その他",
+    "loadFailed": "パートナープログラムの応募を読み込めませんでした。",
+    "failed": "リクエストを記録できませんでした。もう一度お試しください。",
+    "withdrawn": "応募を取り下げました。",
+    "recorded": "応募を記録しました。"
+  },
+  "agencyApplication": {
+    "title": "パートナープログラムに応募",
+    "description": "エージェンシーについて教えてください。Timonチームからメールでご連絡します。",
+    "agencyName": "エージェンシー名",
+    "firstName": "名",
+    "lastName": "姓",
+    "email": "メールアドレス",
+    "phone": "電話番号",
+    "country": "国",
+    "countryPlaceholder": "国を選択",
+    "message": "メッセージ",
+    "optional": "任意",
+    "consent": "応募の処理のためにTimonがこの情報を使用することに同意します。",
+    "privacyLink": "プライバシーポリシー",
+    "submit": "応募を送信",
+    "sending": "送信中…",
+    "cancel": "キャンセル",
+    "failed": "応募を記録できませんでした。もう一度お試しください。",
+    "rejected": "応募は受け付けられませんでした。入力内容を確認して、もう一度お試しください。",
+    "error": {
+      "required": "必須項目です。",
+      "tooLong": "{max}文字以内で入力してください。",
+      "singleLine": "1行で入力してください。",
+      "email": "有効なメールアドレスを入力してください。",
+      "phone": "数字、スペース、+ ( ) . - のみ使用できます。",
+      "country": "国を選択してください。",
+      "consent": "応募するにはチェックを入れてください。"
+    }
+  }
 }

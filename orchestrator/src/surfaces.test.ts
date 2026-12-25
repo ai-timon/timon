@@ -26,6 +26,7 @@ const {
 } = await import('./users/surfaces.js');
 const { PACKAGED_MODULES } = await import('./kernel/legacy-ids.js');
 const { SETUP_ROLE_PRESETS } = await import('../tests/helpers/presets.js');
+const { packagedPlugin } = await import('../tests/helpers/packaged-plugin.js');
 
 const employee = SETUP_ROLE_PRESETS.find((p) => p.key === 'employee')!.permissions;
 const admin = SETUP_ROLE_PRESETS.find((p) => p.key === 'administration')!.permissions;
@@ -141,7 +142,7 @@ test('bundled pages and widgets open with their own surface grant', () => {
 test('widget:files-widget opens the Files card; widget:agents no longer does', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const files = toPublicBundled(row('@timon/files-widget'));
+  const files = packagedPlugin('files-widget');
   const agents = toPublicBundled({ ...row('@timon/agents'), tier: 'core' });
   const gallery = [agents, files];
   const seen = (permissions: string[]) => surfacesForViewer({ ...ada, permissions: [...employee, ...permissions] }, gallery);
@@ -153,20 +154,20 @@ test('widget:files-widget opens the Files card; widget:agents no longer does', a
   const withAgents = seen(['widget:agents']);
   assert.ok('widgets' in withAgents);
   assert.deepEqual(withAgents.widgets, ['agents']);
-  assert.equal(withAgents.plugins.includes('@timon/files-widget'), false);
+  assert.equal(withAgents.plugins.some((id) => id.endsWith('files-widget')), false);
 
   const withFiles = seen(['widget:files-widget']);
   assert.ok('widgets' in withFiles);
   assert.deepEqual(withFiles.widgets, ['files-widget']);
-  assert.deepEqual(withFiles.plugins, ['@timon/files-widget']);
+  assert.deepEqual(withFiles.plugins, ['@timon/files-widget', 'files-widget']);
 });
 
 /** TODO #357: same split for the Skills and MCP cards of the right rail. */
 test('widget:skills-widget and widget:mcp-widget open their card only; widget:agents opens neither', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const skills = toPublicBundled(row('@timon/skills-widget'));
-  const mcp = toPublicBundled(row('@timon/mcp-widget'));
+  const skills = packagedPlugin('skills-widget');
+  const mcp = packagedPlugin('mcp-widget');
   const agents = toPublicBundled({ ...row('@timon/agents'), tier: 'core' });
   const gallery = [agents, skills, mcp];
   const seen = (permissions: string[]) => surfacesForViewer({ ...ada, permissions: [...employee, ...permissions] }, gallery);
@@ -181,19 +182,19 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
   const withSkills = seen(['widget:skills-widget']);
   assert.ok('widgets' in withSkills);
   assert.deepEqual(withSkills.widgets, ['skills-widget']);
-  assert.deepEqual(withSkills.plugins, ['@timon/skills-widget']);
+  assert.deepEqual(withSkills.plugins, ['@timon/skills-widget', 'skills-widget']);
 
   const withMcp = seen(['widget:mcp-widget']);
   assert.ok('widgets' in withMcp);
   assert.deepEqual(withMcp.widgets, ['mcp-widget']);
-  assert.deepEqual(withMcp.plugins, ['@timon/mcp-widget']);
+  assert.deepEqual(withMcp.plugins, ['@timon/mcp-widget', 'mcp-widget']);
 });
 
 /** TODO #645: each remaining card of the chat's rails has a grant the role editor can offer. */
 test('every card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const modules = ['@timon/missions', '@timon/workflows', '@timon/grepai'];
+  const modules = ['@timon/missions', '@timon/workflows'];
   const gallery = modules.map((id) => toPublicBundled(row(id)));
   for (const id of modules) {
     const short = id.slice('@timon/'.length);
@@ -433,6 +434,22 @@ test('T.7: choosing a theme requires theme:<short> or plugin:<id>; refusal is si
   assert.equal(resolveChromeChoice(gallery, withTheme, 'blank-layout', 'layout'), null);
   const withLayout = { ...ada, permissions: [...employee, 'layout:blank-layout'] };
   assert.equal(resolveChromeChoice([blankLayout], withLayout, 'blank-layout', 'layout')?.id, 'blank-layout');
+});
+
+test('the line a former module paints on the projects follows the projects, not a grant of its own', () => {
+  const line = plugin({ id: 'grepai', kind: ['behavior'], slots: ['project.signal'] });
+  const kinds = [...line.kind, 'project.signal'];
+  const holding = (...permissions: string[]) => ({ id: 'ada', isSuperadmin: false, permissions });
+  for (const grant of ['page:/agents', 'projects:manage', 'widget:grepai', 'plugin:@timon/grepai']) {
+    assert.equal(pluginVisible(line, holding(grant)), true, grant);
+    assert.equal(thirdPartyAssetVisible(holding(grant), 'grepai', kinds), true, `${grant}: its code follows`);
+  }
+  assert.equal(pluginVisible(line, holding('page:/chat')), false);
+  assert.equal(thirdPartyAssetVisible(holding('page:/chat'), 'grepai', kinds), false);
+  // A card besides the line keeps its own grant, and a stranger's line keeps its curtain.
+  const card = plugin({ id: 'docker-supervision', slots: ['chat.right.widget', 'project.signal'] });
+  assert.equal(pluginVisible(card, holding('page:/agents')), false);
+  assert.equal(pluginVisible(plugin({ id: 'acme-ci', kind: ['behavior'], slots: ['project.signal'] }), holding('page:/agents')), false);
 });
 
 test('a role written for a module still opens the package it became, and only that one', () => {
