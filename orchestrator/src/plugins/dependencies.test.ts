@@ -122,11 +122,11 @@ test('a missing, stopped or older dependency holds the plugin back, and it start
 
 test('a module of Timon is a dependency too', async (t) => {
   let modules = new Map<string, string>();
-  const loader = await loaderOn(t, installed(t, [{ id: 'aaa', requires: { '@timon/kanban': '0.1.18' } }]), { modules: () => modules });
+  const loader = await loaderOn(t, installed(t, [{ id: 'aaa', requires: { '@timon/missions': '0.1.18' } }]), { modules: () => modules });
   assert.equal(states(await loader.update()).aaa, 'skipped:dependency');
-  modules = new Map([['@timon/kanban', '0.1.17']]);
+  modules = new Map([['@timon/missions', '0.1.17']]);
   assert.match((await loader.update())[0]?.error ?? '', /this version of Timon is 0\.1\.17/);
-  modules = new Map([['@timon/kanban', '0.1.19-rc.1']]);
+  modules = new Map([['@timon/missions', '0.1.19-rc.1']]);
   assert.equal(states(await loader.update()).aaa, 'active');
 });
 

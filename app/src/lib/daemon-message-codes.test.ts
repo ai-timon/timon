@@ -58,7 +58,8 @@ function daemonUses(): { uses: Use[]; dynamic: string[] } {
     if (!text.includes('daemonMessage(')) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'daemonMessage') {
+      // `daemonMessage(…)` in the daemon, `timon.notifications.daemonMessage(…)` in a package.
+      if (ts.isCallExpression(node) && (ts.isIdentifier(node.expression) ? node.expression : ts.isPropertyAccessExpression(node.expression) ? node.expression.name : null)?.text === 'daemonMessage') {
         const [codeArg, paramsArg] = node.arguments;
         const where = `${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
         if (codeArg && ts.isStringLiteral(codeArg)) {

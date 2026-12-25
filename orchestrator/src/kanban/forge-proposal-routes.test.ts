@@ -422,6 +422,8 @@ test('no agent surface creates or publishes a proposal: no MCP tool, no CLI verb
     join(board, 'board.ts'),
     // What the board's package reads of the daemon: granted to the plugins Timon vouches for, never to an agent.
     join(root, 'src', 'system-api', 'forge.ts'),
+    // The package's screens: a person's clicks, sent to the routes above.
+    ...['forge-branch-api.ts', 'forge-proposals-api.ts', 'use-forge-proposals.ts'].map((name) => join(board, name)),
   ]);
   // `ctx.forge.propose` (API 19) stores a proposal for a person to publish:
   // its facade may create one, never edit, discard or publish one.

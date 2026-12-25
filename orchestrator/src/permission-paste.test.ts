@@ -25,7 +25,7 @@ delete process.env.TIMON_TERMINAL_WEB_ENABLED;
 const { dbApi } = await import('./db.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { listPending, requestPermission, resolvePermission } = await import('./permissions.js');
-const { resetActiveModules, setActiveModules } = await import('./kernel/module-state.js');
+const { resetActiveModules, setActiveModules, setPackagedStates } = await import('./kernel/module-state.js');
 const { permissionHost } = await import('./mission-session.js');
 const { AcpSessionDriver } = await import('./backends/acp/driver.js');
 const { relayPasteReply } = await import('./command-requests/requests.js');
@@ -131,6 +131,7 @@ test.describe('paste on a shell-command card', { concurrency: false }, () => {
     assert.equal(noterm.card.choices, undefined, 'an owner without the web terminal gets no paste button');
 
     setActiveModules(['@timon/missions']);
+    setPackagedStates(new Map());
     try {
       const moduleOff = ask('m-paste', 'Bash', { command: 'ls' });
       assert.equal(moduleOff.card.choices, undefined, 'no terminal module, nowhere to paste');

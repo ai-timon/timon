@@ -304,7 +304,7 @@ test('a plugin shipped with Timon leaves the app, survives a restart as absent, 
   assert.equal(loader.list().find((p) => p.id === 'shipped')?.state, 'active');
   assert.equal(dbApi.pluginKvGet('shipped', 'note'), 'kept');
   const cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { plugins: Record<string, unknown> };
-  assert.deepEqual(cfg.plugins.shipped, { colour: 'blue', enabled: true }, 'its options too');
+  assert.deepEqual(cfg.plugins.shipped, { colour: 'blue' }, 'its options too, and no forced switch');
   assert.deepEqual(await removedFor('admin'), []);
 });
 

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { officialPackageSources } from '../../../scripts/official-packages.mjs';
 import { islandsUnderPopups, POPUP_REACH_PX } from './island-cover';
 
 /**
@@ -34,12 +35,19 @@ const COVERS = /\bNativeViewCover\b|\bcoverNativeViews\(/;
 const PORTAL_EXEMPT: Record<string, string> = {
   'app/agents/agents-client.tsx': 'mascots and bar slots portalled into elements of the page, in place',
   'components/agent-editor/agent-menu.tsx': 'portals an empty trigger anchor; the menu is the ui/ wrapper',
+  'plugins/bots/src/bots-rail.tsx': 'portals an empty trigger anchor; the menu is the ui/ wrapper',
+  'plugins/machines/src/switcher.tsx': 'a banner, shown for good',
   'components/background/background-provider.tsx': 'the wallpaper, under everything',
   'components/chat/quote-selection.tsx': 'a passing button beside every text selection, like a tooltip',
   'components/window-frame.tsx': 'the window controls, drawn for good in the title strip',
   'components/islands/island-drop-layer.tsx': 'drawn during an island drag, which detaches the view itself (useIslandGesture)',
   'components/islands/island-workspace.tsx': 'the window-move layer (useIslandGesture) and the folded popups\' tray (deliberately out)',
   'app/agents/workspace-sheet.tsx': 'the sheet is SteppedSheet, which poses the marker in bottom-sheet.tsx',
+};
+
+/** Radix content that hands its marker to whoever fills it. */
+const RADIX_EXEMPT: Record<string, string> = {
+  'lib/plugin-host/system-kit-board.ts': 'the bare parts a package assembles; the test below reads the package',
 };
 
 /** Fixed dialogs or menus that are not floating surfaces. */
@@ -59,7 +67,12 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const files = sources(SRC).map((path) => ({ file: relative(SRC, path).split(sep).join('/'), text: readFileSync(path, 'utf8') }));
+const PLUGINS = join(SRC, '..', '..', 'plugins');
+/** The app, and the screens of the packages shipped with it (`plugins/<name>/src/…`). */
+const files = [
+  ...sources(SRC).map((path) => ({ path, file: relative(SRC, path) })),
+  ...officialPackageSources().flatMap((dir: string) => sources(dir)).map((path: string) => ({ path, file: join('plugins', relative(PLUGINS, path)) })),
+].map(({ path, file }) => ({ file: file.split(sep).join('/'), text: readFileSync(path, 'utf8') }));
 
 function uncovered(match: (text: string) => boolean, exempt: Record<string, string>): string[] {
   return files.filter(({ file, text }) => match(text) && !COVERS.test(text) && !(file in exempt)).map(({ file }) => file);
@@ -76,7 +89,13 @@ test('every portal poses NativeViewCover or names why not', () => {
 });
 
 test('every Radix floating content rendered outside ui/ poses NativeViewCover', () => {
-  assert.deepEqual(uncovered((text) => RADIX_FLOATING.test(text) && RADIX_CONTENT.test(text), {}), []);
+  assert.deepEqual(uncovered((text) => RADIX_FLOATING.test(text) && RADIX_CONTENT.test(text), RADIX_EXEMPT), []);
+});
+
+test('a package that assembles a menu or a panel from the bare parts poses NativeViewCover', () => {
+  const users = files.filter(({ file, text }) => file.startsWith('plugins/') && /<(Dropdown\.Content|DialogPanel)\b/.test(text));
+  assert.ok(users.length > 0, 'no package uses the bare parts: the scan lost its target');
+  assert.deepEqual(users.filter(({ text }) => !COVERS.test(text)).map(({ file }) => file), []);
 });
 
 test('every fixed dialog, menu or listbox poses NativeViewCover', () => {
@@ -84,7 +103,7 @@ test('every fixed dialog, menu or listbox poses NativeViewCover', () => {
 });
 
 test('the exemptions still name files that need them', () => {
-  for (const file of [...Object.keys(PORTAL_EXEMPT), ...Object.keys(FIXED_EXEMPT)]) {
+  for (const file of [...Object.keys(PORTAL_EXEMPT), ...Object.keys(RADIX_EXEMPT), ...Object.keys(FIXED_EXEMPT)]) {
     const source = files.find((candidate) => candidate.file === file);
     assert.ok(source, `${file} is gone: drop its exemption`);
     assert.ok(!COVERS.test(source.text), `${file} poses the marker now: drop its exemption`);
