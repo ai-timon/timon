@@ -155,7 +155,7 @@ const SURFACE: Record<string, string[]> = {
     'withLinks', 'withLinksOne', 'withTaskOrigin', 'withTodoOrigin', 'withVerdictLine', 'workBeforeHumanStep', 'writeOptions',
     'writeOriginFromRequest',
   ],
-  kit: ['apiError', 'z'],
+  kit: ['apiError', 'moduleActive', 'z'],
   machines: [
     'MACHINES_PER_OWNER', 'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MachineRequestError', 'checkThrottle', 'clearThrottle', 'computerHostChanged',
     'computerHostPolicySchema', 'countOwnedMachines', 'deleteMachine', 'findOwnedMachineByUrl', 'fleetChanged', 'getOwnedMachine', 'isAppRelay',

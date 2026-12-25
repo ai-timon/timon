@@ -8,7 +8,7 @@ function useTimon(api) {
 }
 
 // src/push.ts
-function notificationHref(n) {
+function notificationHref(n, { board = true } = {}) {
   const egress = n.anchor ? EGRESS_ANCHOR.exec(n.anchor) : null;
   if (egress) return `/chat?mission=${encodeURIComponent(egress[1])}&egress=1`;
   if (n.mission_id) {
@@ -16,6 +16,7 @@ function notificationHref(n) {
     return `/chat?mission=${encodeURIComponent(n.mission_id)}${anchor}`;
   }
   const human = n.anchor ? HUMAN_STEP_ANCHOR.exec(n.anchor) : null;
+  if (human && !board) return "/notifications";
   if (human) return `/kanban?human-step=${encodeURIComponent(human[1])}`;
   if (n.task_id) return `/chat?task=${encodeURIComponent(n.task_id)}`;
   if (n.anchor && n.anchor.startsWith("/")) return n.anchor;
@@ -87,7 +88,7 @@ async function pushNotification(n, opts) {
     title: n.title,
     body: n.body ?? "",
     tag: pushTag(n),
-    url: notificationHref(n),
+    url: notificationHref(n, { board: timon.kit.moduleActive("@timon/kanban") }),
     urgent: n.urgent === 1,
     permissionId: opts?.permissionId ?? null,
     // A card relayed from another machine of the fleet: the service worker

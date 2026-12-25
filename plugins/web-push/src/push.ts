@@ -33,8 +33,16 @@ import { timon } from './timon.js';
  * resolves the URL against its own origin, so a subscription taken from
  * `timon.localhost` opens localhost and one taken from the tailnet opens the
  * tailnet — with no public-URL environment variable to keep up to date.
+ *
+ * `board: false` when the Kanban is off or removed: a person's step has no page
+ * to open then. The app paints its card without a link; a tap on the phone has
+ * to land somewhere, and the notification centre, which this package requires,
+ * holds the same card.
  */
-export function notificationHref(n: Pick<NotificationRow, 'mission_id' | 'task_id' | 'anchor'>): string | null {
+export function notificationHref(
+  n: Pick<NotificationRow, 'mission_id' | 'task_id' | 'anchor'>,
+  { board = true }: { board?: boolean } = {},
+): string | null {
   const egress = n.anchor ? EGRESS_ANCHOR.exec(n.anchor) : null;
   if (egress) return `/chat?mission=${encodeURIComponent(egress[1]!)}&egress=1`;
   if (n.mission_id) {
@@ -42,6 +50,7 @@ export function notificationHref(n: Pick<NotificationRow, 'mission_id' | 'task_i
     return `/chat?mission=${encodeURIComponent(n.mission_id)}${anchor}`;
   }
   const human = n.anchor ? HUMAN_STEP_ANCHOR.exec(n.anchor) : null;
+  if (human && !board) return '/notifications';
   if (human) return `/kanban?human-step=${encodeURIComponent(human[1]!)}`;
   if (n.task_id) return `/chat?task=${encodeURIComponent(n.task_id)}`;
   if (n.anchor && n.anchor.startsWith('/')) return n.anchor;
@@ -183,7 +192,7 @@ export async function pushNotification(
     title: n.title,
     body: n.body ?? '',
     tag: pushTag(n),
-    url: notificationHref(n),
+    url: notificationHref(n, { board: timon.kit.moduleActive('@timon/kanban') }),
     urgent: n.urgent === 1,
     permissionId: opts?.permissionId ?? null,
     // A card relayed from another machine of the fleet: the service worker
