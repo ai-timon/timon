@@ -12,6 +12,7 @@
  *   late      streams a chunk, waits 1.5 s, streams `final fragment`, then end_turn
  *   hang      never answers the prompt
  *   die       one chunk, then exits with code 3 in the middle of the turn
+ *   fail      answers the turn with an error, its cause in `data` (`fail bare`: no cause)
  *   fs        asks fs/read_text_file and terminal/create, reports the errors
  *   noise     prints banners and non-JSON between valid messages
  *   nonl      replies without a trailing newline, then exits
@@ -297,6 +298,8 @@ async function prompt(id, sessionId, text) {
       // Only the end of the stream can flush a line with no newline.
       return setTimeout(() => process.exit(0), 20);
     default:
+      if (text === 'fail') return out({ id, error: { code: -32603, message: 'Internal error', data: { details: 'Stream exceeded its 900000ms cap' } } });
+      if (text === 'fail bare') return out({ id, error: { code: -32603, message: 'Internal error' } });
       return out({ id, error: { code: -32602, message: `unknown scenario ${text}` } });
   }
 }
