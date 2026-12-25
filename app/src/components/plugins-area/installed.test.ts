@@ -133,6 +133,16 @@ test('to check is only what does not run although wanted: refused, or waiting fo
   assert.deepEqual(groupInstalled([{ ...awaiting, state: 'disabled' }]).map((entry) => entry.group), ['disabled']);
 });
 
+test('a built-in plugin this machine cannot run is off and says what is missing', () => {
+  const lacking = { ...installedPlugin('docker-supervision', '0.1.0'), state: 'skipped' as const, reason: 'skipped:dependency', error: 'host capability unavailable: containers' };
+  const [view] = pluginViews([lacking], []);
+  const shipped = { ...view!, card: { ...view!.card, builtin: true } };
+  assert.equal(attentionReason(shipped), 'Needs a container engine on this machine.');
+  assert.deepEqual(groupInstalled([shipped]).map((entry) => entry.group), ['disabled']);
+  assert.deepEqual(groupInstalled([{ ...shipped, card: { ...shipped.card, builtin: false } }]).map((entry) => entry.group), ['attention'],
+    'one the person installed is still to check');
+});
+
 test('the filter reads names, and a name nobody has offers the wider search', () => {
   const [view] = pluginViews([{ ...installedPlugin('agenda', '1.0.0'), label: 'Éphéméride' }], []); // french-ok: accent folding needs an accented name
   assert.equal(matchesName(view!, 'ephe'), true);
