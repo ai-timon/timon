@@ -14,16 +14,19 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-project-usage-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const TOKEN = 'witness-daemon-token';
 writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: 'utf8', mode: 0o600 });
 
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerProjectUsageRoutes } = await import('./usage-routes.js');
-const { createProject } = await import('../../projects.js');
-const { db, dbApi } = await import('../../db.js');
-const { foldMissionUsage, projectUsage } = await import('../../project-usage.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { useTimon } = await import('../../../plugins/projects/src/timon.js');
+useTimon(await systemApi('projects'));
+const { registerProjectUsageRoutes } = await import('../../../plugins/projects/src/usage-routes.js');
+const { createProject } = await import('../projects.js');
+const { db, dbApi } = await import('../db.js');
+const { foldMissionUsage, projectUsage } = await import('../project-usage.js');
 type Tokens = ReturnType<typeof projectUsage>['total'];
 
 const app = express();

@@ -174,10 +174,6 @@
         "label": "Missies",
         "description": "Start, volgt en legt missies vast. Pagina's: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Projecten",
-        "description": "Projectregister: cwd, rollen en de koppeling van een map aan een agent."
-      },
       "@timon/web-app": {
         "label": "Webapp",
         "description": "Start de Next.js-interface als kindproces van de daemon, in plaats van via Compose."
@@ -610,6 +606,10 @@
       "machines": {
         "label": "Machines",
         "description": "Andere Timon-machines aan deze koppelen en hun toegang in de kluis bewaren, om de interface van de ene machine naar de andere te wisselen. Uit tot je het aanzet."
+      },
+      "projects": {
+        "label": "Projecten",
+        "description": "Je projecten in één oogopslag, hun activiteit en verbruik."
       }
     }
   },

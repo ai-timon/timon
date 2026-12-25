@@ -20,7 +20,7 @@ const TOKEN = 'witness-daemon-token';
 writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: 'utf8', mode: 0o600 });
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerProjectCardTimeoutRoutes } = await import('./card-timeout-routes.js');
+const { registerProjectCardTimeoutRoutes } = await import('./project-card-timeout-routes.js');
 const { createProject } = await import('../../projects.js');
 const { projectCardTimeoutMs } = await import('../../project-card-timeout.js');
 

@@ -174,10 +174,6 @@
         "label": "Missioni",
         "description": "Avvia, segue e registra le missioni. Pagine: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Progetti",
-        "description": "Registro dei progetti: cwd, ruoli e associazione tra una cartella e un agente."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Avvia l’interfaccia Next.js come processo figlio del daemon, invece di Compose."
@@ -610,6 +606,10 @@
       "machines": {
         "label": "Macchine",
         "description": "Abbina altre macchine Timon a questa e conserva il loro accesso nel vault, per passare l’interfaccia da una macchina all’altra. Disattivato finché non lo attivi."
+      },
+      "projects": {
+        "label": "Progetti",
+        "description": "I tuoi progetti a colpo d’occhio, la loro attività e i loro consumi."
       }
     }
   },

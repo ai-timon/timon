@@ -7,27 +7,28 @@
  * (`/api/agents/active`): another account's running mission must not show
  * its agent's name.
  */
-import { z } from 'zod';
-import { missionTurnActive, type AgentSummary } from '../../agent.js';
-import { dbApi, type DbViewer } from '../../db.js';
-import type { Workspace } from '../../workspaces.js';
+import type { AgentSummary } from '../../../orchestrator/src/agent.js';
+import type { DbViewer } from '../../../orchestrator/src/db.js';
+import type { Workspace } from '../../../orchestrator/src/workspaces.js';
+import { timon } from './timon.js';
 
 export const ACTIVITY_DAYS = 7;
 
-export const projectsActivityResponseSchema = z.object({
+/** Built on call: the libraries of the daemon are not there yet when this file loads. */
+export const projectsActivityResponse = () => timon.kit.z.object({
   /** Last known activity of each project (lower-case slug), epoch ms. */
-  activity: z.record(z.string(), z.number()),
+  activity: timon.kit.z.record(timon.kit.z.string(), timon.kit.z.number()),
   /** Agents whose mission is in a turn right now, per project (lower-case slug), sorted. A project with none is absent. */
-  in_mission: z.record(z.string(), z.array(z.string())),
+  in_mission: timon.kit.z.record(timon.kit.z.string(), timon.kit.z.array(timon.kit.z.string())),
   /** The seven local days the counts cover, oldest first (`YYYY-MM-DD`, the daemon's time zone). */
-  days: z.array(z.string()).length(ACTIVITY_DAYS),
+  days: timon.kit.z.array(timon.kit.z.string()).length(ACTIVITY_DAYS),
   /** Missions started per day, aligned on `days`, per workspace slug. */
-  workspaces: z.record(z.string(), z.object({
-    missions_per_day: z.array(z.number().int().nonnegative()).length(ACTIVITY_DAYS),
+  workspaces: timon.kit.z.record(timon.kit.z.string(), timon.kit.z.object({
+    missions_per_day: timon.kit.z.array(timon.kit.z.number().int().nonnegative()).length(ACTIVITY_DAYS),
   }).strict()),
 }).strict();
 
-export type ProjectsActivityResponse = z.infer<typeof projectsActivityResponseSchema>;
+export type ProjectsActivityResponse = ReturnType<ReturnType<typeof projectsActivityResponse>['parse']>;
 
 /** Local midnights of the last seven days, oldest first; the last one is today's. */
 export function dayStarts(now: number): number[] {
@@ -57,13 +58,13 @@ export function agentsInMission(
   agents: readonly AgentSummary[],
   viewer: DbViewer | null,
   now: number,
-  turnActive: (missionId: string) => boolean = missionTurnActive,
+  turnActive: (missionId: string) => boolean = timon.projects.missionTurnActive,
 ): Record<string, string[]> {
   const projectOf = new Map<string, string>();
   for (const a of agents) if (a.project) projectOf.set(a.name, a.project.toLowerCase());
   const byProject = new Map<string, Set<string>>();
   // `endedSince = now`: only the running ones come back.
-  for (const m of dbApi.listActiveMissions(now, viewer)) {
+  for (const m of timon.projects.listActiveMissions(now, viewer)) {
     if (m.status !== 'running' || !turnActive(m.id)) continue;
     const slug = projectOf.get(m.agent_name);
     if (!slug) continue;
@@ -97,7 +98,7 @@ export function workspaceMissionsPerDay(
   for (const w of workspaces) if (w.lead_agent) workspaceOfAgent.set(w.lead_agent, w.slug);
 
   const counts = new Map<string, number[]>(workspaces.map((w) => [w.slug, new Array<number>(ACTIVITY_DAYS).fill(0)]));
-  for (const row of dbApi.missionStartsByDay(starts, viewer)) {
+  for (const row of timon.projects.missionStartsByDay(starts, viewer)) {
     const slug = workspaceOfAgent.get(row.agent_name);
     const perDay = slug ? counts.get(slug) : undefined;
     if (perDay && row.day >= 0 && row.day < ACTIVITY_DAYS) perDay[row.day] = (perDay[row.day] ?? 0) + row.n;

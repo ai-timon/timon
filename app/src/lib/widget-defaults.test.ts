@@ -16,7 +16,7 @@ const ids = [
   'plugin:@timon/kanban:pull-requests', 'plugin:@timon/kanban:landings', 'plugin:github-issues:issues',
   ...ADD_WIDGET_IDS,
   'plugin:docker-supervision:docker', 'plugin:skills-widget:skills', 'plugin:mcp-widget:mcp',
-  'plugin:@timon/projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
+  'plugin:projects:overview', 'plugin:@timon/agents:team', 'plugin:@timon/video-factory:video',
 ];
 const constraints: WidgetConstraints[] = ids.map(id => ({ id, defaultHeight: 260, minHeight: 76, defaultZone: 'gauche', defaultRank: 0 }));
 

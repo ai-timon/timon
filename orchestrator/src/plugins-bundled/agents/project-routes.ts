@@ -1,20 +1,19 @@
 /**
- * Module `@timon/projects` — projects: list, meta, activity, roles per task
- * type, and the uploaded images that illustrate them. Tier `std`: the module
- * switches off, the helpers of `projects.ts` stay readable by the others.
- *
- * Routes extracted verbatim from `index.ts` (step 1.4).
+ * The project registry and the workspaces that group it: list, meta, roles per
+ * task type, creation and removal, and the uploaded images that illustrate them.
+ * Served by the agents module: an agent is filed under a project, and every
+ * screen that names one reads this list.
  */
 import type { Router } from 'express';
-import { listAgents, loadConfig } from '../../agent.js';
-import { db, dbApi } from '../../db.js';
+import { loadConfig } from '../../agent.js';
+import { dbApi } from '../../db.js';
 import { autoColorFor, listProjects, readMeta, readRoles, type RoleSpec, writeRoles } from '../../projects.js';
 import { ProjectHasAgentsError, removeProject, type AgentsFate } from '../../project-removal.js';
 import { ensureProjectOrchestrator, inheritedLlm, previewRoleAgent, roleForTaskType } from '../../agent-seed.js';
 import { readProjectIcon, saveProjectIcon } from '../../uploads.js';
 import { librarianFor } from '../../doc-task.js';
 import { createDemoProject } from '../../project-demo.js';
-import { rejectIfDenied, rejectIfProjectDenied, requireAuth, viewerFromRequest } from '../../users/identity.js';
+import { rejectIfDenied, rejectIfProjectDenied, viewerFromRequest } from '../../users/identity.js';
 import { visibleProjectSlugs } from '../../users/project-access.js';
 import { agentVisibleTo } from '../../users/agent-access.js';
 import { rejectIfAgentDenied, rejectIfFolderOutOfReach } from '../../users/sharing-gate.js';
@@ -28,7 +27,6 @@ import {
 import { todoOriginFromRequest } from '../../todo-origin.js';
 import { createWorkspace, deleteWorkspace, getWorkspace, listWorkspaceRecords, updateWorkspace } from '../../workspaces.js';
 import { apiError } from '../../api-error.js';
-import { agentsInMission, projectsActivityResponseSchema, workspaceMissionsPerDay } from './activity.js';
 import { delegatingAgent, UNKNOWN_CALLER } from '../../delegation-guard.js';
 import { mainAgentName } from '../../main-agent.js';
 import { auditRequest } from '../../users/audit-actor.js';
@@ -120,7 +118,7 @@ function rejectForeignProject(req: Request, res: Response, slug: string): boolea
 /** Who writes, as the shared operations need it. */
 const writerOf = (req: Request) => ({ privileged: isPrivilegedCaller(req), origin: todoOriginFromRequest(req) });
 
-export function registerRoutes(app: Router): void {
+export function registerProjectRoutes(app: Router): void {
   app.get('/api/projects', (req, res) => {
     // Returns the slugs + their aggregated meta to avoid an N+1 fan-out
     // on the UI side (agents canvas and workspace picker both call it).
@@ -204,47 +202,6 @@ export function registerRoutes(app: Router): void {
     }
     try { deleteWorkspace(req.params.slug); res.json({ ok: true }); }
     catch (err) { res.status(400).json(apiError('workspace_refused', (err as Error).message, { detail: (err as Error).message })); }
-  });
-
-  // Signed-in callers only: the live part names the agents in a mission, and
-  // both new parts are scoped to the caller's own missions.
-  app.get('/api/projects/activity', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    try {
-      const visible = visibleProjectSlugs(viewerFromRequest(req));
-      const seen = visible === null ? null : new Set([...visible].map((slug) => slug.toLowerCase()));
-      const byProject = new Map<string, number>();
-      const bump = (slug: string | null | undefined, at: number | null | undefined) => {
-        if (!slug || !at) return;
-        const key = slug.toLowerCase();
-        if (seen && !seen.has(key)) return;
-        byProject.set(key, Math.max(byProject.get(key) ?? 0, at));
-      };
-
-      for (const row of dbApi.listProjectRows()) bump(row.slug, row.last_activity);
-
-      const agents = listAgents();
-      const projectOfAgent = new Map<string, string>();
-      for (const a of agents) {
-        if (a.project) projectOfAgent.set(a.name, a.project);
-      }
-      for (const r of dbApi.lastActivityByAgent()) {
-        bump(projectOfAgent.get(r.agent_name), r.at);
-      }
-
-      const viewer = viewerFromRequest(req);
-      const now = Date.now();
-      // The caller's own missions, still filtered: removed from a project, one
-      // no longer learns who works on it.
-      const inMission = Object.entries(agentsInMission(agents, viewer, now)).filter(([slug]) => !seen || seen.has(slug));
-      res.json(projectsActivityResponseSchema.parse({
-        activity: Object.fromEntries(byProject),
-        in_mission: Object.fromEntries(inMission),
-        ...workspaceMissionsPerDay(listWorkspaceRecords(), agents, viewer, now),
-      }));
-    } catch (err) {
-      res.status(500).json(apiError('project_request_failed', (err as Error).message, { detail: (err as Error).message }));
-    }
   });
 
   // Creating, deleting or reconfiguring a project (its `cwd` widens the set

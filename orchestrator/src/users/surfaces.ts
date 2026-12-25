@@ -16,7 +16,7 @@
  * the daemon-token) carries `*` and so does a grant of `*` itself
  * (Administration preset).
  */
-import { FORMER_PACKAGE_PAGES, formerModuleId } from '../kernel/legacy-ids.js';
+import { FORMER_PACKAGE_PAGES, FORMER_PACKAGE_ROUTES, formerModuleId } from '../kernel/legacy-ids.js';
 import { BUNDLED_IDENTITY } from '../plugins/bundled-identity.js';
 import type { PluginPublic } from '../plugins/public.js';
 import { userAllows } from './permissions.js';
@@ -109,6 +109,12 @@ const ALSO_PAINTS: Readonly<Record<string, readonly string[]>> = {
 const opensPaintedPage = (viewer: DbViewer | null | undefined, id: string): boolean => (ALSO_PAINTS[id] ?? [])
   .some((page) => viewerAllows(viewer, `page:${page}`) || viewerAllows(viewer, `nav:${navSlug(page)}`));
 
+/** The route its module had, for a package that has none: the page grant alone, never the menu's. */
+const opensByFormerRoute = (viewer: DbViewer | null | undefined, id: string): boolean => {
+  const route = FORMER_PACKAGE_ROUTES[id];
+  return route !== undefined && viewerAllows(viewer, `page:${route}`);
+};
+
 /** What `kinds` says of a package that only paints lines on the projects (see `thirdPartyAssetVisible`). */
 export const PROJECT_LINE = 'project.signal';
 
@@ -162,7 +168,7 @@ function pluginGranted(plugin: PluginPublic, viewer: DbViewer | null | undefined
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (plugin.kind.includes('layout') && viewerAllows(viewer, `layout:${short}`)) return true;
   if (!opensBySurface(plugin)) return false;
-  if (opensPaintedPage(viewer, plugin.id)) return true;
+  if (opensPaintedPage(viewer, plugin.id) || opensByFormerRoute(viewer, plugin.id)) return true;
   if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) return true;
   if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
   if (formerModuleId(plugin.id) !== null && paintsOnlyProjectLines(plugin.slots) && seesProjectLines(viewer, short)) return true;
@@ -340,7 +346,7 @@ export function thirdPartyAssetVisible(
     if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
     if (kinds.includes(PROJECT_LINE) && seesProjectLines(viewer, short)) return true;
     if (kinds.includes(AGENTS_VIEW) && seesAgentsView(viewer, id)) return true;
-    if (opensPaintedPage(viewer, id)) return true;
+    if (opensPaintedPage(viewer, id) || opensByFormerRoute(viewer, id)) return true;
     const routes = kinds.filter((entry) => entry.startsWith('page:'));
     // Its menu entry is painted by the same code.
     if (routes.some((entry) => viewerAllows(viewer, entry) || viewerAllows(viewer, `nav:${navSlug(entry.slice('page:'.length))}`))) return true;

@@ -174,10 +174,6 @@
         "label": "ミッション",
         "description": "ミッションを起動、追跡、記録します。ページ: /missions、/multichat、/messages。"
       },
-      "@timon/projects": {
-        "label": "プロジェクト",
-        "description": "プロジェクトの登録: cwd、ロール、フォルダーとエージェントの対応付け。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
@@ -610,6 +606,10 @@
       "machines": {
         "label": "マシン",
         "description": "他の Timon マシンをこのマシンとペアリングし、そのアクセス権を保管庫に保持して、インターフェースをマシン間で切り替えます。オンにするまでオフです。"
+      },
+      "projects": {
+        "label": "プロジェクト",
+        "description": "プロジェクトの一覧、その活動と消費量。"
       }
     }
   },

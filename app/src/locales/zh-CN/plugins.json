@@ -277,6 +277,10 @@
       "machines": {
         "label": "设备",
         "description": "将其他运行 Timon 的设备与此设备配对，并在保管库中保存访问凭据，以便在同一界面中切换设备。默认关闭。"
+      },
+      "projects": {
+        "label": "项目",
+        "description": "项目一览，以及它们的活动和用量。"
       }
     },
     "modules": {
@@ -323,10 +327,6 @@
       "@timon/missions": {
         "label": "任务会话",
         "description": "启动、跟踪和记录任务会话。页面：/missions、/multichat、/messages。"
-      },
-      "@timon/projects": {
-        "label": "项目",
-        "description": "项目登记信息：当前工作目录（cwd）、角色，以及目录与智能体之间的映射。"
       },
       "@timon/web-app": {
         "label": "Web 应用",

@@ -373,6 +373,10 @@
       "machines": {
         "label": "Machines",
         "description": "Passez l’interface d’une de vos machines Timon à l’autre."
+      },
+      "projects": {
+        "label": "Projets",
+        "description": "Vos projets en un coup d'œil, leur activité et ce qu'ils ont consommé."
       }
     },
     "modules": {
@@ -419,10 +423,6 @@
       "@timon/missions": {
         "label": "Missions",
         "description": "Lance, suit et conserve les conversations de vos agents."
-      },
-      "@timon/projects": {
-        "label": "Projets",
-        "description": "Relie vos dossiers à des projets et à leurs agents."
       },
       "@timon/chrome-extension": {
         "label": "Extension Chrome",

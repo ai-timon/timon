@@ -10,10 +10,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
-import { Context } from '@deepseek-ai/cordis';
 
-const { createHttpPlugin } = await import('../../kernel/http-service.js');
-const { apply } = await import('./index.js');
+const { registerProjectRoutes } = await import('./project-routes.js');
 const { agentDir } = await import('../../paths.js');
 
 function seedAgent(name: string, config: Record<string, unknown>): void {
@@ -25,19 +23,16 @@ function seedAgent(name: string, config: Record<string, unknown>): void {
 async function readResolved(slug: string): Promise<Record<string, { agent: string; source: string } | undefined>> {
   const app = express();
   app.use(express.json());
-  const ctx = new Context();
-  await ctx.plugin(createHttpPlugin(app));
+  registerProjectRoutes(app);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   const port = (server.address() as { port: number }).port;
   try {
-    apply(ctx);
     const res = await fetch(`http://127.0.0.1:${port}/api/projects/${slug}/roles`);
     assert.equal(res.status, 200);
     return ((await res.json()) as { resolved: Record<string, { agent: string; source: string } | undefined> }).resolved;
   } finally {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
-    await ctx.fiber.dispose();
   }
 }
 

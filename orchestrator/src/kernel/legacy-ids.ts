@@ -79,6 +79,7 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
  */
 export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
   '@timon/browser-embedded': 'browser-embedded',
+  '@timon/projects': 'projects',
   '@timon/machines': 'machines',
   '@timon/notifications': 'notifications',
   '@timon/telemetry': 'telemetry',
@@ -125,6 +126,15 @@ export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze(
  */
 export const FORMER_PACKAGE_PAGES: Readonly<Record<string, string>> = Object.freeze({
   'agents-projects': '/agents?view=projects',
+});
+
+/**
+ * Pages that opened a module by its route and open the card it became: a role
+ * holding `page:/projects` saw the Projects card, though the page itself is the
+ * Projects view of the Agents page, another package.
+ */
+export const FORMER_PACKAGE_ROUTES: Readonly<Record<string, string>> = Object.freeze({
+  projects: '/projects',
 });
 
 /** Packages shipped switched off: only there does `true` say more than a plugin's own default. */

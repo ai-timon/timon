@@ -2053,10 +2053,6 @@
       "title": "A FAZER do projeto",
       "description": "O caderno A FAZER de um projeto: ideias para triar, transformar em tarefas ou fechar."
     },
-    "projects": {
-      "title": "Visão geral dos projetos",
-      "description": "Seus projetos; um clique abre o projeto em Agentes."
-    },
     "workingAgents": {
       "title": "Agentes trabalhando",
       "description": "Seus agentes em ação, os fixados primeiro; um clique abre o chat do agente. Opções: todos os agentes, somente orquestradores, agrupados por projeto."

@@ -174,10 +174,6 @@
         "label": "미션",
         "description": "미션을 생성하고, 추적하고, 기록합니다. 페이지: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "프로젝트",
-        "description": "프로젝트 등록: cwd, 역할, 폴더와 에이전트의 연결."
-      },
       "@timon/web-app": {
         "label": "웹 앱",
         "description": "Compose 대신 Next.js UI를 데몬의 자식 프로세스로 실행합니다."
@@ -610,6 +606,10 @@
       "machines": {
         "label": "머신",
         "description": "다른 Timon 머신을 이 머신과 페어링하고 접근 권한을 볼트에 보관해, 인터페이스를 머신 간에 전환합니다. 켤 때까지 꺼져 있습니다."
+      },
+      "projects": {
+        "label": "프로젝트",
+        "description": "프로젝트 한눈에 보기, 활동과 사용량."
       }
     }
   },

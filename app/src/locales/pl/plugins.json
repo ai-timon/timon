@@ -174,10 +174,6 @@
         "label": "Misje",
         "description": "Uruchamia, śledzi i zapisuje misje. Strony: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Projekty",
-        "description": "Rejestr projektów: cwd, role i przypisanie folderu do agenta."
-      },
       "@timon/web-app": {
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
@@ -610,6 +606,10 @@
       "machines": {
         "label": "Maszyny",
         "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
+      },
+      "projects": {
+        "label": "Projekty",
+        "description": "Twoje projekty w skrócie, ich aktywność i zużycie."
       }
     }
   },

@@ -2053,10 +2053,6 @@
       "title": "TO DO projektu",
       "description": "Notatnik TO DO jednego projektu: pomysły do posortowania, zamiany w zadania lub zamknięcia."
     },
-    "projects": {
-      "title": "Przegląd projektów",
-      "description": "Twoje projekty; kliknięcie otwiera projekt w Agentach."
-    },
     "workingAgents": {
       "title": "Pracujący agenci",
       "description": "Twoi agenci przy pracy, przypięci na początku; kliknięcie otwiera czat agenta. Opcje: wszyscy agenci, tylko orkiestratorzy, grupowanie według projektu."

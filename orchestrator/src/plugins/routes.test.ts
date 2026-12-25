@@ -569,9 +569,9 @@ test('POST /api/plugins/:id/enabled writes modules[] for a bundled module, and r
  * side, decoding on the route side, writing under the exact id) and the
  * expected consequence: the module is no longer part of the kernel, so it turns off.
  */
-test('a module with a namespaced name (`@timon/projects`) toggles and really turns off', async () => {
+test('a module with a namespaced name (`@timon/updates`) toggles and really turns off', async () => {
   await withDaemon([], () => ({}), async ({ d }) => {
-    const id = '@timon/projects';
+    const id = '@timon/updates';
     const off = await fetch(d.url(`/api/plugins/${encodeURIComponent(id)}/enabled`), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

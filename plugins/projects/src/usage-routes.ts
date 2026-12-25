@@ -8,17 +8,15 @@
  * anonymous.
  */
 import type express from 'express';
-import { z } from 'zod';
-import { apiError } from '../../api-error.js';
-import { parseTimeBound } from '../../mission-search.js';
-import { projectUsage } from '../../project-usage.js';
-import { listProjects } from '../../projects.js';
-import { rejectIfProjectDenied, rejectUnlessAny } from '../../users/identity.js';
+import { timon } from './timon.js';
 
-const SlugSchema = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
 const DEFAULT_SINCE = '7d';
 
 export function registerProjectUsageRoutes(app: express.IRouter): void {
+  const { apiError, z } = timon.kit;
+  const { rejectIfProjectDenied, rejectUnlessAny } = timon.identity;
+  const { listProjects, parseTimeBound, projectUsage } = timon.projects;
+  const SlugSchema = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
   app.get('/api/projects/:slug/usage', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }

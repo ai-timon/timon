@@ -174,10 +174,6 @@
         "label": "Missionen",
         "description": "Startet, verfolgt und zeichnet Missionen auf. Seiten: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Projekte",
-        "description": "Projektregister: cwd, Rollen und die Zuordnung eines Ordners zu einem Agenten."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
@@ -610,6 +606,10 @@
       "machines": {
         "label": "Rechner",
         "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
+      },
+      "projects": {
+        "label": "Projekte",
+        "description": "Ihre Projekte auf einen Blick, ihre Aktivität und ihr Verbrauch."
       }
     }
   },

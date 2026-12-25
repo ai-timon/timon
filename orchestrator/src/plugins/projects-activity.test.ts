@@ -1,4 +1,4 @@
-import '../../test-home.js';
+import '../test-home.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -6,12 +6,15 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
-const { db, dbApi } = await import('../../db.js');
-await import('../../../tests/helpers/claude-provider.js');
-const { agentDir } = await import('../../paths.js');
-const { registerRoutes } = await import('./routes.js');
-const { agentsInMission, dayStarts, projectsActivityResponseSchema } = await import('./activity.js');
-const { listAgents } = await import('../../agent.js');
+const { db, dbApi } = await import('../db.js');
+await import('../../tests/helpers/claude-provider.js');
+const { agentDir } = await import('../paths.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { useTimon } = await import('../../../plugins/projects/src/timon.js');
+useTimon(await systemApi('projects'));
+const { registerProjectActivityRoutes } = await import('../../../plugins/projects/src/activity-routes.js');
+const { agentsInMission, dayStarts, projectsActivityResponse } = await import('../../../plugins/projects/src/activity.js');
+const { listAgents } = await import('../agent.js');
 
 function agent(name: string, project: string | null): void {
   mkdirSync(agentDir(name), { recursive: true });
@@ -27,7 +30,7 @@ async function get(who: string | null): Promise<{ status: number; body: unknown 
     if (id) req.auth = { kind: 'api-token', user: null, isSuperadmin: false, actorId: id, permissions: [] };
     next();
   });
-  registerRoutes(app);
+  registerProjectActivityRoutes(app);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   try {
@@ -56,7 +59,7 @@ test('agents in a mission per project, and missions per day per workspace, scope
   agent('studio.lead', null);
   dbApi.insertWorkspace({ slug: 'empty', name: 'Empty', color: null, lead_agent: null });
   // Read once so the tag becomes a pole, then give it its lead.
-  const { listWorkspaceRecords } = await import('../../workspaces.js');
+  const { listWorkspaceRecords } = await import('../workspaces.js');
   listWorkspaceRecords();
   dbApi.updateWorkspace('studio', { lead_agent: 'studio.lead' });
 
@@ -78,7 +81,7 @@ test('agents in a mission per project, and missions per day per workspace, scope
 
   const ada = await get('ada');
   assert.equal(ada.status, 200, JSON.stringify(ada.body));
-  const body = projectsActivityResponseSchema.parse(ada.body);
+  const body = projectsActivityResponse().parse(ada.body);
   // No process holds these missions: each one sits between two turns.
   assert.deepEqual(body.in_mission, {}, 'a running mission whose turn is over is not at work');
   // With a turn active, running only, deduplicated, without another account's.
@@ -99,7 +102,7 @@ test('agents in a mission per project, and missions per day per workspace, scope
   assert.deepEqual(body.workspaces.studio?.missions_per_day, [1, 0, 0, 0, 0, 0, 4]);
   assert.deepEqual(body.workspaces.empty?.missions_per_day, [0, 0, 0, 0, 0, 0, 0]);
 
-  const eve = projectsActivityResponseSchema.parse((await get('eve')).body);
+  const eve = projectsActivityResponse().parse((await get('eve')).body);
   assert.deepEqual(eve.in_mission, {});
   assert.deepEqual(
     agentsInMission(listAgents(), { id: 'eve', isSuperadmin: false }, Date.now(), (id) => inTurn.has(id)),

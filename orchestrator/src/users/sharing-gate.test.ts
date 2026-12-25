@@ -32,7 +32,7 @@ const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/
 const { useTimon } = await import('../../../plugins/memory/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('memory'));
-const { registerRoutes: registerProjectRoutes } = await import('../plugins-bundled/projects/routes.js');
+const { registerProjectRoutes } = await import('../plugins-bundled/agents/project-routes.js');
 
 const root = createTestAccount(dbApi, { email: 'gate-root@test.local', name: 'Root', passwordHash: 'unused', isSuperadmin: true });
 const alice = createTestAccount(dbApi, { email: 'gate-alice@test.local', name: 'Alice', passwordHash: 'unused' });

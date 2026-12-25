@@ -2053,10 +2053,6 @@
       "title": "TO DO van het project",
       "description": "Het TO DO-notitieboek van één project: ideeën om te sorteren, om te zetten in taken of te sluiten."
     },
-    "projects": {
-      "title": "Projectoverzicht",
-      "description": "Je projecten; een klik opent het project in Agents."
-    },
     "workingAgents": {
       "title": "Werkende agents",
       "description": "Je agents aan het werk, vastgezette eerst; een klik opent de chat van de agent. Opties: alle agents, alleen orchestrators, gegroepeerd per project."

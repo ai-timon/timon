@@ -223,6 +223,10 @@
       "pkg": "@timon-ai/plugin-machines",
       "source": "../plugins/machines",
       "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-projects",
+      "source": "../plugins/projects"
     }
   ]
 }

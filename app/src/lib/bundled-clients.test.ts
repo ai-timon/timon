@@ -143,7 +143,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/missions:egress', 'Mission network', 'chat.right.widget', 320, 160],
       // What the open mission received at launch and did with secrets since.
       ['plugin:@timon/missions:secrets', 'Mission secrets', 'chat.right.widget', 280, 140],
-      ['plugin:@timon/projects:overview', 'Projects overview', 'gauche', 300, 150],
       // The notebook has TWO surfaces since part 4/4: the "TO DO" column of the
       // board, and this tile — a widget in its own right, not the alternative
       // it was in the days of `@timon/backlog`.
