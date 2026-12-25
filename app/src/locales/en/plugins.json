@@ -345,6 +345,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
+      },
+      "telemetry": {
+        "label": "Usage statistics",
+        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
       }
     },
     "modules": {
@@ -427,10 +431,6 @@
       "@timon/marketplace": {
         "label": "Plugin catalog",
         "description": "The online plugin catalog. Turned off, Timon never contacts it."
-      },
-      "@timon/telemetry": {
-        "label": "Usage statistics",
-        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
       },
       "@timon/machines": {
         "label": "Machines",

@@ -249,6 +249,10 @@
       "bots": {
         "label": "TIMs",
         "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
+      },
+      "telemetry": {
+        "label": "使用统计",
+        "description": "向 Timon 团队发送匿名使用统计，包括使用了哪些功能、对话轮次的运行情况以及设置中断在哪一步。绝不发送你的内容、名称或路径。可在隐私设置中关闭。"
       }
     },
     "modules": {
@@ -327,10 +331,6 @@
       "@timon/marketplace": {
         "label": "插件目录",
         "description": "浏览 timon-ai.com 上由 Timon 签名的在线插件目录，并保存以便离线使用。关闭后不会连接该网站，图库只列出已安装的插件。"
-      },
-      "@timon/telemetry": {
-        "label": "使用统计",
-        "description": "向 Timon 团队发送匿名使用统计，包括使用了哪些功能、对话轮次的运行情况以及设置中断在哪一步。绝不发送你的内容、名称或路径。可在隐私设置中关闭。"
       },
       "@timon/machines": {
         "label": "设备",

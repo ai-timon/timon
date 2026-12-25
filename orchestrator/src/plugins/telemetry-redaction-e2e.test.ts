@@ -24,17 +24,21 @@ import express from 'express';
 const MARKER = 'zqleak7f3kmarker';
 const home = mkdtempSync(join(tmpdir(), 'timon-telemetry-e2e-'));
 process.env.TIMON_HOME = home;
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { bus } = await import('../../bus.js');
+const { bus } = await import('../bus.js');
 const GLOBAL_KEYS = new Set(['surface', 'app_version', 'platform', 'arch', 'event_schema_version', 'license_tier', 'install_age', 'account_slot', 'build']);
-const { dbApi } = await import('../../db.js');
-const { onboardingStep } = await import('../../onboarding-events.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes } = await import('./routes.js');
-const { resolvePreference } = await import('./preference.js');
-const { setTelemetryRuntime, startTelemetry, clearTelemetryRuntime } = await import('./runtime.js');
+const { dbApi } = await import('../db.js');
+const { onboardingStep } = await import('../onboarding-events.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes } = await import('../../../plugins/telemetry/src/routes.js');
+const { resolvePreference } = await import('../../../plugins/telemetry/src/preference.js');
+const { setTelemetryRuntime, startTelemetry, clearTelemetryRuntime } = await import('../../../plugins/telemetry/src/runtime.js');
+const { useTimon } = await import('../../../plugins/telemetry/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+
+useTimon(await systemApi('telemetry'));
 
 type Captured = { url: string; headers: string; body: string };
 const captured: Captured[] = [];

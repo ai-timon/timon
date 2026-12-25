@@ -1,5 +1,5 @@
 /**
- * Routes of `@timon/telemetry`. Each declares who may call it:
+ * Routes of the package. Each declares who may call it:
  *
  *  - `GET /api/telemetry/preference` — any signed-in caller; never anonymous,
  *    even during first run;
@@ -19,43 +19,13 @@
  *    words, and at most `ANONYMOUS_SCREEN_EVENTS` of them per daemon run.
  */
 import type { Router } from 'express';
-import { z } from 'zod';
-import { forbidden, isPersonAuth, rejectIfDenied, rejectIfNotDaemonToken, requireAuth } from '../../users/identity.js';
+import { timon } from './timon.js';
 import { preferenceEditable, writePreference, type TelemetryPreference } from './preference.js';
 import { telemetry } from './runtime.js';
 import { versionValue } from './events.js';
-import { apiError } from '../../api-error.js';
-import { dbApi } from '../../db.js';
-import {
-  ONBOARDING_LLM_CHOICES, ONBOARDING_LLM_CONNECTIONS, ONBOARDING_LLM_FAILURES, ONBOARDING_SCREEN_ACTIONS, ONBOARDING_SCREENS,
-} from '../../onboarding-events.js';
 
 /** Enough for several people trying the onboarding over and over; a script posting in a loop stops here. */
 export const ANONYMOUS_SCREEN_EVENTS = 300;
-
-const PreferenceBody = z.object({ enabled: z.boolean() }).strict();
-const DesktopOpenedBody = z.object({ version: z.string().max(64).optional() }).strict();
-const UiSurface = z.enum(['web', 'desktop']);
-const UiEventBody = z.discriminatedUnion('name', [
-  z.object({ name: z.literal('app_opened'), surface: UiSurface, setupCompleted: z.boolean(), loadMs: z.number().min(0).max(600_000).optional() }).strict(),
-  z.object({ name: z.literal('ui_error'), surface: UiSurface, path: z.string().max(512) }).strict(),
-  z.object({ name: z.literal('page_viewed'), surface: UiSurface, path: z.string().max(512) }).strict(),
-  z.object({
-    name: z.literal('upgrade_action'), surface: UiSurface,
-    action: z.enum(['plans_viewed', 'buy_opened']),
-    entryPoint: z.enum(['license_page', 'users', 'settings', 'banner', 'other']),
-  }).strict(),
-  z.object({
-    name: z.literal('onboarding_screen'), surface: UiSurface,
-    screen: z.enum(ONBOARDING_SCREENS),
-    action: z.enum(ONBOARDING_SCREEN_ACTIONS),
-    llmChoice: z.enum(ONBOARDING_LLM_CHOICES).optional(),
-    // A CLI's binary name, mapped to a product backend or `other` before it leaves.
-    backend: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/).optional(),
-    connection: z.enum(ONBOARDING_LLM_CONNECTIONS).optional(),
-    failureCode: z.enum(ONBOARDING_LLM_FAILURES).optional(),
-  }).strict(),
-]);
 
 function view(pref: TelemetryPreference): Record<string, unknown> {
   return {
@@ -68,7 +38,42 @@ function view(pref: TelemetryPreference): Record<string, unknown> {
   };
 }
 
+/** The bodies the routes accept, built once the daemon handed its zod over. */
+function bodies() {
+  const { z } = timon.kit;
+  const {
+    ONBOARDING_LLM_CHOICES, ONBOARDING_LLM_CONNECTIONS, ONBOARDING_LLM_FAILURES, ONBOARDING_SCREEN_ACTIONS, ONBOARDING_SCREENS,
+  } = timon.telemetry.onboarding;
+  const PreferenceBody = z.object({ enabled: z.boolean() }).strict();
+  const DesktopOpenedBody = z.object({ version: z.string().max(64).optional() }).strict();
+  const UiSurface = z.enum(['web', 'desktop']);
+  const UiEventBody = z.discriminatedUnion('name', [
+    z.object({ name: z.literal('app_opened'), surface: UiSurface, setupCompleted: z.boolean(), loadMs: z.number().min(0).max(600_000).optional() }).strict(),
+    z.object({ name: z.literal('ui_error'), surface: UiSurface, path: z.string().max(512) }).strict(),
+    z.object({ name: z.literal('page_viewed'), surface: UiSurface, path: z.string().max(512) }).strict(),
+    z.object({
+      name: z.literal('upgrade_action'), surface: UiSurface,
+      action: z.enum(['plans_viewed', 'buy_opened']),
+      entryPoint: z.enum(['license_page', 'users', 'settings', 'banner', 'other']),
+    }).strict(),
+    z.object({
+      name: z.literal('onboarding_screen'), surface: UiSurface,
+      screen: z.enum(ONBOARDING_SCREENS),
+      action: z.enum(ONBOARDING_SCREEN_ACTIONS),
+      llmChoice: z.enum(ONBOARDING_LLM_CHOICES).optional(),
+      // A CLI's binary name, mapped to a product backend or `other` before it leaves.
+      backend: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/).optional(),
+      connection: z.enum(ONBOARDING_LLM_CONNECTIONS).optional(),
+      failureCode: z.enum(ONBOARDING_LLM_FAILURES).optional(),
+    }).strict(),
+  ]);
+  return { PreferenceBody, DesktopOpenedBody, UiEventBody };
+}
+
 export function registerRoutes(app: Router, preference: () => TelemetryPreference): void {
+  const { PreferenceBody, DesktopOpenedBody, UiEventBody } = bodies();
+  const { apiError } = timon.kit;
+  const { forbidden, isPersonAuth, rejectIfDenied, rejectIfNotDaemonToken, requireAuth } = timon.identity;
   let anonymousScreens = 0;
 
   app.get('/api/telemetry/preference', (req, res) => {
@@ -100,7 +105,7 @@ export function registerRoutes(app: Router, preference: () => TelemetryPreferenc
     if (!req.auth) {
       const body = UiEventBody.safeParse(req.body);
       // Anything else, or once an account exists, gets the usual 401.
-      if (body.success && body.data.name === 'onboarding_screen' && dbApi.countUsers() === 0) {
+      if (body.success && body.data.name === 'onboarding_screen' && !timon.telemetry.hasAccounts()) {
         if (anonymousScreens < ANONYMOUS_SCREEN_EVENTS) {
           anonymousScreens += 1;
           telemetry().trackUi(body.data, { userId: null });

@@ -1,6 +1,6 @@
 /**
  * The telemetry of this daemon: one runtime per process, started by the
- * `@timon/telemetry` module and disposed with it.
+ * package and disposed with it.
  *
  * Nothing at all happens without a destination (`telemetryDestination`): no
  * identity drawn, no listener on the bus. With one, every catalogue event is
@@ -12,30 +12,12 @@
  * after; an environment that says no gets no goodbye either.
  */
 import { cpus, totalmem } from 'node:os';
-import { bus, type BusEvent } from '../../bus.js';
-import { config } from '../../config/load.js';
-import { dbApi } from '../../db.js';
-import { timonVersion, packagedDaemon } from '../../data-version.js';
-import { daemonMode, stdoutIsJournal } from '../../system-info.js';
-import { licenseState } from '../../license/index.js';
-import { agentModelOn, loadConfig } from '../../agent-config.js';
-import { implicitBackendName } from '../../backends/index.js';
-import { catalogBackend } from '../../backends/catalog.js';
-import { TIMON_HOME } from '../../paths.js';
-import { currentGallery } from '../../plugins/runtime.js';
-import type { PluginPublic } from '../../plugins/public.js';
-import { PLUGIN_PUBLIC_KEYS } from '../../plugins/pubkey.js';
-import { marketplaceKeys } from '../../plugins/marketplace/envelope.js';
-import { onRequestFinished, type FinishedRequest } from '../../kernel/request-observer.js';
-import { listAgents } from '../../agent.js';
-import { listProjects } from '../../projects.js';
-import { listSkills } from '../../skills.js';
-import { listMcp } from '../../mcp.js';
-import { TelemetryCollector, missionFactsFrom, type CollectorDeps } from './collector.js';
-import { installationUsageKind } from '../../onboarding-usage-kind.js';
+import type { BusEvent } from '../../../orchestrator/src/bus.js';
+import type { FinishedRequest } from '../../../orchestrator/src/kernel/request-observer.js';
 import type {
   ONBOARDING_LLM_CHOICES, ONBOARDING_LLM_CONNECTIONS, ONBOARDING_LLM_FAILURES, OnboardingScreen, OnboardingScreenAction,
-} from '../../onboarding-events.js';
+} from '../../../orchestrator/src/onboarding-events.js';
+import { TelemetryCollector, missionFactsFrom, type CollectorDeps } from './collector.js';
 import {
   ANONYMOUS_EVENTS, EVENT_SCHEMA_VERSION, archValue, backendValue, licenseTierValue, platformValue, validateEvent, validateGlobals, versionValue,
   type GlobalProperties, type TelemetryEventName,
@@ -43,6 +25,7 @@ import {
 import { resolvePreference, type PreferenceSources, type TelemetryPreference } from './preference.js';
 import { loadTelemetryState, saveTelemetryState, type TelemetryState } from './state.js';
 import { TelemetryTransport, telemetryDestination } from './transport.js';
+import { timon } from './timon.js';
 import {
   FEATURE_MILESTONES, apiAreaOf, causeOf, cpuClassOf, featureOf, installAgeOf, pageSectionOf,
   ramClassOf, type Actor, type Milestone,
@@ -50,11 +33,6 @@ import {
 
 export const FLUSH_INTERVAL_MS = 10_000;
 const STATEFUL_KINDS: ReadonlySet<string> = new Set(['plugins_changed', 'license_changed']);
-const reportedStarts = new Set<string>();
-/** Tests: forget which homes already reported their start in this process. */
-export function resetReportedStartsForTests(): void {
-  reportedStarts.clear();
-}
 /** The preference is a database read: a burst of events shares one. */
 const PREFERENCE_TTL_MS = 2_000;
 
@@ -107,60 +85,31 @@ export type TelemetryRuntime = {
   dispose(): Promise<void>;
 };
 
-/** Is `model` one the product's catalogue lists for `backend`, not one a person added? */
-export function isCatalogModel(backend: string, model: string): boolean {
-  const entry = catalogBackend(backend);
-  if (!entry || entry.custom) return false;
-  return entry.models.some((m) => m.slug === model && m.addedAt === undefined && !m.hidden);
-}
-
-/** A third-party package whose admitted signature is a marketplace key's (`fromMarketplace` in the loader). */
-function signedByMarketplace(plugin: PluginPublic): boolean {
-  const keyId = plugin.signature?.keyId;
-  return !plugin.builtin && Boolean(keyId) && marketplaceKeys(PLUGIN_PUBLIC_KEYS).some((key) => key.keyId === keyId);
-}
-
-function databaseDeps():Pick<CollectorDeps, 'missionFacts' | 'taskFacts'> {
+function databaseDeps(): Pick<CollectorDeps, 'missionFacts' | 'taskFacts'> {
   return {
     missionFacts(missionId) {
-      const row = dbApi.getMission(missionId);
-      if (!row) return null;
-      let backend: string | null = row.backend_override;
-      let model: string | null = row.model_override;
-      try {
-        const cfg = loadConfig(row.agent_name);
-        model ??= agentModelOn(cfg, backend);
-        backend ??= cfg.backend ?? null;
-      } catch { /* agent gone: what the row says is all there is */ }
-      if (!backend) { try { backend = implicitBackendName(); } catch { backend = null; } }
-      return missionFactsFrom(row, backend, model, isCatalogModel);
+      const row = timon.telemetry.mission(missionId);
+      return row && missionFactsFrom(row.origin, row.backend, row.model, timon.telemetry.isCatalogModel);
     },
-    taskFacts(taskId) {
-      const row = dbApi.getTask(taskId);
-      return row ? {
-        type: row.type, pipeline: row.pipeline, status: row.status,
-        createdAt: row.created_at, doneComment: row.done_comment, merged: Boolean(row.merged_commit_sha),
-      } : null;
-    },
+    taskFacts: timon.telemetry.task,
   };
 }
 
 function appMode(): 'host' | 'docker' {
   // The daemon always runs on the host (HOST_MODE.md); what varies is who serves
   // the web app: the daemon itself (`app.enabled`), or a container beside it.
-  try { return config().app.enabled ? 'host' : 'docker'; } catch { return 'host'; }
+  try { return timon.telemetry.servesApp() ? 'host' : 'docker'; } catch { return 'host'; }
 }
 
 function edition(): 'expert' | 'lite' {
-  try { return config().edition; } catch { return 'expert'; }
+  try { return timon.telemetry.edition(); } catch { return 'expert'; }
 }
 
 /** The account's rank among every account ever created (1 = the first), never its id. */
 function accountSlotOf(userId: string | null | undefined): number | undefined {
   if (!userId) return undefined;
   try {
-    const index = dbApi.listUsers().findIndex((user) => user.id === userId);
-    return index >= 0 ? index + 1 : undefined;
+    return timon.telemetry.accountRank(userId) ?? undefined;
   } catch { return undefined; }
 }
 
@@ -188,26 +137,20 @@ function recordExitOf(home: string): void {
 /** Counts only, never a name; a source that cannot be read is left out. */
 function installationSnapshot(): Record<string, unknown> {
   const out: Record<string, unknown> = { ram_class: ramClassOf(totalmem()), cpu_class: cpuClassOf(cpus().length || 1) };
-  const put = (key: string, read: () => number): void => { try { out[key] = read(); } catch { /* unreadable: omitted */ } };
-  let agents: ReturnType<typeof listAgents> = [];
-  try { agents = listAgents(); out.agents = agents.length; } catch { /* omitted */ }
-  put('projects', () => listProjects().length);
-  put('routines', () => dbApi.listRoutines().length);
-  put('routines_enabled', () => dbApi.listRoutines().filter((r) => Boolean(r.enabled)).length);
-  put('workflows', () => dbApi.listWorkflows().length);
-  put('mcp_servers', () => listMcp().length);
-  put('skills', () => listSkills().length);
-  put('accounts', () => dbApi.listUsers().filter((u) => u.status === 'active').length);
-  put('teams', () => dbApi.listTeams().length);
+  let agents: ReturnType<typeof timon.telemetry.agentBackends> = [];
+  try { agents = timon.telemetry.agentBackends(); out.agents = agents.length; } catch { /* omitted */ }
+  for (const what of ['projects', 'routines', 'routines_enabled', 'workflows', 'mcp_servers', 'skills', 'accounts', 'teams'] as const) {
+    try { out[what] = timon.telemetry.count(what); } catch { /* unreadable: omitted */ }
+  }
   try {
-    const gallery = currentGallery();
+    const gallery = timon.telemetry.plugins();
     out.bundled_plugins_active = gallery.filter((p) => p.source === 'bundled' && p.state === 'active').length;
     out.third_party_plugins = gallery.filter((p) => p.source === 'third-party' && !p.builtin).length;
   } catch { /* gallery not attached yet */ }
-  const usage = installationUsageKind();
+  const usage = timon.telemetry.usageKind();
   if (usage) out.usage_kind = usage;
   if (agents.length) {
-    const backends = new Set(agents.map((a) => backendValue(a.backend)).filter((b) => b !== 'other'));
+    const backends = new Set(agents.map((backend) => backendValue(backend)).filter((b) => b !== 'other'));
     out.backends = [...backends].sort();
   }
   return out;
@@ -225,13 +168,13 @@ const INERT: TelemetryRuntime = {
 
 export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
   const env = opts.env ?? process.env;
-  const packaged = opts.packaged ?? packagedDaemon(env);
+  const packaged = opts.packaged ?? timon.telemetry.isPackaged(env);
   const apiUrl = telemetryDestination(env, packaged, undefined, opts.testRunner);
   if (!apiUrl) return INERT;
 
   const now = opts.now ?? Date.now;
-  const home = opts.home ?? TIMON_HOME;
-  const version = versionValue(timonVersion()) ?? '0.0.0';
+  const home = opts.home ?? timon.telemetry.home;
+  const version = versionValue(timon.telemetry.version()) ?? '0.0.0';
   // Drawn on the first event actually queued: an installation that never
   // shares anything never gets an identity either.
   let state: TelemetryState | null = null;
@@ -253,7 +196,7 @@ export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
 
   const globals = (surface: Surface, context?: EventContext): GlobalProperties | null => {
     let tier = 'unlicensed';
-    try { tier = licenseTierValue(licenseState()); } catch { /* licence not loaded yet */ }
+    try { tier = licenseTierValue(timon.telemetry.license()); } catch { /* licence not loaded yet */ }
     const slot = accountSlotOf(context?.userId);
     const firstDay = identity().firstSeenDay;
     return validateGlobals({
@@ -267,7 +210,7 @@ export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
   /** The global properties that do not single out an installation: no account rank, no install age. */
   const anonymousGlobals = (surface: Surface): GlobalProperties | null => {
     let tier = 'unlicensed';
-    try { tier = licenseTierValue(licenseState()); } catch { /* licence not loaded yet */ }
+    try { tier = licenseTierValue(timon.telemetry.license()); } catch { /* licence not loaded yet */ }
     return validateGlobals({
       surface, app_version: version, platform: platformValue(), arch: archValue(),
       event_schema_version: EVENT_SCHEMA_VERSION, license_tier: tier, build: packaged ? 'package' : 'source',
@@ -403,15 +346,15 @@ export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
     ...databaseDeps(),
     now,
     milestone: (m) => reachMilestone(m),
-    usageKind: installationUsageKind,
-    fromCatalog: signedByMarketplace,
+    usageKind: timon.telemetry.usageKind,
+    fromCatalog: timon.telemetry.signedByMarketplace,
     installCreatedAt: () => {
       const created = Date.parse(identity().createdAt ?? '');
       return Number.isFinite(created) ? created : null;
     },
     ...opts.collector,
   }, (name, props, context) => track(name, props, 'daemon', context));
-  try { collector.setInitialLicense(licenseState().status === 'valid'); } catch { /* not loaded */ }
+  try { collector.setInitialLicense(timon.telemetry.license().status === 'valid'); } catch { /* not loaded */ }
 
   const onBus = (ev: BusEvent): void => {
     // The hottest event on the bus, and of no interest here.
@@ -426,20 +369,19 @@ export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
   };
   const observe = (): void => {
     try {
-      const license = licenseState();
+      const license = timon.telemetry.license();
       collector.observeLicense(license.status === 'valid', license.reason);
     } catch { /* licence not loaded */ }
-    try { collector.seedPlugins(currentGallery()); } catch { /* gallery not attached yet */ }
+    try { collector.seedPlugins(timon.telemetry.plugins()); } catch { /* gallery not attached yet */ }
   };
-  bus.on('event', onBus);
-  const stopObserving = onRequestFinished((request) => { try { onRequest(request); } catch { /* never breaks a response */ } });
+  const stopListening = timon.events.on(onBus);
+  const stopObserving = timon.telemetry.onRequestFinished((request) => { try { onRequest(request); } catch { /* never breaks a response */ } });
 
   // Start and update are counted once per process and installation: a module
   // re-applied on a recomposition is not a new start.
-  if (checkPreference(true) && !reportedStarts.has(home)) {
-    reportedStarts.add(home);
+  if (checkPreference(true) && timon.telemetry.claimOnce(`telemetry-start:${home}`)) {
     let daemon: 'embedded' | 'service' | 'process' = 'process';
-    try { daemon = daemonMode(env, process.platform, stdoutIsJournal(env)); } catch { /* unknown: process */ }
+    try { daemon = timon.telemetry.daemonMode(env); } catch { /* unknown: process */ }
     const before = identity();
     const previousExit = before.running ? 'unknown'
       : before.lastExitCode === null ? (before.lastVersion ? 'unknown' : 'first')
@@ -480,7 +422,7 @@ export function startTelemetry(opts: TelemetryOptions = {}): TelemetryRuntime {
     async dispose() {
       if (disposed) return;
       clearInterval(timer);
-      bus.off('event', onBus);
+      stopListening();
       stopObserving();
       // Whatever was queued before the module stopped still goes, briefly.
       await transport.flush();

@@ -4241,10 +4241,7 @@
     "lockedConfig": "Ingesteld door telemetry.enabled in timon.config.json: wijzig het daar.",
     "lockedConfigMalformed": "telemetry.enabled in timon.config.json is true noch false: delen staat uit.",
     "inactiveBuild": "Deze build van Timon verstuurt niets, wat deze instelling ook zegt.",
-    "sentTitle": "Wat er wordt verstuurd",
-    "neverTitle": "Wat er nooit wordt verstuurd",
     "learnMore": "Privacyverklaring lezen",
-    "loadFailed": "Deze instelling kon niet worden gelezen.",
     "saveFailed": "Deze instelling kon niet worden opgeslagen.",
     "forbidden": "Alleen een beheerder van deze Timon kan deze instelling wijzigen."
   },

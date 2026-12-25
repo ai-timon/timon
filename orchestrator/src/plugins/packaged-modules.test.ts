@@ -233,6 +233,14 @@ const PACKAGES: Package[] = [
       return () => assert.equal(getGoogleAccountRow('0123456789abcdef/1'), '{"sub":"1"}', 'the account is still there');
     },
   },
+  {
+    module: '@timon/telemetry',
+    route: '/api/telemetry/preference',
+    seed() {
+      dbApi.setSetting('TIMON_TELEMETRY', '0');
+      return () => assert.equal(dbApi.getAllSettings().TIMON_TELEMETRY, '0', 'the refusal to share is still there');
+    },
+  },
 ];
 
 const allShipped = resolveBuiltins({ release: null });

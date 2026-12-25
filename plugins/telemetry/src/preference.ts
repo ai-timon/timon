@@ -9,12 +9,9 @@
  * registry so the generic `PUT /api/settings/:key` (open during first run)
  * cannot write it: only `PUT /api/telemetry/preference` does, for a person.
  */
-import { config } from '../../config/load.js';
-import { dbApi } from '../../db.js';
+import { timon } from './timon.js';
 
 export const TELEMETRY_ENV = 'TIMON_TELEMETRY';
-/** Key of the row in the `settings` table, written by the preference route. */
-export const TELEMETRY_SETTING_KEY = 'TIMON_TELEMETRY';
 
 export type PreferenceSource = 'env' | 'config' | 'settings' | 'default';
 
@@ -61,7 +58,7 @@ export function resolvePreference(sources: PreferenceSources = {}): TelemetryPre
 
   let fromConfig: unknown;
   try {
-    fromConfig = (sources.configValue ?? (() => config().telemetry.enabled))();
+    fromConfig = (sources.configValue ?? timon.telemetry.configuredPreference)();
   } catch {
     // A configuration that cannot be read may well be the one that says no.
     return { enabled: false, source: 'config', malformed: true };
@@ -70,7 +67,7 @@ export function resolvePreference(sources: PreferenceSources = {}): TelemetryPre
 
   let stored: string | null;
   try {
-    stored = (sources.stored ?? (() => dbApi.getAllSettings()[TELEMETRY_SETTING_KEY] ?? null))();
+    stored = (sources.stored ?? timon.telemetry.storedPreference)();
   } catch {
     return { enabled: false, source: 'settings', malformed: true };
   }
@@ -85,5 +82,5 @@ export function preferenceEditable(pref: TelemetryPreference): boolean {
 }
 
 export function writePreference(enabled: boolean): void {
-  dbApi.setSetting(TELEMETRY_SETTING_KEY, enabled ? '1' : '0');
+  timon.telemetry.storePreference(enabled);
 }

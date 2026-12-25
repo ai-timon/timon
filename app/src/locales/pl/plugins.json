@@ -202,10 +202,6 @@
         "label": "Katalog wtyczek",
         "description": "Przegląda podpisany przez Timon katalog wtyczek online na timon-ai.com i przechowuje go do użytku offline. Po wyłączeniu nic nie łączy się ze stroną, a Marketplace pokazuje tylko zainstalowane wtyczki."
       },
-      "@timon/telemetry": {
-        "label": "Statystyki użycia",
-        "description": "Wysyła anonimowe statystyki użycia do zespołu Timon: które funkcje są używane, jak przebiegają tury, gdzie zatrzymuje się konfiguracja. Nigdy twoje treści, nazwy ani ścieżki. Można to wyłączyć w ustawieniach Prywatność."
-      },
       "@timon/machines": {
         "label": "Maszyny",
         "description": "Paruj inne maszyny Timon z tą i przechowuj ich dostęp w sejfie, aby przełączać interfejs między maszynami. Wyłączone, dopóki tego nie włączysz."
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
+      },
+      "telemetry": {
+        "label": "Statystyki użycia",
+        "description": "Wysyła anonimowe statystyki użycia do zespołu Timon: które funkcje są używane, jak przebiegają tury, gdzie zatrzymuje się konfiguracja. Nigdy twoje treści, nazwy ani ścieżki. Można to wyłączyć w ustawieniach Prywatność."
       }
     }
   },

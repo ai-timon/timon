@@ -70,6 +70,11 @@ export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';
 // The chat names the account behind a Google result: read again after one is connected or removed.
 export { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
+// The onboarding reads and writes the same choice.
+export {
+  PRIVACY_DOCS_URL, fetchTelemetryPreference, putTelemetryPreference, telemetryStatusText, type TelemetryPreferenceView,
+} from '@/lib/telemetry-preference';
+export { reportUsage, usageSurface, type UsageEvent, type UsageSurface } from '@/lib/usage-events';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';

@@ -202,10 +202,6 @@
         "label": "Plugin-Katalog",
         "description": "Durchsucht den von Timon signierten Online-Katalog der Plugins auf timon-ai.com und hält ihn offline bereit. Ausgeschaltet kontaktiert nichts die Website, und der Marketplace zeigt nur die installierten Plugins."
       },
-      "@timon/telemetry": {
-        "label": "Nutzungsstatistik",
-        "description": "Sendet anonyme Nutzungsstatistiken an das Timon-Team: welche Funktionen genutzt werden, wie Turns verlaufen, wo die Einrichtung stockt. Nie deine Inhalte, Namen oder Pfade. Lässt sich in den Datenschutzeinstellungen ausschalten."
-      },
       "@timon/machines": {
         "label": "Rechner",
         "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
+      },
+      "telemetry": {
+        "label": "Nutzungsstatistik",
+        "description": "Sendet anonyme Nutzungsstatistiken an das Timon-Team: welche Funktionen genutzt werden, wie Turns verlaufen, wo die Einrichtung stockt. Nie deine Inhalte, Namen oder Pfade. Lässt sich in den Datenschutzeinstellungen ausschalten."
       }
     }
   },

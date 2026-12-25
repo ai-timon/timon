@@ -26,7 +26,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   ],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
-    'web-app', 'updates', 'telemetry',
+    'web-app', 'updates',
   ],
 };
 

@@ -13,9 +13,9 @@
  * short timeout, and a failure is dropped with at most one log line per
  * process — analytics must never cost a mission anything.
  */
-import { packagedDaemon } from '../../data-version.js';
-import { buildInfo, type BuildChannel } from '../../build-info.js';
+import type { BuildChannel } from '../../../orchestrator/src/build-info.js';
 import { archValue, platformValue } from './events.js';
+import { timon } from './timon.js';
 
 export const OPENPANEL_API_URL = 'https://analytics.timon-ai.com/api';
 /** Public client id of the app (not the website's). */
@@ -69,8 +69,8 @@ export function captureUrl(raw: string | undefined): string | null {
  */
 export function telemetryDestination(
   env: NodeJS.ProcessEnv = process.env,
-  packaged: boolean = packagedDaemon(env),
-  channel: BuildChannel = buildInfo().channel,
+  packaged: boolean = timon.telemetry.isPackaged(env),
+  channel: BuildChannel = timon.telemetry.buildChannel(),
   testRunner: boolean = runningUnderTest(env),
 ): string | null {
   if (packaged && channel !== 'dev') return testRunner ? null : OPENPANEL_API_URL;

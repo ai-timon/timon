@@ -9,16 +9,15 @@
  * mission: a second start while one is open is the same turn announced twice.
  * Tool calls are tallied per turn and sent once, at its end.
  */
-import type { BusEvent } from '../../bus.js';
-import { bestRateLimit } from '../../rate-limit.js';
-import { parseReviewVerdict } from '../../review-verdict.js';
+import type { BusEvent } from '../../../orchestrator/src/bus.js';
+import type { UsageKind } from '../../../orchestrator/src/onboarding-usage-kind.js';
+import type { PluginPublic } from '../../../orchestrator/src/plugins/public.js';
 import { durationBucketOf, installAgeDaysOf, messageChannelOf, waitBucketOf, type Milestone } from './features.js';
-import type { PluginPublic } from '../../plugins/public.js';
-import type { UsageKind } from '../../onboarding-usage-kind.js';
 import {
   backendValue, licenseReasonValue, missionEndReasonValue, modelValue, originValue, taskPipelineValue,
   taskStatusValue, taskTypeValue, toolValue, type TelemetryEventName, type TurnOrigin,
 } from './events.js';
+import { timon } from './timon.js';
 
 export type MissionFacts = { backend: string; model: string; origin: TurnOrigin; child: boolean; channel: 'app' | 'external' | null };
 
@@ -240,7 +239,7 @@ export class TelemetryCollector {
   }
 
   private onQuota(missionId: string, type: string, payload: unknown): void {
-    const hit = bestRateLimit([{ type, payload }]);
+    const hit = timon.telemetry.rateLimitOf([{ type, payload }]);
     if (!hit) return;
     const f = this.factsOf(missionId);
     if (!f) return;
@@ -313,7 +312,7 @@ export class TelemetryCollector {
     });
     if (action === 'status_changed' && taskStatusValue(t.status) === 'done') {
       const type = taskTypeValue(t.type);
-      const verdict = type !== 'review' ? 'none' : parseReviewVerdict(t.doneComment ?? null).verdict;
+      const verdict = type !== 'review' ? 'none' : timon.telemetry.reviewVerdictOf(t.doneComment ?? null).verdict;
       this.emit('task_completed', {
         type, pipeline: taskPipelineValue(t.pipeline),
         duration: durationBucketOf(Math.max(0, this.deps.now() - (t.createdAt ?? this.deps.now()))),

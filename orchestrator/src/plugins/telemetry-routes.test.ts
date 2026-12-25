@@ -4,7 +4,7 @@
  * before any account exists — the first-run window where the middleware lets
  * an anonymous caller through — so their refusals are the routes' own.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -16,19 +16,24 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-telemetry-routes-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
-const { dbApi } = await import('../../db.js');
-const { hashPassword } = await import('../../users/password.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
-const { registerRoutes: registerSettingsRoutes } = await import('../settings/routes.js');
-const { registerRoutes: registerTelemetryRoutes, ANONYMOUS_SCREEN_EVENTS } = await import('./routes.js');
-const { resolvePreference, TELEMETRY_SETTING_KEY } = await import('./preference.js');
-const { issueMissionApiToken } = await import('../../users/api-tokens.js');
-const { SESSION_COOKIE } = await import('../../users/session.js');
-const { startTelemetry, setTelemetryRuntime, clearTelemetryRuntime } = await import('./runtime.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
+const { registerRoutes: registerSettingsRoutes } = await import('../plugins-bundled/settings/routes.js');
+const { registerRoutes: registerTelemetryRoutes, ANONYMOUS_SCREEN_EVENTS } = await import('../../../plugins/telemetry/src/routes.js');
+const { resolvePreference } = await import('../../../plugins/telemetry/src/preference.js');
+const { TELEMETRY_SETTING_KEY } = await import('../system-api/telemetry.js');
+const { issueMissionApiToken } = await import('../users/api-tokens.js');
+const { SESSION_COOKIE } = await import('../users/session.js');
+const { startTelemetry, setTelemetryRuntime, clearTelemetryRuntime } = await import('../../../plugins/telemetry/src/runtime.js');
+const { useTimon } = await import('../../../plugins/telemetry/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+
+useTimon(await systemApi('telemetry'));
 
 const DAEMON_TOKEN = 'telemetry-daemon-token';
 

@@ -17,30 +17,32 @@
 import { randomUUID } from 'node:crypto';
 import { chmodSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { z } from 'zod';
-import { TIMON_HOME } from '../../paths.js';
+import { timon } from './timon.js';
 
 export const TELEMETRY_STATE_FILE = 'telemetry.json';
 
-const StateSchema = z.object({
-  installId: z.uuid(),
-  /** ISO instant the identity was drawn; `null` on a file older than the field. */
-  createdAt: z.iso.datetime().nullable().default(null),
-  lastVersion: z.string().max(64).nullable().default(null),
-  /** UTC day (`YYYY-MM-DD`) of the last `installation_snapshot`. */
-  snapshotDay: z.string().max(10).nullable().default(null),
-  /** Account slot → UTC day of its last `app_opened`: at most one a day each. */
-  openedDays: z.record(z.string().max(8), z.string().max(10)).default({}),
-  /** UTC day of the first event: the cohort an installation belongs to. */
-  firstSeenDay: z.string().max(10).nullable().default(null),
-  /** Set at start, cleared with the exit code on `process.exit`: still set at the next start = no exit recorded. */
-  running: z.boolean().default(false),
-  lastExitCode: z.number().int().nullable().default(null),
-  milestones: z.array(z.string().max(32)).max(32).default([]),
-});
-export type TelemetryState = z.infer<typeof StateSchema>;
+function stateSchema() {
+  const { z } = timon.kit;
+  return z.object({
+    installId: z.uuid(),
+    /** ISO instant the identity was drawn; `null` on a file older than the field. */
+    createdAt: z.iso.datetime().nullable().default(null),
+    lastVersion: z.string().max(64).nullable().default(null),
+    /** UTC day (`YYYY-MM-DD`) of the last `installation_snapshot`. */
+    snapshotDay: z.string().max(10).nullable().default(null),
+    /** Account slot → UTC day of its last `app_opened`: at most one a day each. */
+    openedDays: z.record(z.string().max(8), z.string().max(10)).default({}),
+    /** UTC day of the first event: the cohort an installation belongs to. */
+    firstSeenDay: z.string().max(10).nullable().default(null),
+    /** Set at start, cleared with the exit code on `process.exit`: still set at the next start = no exit recorded. */
+    running: z.boolean().default(false),
+    lastExitCode: z.number().int().nullable().default(null),
+    milestones: z.array(z.string().max(32)).max(32).default([]),
+  });
+}
+export type TelemetryState = ReturnType<ReturnType<typeof stateSchema>['parse']>;
 
-export function telemetryStatePath(home: string = TIMON_HOME): string {
+export function telemetryStatePath(home: string = timon.telemetry.home): string {
   return join(home, TELEMETRY_STATE_FILE);
 }
 
@@ -56,10 +58,10 @@ function write(path: string, state: TelemetryState): void {
  * replaced by a fresh identity: it is anonymous, losing it costs a duplicate
  * count, never a leak.
  */
-export function loadTelemetryState(home: string = TIMON_HOME, now: () => number = Date.now): TelemetryState {
+export function loadTelemetryState(home: string = timon.telemetry.home, now: () => number = Date.now): TelemetryState {
   const path = telemetryStatePath(home);
   try {
-    const parsed = StateSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
+    const parsed = stateSchema().safeParse(JSON.parse(readFileSync(path, 'utf8')));
     if (parsed.success) return parsed.data;
   } catch { /* absent or not JSON: drawn below */ }
   const fresh: TelemetryState = {
@@ -70,6 +72,6 @@ export function loadTelemetryState(home: string = TIMON_HOME, now: () => number 
   return fresh;
 }
 
-export function saveTelemetryState(state: TelemetryState, home: string = TIMON_HOME): void {
+export function saveTelemetryState(state: TelemetryState, home: string = timon.telemetry.home): void {
   try { write(telemetryStatePath(home), state); } catch { /* best effort */ }
 }

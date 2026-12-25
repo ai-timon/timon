@@ -70,6 +70,7 @@ const AREAS = {
   service: () => import('./service.js'),
   settings: () => import('./settings.js'),
   speech: () => import('./speech.js'),
+  telemetry: () => import('./telemetry.js'),
   terminal: () => import('./terminal.js'),
   todos: () => import('./todos.js'),
   upkeep: () => import('./upkeep.js'),

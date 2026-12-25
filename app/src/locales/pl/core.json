@@ -4241,10 +4241,7 @@
     "lockedConfig": "Ustawione przez telemetry.enabled w timon.config.json: zmień je tam.",
     "lockedConfigMalformed": "telemetry.enabled w timon.config.json nie jest ani true, ani false: udostępnianie jest wyłączone.",
     "inactiveBuild": "Ta kompilacja Timon niczego nie wysyła, niezależnie od tego ustawienia.",
-    "sentTitle": "Co jest wysyłane",
-    "neverTitle": "Co nigdy nie jest wysyłane",
     "learnMore": "Przeczytaj informację o prywatności",
-    "loadFailed": "Nie udało się odczytać tego ustawienia.",
     "saveFailed": "Nie udało się zapisać tego ustawienia.",
     "forbidden": "Tylko administrator tego Timon może zmienić to ustawienie."
   },

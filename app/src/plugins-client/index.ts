@@ -33,7 +33,6 @@ import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
-import { telemetryClient } from './telemetry';
 import { updatesClient } from './updates';
 
 export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
@@ -63,6 +62,5 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   widgetCardIslandClient,
   machinesClient,
   chromeExtensionClient,
-  telemetryClient,
   updatesClient,
 ];

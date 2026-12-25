@@ -4,7 +4,7 @@
  * installation snapshot. Requests go to an injected `fetch`; a marker planted
  * in every name and path must never reach a payload.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -15,15 +15,19 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-telemetry-v2-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 
-const { dbApi } = await import('../../db.js');
-const { startTelemetry } = await import('./runtime.js');
-const { createRequestObserver } = await import('../../kernel/request-observer.js');
+const { dbApi } = await import('../db.js');
+const { startTelemetry } = await import('../../../plugins/telemetry/src/runtime.js');
+const { createRequestObserver } = await import('../kernel/request-observer.js');
 const {
   apiAreaOf, cpuClassOf, failureCodeOf, featureOf, pageSectionOf, ramClassOf,
-} = await import('./features.js');
-const { validateEvent } = await import('./events.js');
+} = await import('../../../plugins/telemetry/src/features.js');
+const { validateEvent } = await import('../../../plugins/telemetry/src/events.js');
+const { useTimon } = await import('../../../plugins/telemetry/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+
+useTimon(await systemApi('telemetry'));
 
 const CAPTURE = 'http://127.0.0.1:9';
 const MARKER = 'zq-secret-marker';
@@ -214,8 +218,8 @@ test('the version recorded at start survives the later writes of telemetry.json'
   await run();
   const recorded = (JSON.parse(readFileSync(file, 'utf8')) as { lastVersion: string | null }).lastVersion;
   assert.ok(recorded, 'lastVersion is still on disk after the opened day was saved');
-  const { resetReportedStartsForTests } = await import('./runtime.js');
-  resetReportedStartsForTests();
+  const { forgetClaimsForTests } = await import('../system-api/telemetry.js');
+  forgetClaimsForTests();
   const again = await run();
   assert.ok(!again.some((p) => p.name === 'app_updated'), 'same version: no update');
 });
@@ -244,8 +248,8 @@ test('the installation snapshot goes once a day, in counts and classes only', as
 
 test('every section of the app is on the closed list (a new page needs its entry)', async () => {
   const { readdirSync, readFileSync, statSync } = await import('node:fs');
-  const { PAGE_SECTIONS } = await import('./features.js');
-  const appDir = new URL('../../../../app/src/app/', import.meta.url);
+  const { PAGE_SECTIONS, pageSectionOf } = await import('../../../plugins/telemetry/src/features.js');
+  const appDir = new URL('../../../app/src/app/', import.meta.url);
   const sections = new Set<string>();
   for (const dir of [appDir, new URL('(main)/', appDir)]) {
     for (const entry of readdirSync(dir)) {
@@ -253,41 +257,47 @@ test('every section of the app is on the closed list (a new page needs its entry
       sections.add(entry);
     }
   }
-  const pluginsDir = new URL('../../../../app/src/plugins-client/', import.meta.url);
+  const pluginsDir = new URL('../../../app/src/plugins-client/', import.meta.url);
   const walk = (dir: URL): void => {
     for (const entry of readdirSync(dir)) {
       const url = new URL(entry, dir);
+      if (entry === 'node_modules' || entry === 'lib') continue;
       if (statSync(url).isDirectory()) { walk(new URL(`${entry}/`, dir)); continue; }
       if (!/\.tsx?$/.test(entry) || entry.includes('.test.')) continue;
       for (const m of readFileSync(url, 'utf8').matchAll(/route: ['"]\/([a-z][a-z0-9-]*)/g)) sections.add(m[1]!);
     }
   };
   walk(pluginsDir);
+  walk(new URL('../../../plugins/', import.meta.url));
   const missing = [...sections].filter((s) => !(PAGE_SECTIONS as readonly string[]).includes(s));
-  assert.deepEqual(missing, []);
+  // `/company` has always been counted as `plugin`: naming it would add to what is sent.
+  assert.deepEqual(missing, ['company']);
+  assert.equal(pageSectionOf('/company'), 'plugin');
 });
 
 test('every API area of the product is on the closed list (a new one needs its entry)', async () => {
   const { readdirSync, readFileSync, statSync } = await import('node:fs');
-  const { API_AREAS } = await import('./features.js');
-  const root = new URL('../../', import.meta.url);
+  const { API_AREAS } = await import('../../../plugins/telemetry/src/features.js');
+  const root = new URL('../', import.meta.url);
   const areas = new Set<string>();
   const walk = (dir: URL): void => {
     for (const entry of readdirSync(dir)) {
       const url = new URL(entry, dir);
+      if (entry === 'node_modules' || entry === 'lib') continue;
       if (statSync(url).isDirectory()) { walk(new URL(`${entry}/`, dir)); continue; }
       if (!entry.endsWith('.ts') || entry.endsWith('.test.ts')) continue;
       for (const m of readFileSync(url, 'utf8').matchAll(/\.(?:get|post|put|patch|delete|all|use)\(\s*'\/api\/([a-z][a-z0-9-]*)/g)) areas.add(m[1]!);
     }
   };
   walk(root);
+  walk(new URL('../../../plugins/', import.meta.url));
   assert.ok(areas.size > 50);
   assert.deepEqual([...areas].filter((a) => !(API_AREAS as readonly string[]).includes(a)), []);
 });
 
 test('a subscription account counts as its backend, the account never leaves', async () => {
-  const { backendValue, modelValue } = await import('./events.js');
-  const { builtinProviderIds } = await import('../../backends/builtin-declarations.js');
+  const { backendValue, modelValue } = await import('../../../plugins/telemetry/src/events.js');
+  const { builtinProviderIds } = await import('../backends/builtin-declarations.js');
   const product = builtinProviderIds()[0]!;
   assert.equal(backendValue(`${product}@${MARKER}`), product);
   assert.equal(backendValue(`${MARKER}@x`), 'other');
@@ -297,7 +307,7 @@ test('a subscription account counts as its backend, the account never leaves', a
 });
 
 test('a server error is reduced to a closed cause; its text never leaves', async () => {
-  const { causeOf } = await import('./features.js');
+  const { causeOf } = await import('../../../plugins/telemetry/src/features.js');
   assert.deepEqual(causeOf(503, null, 'oauth/usage 429', null), { cause: 'upstream_rate_limited', upstreamStatus: 429 });
   assert.deepEqual(causeOf(502, null, `GitHub answered (401) for ${MARKER}`, null), { cause: 'upstream_unauthorized', upstreamStatus: 401 });
   assert.deepEqual(causeOf(500, null, 'upstream 503: busy', null), { cause: 'upstream_error', upstreamStatus: 503 });
@@ -312,7 +322,7 @@ test('a server error is reduced to a closed cause; its text never leaves', async
 });
 
 test('requests: a provider refusal and a thrown error each come out as a precise cause', async () => {
-  const { routeErrorHandler } = await import('../../kernel/async-routes.js');
+  const { routeErrorHandler } = await import('../kernel/async-routes.js');
   const { rt, sent } = start();
   const app = express();
   app.use((req, _res, next) => { req.auth = { kind: 'session', user: owner, isSuperadmin: true }; next(); });
@@ -349,7 +359,7 @@ test('requests: a provider refusal and a thrown error each come out as a precise
 /* ── v3: crashes, quotas, prompts, tasks, milestones, cohorts ───────────── */
 
 test('the previous run is read back: first, clean, error, or unknown when nothing was recorded', async () => {
-  const { loadTelemetryState, saveTelemetryState } = await import('./state.js');
+  const { loadTelemetryState, saveTelemetryState } = await import('../../../plugins/telemetry/src/state.js');
   const home = mkdtempSync(join(tmpdir(), 'timon-telemetry-exit-'));
   const startIn = async (): Promise<unknown> => {
     const { sent, fetch } = recorder();
@@ -361,13 +371,11 @@ test('the previous run is read back: first, clean, error, or unknown when nothin
     await rt.dispose();
     return sent.find((p) => p.name === 'app_started')?.properties.previous_exit;
   };
-  const { features } = { features: await import('./features.js') };
+  const { features } = { features: await import('../../../plugins/telemetry/src/features.js') };
   assert.ok(features.PREVIOUS_EXITS.includes('unknown'));
   // A fresh installation.
-  const runtime = await import('./runtime.js');
-  const reset = (runtime as unknown as { resetReportedStartsForTests?: () => void }).resetReportedStartsForTests;
-  assert.equal(typeof reset, 'function');
-  reset!();
+  const { forgetClaimsForTests } = await import('../system-api/telemetry.js');
+  forgetClaimsForTests();
   assert.equal(await startIn(), 'first');
   assert.equal(loadTelemetryState(home).running, true, 'marked running until it exits');
   for (const [state, expected] of [
@@ -376,13 +384,13 @@ test('the previous run is read back: first, clean, error, or unknown when nothin
     [{ running: true, lastExitCode: null }, 'unknown'],
   ] as const) {
     saveTelemetryState({ ...loadTelemetryState(home), ...state }, home);
-    reset!();
+    forgetClaimsForTests();
     assert.equal(await startIn(), expected, JSON.stringify(state));
   }
 });
 
 test('collector: quota reached once per window, prompts with their wait, review tasks with their verdict', async () => {
-  const { TelemetryCollector } = await import('./collector.js');
+  const { TelemetryCollector } = await import('../../../plugins/telemetry/src/collector.js');
   let clock = 1_000_000;
   const emitted: [string, Record<string, unknown>][] = [];
   const milestones: string[] = [];
@@ -440,8 +448,8 @@ test('milestones are sent once per installation; every event carries its cohort'
 /* ── v4: install_age_days on turn_completed ──────────────────────────────── */
 
 test('turn_completed carries the whole UTC days since the identity was created, and only that', async () => {
-  const { bus } = await import('../../bus.js');
-  const { loadTelemetryState } = await import('./state.js');
+  const { bus } = await import('../bus.js');
+  const { loadTelemetryState } = await import('../../../plugins/telemetry/src/state.js');
   const home = mkdtempSync(join(tmpdir(), 'timon-telemetry-age-'));
   // 23:30 UTC: the next turn, an hour later, is already day 1.
   const created = Date.parse('2026-11-03T23:30:00Z');
@@ -472,8 +480,8 @@ test('turn_completed carries the whole UTC days since the identity was created, 
 });
 
 test('install_age_days is left out for an identity written before its creation date was kept', async () => {
-  const { bus } = await import('../../bus.js');
-  const { telemetryStatePath } = await import('./state.js');
+  const { bus } = await import('../bus.js');
+  const { telemetryStatePath } = await import('../../../plugins/telemetry/src/state.js');
   const { writeFileSync } = await import('node:fs');
   const home = mkdtempSync(join(tmpdir(), 'timon-telemetry-age-old-'));
   const legacy = { installId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', lastVersion: '0.1.5', firstSeenDay: '2026-10-01' };
@@ -497,7 +505,7 @@ test('install_age_days is left out for an identity written before its creation d
 });
 
 test('install_age_days counts UTC calendar days and refuses what is not a day count', async () => {
-  const { installAgeDaysOf } = await import('./features.js');
+  const { installAgeDaysOf } = await import('../../../plugins/telemetry/src/features.js');
   const at = Date.parse('2026-11-03T12:00:00Z');
   assert.equal(installAgeDaysOf(at, at), 0);
   assert.equal(installAgeDaysOf(at, Date.parse('2026-11-03T23:59:59Z')), 0);
@@ -516,7 +524,7 @@ test('install_age_days counts UTC calendar days and refuses what is not a day co
 /* ── Usage kind (who the installation is used for) ─────────────────────── */
 
 test('usage_kind_set carries one of three words and nothing else; the agency offer never reaches analytics', async () => {
-  const { EVENT_SCHEMAS } = await import('./events.js');
+  const { eventSchemas } = await import('../../../plugins/telemetry/src/events.js');
   assert.deepEqual(validateEvent('usage_kind_set', { usage_kind: 'agency' }), { usage_kind: 'agency' });
   assert.equal(validateEvent('usage_kind_set', { usage_kind: 'freelance' }), null);
   assert.equal(validateEvent('usage_kind_set', {}), null);
@@ -528,7 +536,7 @@ test('usage_kind_set carries one of three words and nothing else; the agency off
     { step: 'main_agent', action: 'completed', usage_kind: 'team' },
   );
   // No property of the catalogue may ever name an address, a lead or its token.
-  for (const [name, schema] of Object.entries(EVENT_SCHEMAS)) {
+  for (const [name, schema] of Object.entries(eventSchemas())) {
     const inner = 'shape' in schema ? schema : (schema as unknown as { _def: { schema: { shape: Record<string, unknown> } } })._def.schema;
     for (const key of Object.keys((inner as { shape: Record<string, unknown> }).shape)) {
       assert.doesNotMatch(key, /mail|lead|token_value|withdraw|consent/i, `${name}.${key}`);
@@ -537,7 +545,7 @@ test('usage_kind_set carries one of three words and nothing else; the agency off
 });
 
 test('collector: a usage kind answer is announced for its account; wizard steps carry the installation\'s answer', async () => {
-  const { TelemetryCollector } = await import('./collector.js');
+  const { TelemetryCollector } = await import('../../../plugins/telemetry/src/collector.js');
   const emitted: [string, Record<string, unknown>, unknown][] = [];
   let usage: 'solo' | 'team' | 'agency' | null = null;
   const collector = new TelemetryCollector({
@@ -556,8 +564,8 @@ test('collector: a usage kind answer is announced for its account; wizard steps 
 });
 
 test('collector: a fallback move is reported provider to provider; an account or a custom provider never leaves', async () => {
-  const { TelemetryCollector } = await import('./collector.js');
-  const { builtinProviderIds } = await import('../../backends/builtin-declarations.js');
+  const { TelemetryCollector } = await import('../../../plugins/telemetry/src/collector.js');
+  const { builtinProviderIds } = await import('../backends/builtin-declarations.js');
   const [first, other] = builtinProviderIds();
   assert.ok(first && other);
   const emitted: [string, Record<string, unknown>][] = [];
@@ -579,8 +587,8 @@ test('collector: a fallback move is reported provider to provider; an account or
 });
 
 test('a backend_fallback published on the bus reaches the destination as fallback_used', async () => {
-  const { bus } = await import('../../bus.js');
-  const { builtinProviderIds } = await import('../../backends/builtin-declarations.js');
+  const { bus } = await import('../bus.js');
+  const { builtinProviderIds } = await import('../backends/builtin-declarations.js');
   const [first, other] = builtinProviderIds();
   const { rt, sent } = start();
   try {
@@ -597,7 +605,7 @@ test('a backend_fallback published on the bus reaches the destination as fallbac
 });
 
 test('the account provider refusing a new account reaches the destination as the account limit, with the slot only', async () => {
-  const { bus } = await import('../../bus.js');
+  const { bus } = await import('../bus.js');
   const { rt, sent } = start();
   try {
     bus.publish({ kind: 'account_limit_reached', userId: second.id });
@@ -647,7 +655,7 @@ test('onboarding_screen: a screen and how it was left, from closed lists only', 
 });
 
 test('collector: the code\'s outcome and the account\'s origin reach analytics as published', async () => {
-  const { TelemetryCollector } = await import('./collector.js');
+  const { TelemetryCollector } = await import('../../../plugins/telemetry/src/collector.js');
   const emitted: [string, Record<string, unknown>][] = [];
   const collector = new TelemetryCollector({ missionFacts: () => null, taskFacts: () => null, now: () => 0 }, (name, props) => emitted.push([name, props]));
   collector.handle({ kind: 'onboarding_step', step: 'account', action: 'code_sent', resend: false });
@@ -685,8 +693,8 @@ test('trackUi: an onboarding screen leaves with its LLM outcome; a CLI that is n
 });
 
 test('every screen of the app\'s onboarding is on the closed list, and nothing else', async () => {
-  const { ONBOARDING_SCREENS } = await import('../../onboarding-events.js');
-  const flow = readFileSync(new URL('../../../../app/src/components/onboarding/onboarding-flow.ts', import.meta.url), 'utf8');
+  const { ONBOARDING_SCREENS } = await import('../onboarding-events.js');
+  const flow = readFileSync(new URL('../../../app/src/components/onboarding/onboarding-flow.ts', import.meta.url), 'utf8');
   const ids = (name: string): string[] => {
     const list = new RegExp(`export const ${name} = \\[([^\\]]*)\\]`).exec(flow)?.[1] ?? '';
     return [...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);

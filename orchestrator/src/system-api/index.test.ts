@@ -106,9 +106,9 @@ const SURFACE: Record<string, string[]> = {
   http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
   identity: [
     'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth', 'isSessionAuth', 'placesVisibleTo',
-    'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride', 'rejectUnlessAny',
-    'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection', 'trackLiveConnection',
-    'viewerFromRequest',
+    'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfNotDaemonToken', 'rejectIfProjectDenied', 'rejectOverride',
+    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
+    'trackLiveConnection', 'viewerFromRequest',
   ],
   kanban: [
     'APPROVAL_COMMENT_MAX', 'AttachmentError', 'AttachmentIdSchema', 'AttachmentUploadSchema', 'CAP_WAY_OUT', 'CORE_FIELDS',
@@ -179,6 +179,12 @@ const SURFACE: Record<string, string[]> = {
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingBool', 'settingInt', 'settingNum', 'settingStr'],
   speech: ['service'],
+  telemetry: [
+    'accountRank', 'agentBackends', 'baseBackendId', 'buildChannel', 'builtinProviderIds', 'claimOnce', 'configuredPreference', 'count',
+    'daemonMode', 'edition', 'hasAccounts', 'home', 'isCatalogModel', 'isPackaged', 'license', 'mission', 'onRequestFinished', 'onboarding',
+    'plugins', 'rateLimitOf', 'reviewVerdictOf', 'servesApp', 'signedByMarketplace', 'storePreference', 'storedPreference', 'task', 'usageKind',
+    'version',
+  ],
   terminal: [
     'LimitError', 'auditAttach', 'available', 'decideAccess', 'defaultCwd', 'denialBody', 'denialStatus', 'isKnownCwd', 'isSameOriginUpgrade',
     'openSessions', 'scopeCwd', 'shell',

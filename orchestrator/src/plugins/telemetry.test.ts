@@ -1,5 +1,5 @@
 /**
- * `@timon/telemetry` without the network: the preference and its sources, the
+ * The `telemetry` package without the network: the preference and its sources, the
  * anonymous identity, where events may go, the closed catalogue, the
  * collector, and the switch-off sequence. Requests go to an injected `fetch`
  * that records them; nothing here can reach the production endpoint, and a
@@ -13,16 +13,20 @@ import { join } from 'node:path';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-telemetry-unit-'));
 
-const { parseToggle, resolvePreference } = await import('./preference.js');
-const { loadTelemetryState, telemetryStatePath } = await import('./state.js');
-const { OPENPANEL_API_URL, TelemetryTransport, captureUrl, systemToken, telemetryDestination, userAgentOf } = await import('./transport.js');
+const { parseToggle, resolvePreference } = await import('../../../plugins/telemetry/src/preference.js');
+const { loadTelemetryState, telemetryStatePath } = await import('../../../plugins/telemetry/src/state.js');
+const { OPENPANEL_API_URL, TelemetryTransport, captureUrl, systemToken, telemetryDestination, userAgentOf } = await import('../../../plugins/telemetry/src/transport.js');
 const {
   backendValue, licenseTierValue, modelValue, originValue, toolValue, validateEvent, validateGlobals,
-} = await import('./events.js');
-const { TelemetryCollector } = await import('./collector.js');
-const { startTelemetry } = await import('./runtime.js');
-const { TimonConfigSchema } = await import('../../config/schema.js');
-const { loadConfig } = await import('../../config/load.js');
+} = await import('../../../plugins/telemetry/src/events.js');
+const { TelemetryCollector } = await import('../../../plugins/telemetry/src/collector.js');
+const { startTelemetry } = await import('../../../plugins/telemetry/src/runtime.js');
+const { TimonConfigSchema } = await import('../config/schema.js');
+const { loadConfig } = await import('../config/load.js');
+const { useTimon } = await import('../../../plugins/telemetry/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+
+useTimon(await systemApi('telemetry'));
 
 const CAPTURE = 'http://127.0.0.1:9';
 type Sent = { url: string; body: { payload: { name: string; profileId: string; properties: Record<string, unknown> } } };
@@ -351,7 +355,7 @@ test('catalog plugin events: a strict id and version, nothing else', () => {
 });
 
 test('catalog plugin events leave without the installation id, the account rank or the install age', async () => {
-  const { bus } = await import('../../bus.js');
+  const { bus } = await import('../bus.js');
   const { sent, fetch } = recorder();
   const rt = startTelemetry({
     env: { TIMON_TELEMETRY_CAPTURE_URL: CAPTURE }, packaged: false, home: mkdtempSync(join(tmpdir(), 'timon-telemetry-catalog-')), fetch,
@@ -381,7 +385,7 @@ test('catalog plugin events leave without the installation id, the account rank 
 });
 
 test('catalog plugin events: nothing leaves while sharing is off', async () => {
-  const { bus } = await import('../../bus.js');
+  const { bus } = await import('../bus.js');
   const { sent, fetch } = recorder();
   const rt = startTelemetry({
     env: { TIMON_TELEMETRY_CAPTURE_URL: CAPTURE }, packaged: false, home: mkdtempSync(join(tmpdir(), 'timon-telemetry-catalog-off-')), fetch,

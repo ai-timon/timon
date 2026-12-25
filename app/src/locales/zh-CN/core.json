@@ -4307,10 +4307,7 @@
     "lockedConfig": "此设置由 timon.config.json 中的 telemetry.enabled 控制，请在该文件中修改。",
     "lockedConfigMalformed": "timon.config.json 中 telemetry.enabled 的值不是 true 或 false，已关闭共享。",
     "inactiveBuild": "无论此设置如何，当前 Timon 构建均不会发送统计数据。",
-    "sentTitle": "会发送哪些信息",
-    "neverTitle": "绝不会发送哪些信息",
     "learnMore": "阅读隐私声明",
-    "loadFailed": "无法读取此设置。",
     "saveFailed": "无法保存此设置。",
     "forbidden": "只有此 Timon 实例的管理员才能更改此设置。"
   },
