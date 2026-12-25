@@ -1,7 +1,7 @@
 /**
  * A project's landing setting as the daemon answers it
  * (`orchestrator/src/project-integration.ts`, routes
- * `plugins-bundled/kanban/integration-routes.ts`): local merge or pull
+ * `plugins/kanban/src/integration-routes.ts`): local merge or pull
  * requests, and where those go. Every verb needs `projects:manage`, reads
  * included: the setting names a folder of this machine and the account the
  * daemon pushes as. The mode alone (`readLandingMode`) is open to whoever

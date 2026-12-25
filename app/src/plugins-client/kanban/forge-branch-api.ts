@@ -1,7 +1,7 @@
 /**
  * What a person may do about a contributor's branch, as the daemon answers it
  * (`orchestrator/src/forge-branch-update.ts`, `forge-conflicts.ts`, routes
- * `plugins-bundled/kanban/forge-branch-routes.ts`): update it, ask its author
+ * `plugins/kanban/src/forge-branch-routes.ts`): update it, ask its author
  * to resolve its conflict, or resolve the conflict here without a working
  * tree. Every write needs a signed-in person; each one ends as a proposal
  * published from "Publish on GitHub", never directly.

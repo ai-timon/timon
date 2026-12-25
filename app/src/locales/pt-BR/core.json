@@ -5,7 +5,8 @@
       "blocked": "Nome em uso"
     },
     "action": {
-      "connect": "Conectar",      "disconnect": "Desconectar"
+      "connect": "Conectar",
+      "disconnect": "Desconectar"
     },
     "details": {
       "status": {
@@ -225,44 +226,71 @@
     "workspaceSaved": "Espaço de trabalho {name} salvo",
     "workspaceDeleted": "Espaço de trabalho {name} excluído"
   },
-  "agentsActions": {"createWorkspace": "Criar espaço de trabalho"},
-  "agentsWheel": {"label": "Escolher um espaço de trabalho", "all": "Todos os espaços de trabalho", "card": "{name}: {projects, plural, one {# projeto} other {# projetos}}, {agents, plural, one {# agente} other {# agentes}}", "projects": "{count, plural, one {# projeto} other {# projetos}}", "agents": "{count, plural, one {# agente} other {# agentes}}", "edit": "Editar {name}", "fold": "Recolher os cartões de espaços de trabalho", "unfold": "Mostrar os cartões de espaços de trabalho", "unfoldNamed": "{name}: mostrar os cartões de espaços de trabalho"},
-  "agentsArrangement": {"label": "Disposição da tela", "free": "Constelação livre", "circle": "Círculo", "line": "Linha", "orgChart": "Organograma", "back": "{name}: selecione de novo para voltar a {fallback}"},
-  "agentsMobile": {"all": "Todos", "menu": "Opções", "help": "Ajuda", "workspace": "Espaço de trabalho: {name}. Escolher outro", "close": "Fechar", "expandWorkspaces": "Abrir a página Espaços de trabalho", "collapseWorkspaces": "Voltar à roda de espaços de trabalho", "carousel": "carrossel", "slide": "cartão", "slidePosition": "{index} de {count}"},
-  "agentsSearch": {"label": "Encontrar um agente", "placeholder": "Nome, projeto ou workspace", "results": "Agentes correspondentes", "empty": "Nenhum agente corresponde", "working": "Trabalhando", "needsYou": "Precisa de você", "resting": "Em repouso"},
-  "agentsHelp": {"searchCanvas": "Pressione F3, Ctrl+F, Ctrl+K ou / para encontrar um agente (Cmd no Mac).", "searchProjects": "Pressione F3, Ctrl+F, Ctrl+K ou / para buscar nos projetos (Cmd no Mac).", "workspaceWheel": "Escolha um espaço de trabalho girando os cartões de baixo (roda, arraste, setas) ou clicando em um; a seta deles os recolhe.", "workspaceMenu": "Clique com o botão direito em um espaço de trabalho para mudar a cor, renomeá-lo ou mostrá-lo sozinho.", "emptyWorkspace": "Um espaço de trabalho vazio aparece como um globo girando.", "label": "Ajuda da página Agentes", "title": "Como esta página funciona", "workspace": "Um espaço de trabalho agrupa projetos.", "workspaceLead": "O agente líder de um espaço de trabalho coordena seus projetos.", "project": "Um projeto tem um ou mais agentes.", "projectLead": "O orquestrador de um projeto coordena seus agentes.", "free": "Um agente pode ficar livre, sem projeto.", "main": "Um agente sem gestor reporta ao orquestrador principal.", "drag": "Arraste um agente sobre outro nó para vinculá-lo.", "menuCanvas": "Clique com o botão direito em um nó ou no fundo para ver as ações.", "menu": "Clique com o botão direito no fundo, ou use +, para ver as ações.", "diagram": "Um espaço de trabalho contém dois projetos e seus agentes; um agente livre fica de fora.", "diagramWorkspace": "Espaço de trabalho", "diagramProject": "Projeto", "diagramAgents": "Agentes", "diagramFree": "Agente livre"},
-  "bots": {
-    "back": "Voltar",
-    "botMenu": "Menu de {name}",
-    "teamMenu": "Menu da equipe {team}",
-    "noTeamYet": "Nenhuma equipe ainda: crie uma na barra abaixo.",
-    "teamEmpty": "Nenhum TIM ainda: mova um para cá pelo menu dele.",
-    "noMatch": "Nenhum TIM corresponde.",
-    "search": "Buscar",
-    "clearSearch": "Limpar a busca",
-    "noTeam": "Sem equipe",
-    "newTeam": "Nova equipe",
-    "renameTeam": "Renomear a equipe",
-    "deleteTeam": "Excluir a equipe",
-    "teamName": "Nome",
-    "create": "Criar",
-    "save": "Salvar",
-    "teamCreated": "Equipe criada",
-    "teamRenamed": "Equipe salva",
-    "teamDeleted": "Equipe “{team}” excluída — seus TIMs foram mantidos, agora sem equipe",
-    "teamsExplain": "TIMs da mesma equipe podem conversar entre si; TIMs de equipes diferentes não.",
-    "moveToTeam": "Mover para uma equipe",
-    "leaveTeam": "Sair da equipe",
-    "forbidden": "Sua conta não pode alterar equipes.",
-    "daemonUnreachable": "O Timon está inacessível.",
-    "writeFailed": "A alteração foi recusada.",
-    "newBot": "Novo TIM",
-    "emptyNoBots": "Nenhum TIM ainda. Crie um e converse com ele aqui.",
-    "talksWithTeam": "{bot} está na equipe {team}: ele só conversa com TIMs dessa equipe.",
-    "talksWithAll": "{bot} não está em nenhuma equipe: ele pode conversar com todos os TIMs.",
-    "crossTeamRefused": "Recusado: {from} e {to} não estão na mesma equipe.",
-    "emptyTitle": "Escolha um TIM à esquerda para conversar com ele.",
-    "showRail": "Mostrar a lista de TIMs"
+  "agentsActions": {
+    "createWorkspace": "Criar espaço de trabalho"
+  },
+  "agentsWheel": {
+    "label": "Escolher um espaço de trabalho",
+    "all": "Todos os espaços de trabalho",
+    "card": "{name}: {projects, plural, one {# projeto} other {# projetos}}, {agents, plural, one {# agente} other {# agentes}}",
+    "projects": "{count, plural, one {# projeto} other {# projetos}}",
+    "agents": "{count, plural, one {# agente} other {# agentes}}",
+    "edit": "Editar {name}",
+    "fold": "Recolher os cartões de espaços de trabalho",
+    "unfold": "Mostrar os cartões de espaços de trabalho",
+    "unfoldNamed": "{name}: mostrar os cartões de espaços de trabalho"
+  },
+  "agentsArrangement": {
+    "label": "Disposição da tela",
+    "free": "Constelação livre",
+    "circle": "Círculo",
+    "line": "Linha",
+    "orgChart": "Organograma",
+    "back": "{name}: selecione de novo para voltar a {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Todos",
+    "menu": "Opções",
+    "help": "Ajuda",
+    "workspace": "Espaço de trabalho: {name}. Escolher outro",
+    "close": "Fechar",
+    "expandWorkspaces": "Abrir a página Espaços de trabalho",
+    "collapseWorkspaces": "Voltar à roda de espaços de trabalho",
+    "carousel": "carrossel",
+    "slide": "cartão",
+    "slidePosition": "{index} de {count}"
+  },
+  "agentsSearch": {
+    "label": "Encontrar um agente",
+    "placeholder": "Nome, projeto ou workspace",
+    "results": "Agentes correspondentes",
+    "empty": "Nenhum agente corresponde",
+    "working": "Trabalhando",
+    "needsYou": "Precisa de você",
+    "resting": "Em repouso"
+  },
+  "agentsHelp": {
+    "searchCanvas": "Pressione F3, Ctrl+F, Ctrl+K ou / para encontrar um agente (Cmd no Mac).",
+    "searchProjects": "Pressione F3, Ctrl+F, Ctrl+K ou / para buscar nos projetos (Cmd no Mac).",
+    "workspaceWheel": "Escolha um espaço de trabalho girando os cartões de baixo (roda, arraste, setas) ou clicando em um; a seta deles os recolhe.",
+    "workspaceMenu": "Clique com o botão direito em um espaço de trabalho para mudar a cor, renomeá-lo ou mostrá-lo sozinho.",
+    "emptyWorkspace": "Um espaço de trabalho vazio aparece como um globo girando.",
+    "label": "Ajuda da página Agentes",
+    "title": "Como esta página funciona",
+    "workspace": "Um espaço de trabalho agrupa projetos.",
+    "workspaceLead": "O agente líder de um espaço de trabalho coordena seus projetos.",
+    "project": "Um projeto tem um ou mais agentes.",
+    "projectLead": "O orquestrador de um projeto coordena seus agentes.",
+    "free": "Um agente pode ficar livre, sem projeto.",
+    "main": "Um agente sem gestor reporta ao orquestrador principal.",
+    "drag": "Arraste um agente sobre outro nó para vinculá-lo.",
+    "menuCanvas": "Clique com o botão direito em um nó ou no fundo para ver as ações.",
+    "menu": "Clique com o botão direito no fundo, ou use +, para ver as ações.",
+    "diagram": "Um espaço de trabalho contém dois projetos e seus agentes; um agente livre fica de fora.",
+    "diagramWorkspace": "Espaço de trabalho",
+    "diagramProject": "Projeto",
+    "diagramAgents": "Agentes",
+    "diagramFree": "Agente livre"
   },
   "workingAgents": {
     "options": "Opções dos agentes em atividade",
@@ -292,7 +320,6 @@
     "cockpit": "Cockpit",
     "chat": "Chat",
     "agents": "Agentes",
-    "bots": "TIMs",
     "multichat": "Multichat",
     "projects": "Projetos",
     "kanban": "Kanban",
@@ -2462,10 +2489,6 @@
     "topbarCenterWidgets": "Centro da barra superior"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Seus TIMs e agentes de projeto, agrupados por equipe e por projeto: escolha um para abrir o chat dele."
-    },
     "clock": {
       "title": "Relógio",
       "description": "A hora e a data."
@@ -4325,6 +4348,54 @@
       "progress": "Progresso do download"
     }
   },
-  "agencyOffer": {"label": "Parceiros", "title": "Programa de parceiros", "status": {"none": "Nenhuma candidatura ainda", "sent": "Candidatura enviada", "sentOn": "Candidatura enviada em {date}", "pending": "Candidatura aguardando envio", "withdrawing": "Retirada aguardando envio", "invalid": "Candidatura recusada: revise-a e candidate-se novamente", "refused": "Candidatura não enviada: candidate-se novamente"}, "apply": "Candidatar-se", "update": "Atualizar a candidatura", "withdraw": "Retirar a candidatura", "more": "Mais", "loadFailed": "Não foi possível ler a candidatura ao programa de parceiros.", "failed": "Não foi possível registrar o pedido. Tente novamente.", "withdrawn": "Candidatura retirada.", "recorded": "Candidatura registrada."},
-  "agencyApplication": {"title": "Candidatar-se ao programa de parceiros", "description": "Conte-nos sobre sua agência. A equipe do Timon responde por e-mail.", "agencyName": "Nome da agência", "firstName": "Nome", "lastName": "Sobrenome", "email": "Endereço de e-mail", "phone": "Telefone", "country": "País", "countryPlaceholder": "Escolha um país", "message": "Mensagem", "optional": "Opcional", "consent": "Concordo que o Timon use estas informações para processar minha candidatura.", "privacyLink": "Política de privacidade", "submit": "Enviar a candidatura", "sending": "Enviando…", "cancel": "Cancelar", "failed": "Não foi possível registrar a candidatura. Tente novamente.", "rejected": "A candidatura foi recusada. Revise os campos e tente novamente.", "error": {"required": "Obrigatório.", "tooLong": "No máximo {max} caracteres.", "singleLine": "Apenas uma linha.", "email": "Digite um endereço de e-mail válido.", "phone": "Apenas dígitos, espaços e + ( ) . -", "country": "Escolha um país.", "consent": "Marque a caixa para se candidatar."}}
+  "agencyOffer": {
+    "label": "Parceiros",
+    "title": "Programa de parceiros",
+    "status": {
+      "none": "Nenhuma candidatura ainda",
+      "sent": "Candidatura enviada",
+      "sentOn": "Candidatura enviada em {date}",
+      "pending": "Candidatura aguardando envio",
+      "withdrawing": "Retirada aguardando envio",
+      "invalid": "Candidatura recusada: revise-a e candidate-se novamente",
+      "refused": "Candidatura não enviada: candidate-se novamente"
+    },
+    "apply": "Candidatar-se",
+    "update": "Atualizar a candidatura",
+    "withdraw": "Retirar a candidatura",
+    "more": "Mais",
+    "loadFailed": "Não foi possível ler a candidatura ao programa de parceiros.",
+    "failed": "Não foi possível registrar o pedido. Tente novamente.",
+    "withdrawn": "Candidatura retirada.",
+    "recorded": "Candidatura registrada."
+  },
+  "agencyApplication": {
+    "title": "Candidatar-se ao programa de parceiros",
+    "description": "Conte-nos sobre sua agência. A equipe do Timon responde por e-mail.",
+    "agencyName": "Nome da agência",
+    "firstName": "Nome",
+    "lastName": "Sobrenome",
+    "email": "Endereço de e-mail",
+    "phone": "Telefone",
+    "country": "País",
+    "countryPlaceholder": "Escolha um país",
+    "message": "Mensagem",
+    "optional": "Opcional",
+    "consent": "Concordo que o Timon use estas informações para processar minha candidatura.",
+    "privacyLink": "Política de privacidade",
+    "submit": "Enviar a candidatura",
+    "sending": "Enviando…",
+    "cancel": "Cancelar",
+    "failed": "Não foi possível registrar a candidatura. Tente novamente.",
+    "rejected": "A candidatura foi recusada. Revise os campos e tente novamente.",
+    "error": {
+      "required": "Obrigatório.",
+      "tooLong": "No máximo {max} caracteres.",
+      "singleLine": "Apenas uma linha.",
+      "email": "Digite um endereço de e-mail válido.",
+      "phone": "Apenas dígitos, espaços e + ( ) . -",
+      "country": "Escolha um país.",
+      "consent": "Marque a caixa para se candidatar."
+    }
+  }
 }

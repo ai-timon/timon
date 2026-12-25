@@ -22,7 +22,7 @@ import { NativeViewCover } from './native-view-cover';
 import { useOpenInNewWindow } from './open-window';
 import { useStandaloneApp } from '../components/standalone/standalone-app-context';
 import { useGlassScope } from '../components/glass-scope';
-import { useAgentMenuItem } from '../plugins-client/bots/agent-menu-slot';
+import { useAgentMenuItem } from '../components/agent-editor/agent-menu-slot';
 import { useAgentsView } from './agents-views';
 import { useProviderPage } from '../components/provider-page/provider-page-context';
 import { ProviderSection, ProviderSettingRow } from '../components/provider-page/provider-section';

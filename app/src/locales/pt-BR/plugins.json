@@ -182,14 +182,6 @@
         "label": "Notificações",
         "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Quadro de tarefas: código, revisão, merge e o restante do pipeline. A coluna « TO DO » guarda as ideias que você deixa de lado — o orquestrador nunca pega trabalho ali."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline de código",
-        "description": "Dá a cada tarefa de código seu próprio worktree e branch git, depois a revisa e faz o merge. Exige o plugin Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "Os branches do seu projeto, o checkout e o remoto do GitHub, nos cartões Git do chat. Funciona com ou sem o Kanban; exige o git nesta máquina."
@@ -225,10 +217,6 @@
       "@timon/agents-projects": {
         "label": "Agentes · Projetos",
         "description": "Agentes agrupados por projeto. Pode ser desativado independentemente do canvas."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Seus TIMs e os agentes dos seus projetos, agrupados por equipe e por projeto, com o chat do que você escolher."
       }
     },
     "install": {
@@ -610,6 +598,18 @@
       "company": {
         "label": "Empresa",
         "description": "Organize seus agentes em um organograma editável."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Quadro de tarefas: código, revisão, merge e o restante do pipeline. A coluna « TO DO » guarda as ideias que você deixa de lado — o orquestrador nunca pega trabalho ali."
+      },
+      "kanban-code": {
+        "label": "Pipeline de código",
+        "description": "Dá a cada tarefa de código seu próprio worktree e branch git, depois a revisa e faz o merge. Exige o git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Seus TIMs e os agentes dos seus projetos, agrupados por equipe e por projeto, com o chat do que você escolher."
       }
     }
   },

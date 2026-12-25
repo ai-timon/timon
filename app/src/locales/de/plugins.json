@@ -182,14 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
-      },
-      "@timon/kanban-code": {
-        "label": "Code-Pipeline",
-        "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht das Plugin Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
@@ -225,10 +217,6 @@
       "@timon/agents-projects": {
         "label": "Agenten · Projekte",
         "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       }
     },
     "install": {
@@ -610,6 +598,18 @@
       "company": {
         "label": "Company",
         "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
+      },
+      "kanban-code": {
+        "label": "Code-Pipeline",
+        "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
       }
     }
   },

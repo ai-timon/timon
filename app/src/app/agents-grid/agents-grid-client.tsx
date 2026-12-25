@@ -81,6 +81,7 @@ import { WorkspaceBar } from './workspace-bar';
 import { chosenSection, inWorkspace, resolveWorkspaceChoice, workspaceBarEntries, WORKSPACE_STORAGE_KEY } from './workspace-filter';
 import { WorkspaceSection, startProjectDrag, type SectionGroup, type SectionStats } from './workspace-section';
 import { sharedGet } from '@/lib/shared-read';
+import { isGlobalAgent } from '@/lib/global-agents';
 
 const CORE_POLL_MS = 15_000;
 /** Display order of the secondary roles: the pipeline in reading order (code,
@@ -114,10 +115,6 @@ function isMainAgent(a: Agent): boolean {
 function isFlaggedOrchestrator(a: Agent): boolean {
   return a.orchestrator === true && a.ephemeral !== true;
 }
-
-/** `_main` and the workspace hubs `_main.<ws>`: never attached to a project, so
- *  never a card. They stay reachable in the /agents constellation. */
-export const isGlobalAgent = (name: string) => name === '_main' || name.startsWith('_main.');
 
 /** Projects hidden from the grid. A DISPLAY preference, deliberately local to
  *  the browser: hiding a finished project here must not touch its `status` in

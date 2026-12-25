@@ -32,7 +32,7 @@ import { nameNavPage } from '@/lib/nav-labels';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import type { ClientContext } from './loader';
-import type { WidgetOptions } from './slots';
+import type { PageOptions, WidgetOptions } from './slots';
 import { PACKAGE_SCOPE, PackageScopeContext } from './package-scope';
 
 export type { AppView } from '@/components/plugins-area/connectors/catalogue';
@@ -46,7 +46,14 @@ export { cwdValue } from '@/app/agents-grid/cwd-value';
 export { humanAge, type CwdReport } from '@/app/agents-grid/types';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { default as Link } from 'next/link';
-export { useSearchParams } from 'next/navigation';
+export { usePathname, useRouter, useSearchParams } from 'next/navigation';
+export { SlotRegion, useSlotEntries } from './render';
+export { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+export { MENU_DIMMED } from '@/lib/menu-colours';
+export { accentVars } from '@/lib/accent-color';
+export { autoColor, isIconUrl } from '@/lib/project-visual';
+export { machineLocalStorage } from '@/lib/machines/machine-storage';
+export { useCapabilities } from '@/lib/capabilities';
 export { widgetButtonClass } from '@/components/widget-toolbar';
 export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
@@ -57,9 +64,11 @@ export { Textarea } from '@/components/ui/textarea';
 export { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 export { sharedGet } from '@/lib/shared-read';
 export { copyToClipboard } from '@/lib/clipboard';
-export { activateIslandTab, islandTabOf, useIslandBus } from '@/lib/island-bus';
+export { activateIslandTab, islandTabOf, openIslandTab, setIslandTabParams, useIslandBus, type IslandBusSnapshot } from '@/lib/island-bus';
+export { useInIsland } from '@/components/islands/island-content';
+export { useSeededIslands } from '@/hooks/use-seeded-islands';
 export { ISLAND_ICON_TERMINAL } from '@/lib/island-tab-icons';
-export type { DropRegion, IslandParams } from '@/lib/island-tree';
+export { HOST_ROUTE, newIslandId, type DropRegion, type IslandContent, type IslandLeaf, type IslandParams, type IslandTab, type IslandTree, type TabId } from '@/lib/island-tree';
 export { settingsPath } from '@/lib/settings-path';
 export { detectTerminalPlatform, type TerminalKeyEvent, type TerminalPlatform } from '@/lib/terminal-keys';
 export {
@@ -82,9 +91,14 @@ export const AgentFiles = dynamic(() => import('@/components/chat/file-browser')
 export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
 export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
 export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
+export { ActiveAgentAvatar, AgentAvatar, agentIdentity } from '@/components/agent-avatar';
+export { useActiveAgents } from '@/lib/active-agents';
+export type { ActiveState } from '@/lib/agent-state';
+export { isGlobalAgent } from '@/lib/global-agents';
+export { mainAgentChatMode, useEndedWelcome, type EndedWelcome } from '@/components/onboarding/ended-welcome';
 export { agentLabel } from '@/lib/agent-label';
 export { resolveHierarchy, type HierarchyWorkspace } from '@/lib/hierarchy';
-export { chatHref } from '@/lib/chat-island-params';
+export { CHAT_ISLAND_TYPE, chatHref } from '@/lib/chat-island-params';
 export { ChatLink } from '@/components/chat/chat-link';
 export { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
 export { foldText } from '@/lib/multichat-rail';
@@ -92,6 +106,7 @@ export { loadLayout, saveLayout } from '@/lib/ui-layout-store';
 export { useCan } from '@/hooks/use-me';
 export { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 export { AgentMenuActions, AgentPointerMenu } from '@/components/agent-editor/agent-menu';
+export { AgentMenuSlot } from '@/components/agent-editor/agent-menu-slot';
 
 // The app's own dialogs and fields, fetched when one opens.
 export const DuplicateAgentDialog = dynamic(() => import('@/components/duplicate-agent-dialog').then((m) => m.DuplicateAgentDialog), { ssr: false });
@@ -104,6 +119,10 @@ const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComple
 export function AgentConversation({ agent }: { agent: string }) {
   return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
 }
+
+// The welcome of the main agent, a step of the onboarding a page may host (`mainAgentChatMode` says when).
+export const MainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.MainAgentWelcome), { ssr: false });
+export const EndedMainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.EndedMainAgentWelcome), { ssr: false });
 
 /**
  * Lays down the styles `scripts/build-package.mjs` compiled for a package.
@@ -204,6 +223,8 @@ export type ProductPage = {
   /** Its path. The order, the pins and the hidden entries of a person's menu refer to it. */
   route: string;
   Component: ComponentType;
+  /** How the island workspace paints it. */
+  options?: PageOptions;
   /** Absent: a page reached from elsewhere, without an entry. */
   nav?: { label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string };
 };
@@ -214,10 +235,12 @@ export type ProductPage = {
  * `plugins-client/nav.tsx`).
  */
 export function registerProductPage(ctx: ClientContext, page: ProductPage): void {
-  const { route, Component, nav } = page;
+  const { route, Component, options, nav } = page;
+  // `page` is the product's word, absent from the options a plugin is offered.
+  const slot: Parameters<ClientContext['slots']['register']>[0] & { page?: PageOptions } = { slot: 'page', key: route, page: options };
   ctx.effect(() => whileAllowed(
     (caps) => isPageSurfaceAllowed(caps, route) || isPluginSurfaceAllowed(caps, ctx.id),
-    () => ctx.slots.register({ slot: 'page', key: route }, Component),
+    () => ctx.slots.register(slot, Component),
   ));
   if (!nav) return;
   const { label, icon, order, zone } = nav;
@@ -229,10 +252,10 @@ export function registerProductPage(ctx: ClientContext, page: ProductPage): void
   ));
 }
 
-/** Registers a cockpit card that used to be a module's: hidden with its zone, and from the roles without it. */
-export function registerCockpitCard(ctx: ClientContext, card: { key: string; zone: string; widget: WidgetOptions; Component: ComponentType<WidgetProps> }): void {
+/** Registers a cockpit card that used to be a module's: hidden with its zone, when it has one, and from the roles without it. */
+export function registerCockpitCard(ctx: ClientContext, card: { key: string; zone?: string; widget: WidgetOptions; Component: ComponentType<WidgetProps> }): void {
   ctx.effect(() => whileAllowed(
-    (caps) => isZoneVisible(caps, card.zone) && isWidgetSurfaceAllowed(caps, ctx.id, card.key),
+    (caps) => (!card.zone || isZoneVisible(caps, card.zone)) && isWidgetSurfaceAllowed(caps, ctx.id, card.key),
     // A card with `frame: 'none'` receives `WidgetProps`; the slot types components without props.
     () => ctx.slots.register({ slot: 'cockpit.widget', key: card.key, widget: card.widget }, card.Component as ComponentType),
   ));

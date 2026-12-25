@@ -3128,7 +3128,12 @@ export function watchMissionComplete(): () => void {
     const closed = autoCloseTask(task, ev.missionId);
     console.log(`[dispatcher] task ${task.id} → ${closed} (mission ${ev.missionId})`);
   };
-  bus.on('event', onBusEvent);
+  // FIRST consumer of `mission_complete`, whatever mounted before: this is what
+  // turns a suffered death into BLOCKED, and the wake loop (`@timon/missions`,
+  // always mounted) reads the task's status when its own turn comes. Prepended
+  // and not merely started early, so that a board installed on a daemon already
+  // running takes the same place.
+  bus.prependListener('event', onBusEvent);
   return () => void bus.off('event', onBusEvent);
 }
 

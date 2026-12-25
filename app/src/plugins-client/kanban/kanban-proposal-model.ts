@@ -2,7 +2,7 @@
  * A Kanban pipeline or step template an agent proposes
  * (`kanban_pipeline_propose`, `kanban_step_propose`), as the card in the
  * conversation reads it. Mirror of the payload the daemon stores
- * (`orchestrator/src/plugins-bundled/kanban/kanban-proposals.ts`): the two
+ * (`orchestrator/src/kanban/proposals.ts`): the two
  * packages are separate, no import possible. Pure: tested without a DOM.
  *
  * The daemon checked the proposal as a save would and stores it on the
