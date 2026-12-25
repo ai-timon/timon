@@ -353,6 +353,18 @@
       "notifications": {
         "label": "Notifications",
         "description": "L'endroit où vos agents vous alertent dans Timon."
+      },
+      "telemetry": {
+        "label": "Statistiques d’usage",
+        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Lance du travail à une heure donnée ou quand un événement survient."
       }
     },
     "modules": {
@@ -408,14 +420,6 @@
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Lance du travail à une heure donnée ou quand un événement survient."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
-      },
       "@timon/browser-embedded": {
         "label": "Navigateur embarqué",
         "description": "Un navigateur propre à chaque projet, dans Timon."
@@ -431,10 +435,6 @@
       "@timon/marketplace": {
         "label": "Catalogue de plugins",
         "description": "Le catalogue de plugins en ligne. Éteint, Timon ne le contacte jamais."
-      },
-      "@timon/telemetry": {
-        "label": "Statistiques d’usage",
-        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
       },
       "@timon/machines": {
         "label": "Machines",

@@ -5,6 +5,8 @@ sidebar_position: 4.6
 
 A workflow is a graph you draw in **Workflows**: triggers start it, agents, conditions and actions run in turn, and every run shows what each node did. You build it on a draft, **Publish** it to freeze a version, and runs always execute a published version (or the draft, when you run the draft explicitly).
 
+Workflows is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Your workflows and their runs are kept: a run in progress waits, and goes on when the plugin is back.
+
 ## Nodes
 
 The **Add** palette lists every node type the daemon knows, grouped by family: triggers, agents, logic, actions, human, memory and output. A node has one input and one or more output ports; an edge leaves a port and enters the next node.

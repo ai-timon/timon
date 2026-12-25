@@ -194,7 +194,7 @@ test('widget:skills-widget and widget:mcp-widget open their card only; widget:ag
 test('every card of the chat rails is opened by its own widget grant, not by the page of its module', async () => {
   const { toPublicBundled } = await import('./plugins/public.js');
   const row = (id: string) => ({ id, tier: 'std' as const, active: true, reason: null, missing: [], wanted: 'auto' as const });
-  const modules = ['@timon/missions', '@timon/workflows'];
+  const modules = ['@timon/missions', '@timon/projects'];
   const gallery = modules.map((id) => toPublicBundled(row(id)));
   for (const id of modules) {
     const short = id.slice('@timon/'.length);
@@ -365,6 +365,19 @@ test('a grant for the former Routines page holds without the routines package', 
   const view = surfacesForViewer({ ...ada, permissions: ['page:/routines'] }, []);
   assert.ok(view.all !== true && view.pages.includes('/routines'));
   assert.equal((await import('./users/permission-catalog.js')).surfaceActions([]).filter((a) => a.permission === 'page:/routines').length, 1);
+});
+
+test('a role written for the former Routines page still receives the code of the page it became', () => {
+  const page = (id: string, route: string | null): PluginPublic => ({ ...kanban, id, source: 'third-party', kind: ['page'], route, slots: ['nav.item', 'page'] });
+  for (const permission of ['page:/routines', 'nav:routines']) {
+    const viewer = { ...ada, permissions: [permission] };
+    for (const plugin of [page('triggers', '/triggers'), page('routines', null)]) {
+      assert.equal(pluginVisible(plugin, viewer), true, `${plugin.id} with ${permission}`);
+      assert.equal(thirdPartyAssetVisible(viewer, plugin.id), true, `${plugin.id} with ${permission}`);
+      assert.equal(thirdPartyPluginVisible(viewer, plugin.id), false, 'its host half stays behind `plugin:<id>`');
+    }
+    assert.equal(pluginVisible(page('workflows', '/workflows'), viewer), false);
+  }
 });
 
 test('attachSurfaces keeps the original payload and adds `surfaces`', () => {

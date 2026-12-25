@@ -178,14 +178,6 @@
         "label": "Projekty",
         "description": "Rejestr projektów: cwd, role i przypisanie folderu do agenta."
       },
-      "@timon/triggers": {
-        "label": "Wyzwalacze",
-        "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
-      },
-      "@timon/workflows": {
-        "label": "Przepływy",
-        "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -197,10 +189,6 @@
       "@timon/marketplace": {
         "label": "Katalog wtyczek",
         "description": "Przegląda podpisany przez Timon katalog wtyczek online na timon-ai.com i przechowuje go do użytku offline. Po wyłączeniu nic nie łączy się ze stroną, a Marketplace pokazuje tylko zainstalowane wtyczki."
-      },
-      "@timon/telemetry": {
-        "label": "Statystyki użycia",
-        "description": "Wysyła anonimowe statystyki użycia do zespołu Timon: które funkcje są używane, jak przebiegają tury, gdzie zatrzymuje się konfiguracja. Nigdy twoje treści, nazwy ani ścieżki. Można to wyłączyć w ustawieniach Prywatność."
       },
       "@timon/machines": {
         "label": "Maszyny",
@@ -610,6 +598,18 @@
       "notifications": {
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
+      },
+      "telemetry": {
+        "label": "Statystyki użycia",
+        "description": "Wysyła anonimowe statystyki użycia do zespołu Timon: które funkcje są używane, jak przebiegają tury, gdzie zatrzymuje się konfiguracja. Nigdy twoje treści, nazwy ani ścieżki. Można to wyłączyć w ustawieniach Prywatność."
+      },
+      "workflows": {
+        "label": "Przepływy",
+        "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
+      },
+      "triggers": {
+        "label": "Wyzwalacze",
+        "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
       }
     }
   },

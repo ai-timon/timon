@@ -83,8 +83,6 @@ test('the daemon\'s menu mirror (`NAV_PAGES`) lists every entry the product regi
       return href;
     });
   });
-  // The entry registered by hand (`triggers.tsx`).
-  registered.push('/triggers');
   // The entries that come with an official package.
   const { officialPackages } = await import('../../../scripts/official-packages.mjs');
   for (const name of officialPackages()) {

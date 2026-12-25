@@ -13,8 +13,6 @@ import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
 import { kanbanClient } from './kanban';
-import { routinesClient } from './triggers/stand-in';
-import { triggersClient } from './triggers';
 import { remoteAccessClient } from './mcp-remote-access';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
@@ -23,14 +21,12 @@ import { providerClaudeClient } from './provider-claude';
 import { providerAcpClient } from './provider-acp';
 import { corePluginsClient } from './plugins';
 import { marketplaceClient } from './marketplace';
-import { workflowsClient } from './workflows';
 import { localDictationClient } from './local-dictation';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
 import { browserEmbeddedClient } from './browser-embedded';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
-import { telemetryClient } from './telemetry';
 import { updatesClient } from './updates';
 
 export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
@@ -40,8 +36,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreMissionsClient,
   projectsClient,
   kanbanClient,
-  triggersClient,
-  routinesClient,
   remoteAccessClient,
   coreSettingsClient,
   coreSecretsClient,
@@ -50,13 +44,11 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   providerAcpClient,
   corePluginsClient,
   marketplaceClient,
-  workflowsClient,
   localDictationClient,
   filesWidgetClient,
   browserEmbeddedClient,
   widgetCardIslandClient,
   machinesClient,
   chromeExtensionClient,
-  telemetryClient,
   updatesClient,
 ];

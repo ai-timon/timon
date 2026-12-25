@@ -20,16 +20,17 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import {
-  isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
+  isModuleOn, isNavSurfaceAllowed, isPageSurfaceAllowed, isPluginSurfaceAllowed, isWidgetSurfaceAllowed, isZoneVisible, moduleOptions, onCapabilities,
   type Capabilities,
 } from '@/lib/capabilities';
 import type { AppCardCategory } from '@/components/app-card/app-card-context';
 import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/catalogue';
 import { chatHref, chatIslandContent } from '@/lib/chat-island-params';
-import { t } from '@/lib/i18n';
 import { openInIsland } from '@/lib/island-bus';
 import { useAfterConversation } from '@/lib/load-priority';
+import { hasKey, t } from '@/lib/i18n';
 import { nameNavPage } from '@/lib/nav-labels';
+import { unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import { useCapabilities } from '@/lib/capabilities';
@@ -39,11 +40,39 @@ import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
 import { AGENTS_VIEW_SLOT, type AgentsViewOptions, type PageOptions, type WidgetOptions } from './slots';
 
+export { default as Link } from 'next/link';
+export { usePathname, useRouter } from 'next/navigation';
+export { useChatRail } from '@/components/chat/chat-rails';
+export { ChatLink } from '@/components/chat/chat-link';
+export type { ModelPick } from '@/components/model-picker';
+export { SegControl } from '@/components/seg-control';
+export { parseJsonList } from '@/components/task-form/task-form-model';
+export { useColorScheme } from '@/components/theme-provider';
+export { formatDuration, formatTokens, safeJson, type TraceSpan } from '@/components/trace/format';
+export { RunStatusBadge } from '@/components/trace/run-status-badge';
+export type { TraceGroup } from '@/components/trace/trace-panel';
+export { Badge } from '@/components/ui/badge';
+export { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+export { Textarea } from '@/components/ui/textarea';
+export { useWorkspaceLayout } from '@/components/workspace-layout-provider';
+export { useStoredLayout } from '@/hooks/use-stored-layout';
+export { pickableServers, type AccountConnectorsState } from '@/lib/account-connectors';
+export { useAgentLabels } from '@/lib/agent-label';
+export type { BackendCatalog } from '@/lib/backends';
+export { isModuleExplicitlyOn, isModuleOn, useCapabilities } from '@/lib/capabilities';
+export { chatMissionHref } from '@/lib/chat-island-params';
+export { dateTimeFormat } from '@/lib/intl';
+export { machineSessionStorage } from '@/lib/machines/machine-storage';
+export { planPipelineOptions, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
+export { sharedGet } from '@/lib/shared-read';
+export { taskModelPick } from '@/lib/task-model-pick';
+export { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
+export { workspaceRowHandover } from '@/lib/workspace-route';
+export type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
 export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 export { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 export { annotationElementLabel, newestBrowserAnnotation, updateBrowserAnnotationState } from '@/lib/browser-annotations';
 export { replaceBrowserRecording } from '@/lib/browser-recording';
-export { useAgentLabels } from '@/lib/agent-label';
 export { annotationPageLabel } from '@/lib/annotation-card';
 export { readAnnotationAttachment } from '@/lib/annotation-attachment';
 export { cwdValue } from '@/lib/cwd-value';
@@ -67,28 +96,27 @@ export { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
 export { defaultLookFor } from '@/components/mascot/agent-look';
 export { resolveRole } from '@/lib/roles';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
-export { default as Link } from 'next/link';
-export { usePathname, useRouter, useSearchParams } from 'next/navigation';
 export { renderSlotEntries, SlotRegion, useSlotEntries } from './render';
-export { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+export { useSearchParams } from 'next/navigation';
 export { MENU_DIMMED, MENU_FOLLOWS } from '@/lib/menu-colours';
 export { accentVars } from '@/lib/accent-color';
 export { autoColor, isIconUrl } from '@/lib/project-visual';
 export { machineLocalStorage } from '@/lib/machines/machine-storage';
-export { useCapabilities } from '@/lib/capabilities';
 export { widgetButtonClass } from '@/components/widget-toolbar';
 export { useChatMcp, useChatSkills } from '@/components/chat/chat-rails';
 export { toast } from 'sonner';
 export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-context-menu';
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
-export { Badge } from '@/components/ui/badge';
-export { Textarea } from '@/components/ui/textarea';
 export { apiErrorMessage, apiErrorMessageOrNull, responseErrorMessage } from '@/lib/api-error';
-export { sharedGet } from '@/lib/shared-read';
 export { copyToClipboard } from '@/lib/clipboard';
 export { TonePill } from '@/components/provider-page/provider-status-pill';
 // The chat names the account behind a Google result: read again after one is connected or removed.
 export { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
+// The onboarding reads and writes the same choice.
+export {
+  PRIVACY_DOCS_URL, fetchTelemetryPreference, putTelemetryPreference, telemetryStatusText, type TelemetryPreferenceView,
+} from '@/lib/telemetry-preference';
+export { reportUsage, usageSurface, type UsageEvent, type UsageSurface } from '@/lib/usage-events';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
 export { useAccess, useProviderAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';
@@ -110,7 +138,6 @@ export {
   TERMINAL_SHOWN_EVENT, fetchTerminalStatus, onTerminalOpen, openTerminalWindow, scopeFromKey, scopeKey,
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
-export { useColorScheme } from '@/components/theme-provider';
 // A notification as the Agents page's rail and the notification centre both paint it.
 export { CopyNotificationButton } from '@/components/notifications/copy-notification-button';
 export { NotificationIconBadge, NotificationKindBadge, UrgentPill } from '@/components/notifications/notification-icon';
@@ -136,6 +163,18 @@ export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
 
+// Loaded on demand: every page of the app loads this kit.
+/** A conversation, as the chat page shows it, inside a screen of the package. */
+export const ConversationView = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+/** The choice of several values by name: skills, servers. */
+export const ChipToggles = dynamic(() => import('@/components/task-form/task-form-parts').then((m) => m.ChipToggles), { ssr: false });
+/** The model of one step, and the browser profile it may use. */
+export const ModelPickerPopover = dynamic(() => import('@/components/model-picker').then((m) => m.ModelPickerPopover), { ssr: false });
+export const BrowserProfileSelect = dynamic(() => import('@/components/browser-profile-select').then((m) => m.BrowserProfileSelect), { ssr: false });
+/** What agents did, step by step: spans already read, or those of one mission, read as it goes. */
+export const TraceTimeline = dynamic(() => import('@/components/trace/trace-panel').then((m) => m.TraceTimeline), { ssr: false });
+export const MissionSpansTimeline = dynamic(() => import('@/components/trace/mission-spans-timeline').then((m) => m.MissionSpansTimeline), { ssr: false });
+
 /** The file tree of an agent's folder, fetched when it first paints. Its files open in the app's viewer. */
 export const AgentFiles = dynamic(() => import('@/components/chat/file-browser').then((m) => m.FileBrowser), { ssr: false });
 
@@ -150,7 +189,6 @@ export { mainAgentChatMode, useEndedWelcome, type EndedWelcome } from '@/compone
 export { agentLabel } from '@/lib/agent-label';
 export { resolveHierarchy, type HierarchyWorkspace } from '@/lib/hierarchy';
 export { CHAT_ISLAND_TYPE, chatHref } from '@/lib/chat-island-params';
-export { ChatLink } from '@/components/chat/chat-link';
 export { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
 export { foldText } from '@/lib/multichat-rail';
 export { loadLayout, saveLayout } from '@/lib/ui-layout-store';
@@ -167,7 +205,6 @@ export const PoleDialog = dynamic(() => import('@/app/agents/pole-dialog').then(
 export const LogoField = dynamic(() => import('@/components/logo-field').then((m) => m.LogoField), { ssr: false });
 
 const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComplet: boolean }>(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
-
 /** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
 export function AgentConversation({ agent }: { agent: string }) {
   return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
@@ -258,6 +295,19 @@ export function whileZoneVisible(zone: string, show: () => () => void): () => vo
   return whileAllowed((caps) => isZoneVisible(caps, zone), show);
 }
 
+/** A pipeline's name: a built-in's in the person's language, a person's own as they wrote it. */
+export function pipelineOptionName(option: Pick<PlanPipelineOption, 'id' | 'name' | 'builtin'>): string {
+  const key = `kanbanPipelines.builtinName.${option.id}`;
+  return option.builtin && hasKey(key) ? t(key) : option.name;
+}
+
+/** Why a pipeline cannot run in the project it was judged for; `null` when it can. */
+export function pipelineRefusal(option: PlanPipelineOption): string | null {
+  if (!option.unavailable) return null;
+  const { key, vars } = unavailableText(option.unavailable);
+  return t(key, vars);
+}
+
 /** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */
 export function registerDefaultOccupant(ctx: ClientContext, slot: string, Component: ComponentType): void {
   // `fallback` is the product's word, absent from the options a plugin is offered.
@@ -280,7 +330,21 @@ export function usePageAddress(): { params: URLSearchParams; go: (href: string, 
  * read under the id it had as a module. Held back until that is known.
  */
 export function whileModuleOption(ctx: ClientContext, module: string, option: string, surfaces: (held: ClientContext) => void): void {
-  ctx.effect(() => whileAllowed((caps) => moduleOptions(caps, module)[option] === true, () => {
+  holdWhile(ctx, (caps) => moduleOptions(caps, module)[option] === true, surfaces);
+}
+
+/**
+ * Keeps surfaces up while another module is off or gone, for a package that
+ * stands in for its page. Held back until that is known: both would claim the
+ * same address.
+ */
+export function whileModuleOff(ctx: ClientContext, module: string, surfaces: (held: ClientContext) => void): void {
+  holdWhile(ctx, (caps) => caps !== null && !isModuleOn(caps, module), surfaces);
+}
+
+/** `surfaces` through a context whose effects leave as soon as the capabilities no longer allow them. */
+function holdWhile(ctx: ClientContext, allowed: (caps: Capabilities | null) => boolean, surfaces: (held: ClientContext) => void): void {
+  ctx.effect(() => whileAllowed(allowed, () => {
     const leaves: Array<() => void> = [];
     surfaces({ ...ctx, effect: (setup) => { const leave = setup(); if (leave) leaves.push(leave); } });
     return () => { for (const leave of leaves.splice(0).reverse()) leave(); };
@@ -297,6 +361,8 @@ export type ProductPage = {
   /** Its path. The order, the pins and the hidden entries of a person's menu refer to it. */
   route: string;
   Component: ComponentType;
+  /** The addresses it had before: a grant written for one still opens it, and its entry is lit there too. */
+  formerRoutes?: string[];
   /** How the island workspace paints it. */
   options?: PageOptions;
   /** Absent: a page reached from elsewhere, without an entry. */
@@ -309,19 +375,19 @@ export type ProductPage = {
  * `plugins-client/nav.tsx`).
  */
 export function registerProductPage(ctx: ClientContext, page: ProductPage): void {
-  const { route, Component, options, nav } = page;
+  const { route, Component, options, nav, formerRoutes = [] } = page;
   // `page` is the product's word, absent from the options a plugin is offered.
   const slot: Parameters<ClientContext['slots']['register']>[0] & { page?: PageOptions } = { slot: 'page', key: route, page: options };
   ctx.effect(() => whileAllowed(
-    (caps) => isPageSurfaceAllowed(caps, route) || isPluginSurfaceAllowed(caps, ctx.id),
+    (caps) => [route, ...formerRoutes].some((path) => isPageSurfaceAllowed(caps, path)) || isPluginSurfaceAllowed(caps, ctx.id),
     () => ctx.slots.register(slot, Component),
   ));
   if (!nav) return;
   const { label, icon, order, zone } = nav;
   ctx.effect(() => nameNavPage(route, label));
-  const Entry = () => createElement(NavLink, { href: route, label: label(), icon });
+  const Entry = () => createElement(NavLink, { href: route, label: label(), icon, activeRoutes: formerRoutes });
   ctx.effect(() => whileAllowed(
-    (caps) => isZoneVisible(caps, zone) && isNavSurfaceAllowed(caps, route, ctx.id),
+    (caps) => isZoneVisible(caps, zone) && [route, ...formerRoutes].some((path) => isNavSurfaceAllowed(caps, path, ctx.id)),
     () => ctx.slots.register({ slot: 'nav.item', key: route, order }, Entry),
   ));
 }

@@ -178,14 +178,6 @@
         "label": "Progetti",
         "description": "Registro dei progetti: cwd, ruoli e associazione tra una cartella e un agente."
       },
-      "@timon/triggers": {
-        "label": "Trigger",
-        "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
-      },
-      "@timon/workflows": {
-        "label": "Workflow",
-        "description": "Flussi di automazione visuali, esecuzioni e la loro traccia completa."
-      },
       "@timon/browser-embedded": {
         "label": "Browser integrato",
         "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
@@ -197,10 +189,6 @@
       "@timon/marketplace": {
         "label": "Catalogo dei plugin",
         "description": "Sfoglia il catalogo online dei plugin su timon-ai.com, firmato da Timon, e lo conserva per l'uso offline. Disattivato, nulla contatta il sito e Marketplace elenca solo i plugin installati."
-      },
-      "@timon/telemetry": {
-        "label": "Statistiche d’uso",
-        "description": "Invia statistiche d’uso anonime al team di Timon: quali funzioni si usano, come vanno i turni, dove si ferma la configurazione. Mai i tuoi contenuti, nomi o percorsi. Si può disattivare nelle impostazioni Privacy."
       },
       "@timon/machines": {
         "label": "Macchine",
@@ -610,6 +598,18 @@
       "notifications": {
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
+      },
+      "telemetry": {
+        "label": "Statistiche d’uso",
+        "description": "Invia statistiche d’uso anonime al team di Timon: quali funzioni si usano, come vanno i turni, dove si ferma la configurazione. Mai i tuoi contenuti, nomi o percorsi. Si può disattivare nelle impostazioni Privacy."
+      },
+      "workflows": {
+        "label": "Workflow",
+        "description": "Flussi di automazione visuali, esecuzioni e la loro traccia completa."
+      },
+      "triggers": {
+        "label": "Trigger",
+        "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
       }
     }
   },

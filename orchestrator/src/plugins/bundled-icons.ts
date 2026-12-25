@@ -41,10 +41,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
     '<path d="M3.5 9a2 2 0 0 1 2-2H9l2 2h7.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M6.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5H18a1.5 1.5 0 0 1 1.5 1.5V9"/>',
   '@timon/chrome-extension':
     '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/><path d="M17 9h.01"/>',
-  '@timon/triggers':
-    '<path d="M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z"/>',
-  '@timon/workflows':
-    '<rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h6M6 9v2.5A1.5 1.5 0 0 0 7.5 13H12v2M18 9v2.5a1.5 1.5 0 0 1-1.5 1.5H12"/>',
   '@timon/browser-embedded':
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><path d="M6 6.3h.01M8.3 6.3h.01"/><circle cx="12" cy="14.3" r="3.6"/><path d="M8.4 14.3h7.2M12 10.7c.9 1 1.4 2.3 1.4 3.6s-.5 2.6-1.4 3.6c-.9-1-1.4-2.3-1.4-3.6s.5-2.6 1.4-3.6z"/>',
   '@timon/web-app':
@@ -56,8 +52,6 @@ export const BUNDLED_ICONS: Readonly<Record<string, string>> = Object.freeze({
   '@timon/marketplace':
     '<path d="M4 9.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9.5"/><path d="M3 9.5L5 4h14l2 5.5a2.5 2.5 0 0 1-4.5 1.5 2.5 2.5 0 0 1-4.5 0 2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 9.5z"/><path d="M10 20v-5h4v5"/>',
   // A bar chart under an eye-less pulse: usage counted, nothing read.
-  '@timon/telemetry':
-    '<path d="M4 20h16"/><path d="M6.5 20v-5M11 20v-9M15.5 20v-6.5M20 20V7"/><path d="M4 9l4.5-4 4 3 5-4.5"/>',
   // Two computers, one link: the fleet of machines.
   '@timon/machines':
     '<rect x="2.5" y="4" width="8.5" height="6.5" rx="1.2"/><path d="M5 13.5h3.5M6.75 10.5v3"/><rect x="13" y="10" width="8.5" height="6.5" rx="1.2"/><path d="M15.5 19.5h3.5M17.25 16.5v3"/><path d="M11 7.25h2.5a1.5 1.5 0 0 1 1.5 1.5V10"/>',

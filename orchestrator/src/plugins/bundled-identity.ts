@@ -178,11 +178,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // (`page:/projects`) still opens the module's card.
   '@timon/projects': identity(['page', 'widget'], { route: '/projects', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
-  // The Triggers page (TODO #216) is the former Routines page, renamed:
-  // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
-  // page stands in for the `routines` package when `@timon/triggers` is off.
-  '@timon/triggers': page('/triggers'),
-  '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
@@ -190,8 +185,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/updates': identity('behavior', { slots: ['notices', 'updates.dialog'] }),
   // Its client half is the default occupant of a catalog card and of a plugin's page in the app.
   '@timon/marketplace': identity('behavior', { slots: ['marketplace.card', 'marketplace.page'] }),
-  // Its client half paints the Privacy pane of the settings.
-  '@timon/telemetry': identity('behavior', { slots: ['settings.section'] }),
   // Host half only for now: the settings page and the switcher come with its client half (P3d).
   '@timon/machines': identity('behavior'),
 });

@@ -37,7 +37,39 @@ const fromApp = createRequire(join(ROOT, 'app', 'package.json'));
 const PLATFORM = ['react', 'react-dom', '@timon/ui', '@timon/api', '@timon/theme', '@timon/navigate', '@timon/system'];
 
 /** Libraries of the app a package may bundle, the parts it uses only. */
-const FROM_APP = ['lucide-react', 'three', 'd3-force-3d', '@xterm/xterm', '@xterm/addon-fit'];
+const FROM_APP = ['lucide-react', 'three', 'd3-force-3d', '@xterm/xterm', '@xterm/addon-fit', '@xyflow/react'];
+
+/**
+ * React as a bundled library asks for it, over the one React the platform
+ * serves: that one has no `react/jsx-runtime`, and a CommonJS file cannot
+ * `require` a module the browser fetches.
+ */
+const REACT_FOR_LIBRARIES = {
+  name: 'react-for-libraries',
+  setup(b) {
+    b.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({ path: 'jsx-runtime', namespace: 'react-for-libraries' }));
+    b.onResolve({ filter: /^react$/ }, ({ kind }) => (kind === 'require-call' ? { path: 'react', namespace: 'react-for-libraries' } : null));
+    b.onLoad({ filter: /^jsx-runtime$/, namespace: 'react-for-libraries' }, () => ({ contents: [
+      `import { createElement, Fragment } from 'react';`,
+      `export { Fragment };`,
+      `export const jsx = (type, props, key) => createElement(type, key === undefined ? props : { ...props, key });`,
+      `export const jsxs = jsx;`,
+    ].join('\n') }));
+    b.onLoad({ filter: /^react$/, namespace: 'react-for-libraries' }, () => ({ contents: [
+      `import React from 'react';`,
+      `export const { useDebugValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = React;`,
+    ].join('\n') }));
+  },
+};
+
+/** How the browser half is compiled. */
+const BROWSER = {
+  platform: 'browser', external: PLATFORM,
+  define: { 'process.env.NODE_ENV': '"production"' },
+  jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
+  loader: { '.css': 'text' },
+  alias: Object.fromEntries(FROM_APP.map((name) => [name, join(ROOT, 'app', 'node_modules', name)])),
+};
 
 /** What a part loaded on demand is called in `lib/`; the daemon serves these names only. */
 const isPart = (name) => /^client-.+-[A-Z0-9]{8}\.js$/.test(name);
@@ -53,12 +85,18 @@ async function tailwindConfig() {
   return module.exports.default ?? module.exports;
 }
 
+/** The packages whose sources this one compiles into itself (`'../../<name>/src/…'`): their classes are its own too. */
+function borrowed(dir) {
+  const sources = readdirSync(join(dir, 'src')).filter((name) => /\.tsx?$/.test(name)).map((name) => readFileSync(join(dir, 'src', name), 'utf8'));
+  return [...new Set(sources.flatMap((text) => [...text.matchAll(/'\.\.\/\.\.\/([\w-]+)\/src\//g)].map((match) => join(dir, '..', match[1]))))].sort();
+}
+
 export async function packageStyles(dir, id) {
   const postcss = fromApp('postcss');
   const tailwind = fromApp('tailwindcss');
   const scope = `[data-timon-plugin="${id}"]`;
   const config = await tailwindConfig();
-  const content = [join(dir, 'src').split('\\').join('/') + '/**/*.{ts,tsx}'];
+  const content = [dir, ...borrowed(dir)].map((source) => join(source, 'src').split('\\').join('/') + '/**/*.{ts,tsx}');
   const { root } = await postcss([tailwind({ ...config, content, important: scope })]).process('@tailwind utilities;', { from: undefined });
   const underMedia = (rule) => {
     for (let node = rule.parent; node && node.type !== 'root'; node = node.parent) if (node.type === 'atrule' && node.name === 'media') return true;
@@ -97,14 +135,29 @@ export async function buildPackage(dir) {
       ...common, entryPoints: ['src/client.tsx'], outdir: 'lib', splitting: true, chunkNames: 'client-[name]-[hash]',
       // An address and not a relative path: `client.js` is itself served under `/<id>?rev=…`.
       publicPath: `/api/ui/plugin-bundles/${timon.id}`,
-      platform: 'browser', external: PLATFORM, plugins: [styles],
-      jsx: 'transform', jsxFactory: 'createElement', jsxFragment: 'Fragment',
-      loader: { '.css': 'text' },
-      alias: Object.fromEntries(FROM_APP.map((name) => [name, join(ROOT, 'app', 'node_modules', name)])),
+      ...BROWSER, plugins: [REACT_FOR_LIBRARIES, styles],
     });
     for (const file of outputFiles) outputs[`lib/${basename(file.path)}`] = file.text;
   }
   return outputs;
+}
+
+/** Files of the browser half in one module, compiled as the package is but without its styles, for a test of what its screens are made of. */
+export async function buildSources(dir, files) {
+  const { build } = fromApp('esbuild');
+  const noStyles = {
+    name: 'no-styles',
+    setup(b) {
+      b.onResolve({ filter: /^timon:styles$/ }, () => ({ path: 'styles', namespace: 'timon' }));
+      b.onLoad({ filter: /.*/, namespace: 'timon' }, () => ({ contents: '', loader: 'text' }));
+    },
+  };
+  const { outputFiles } = await build({
+    absWorkingDir: dir, bundle: true, write: false, format: 'esm', target: 'es2022', charset: 'utf8', logLevel: 'silent',
+    stdin: { contents: files.map((file) => `export * from './src/${file}';`).join('\n'), resolveDir: dir, loader: 'ts' },
+    ...BROWSER, plugins: [REACT_FOR_LIBRARIES, noStyles],
+  });
+  return outputFiles[0].text;
 }
 
 /** The parts of an earlier build, that this one no longer writes. */

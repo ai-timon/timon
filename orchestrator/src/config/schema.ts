@@ -402,7 +402,7 @@ export const AuthThrottleSchema = z.object({
 });
 
 /**
- * Anonymous usage statistics (`@timon/telemetry`). The value accepts anything
+ * Anonymous usage statistics (the `telemetry` package). The value accepts anything
  * on purpose: a typed one would refuse the whole file over a `null` or a
  * `"maybe"`, while the telemetry itself (`parseToggle`) reads anything that is
  * not a clear yes or no as NO. Fail-closed for this switch, without taking the

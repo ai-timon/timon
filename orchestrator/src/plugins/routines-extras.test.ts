@@ -34,7 +34,8 @@ const { registerRoutes: registerRoutineRoutes } = await import('../../../plugins
 const { useTimon } = await import('../../../plugins/routines/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('routines'));
-const { registerRoutes: registerTriggerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes: registerTriggerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { dbApi } = await import('../db.js');
 const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('../users/session.js');

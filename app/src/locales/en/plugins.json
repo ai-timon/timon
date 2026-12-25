@@ -353,6 +353,18 @@
       "notifications": {
         "label": "Notifications",
         "description": "Where your agents alert you inside Timon."
+      },
+      "telemetry": {
+        "label": "Usage statistics",
+        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Draw a chain of steps and follow each run."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Starts work on a schedule or when something happens."
       }
     },
     "modules": {
@@ -408,14 +420,6 @@
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
       },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Starts work on a schedule or when something happens."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Draw a chain of steps and follow each run."
-      },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
         "description": "A browser of its own for each project, inside Timon."
@@ -431,10 +435,6 @@
       "@timon/marketplace": {
         "label": "Plugin catalog",
         "description": "The online plugin catalog. Turned off, Timon never contacts it."
-      },
-      "@timon/telemetry": {
-        "label": "Usage statistics",
-        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
       },
       "@timon/machines": {
         "label": "Machines",

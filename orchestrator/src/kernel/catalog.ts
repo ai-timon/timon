@@ -29,18 +29,12 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
-  { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std' },
-  // No `dependsOn`: workflows only inject core services and spawn their own
-  // missions; the trigger action follows `triggers` through an optional sub-fiber.
-  { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },
   { id: '@timon/browser-embedded', name: './plugins-bundled/browser-embedded/index.js', tier: 'opt', requires: [] },
   { id: '@timon/web-app', name: './plugins-bundled/web-app/index.js', tier: 'std' },
   // Whether a newer Timon is published (docs/AUTO-UPDATE.md); TIMON_UPDATES_CHECK turns the request off.
   { id: '@timon/updates', name: './plugins-bundled/updates/index.js', tier: 'std' },
   // The online plugin catalog (docs/MARKETPLACE-CDC.md §6.1): off, nothing contacts the site.
   { id: '@timon/marketplace', name: './plugins-bundled/marketplace/index.js', tier: 'std' },
-  // Anonymous product analytics (docs/TELEMETRY.md); its own setting turns the sending off.
-  { id: '@timon/telemetry', name: './plugins-bundled/telemetry/index.js', tier: 'std' },
   // The fleet of machines (TODO #329): keeps device tokens to other daemons in
   // the vault, so it is off until the user switches it on. Paid licences only
   // (the maintainer, 25/10/2026): never part of the Free composition.
