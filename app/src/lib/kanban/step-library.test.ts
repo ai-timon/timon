@@ -7,15 +7,22 @@
  * saved as a new version from the one it was read at; a field taken away is
  * reset, a refusal lands on its field, a delete refused names its pipelines.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { toast } from 'sonner';
 import { waitUntil } from '../test-wait';
-import { templateBody, templateChanged, type StepTemplateView } from '../../../../plugins/kanban/src/step-library-api';
-import { changeTemplateAgentType, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } from '../../../../plugins/kanban/src/step-library-model';
+import type { StepTemplateView } from '../../../../plugins/kanban/src/step-library-api';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { templateBody, templateChanged } = {} as typeof import('../../../../plugins/kanban/src/step-library-api');
+let { changeTemplateAgentType, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } = {} as typeof import('../../../../plugins/kanban/src/step-library-model');
+before(async () => {
+  ({ templateBody, templateChanged } = await boardSource('step-library-api'));
+  ({ changeTemplateAgentType, stepOfTemplate, switchExecutor, templateIssues, templateOfStep } = await boardSource('step-library-model'));
+});
 
 /** The daemon's built-in templates, as `GET /api/kanban/steps` answers them. */
 async function builtins(): Promise<StepTemplateView[]> {

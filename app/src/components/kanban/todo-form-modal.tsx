@@ -17,7 +17,7 @@ import { effectiveProgress } from '@/lib/project-todo-tags';
 import {
   deleteTodoAttachment, listTodoAttachments, todoAttachmentUrl, uploadTodoAttachment,
 } from '@/lib/task-attachments';
-import { SlotSingle } from '@/lib/plugin-host/render';
+import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { TODO_FORM_SLOT } from '@/lib/plugin-host/slots';
 import {
   TodoFormProvider, type TodoFormAttachments, type TodoFormBody, type TodoFormSubmitResult, type TodoFormValue,
@@ -62,7 +62,7 @@ async function submitTodo(item: ProjectTodo | null, body: TodoFormBody): Promise
   }
 }
 
-export function TodoFormModal({ item, defaultProject, onSaved, onDelete, onClose }: TodoFormModalProps): ReactElement {
+export function TodoFormModal({ item, defaultProject, onSaved, onDelete, onClose }: TodoFormModalProps): ReactElement | null {
   const titleId = useId();
   const latest = useRef({ onSaved, onDelete, onClose });
   latest.current = { onSaved, onDelete, onClose };
@@ -112,8 +112,10 @@ export function TodoFormModal({ item, defaultProject, onSaved, onDelete, onClose
     titleId,
   }), [item, defaultProject, attachments, refresh, finish, close, titleId, onDelete]);
 
-  // The product's form is the `kanban` package's: without it nothing opens this
-  // modal, an idea is read from the package's own routes.
+  // The product's form comes with the `kanban` package. Without it, and with no
+  // plugin's in its place, there is no form to frame.
+  const empty = useSlotEntries(TODO_FORM_SLOT).length === 0;
+  if (empty) return null;
   return (
     <DetailFrame labelledBy={titleId} onClose={close}>
       <TodoFormProvider value={value}>

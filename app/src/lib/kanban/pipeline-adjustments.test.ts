@@ -5,19 +5,29 @@
  * project's settings, `pipeline-adjustments-setting.tsx`), and the whole
  * pipeline editor speaks French without an English fallback.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { waitUntil } from '../test-wait';
-import {
-  agentTypeOfPost, decidesOutcome, setAgentType, setPassWhen, setRepository, shownAgentType, toAgentStep, toPersonStep,
-} from '../../../../plugins/kanban/src/agent-type-model';
-import {
-  adjustedFields, adjustedPipeline, adjustedStep, patchOf, placeAdjustmentIssues, resetField, withStepPatch,
-} from '../../../../plugins/kanban/src/pipeline-adjustment-model';
 import type { KanbanPipelineView, PipelineStepView } from '@/lib/kanban/pipeline-types';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let {
+  agentTypeOfPost, decidesOutcome, setAgentType, setPassWhen, setRepository, shownAgentType, toAgentStep, toPersonStep,
+} = {} as typeof import('../../../../plugins/kanban/src/agent-type-model');
+let {
+  adjustedFields, adjustedPipeline, adjustedStep, patchOf, placeAdjustmentIssues, resetField, withStepPatch,
+} = {} as typeof import('../../../../plugins/kanban/src/pipeline-adjustment-model');
+before(async () => {
+  ({
+  agentTypeOfPost, decidesOutcome, setAgentType, setPassWhen, setRepository, shownAgentType, toAgentStep, toPersonStep,
+} = await boardSource('agent-type-model'));
+  ({
+  adjustedFields, adjustedPipeline, adjustedStep, patchOf, placeAdjustmentIssues, resetField, withStepPatch,
+} = await boardSource('pipeline-adjustment-model'));
+});
 
 const step = (id: string, kind: PipelineStepView['kind'], extra: Partial<PipelineStepView> = {}): PipelineStepView => ({
   id, kind, instructions: '', output: {}, proof: [], on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon', ...extra,

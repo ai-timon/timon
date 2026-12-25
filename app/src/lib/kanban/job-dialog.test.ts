@@ -4,14 +4,20 @@
  * hands over to an idea or to the mission, the same links in a row's "…"
  * menu, and a plugin's dialog in its place once it takes the slot.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ComponentType, ReactElement } from 'react';
 import { waitUntil } from '../test-wait';
 import type { Landing, LandingPreview } from '../../../../plugins/kanban/src/landing-api';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
-import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from '../../../../plugins/kanban/src/landing-events';
-import { boardSource } from './board-test-dom';
+import type { LandingChange } from '../../../../plugins/kanban/src/landing-events';
+import { boardSource, registerProductTodoForm } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { LANDING_COALESCE_MS, LANDING_EVENT } = {} as typeof import('../../../../plugins/kanban/src/landing-events');
+before(async () => {
+  ({ LANDING_COALESCE_MS, LANDING_EVENT } = await boardSource('landing-events'));
+});
 
 const JOB: Landing = {
   id: 'job-51', project: 'acme', series_id: 's1', branch: 'feat/add-csv-export', remote: 'origin', target: 'main',
@@ -116,6 +122,7 @@ async function Screen(): Promise<ComponentType> {
   const React = await import('react');
   const { JobDialog } = await boardSource('job-dialog');
   const { useTodoOpener } = await import('@/components/kanban/todo-opener');
+  await registerProductTodoForm();
   return function Screen() {
     const [open, setOpen] = React.useState(true);
     const { openTodo, todoModal } = useTodoOpener();

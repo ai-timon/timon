@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { BOARD_COALESCE_MS, BOARD_POLL_MS, BOARD_TASK_EVENTS, startBoardRefresh } from '../../../../plugins/kanban/src/board-refresh';
+import test, { before } from 'node:test';
+import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { BOARD_COALESCE_MS, BOARD_POLL_MS, BOARD_TASK_EVENTS, startBoardRefresh } = {} as typeof import('../../../../plugins/kanban/src/board-refresh');
+before(async () => {
+  ({ BOARD_COALESCE_MS, BOARD_POLL_MS, BOARD_TASK_EVENTS, startBoardRefresh } = await boardSource('board-refresh'));
+});
 
 /**
  * The board's reads: a task event reads it soon, a burst once; a slow poll

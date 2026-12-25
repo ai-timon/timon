@@ -5,12 +5,17 @@
  * `forge_proposals_changed` frame names; a frame it cannot read names none
  * (every project is read).
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { announceAccount } from '@/lib/account-change';
 import type { ForgeProposal } from '../../../../plugins/kanban/src/forge-proposals-api';
-import { changedProject } from '../../../../plugins/kanban/src/use-forge-proposals';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { changedProject } = {} as typeof import('../../../../plugins/kanban/src/use-forge-proposals');
+before(async () => {
+  ({ changedProject } = await boardSource('use-forge-proposals'));
+});
 
 const frame = (data: unknown) => ({ data }) as MessageEvent;
 

@@ -6,13 +6,19 @@
  * Nothing is sent to GitHub from here: the only writes are the daemon's
  * routes that prepare a proposal or a resolution.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   capLines, conflictBlocks, conflictHunks, hasConflictMarkers, lineDiff, MAX_SHOWN_LINES, shownDiff,
 } from '../../../../plugins/kanban/src/conflict-model';
-import { branchChip, type PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
+import type { PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { branchChip } = {} as typeof import('../../../../plugins/kanban/src/pull-requests-model');
+before(async () => {
+  ({ branchChip } = await boardSource('pull-requests-model'));
+});
 
 const MERGED = [
   'import { app } from "electron";',

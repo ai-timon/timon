@@ -3,17 +3,21 @@
  * the verdict on the row, and the prepared brief shown beside the diff, which
  * the person copies: the widget starts no relecture.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ComponentType } from 'react';
-import {
-  anyReviewRunning, filterByAuthor, pullAuthors, reviewBadge, type PullRequestItem,
-} from '../../../../plugins/kanban/src/pull-requests-model';
+import type { PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { anyReviewRunning, filterByAuthor, pullAuthors, reviewBadge } = {} as typeof import('../../../../plugins/kanban/src/pull-requests-model');
+before(async () => {
+  ({ anyReviewRunning, filterByAuthor, pullAuthors, reviewBadge } = await boardSource('pull-requests-model'));
+});
 
 function pull(extra: Partial<PullRequestItem> = {}): PullRequestItem {
   return {

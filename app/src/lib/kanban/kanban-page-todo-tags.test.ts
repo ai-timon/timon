@@ -5,10 +5,16 @@
  * Same harness as `lib/kanban-client-cards.test.ts`, with a stream.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { waitUntil } from '../test-wait';
-import { LANDING_COALESCE_MS, LANDING_EVENT, type LandingChange } from '../../../../plugins/kanban/src/landing-events';
+import type { LandingChange } from '../../../../plugins/kanban/src/landing-events';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { LANDING_COALESCE_MS, LANDING_EVENT } = {} as typeof import('../../../../plugins/kanban/src/landing-events');
+before(async () => {
+  ({ LANDING_COALESCE_MS, LANDING_EVENT } = await boardSource('landing-events'));
+});
 
 test('a task card\'s idea tags are read again when a job lands, not when only its checks move', async () => {
   const { JSDOM } = await import('jsdom');

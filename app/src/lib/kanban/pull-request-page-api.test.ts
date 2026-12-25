@@ -3,12 +3,16 @@
  * cut by file, review threads placed under their line, the addresses it may
  * link to, and the markdown of a text written on the forge.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  avatarOf, forgeAvatarSrc,
-  checkSeconds, forgeHref, forgeMarkdownHtml, placeThreads, splitDiffByFile, type PageThread,
-} from '../../../../plugins/kanban/src/pull-request-page-api';
+import type { PageThread } from '../../../../plugins/kanban/src/pull-request-page-api';
+import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { avatarOf, forgeAvatarSrc, checkSeconds, forgeHref, forgeMarkdownHtml, placeThreads, splitDiffByFile } = {} as typeof import('../../../../plugins/kanban/src/pull-request-page-api');
+before(async () => {
+  ({ avatarOf, forgeAvatarSrc, checkSeconds, forgeHref, forgeMarkdownHtml, placeThreads, splitDiffByFile } = await boardSource('pull-request-page-api'));
+});
 
 const DIFF = [
   'diff --git a/src/theme.ts b/src/theme.ts',

@@ -13,7 +13,7 @@ import type { ReactElement } from 'react';
 import { waitUntil } from '../test-wait';
 import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
-import { boardSource } from './board-test-dom';
+import { boardSource, registerProductTodoForm } from './board-test-dom';
 
 const IDEA: ProjectTodo = {
   id: 209, text: 'Unify the cards', project: 'timon', author: 'agent.main', status: 'open', notes: 'Some **context**',
@@ -202,6 +202,7 @@ test('a row follows the widget\'s display options', async () => {
 /** A button that opens the idea's popup, as a tile does, and closes it on `onClose`. */
 async function renderPopup(m: Mounted, item: ProjectTodo | null, record: string[] = []) {
   const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
+  await registerProductTodoForm();
   const { useState } = m.React;
   function Screen() {
     const [open, setOpen] = useState(false);

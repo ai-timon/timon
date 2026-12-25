@@ -1,7 +1,7 @@
 /**
  * The TO DO idea form's slot `todo.form` (TODO #837), the twin of `task.form`:
- * declared at boot, the product's dialogs are painted while nothing claims
- * it, a plugin loaded through the real client loader is painted inside the
+ * declared at boot, the product's dialogs are its default occupant and nothing
+ * is framed without one, a plugin loaded through the real client loader is painted inside the
  * host's frame, reads the idea with `useTodoForm()` and saves through the
  * host, and its removal gives the product's dialog back.
  */
@@ -93,7 +93,7 @@ async function mount(plugins: unknown[] = []) {
     .map((b) => b.textContent?.trim() ?? '')
     .find((text) => /^(Save|Add)$/.test(text));
   const occupants = () => slots.slotEntries('todo.form').map((e) => e.pluginId);
-  const registerProduct = () => slots.register({ slot: 'todo.form', fallback: true, pluginId: '@timon/kanban' }, ProductTodoForm);
+  const registerProduct = () => slots.register({ slot: 'todo.form', fallback: true, pluginId: 'kanban' }, ProductTodoForm);
 
   const unmount = async () => {
     await React.act(async () => { root.unmount(); });
@@ -135,13 +135,15 @@ function acmeForm(m: Mounted, seen: Array<TodoFormValue | null>): ComponentType 
   };
 }
 
-test('the slot is declared at boot, and an empty slot still paints the product dialogs', async () => {
+test('the slot is declared at boot, empty it frames nothing, and the product dialogs are its default', async () => {
   const m = await mount();
   try {
     assert.equal(m.slots.slotKind('todo.form'), 'single');
     await m.render(m.host(IDEA));
+    assert.equal(document.querySelectorAll('[role="dialog"]').length, 0, 'without the package there is no form to frame');
+    let dispose = () => {};
+    await m.React.act(async () => { dispose = m.registerProduct(); });
     await m.until(() => m.productForm() === 'Save', 'the product detail');
-    const dispose = m.registerProduct();
     assert.equal(m.slots.slotEntries('todo.form')[0]?.fallback, true);
     await m.render(m.host(null));
     await m.until(() => m.productForm() === 'Add', 'the product quick entry through the slot');

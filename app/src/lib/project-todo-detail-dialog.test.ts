@@ -1,6 +1,7 @@
 // french-ok-file: idea and task titles as a French user writes them
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerProductTodoForm } from './kanban/board-test-dom';
 
 /**
  * The detail dialog of an idea lists the tasks that carry it (`todo_id`):
@@ -28,6 +29,7 @@ async function mountDialog(tasks: unknown[], calls: string[], bodies: unknown[] 
     return Response.json({ tasks });
   });
   const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
+  await registerProductTodoForm();
   const item = {
     id: 42, text: 'idée', project: 'timon', author: 'Robin', status: 'promoted', notes: null,
     created_at: 1, updated_at: 1, done_at: null, promoted_task_id: 't-1', urgency: null, progress: 'todo', ...extra,

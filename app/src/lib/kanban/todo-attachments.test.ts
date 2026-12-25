@@ -15,7 +15,7 @@ import { waitUntil } from '../test-wait';
 import type { KanbanTodoCardValue } from '@/lib/kanban/kanban-card-context';
 import type { ProjectTodo } from '@/lib/kanban/project-todo-types';
 import type { TodoAttachment } from '@/lib/task-attachments';
-import { boardSource } from './board-test-dom';
+import { boardSource, registerProductTodoForm } from './board-test-dom';
 
 const IDEA: ProjectTodo = {
   id: 209, text: 'Unify the cards', project: 'timon', author: 'agent.main', status: 'open', notes: null,
@@ -124,6 +124,7 @@ type Mounted = Awaited<ReturnType<typeof mount>>;
 
 async function renderPopup(m: Mounted, item: ProjectTodo | null, record: string[] = []) {
   const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
+  await registerProductTodoForm();
   await m.render(m.React.createElement(TodoFormModal, {
     item, defaultProject: 'timon',
     onSaved: () => { record.push('saved'); },

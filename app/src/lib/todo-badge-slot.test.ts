@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ClientRealtime } from './plugin-host/realtime';
-import { boardSource } from './kanban/board-test-dom';
+import { boardSource, registerProductTodoForm } from './kanban/board-test-dom';
 
 /**
  * `kanban.todo.badge`: a plugin's badge is rendered on every line of the TO DO
@@ -91,6 +91,7 @@ test('a badge in the idea detail reads the idea shown', async () => {
   await withBadge(async () => {
     const { React, root } = await installDom();
     const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
+    await registerProductTodoForm();
     const item = { ...ideas[1], created_at: 1, updated_at: 1, done_at: null, promoted_task_id: null };
     await React.act(async () => {
       root.render(React.createElement(TodoFormModal, {

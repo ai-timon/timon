@@ -13,6 +13,7 @@ async function setup(t: { after(fn: () => void): void }) {
   const screen = { modules: [] as unknown[], hidden: [] as string[], surfaces: undefined as unknown };
   const undo = Object.entries({
     window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true,
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } },
     fetch: async () => Response.json({ edition: 'full', profile: 'local', capabilities: [], modules: screen.modules, ui: { hidden: screen.hidden, home: '/' }, kernel: true, developer: { unsignedPlugins: false }, ...(screen.surfaces ? { surfaces: screen.surfaces } : {}) }),
   }).map(([key, value]) => {
     const was = Object.getOwnPropertyDescriptor(globalThis, key);

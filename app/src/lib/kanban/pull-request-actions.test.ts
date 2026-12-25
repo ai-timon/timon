@@ -3,10 +3,19 @@
  * filled one its state calls for, the frequent ones beside it, the rest in
  * "…"; and the merge state its window's box says (`mergeState`).
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pullMenuActions, pullRequestActions, type PullActions, type PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
-import { checkCounts, mergeState, type PageCheck } from '../../../../plugins/kanban/src/pull-request-page-api';
+import type { PullActions, PullRequestItem } from '../../../../plugins/kanban/src/pull-requests-model';
+import type { PageCheck } from '../../../../plugins/kanban/src/pull-request-page-api';
+import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { pullMenuActions, pullRequestActions } = {} as typeof import('../../../../plugins/kanban/src/pull-requests-model');
+let { checkCounts, mergeState } = {} as typeof import('../../../../plugins/kanban/src/pull-request-page-api');
+before(async () => {
+  ({ pullMenuActions, pullRequestActions } = await boardSource('pull-requests-model'));
+  ({ checkCounts, mergeState } = await boardSource('pull-request-page-api'));
+});
 
 function pull(extra: Partial<PullRequestItem> = {}): PullRequestItem {
   return {

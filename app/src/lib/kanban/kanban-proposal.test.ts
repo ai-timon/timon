@@ -8,14 +8,20 @@
  * (the daemon stores it; the browser writes nothing).
  */
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { toast } from 'sonner';
 import { waitUntil } from '../test-wait';
 import type { LayoutProposalView } from '@/lib/layout-proposals';
 import {
   baseReplaced, fallbackLabel, parseKanbanProposal, pipelineDiff, templateDiff, type PipelineProposal, type TemplateProposal,
 } from '../../../../plugins/kanban/src/kanban-proposal-model';
-import { handOff, handoffHref, takeHandoff } from '../../../../plugins/kanban/src/proposal-handoff';
+import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let { handOff, handoffHref, takeHandoff } = {} as typeof import('../../../../plugins/kanban/src/proposal-handoff');
+before(async () => {
+  ({ handOff, handoffHref, takeHandoff } = await boardSource('proposal-handoff'));
+});
 
 const REVIEW = {
   id: 'review', kind: 'review', role: 'review', scope: 'part', createdBy: 'daemon', terminal: false, maxIterations: 3, maxVisits: 2,
@@ -132,6 +138,9 @@ async function mount(ctx: TestContext, resolve?: () => Response) {
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { LayoutProposalCard } = await import('@/components/chat/layout-proposal-card');
+  const { registerProposalKind } = await import('@/components/chat/packaged-proposal-kinds');
+  const { KANBAN_PROPOSAL_RENDERER } = await boardSource('kanban-proposal-kind');
+  for (const kind of ['kanban-pipeline', 'kanban-step']) ctx.after(registerProposalKind(kind, async () => KANBAN_PROPOSAL_RENDERER));
   const root = createRoot(document.getElementById('root')!);
   const act = (fn: () => void | Promise<void>) => React.act(async () => { await fn(); });
   const navigations: string[] = [];

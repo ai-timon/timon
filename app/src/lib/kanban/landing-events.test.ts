@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import type { Landing } from '../../../../plugins/kanban/src/landing-api';
-import {
-  LANDING_COALESCE_MS, LANDING_EVENT, LANDING_MAX_WAIT_MS, inProject, movesTodoLanding, parseLandingChange,
-  subscribeLandingChanges, type LandingChange,
-} from '../../../../plugins/kanban/src/landing-events';
+import type { LandingChange } from '../../../../plugins/kanban/src/landing-events';
 import { boardSource } from './board-test-dom';
+
+// Read once the page can be painted: the kit they bind to looks for a document when it loads.
+let {
+  LANDING_COALESCE_MS, LANDING_EVENT, LANDING_MAX_WAIT_MS, inProject, movesTodoLanding, parseLandingChange, subscribeLandingChanges,
+} = {} as typeof import('../../../../plugins/kanban/src/landing-events');
+before(async () => {
+  ({
+  LANDING_COALESCE_MS, LANDING_EVENT, LANDING_MAX_WAIT_MS, inProject, movesTodoLanding, parseLandingChange, subscribeLandingChanges,
+} = await boardSource('landing-events'));
+});
 
 /**
  * `integration_changed` on the client: its body read defensively, a burst
