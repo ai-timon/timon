@@ -28,6 +28,7 @@ import {
   type AcpContentBlock, type AcpSessionMcpServer, type AcpPermissionOption, type AcpPermissionRequest,
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
+import { redactText } from '../../secrets/redact.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
 import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
@@ -136,8 +137,21 @@ function clip(text: string): string {
   return one.length > MAX_ERROR_CHARS ? `${one.slice(0, MAX_ERROR_CHARS)}…` : one;
 }
 
+/**
+ * What the agent adds to its error (`data`, or its `details`). The ACP SDK answers any exception as
+ * "Internal error" and leaves the cause there: without it the chat only shows those two words.
+ */
+function errorDetails(err: AcpRpcError): string | null {
+  const details = str(err.data) ?? str(asRecord(err.data)?.details);
+  return details && !err.message.includes(details) ? redactText(details) : null;
+}
+
 function describe(err: unknown): string {
-  if (err instanceof AcpRpcError || err instanceof AcpTransportError) return clip(err.message);
+  if (err instanceof AcpRpcError) {
+    const details = errorDetails(err);
+    return clip(details ? `${err.message}: ${details}` : err.message);
+  }
+  if (err instanceof AcpTransportError) return clip(err.message);
   return 'the agent session failed unexpectedly';
 }
 

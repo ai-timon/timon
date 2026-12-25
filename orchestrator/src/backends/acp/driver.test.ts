@@ -311,6 +311,21 @@ test('a turn that keeps talking is not cut by the silence limit', async () => {
 
 /* ── Agent death ────────────────────────────────────────────────────────── */
 
+test('a turn the agent fails says why when the agent does, and the session stays usable', async () => {
+  const { driver, events } = launch();
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('fail');
+  assert.equal(result(events).is_error, true);
+  assert.equal(result(events).error, 'session/prompt: Internal error: Stream exceeded its 900000ms cap');
+  events.length = 0;
+  await driver.prompt('fail bare');
+  assert.equal(result(events).error, 'session/prompt: Internal error');
+  events.length = 0;
+  await driver.prompt('hello');
+  assert.equal(result(events).is_error, false);
+});
+
 test('an agent that dies mid-turn: one error result, prompt rejects, the next one too', async () => {
   const { driver, events } = launch();
   await driver.start();
