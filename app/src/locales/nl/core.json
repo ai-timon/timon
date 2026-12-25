@@ -1213,25 +1213,6 @@
     "close": "Sluiten",
     "save": "Opslaan"
   },
-  "gitRemoteCreate": {
-    "title": "Externe repository aanmaken",
-    "repoName": "Naam van de repository",
-    "charsReplaced": "ongeldige tekens vervangen door ‘-’",
-    "visibility": "Zichtbaarheid",
-    "private": "Privé",
-    "public": "Openbaar",
-    "publicWarning": "Openbaar = direct door iedereen te indexeren en te klonen. Controleer",
-    "publicWarningEnd": "en dat de geschiedenis geen geheimen bevat.",
-    "description": "Beschrijving",
-    "optional": "optioneel",
-    "branchPushed": "Gepushte branch",
-    "becomesDefault": "deze wordt de standaardbranch van de repository.",
-    "commitsWillLeave": "{count, plural, one {# commit gaat} other {# commits gaan}} mee bij de eerste push.",
-    "account": "Account",
-    "unknown": "onbekend",
-    "creating": "Aanmaken…",
-    "createAndPush": "Aanmaken en pushen"
-  },
   "browserToggle": {
     "close": "Browser inklappen",
     "open": "Browser openen"
@@ -2147,11 +2128,9 @@
     "openRootInExplorer": "Hoofdmap openen in de systeemverkenner",
     "revealNoDesktop": "Dit bestand staat op de computer waarop de Timon-daemon draait, en die heeft geen bureaubladsessie om het te tonen. Open het vanuit de Timon-desktopapp op die computer.",
     "refreshFiles": "Bestanden vernieuwen",
-    "cannotOpen": "kan {path} niet openen",
     "dirtyWorkingTreeConfirm": "Werkmap met wijzigingen ({count, plural, one {# bestand} other {# bestanden}}). Toch naar ‘{branch}’ wisselen?",
     "checkoutFailed": "checkout mislukt",
     "refresh": "Vernieuwen",
-    "clean": "Schoon",
     "occupiedByWorktree": "bezet door een worktree",
     "currentBranch": "huidige branch",
     "openInSystemExplorer": "Openen in de systeemverkenner — {name}",
@@ -2544,18 +2523,6 @@
     "missionsList": {
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "De werkmap en de branches van de repository: wijzigingen bekijken, van branch wisselen."
-    },
-    "gitGraph": {
-      "title": "Graaf",
-      "description": "De commitgraaf van de repository, met zijn branches en worktrees."
-    },
-    "gitPublish": {
-      "title": "Publiceren",
-      "description": "Hoe de publicatie van de repository ervoor staat: remote, te pushen commits, push en fetch."
     },
     "agentTasks": {
       "title": "Takenlijst van de agent",

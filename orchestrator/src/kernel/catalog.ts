@@ -28,14 +28,9 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/agents-projects', name: './plugins-bundled/agents-projects/client.js', tier: 'std', clientOnly: true, dependsOn: ['@timon/projects'] },
-  // Agents' Google accounts (Gmail, Calendar, Drive through Google's own MCP servers,
-  // docs/ADR-GOOGLE-AGENTS-CONNECTOR.md). Its consent comes back on the OAuth callback of
-  // the agents module; its tokens live in the vault and nowhere else.
-  { id: '@timon/google-connector', name: './plugins-bundled/google-connector/index.js', tier: 'std', dependsOn: ['@timon/agents', '@timon/secrets-vault'] },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
-  { id: '@timon/git', name: './plugins-bundled/git/index.js', tier: 'std', requires: ['git'] },
   { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std' },
   // No `dependsOn`: workflows only inject core services and spawn their own
   // missions; the trigger action follows `triggers` through an optional sub-fiber.

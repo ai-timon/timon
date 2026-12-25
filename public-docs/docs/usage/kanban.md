@@ -3,6 +3,8 @@ title: Kanban
 sidebar_position: 4
 ---
 
+The Kanban is a plugin that ships with Timon, and **Code pipeline**, which gives each code task its own copy of the project, is another. You can [uninstall them](find-and-install-plugins.md#uninstall-a-plugin) and reinstall them: your tasks, pipelines and TO DO ideas are kept. While the Kanban is off or uninstalled, no task starts, its page and widgets disappear, and your missions and conversations carry on.
+
 ## Give work a durable brief
 
 A Kanban task carries a title, detailed description, assignee, type and priority. Add dependencies when one result must exist before another task starts. A task that depends on a `code` task of the default pipeline waits for that task's review **and** merge, not just for the code to be written. If that code task never gets a merge (no changes to review, no reviewer, or a branch you merged by hand), the dependent task waits indefinitely: remove the dependency to release it. Schedule work only after checking the intended date and timezone.

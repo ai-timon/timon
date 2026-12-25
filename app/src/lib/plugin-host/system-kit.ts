@@ -13,8 +13,9 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import { createElement, Suspense, type ComponentProps, type ComponentType } from 'react';
+import { createElement, Suspense, useCallback, type ComponentProps, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useChatRail } from '@/components/chat/chat-rails';
 import { NavLink } from '@/components/nav-link';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
@@ -31,6 +32,9 @@ import { useAfterConversation } from '@/lib/load-priority';
 import { nameNavPage } from '@/lib/nav-labels';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
+import { useCapabilities } from '@/lib/capabilities';
+import { fileViewer } from '@/lib/file-viewer';
+import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
 import type { PageOptions, WidgetOptions } from './slots';
 import { PACKAGE_SCOPE, PackageScopeContext } from './package-scope';
@@ -63,9 +67,22 @@ export { FileContextMenu, type FileMenuItem } from '@/components/chat/file-conte
 export { UiDocumentNote } from '@/components/chat/ui-document-block';
 export { Badge } from '@/components/ui/badge';
 export { Textarea } from '@/components/ui/textarea';
-export { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
+export { apiErrorMessage, apiErrorMessageOrNull, responseErrorMessage } from '@/lib/api-error';
 export { sharedGet } from '@/lib/shared-read';
 export { copyToClipboard } from '@/lib/clipboard';
+export { TonePill } from '@/components/provider-page/provider-status-pill';
+// The chat names the account behind a Google result: read again after one is connected or removed.
+export { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
+export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
+export { useAccess } from '@/hooks/use-me';
+export { responseErrorText } from '@/lib/permission-refusal';
+export type { FileBody } from '@/components/chat/chat-types';
+// The page's one state of each repository: the composer's branch reads it too.
+export { checkoutBranch } from '@/lib/git-checkout';
+export {
+  gitRepoId, invalidateGit, refreshGit, setGitRemote, useGit,
+  type GitCommit, type GitDashboard, type GitRef, type GitRemote, type GitRemoteChange, type GitRemoteEntry, type GitRemoteTarget, type GitRepo, type GitWorktree,
+} from '@/lib/git-store';
 export { activateIslandTab, islandTabOf, openIslandTab, setIslandTabParams, useIslandBus, type IslandBusSnapshot } from '@/lib/island-bus';
 export { useInIsland } from '@/components/islands/island-content';
 export { useSeededIslands } from '@/hooks/use-seeded-islands';
@@ -160,6 +177,16 @@ export function useChatProject(): { agentId: string; slug: string | null } | nul
   return chat && later ? { agentId: chat.agentId, slug: chat.slug } : null;
 }
 
+/** Opens a text file already read, where the Files card opens them. */
+export function openTextFile(agentId: string, file: FileBody): void {
+  fileViewer.openText(agentId, file);
+}
+
+/** Whether the installation shows a zone, for a piece of a card that follows another one's. */
+export function useZoneVisible(zone: string): boolean {
+  return isZoneVisible(useCapabilities(), zone);
+}
+
 /** A conversation in the chat: a floating island where the workspace can host one, the chat page otherwise. */
 export function openChat(agent: string, missionId: string): void {
   if (!openInIsland(chatIslandContent(agent, missionId), { edge: 'float', pinned: true })) requestNavigation(chatHref(agent, missionId));
@@ -201,6 +228,16 @@ export function registerDefaultOccupant(ctx: ClientContext, slot: string, Compon
   // `fallback` is the product's word, absent from the options a plugin is offered.
   const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
   ctx.slots.register(options, Component);
+}
+
+/** What a page reads from its address, and how it moves: `push` leaves a step to come back to. */
+export function usePageAddress(): { params: URLSearchParams; go: (href: string, push?: boolean) => void } {
+  const router = useRouter();
+  const params = useSearchParams();
+  const go = useCallback((href: string, push = true) => {
+    if (push) router.push(href, { scroll: false }); else router.replace(href, { scroll: false });
+  }, [router]);
+  return { params, go };
 }
 
 /**

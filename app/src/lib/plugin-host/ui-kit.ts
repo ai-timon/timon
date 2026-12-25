@@ -332,14 +332,14 @@ export const UI_KIT = {
  * A few members by name, as the served `ui.js` hands them to a third-party
  * bundle: a bundled half that holds itself to the public surface
  * (`local-dictation`, TODO #484 §3.5) imports them from `@timon/ui` the same
- * way, and so do the sources of a package a test reads (`kanban`). Values of `UI_KIT`, never other ones.
+ * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
 export {
   AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuLabel, DropdownMenuTrigger, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale, HUD_SURFACE, Input,
-  NativeViewCover, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip, TooltipContent,
-  TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
+  DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
+  HUD_SURFACE, Input, NativeViewCover, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
+  TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
   usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
   useWidgetMenu,
 };

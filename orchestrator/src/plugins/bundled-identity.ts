@@ -174,8 +174,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   }),
   // The Projects view of `/agents`, picked in the page's view selector.
   '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
-  // Accounts and tokens only for now: its page comes with the interface step.
-  '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
   // No menu entry of its own any more: `/projects` redirects to the Projects
   // view of `/agents`. The route stays named, so a grant written for it
@@ -184,9 +182,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The bell (top bar) and the same list as a movable card.
   '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
-  // Git status and Git remote cards of the chat rails (TODO #275), and the
-  // git line of a project's card and panel (`project.signal`).
-  '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
   // The Triggers page (TODO #216) is the former Routines page, renamed:
   // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
   // page stands in for the `routines` package when `@timon/triggers` is off.

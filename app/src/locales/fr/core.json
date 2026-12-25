@@ -62,7 +62,7 @@
   "agentsHelp": {"searchCanvas": "F3, Ctrl+F, Ctrl+K ou / pour trouver un agent (Cmd sur Mac).", "searchProjects": "F3, Ctrl+F, Ctrl+K ou / pour chercher un projet (Cmd sur Mac).", "workspaceWheel": "Choisissez un workspace en faisant tourner les cartes du bas (molette, glisser, flèches) ou en cliquant sur l'une d'elles ; leur flèche les replie.", "workspaceMenu": "Clic droit sur un workspace pour changer sa couleur, le renommer ou l'afficher seul.", "emptyWorkspace": "Un workspace vide apparaît comme un globe qui tourne.", "label": "Aide de la page Agents", "title": "Comment marche cette page", "workspace": "Un workspace regroupe des projets.", "workspaceLead": "L'agent pilote d'un workspace coordonne ses projets.", "project": "Un projet a un ou plusieurs agents.", "projectLead": "L'orchestrateur d'un projet coordonne ses agents.", "free": "Un agent peut être libre, sans projet.", "main": "Un agent sans responsable dépend de l'orchestrateur principal.", "drag": "Glissez un agent sur un autre nœud pour l'y rattacher.", "menuCanvas": "Clic droit sur un nœud ou sur le fond pour les actions.", "menu": "Clic droit sur le fond, ou bouton +, pour les actions.", "diagram": "Un workspace contient deux projets et leurs agents ; un agent libre reste à l'écart.", "diagramWorkspace": "Workspace", "diagramProject": "Projet", "diagramAgents": "Agents", "diagramFree": "Agent libre"},
   "bots": {
     "welcomeConversation": "Accueil de {name}",
-    "welcomeSkip": "Passer l\u2019accueil"
+    "welcomeSkip": "Passer l’accueil"
   },
   "workingAgents": {
     "options": "Options des agents au travail",
@@ -138,7 +138,20 @@
       "cancelled": "Déplacement de {page} annulé."
     }
   },
-  "workflows": {"agent": "Agent pilote", "agentHint": "Un agent existant : il répond dans le chat du canvas et est réveillé à chaque run.", "agentRequired": "Choisis l’agent qui pilote ce workflow.", "noAgent": "Aucun agent assigné", "agentSaveError": "Impossible de changer l’agent.", "runNeedsAgent": "Assigne un agent pilote dans les réglages avant de lancer.", "runNeedsPublish": "Publie le workflow pour lancer une version.", "issuesTitle": "Le workflow ne peut pas encore tourner.", "issuesHint": "Corrige les nœuds ci-dessous, puis publie ou relance.", "triggerNativeHint": "Ce nœud est un trigger natif : journal, limite de débit et filtre vivent sur la page Triggers.", "regenerateSecret": "Régénérer le secret de signature", "secretShownOnce": "Secret de signature, affiché une seule fois : donne-le à l’expéditeur.", "secretError": "Impossible de régénérer le secret.", 
+  "workflows": {
+    "agent": "Agent pilote",
+    "agentHint": "Un agent existant : il répond dans le chat du canvas et est réveillé à chaque run.",
+    "agentRequired": "Choisis l’agent qui pilote ce workflow.",
+    "noAgent": "Aucun agent assigné",
+    "agentSaveError": "Impossible de changer l’agent.",
+    "runNeedsAgent": "Assigne un agent pilote dans les réglages avant de lancer.",
+    "runNeedsPublish": "Publie le workflow pour lancer une version.",
+    "issuesTitle": "Le workflow ne peut pas encore tourner.",
+    "issuesHint": "Corrige les nœuds ci-dessous, puis publie ou relance.",
+    "triggerNativeHint": "Ce nœud est un trigger natif : journal, limite de débit et filtre vivent sur la page Triggers.",
+    "regenerateSecret": "Régénérer le secret de signature",
+    "secretShownOnce": "Secret de signature, affiché une seule fois : donne-le à l’expéditeur.",
+    "secretError": "Impossible de régénérer le secret.",
     "title": "Workflows",
     "description": "Construisez, exécutez et inspectez des flux d’agents autonomes.",
     "new": "Nouveau workflow",
@@ -197,7 +210,6 @@
     "nativeNone": "Aucun trigger natif ne lance ce nœud. Ajoutez l’action « Lancer un workflow » à un trigger :",
     "nativeOpen": "ouvrir Triggers",
     "nativeDisabled": "désactivé",
-    
     "connections": "Connexions",
     "noConnections": "Pas encore connecté. Tirez depuis un port vers un autre nœud.",
     "incoming": "Entrantes",
@@ -403,7 +415,9 @@
       "noDelay": "Aucun délai",
       "noTemplate": "Aucun gabarit"
     },
-    "fields": {"slug": "Route", "auth": "Signature", 
+    "fields": {
+      "slug": "Route",
+      "auth": "Signature",
       "cron": "Cron",
       "tz": "Fuseau horaire",
       "kind": "Type",
@@ -969,25 +983,6 @@
     "loading": "Chargement…",
     "close": "Fermer",
     "save": "Enregistrer"
-  },
-  "gitRemoteCreate": {
-    "title": "Créer le dépôt distant",
-    "repoName": "Nom du dépôt",
-    "charsReplaced": "caractères non autorisés remplacés par « - »",
-    "visibility": "Visibilité",
-    "private": "Privé",
-    "public": "Public",
-    "publicWarning": "Public = indexable et clonable par n'importe qui, immédiatement. Vérifie le",
-    "publicWarningEnd": "et l'absence de secrets dans l'historique.",
-    "description": "Description",
-    "optional": "optionnelle",
-    "branchPushed": "Branche poussée",
-    "becomesDefault": "elle deviendra la branche par défaut du dépôt.",
-    "commitsWillLeave": "{count, plural, one {# commit partira} other {# commits partiront}} au premier push.",
-    "account": "Compte",
-    "unknown": "inconnu",
-    "creating": "Création…",
-    "createAndPush": "Créer et pousser"
   },
   "browserToggle": {
     "close": "Replier le navigateur",
@@ -1720,7 +1715,11 @@
     "orgTitle": "Organisation",
     "orgHint": "Glissez un agent sur un autre pour changer son responsable. Glissez le lead d'un projet sur un workspace pour y déplacer le projet.",
     "orgActions": "Actions pour {name}",
-    "orgRootDrop": "Déposez ici pour remettre un agent sous son responsable par défaut", "mainSeatEmpty": "Aucun orchestrateur principal", "mainSeatEmptyHint": "Les agents sans responsable restent à la racine tant que personne n'occupe la place. Depuis un terminal : `timon agent set-main <name>`.", "mainSeatNoCandidate": "Aucun agent ne peut occuper la place : donnez le rôle d'orchestrateur à un agent sans projet.", "mainSeatSet": "Définir {name} comme orchestrateur principal"
+    "orgRootDrop": "Déposez ici pour remettre un agent sous son responsable par défaut",
+    "mainSeatEmpty": "Aucun orchestrateur principal",
+    "mainSeatEmptyHint": "Les agents sans responsable restent à la racine tant que personne n'occupe la place. Depuis un terminal : `timon agent set-main <name>`.",
+    "mainSeatNoCandidate": "Aucun agent ne peut occuper la place : donnez le rôle d'orchestrateur à un agent sans projet.",
+    "mainSeatSet": "Définir {name} comme orchestrateur principal"
   },
   "chatPage": {
     "allowSession": "Autoriser pour cette session",
@@ -1867,7 +1866,7 @@
     "steerUnavailableQueued": "cet agent ne peut pas être réorienté pour l'instant — message mis en file pour la fin du tour",
     "messageQueuedInline": "message en attente — il partira à la fin du tour en cours",
     "voiceDictationUnavailable": "La dictée vocale n'est pas disponible dans ce navigateur.",
-    "voiceDictationDesktopUnavailable": "La dict\u00e9e vocale n'est pas disponible dans cette application desktop : mettez Timon \u00e0 jour, ou cet ordinateur n'est pas pris en charge. Elle fonctionne quand Timon est ouvert dans Chrome ou Edge.",
+    "voiceDictationDesktopUnavailable": "La dictée vocale n'est pas disponible dans cette application desktop : mettez Timon à jour, ou cet ordinateur n'est pas pris en charge. Elle fonctionne quand Timon est ouvert dans Chrome ou Edge.",
     "dictationUnavailable": "Dictée indisponible : {error}",
     "messagePlaceholder": "Message {name}…",
     "stopDictation": "Arrêter la dictée",
@@ -2005,11 +2004,9 @@
     "openRootInExplorer": "Ouvrir la racine dans l'explorateur système",
     "revealNoDesktop": "Ce fichier est sur l'ordinateur qui fait tourner le démon Timon, et celui-ci n'a pas de session de bureau où l'afficher. Ouvrez-le depuis l'application de bureau Timon sur cet ordinateur.",
     "refreshFiles": "Rafraîchir les fichiers",
-    "cannotOpen": "impossible d'ouvrir {path}",
     "dirtyWorkingTreeConfirm": "Working tree non-propre ({count, plural, one {# fichier} other {# fichiers}}). Switcher quand même vers \"{branch}\" ?",
     "checkoutFailed": "checkout échoué",
     "refresh": "Rafraîchir",
-    "clean": "Propre",
     "occupiedByWorktree": "occupée par un worktree",
     "currentBranch": "branche courante",
     "openInSystemExplorer": "Ouvrir dans l'explorateur système — {name}",
@@ -2471,18 +2468,6 @@
     "missionsList": {
       "title": "Liste des missions",
       "description": "Les missions de l'agent ouvert dans le chat : en choisir une, en démarrer une ou en arrêter une."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "L’arbre de travail et les branches du dépôt : voir les changements, changer de branche."
-    },
-    "gitGraph": {
-      "title": "Graphe",
-      "description": "Le graphe des commits du dépôt, avec ses branches et ses worktrees."
-    },
-    "gitPublish": {
-      "title": "Publier",
-      "description": "Où en est la publication du dépôt : remote, commits à pousser, push et fetch."
     },
     "agentTasks": {
       "title": "Liste de tâches de l'agent",
@@ -3105,26 +3090,26 @@
     "logsFolderHint": "Un fichier par jour pour le daemon et l’application, gardé 14 jours par défaut (réglage « Log retention »). Les lignes les plus récentes sont à la fin de chaque fichier."
   },
   "desktopUninstall": {
-  "category": "Application de bureau",
-  "title": "Désinstaller Timon",
-  "description": "Arrête les agents, workflows et navigateurs sur cet ordinateur, retire le service et désactive le lancement automatique. Les PWA connectées à cette instance seront déconnectées.",
-  "dataPath": "Dossier des données de cette installation",
-  "dataChoice": "Que faire de vos données ?",
-  "keep": "Conserver mes données (recommandé)",
-  "keepDescription": "Gardez agents, conversations, réglages, identifiants et profils navigateur pour une réinstallation. Les copies du programme utilisées par le service seront retirées.",
-  "delete": "Tout supprimer",
-  "deleteDescription": "Efface définitivement tout le contenu du dossier Timon affiché ci-dessus, notamment agents, conversations, réglages, secrets, cookies et profils navigateur. Cette action est irréversible.",
-  "external": "Les dossiers de projets et les configurations externes (Claude, Codex, etc.) situés en dehors du dossier Timon sont conservés. Les liens symboliques vers des dossiers externes ne sont pas suivis.",
-  "confirmation": "Saisissez SUPPRIMER pour autoriser l’effacement définitif.",
-  "finish": {
-    "mac": "Une fois Timon fermé et le nettoyage terminé, déplacez Timon.app dans la corbeille depuis le Finder.",
-    "windows": "Une fois le nettoyage terminé, retirez Timon depuis les paramètres Applications de Windows.",
-    "appimage": "Une fois le nettoyage terminé, supprimez le fichier AppImage.",
-    "linux": "Une fois le nettoyage terminé, retirez le paquet Timon avec le gestionnaire de logiciels de votre distribution."
+    "category": "Application de bureau",
+    "title": "Désinstaller Timon",
+    "description": "Arrête les agents, workflows et navigateurs sur cet ordinateur, retire le service et désactive le lancement automatique. Les PWA connectées à cette instance seront déconnectées.",
+    "dataPath": "Dossier des données de cette installation",
+    "dataChoice": "Que faire de vos données ?",
+    "keep": "Conserver mes données (recommandé)",
+    "keepDescription": "Gardez agents, conversations, réglages, identifiants et profils navigateur pour une réinstallation. Les copies du programme utilisées par le service seront retirées.",
+    "delete": "Tout supprimer",
+    "deleteDescription": "Efface définitivement tout le contenu du dossier Timon affiché ci-dessus, notamment agents, conversations, réglages, secrets, cookies et profils navigateur. Cette action est irréversible.",
+    "external": "Les dossiers de projets et les configurations externes (Claude, Codex, etc.) situés en dehors du dossier Timon sont conservés. Les liens symboliques vers des dossiers externes ne sont pas suivis.",
+    "confirmation": "Saisissez SUPPRIMER pour autoriser l’effacement définitif.",
+    "finish": {
+      "mac": "Une fois Timon fermé et le nettoyage terminé, déplacez Timon.app dans la corbeille depuis le Finder.",
+      "windows": "Une fois le nettoyage terminé, retirez Timon depuis les paramètres Applications de Windows.",
+      "appimage": "Une fois le nettoyage terminé, supprimez le fichier AppImage.",
+      "linux": "Une fois le nettoyage terminé, retirez le paquet Timon avec le gestionnaire de logiciels de votre distribution."
+    },
+    "action": "Désinstaller Timon…",
+    "busy": "Désinstallation en cours…"
   },
-  "action": "Désinstaller Timon…",
-  "busy": "Désinstallation en cours…"
-},
   "freeLicense": {
     "restrictedAccounts": "{count, plural, one {# compte supplémentaire suspendu} other {# comptes supplémentaires suspendus}}. Le premier superadmin actif conserve l’accès ; aucun compte ni aucune donnée n’a été supprimé.",
     "local_free": "Aucune licence n’est installée sur cette machine.",
@@ -3359,48 +3344,48 @@
       "undeclared": "Inutilisé : son plugin ne dit pas où part votre voix."
     },
     "errors": {
-      "modelMissing": "La dict\u00e9e locale a besoin de son mod\u00e8le vocal : t\u00e9l\u00e9chargez-le dans {settingsPath}.",
-      "microphoneDenied": "Timon n'a pas le droit d'utiliser le micro. Autorisez-le dans les r\u00e9glages de confidentialit\u00e9 du syst\u00e8me, puis r\u00e9essayez.",
-      "microphoneLost": "Le micro a \u00e9t\u00e9 d\u00e9branch\u00e9 : la dict\u00e9e s'est arr\u00eat\u00e9e.",
-      "busy": "Dict\u00e9e arr\u00eat\u00e9e : elle a \u00e9t\u00e9 lanc\u00e9e dans une autre fen\u00eatre ou un autre panneau.",
-      "engineCrashed": "Le moteur de dict\u00e9e s'est arr\u00eat\u00e9 brusquement. Cliquez sur le micro pour recommencer.",
-      "engineUnavailable": "La dict\u00e9e locale n'est pas disponible sur cet ordinateur.",
-      "initFailed": "Le moteur de dict\u00e9e n'a pas pu d\u00e9marrer. R\u00e9essayez, ou supprimez puis ret\u00e9l\u00e9chargez le mod\u00e8le vocal dans {settingsPath}.",
+      "modelMissing": "La dictée locale a besoin de son modèle vocal : téléchargez-le dans {settingsPath}.",
+      "microphoneDenied": "Timon n'a pas le droit d'utiliser le micro. Autorisez-le dans les réglages de confidentialité du système, puis réessayez.",
+      "microphoneLost": "Le micro a été débranché : la dictée s'est arrêtée.",
+      "busy": "Dictée arrêtée : elle a été lancée dans une autre fenêtre ou un autre panneau.",
+      "engineCrashed": "Le moteur de dictée s'est arrêté brusquement. Cliquez sur le micro pour recommencer.",
+      "engineUnavailable": "La dictée locale n'est pas disponible sur cet ordinateur.",
+      "initFailed": "Le moteur de dictée n'a pas pu démarrer. Réessayez, ou supprimez puis retéléchargez le modèle vocal dans {settingsPath}.",
       "engineNotAllowed": "Ce moteur de dictée n'est pas autorisé. Autorisez-le dans {settingsPath}.",
       "engineUndeclared": "Ce moteur de dictée ne dit pas où part votre voix : Timon ne l'utilise pas."
     },
     "model": {
-      "consentTitle": "Dict\u00e9e locale",
-      "consentBody": "Un mod\u00e8le vocal de {size} sera t\u00e9l\u00e9charg\u00e9 une seule fois. Votre voix reste sur votre machine.",
+      "consentTitle": "Dictée locale",
+      "consentBody": "Un modèle vocal de {size} sera téléchargé une seule fois. Votre voix reste sur votre machine.",
       "consentBodyModel": "{model}, un modèle vocal de {size}, sera téléchargé une seule fois. Votre voix reste sur votre machine.",
-      "download": "T\u00e9l\u00e9charger",
+      "download": "Télécharger",
       "cancel": "Annuler",
       "pause": "Pause",
       "resume": "Reprendre",
-      "retry": "R\u00e9essayer",
+      "retry": "Réessayer",
       "close": "Fermer",
-      "loading": "Lecture de l'\u00e9tat du moteur de dict\u00e9e\u2026",
-      "unavailable": "La dict\u00e9e locale n'est pas disponible sur cet ordinateur.",
-      "progressLabel": "T\u00e9l\u00e9chargement du mod\u00e8le vocal",
-      "downloading": "T\u00e9l\u00e9chargement\u2026 {received} sur {total}",
-      "paused": "En pause \u00e0 {received} sur {total}",
-      "verifying": "V\u00e9rification des fichiers t\u00e9l\u00e9charg\u00e9s\u2026",
-      "ready": "Mod\u00e8le vocal t\u00e9l\u00e9charg\u00e9 ({size}). Cliquez sur le micro pour dicter.",
+      "loading": "Lecture de l'état du moteur de dictée…",
+      "unavailable": "La dictée locale n'est pas disponible sur cet ordinateur.",
+      "progressLabel": "Téléchargement du modèle vocal",
+      "downloading": "Téléchargement… {received} sur {total}",
+      "paused": "En pause à {received} sur {total}",
+      "verifying": "Vérification des fichiers téléchargés…",
+      "ready": "Modèle vocal téléchargé ({size}). Cliquez sur le micro pour dicter.",
       "errors": {
-        "network": "Le t\u00e9l\u00e9chargement a \u00e9chou\u00e9 : pas de connexion. V\u00e9rifiez le r\u00e9seau et r\u00e9essayez.",
-        "http": "Le serveur de t\u00e9l\u00e9chargement a refus\u00e9 la requ\u00eate. R\u00e9essayez plus tard.",
-        "stalled": "Le t\u00e9l\u00e9chargement est bloqu\u00e9. R\u00e9essayez pour le reprendre.",
-        "integrity": "Les fichiers t\u00e9l\u00e9charg\u00e9s sont endommag\u00e9s. R\u00e9essayez pour les ret\u00e9l\u00e9charger.",
-        "diskFull": "Espace disque insuffisant : le mod\u00e8le occupe {size}. Lib\u00e9rez de la place et r\u00e9essayez.",
-        "io": "Le mod\u00e8le n'a pas pu \u00eatre \u00e9crit sur le disque. R\u00e9essayez."
+        "network": "Le téléchargement a échoué : pas de connexion. Vérifiez le réseau et réessayez.",
+        "http": "Le serveur de téléchargement a refusé la requête. Réessayez plus tard.",
+        "stalled": "Le téléchargement est bloqué. Réessayez pour le reprendre.",
+        "integrity": "Les fichiers téléchargés sont endommagés. Réessayez pour les retélécharger.",
+        "diskFull": "Espace disque insuffisant : le modèle occupe {size}. Libérez de la place et réessayez.",
+        "io": "Le modèle n'a pas pu être écrit sur le disque. Réessayez."
       }
     },
     "settings": {
-      "title": "Dict\u00e9e locale (application desktop)",
-      "description": "Dans l'application desktop, la dict\u00e9e tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un mod\u00e8le vocal de {size}, t\u00e9l\u00e9charg\u00e9 une seule fois.",
-      "descriptionNoSize": "Dans l'application desktop, la dict\u00e9e tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un mod\u00e8le vocal, t\u00e9l\u00e9charg\u00e9 une seule fois.",
-      "notDownloaded": "Le mod\u00e8le vocal n'est pas t\u00e9l\u00e9charg\u00e9.",
-      "delete": "Supprimer le mod\u00e8le vocal"
+      "title": "Dictée locale (application desktop)",
+      "description": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal de {size}, téléchargé une seule fois.",
+      "descriptionNoSize": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal, téléchargé une seule fois.",
+      "notDownloaded": "Le modèle vocal n'est pas téléchargé.",
+      "delete": "Supprimer le modèle vocal"
     },
     "voice": {
       "intro": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Les modèles vocaux sont téléchargés une seule fois et restent sur cet ordinateur.",
@@ -3495,15 +3480,15 @@
     "hint": "La langue du système suit celle de votre navigateur ou de votre ordinateur. La changer recharge la page."
   },
   "voiceSettings": {
-    "title": "Dict\u00e9e vocale",
-    "graceHint": "La dict\u00e9e traverse les h\u00e9sitations : elle se termine d'elle-m\u00eame apr\u00e8s {seconds} secondes de silence, ou d\u00e8s que vous l'arr\u00eatez.",
+    "title": "Dictée vocale",
+    "graceHint": "La dictée traverse les hésitations : elle se termine d'elle-même après {seconds} secondes de silence, ou dès que vous l'arrêtez.",
     "pushToTalk": "Maintenir une touche pour parler",
-    "pushToTalkDescription": "La dict\u00e9e s'ouvre tant que la touche est maintenue et se ferme d\u00e8s qu'elle est rel\u00e2ch\u00e9e. Sans ce mode, le bouton micro fait la bascule.",
+    "pushToTalkDescription": "La dictée s'ouvre tant que la touche est maintenue et se ferme dès qu'elle est relâchée. Sans ce mode, le bouton micro fait la bascule.",
     "key": "Touche",
-    "keyDescription": "Appuyez sur la touche \u00e0 maintenir. \u00c9chap annule. Les touches qui \u00e9crivent sont refus\u00e9es \u2014 elles casseraient la saisie d'un message.",
+    "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées — elles casseraient la saisie d'un message.",
     "changeKey": "Changer la touche",
-    "capturing": "Appuyez sur une touche\u2026",
-    "keyRefused": "{key} ne peut pas \u00eatre utilis\u00e9e : cette touche \u00e9crit ou pilote la page."
+    "capturing": "Appuyez sur une touche…",
+    "keyRefused": "{key} ne peut pas être utilisée : cette touche écrit ou pilote la page."
   },
   "backendsSettings": {
     "thinking": {
@@ -3640,10 +3625,10 @@
   },
   "gptLiveSettings": {
     "title": "Conversation GPT-Live",
-    "description": "Parlez \u00e0 une mission \u00e0 voix haute, avec des tours de parole naturels et la possibilit\u00e9 de couper. OpenAI GPT-Live porte la voix ; l'agent de la mission fait toujours le travail et \u00e9crit sa r\u00e9ponse dans le chat.",
+    "description": "Parlez à une mission à voix haute, avec des tours de parole naturels et la possibilité de couper. OpenAI GPT-Live porte la voix ; l'agent de la mission fait toujours le travail et écrit sa réponse dans le chat.",
     "enable": "Activer le mode conversation",
     "enableDescription": "Ajoute un bouton conversation à côté du micro dans le chat. Expérimental : passe par votre connexion ChatGPT dans Codex, dans les limites de votre abonnement.",
-    "toggleFailed": "Le r\u00e9glage n'a pas pu \u00eatre modifi\u00e9.",
+    "toggleFailed": "Le réglage n'a pas pu être modifié.",
     "pace": "Débit de la voix",
     "paceCalm": "Calme",
     "paceNormal": "Normal",
@@ -3657,19 +3642,19 @@
     "codexReady": "Prêt : votre connexion ChatGPT est utilisée (Codex {version})."
   },
   "gptLive": {
-    "start": "D\u00e9marrer une conversation vocale (GPT-Live)",
+    "start": "Démarrer une conversation vocale (GPT-Live)",
     "stop": "Terminer la conversation vocale",
-    "connecting": "Connexion de la conversation vocale\u2026",
+    "connecting": "Connexion de la conversation vocale…",
     "live": "Conversation vocale en cours",
-    "errorMic": "L'acc\u00e8s au micro a \u00e9t\u00e9 refus\u00e9.",
-    "errorGeneric": "La conversation vocale n'a pas pu d\u00e9marrer : {detail}",
-    "errorDropped": "La conversation vocale a \u00e9t\u00e9 interrompue.",
+    "errorMic": "L'accès au micro a été refusé.",
+    "errorGeneric": "La conversation vocale n'a pas pu démarrer : {detail}",
+    "errorDropped": "La conversation vocale a été interrompue.",
     "mediaTitle": "Conversation vocale Timon",
     "silent": "La voix ne sort pas sur cet appareil.",
     "hear": "Toucher pour entendre la voix",
     "voiceTag": "voix",
     "voiceUserHint": "Dit pendant une conversation GPT-Live (transcription)",
-    "voiceAgentHint": "Dit \u00e0 voix haute par GPT-Live"
+    "voiceAgentHint": "Dit à voix haute par GPT-Live"
   },
   "routinesPage": {
     "edit": "Modifier la routine",

@@ -10,7 +10,8 @@
       "blocked": "名称已占用"
     },
     "action": {
-      "connect": "连接",      "disconnect": "断开连接"
+      "connect": "连接",
+      "disconnect": "断开连接"
     },
     "details": {
       "status": {
@@ -234,12 +235,72 @@
     "workspaceSaved": "已保存工作区 {name}",
     "workspaceDeleted": "已删除工作区 {name}"
   },
-  "agentsActions": {"createWorkspace": "创建工作区"},
-  "agentsWheel": {"label": "选择工作区", "all": "所有工作区", "card": "{name}：{projects} 个项目，{agents} 个智能体", "projects": "{count} 个项目", "agents": "{count} 个智能体", "edit": "编辑 {name}", "fold": "收起工作区卡片", "unfold": "显示工作区卡片", "unfoldNamed": "{name}：显示工作区卡片"},
-  "agentsArrangement": {"label": "画布布局", "free": "自由星座", "circle": "圆形", "line": "横排", "orgChart": "组织结构图", "back": "{name}：再次选择可返回{fallback}"},
-  "agentsMobile": {"all": "全部", "menu": "选项", "help": "帮助", "workspace": "工作区：{name}。选择其他工作区", "close": "关闭", "expandWorkspaces": "打开工作区页面", "collapseWorkspaces": "返回工作区转盘", "carousel": "轮播", "slide": "卡片", "slidePosition": "第 {index} 张，共 {count} 张"},
-  "agentsSearch": {"label": "查找智能体", "placeholder": "名称、项目或工作区", "results": "匹配的智能体", "empty": "没有匹配的智能体", "working": "工作中", "needsYou": "等待你处理", "resting": "空闲"},
-  "agentsHelp": {"searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。", "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。", "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。", "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。", "emptyWorkspace": "空工作区显示为一个旋转的地球仪。", "label": "智能体页面帮助", "title": "此页面如何使用", "workspace": "工作区用来归类项目。", "workspaceLead": "工作区的负责人智能体协调其项目。", "project": "一个项目有一个或多个智能体。", "projectLead": "项目的协调器协调其智能体。", "free": "智能体可以是自由的，不属于任何项目。", "main": "没有直属上级的智能体向主协调器汇报。", "drag": "把智能体拖到另一个节点上即可挂接。", "menuCanvas": "右键点击节点或背景查看操作。", "menu": "右键点击背景，或使用 + 按钮查看操作。", "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。", "diagramWorkspace": "工作区", "diagramProject": "项目", "diagramAgents": "智能体", "diagramFree": "自由智能体"},
+  "agentsActions": {
+    "createWorkspace": "创建工作区"
+  },
+  "agentsWheel": {
+    "label": "选择工作区",
+    "all": "所有工作区",
+    "card": "{name}：{projects} 个项目，{agents} 个智能体",
+    "projects": "{count} 个项目",
+    "agents": "{count} 个智能体",
+    "edit": "编辑 {name}",
+    "fold": "收起工作区卡片",
+    "unfold": "显示工作区卡片",
+    "unfoldNamed": "{name}：显示工作区卡片"
+  },
+  "agentsArrangement": {
+    "label": "画布布局",
+    "free": "自由星座",
+    "circle": "圆形",
+    "line": "横排",
+    "orgChart": "组织结构图",
+    "back": "{name}：再次选择可返回{fallback}"
+  },
+  "agentsMobile": {
+    "all": "全部",
+    "menu": "选项",
+    "help": "帮助",
+    "workspace": "工作区：{name}。选择其他工作区",
+    "close": "关闭",
+    "expandWorkspaces": "打开工作区页面",
+    "collapseWorkspaces": "返回工作区转盘",
+    "carousel": "轮播",
+    "slide": "卡片",
+    "slidePosition": "第 {index} 张，共 {count} 张"
+  },
+  "agentsSearch": {
+    "label": "查找智能体",
+    "placeholder": "名称、项目或工作区",
+    "results": "匹配的智能体",
+    "empty": "没有匹配的智能体",
+    "working": "工作中",
+    "needsYou": "等待你处理",
+    "resting": "空闲"
+  },
+  "agentsHelp": {
+    "searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。",
+    "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。",
+    "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。",
+    "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。",
+    "emptyWorkspace": "空工作区显示为一个旋转的地球仪。",
+    "label": "智能体页面帮助",
+    "title": "此页面如何使用",
+    "workspace": "工作区用来归类项目。",
+    "workspaceLead": "工作区的负责人智能体协调其项目。",
+    "project": "一个项目有一个或多个智能体。",
+    "projectLead": "项目的协调器协调其智能体。",
+    "free": "智能体可以是自由的，不属于任何项目。",
+    "main": "没有直属上级的智能体向主协调器汇报。",
+    "drag": "把智能体拖到另一个节点上即可挂接。",
+    "menuCanvas": "右键点击节点或背景查看操作。",
+    "menu": "右键点击背景，或使用 + 按钮查看操作。",
+    "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。",
+    "diagramWorkspace": "工作区",
+    "diagramProject": "项目",
+    "diagramAgents": "智能体",
+    "diagramFree": "自由智能体"
+  },
   "bots": {
     "welcomeConversation": "{name} 的欢迎对话",
     "welcomeSkip": "跳过欢迎对话"
@@ -1181,25 +1242,6 @@
     "close": "关闭",
     "save": "保存"
   },
-  "gitRemoteCreate": {
-    "title": "创建远程仓库",
-    "repoName": "仓库名称",
-    "charsReplaced": "不允许的字符已替换为「-」",
-    "visibility": "可见性",
-    "private": "私有",
-    "public": "公开",
-    "publicWarning": "公开仓库会立即变得可被索引，任何人都可以克隆。请检查",
-    "publicWarningEnd": "，并确认提交历史中没有密钥等敏感信息。",
-    "description": "描述",
-    "optional": "选填",
-    "branchPushed": "要推送的分支",
-    "becomesDefault": "此分支将成为仓库的默认分支。",
-    "commitsWillLeave": "首次推送将上传 {count} 个提交。",
-    "account": "账号",
-    "unknown": "未知",
-    "creating": "正在创建…",
-    "createAndPush": "创建并推送"
-  },
   "browserToggle": {
     "close": "收起浏览器",
     "open": "打开浏览器"
@@ -2115,11 +2157,9 @@
     "openRootInExplorer": "在系统文件管理器中打开根目录",
     "revealNoDesktop": "此文件位于运行 Timon 守护进程的计算机上，但该计算机没有可显示文件的桌面会话。请在该计算机上使用 Timon 桌面应用打开它。",
     "refreshFiles": "刷新文件列表",
-    "cannotOpen": "无法打开 {path}",
     "dirtyWorkingTreeConfirm": "工作树中有 {count} 个文件存在未提交的更改。仍要切换到“{branch}”吗？",
     "checkoutFailed": "切换分支失败",
     "refresh": "刷新",
-    "clean": "无未提交的更改",
     "occupiedByWorktree": "已被工作树占用",
     "currentBranch": "当前分支",
     "openInSystemExplorer": "在系统文件管理器中打开 — {name}",
@@ -2544,18 +2584,6 @@
     "missionsList": {
       "title": "任务会话列表",
       "description": "查看当前聊天中智能体的任务会话；可选择、新建或停止会话。"
-    },
-    "gitBranches": {
-      "title": "分支",
-      "description": "仓库的工作区和分支：查看更改，切换分支。"
-    },
-    "gitGraph": {
-      "title": "提交图",
-      "description": "仓库的提交关系图，以及其分支和工作树。"
-    },
-    "gitPublish": {
-      "title": "发布",
-      "description": "仓库的发布状态：远程、待推送的提交、推送和拉取。"
     },
     "agentTasks": {
       "title": "智能体任务清单",
@@ -4353,6 +4381,54 @@
       "progress": "下载进度"
     }
   },
-  "agencyOffer": {"label": "合作伙伴", "title": "合作伙伴计划", "status": {"none": "尚未申请", "sent": "申请已发送", "sentOn": "申请已于 {date} 发送", "pending": "申请等待发送", "withdrawing": "撤回等待发送", "invalid": "申请被拒绝：请检查后重新申请", "refused": "申请未发送：请重新申请"}, "apply": "申请", "update": "更新申请", "withdraw": "撤回申请", "more": "更多", "loadFailed": "无法读取合作伙伴计划申请。", "failed": "无法记录该请求。请重试。", "withdrawn": "申请已撤回。", "recorded": "申请已记录。"},
-  "agencyApplication": {"title": "申请加入合作伙伴计划", "description": "介绍一下你的代理机构。Timon 团队会通过邮件回复你。", "agencyName": "代理机构名称", "firstName": "名", "lastName": "姓", "email": "电子邮件地址", "phone": "电话", "country": "国家/地区", "countryPlaceholder": "选择国家/地区", "message": "留言", "optional": "可选", "consent": "我同意 Timon 使用这些信息处理我的申请。", "privacyLink": "隐私政策", "submit": "发送申请", "sending": "正在发送…", "cancel": "取消", "failed": "无法记录申请。请重试。", "rejected": "申请被拒绝。请检查各字段后重试。", "error": {"required": "必填。", "tooLong": "最多 {max} 个字符。", "singleLine": "仅限一行。", "email": "请输入有效的电子邮件地址。", "phone": "只能包含数字、空格和 + ( ) . -", "country": "请选择国家/地区。", "consent": "勾选此框以提交申请。"}}
+  "agencyOffer": {
+    "label": "合作伙伴",
+    "title": "合作伙伴计划",
+    "status": {
+      "none": "尚未申请",
+      "sent": "申请已发送",
+      "sentOn": "申请已于 {date} 发送",
+      "pending": "申请等待发送",
+      "withdrawing": "撤回等待发送",
+      "invalid": "申请被拒绝：请检查后重新申请",
+      "refused": "申请未发送：请重新申请"
+    },
+    "apply": "申请",
+    "update": "更新申请",
+    "withdraw": "撤回申请",
+    "more": "更多",
+    "loadFailed": "无法读取合作伙伴计划申请。",
+    "failed": "无法记录该请求。请重试。",
+    "withdrawn": "申请已撤回。",
+    "recorded": "申请已记录。"
+  },
+  "agencyApplication": {
+    "title": "申请加入合作伙伴计划",
+    "description": "介绍一下你的代理机构。Timon 团队会通过邮件回复你。",
+    "agencyName": "代理机构名称",
+    "firstName": "名",
+    "lastName": "姓",
+    "email": "电子邮件地址",
+    "phone": "电话",
+    "country": "国家/地区",
+    "countryPlaceholder": "选择国家/地区",
+    "message": "留言",
+    "optional": "可选",
+    "consent": "我同意 Timon 使用这些信息处理我的申请。",
+    "privacyLink": "隐私政策",
+    "submit": "发送申请",
+    "sending": "正在发送…",
+    "cancel": "取消",
+    "failed": "无法记录申请。请重试。",
+    "rejected": "申请被拒绝。请检查各字段后重试。",
+    "error": {
+      "required": "必填。",
+      "tooLong": "最多 {max} 个字符。",
+      "singleLine": "仅限一行。",
+      "email": "请输入有效的电子邮件地址。",
+      "phone": "只能包含数字、空格和 + ( ) . -",
+      "country": "请选择国家/地区。",
+      "consent": "勾选此框以提交申请。"
+    }
+  }
 }

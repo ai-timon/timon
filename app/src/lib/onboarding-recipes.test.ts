@@ -86,6 +86,14 @@ test('the daemon\'s menu mirror (`NAV_PAGES`) lists every entry the product regi
   }).filter((href) => href !== '/projects');
   // The entry registered by hand (`triggers.tsx`).
   registered.push('/triggers');
+  // The entries that come with an official package.
+  const { officialPackages } = await import('../../../scripts/official-packages.mjs');
+  for (const name of officialPackages()) {
+    const { timon } = JSON.parse(readFileSync(join(process.cwd(), '..', 'plugins', name, 'package.json'), 'utf8')) as {
+      timon: { route?: string; client?: { slots: string[] } };
+    };
+    if (timon.route && timon.client?.slots.includes('nav.item')) registered.push(timon.route);
+  }
   assert.ok(registered.length > 10);
   for (const href of registered) assert.ok(mirrored.has(href), `${href} is missing from NAV_PAGES`);
 });

@@ -238,6 +238,14 @@
         "label": "Daemon",
         "description": "Redémarrer et reconstruire Timon depuis l'interface."
       },
+      "browser-recording": {
+        "label": "Enregistrement du navigateur",
+        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
+      },
+      "todo-outcomes": {
+        "label": "Issues des TODO",
+        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
+      },
       "terminal-web": {
         "label": "Terminal intégré",
         "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
@@ -246,9 +254,29 @@
         "label": "Voix",
         "description": "Lit les réponses à voix haute."
       },
+      "web-push": {
+        "label": "Push web",
+        "description": "Envoie vos notifications sur votre téléphone."
+      },
+      "mcp-apps": {
+        "label": "Connecteurs officiels",
+        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
+      },
       "ui-documents": {
         "label": "Documents dans le chat",
         "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Lance du travail à heures fixes."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
+      },
+      "google-connector": {
+        "label": "Google pour les agents",
+        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       },
       "computer-use": {
         "label": "Contrôle de l'ordinateur",
@@ -269,26 +297,6 @@
       "resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."
-      },
-      "browser-recording": {
-        "label": "Enregistrement du navigateur",
-        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
-      },
-      "todo-outcomes": {
-        "label": "Issues des TODO",
-        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
-      },
-      "web-push": {
-        "label": "Push web",
-        "description": "Envoie vos notifications sur votre téléphone."
-      },
-      "mcp-apps": {
-        "label": "Connecteurs officiels",
-        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
-      },
-      "routines": {
-        "label": "Routines",
-        "description": "Lance du travail à heures fixes."
       },
       "vault": {
         "label": "Vault",
@@ -396,10 +404,6 @@
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
       "@timon/triggers": {
         "label": "Triggers",
         "description": "Lance du travail à une heure donnée ou quand un événement survient."
@@ -435,10 +439,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Vos agents regroupés par projet."
-      },
-      "@timon/google-connector": {
-        "label": "Google pour les agents",
-        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       }
     },
     "install": {
