@@ -182,14 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/triggers": {
-        "label": "Wyzwalacze",
-        "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
-      },
-      "@timon/workflows": {
-        "label": "Przepływy",
-        "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -610,6 +602,14 @@
       "agents-projects": {
         "label": "Agenci · Projekty",
         "description": "Agenci pogrupowani według projektu. Można wyłączyć niezależnie od płótna."
+      },
+      "workflows": {
+        "label": "Przepływy",
+        "description": "Wizualne przepływy automatyzacji, uruchomienia i ich pełny ślad wykonania."
+      },
+      "triggers": {
+        "label": "Wyzwalacze",
+        "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
       }
     }
   },

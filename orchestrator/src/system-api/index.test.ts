@@ -28,7 +28,7 @@ const SURFACE: Record<string, string[]> = {
     'names', 'normalizeAgentName', 'normalizeAgentNameParam', 'patchConfig', 'projectAccess', 'promptRewriteRefusal', 'readSkillsAllowedTools',
     'recordWriteOrigin', 'rejectOverride', 'revealAgentPath',
   ],
-  automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'traceUnattended', 'unattendedMessage'],
+  automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'missionBypasses', 'traceUnattended', 'unattendedMessage'],
   backends: ['BackendAccountError', 'signInFolder'],
   browser: [
     'NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject',
@@ -103,11 +103,11 @@ const SURFACE: Record<string, string[]> = {
     'sealGoogleRevocation', 'setGoogleTouchPurgePending', 'transaction',
   ],
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
-  http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
+  http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
-    'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth', 'isSessionAuth', 'placesVisibleTo',
-    'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfNotDaemonToken', 'rejectIfProjectDenied', 'rejectOverride',
-    'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
+    'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth',
+    'isSessionAuth', 'placesVisibleTo', 'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfNotDaemonToken', 'rejectIfProjectDenied',
+    'rejectOverride', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
     'trackLiveConnection', 'viewerFromRequest',
   ],
   kanban: [
@@ -166,6 +166,7 @@ const SURFACE: Record<string, string[]> = {
     'autoColorFor', 'isKnownCwd', 'listProjectRows', 'listProjects', 'projectDir', 'readMeta', 'reportOf', 'resolveProjectCwd',
     'visibleProjectSlugs', 'writeMeta',
   ],
+  proposals: ['create', 'decide', 'get', 'listByKind', 'registerKind', 'splitCardMessage', 'view'],
   push: [
     'deleteSubscription', 'deleteSubscriptionByEndpoint', 'findSubscription', 'isConfigured', 'listSubscriptions', 'publicKey', 'recordDelivery',
     'registerSink', 'relayedMachineId', 'saveSubscription', 'send', 'setSubscriptionError', 'wasDelivered',
@@ -173,7 +174,7 @@ const SURFACE: Record<string, string[]> = {
   resources: ['onAlert', 'onMissionKill', 'startGuard'],
   routines: [
     'backupStatus', 'createRoutine', 'delete', 'enableBackupRoutine', 'get', 'isTaskType', 'list', 'routineStrictRefusal', 'routineTaskExtras',
-    'startRoutines', 'updateRoutine',
+    'setStrictAgent', 'startRoutines', 'updateRoutine',
   ],
   secrets: ['createSecret', 'deleteSecret', 'vaultEnabled'],
   service: ['rebuild', 'restart', 'status'],
@@ -190,6 +191,15 @@ const SURFACE: Record<string, string[]> = {
     'openSessions', 'scopeCwd', 'shell',
   ],
   todos: ['TodoExtensionError', 'get', 'getOutcome', 'putOutcome', 'registerExtension'],
+  triggers: [
+    'ACTION_PERMISSION', 'ACTION_UNAVAILABLE', 'TRIGGER_SOURCES', 'actionProvider', 'actionSchema', 'armSchedules', 'businessEventsFor',
+    'createEventDispatcher', 'deleteTrigger', 'disableUnapprovedAgentTriggers', 'eventTriggerUnavailable', 'generateSecret', 'getScriptPins',
+    'getTriggerRow', 'grantsAllow', 'insertTrigger', 'listDeliveries', 'listTriggerRows', 'nextScheduleAt', 'ownedByPlugin', 'parseTrigger',
+    'pinScripts', 'providedSecretSchema', 'registerTriggerWebhook', 'runTriggerTest', 'scheduleCadenceProblem', 'scriptApprovalState',
+    'scriptCwd', 'sealLegacyTriggerSecrets', 'setScriptPins', 'setTriggerOutboundSecret', 'setTriggerSecret', 'startBusinessEventSource',
+    'startWebhookOutbox', 'stopCoalescing', 'stopScripts', 'testTriggerSchema', 'tickSchedules', 'triggerDefinitionSchema',
+    'unauthenticatedHooksPossible', 'updateTriggerRow', 'updateTriggerSchema', 'webhookUrlRefusal',
+  ],
   upkeep: ['rule', 'settingInt'],
   vault: [
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
@@ -197,6 +207,18 @@ const SURFACE: Record<string, string[]> = {
   workers: [
     'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
     'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+  ],
+  workflows: [
+    'SCRIPT_NODE_AGENT_REFUSAL', 'abortPluginExecutors', 'acceptWorkflowProposal', 'answerWorkflowHuman', 'armWorkflowTriggers',
+    'assertHttpNodesAllowed', 'assertScriptNodesAllowed', 'cancelRun', 'changedScriptNodes', 'checkWorkflowTriggers', 'completeWorkflowNode',
+    'completeWorkflowTurn', 'convertRoutine', 'deleteWorkflowScriptPins', 'describeWorkflowError', 'disarmWorkflowTriggers',
+    'dropWorkflowTriggers', 'ensureWorkflowCoordinator', 'entryNodes', 'failWorkflowMission', 'flushWorkflowReports', 'importAgent',
+    'importPipeline', 'listWorkflowProposals', 'migrateLegacyWorkflowTriggers', 'nativeBindings', 'nodeConfigJsonSchema',
+    'parseStoredWorkflowDefinition', 'parseStoredWorkflowDraft', 'parseWorkflowDefinition', 'parseWorkflowDraft', 'pinWorkflowScripts',
+    'pluginNodeReference', 'proposeWorkflow', 'provisionInlineWorkflowAgents', 'purgeLegacyWorkflowCoordinators', 'reconcile',
+    'rejectWorkflowProposal', 'removeInlineWorkflowAgents', 'removeWorkflowCoordinator', 'scheduleKanbanPipelineCheck', 'scriptNodeDenied',
+    'seedWorkflowArchitect', 'serveTriggerAction', 'splitCardMessage', 'startPluginWorkflowTriggers', 'startRun', 'store',
+    'thirdPartyPluginVisible', 'tickWorkflowTriggers', 'visibleTo', 'whenProvidersLoaded', 'workflowNodeSpecs', 'workflowNodeTriggers',
   ],
 };
 

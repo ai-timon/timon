@@ -1,7 +1,8 @@
 /** System area `identity`: who is behind a request, and what they may do. */
 import type { Request } from 'express';
 import { reauthenticate } from '../plugins-bundled/http/auth.js';
-import { delegationRefusal } from '../delegation-guard.js';
+import { delegationRefusal, UNKNOWN_CALLER } from '../delegation-guard.js';
+import { dbApi } from '../db.js';
 import { auditRequest } from '../users/audit-actor.js';
 import { isMissionToken } from '../users/conversion-mission.js';
 import { placeVisibility, type SharedPlace } from '../users/agent-access.js';
@@ -10,6 +11,7 @@ import {
   forbidden, forbiddenBody, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectIfProjectDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest,
 } from '../users/identity.js';
 import { trackLiveConnection } from '../users/live-connections.js';
+import { userAllows } from '../users/permissions.js';
 import { rejectOverride, spawnWideningDenied } from '../users/privileged-overrides.js';
 import { rejectIfAgentDenied } from '../users/sharing-gate.js';
 import { allOf, teamPlaceVisibility } from '../users/team-access.js';
@@ -31,6 +33,11 @@ export function open() {
     isMissionToken, rejectOverride,
     /** Whether an agent may hand work to another, and whether that work would hold more than its author. */
     delegationRefusal, spawnWideningDenied,
+    /** What `agents.delegatingAgent` answers when the mission of a caller is gone. */
+    UNKNOWN_CALLER,
+    /** What the account itself holds, whatever the credential of the request. */
+    accountAllows: (user: { id: string; is_superadmin: boolean }, permission: string): boolean => (
+      userAllows(user, dbApi.listPermissionsForUser(user.id), permission)),
     /** For a connection that outlives its request: who it is now, and closing it when its access or its device goes. */
     reauthenticate, trackDeviceConnection, trackLiveConnection,
   };

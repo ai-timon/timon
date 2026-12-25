@@ -16,8 +16,6 @@ const HAND_WRITTEN_PATH = /(Settings|Réglages|Paramètres)\s*(→|›|->|>)/; /
 
 // Settings screens that are not Timon's: they cannot be composed from our tabs.
 const NOT_TIMON_SETTINGS: ReadonlySet<string> = new Set([
-  'triggersPage.secret.howto.github', // GitHub's repository settings
-  'triggersPage.secret.howto.gitlab', // GitLab's project settings
   'pluginsPage.install.errors.unreadable', // macOS System Settings
   'projectsPage.cwdWarnDenied', // macOS System Settings
   'desktop.uninstall.finishWindows', // Windows Settings (desktop shell, desktop.json)

@@ -257,6 +257,14 @@
       "agents-projects": {
         "label": "智能体 · 项目",
         "description": "按项目对智能体分组。无需关闭画布即可单独停用。"
+      },
+      "workflows": {
+        "label": "工作流",
+        "description": "可视化自动化工作流、运行记录及完整的执行轨迹。"
+      },
+      "triggers": {
+        "label": "触发器",
+        "description": "原生触发器：通过定时计划、Webhook 或内部事件处理待办想法、运行智能体任务或发送通知。"
       }
     },
     "modules": {
@@ -311,14 +319,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/triggers": {
-        "label": "触发器",
-        "description": "原生触发器：通过定时计划、Webhook 或内部事件处理待办想法、运行智能体任务或发送通知。"
-      },
-      "@timon/workflows": {
-        "label": "工作流",
-        "description": "可视化自动化工作流、运行记录及完整的执行轨迹。"
       },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",

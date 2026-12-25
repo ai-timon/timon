@@ -98,7 +98,6 @@
   },
   "app": {
     "imports": [
-      "app/(main)/missions/missions-client.tsx -> plugins-client/workflows/mission-trace.tsx",
       "app/agents/notification-rail.tsx -> plugins-client/notifications/copy-notification-button.tsx",
       "app/agents/notification-rail.tsx -> plugins-client/notifications/notification-icon.tsx",
       "app/layout.tsx -> plugins-client/kanban/forge-proposal-host.tsx",
@@ -107,7 +106,6 @@
       "app/notifications/page.tsx -> plugins-client/notifications/notification-feed-settings.tsx",
       "app/notifications/page.tsx -> plugins-client/notifications/notification-icon.tsx",
       "components/agent-editor/agent-editor.tsx -> plugins-client/secrets-vault/sheets/agent-secrets-tab.tsx",
-      "components/chat/chat-rails.tsx -> plugins-client/workflows/chat-trace-widget.tsx",
       "components/chat/glass-bubbles.ts -> plugins-client/ui-theme-variants.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-model.ts",
       "components/chat/kanban-proposal-kind.tsx -> plugins-client/kanban/kanban-proposal-preview.tsx",
@@ -127,9 +125,9 @@
       "components/task-form/task-form.tsx -> plugins-client/kanban/pipeline-types.ts",
       "components/theme-provider.tsx -> plugins-client/ui-theme-variants.ts",
       "components/widget-host/use-widget-style.ts -> plugins-client/ui-theme-variants.ts",
-      "lib/agent-rename.ts -> plugins-client/triggers/model.ts",
       "lib/glass-profiles.ts -> plugins-client/ui-theme-variants.ts",
       "lib/plugin-host/slot-root.tsx -> plugins-client/ui-layout.tsx",
+      "lib/plugin-host/system-kit.ts -> plugins-client/kanban/pipeline-types.ts",
       "lib/plugin-host/theme-floor-timon.tsx -> plugins-client/theme-timon-floor.ts",
       "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-tokens.ts",
       "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-variants.ts",
@@ -147,13 +145,10 @@
       "lib/series-plan-landings.ts -> plugins-client/kanban/pipeline-landing.ts",
       "lib/series-plan-landings.ts -> plugins-client/kanban/pipeline-types.ts",
       "lib/series-plan-pipelines.ts -> plugins-client/kanban/pipeline-types.ts",
-      "plugins-client/kanban/pipelines-page.tsx -> plugins-client/workflows/workflow-return-link.tsx",
       "plugins-client/missions/mission-secrets-opened.tsx -> plugins-client/secrets-vault/sheets/mission-secrets-widget.tsx",
       "plugins-client/missions/mission-secrets-opened.tsx -> plugins-client/secrets-vault/sheets/sheet-parts.tsx",
       "plugins-client/mount.ts -> plugins-client/ui-layout.tsx",
-      "plugins-client/mount.ts -> plugins-client/ui-theme.tsx",
-      "plugins-client/workflows/pipeline-block-model.ts -> plugins-client/kanban/pipeline-types.ts",
-      "plugins-client/workflows/pipeline-block-settings.tsx -> plugins-client/kanban/pipeline-types.ts"
+      "plugins-client/mount.ts -> plugins-client/ui-theme.tsx"
     ],
     "cycles": []
   }

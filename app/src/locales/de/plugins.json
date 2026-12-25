@@ -182,14 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/triggers": {
-        "label": "Trigger",
-        "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
-      },
       "@timon/browser-embedded": {
         "label": "Eingebetteter Browser",
         "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
@@ -610,6 +602,14 @@
       "agents-projects": {
         "label": "Agenten · Projekte",
         "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
+      },
+      "triggers": {
+        "label": "Trigger",
+        "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
       }
     }
   },

@@ -180,11 +180,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The bell (top bar) and the same list as a movable card.
   '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
-  // The Triggers page (TODO #216) is the former Routines page, renamed:
-  // `/routines` stays an address (`EXTRA_PAGES`, it redirects there), and the
-  // page stands in for the `routines` package when `@timon/triggers` is off.
-  '@timon/triggers': page('/triggers'),
-  '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
   '@timon/browser-embedded': identity('behavior'),
   '@timon/web-app': identity('behavior'),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;

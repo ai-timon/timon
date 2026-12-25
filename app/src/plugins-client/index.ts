@@ -13,8 +13,6 @@ import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
 import { projectsClient } from './projects';
 import { kanbanClient } from './kanban';
-import { routinesClient } from './triggers/stand-in';
-import { triggersClient } from './triggers';
 import { remoteAccessClient } from './mcp-remote-access';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
@@ -23,7 +21,6 @@ import { providerClaudeClient } from './provider-claude';
 import { providerAcpClient } from './provider-acp';
 import { corePluginsClient } from './plugins';
 import { marketplaceClient } from './marketplace';
-import { workflowsClient } from './workflows';
 import { notificationsClient } from './notifications';
 import { notificationSoundsClient } from './notification-sounds';
 import { localDictationClient } from './local-dictation';
@@ -41,8 +38,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   coreMissionsClient,
   projectsClient,
   kanbanClient,
-  triggersClient,
-  routinesClient,
   remoteAccessClient,
   coreSettingsClient,
   coreSecretsClient,
@@ -51,7 +46,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   providerAcpClient,
   corePluginsClient,
   marketplaceClient,
-  workflowsClient,
   notificationsClient,
   notificationSoundsClient,
   localDictationClient,

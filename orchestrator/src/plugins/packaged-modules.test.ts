@@ -50,6 +50,7 @@ const { ensureOutcomeTable, getOutcome, putOutcome } = await import('../todo-out
 const { getMcp, upsertMcp } = await import('../mcp.js');
 const { getGoogleAccountRow, saveGoogleAccountRow } = await import('../google-accounts-store.js');
 const { createRoutine } = await import('../routines.js');
+const { getTriggerRow, insertTrigger } = await import('../triggers/store.js');
 const { addVault, declaredVaults } = await import('../vault-root.js');
 const { seedMainAgentCard } = await import('../onboarding-main-agent.js');
 const { resolveMasterKey } = await import('../secrets/key.js');
@@ -95,6 +96,16 @@ const channelConfig = () => {
   mkdirSync(CHANNELS_DIR, { recursive: true });
   writeFileSync(file, '{"type":"telegram"}');
   return () => assert.equal(readFileSync(file, 'utf8'), '{"type":"telegram"}');
+};
+/** A workflow as it is drawn: its draft, before any version. */
+const workflowRow = () => {
+  const id = randomUUID();
+  const now = Date.now();
+  dbApi.insertWorkflow({
+    id, slug: `cycle-${id.slice(0, 8)}`, name: 'Cycle', description: null, project: null, owner_user_id: null,
+    draft: '{"schemaVersion":1,"nodes":[],"edges":[],"variables":[],"settings":{}}', published_version: null, enabled: 1, created_at: now, updated_at: now, agent_name: null,
+  });
+  return () => assert.equal(dbApi.getWorkflow(id)?.name, 'Cycle', 'the workflow is still there');
 };
 const aRule = () => {
   const { id } = addMemoryRule({ scope: 'global', kind: 'pitfall', text: `cycle ${randomUUID()}` }) as { id: number };
@@ -183,6 +194,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/terminal-web', route: '/api/terminal/web', seed: nothingStored },
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
+  { module: '@timon/workflows', route: '/api/workflows', seed: workflowRow },
   { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
   { module: '@timon/memory', route: '/api/memory/rules', seed: aRule },
   { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
@@ -213,6 +225,18 @@ const PACKAGES: Package[] = [
     seed() {
       upsertMcp({ id: 'app-linear', name: 'app-linear', transport: { type: 'http', url: 'https://mcp.linear.app/mcp' }, appSlug: 'linear' });
       return () => assert.equal(getMcp('app-linear')?.app_slug, 'linear', 'the connected server is still there');
+    },
+  },
+  {
+    module: '@timon/triggers',
+    route: '/api/triggers',
+    seed() {
+      const row = insertTrigger({
+        name: 'Morning', slug: null, source: 'schedule', enabled: true, config: { cron: '0 9 * * *' }, filter: null,
+        actions: [{ type: 'notify', title: 'Hello' }], secret: null, ownerUserId: null, createdBy: 'user', creatorAgent: null, actingAgent: null,
+        grants: ['*'], nextRunAt: null,
+      });
+      return () => assert.equal(getTriggerRow(row.id)?.name, 'Morning');
     },
   },
   {

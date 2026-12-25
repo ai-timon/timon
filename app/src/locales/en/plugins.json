@@ -353,6 +353,14 @@
       "agents-projects": {
         "label": "Agents · Projects",
         "description": "Your agents grouped by project."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Draw a chain of steps and follow each run."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Starts work on a schedule or when something happens."
       }
     },
     "modules": {
@@ -411,14 +419,6 @@
       "@timon/chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Starts work on a schedule or when something happens."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Draw a chain of steps and follow each run."
       },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
