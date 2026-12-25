@@ -3,7 +3,7 @@
 /** What a `kanban.job.dialog` occupant reads: the job and its gestures (`job-dialog.tsx`). */
 
 import { createContext, useContext } from 'react';
-import type { Landing, LandRequest, RepairKind } from '../../plugins-client/kanban/landing-api';
+import type { Landing, LandRequest, RepairKind } from './landing-types';
 
 export type JobDialogValue = {
   /** The job, its `links` and `repairs` included when the daemon sends them;

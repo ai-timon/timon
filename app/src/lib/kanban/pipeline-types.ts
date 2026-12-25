@@ -272,3 +272,7 @@ export type PluginProofView = {
 
 /** What the plugins provide now; empty while unread or unreadable. */
 export type PipelineExtensions = { kinds: PluginStepKindView[]; proofs: PluginProofView[] };
+
+/** A refusal of the API, as `kanban-pipeline-routes.ts` answers it: the path
+ *  of the faulty field and, for a step, the step's id when it is a valid one. */
+export type PipelineIssue = { path: (string | number)[]; message: string; step?: string };

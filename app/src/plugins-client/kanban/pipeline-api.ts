@@ -8,21 +8,11 @@ import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { inheritedContractOf, readIssues, type InheritedContract, type PipelineIssue } from './pipeline-edit-model';
 import type { AdjustmentSteps } from './pipeline-adjustment-model';
 import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
+import type { Read } from '@/lib/kanban/pipeline-list';
 
-export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
+export { listKanbanPipelines, type Read } from '@/lib/kanban/pipeline-list';
 
 const BASE = '/api/ui/kanban/pipelines';
-
-export async function listKanbanPipelines(): Promise<Read<KanbanPipelineView[]>> {
-  try {
-    const res = await fetch(BASE, { cache: 'no-store' });
-    if (!res.ok) return { ok: false, error: await responseErrorMessage(res) };
-    const body = (await res.json()) as { pipelines?: KanbanPipelineView[] };
-    return { ok: true, value: Array.isArray(body.pipelines) ? body.pipelines : [] };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
 
 /** `<id>@<version>`, the reference a step names its template with. */
 const TEMPLATE_REF = /^([a-z][a-z0-9_-]{0,39})@([1-9][0-9]{0,8})$/;

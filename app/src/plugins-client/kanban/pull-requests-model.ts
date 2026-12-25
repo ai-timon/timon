@@ -4,46 +4,14 @@
  * out of the component: the author filter and the verdict a row shows.
  */
 
-export type ReviewVerdict = 'mergeable' | 'changes_requested' | 'reject' | 'product_decision';
-export type ReviewState = 'draft' | 'running' | 'done' | 'failed';
-
-export type PullReview = {
-  id: string;
-  number: number;
-  state: ReviewState;
-  agent: string;
-  verdict: ReviewVerdict | null;
-  report: string | null;
-  mission_id: string | null;
-  pr_updated_at: string | null;
-  updated_at: number;
-};
-
 import { currentAccount, onAccountChange } from '@/lib/account-change';
-import type { JobLinks } from './landing-api';
-import type { BranchGestures, BranchLock } from './forge-branch-api';
+import type { BranchLock } from './forge-branch-api';
 import type { LandingModeRead } from './project-integration-api';
+import type { PullAction, PullActionBlock, PullActionId, PullActions, PullBranchWork, PullRequestItem, ReviewVerdict } from '@/lib/kanban/pull-request-types';
 
-/** The way back from a pull request (`forge-links.ts`): our job behind it, when the reader sees it. */
-export type PullRequestLinks = JobLinks & { job_id: string | null };
-
-export type PullRequestItem = {
-  number: number;
-  title: string;
-  author: string | null;
-  url: string;
-  isDraft: boolean;
-  updatedAt: string;
-  headOwner: string | null;
-  external: boolean;
-  review: PullReview | null;
-  /** Absent from an older daemon. */
-  links?: PullRequestLinks;
-  /** How GitHub sees the branch against its base (`dirty`: in conflict, `behind`); absent from an older daemon. */
-  mergeStateStatus?: string;
-  /** What the person may do about the branch (`forge-branch-update.ts`); absent from an older daemon. */
-  gestures?: BranchGestures;
-};
+export type {
+  PullAction, PullActionBlock, PullActionId, PullActions, PullBranchWork, PullRequestItem, PullRequestLinks, PullReview, ReviewState, ReviewVerdict,
+} from '@/lib/kanban/pull-request-types';
 
 export type PullRequestList = { repo: string; pulls: PullRequestItem[] };
 
@@ -180,30 +148,6 @@ onAccountChange((owner) => {
   if (followedAccount !== null && owner !== followedAccount) { lastRead.clear(); lastTry.clear(); }
   followedAccount = owner;
 });
-
-/** A gesture on a pull request, from its row's menu or from its window. */
-export type PullActionId = 'resolveConflict' | 'updateBranch' | 'review' | 'report' | 'askContributor' | 'comment' | 'forge';
-
-/** A branch gesture that runs a moment before its dialog opens. */
-export type PullBranchWork = 'updateBranch' | 'askContributor';
-
-/** Why a gesture shows greyed rather than not at all: a person must read why it is refused. */
-export type PullActionBlock = BranchLock | 'branch_busy' | 'review_running';
-
-export type PullAction = {
-  id: PullActionId;
-  /** Greyed, with this reason; null when it can be done. */
-  blocked: PullActionBlock | null;
-  /** This very gesture is under way: its button shows a spinner. */
-  busy: boolean;
-};
-
-/**
- * One button filled when the state calls for one, a few outlined beside it,
- * the rest in "…". A pull request with nothing to unblock has no filled
- * button: the review brief is a help, not the next step.
- */
-export type PullActions = { primary: PullAction | null; secondary: PullAction[]; overflow: PullAction[] };
 
 /** What is under way on the pull request, as the widget knows it. */
 export type PullWork = { branch?: PullBranchWork | null; preparing?: boolean };

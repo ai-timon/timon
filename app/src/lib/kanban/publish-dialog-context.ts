@@ -3,7 +3,7 @@
 /** What a `forge.publish.dialog` occupant reads (`publish-dialog.tsx`): the text and the gestures. */
 
 import { createContext, useContext } from 'react';
-import type { bodyProblem, ForgeProposal, ForgeTargetType } from '../../plugins-client/kanban/forge-proposals-api';
+import type { ForgeProposal, ForgeTargetType } from './forge-proposal-types';
 
 export type PublishBusy = 'publish' | 'save' | 'discard' | null;
 
@@ -23,7 +23,7 @@ export type PublishDialogValue = {
   /** False for a branch update: its text is the daemon's, published as is. */
   editable: boolean;
   /** Why the daemon would refuse the text, before it is sent. */
-  problem: ReturnType<typeof bodyProblem>;
+  problem: 'empty' | 'tooLong' | 'control' | 'marker' | null;
   busy: PublishBusy;
   /** The last refusal, in the reader's language. */
   error: string | null;

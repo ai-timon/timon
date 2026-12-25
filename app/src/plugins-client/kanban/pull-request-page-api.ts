@@ -9,149 +9,19 @@
  * and the markdown is rendered without raw HTML.
  */
 
-import { Marked, type Tokens } from 'marked';
 import { apiErrorMessage } from '@/lib/api-error';
-import { escapeHtml, sanitizeMarkdownHtml } from '@/lib/markdown';
+import type { CheckLog, CheckStatus, PageCheck, PageComment, PageReview, PageThread, PageTimelineItem, PullRequestPage, Read } from '@/lib/kanban/pull-request-page-types';
 
-export type ForgeLabel = { name: string; color: string | null };
-export type IssueReference = { repo: string | null; number: number; url: string | null };
+export { forgeMarkdownHtml } from '@/lib/kanban/forge-markdown';
 
-export type PullState = 'open' | 'closed' | 'merged';
-export type ReviewState = 'approved' | 'changes_requested' | 'commented' | 'dismissed' | 'pending';
-export type CheckStatus = 'pass' | 'fail' | 'pending' | 'skipped';
-
-export const REACTION_CONTENTS = ['thumbs_up', 'thumbs_down', 'laugh', 'hooray', 'confused', 'heart', 'rocket', 'eyes'] as const;
-export type ReactionContent = (typeof REACTION_CONTENTS)[number];
-/** How many people reacted with one emoji. */
-export type PageReaction = { content: ReactionContent; count: number };
-
-export type PageComment = {
-  kind: 'comment';
-  author: string | null;
-  body: string;
-  bodyTruncated: boolean;
-  createdAt: string;
-  url: string | null;
-  hidden: boolean;
-  /** Absent from an older daemon. */
-  reactions?: PageReaction[];
-};
-
-export type PageReview = {
-  kind: 'review';
-  author: string | null;
-  state: ReviewState;
-  body: string;
-  bodyTruncated: boolean;
-  createdAt: string;
-  reactions?: PageReaction[];
-};
-
-/** A label added to or removed from the pull request. */
-export type PageLabelEvent = { kind: 'labeled' | 'unlabeled'; actor: string | null; createdAt: string; label: ForgeLabel };
-
-/** Its branch rewritten: the heads before and after, and GitHub's comparison of the two. */
-export type PageForcePushEvent = {
-  kind: 'force_pushed';
-  actor: string | null;
-  createdAt: string;
-  before: string | null;
-  after: string | null;
-  url: string | null;
-};
-
-export type PageEvent = PageLabelEvent | PageForcePushEvent;
-
-export type PageTimelineItem = PageComment | PageReview | PageEvent;
+export type {
+  CheckLog, CheckStatus, ForgeLabel, IssueReference, PageCheck, PageComment, PageCommit, PageEvent, PageFile, PageForcePushEvent, PageLabelEvent,
+  PageReaction, PageReview, PageThread, PageThreadComment, PageTimelineItem, PullRequestPage, PullState, ReactionContent, Read, ReviewState,
+} from '@/lib/kanban/pull-request-page-types';
 
 /** A comment or a review: what the conversation tab counts. */
 export const isPageText = (item: PageTimelineItem): item is PageComment | PageReview =>
   item.kind === 'comment' || item.kind === 'review';
-
-export type PageThreadComment = {
-  author: string | null;
-  body: string;
-  bodyTruncated: boolean;
-  createdAt: string;
-  url: string | null;
-  reactions?: PageReaction[];
-};
-
-export type PageThread = {
-  path: string | null;
-  line: number | null;
-  resolved: boolean;
-  outdated: boolean;
-  comments: PageThreadComment[];
-  commentsMore: number;
-};
-
-export type PageCommit = { sha: string; headline: string; author: string | null; date: string; url: string | null };
-export type PageFile = { path: string; additions: number; deletions: number };
-export type PageCheck = {
-  name: string;
-  status: CheckStatus;
-  url: string | null;
-  workflow: string | null;
-  startedAt: string | null;
-  completedAt: string | null;
-};
-
-export type PullRequestPage = {
-  number: number;
-  title: string;
-  url: string;
-  state: PullState;
-  isDraft: boolean;
-  author: string | null;
-  createdAt: string;
-  updatedAt: string;
-  mergedAt: string | null;
-  closedAt: string | null;
-  baseRef: string;
-  headRef: string;
-  headSha: string | null;
-  headOwner: string | null;
-  headRepository: string | null;
-  isCrossRepository: boolean;
-  maintainerCanModify: boolean;
-  mergeable: 'mergeable' | 'conflicting' | 'unknown';
-  mergeStateStatus: string;
-  reviewDecision: 'approved' | 'changes_requested' | 'review_required' | null;
-  additions: number;
-  deletions: number;
-  changedFiles: number;
-  body: string;
-  bodyTruncated: boolean;
-  /** The reactions to the description; absent from an older daemon. */
-  reactions?: PageReaction[];
-  labels: ForgeLabel[];
-  milestone: { title: string; url: string | null } | null;
-  assignees: string[];
-  assigneesMore: number;
-  reviewRequests: string[];
-  reviewRequestsMore: number;
-  closingIssues: IssueReference[];
-  timeline: PageTimelineItem[];
-  timelineMore: number;
-  commits: PageCommit[];
-  commitsMore: number;
-  files: PageFile[];
-  filesMore: number;
-  checks: PageCheck[];
-  checksMore: number;
-  /** Fields the account or gh could not read (`statusCheckRollup`: the
-   *  checks); absent from an older daemon. */
-  unreadable?: string[];
-  threads: PageThread[];
-  threadsMore: number;
-  threadsError: string | null;
-  /** Login → address of their GitHub picture; absent from an older daemon,
-   *  empty when GitHub's timeline could not be read. */
-  avatars?: Record<string, string>;
-};
-
-export type Read<T> = { ok: true; value: T } | { ok: false; message: string };
 
 const pagePath = (slug: string, number: number) =>
   `/api/ui/projects/${encodeURIComponent(slug)}/pull-requests/${number}`;
@@ -178,8 +48,6 @@ export function getPullRequestPage(
   const suffix = query.toString() ? `?${query}` : '';
   return readJson(`${pagePath(slug, number)}${suffix}`, (json) => (json.pull && typeof json.pull === 'object' ? json.pull as PullRequestPage : null));
 }
-
-export type CheckLog = { tail: string; truncated: boolean };
 
 export function getCheckLog(slug: string, number: number, checkUrl: string): Promise<Read<CheckLog>> {
   return readJson(
@@ -256,40 +124,6 @@ export function checkSeconds(check: PageCheck): number | null {
   if (!check.startedAt || !check.completedAt) return null;
   const ms = Date.parse(check.completedAt) - Date.parse(check.startedAt);
   return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 1000) : null;
-}
-
-/** What is left of a piece of raw HTML: its text, without a tag or a comment. */
-export function htmlText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/?[A-Za-z][^>]*>/g, '');
-}
-
-// A markdown engine of its own: a text from the forge keeps no raw HTML (its
-// tags and comments are dropped, their text kept, escaped: GitHub's bots
-// write `<sub>` and `<br/>`), and only an http(s) link stays a link, opened
-// apart from the app.
-const forgeMarked = new Marked({ gfm: true, breaks: false });
-forgeMarked.use({
-  renderer: {
-    html({ text }: Tokens.HTML | Tokens.Tag): string {
-      return escapeHtml(htmlText(text));
-    },
-    link(this: { parser: { parseInline: (tokens: Tokens.Link['tokens']) => string } }, token: Tokens.Link): string {
-      const label = this.parser.parseInline(token.tokens);
-      if (!/^https?:\/\//i.test(token.href)) return label;
-      // `target` and `rel` are set after the sanitizer, which drops the first.
-      return `<a href="${escapeHtml(token.href)}">${label}</a>`;
-    },
-  },
-});
-
-/** A text written on the forge, as safe HTML. */
-export function forgeMarkdownHtml(md: string): string {
-  if (!md.trim()) return '';
-  const raw = forgeMarked.parse(md, { async: false }) as string;
-  return sanitizeMarkdownHtml(raw, { linksApart: true });
 }
 
 /**

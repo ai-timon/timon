@@ -14,8 +14,7 @@
  */
 
 import { createContext, useContext } from 'react';
-import type { PipelineIssue } from '../../plugins-client/kanban/pipeline-edit-model';
-import type { KanbanPipelineView, PipelineExtensions, PipelineLanding, PipelineStepView } from './pipeline-types';
+import type { KanbanPipelineView, PipelineExtensions, PipelineIssue, PipelineLanding, PipelineStepView } from './pipeline-types';
 
 export type PipelineEditorValue = {
   /** Built-ins first, in the daemon's order, then the account's own. */

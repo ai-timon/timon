@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAgentIdentities } from '@/components/agent-avatar';
 import { useProjectSettings } from '@/components/project-settings-slot';
-import { CrewStack, crewFaces } from '@/components/series-plan-form';
+import { CrewStack, crewFaces } from '@/components/crew-stack';
 import { useCan } from '@/hooks/use-me';
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';

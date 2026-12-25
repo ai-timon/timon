@@ -26,6 +26,9 @@ import {
   type PipelineExtensions, type PipelineFieldType, type PipelineOutputField, type PipelineStepKind, type PipelineStepProof,
   type PipelineStepView, type PluginFieldView, type PluginStepKindView,
 } from '@/lib/kanban/pipeline-types';
+import type { PipelineIssue } from '@/lib/kanban/pipeline-types';
+
+export type { PipelineIssue } from '@/lib/kanban/pipeline-types';
 
 /** The kinds the editor can insert, in the order a line runs them. */
 export const STEP_KIND_ORDER: readonly ChainStepKind[] = ['code', 'review', 'merge', 'doc'];
@@ -55,10 +58,6 @@ export const MAX_PROOFS = 8;
 export const SLUG = /^[a-z][a-z0-9_-]{0,39}$/;
 /** A value of an enum field. */
 export const ENUM_VALUE = /^[a-z][a-z0-9_]{0,39}$/;
-
-/** A refusal of the API, as `kanban-pipeline-routes.ts` answers it: the path
- *  of the faulty field and, for a step, the step's id when it is a valid one. */
-export type PipelineIssue = { path: (string | number)[]; message: string; step?: string };
 
 /** The steps run once per part, in the order they run. */
 export function partLine(steps: readonly PipelineStepView[]): PipelineStepView[] {
