@@ -38,7 +38,7 @@ import { BRAND } from '@/lib/brand';
 import { fileViewer } from '@/lib/file-viewer';
 import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
-import { PACKAGE_SCOPE, PackageScopeContext } from './package-scope';
+import { packageScopeProps, PackageScopeContext } from './package-scope';
 import { AGENTS_VIEW_SLOT, type AgentsViewOptions, type PageOptions, type WidgetOptions } from './slots';
 
 export * from './system-kit-board';
@@ -269,7 +269,7 @@ export function installPackageStyles(pluginId: string, css: string): () => void 
 export function scopedToPackage<P extends object = Record<string, never>>(pluginId: string, Component: ComponentType<P>): ComponentType<P> {
   function Scoped(props: P) {
     return createElement(PackageScopeContext.Provider, { value: pluginId },
-      createElement('div', { [PACKAGE_SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props)));
+      createElement('div', { ...packageScopeProps(pluginId), style: { display: 'contents' } }, createElement(Component, props)));
   }
   return Scoped;
 }

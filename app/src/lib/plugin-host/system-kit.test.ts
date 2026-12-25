@@ -80,17 +80,20 @@ test('the module serves exactly the names of the kit, and no other', () => {
 
 test('a package is painted inside its scope, in a wrapper without a box, its props untouched', () => {
   const Scoped = system.scopedToPackage('acme', ({ name }: { name: string }) => React.createElement('b', null, name));
-  assert.equal(renderToStaticMarkup(React.createElement(Scoped, { name: 'x' })), '<div data-timon-plugin="acme" style="display:contents"><b>x</b></div>');
+  assert.equal(renderToStaticMarkup(React.createElement(Scoped, { name: 'x' })), '<div data-timon-plugin="acme" data-timon-in-acme="" style="display:contents"><b>x</b></div>');
 });
 
 test('what a package paints in the body carries its scope, and an app component outside a package none', async () => {
   const { usePackageScope } = await import('./package-scope');
   const Panel = () => React.createElement('i', usePackageScope());
   assert.equal(renderToStaticMarkup(React.createElement(Panel)), '<i></i>');
-  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('acme', Panel))), /<i data-timon-plugin="acme"><\/i>/);
+  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('acme', Panel))), /<i data-timon-plugin="acme" data-timon-in-acme=""><\/i>/);
   const { packageStyles } = await import(pathToFileURL(join(process.cwd(), '..', 'scripts', 'build-package.mjs')).href) as { packageStyles: (dir: string, id: string) => Promise<string> };
   const css = await packageStyles(join(process.cwd(), '..', 'plugins', 'dreams'), 'dreams');
-  assert.match(css, /^:where\(\[data-timon-plugin="dreams"\],\[data-timon-plugin="dreams"\] \*\)\.flex \{/m);
+  assert.match(css, /^:where\(\[data-timon-in-dreams\]\) \.flex,\s*:where\(\[data-timon-in-dreams\]\)\.flex \{/m);
+  // `:where(scope, scope *)` makes every element of the page walk its ancestors for each rule: 270 ms a keystroke.
+  assert.doesNotMatch(css, /\] \*\)/);
+  assert.doesNotMatch(css, /data-timon-plugin/);
 });
 
 test('its styles come before the app\'s, and leave with it', async (t) => {
@@ -102,7 +105,7 @@ test('its styles come before the app\'s, and leave with it', async (t) => {
   const dispose = system.installPackageStyles('acme', '.a{}');
   assert.equal(dom.window.document.head.firstElementChild?.textContent, '.a{}');
   dispose();
-  assert.equal(dom.window.document.head.querySelector('style'), null);
+  assert.ok(!dom.window.document.head.querySelector('style'));
 });
 
 test('a product page keeps its path, its name and its menu entry, behind the checks of a module', async (t) => {

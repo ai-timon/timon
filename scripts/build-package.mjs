@@ -19,7 +19,9 @@
  * in the body is (`app/src/lib/plugin-host/package-scope.ts`). A plain rule
  * weighs what the app's weighs, so the app wins inside its own components; a
  * rule under a media query weighs more, or the app's plain `grid-cols-1` would
- * beat the package's `md:grid-cols-7`.
+ * beat the package's `md:grid-cols-7`. The two places are two selectors, on an
+ * attribute named after the package: as one `:where(scope, scope *)`, every
+ * element of the page walked its ancestors for every rule of every package.
  *
  * A heavy screen is loaded on demand: `lazy(() => import('./page.js'))` puts it
  * in a file of its own, `lib/client-page-<hash>.js`, which the browser asks for
@@ -96,7 +98,7 @@ function borrowed(dir) {
 export async function packageStyles(dir, id) {
   const postcss = fromApp('postcss');
   const tailwind = fromApp('tailwindcss');
-  const scope = `[data-timon-plugin="${id}"]`;
+  const scope = `[data-timon-in-${id}]`;
   const config = await tailwindConfig();
   const content = [dir, ...borrowed(dir)].map((source) => join(source, 'src').split('\\').join('/') + '/**/*.{ts,tsx}');
   const { root } = await postcss([tailwind({ ...config, content, important: scope })]).process('@tailwind utilities;', { from: undefined });
@@ -108,7 +110,8 @@ export async function packageStyles(dir, id) {
     if (rule.parent?.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
     // The defaults of the `--tw-*` variables: the app's sheet already lays them on every element.
     if (!rule.selector.includes(scope)) { rule.remove(); return; }
-    rule.selector = rule.selector.replaceAll(`${scope} `, `${underMedia(rule) ? ':is' : ':where'}(${scope},${scope} *)`);
+    const inside = `${underMedia(rule) ? ':is' : ':where'}(${scope})`;
+    rule.selectors = rule.selectors.flatMap((selector) => [selector.replace(`${scope} `, `${inside} `), selector.replace(`${scope} `, inside)]);
   });
   root.walkComments((comment) => { comment.remove(); });
   return root.toString().split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
