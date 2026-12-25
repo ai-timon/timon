@@ -103,7 +103,7 @@ export {
   visibleUrgencyKeys, type LandingFilterKey, type UrgencyFilterKey,
 } from '@/lib/project-todo-filter';
 export {
-  effectiveProgress, PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS, type TodoProgress, type TodoUrgency,
+  effectiveProgress, isCockpitAuthor, PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS, type TodoProgress, type TodoUrgency,
 } from '@/lib/project-todo-tags';
 export { blocCrew } from '@/lib/series-plan-crew';
 export { projectDefaultRefusalText, type ProjectDefaultRefusal } from '@/lib/series-plan-pipelines';

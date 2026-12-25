@@ -72,16 +72,16 @@ function part(Lazy) {
 function row(Lazy) {
   return () => /* @__PURE__ */ createElement2(Suspense2, { fallback: null }, /* @__PURE__ */ createElement2(Lazy, null));
 }
-var KanbanPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-page-TRGP5AP6.js").then((m) => ({ default: m.KanbanPage }))));
+var KanbanPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-page-SIRFWM62.js").then((m) => ({ default: m.KanbanPage }))));
 var KanbanPipelinesPage = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pipelines-page-K2STYTC6.js").then((m) => ({ default: m.KanbanPipelinesPage }))));
-var KanbanTodoColumn = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-kanban-todo-column-UP67ENW7.js").then((m) => ({ default: m.KanbanTodoColumn }))));
-var ProjectTodoTile = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-tile-3HUGXBFM.js").then((m) => ({ default: m.ProjectTodoTile }))));
-var ProjectTodoWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-project-widget-R6GEKRKO.js").then((m) => ({ default: m.ProjectTodoWidget }))));
+var KanbanTodoColumn = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-kanban-todo-column-7PDYZZID.js").then((m) => ({ default: m.KanbanTodoColumn }))));
+var ProjectTodoTile = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-tile-Y3UOCSUB.js").then((m) => ({ default: m.ProjectTodoTile }))));
+var ProjectTodoWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-project-todo-project-widget-DKNF7GTI.js").then((m) => ({ default: m.ProjectTodoWidget }))));
 var PullRequestsWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-pull-requests-widget-RUKQS6C7.js").then((m) => ({ default: m.PullRequestsWidget }))));
 var LandingWidget = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-landing-widget-5XWOZMSU.js").then((m) => ({ default: m.LandingWidget }))));
 var QueueRail = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-queue-rail-3G3EHUY3.js").then((m) => ({ default: m.QueueRail }))));
-var ProductKanbanCard = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-kanban-card-37OV2MVR.js").then((m) => ({ default: m.ProductKanbanCard }))));
-var ProductTodoForm = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-todo-form-WRBS2LH4.js").then((m) => ({ default: m.ProductTodoForm }))));
+var ProductKanbanCard = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-kanban-card-3K7ECPH4.js").then((m) => ({ default: m.ProductKanbanCard }))));
+var ProductTodoForm = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-todo-form-25EOCICP.js").then((m) => ({ default: m.ProductTodoForm }))));
 var ProductTodoLanding = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-todo-landing-G5SWWMZ6.js").then((m) => ({ default: m.ProductTodoLanding }))));
 var ProductJobDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-landing-preview-dialog-XKQWDO2D.js").then((m) => ({ default: m.ProductJobDialog }))));
 var ProductPublishDialog = part(lazy2(() => import("/api/ui/plugin-bundles/kanban/client-product-publish-dialog-LWICVB2I.js").then((m) => ({ default: m.ProductPublishDialog }))));

@@ -1,6 +1,6 @@
 import {
   ProductKanbanCard
-} from "/api/ui/plugin-bundles/kanban/client-chunk-RAJ4BN5L.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-6DUVN7ME.js";
 
 // src/kanban-card-slot.tsx
 import { createElement } from "react";

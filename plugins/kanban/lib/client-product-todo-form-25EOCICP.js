@@ -7,7 +7,7 @@ import {
   TodoOriginChips,
   UrgencyMenu,
   UrgencyPicker
-} from "/api/ui/plugin-bundles/kanban/client-chunk-7ND6UXJG.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-H6ZJBHQ7.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-FGKCCQR5.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-AJ6I3JEB.js";
 import {

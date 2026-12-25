@@ -3,7 +3,7 @@ import {
 } from "/api/ui/plugin-bundles/kanban/client-chunk-YR7OHWHJ.js";
 import {
   KanbanCardHost
-} from "/api/ui/plugin-bundles/kanban/client-chunk-MVAVZQBN.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-F3GN5GOW.js";
 import {
   movesTodoLanding,
   useLandingChanges
@@ -11,7 +11,7 @@ import {
 import {
   UntypedBadge,
   UrgencyBadge
-} from "/api/ui/plugin-bundles/kanban/client-chunk-7ND6UXJG.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-H6ZJBHQ7.js";
 import {
   GitPullRequest,
   GitPullRequestDraft,

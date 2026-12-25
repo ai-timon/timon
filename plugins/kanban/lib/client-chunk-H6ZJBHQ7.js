@@ -22,6 +22,7 @@ import {
 // src/project-todo-tag-chips.tsx
 import { createElement } from "react";
 import {
+  isCockpitAuthor,
   PROGRESS_CLASS,
   TODO_PROGRESSES,
   TODO_URGENCIES,
@@ -50,9 +51,8 @@ function UrgencyBadge({ value, compact, children }) {
 function MetaBadge({ children, title }) {
   return /* @__PURE__ */ createElement("span", { title, className: cn(CHIP, "border-transparent bg-foreground/[0.06] normal-case tracking-normal text-muted-foreground tabular-nums") }, children);
 }
-var LEGACY_COCKPIT_AUTHOR = "Rom";
 function todoAuthorLabel(author) {
-  return author === "user" || author === LEGACY_COCKPIT_AUTHOR ? t("projectTodo.authorUser") : author;
+  return isCockpitAuthor(author) ? t("projectTodo.authorUser") : author;
 }
 function AuthorBadge({ author, links }) {
   if (links?.some((link) => link.provider === author)) return null;

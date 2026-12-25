@@ -9,7 +9,7 @@ import {
   Bug, Check, ChevronDown, Circle, CircleCheck, CircleDotDashed, Flame, FlaskConical, Lightbulb, Search, TriangleAlert, type LucideIcon,
 } from 'lucide-react';
 import {
-  PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS, type ProjectTodoLink, type TodoProgress, type TodoUrgency,
+  isCockpitAuthor, PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS, type ProjectTodoLink, type TodoProgress, type TodoUrgency,
 } from '@timon/system';
 import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, t } from '@timon/ui';
 
@@ -47,11 +47,8 @@ export function MetaBadge({ children, title }: { children: ReactNode; title?: st
   );
 }
 
-/** The cockpit signs an idea `user`; ideas written before 0.1.6 carry the first
- *  name of the platform owner, which no tester should see. */
-const LEGACY_COCKPIT_AUTHOR = 'Rom'; // public-name-ok: the signature ideas carry on installs from before 0.1.6
 export function todoAuthorLabel(author: string): string {
-  return author === 'user' || author === LEGACY_COCKPIT_AUTHOR ? t('projectTodo.authorUser') : author;
+  return isCockpitAuthor(author) ? t('projectTodo.authorUser') : author;
 }
 
 /** The idea's author, as text. A source-specific mark (a connector's logo)

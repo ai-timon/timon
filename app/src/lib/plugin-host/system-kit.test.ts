@@ -41,7 +41,7 @@ const NAMES = [
   'effectiveProgress', 'faceFrame', 'fetchTelemetryPreference', 'fetchTerminalStatus', 'filterBoardTasks', 'filterByLanding',
   'filterByUrgency', 'filterTodoItems', 'findAgent', 'findProject', 'fleetErrorKind', 'foldText', 'forgeMarkdownHtml', 'formatDuration',
   'formatRunningFor', 'formatScheduled', 'formatTokens', 'gitRepoId', 'handOffIdea', 'hasKey', 'humanAge', 'installPackageStyles',
-  'interruptionLabel', 'invalidateGit', 'isAsleep', 'isDaemonRunKind', 'isExternalHref', 'isFiltered', 'isGithubStepKind',
+  'interruptionLabel', 'invalidateGit', 'isAsleep', 'isCockpitAuthor', 'isDaemonRunKind', 'isExternalHref', 'isFiltered', 'isGithubStepKind',
   'isGlobalAgent', 'isHttpUrl', 'isIconUrl', 'isModuleExplicitlyOn', 'isModuleOn', 'isPluginProofId', 'isPluginStepKind',
   'isValidAgentName', 'islandTabOf', 'landingChoice', 'landingOf', 'landingView', 'lastSeenLabel', 'listHumanSteps',
   'listKanbanPipelines', 'listMachines', 'loadLayout', 'machineLocalStorage', 'machineScopedStorage', 'machineSessionStorage',

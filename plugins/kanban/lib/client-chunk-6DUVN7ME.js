@@ -14,7 +14,7 @@ import {
   todoHasOrigin,
   todoIssues,
   useTodoLandingReplaced
-} from "/api/ui/plugin-bundles/kanban/client-chunk-7ND6UXJG.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-H6ZJBHQ7.js";
 import {
   openForgeProposal
 } from "/api/ui/plugin-bundles/kanban/client-chunk-YJNI4BIH.js";

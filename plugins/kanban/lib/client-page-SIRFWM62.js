@@ -5,7 +5,7 @@ import {
 } from "/api/ui/plugin-bundles/kanban/client-chunk-LAE2LADE.js";
 import {
   KanbanCardHost
-} from "/api/ui/plugin-bundles/kanban/client-chunk-MVAVZQBN.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-F3GN5GOW.js";
 import {
   movesTodoLanding,
   useLandingChanges
@@ -18,9 +18,9 @@ import {
   formatElapsed,
   splitBoard,
   waitsForPerson
-} from "/api/ui/plugin-bundles/kanban/client-chunk-RAJ4BN5L.js";
+} from "/api/ui/plugin-bundles/kanban/client-chunk-6DUVN7ME.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-BZG3QSA2.js";
-import "/api/ui/plugin-bundles/kanban/client-chunk-7ND6UXJG.js";
+import "/api/ui/plugin-bundles/kanban/client-chunk-H6ZJBHQ7.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-YJNI4BIH.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-FPVXZCKS.js";
 import "/api/ui/plugin-bundles/kanban/client-chunk-FGKCCQR5.js";
