@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BrowserCommand } from './native-browser';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 test('WebRTC uses receive-only tracks, restarts after tab or viewport changes, and exposes lease failure', async (context) => {
   const { JSDOM } = await import('jsdom');
@@ -11,7 +12,7 @@ test('WebRTC uses receive-only tracks, restarts after tab or viewport changes, a
   install('IS_REACT_ACT_ENVIRONMENT', true);
   const React = await import('react'); install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { useBrowserMedia } = await import('../hooks/use-browser-media');
+  const { useBrowserMedia } = await packagePart<typeof import('../../../plugins/browser-embedded/src/use-media.js')>('browser-embedded', ['use-media.ts']);
   const transceivers: Array<{ kind: string; direction: string }> = [];
   const actions: Array<{ action: string; mediaId?: unknown }> = [];
   let nextId = 0;
@@ -76,7 +77,7 @@ test('failed WebRTC closes before HTTPS video, appends ordered media, and prunes
   install('IS_REACT_ACT_ENVIRONMENT', true);
   const React = await import('react'); install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { useBrowserMedia } = await import('../hooks/use-browser-media');
+  const { useBrowserMedia } = await packagePart<typeof import('../../../plugins/browser-embedded/src/use-media.js')>('browser-embedded', ['use-media.ts']);
   const actions: string[] = [];
   const appended: number[] = [];
   const removed: Array<[number, number]> = [];

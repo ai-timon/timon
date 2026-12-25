@@ -182,10 +182,6 @@
         "label": "Notificações",
         "description": "Central de notificações do aplicativo. O canal que os agentes usam para alertar você."
       },
-      "@timon/browser-embedded": {
-        "label": "Navegador integrado",
-        "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
-      },
       "@timon/web-app": {
         "label": "Aplicativo web",
         "description": "Inicia a UI em Next.js como processo filho do daemon, em vez do Compose."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Gatilhos",
         "description": "Gatilhos nativos: um agendamento, um webhook ou um evento interno executa uma ideia de TO DO, uma tarefa de agente ou uma notificação."
+      },
+      "browser-embedded": {
+        "label": "Navegador integrado",
+        "description": "Chromium por projeto com perfil persistente, publicado via Traefik."
       }
     }
   },

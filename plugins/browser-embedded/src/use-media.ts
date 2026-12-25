@@ -1,9 +1,7 @@
-'use client';
-
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { base64ToBytes } from '@/lib/native-browser-input';
-import type { BrowserCommand } from '@/lib/native-browser';
-import { encodedMimeTypes } from '@/lib/browser-media-formats';
+import type { BrowserCommand } from '@timon/system';
+import { base64ToBytes } from './input.js';
+import { encodedMimeTypes } from './media-formats.js';
 
 export type BrowserMediaState = { phase: 'idle' | 'connecting' | 'live' | 'error'; transport: 'webrtc' | 'https' | null; error: string | null; stats: string; autoplayBlocked: boolean };
 const initial: BrowserMediaState = { phase: 'idle', transport: null, error: null, stats: '', autoplayBlocked: false };

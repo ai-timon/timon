@@ -1,20 +1,24 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { createBrowserProfile, getBrowserProfile, resolveMissionBrowserProfile } from '../../browser-profiles.js';
-import { NativeBrowserError } from '../../native-browser-provider.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerBrowserCredentialRoutes } from './credential-routes.js';
+import { dbApi } from '../db.js';
+import { createBrowserProfile, getBrowserProfile, resolveMissionBrowserProfile } from '../browser-profiles.js';
+import { NativeBrowserError } from '../native-browser-provider.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerBrowserCredentialRoutes } from '../../../plugins/browser-embedded/src/credential-routes.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { useTimon } from '../../../plugins/browser-embedded/src/timon.js';
+
+useTimon(await systemApi('browser-embedded'));
 
 resolveMasterKey({ keyring: null });
 const alice = createTestAccount(dbApi, { email: 'credential-alice@example.test', name: 'Alice', passwordHash: 'unused' });

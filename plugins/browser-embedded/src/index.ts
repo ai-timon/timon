@@ -1,59 +1,33 @@
 /**
- * Native Electron Chromium shared with remote clients through the daemon.
+ * The built-in browser: the Chromium of the desktop app, or of a server's browser host, shared
+ * with every client through the daemon, and handed to the missions as the `timon-browser` tools.
  *
- * The container engine this module used to drive (one Chromium container per
- * project behind Traefik) is gone (GH #127). An install that used it may still
- * hold its containers: they are removed once at boot, on a host where Docker
- * answers.
+ * The profiles, the sealed passwords and the bridge to the desktop stay in the daemon: removing
+ * this package takes the browser off the screens and away from the agents, never the sign-ins.
  */
-import type { Context } from '@deepseek-ai/cordis';
-import type { ModuleManifest } from '../../kernel/registry.js';
-import { registerReconcileRule } from '../../reconcile.js';
 import { registerNativeBrowserRoutes, watchMissionBrowserLanes } from './native-routes.js';
-import type { BrowserNavigationExecutor } from './navigation-pilot.js';
-import { getHost } from '../../host/index.js';
-import { leftoverLegacyNetwork, removeLegacyBrowserContainers } from '../../legacy-browser-cleanup.js';
+import { timon, useTimon, type Timon } from './timon.js';
 
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    browserNavigationExecutor: BrowserNavigationExecutor;
-    /** Order token: the native browser routes are mounted (what a package requiring this module waits for). */
-    '@timon/browser-embedded': Record<string, never>;
-  }
-}
-
-export const manifest: ModuleManifest = {
-  name: '@timon/browser-embedded',
-  tier: 'opt',
-  requires: [],
-  inject: ['http', 'db'],
-  // Browser access is included in every edition. Profile authorization still applies.
-};
-
-export const name = manifest.name;
-export const inject = manifest.inject;
-
-export function apply(ctx: Context): void {
+export function apply(ctx: { timon: Timon }): void {
+  useTimon(ctx.timon);
   // Mounted at the root: the routes already carry their public prefix,
   // moving them would break the front proxy, the CLI and the agents.
-  const routes = registerNativeBrowserRoutes(ctx.http.router(), {
-    pilot: { executor: () => ctx.get('browserNavigationExecutor') },
-  });
-  ctx.effect(() => watchMissionBrowserLanes(routes));
-  ctx.provide('@timon/browser-embedded', {});
+  const routes = registerNativeBrowserRoutes(timon.http.router(), { pilot: { executor: timon.browser.navigationExecutor } });
+  watchMissionBrowserLanes(routes);
 
-  if (!getHost().capabilities().includes('containers')) return;
+  if (!timon.host.getHost().capabilities().includes('containers')) return;
 
-  ctx.effect(() => registerReconcileRule({
+  // The former engine ran one container per project: an install that used it may still hold them.
+  timon.upkeep.rule({
     name: 'legacy-browser-containers',
     invariant: 'No container of the removed container browser engine is left on the host.',
     cadence: 'boot',
     run: () => {
-      removeLegacyBrowserContainers();
-      const network = leftoverLegacyNetwork();
+      timon.browser.removeLegacyBrowserContainers();
+      const network = timon.browser.leftoverLegacyNetwork();
       if (network) {
         console.log(`[browser] the old browser engine left the unused Docker network "${network}"; remove it with "docker network rm ${network}" unless your own Traefik stack uses it`);
       }
     },
-  }));
+  });
 }

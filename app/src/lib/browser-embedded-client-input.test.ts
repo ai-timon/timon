@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { browserInputQueue, clipboardShortcut, uploadBrowserFiles, type RemoteInput } from './native-browser-input';
+import test, { before } from 'node:test';
+import type { RemoteInput } from '../../../plugins/browser-embedded/src/input.js';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Part = typeof import('../../../plugins/browser-embedded/src/input.js');
+let part: Part;
+before(async () => { part = await packagePart<Part>('browser-embedded', ['input.ts']); });
 
 test('remote drag preserves down/up order, coalesces pending moves, and cancels stale input', async () => {
   const sent: RemoteInput[] = [];
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  const queue = browserInputQueue(async (event) => { sent.push(event); if (sent.length === 1) await gate; }, (error) => { throw error; });
+  const queue = part.browserInputQueue(async (event) => { sent.push(event); if (sent.length === 1) await gate; }, (error) => { throw error; });
   queue.push({ type: 'down', x: 1, y: 1, button: 'left' });
   queue.push({ type: 'move', x: 2, y: 2, buttons: 1 });
   queue.push({ type: 'move', x: 80, y: 40, buttons: 1 });
@@ -26,7 +31,7 @@ test('file upload preserves bytes and commits only acknowledged chunks for the c
   let offset = 0;
   let committed: unknown;
   let progress = 0;
-  await uploadBrowserFiles([file], 'chooser-one', async <T>(action: string, data: Record<string, unknown>) => {
+  await part.uploadBrowserFiles([file], 'chooser-one', async <T>(action: string, data: Record<string, unknown>) => {
     if (action === 'fileUploadBegin') { assert.deepEqual(data, { chooserId: 'chooser-one', name: 'client.txt', size: file.size }); return { uploadId: 'upload-one' } as T; }
     if (action === 'fileUploadChunk') {
       assert.equal(data.offset, offset); assert.equal(data.uploadId, 'upload-one');
@@ -41,17 +46,17 @@ test('file upload preserves bytes and commits only acknowledged chunks for the c
 });
 
 test('upload rejects oversize files and cancellation prevents file selection', async () => {
-  await assert.rejects(uploadBrowserFiles([{ size: 101 * 1024 * 1024 } as File], 'chooser', async () => { assert.fail('must reject before sending'); }, () => {}), /100 MiB/);
+  await assert.rejects(part.uploadBrowserFiles([{ size: 101 * 1024 * 1024 } as File], 'chooser', async () => { assert.fail('must reject before sending'); }, () => {}), /100 MiB/);
   const abort = new AbortController();
   const actions: string[] = [];
-  await assert.rejects(uploadBrowserFiles([new File(['data'], 'small.txt')], 'chooser', async <T>(action: string) => {
+  await assert.rejects(part.uploadBrowserFiles([new File(['data'], 'small.txt')], 'chooser', async <T>(action: string) => {
     actions.push(action); abort.abort(); return { uploadId: 'upload' } as T;
   }, () => {}, abort.signal), /cancelled/);
   assert.deepEqual(actions, ['fileUploadBegin']);
 });
 
 test('clipboard shortcuts are recognised on every OS layout and never swallow AltGr or plain keys', () => {
-  const key = (value: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) => clipboardShortcut({ key: value, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods });
+  const key = (value: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) => part.clipboardShortcut({ key: value, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods });
   assert.equal(key('v', { ctrlKey: true }), 'paste');
   assert.equal(key('V', { ctrlKey: true, shiftKey: true }), 'paste');
   assert.equal(key('c', { metaKey: true }), 'copy');

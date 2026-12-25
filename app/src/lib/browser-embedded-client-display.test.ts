@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { applyBrowserFrameDisplay, DESKTOP_RES, fitDesktopViewport } from './browser-display';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Part = typeof import('../../../plugins/browser-embedded/src/display.js');
+let part: Part;
+before(async () => { part = await packagePart<Part>('browser-embedded', ['display.ts']); });
 
 test('portrait phone shows the entire desktop width with equal black bands', () => {
-  const fit = fitDesktopViewport(390, 756);
-  assert.equal(DESKTOP_RES.width * fit.scale, 390);
+  const fit = part.fitDesktopViewport(390, 756);
+  assert.equal(part.DESKTOP_RES.width * fit.scale, 390);
   assert.equal(fit.left, 0);
   assert.ok(fit.top > 250);
-  assert.equal(fit.top * 2 + DESKTOP_RES.height * fit.scale, 756);
+  assert.equal(fit.top * 2 + part.DESKTOP_RES.height * fit.scale, 756);
 });
 
 test('short landscape view keeps the aspect ratio and the whole desktop in bounds', () => {
-  const fit = fitDesktopViewport(844, 300);
-  assert.equal(DESKTOP_RES.height * fit.scale, 300);
+  const fit = part.fitDesktopViewport(844, 300);
+  assert.equal(part.DESKTOP_RES.height * fit.scale, 300);
   assert.equal(fit.top, 0);
   assert.ok(fit.left > 0);
-  assert.equal(fit.left * 2 + DESKTOP_RES.width * fit.scale, 844);
+  assert.equal(fit.left * 2 + part.DESKTOP_RES.width * fit.scale, 844);
 });
 
 test('switching modes and reconnecting reuse the frame, without resizing another session', () => {
@@ -29,7 +33,7 @@ test('switching modes and reconnecting reuse the frame, without resizing another
     frame.contentWindow!.postMessage = (message: unknown) => { messages.push(message); };
     other.contentWindow!.postMessage = () => { assert.fail('changed another session'); };
     const originalWindow = frame.contentWindow;
-    applyBrowserFrameDisplay(frame, 'desktop');
+    part.applyBrowserFrameDisplay(frame, 'desktop');
     assert.equal(frame.style.width, '1366px');
     assert.equal(frame.style.height, '768px');
     assert.notEqual(frame.style.transform, 'none');
@@ -37,11 +41,11 @@ test('switching modes and reconnecting reuse the frame, without resizing another
       { type: 'setScaleLocally', value: true },
       { type: 'setManualResolution', width: 1366, height: 768 },
     ]);
-    applyBrowserFrameDisplay(frame, 'desktop');
+    part.applyBrowserFrameDisplay(frame, 'desktop');
     assert.equal(messages.length, 2, 'panel resizing should not resend the fixed desktop resolution');
-    applyBrowserFrameDisplay(frame, 'desktop', true);
+    part.applyBrowserFrameDisplay(frame, 'desktop', true);
     assert.equal(messages.length, 4, 'a reloaded document needs its stored mode reapplied');
-    applyBrowserFrameDisplay(frame, 'auto');
+    part.applyBrowserFrameDisplay(frame, 'auto');
     assert.equal(frame.style.width, '100%');
     assert.equal(frame.style.height, '100%');
     assert.equal(frame.style.transform, 'none');

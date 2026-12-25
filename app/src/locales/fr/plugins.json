@@ -361,6 +361,10 @@
       "triggers": {
         "label": "Triggers",
         "description": "Lance du travail à une heure donnée ou quand un événement survient."
+      },
+      "browser-embedded": {
+        "label": "Navigateur embarqué",
+        "description": "Un navigateur propre à chaque projet, dans Timon."
       }
     },
     "modules": {
@@ -419,10 +423,6 @@
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/browser-embedded": {
-        "label": "Navigateur embarqué",
-        "description": "Un navigateur propre à chaque projet, dans Timon."
       },
       "@timon/web-app": {
         "label": "App web",

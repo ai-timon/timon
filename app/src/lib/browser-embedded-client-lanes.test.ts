@@ -1,54 +1,58 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { waitUntil } from '../lib/test-wait';
-import { BROWSER_LANE_COMMANDS, laneCommandInput, laneLabel, laneToFollow, sharedLaneSites } from '../lib/native-browser';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Part = typeof import('../../../plugins/browser-embedded/src/browser.js');
+let part: Part;
+before(async () => { part = await packagePart<Part>('browser-embedded', ['browser.ts']); });
 
 const LANE = `m-${'a'.repeat(32)}`;
 const OTHER = `m-${'b'.repeat(32)}`;
 
 test('only a lane command names the watched lane; the main lane is never named', () => {
-  assert.deepEqual(laneCommandInput('screenshot', LANE, { clientId: 'c' }), { clientId: 'c', laneId: LANE });
-  assert.deepEqual(laneCommandInput('screenshot', 'main', { clientId: 'c' }), { clientId: 'c' });
+  assert.deepEqual(part.laneCommandInput('screenshot', LANE, { clientId: 'c' }), { clientId: 'c', laneId: LANE });
+  assert.deepEqual(part.laneCommandInput('screenshot', 'main', { clientId: 'c' }), { clientId: 'c' });
   for (const action of ['start', 'stop', 'listCredentials', 'fillCredential', 'recordStart', 'annotateStart', 'downloadDelete']) {
-    assert.deepEqual(laneCommandInput(action, LANE, {}), {}, action);
+    assert.deepEqual(part.laneCommandInput(action, LANE, {}), {}, action);
   }
   // The stream follows the lane watched: a mission's tabs are live, like the user's own.
   for (const action of ['mediaStart', 'mediaOffer', 'mediaRead', 'mediaStop', 'mediaRenew']) {
-    assert.deepEqual(laneCommandInput(action, LANE, {}), { laneId: LANE }, action);
+    assert.deepEqual(part.laneCommandInput(action, LANE, {}), { laneId: LANE }, action);
   }
 });
 
 test('the panel\'s lane commands are the daemon\'s, word for word', () => {
-  const source = readFileSync(new URL('../../../orchestrator/src/plugins-bundled/browser-embedded/native-routes.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../../plugins/browser-embedded/src/native-routes.ts', import.meta.url), 'utf8');
   const literal = /const ownerLaneCommands = new Set\(\[([^\]]+)\]\)/.exec(source)?.[1];
   assert.ok(literal, 'ownerLaneCommands in native-routes.ts');
   assert.doesNotMatch(literal, /\.\.\./, 'every name written out, so that this comparison sees it');
   const daemon = [...literal.matchAll(/'([A-Za-z]+)'/g)].map((match) => match[1]).sort();
-  assert.deepEqual([...BROWSER_LANE_COMMANDS].sort(), daemon);
+  assert.deepEqual([...part.BROWSER_LANE_COMMANDS].sort(), daemon);
 });
 
 test('a site open in two sets of tabs is named once, by host; a lane is named by its agent', () => {
-  assert.deepEqual(sharedLaneSites([
+  assert.deepEqual(part.sharedLaneSites([
     { id: 'main', tabCount: 2, origins: ['https://shop.example', 'https://mail.example'], agent: null },
     { id: LANE, tabCount: 1, origins: ['https://shop.example'], agent: 'scout' },
     { id: 'm-b', tabCount: 1, origins: ['https://news.example', 'https://news.example'], agent: null },
   ]), ['shop.example']);
-  assert.deepEqual(sharedLaneSites(undefined), []);
-  assert.equal(laneLabel({ id: 'main', tabCount: 1, origins: [], agent: null }), 'Your tabs');
-  assert.equal(laneLabel({ id: LANE, tabCount: 1, origins: [], agent: 'scout' }), 'scout');
-  assert.equal(laneLabel({ id: LANE, tabCount: 1, origins: [], agent: null }), 'An agent');
+  assert.deepEqual(part.sharedLaneSites(undefined), []);
+  assert.equal(part.laneLabel({ id: 'main', tabCount: 1, origins: [], agent: null }), 'Your tabs');
+  assert.equal(part.laneLabel({ id: LANE, tabCount: 1, origins: [], agent: 'scout' }), 'scout');
+  assert.equal(part.laneLabel({ id: LANE, tabCount: 1, origins: [], agent: null }), 'An agent');
 });
 
 test('the panel follows the mission\'s lane once it is open, from the user\'s own tabs, unless the user turned away from it', () => {
   const open = [{ id: 'main' }, { id: LANE }];
-  assert.equal(laneToFollow({ missionLane: LANE, lanes: open, lane: 'main', declined: null }), LANE);
-  assert.equal(laneToFollow({ missionLane: LANE, lanes: [{ id: 'main' }], lane: 'main', declined: null }), null, 'not before the agent drives the browser');
-  assert.equal(laneToFollow({ missionLane: null, lanes: open, lane: 'main', declined: null }), null, 'no mission on screen (or someone else\'s)');
-  assert.equal(laneToFollow({ missionLane: LANE, lanes: open, lane: 'main', declined: LANE }), null, 'the user went back to their tabs');
-  assert.equal(laneToFollow({ missionLane: LANE, lanes: open, lane: LANE, declined: null }), null, 'already there');
-  assert.equal(laneToFollow({ missionLane: LANE, lanes: [...open, { id: OTHER }], lane: OTHER, declined: null }), null, 'the user chose another agent\'s tabs');
-  assert.equal(laneToFollow({ missionLane: 'main', lanes: open, lane: 'main', declined: null }), null, 'shared lanes: nothing to follow');
+  assert.equal(part.laneToFollow({ missionLane: LANE, lanes: open, lane: 'main', declined: null }), LANE);
+  assert.equal(part.laneToFollow({ missionLane: LANE, lanes: [{ id: 'main' }], lane: 'main', declined: null }), null, 'not before the agent drives the browser');
+  assert.equal(part.laneToFollow({ missionLane: null, lanes: open, lane: 'main', declined: null }), null, 'no mission on screen (or someone else\'s)');
+  assert.equal(part.laneToFollow({ missionLane: LANE, lanes: open, lane: 'main', declined: LANE }), null, 'the user went back to their tabs');
+  assert.equal(part.laneToFollow({ missionLane: LANE, lanes: open, lane: LANE, declined: null }), null, 'already there');
+  assert.equal(part.laneToFollow({ missionLane: LANE, lanes: [...open, { id: OTHER }], lane: OTHER, declined: null }), null, 'the user chose another agent\'s tabs');
+  assert.equal(part.laneToFollow({ missionLane: 'main', lanes: open, lane: 'main', declined: null }), null, 'shared lanes: nothing to follow');
 });
 
 type Lane = { id: string; tabCount: number; origins: string[]; agent: string | null };
@@ -97,8 +101,8 @@ async function withPanel(options: { missionLane?: string; laneOpen: boolean; mis
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { PathnameContext, SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { WorkspaceLayoutProvider } = await import('./workspace-layout-provider');
-  const { NativeBrowserView } = await import('./native-browser-panel');
+  const { WorkspaceLayoutProvider } = await import('../components/workspace-layout-provider');
+  const { NativeBrowserView } = await packagePart<{ NativeBrowserView: import('react').ComponentType<Record<string, unknown>>; useNativeBrowserCapability: () => { available: boolean; error: string | null; retry: () => void } }>('browser-embedded', ['view.tsx']);
   function Harness() {
     return React.createElement('div', { 'data-dock-mode': 'floating' }, React.createElement(NativeBrowserView, {
       agent: 'orphan', visible: true, available: true, capabilityError: null, retryCapability: () => {},

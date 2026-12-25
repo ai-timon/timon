@@ -29,9 +29,18 @@ const SURFACE: Record<string, string[]> = {
     'recordWriteOrigin', 'rejectOverride', 'revealAgentPath',
   ],
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'missionBypasses', 'traceUnattended', 'unattendedMessage'],
-  backends: ['BackendAccountError', 'signInFolder'],
+  backends: [
+    'BackendAccountError', 'backendCatalog', 'backendRunsMinimalPrompt', 'canAnswerNow', 'catalogBackend', 'missionLaunchBackend',
+    'resolveLaunchBackend', 'signInFolder',
+  ],
   browser: [
-    'NativeBrowserError', 'browserErrorBody', 'callNativeBrowser', 'getBrowserProfile', 'resolveBrowserProfile', 'resolveBrowserProject',
+    'NATIVE_BROWSER_COMMAND_TIMEOUT_MS', 'NativeBrowserError', 'browserCommandTimeout', 'browserErrorBody', 'browserResultUnknown',
+    'browserUnavailableRefusal', 'callNativeBrowser', 'chromeMissingError', 'conversionBrowserCommand', 'conversionBrowserRefusal',
+    'conversionMissionOf', 'createBrowserProfile', 'deleteBrowserCredential', 'detectChrome', 'fillBrowserCredential', 'fillRequestedCredential',
+    'getBrowserProfile', 'isBrowserGesture', 'isRequestedCredentialId', 'leftoverLegacyNetwork', 'listBrowserCredentials', 'listBrowserProfiles',
+    'listRequestedCredentials', 'missionProfile', 'nativeBrowserCapabilities', 'navigationExecutor', 'removeLegacyBrowserContainers',
+    'resolveBrowserProfile', 'resolveBrowserProject', 'saveBrowserCredentialFromPage', 'upsertBrowserCredential', 'userBrowserPilotGet',
+    'userBrowserPilotSet',
   ],
   'browser-annotations': [
     'ANNOTATION_COMMENT_MAX', 'MAX_ANNOTATIONS_PER_BATCH', 'RESOLUTION_NOTE_MAX', 'annotationStateOf', 'deleteBrowserAnnotation',
@@ -42,9 +51,9 @@ const SURFACE: Record<string, string[]> = {
   ],
   'browser-recordings': [
     'BrowserRecordingPatch', 'conversionAgentRefusal', 'deleteBrowserRecording', 'dropStepsOfLearnMission', 'forgetCollectedBrowserRecording',
-    'getBrowserRecording', 'learnRefusal', 'listBrowserRecordings', 'markBrowserRecordingLearning', 'patchBrowserRecording',
-    'publishBrowserRecordingLearned', 'publishBrowserRecordingStarted', 'purgeBrowserRecordings', 'readBrowserRecordingSteps',
-    'revertBrowserRecordingLearning', 'stopBrowserRecording',
+    'getBrowserRecording', 'learnRefusal', 'listBrowserRecordings', 'markBrowserRecordingLearning', 'noteCollectedBrowserRecording',
+    'patchBrowserRecording', 'publishBrowserRecordingLearned', 'publishBrowserRecordingStarted', 'purgeBrowserRecordings',
+    'readBrowserRecordingSteps', 'revertBrowserRecordingLearning', 'saveBrowserRecording', 'stopBrowserRecording',
   ],
   code: [
     'WorktreeServiceError', 'createTaskWorktree', 'detachTaskWorktree', 'disposeTaskWorktree', 'parseMergedShaBody', 'parseWorktreeCreateBody',
@@ -106,9 +115,10 @@ const SURFACE: Record<string, string[]> = {
   http: ['WebSocketServer', 'router', 'textBody', 'upgrade', 'whenListening'],
   identity: [
     'UNKNOWN_CALLER', 'accountAllows', 'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth',
-    'isSessionAuth', 'placesVisibleTo', 'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfNotDaemonToken', 'rejectIfProjectDenied',
-    'rejectOverride', 'rejectUnlessAny', 'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection',
-    'trackLiveConnection', 'viewerFromRequest',
+    'isSessionAuth', 'llmChoiceRefusal', 'missionOverrideAuthority', 'overrideAuthority', 'placesVisibleTo', 'reauthenticate',
+    'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfNotDaemonToken', 'rejectIfProjectDenied', 'rejectOverride', 'rejectUnlessAny',
+    'requestHasPermission', 'requireAuth', 'spawnWideningDenied', 'teamPlaceVisibility', 'trackDeviceConnection', 'trackLiveConnection',
+    'userName', 'viewerFromRequest',
   ],
   kanban: [
     'APPROVAL_COMMENT_MAX', 'AttachmentError', 'AttachmentIdSchema', 'AttachmentUploadSchema', 'CAP_WAY_OUT', 'CORE_FIELDS',
@@ -154,7 +164,8 @@ const SURFACE: Record<string, string[]> = {
     'start', 'writeDoc', 'writeMemory', 'writeProjectMemory',
   ],
   missions: [
-    'BackendExhaustedError', 'answersElicitations', 'attended', 'events', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn',
+    'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'events', 'exists', 'get', 'notifyResourceKill', 'record',
+    'runSubagent', 'sendTurn', 'spawn',
   ],
   notifications: ['create', 'daemonMessage', 'resolveAnchor'],
   oauth: [
@@ -176,7 +187,7 @@ const SURFACE: Record<string, string[]> = {
     'backupStatus', 'createRoutine', 'delete', 'enableBackupRoutine', 'get', 'isTaskType', 'list', 'routineStrictRefusal', 'routineTaskExtras',
     'setStrictAgent', 'startRoutines', 'updateRoutine',
   ],
-  secrets: ['createSecret', 'deleteSecret', 'vaultEnabled'],
+  secrets: ['createSecret', 'deleteSecret', 'redactText', 'vaultEnabled'],
   service: ['rebuild', 'restart', 'status'],
   settings: ['settingBool', 'settingInt', 'settingNum', 'settingStr'],
   speech: ['service'],

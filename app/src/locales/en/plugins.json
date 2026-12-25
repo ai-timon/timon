@@ -361,6 +361,10 @@
       "triggers": {
         "label": "Triggers",
         "description": "Starts work on a schedule or when something happens."
+      },
+      "browser-embedded": {
+        "label": "Embedded browser",
+        "description": "A browser of its own for each project, inside Timon."
       }
     },
     "modules": {
@@ -419,10 +423,6 @@
       "@timon/chrome-extension": {
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
-      },
-      "@timon/browser-embedded": {
-        "label": "Embedded browser",
-        "description": "A browser of its own for each project, inside Timon."
       },
       "@timon/web-app": {
         "label": "Web app",

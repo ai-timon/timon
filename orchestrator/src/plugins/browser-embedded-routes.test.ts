@@ -1,24 +1,28 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { createBrowserProfile } from '../../browser-profiles.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerNativeBrowserRoutes } from './native-routes.js';
-import { fillRequestedCredential, upsertBrowserCredential } from '../../browser-credentials.js';
-import type { callNativeBrowser } from '../../native-browser-provider.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import type { ChromeDetection } from '../../host/chrome-binary.js';
-import { attachRequestedSecret, getSecretRequest, insertSecretRequest, settleSecretRequest } from '../../secrets/requests.js';
-import { createSecret } from '../../secrets/store.js';
+import { dbApi } from '../db.js';
+import { createBrowserProfile } from '../browser-profiles.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerNativeBrowserRoutes } from '../../../plugins/browser-embedded/src/native-routes.js';
+import { fillRequestedCredential, upsertBrowserCredential } from '../browser-credentials.js';
+import type { callNativeBrowser } from '../native-browser-provider.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import type { ChromeDetection } from '../host/chrome-binary.js';
+import { attachRequestedSecret, getSecretRequest, insertSecretRequest, settleSecretRequest } from '../secrets/requests.js';
+import { createSecret } from '../secrets/store.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { useTimon } from '../../../plugins/browser-embedded/src/timon.js';
+
+useTimon(await systemApi('browser-embedded'));
 
 resolveMasterKey({ keyring: null });
 
@@ -41,7 +45,7 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'native-test-daemon' }));
 app.use(express.json());
 // Pinned to `shared`: these tests are the proof that the mode keeps the behaviour from before lanes
-// (`native-routes-lanes.test.ts` covers `per-mission`).
+// (`browser-embedded-routes-lanes.test.ts` covers `per-mission`).
 registerNativeBrowserRoutes(app, {
   laneMode: () => 'shared',
   capabilities: async () => ({ available: true }),

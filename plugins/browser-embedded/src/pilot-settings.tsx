@@ -1,10 +1,6 @@
-'use client';
-
 /**
  * Settings › Access & network › Browser: the optional navigation pilot of the
- * signed-in account (task f9a3e077). A graft of the Browser tab
- * (`settings.browser`), registered by the client half of
- * `@timon/browser-embedded` like any plugin would.
+ * signed-in account. A graft of the Browser tab (`settings.browser`).
  *
  * The daemon owns the list (`GET /api/native-browser/pilot-model`): only the
  * backends and models it can run as a tool-less one-shot for this account. It
@@ -15,13 +11,10 @@
  * the agent, which is why every status line ends on that fallback.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { toast } from 'sonner';
-import { ModelPickerPopover, pickLabel, type ModelPickerFilter } from '@/components/model-picker';
-import { SegmentedChoice } from '@/components/settings/row-controls';
-import { apiErrorMessage } from '@/lib/api-error';
-import { useBackendCatalog, type BackendCatalog } from '@/lib/backends';
-import { t } from '@/lib/i18n';
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { ModelPickerPopover, pickLabel, SegmentedChoice, toast, type BackendCatalog, type ModelPickerFilter } from '@timon/system';
+import { apiErrorMessage, useBackendCatalog } from '@timon/ui';
+import { t } from './strings.js';
 
 export type PilotChoice = 'off' | 'inherit' | { backend: string; model: string };
 export type PilotBackend = { id: string; label: string; models: Array<{ slug: string; label: string; tier?: string }> };
@@ -41,13 +34,13 @@ export function pilotModelFilter(backends: readonly PilotBackend[]): ModelPicker
 
 /** The line under the control: what the choice does, then where the decision goes when the pilot cannot answer. */
 export function pilotStatus(value: PilotChoice, backends: readonly PilotBackend[], picking: boolean, modelLabel?: string): string {
-  if (picking) return t('browserPanel.pilot.statusPicking');
-  if (value === 'off') return t('browserPanel.pilot.statusOff');
-  if (value === 'inherit') return t('browserPanel.pilot.statusInherit');
+  if (picking) return t('pilot.statusPicking');
+  if (value === 'off') return t('pilot.statusOff');
+  if (value === 'inherit') return t('pilot.statusInherit');
   const backend = backends.find((b) => b.id === value.backend);
   const model = backend?.models.find((m) => m.slug === value.model);
-  if (!backend || !model) return t('browserPanel.pilot.statusUnavailable', { model: value.model });
-  return t('browserPanel.pilot.statusModel', { provider: backend.label, model: modelLabel ?? model.label });
+  if (!backend || !model) return t('pilot.statusUnavailable', { model: value.model });
+  return t('pilot.statusModel', { provider: backend.label, model: modelLabel ?? model.label });
 }
 
 /** The catalogue's name for a stored model; nothing while the catalogue does not list it (still loading, or gone). */
@@ -96,13 +89,13 @@ export function BrowserPilotSettings(): ReactElement | null {
       });
       const body = await r.json().catch(() => ({})) as unknown;
       if (!r.ok) {
-        toast.error(apiErrorMessage(body, t('browserPanel.pilot.saveError')));
+        toast.error(apiErrorMessage(body, t('pilot.saveError')));
         setView(previous);
         return;
       }
       setView(body as View);
     } catch {
-      toast.error(t('browserPanel.pilot.saveError'));
+      toast.error(t('pilot.saveError'));
       setView(previous);
     } finally {
       setSaving(false);
@@ -112,14 +105,14 @@ export function BrowserPilotSettings(): ReactElement | null {
   // No account behind the request (operator token, first run): the choice is
   // per account, so there is nothing to paint.
   if (failed) return null;
-  if (!view) return <p role="status" className="py-4 text-[12px] text-muted-foreground">{t('browserPanel.pilot.loading')}</p>;
+  if (!view) return <p role="status" className="py-4 text-[12px] text-muted-foreground">{t('pilot.loading')}</p>;
 
   const mode: Mode = picking ? 'model' : pilotMode(view.value);
-  const title = t('browserPanel.pilot.title');
+  const title = t('pilot.title');
   const choices = [
-    { id: 'off' as const, label: t('browserPanel.pilot.off') },
-    { id: 'inherit' as const, label: t('browserPanel.pilot.inherit') },
-    { id: 'model' as const, label: t('browserPanel.pilot.model') },
+    { id: 'off' as const, label: t('pilot.off') },
+    { id: 'inherit' as const, label: t('pilot.inherit') },
+    { id: 'model' as const, label: t('pilot.model') },
   ];
 
   const onMode = (next: Mode) => {
@@ -137,10 +130,10 @@ export function BrowserPilotSettings(): ReactElement | null {
     <section className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8" aria-label={title} aria-busy={saving} data-browser-pilot="">
       <div className="min-w-0 flex-1">
         <span className="text-[13px] font-medium leading-snug">{title}</span>
-        <p className="mt-1 max-w-[65ch] text-[12px] leading-relaxed text-muted-foreground">{t('browserPanel.pilot.description')}</p>
+        <p className="mt-1 max-w-[65ch] text-[12px] leading-relaxed text-muted-foreground">{t('pilot.description')}</p>
         {view.value !== 'off' && (
           <p className="mt-1 text-[11px] text-muted-foreground/80">
-            {t('settingsPage.defaultValue', { value: t('browserPanel.pilot.off') })}
+            {t('pilot.defaultValue', { value: t('pilot.off') })}
           </p>
         )}
       </div>
@@ -163,7 +156,7 @@ export function BrowserPilotSettings(): ReactElement | null {
               // Closed without a pick: the choice goes back to what is stored.
               if (!next) setPicking(false);
             }}
-            label={t('browserPanel.pilot.pickerLabel')}
+            label={t('pilot.pickerLabel')}
             triggerClassName="w-64 max-w-full"
           />
         )}

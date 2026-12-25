@@ -182,10 +182,6 @@
         "label": "Notificaciones",
         "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       },
-      "@timon/browser-embedded": {
-        "label": "Navegador integrado",
-        "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Disparadores",
         "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
+      },
+      "browser-embedded": {
+        "label": "Navegador integrado",
+        "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
       }
     }
   },

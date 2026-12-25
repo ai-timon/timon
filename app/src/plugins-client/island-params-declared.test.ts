@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { packageClient } from '@/lib/package-client-test-dom';
 import type { BundledClientPlugin } from './types';
 import type { IslandParams } from '@/lib/island-tree';
 
@@ -68,7 +69,10 @@ async function assertDeclared(plugin: BundledClientPlugin, sample: IslandParams,
 }
 
 test('the built-in browser declares the params its parser requires', async () => {
-  const { browserEmbeddedClient } = await import('./browser-embedded');
+  // The package lays its styles down in the page.
+  const { JSDOM } = await import('jsdom');
+  Object.defineProperty(globalThis, 'document', { value: new JSDOM('').window.document, configurable: true });
+  const browserEmbeddedClient = await packageClient('browser-embedded');
   // `mission` is dropped: the view follows the conversation the chat shows.
   await assertDeclared(browserEmbeddedClient, { agent: 'timon.coder', mission: '189df702-728f', display: 'mobile' }, ['mission']);
 });

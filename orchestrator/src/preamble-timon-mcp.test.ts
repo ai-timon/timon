@@ -121,3 +121,21 @@ test('an agent is told when the board is not there, and only then', async () => 
     assert.match(preambleFor('claude'), /Kanban plugin is off or uninstalled/);
   } finally { resetActiveModules(); }
 });
+
+test('without the built-in browser, the prompt names neither it nor its tools, and no mission is handed its server', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  const { chromeBullet } = await import('./agent.js');
+  const { chromeDevtoolsMcpEntry } = await import('./browser-mcp.js');
+  const spoken = /timon.browser|built-in browser/i;
+  try {
+    assert.match(preambleFor('claude'), spoken);
+    assert.match(chromeBullet(), spoken);
+    assert.ok(chromeDevtoolsMcpEntry({ browser_profile_id: null }));
+    setPackagedStates(new Map());
+    assert.doesNotMatch(preambleFor('claude'), spoken);
+    const chrome = chromeBullet();
+    assert.doesNotMatch(chrome, spoken);
+    assert.match(chrome, /Two families[\s\S]*lent tabs[\s\S]*Use Chrome when the task needs the person's sessions/, 'the person\'s Chrome is still explained');
+    assert.equal(chromeDevtoolsMcpEntry({ browser_profile_id: null }), null);
+  } finally { resetActiveModules(); }
+});

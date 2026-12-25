@@ -1,26 +1,30 @@
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { bus } from '../../bus.js';
-import { apiError } from '../../api-error.js';
-import { config, resetConfig, setConfig } from '../../config/load.js';
-import { invalidateSettingsCache, setSetting } from '../../settings.js';
-import { createBrowserProfile, type BrowserProfile } from '../../browser-profiles.js';
-import { upsertBrowserCredential } from '../../browser-credentials.js';
-import { browserResultUnknown, NativeBrowserError, type callNativeBrowser } from '../../native-browser-provider.js';
-import { browserLaneMode, missionLaneId, type BrowserLaneMode } from '../../native-browser-lanes.js';
-import { resolveMasterKey } from '../../secrets/key.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerNativeBrowserRoutes, watchMissionBrowserLanes } from './native-routes.js';
+import { dbApi } from '../db.js';
+import { bus } from '../bus.js';
+import { apiError } from '../api-error.js';
+import { config, resetConfig, setConfig } from '../config/load.js';
+import { invalidateSettingsCache, setSetting } from '../settings.js';
+import { createBrowserProfile, type BrowserProfile } from '../browser-profiles.js';
+import { upsertBrowserCredential } from '../browser-credentials.js';
+import { browserResultUnknown, NativeBrowserError, type callNativeBrowser } from '../native-browser-provider.js';
+import { browserLaneMode, missionLaneId, type BrowserLaneMode } from '../../../plugins/browser-embedded/src/lanes.js';
+import { resolveMasterKey } from '../secrets/key.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerNativeBrowserRoutes, watchMissionBrowserLanes } from '../../../plugins/browser-embedded/src/native-routes.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { useTimon } from '../../../plugins/browser-embedded/src/timon.js';
+
+useTimon(await systemApi('browser-embedded'));
 
 resolveMasterKey({ keyring: null });
 

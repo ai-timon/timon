@@ -27,7 +27,7 @@ function onDemand(load) {
   return (props) => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Screen, { ...props }));
 }
 var WorkflowsPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-page-ET2IXOVX.js").then((m) => ({ default: m.WorkflowsPage })));
-var WorkflowBuilder = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-builder-FWKUNNMF.js").then((m) => ({ default: m.WorkflowBuilder })));
+var WorkflowBuilder = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-builder-ENJJFW52.js").then((m) => ({ default: m.WorkflowBuilder })));
 var WorkflowRunPage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-run-page-5DAPHI33.js").then((m) => ({ default: m.WorkflowRunPage })));
 var TracePage = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-trace-page-NNYEX7HR.js").then((m) => ({ default: m.TracePage })));
 var WorkflowRunsWidget = onDemand(() => import("/api/ui/plugin-bundles/workflows/client-widget-LZXGPTMC.js").then((m) => ({ default: m.WorkflowRunsWidget })));

@@ -4,9 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { packageClient, packagePart } from '@/lib/package-client-test-dom';
 
 test('parseBrowserIslandParams: an agent and its display; a profile and a kept mission are dropped', async () => {
-  const { parseBrowserIslandParams } = await import('./browser-island');
+  const { parseBrowserIslandParams } = await packagePart<typeof import('../../../plugins/browser-embedded/src/island-params.js')>('browser-embedded', ['island-params.ts']);
   assert.deepEqual(
     parseBrowserIslandParams({ agent: 'timon.coder', mission: '189df702-728f-4393', display: 'mobile', profile: 'someone-else' }),
     { agent: 'timon.coder', display: 'mobile' },
@@ -20,8 +21,11 @@ test('parseBrowserIslandParams: an agent and its display; a profile and a kept m
 
 test('the client half registers one browser tab per agent', async () => {
   const slots = await import('@/lib/plugin-host/slots');
-  const { browserEmbeddedClient } = await import('@/plugins-client/browser-embedded');
-  const { BROWSER_ISLAND_TYPE } = await import('./browser-island');
+  // The package lays its styles down in the page.
+  const { JSDOM } = await import('jsdom');
+  Object.defineProperty(globalThis, 'document', { value: new JSDOM('').window.document, configurable: true });
+  const browserEmbeddedClient = await packageClient('browser-embedded');
+  const { BROWSER_ISLAND_TYPE } = await packagePart<typeof import('../../../plugins/browser-embedded/src/island-params.js')>('browser-embedded', ['island-params.ts']);
   slots.resetSlotsForTests();
   slots.declareSlot('island.content', 'list');
   // The client half also grafts the navigation pilot onto Browser settings.
@@ -37,7 +41,11 @@ test('the client half registers one browser tab per agent', async () => {
     onDispose: () => {},
   });
   const [entry] = slots.slotEntries('island.content');
-  assert.equal(`${entry!.pluginId}:${entry!.key}`, BROWSER_ISLAND_TYPE);
+  assert.equal(entry!.key, 'view');
+  assert.equal(entry!.island?.typeId, '@timon/browser-embedded:view', 'the id saved layouts name');
+  assert.equal(BROWSER_ISLAND_TYPE, '@timon/browser-embedded:view');
+  // The app's own "Open the browser" names the same one.
+  assert.equal((await import('@/components/native-browser-opener')).BROWSER_ISLAND_TYPE, BROWSER_ISLAND_TYPE);
   assert.equal(entry!.island?.singletonBy, 'agent');
   assert.deepEqual(entry!.island?.volatileParams, ['mission']);
   assert.equal(entry!.island?.detach, undefined, 'there is no window to go back to');

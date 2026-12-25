@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The built-in browser as a content of the island workspace
  * (`@timon/browser-embedded:view`, `docs/ISLAND-WORKSPACE.md` §7).
@@ -14,13 +12,10 @@
  * an island drag the view takes its modal path (`NativeBrowserView`).
  */
 
-import { useEffect, type ReactElement } from 'react';
-import { useIslandContent } from '@/components/islands/island-content';
-import { BROWSER_ISLAND_KEY, NativeBrowserView, useNativeBrowserCapability, type BrowserDisplay } from '@/components/native-browser-panel';
-import { t } from '@/lib/i18n';
-
-export { BROWSER_ISLAND_KEY, BROWSER_ISLAND_TYPE } from '@/components/native-browser-panel';
-export { parseBrowserIslandParams } from '@/lib/browser-island-params';
+import { createElement, useEffect, type ReactElement } from 'react';
+import { useIslandContent } from '@timon/ui';
+import { t } from './strings.js';
+import { NativeBrowserView, useNativeBrowserCapability, type BrowserDisplay } from './view.js';
 
 export function BrowserIsland(): ReactElement {
   const { params, setParams, setTitle, active } = useIslandContent();
@@ -28,7 +23,7 @@ export function BrowserIsland(): ReactElement {
   const display: BrowserDisplay = params.display === 'mobile' || params.display === 'desktop' ? params.display : 'auto';
   const { available, error, retry } = useNativeBrowserCapability();
 
-  useEffect(() => { setTitle(t('browserPanel.windowTitle', { agent })); }, [agent, setTitle]);
+  useEffect(() => { setTitle(t('windowTitle', { agent })); }, [agent, setTitle]);
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">

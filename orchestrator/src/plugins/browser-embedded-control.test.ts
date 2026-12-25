@@ -1,7 +1,11 @@
-import './test-home.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { browserControls } from './native-browser-control.js';
+import { browserControls } from '../../../plugins/browser-embedded/src/control.js';
+import { useTimon } from '../../../plugins/browser-embedded/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+
+useTimon(await systemApi('browser-embedded'));
 
 test('spectators cannot renew, resize or release another controller; explicit takeover is possible', () => {
   let now = 0;

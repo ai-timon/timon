@@ -1,34 +1,24 @@
-'use client';
-
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, AppWindow, ArrowLeft, ArrowRight, Bot, ClipboardPaste, Copy, Download, Globe, Layers, Settings2, KeyRound, Loader2, LogIn, Monitor, MousePointer2, Plus, Power, RotateCw, Send, Smartphone, User, Volume2, VolumeX, X } from 'lucide-react';
-import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
-import { BROWSER_PANEL_NAVIGATE, takePendingBrowserUrl, useChatConversation } from '@/lib/browser-panel-bus';
-import { DESKTOP_RES } from '@/lib/browser-display';
-import { desktopBridge } from '@/lib/desktop';
-import { activeMachineId } from '@/lib/machines/machine-storage';
-import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
-import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, nativeBrowserRequest, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim, type BrowserCommand, type BrowserProfile, type BrowserShot, type NativeBrowserStatus } from '@/lib/native-browser';
-import { getLocale, t } from '@/lib/i18n';
-import { cachedUiZoom, readUiZoom, subscribeUiZoom } from '@/lib/ui-zoom';
-import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
-import { cn } from '@/lib/utils';
-import { browserInputQueue, type RemoteInput } from '@/lib/native-browser-input';
-import { useBrowserMedia } from '@/hooks/use-browser-media';
-import { BrowserRemoteSurface } from '@/components/browser-remote-surface';
-import { BrowserCredentials } from '@/components/browser-credentials';
-import { BrowserChromeSignin, chromeSigninReport, type ChromeSigninReason, type ChromeSigninStatus } from '@/components/browser-chrome-signin';
-import { EMPTY_TAB_TRAIL, googleSigninPlan, isGoogleAccountsPage, isGoogleSigninRejected, noteUserTab, trackBrowserTabs, type GoogleSigninPlan } from '@/lib/google-signin';
-import { BrowserPrompts } from '@/components/browser-prompts';
-import { BROWSER_DRAWER_SLOT, BrowserChromeProvider, BrowserDrawerSlot, BrowserToolbarSlot, PLUGIN_DRAWER_PREFIX, type BrowserChrome, type PluginDrawer } from '@/components/browser-chrome';
-import { useSlotEntry } from '@/lib/plugin-host/render';
-import { slotEntry } from '@/lib/plugin-host/slots';
-import { useIslandGesture } from '@/lib/island-drag';
-import { useNativeViewsCovered } from '@/lib/native-view-cover';
-import { useIslandUnderPopup } from '@/lib/island-cover';
+import {
+  activeMachineId, apiErrorMessageOrNull, BROWSER_DRAWER_SLOT, BROWSER_PANEL_NAVIGATE, BrowserChromeProvider, BrowserDrawerSlot,
+  BrowserToolbarSlot, cachedUiZoom, desktopBridge, LOCAL_MACHINE_ID, nativeBrowserRequest, openAgentEditor, PLUGIN_DRAWER_PREFIX, readUiZoom,
+  slotEntry, subscribeUiZoom, takePendingBrowserUrl, useChatConversation, useIslandGesture, useIslandUnderPopup, useNativeViewsCovered,
+  useSlotEntry, useWorkspaceLayout, type BrowserChrome, type BrowserCommand, type BrowserProfile, type BrowserShot, type NativeBrowserStatus,
+  type PluginDrawer,
+} from '@timon/system';
+import { apiErrorMessage, cn, getLocale } from '@timon/ui';
+import { addressBarTarget, browserPanelBounds, detachedFrame, LANE_FOLLOW_QUIET_MS, laneCommandInput, laneLabel, laneToFollow, MAIN_BROWSER_LANE, nativeBrowserCommand, profileOptionLabel, profileOwnerLabel, SHARED_ORIGIN_WARNING, sharedLaneSites, shouldAutoClaim } from './browser.js';
+import { BrowserChromeSignin, chromeSigninReport, type ChromeSigninReason, type ChromeSigninStatus } from './chrome-signin.js';
+import { BrowserCredentials } from './credentials.js';
+import { DESKTOP_RES } from './display.js';
+import { EMPTY_TAB_TRAIL, googleSigninPlan, isGoogleAccountsPage, isGoogleSigninRejected, noteUserTab, trackBrowserTabs, type GoogleSigninPlan } from './google-signin.js';
+import { browserInputQueue, type RemoteInput } from './input.js';
+import { BrowserPrompts } from './prompts.js';
+import { BrowserRemoteSurface } from './remote-surface.js';
+import { t } from './strings.js';
+import { useBrowserMedia } from './use-media.js';
 
-export { BROWSER_ISLAND_KEY, BROWSER_ISLAND_TYPE, NativeBrowserPanel } from './native-browser-opener';
-import { apiErrorMessage, apiErrorMessageOrNull } from '@/lib/api-error';
 
 const button = 'rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40';
 const menuButton = 'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs hover:bg-muted disabled:opacity-40';
@@ -47,7 +37,7 @@ export function useNativeBrowserCapability(): { available: boolean; error: strin
         if (controller.signal.aborted) return;
         if (value.available) setProvider('native');
         // The coded refusal says who should run the browser here (the app, or a server's browser host) in the reader's language.
-        else { setProvider('checking'); setError(apiErrorMessageOrNull(value.refusal) || value.reason || t('browserPanel.native.unavailable')); }
+        else { setProvider('checking'); setError(apiErrorMessageOrNull(value.refusal) || value.reason || t('native.unavailable')); }
       })
       .catch((err) => { if (!controller.signal.aborted) setError((err as Error).message); });
     return () => controller.abort();
@@ -76,10 +66,10 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
 }) {
   const workspace = useWorkspaceLayout();
   const [narrow, setNarrow] = useState(false);
-  // The panel follows the chat of this agent when it is on screen (TODO #481): its current
+  // The panel follows the chat of this agent when it is on screen: its current
   // conversation, or a fresh one on "New conversation", as its composer. Off screen, it is the
   // agent's own browser. Never a mission kept from when the panel was opened: an island outlives
-  // the conversation it was opened beside, and held a mission months old (TODO #1321).
+  // the conversation it was opened beside, and held a mission months old.
   const chat = useChatConversation(agent);
   const mission = chat?.missionId ?? null;
   const conversation = useMemo(() => (chat
@@ -333,7 +323,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
     const attach = async () => {
       if (!overlay || !bridge || !stillMeasured()) return;
       const result = await browserCommand<{ viewToken: string }>(profile.id, 'presentation');
-      // The desktop's annotation bubble posts to this conversation, in the app's language and scheme (TODO #481).
+      // The desktop's annotation bubble posts to this conversation, in the app's language and scheme.
       const scheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
       if (!stillMeasured()) return;
       try {
@@ -405,7 +395,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
         // The mission ended, or its idle tabs were reclaimed: the panel goes back to the user's own.
         if (watchingLane && !nextStatus.running) {
           ++commandEpoch.current;
-          setShot(null); setLane(MAIN_BROWSER_LANE); setLaneNotice(t('browserPanel.native.lanes.ended'));
+          setShot(null); setLane(MAIN_BROWSER_LANE); setLaneNotice(t('native.lanes.ended'));
           return;
         }
         if (epoch === commandEpoch.current) setStatus(nextStatus);
@@ -465,7 +455,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
       if (action === 'releaseControl' || action === 'stop') await muteOwnedHostAudio(id);
       const result = await browserCommand<NativeBrowserStatus | undefined>(id, action, data);
       if (currentProfileId.current !== id || currentBindingKey.current !== bindingKey || epoch !== commandEpoch.current) return;
-      if (result?.warningCode === SHARED_ORIGIN_WARNING) setLaneNotice(t('browserPanel.native.lanes.sharedSiteNow'));
+      if (result?.warningCode === SHARED_ORIGIN_WARNING) setLaneNotice(t('native.lanes.sharedSiteNow'));
       if (result && typeof result.running === 'boolean') setStatus(result);
       else { const next = await browserCommand<NativeBrowserStatus>(id, 'status'); if (currentProfileId.current === id && currentBindingKey.current === bindingKey && epoch === commandEpoch.current) setStatus(next); }
     } catch (err) { if (currentProfileId.current === id && currentBindingKey.current === bindingKey && epoch === commandEpoch.current) setError((err as Error).message); }
@@ -529,12 +519,12 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
   // Control can be lost between the gesture and its handler: say so rather than do nothing.
   const clipboardGuard = () => {
     if (controlled) return true;
-    setClipboardNotice(t('browserPanel.native.clipboardNeedsControl'));
+    setClipboardNotice(t('native.clipboardNeedsControl'));
     return false;
   };
   const pasteText = async (text: string) => {
     if (!clipboardGuard()) return;
-    if (!text) { setClipboardNotice(t('browserPanel.native.clipboardEmpty')); return; }
+    if (!text) { setClipboardNotice(t('native.clipboardEmpty')); return; }
     try { await execute('clipboardPaste', { text }); }
     catch (err) { setClipboardText(text); setDrawer('clipboard'); setError((err as Error).message); }
   };
@@ -544,7 +534,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
       const result = await execute<{ text: string }>('clipboardRead', { cut });
       setClipboardText(result.text);
       try { await navigator.clipboard.writeText(result.text); }
-      catch { setClipboardNotice(t('browserPanel.native.copyDenied')); setDrawer('clipboard'); }
+      catch { setClipboardNotice(t('native.copyDenied')); setDrawer('clipboard'); }
     } catch (err) { setClipboardText(''); setDrawer('clipboard'); setError((err as Error).message); }
   };
   // Button and menu only. Ctrl/Cmd+V never lands here: the surface gets the text from the DOM paste event.
@@ -555,7 +545,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
     let text: string;
     try { text = await navigator.clipboard.readText(); }
     catch {
-      setClipboardWaiting(false); setClipboardText(''); setClipboardNotice(t('browserPanel.native.pasteDenied')); setDrawer('clipboard');
+      setClipboardWaiting(false); setClipboardText(''); setClipboardNotice(t('native.pasteDenied')); setDrawer('clipboard');
       return;
     }
     setClipboardWaiting(false);
@@ -568,7 +558,7 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
   const showLanes = lanes.length > 1 || watchingLane;
   const missionLaneInfo = missionLane ? lanes.find((each) => each.id === missionLane) : undefined;
   const missionLaneOpen = !!missionLaneInfo;
-  const missionLaneName = missionLaneInfo ? laneLabel(missionLaneInfo) : t('browserPanel.native.lanes.agent');
+  const missionLaneName = missionLaneInfo ? laneLabel(missionLaneInfo) : t('native.lanes.agent');
   const chooseLane = async (next: string, by: 'user' | 'auto' = 'user') => {
     if (by === 'user') {
       setDrawer(null);
@@ -629,61 +619,61 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
   // Floating, a strip under the page keeps the resize corner reachable: the native view paints over the DOM.
   return (
     <BrowserChromeProvider value={chrome}>
-    <div aria-label={t('browserPanel.aria.embeddedBrowser')} className="flex h-full flex-col" onPointerDownCapture={takeOver} onKeyDownCapture={takeOver}>
+    <div aria-label={t('aria.embeddedBrowser')} className="flex h-full flex-col" onPointerDownCapture={takeOver} onKeyDownCapture={takeOver}>
     {/* A plugin control that forgot `type="button"` submits this form: it must not navigate. */}
     <form data-browser-chrome="controls" className="flex h-10 shrink-0 items-center gap-0.5 px-1.5" onSubmit={(event) => { event.preventDefault(); if ((event.nativeEvent as SubmitEvent).submitter?.closest('[data-browser-toolbar]')) return; if (url.trim()) void command('navigate', { url: addressBarTarget(url) }); }}>
-      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.back')} title={t('browserPanel.native.back')} onClick={() => void command('back')}><ArrowLeft className="size-3.5" /></button>
-      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.forward')} title={t('browserPanel.native.forward')} onClick={() => void command('forward')}><ArrowRight className="size-3.5" /></button>
-      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.reload')} title={t('browserPanel.native.reload')} onClick={() => void command('reload')}><RotateCw className="size-3.5" /></button>
+      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('native.back')} title={t('native.back')} onClick={() => void command('back')}><ArrowLeft className="size-3.5" /></button>
+      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('native.forward')} title={t('native.forward')} onClick={() => void command('forward')}><ArrowRight className="size-3.5" /></button>
+      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('native.reload')} title={t('native.reload')} onClick={() => void command('reload')}><RotateCw className="size-3.5" /></button>
       {/* Whose tabs are shown is a picto in the address field, never a button beside it. */}
       <div className="relative flex min-w-0 flex-1">
-        {showLanes && <button type="button" className={cn('absolute inset-y-0 left-0.5 my-auto flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground', (drawer === 'lanes' || watchingLane) && 'text-foreground')} aria-label={watchingLane ? t('browserPanel.native.lanes.watching', { agent: watched ? laneLabel(watched) : t('browserPanel.native.lanes.agent') }) : t('browserPanel.native.lanes.choose')} title={watchingLane ? t('browserPanel.native.lanes.watching', { agent: watched ? laneLabel(watched) : t('browserPanel.native.lanes.agent') }) : t('browserPanel.native.lanes.choose')} aria-haspopup="dialog" aria-expanded={drawer === 'lanes'} onClick={() => setDrawer(drawer === 'lanes' ? null : 'lanes')}>
+        {showLanes && <button type="button" className={cn('absolute inset-y-0 left-0.5 my-auto flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground', (drawer === 'lanes' || watchingLane) && 'text-foreground')} aria-label={watchingLane ? t('native.lanes.watching', { agent: watched ? laneLabel(watched) : t('native.lanes.agent') }) : t('native.lanes.choose')} title={watchingLane ? t('native.lanes.watching', { agent: watched ? laneLabel(watched) : t('native.lanes.agent') }) : t('native.lanes.choose')} aria-haspopup="dialog" aria-expanded={drawer === 'lanes'} onClick={() => setDrawer(drawer === 'lanes' ? null : 'lanes')}>
           {watchingLane ? <Bot className="size-3.5" /> : <Layers className="size-3.5" />}
           {sharedSites.length > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500" />}
         </button>}
-        <input className={cn(field, 'h-7 w-full', showLanes && 'pl-8')} disabled={!status?.running || !controlled} value={url} onChange={(event) => setUrl(event.target.value)} aria-label={t('browserPanel.native.address')} placeholder="https://" /* i18n-exempt: URL scheme */ autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+        <input className={cn(field, 'h-7 w-full', showLanes && 'pl-8')} disabled={!status?.running || !controlled} value={url} onChange={(event) => setUrl(event.target.value)} aria-label={t('native.address')} placeholder="https://" /* i18n-exempt: URL scheme */ autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       </div>
       {/* Recording and annotating are gestures of the user's own tabs. */}
       {!watchingLane && <BrowserToolbarSlot />}
-      <button ref={optionsTrigger} type="button" className={cn(button, 'relative flex shrink-0 items-center gap-1', drawer === 'options' && 'bg-muted text-foreground')} aria-label={t('browserPanel.native.options')} title={`${t('browserPanel.native.options')} · ${profile ? t('browserPanel.native.profileOwner', { profile: profile.name, owner: profileOwnerLabel(profile.owner) }) : t('browserPanel.native.noAccess')}`} aria-haspopup="dialog" aria-expanded={drawer === 'options'} onClick={() => setDrawer(drawer === 'options' ? null : 'options')}>
+      <button ref={optionsTrigger} type="button" className={cn(button, 'relative flex shrink-0 items-center gap-1', drawer === 'options' && 'bg-muted text-foreground')} aria-label={t('native.options')} title={`${t('native.options')} · ${profile ? t('native.profileOwner', { profile: profile.name, owner: profileOwnerLabel(profile.owner) }) : t('native.noAccess')}`} aria-haspopup="dialog" aria-expanded={drawer === 'options'} onClick={() => setDrawer(drawer === 'options' ? null : 'options')}>
         <Settings2 className="size-4" />
         {(error || capabilityError || media.phase === 'error') && <span role="alert" className="absolute -right-0.5 -top-0.5 rounded-full bg-card text-destructive"><AlertTriangle className="size-3" /><span className="sr-only">{error || capabilityError || media.error}</span></span>}
       </button>
     </form>
-    <div aria-label={t('browserPanel.native.tabs')} data-browser-chrome="tabs" className="flex h-9 shrink-0 gap-1 overflow-x-auto px-1.5 py-1">
-      {status?.tabs.map((tab) => <div key={tab.id} className={cn('flex max-w-40 shrink-0 items-center rounded text-xs', tab.id === status.activeTabId ? 'bg-muted' : 'text-muted-foreground')}><button type="button" className="min-w-0 truncate px-2 py-1" disabled={!controlled} onClick={() => void command('activateTab', { tabId: tab.id })}>{tab.title || tab.url || t('browserPanel.native.newTab')}</button><button type="button" className={button} disabled={!controlled} aria-label={t('browserPanel.native.closeTab')} onClick={() => void command('closeTab', { tabId: tab.id })}><X className="size-3" /></button></div>)}
-      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('browserPanel.native.newTab')} onClick={() => { tabTrail.current = noteUserTab(tabTrail.current); void command('newTab'); }}><Plus className="size-3.5" /></button>
+    <div aria-label={t('native.tabs')} data-browser-chrome="tabs" className="flex h-9 shrink-0 gap-1 overflow-x-auto px-1.5 py-1">
+      {status?.tabs.map((tab) => <div key={tab.id} className={cn('flex max-w-40 shrink-0 items-center rounded text-xs', tab.id === status.activeTabId ? 'bg-muted' : 'text-muted-foreground')}><button type="button" className="min-w-0 truncate px-2 py-1" disabled={!controlled} onClick={() => void command('activateTab', { tabId: tab.id })}>{tab.title || tab.url || t('native.newTab')}</button><button type="button" className={button} disabled={!controlled} aria-label={t('native.closeTab')} onClick={() => void command('closeTab', { tabId: tab.id })}><X className="size-3" /></button></div>)}
+      <button type="button" className={button} disabled={!status?.running || !controlled} aria-label={t('native.newTab')} onClick={() => { tabTrail.current = noteUserTab(tabTrail.current); void command('newTab'); }}><Plus className="size-3.5" /></button>
     </div>
     {/* Says whose tabs these are, with the one gesture back to the user's own. */}
     {watchingLane && <div data-browser-chrome="watching" className="flex h-7 shrink-0 items-center gap-1.5 pl-2.5 pr-1.5 text-[11px] text-muted-foreground">
-      <Bot className="size-3 shrink-0" /><span role="status" className="min-w-0 flex-1 truncate">{t('browserPanel.native.lanes.watching', { agent: watched ? laneLabel(watched) : t('browserPanel.native.lanes.agent') })}</span>
-      <button type="button" className="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-muted" aria-label={t('browserPanel.native.lanes.backToYours')} title={t('browserPanel.native.lanes.backToYours')} onClick={() => void chooseLane(MAIN_BROWSER_LANE)}><User className="size-3" />{t('browserPanel.native.lanes.yours')}</button>
+      <Bot className="size-3 shrink-0" /><span role="status" className="min-w-0 flex-1 truncate">{t('native.lanes.watching', { agent: watched ? laneLabel(watched) : t('native.lanes.agent') })}</span>
+      <button type="button" className="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-muted" aria-label={t('native.lanes.backToYours')} title={t('native.lanes.backToYours')} onClick={() => void chooseLane(MAIN_BROWSER_LANE)}><User className="size-3" />{t('native.lanes.yours')}</button>
     </div>}
     {/* On the user's own tabs while the chat shows a mission: one click back to its tabs, even after the
         user turned away from them. Disabled while the agent has no tabs open (its lane is ephemeral). */}
     {!watchingLane && missionLane && <div data-browser-chrome="agent-tabs" className="flex h-7 shrink-0 items-center px-1.5 text-[11px]">
-      <button type="button" disabled={!missionLaneOpen} className="flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent" onClick={() => void chooseLane(missionLane)}><Bot className="size-3 shrink-0" /><span className="truncate">{t('browserPanel.native.lanes.showAgent', { agent: missionLaneName })}</span></button>
+      <button type="button" disabled={!missionLaneOpen} className="flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent" onClick={() => void chooseLane(missionLane)}><Bot className="size-3 shrink-0" /><span className="truncate">{t('native.lanes.showAgent', { agent: missionLaneName })}</span></button>
     </div>}
     {/* One line at most: the explanation of a shared site is its tooltip. */}
-    {(sharedSites.length > 0 || laneNotice) && <div data-browser-chrome="lanes" role="status" title={sharedSites.length > 0 ? t('browserPanel.native.lanes.sharedSiteHint') : undefined} className="flex h-6 shrink-0 items-center gap-1.5 px-2.5 text-[11px] text-muted-foreground">
-      <AlertTriangle className="size-3 shrink-0" /><span className="min-w-0 flex-1 truncate">{sharedSites.length > 0 ? t('browserPanel.native.lanes.sharedSite', { site: sharedSites[0]! }) : laneNotice}</span>
+    {(sharedSites.length > 0 || laneNotice) && <div data-browser-chrome="lanes" role="status" title={sharedSites.length > 0 ? t('native.lanes.sharedSiteHint') : undefined} className="flex h-6 shrink-0 items-center gap-1.5 px-2.5 text-[11px] text-muted-foreground">
+      <AlertTriangle className="size-3 shrink-0" /><span className="min-w-0 flex-1 truncate">{sharedSites.length > 0 ? t('native.lanes.sharedSite', { site: sharedSites[0]! }) : laneNotice}</span>
     </div>}
     {(signinNotice || profile && status?.running && refusedUrl && drawer !== 'chromeSignin') && <div data-browser-chrome="signin" className="flex min-h-8 shrink-0 items-center gap-2 bg-muted px-2.5 py-1 text-xs">
-      {signinNotice ? <span role="status" className="min-w-0 flex-1">{signinNotice}</span> : <><LogIn className="size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1">{t('browserPanel.native.googleSigninBanner')}</span><button type="button" className="shrink-0 rounded px-2 py-0.5 font-medium hover:bg-background disabled:opacity-40" disabled={!controlled} onClick={openChromeSignin}>{t('browserPanel.native.chromeSignin')}</button></>}
+      {signinNotice ? <span role="status" className="min-w-0 flex-1">{signinNotice}</span> : <><LogIn className="size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1">{t('native.googleSigninBanner')}</span><button type="button" className="shrink-0 rounded px-2 py-0.5 font-medium hover:bg-background disabled:opacity-40" disabled={!controlled} onClick={openChromeSignin}>{t('native.chromeSignin')}</button></>}
     </div>}
     <BrowserRemoteSurface surface={surface} video={video} overlay={overlay} controlled={controlled} blocked={modal || !useShots && media.phase !== 'live'} running={!!status?.running} viewport={status?.width && status?.height ? { width: status.width, height: status.height } : viewport} screenshot={shot} useScreenshot={useShots} agentPointer={watchingLane ? status?.agentPointer ?? null : null} dragTouch={dragTouch} sendInput={sendInput} onClipboard={(action) => { if (action.kind === 'paste') void pasteText(action.text); else void copySelection(action.kind === 'cut'); }}>
       {/* Under the view while it is in the window, in its place while it is away, until the stream takes over. */}
       {/* The frame is of the user's own tabs: never shown over an agent's. */}
       {frozen && status?.running && !useShots && !watchingLane && !(mediaEnabled && media.phase === 'live') && <img data-browser-frozen alt="" aria-hidden draggable={false} src={`data:${frozen.mimeType};base64,${frozen.data}`} className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain" />}
       {(busy || !available && !capabilityError || !overlay && !useShots && media.phase === 'connecting') && <div className="pointer-events-none absolute inset-0 grid place-items-center text-white/70"><Loader2 className="size-6 animate-spin" /></div>}
-      {!busy && available && !profile && !error && <div className="absolute inset-0 grid place-items-center p-8 text-center text-xs text-white/70">{t('browserPanel.native.noAccessHint')}</div>}
-      {!busy && profile && status && !status.running && !watchingLane && <div className="absolute inset-0 grid place-items-center text-xs text-white/70"><button type="button" className="rounded border border-white/30 px-3 py-2" onClick={() => void command('start')}>{t('browserPanel.native.start')}</button></div>}
-      {media.autoplayBlocked && !overlay && !useShots && <button type="button" className="absolute bottom-3 left-3 rounded bg-card px-3 py-2 text-xs" onClick={media.resume}>{t('browserPanel.native.playVideo')}</button>}
-      {!drawer && (clipboardWaiting || clipboardNotice) && <div role="status" className="pointer-events-none absolute inset-x-3 top-3 z-10 rounded-lg bg-card px-3 py-2 text-xs shadow-xl">{clipboardWaiting ? t('browserPanel.native.pasteWaiting') : clipboardNotice}</div>}
+      {!busy && available && !profile && !error && <div className="absolute inset-0 grid place-items-center p-8 text-center text-xs text-white/70">{t('native.noAccessHint')}</div>}
+      {!busy && profile && status && !status.running && !watchingLane && <div className="absolute inset-0 grid place-items-center text-xs text-white/70"><button type="button" className="rounded border border-white/30 px-3 py-2" onClick={() => void command('start')}>{t('native.start')}</button></div>}
+      {media.autoplayBlocked && !overlay && !useShots && <button type="button" className="absolute bottom-3 left-3 rounded bg-card px-3 py-2 text-xs" onClick={media.resume}>{t('native.playVideo')}</button>}
+      {!drawer && (clipboardWaiting || clipboardNotice) && <div role="status" className="pointer-events-none absolute inset-x-3 top-3 z-10 rounded-lg bg-card px-3 py-2 text-xs shadow-xl">{clipboardWaiting ? t('native.pasteWaiting') : clipboardNotice}</div>}
       {status && <BrowserPrompts status={status} controlled={controlled} command={runAction} />}
       {drawer === 'lanes' && <div className="absolute inset-0 z-20" onPointerDown={(event) => { if (event.target === event.currentTarget) setDrawer(null); }}>
-        <section role="dialog" aria-modal="true" aria-label={t('browserPanel.native.lanes.title')} className="absolute left-1 top-1 flex w-[calc(100%_-_0.5rem)] max-w-[18rem] flex-col gap-1 rounded-lg border border-border bg-card p-1.5 shadow-xl">
-          <h2 className="px-2 pb-0.5 pt-1 text-xs font-medium">{t('browserPanel.native.lanes.title')}</h2>
+        <section role="dialog" aria-modal="true" aria-label={t('native.lanes.title')} className="absolute left-1 top-1 flex w-[calc(100%_-_0.5rem)] max-w-[18rem] flex-col gap-1 rounded-lg border border-border bg-card p-1.5 shadow-xl">
+          <h2 className="px-2 pb-0.5 pt-1 text-xs font-medium">{t('native.lanes.title')}</h2>
           {lanes.map((each) => {
             const shared = each.origins.some((origin) => lanes.some((other) => other !== each && other.origins.includes(origin)));
             const sites = each.origins.map((origin) => { try { return new URL(origin).host; } catch { return origin; } }).join(', ');
@@ -691,83 +681,83 @@ export function NativeBrowserView({ agent, visible, available, capabilityError, 
               {each.id === MAIN_BROWSER_LANE ? <User className="mt-0.5 size-4 shrink-0" /> : <Bot className="mt-0.5 size-4 shrink-0" />}
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{laneLabel(each)}</span>
-                <span className="block truncate text-[10px] text-muted-foreground">{t('browserPanel.native.lanes.tabCount', { count: each.tabCount })}{sites ? ` · ${sites}` : ''}</span>
+                <span className="block truncate text-[10px] text-muted-foreground">{t('native.lanes.tabCount', { count: each.tabCount })}{sites ? ` · ${sites}` : ''}</span>
               </span>
-              {shared && <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-label={t('browserPanel.native.lanes.sharedSiteNow')} />}
+              {shared && <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-label={t('native.lanes.sharedSiteNow')} />}
             </button>;
           })}
         </section>
       </div>}
       {drawer === 'options' && <div className="absolute inset-0 z-20" onPointerDown={(event) => { if (event.target === event.currentTarget) setDrawer(null); }}>
-        <section role="dialog" aria-modal="true" aria-label={t('browserPanel.native.options')} className="absolute inset-y-1 right-1 flex w-[calc(100%_-_0.5rem)] max-w-[22rem] flex-col rounded-lg border border-border bg-card shadow-xl">
-          <div className="flex shrink-0 items-center gap-2 p-2"><Settings2 className="size-4 text-muted-foreground" /><h2 className="flex-1 text-xs font-medium">{t('browserPanel.native.options')}</h2><button type="button" className={button} aria-label={t('browserPanel.native.close')} onClick={() => { setDrawer(null); optionsTrigger.current?.focus(); }}><X className="size-4" /></button></div>
+        <section role="dialog" aria-modal="true" aria-label={t('native.options')} className="absolute inset-y-1 right-1 flex w-[calc(100%_-_0.5rem)] max-w-[22rem] flex-col rounded-lg border border-border bg-card shadow-xl">
+          <div className="flex shrink-0 items-center gap-2 p-2"><Settings2 className="size-4 text-muted-foreground" /><h2 className="flex-1 text-xs font-medium">{t('native.options')}</h2><button type="button" className={button} aria-label={t('native.close')} onClick={() => { setDrawer(null); optionsTrigger.current?.focus(); }}><X className="size-4" /></button></div>
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
             <div className="space-y-1 rounded border border-border p-2">
               <div className="flex items-end gap-1">
-      <label className="min-w-0 flex-1 text-[10px] text-muted-foreground">{missionBound ? t('browserPanel.native.missionProfile') : t('browserPanel.native.agentProfile', { agent })}
-        <select aria-label={t('browserPanel.native.profile')} value={profile?.id ?? '__none__'} disabled={busy || !available || missionBound} className={cn(field, 'mt-0.5 w-full text-foreground')} onChange={(event) => void chooseProfile(event.target.value === '__none__' ? null : event.target.value)}>
-          <option value="__none__">{t('browserPanel.native.noAccess')}</option>
+      <label className="min-w-0 flex-1 text-[10px] text-muted-foreground">{missionBound ? t('native.missionProfile') : t('native.agentProfile', { agent })}
+        <select aria-label={t('native.profile')} value={profile?.id ?? '__none__'} disabled={busy || !available || missionBound} className={cn(field, 'mt-0.5 w-full text-foreground')} onChange={(event) => void chooseProfile(event.target.value === '__none__' ? null : event.target.value)}>
+          <option value="__none__">{t('native.noAccess')}</option>
           {profile && !profiles.some((value) => value.id === profile.id) && <option value={profile.id}>{profileOptionLabel(profile)}</option>}
           {profiles.map((value) => <option key={value.id} value={value.id}>{profileOptionLabel(value)}</option>)}
         </select>
       </label>
-      <button type="button" className={button} disabled={!available || missionBound} aria-label={t('browserPanel.native.createProfile')} title={t('browserPanel.native.createProfile')} onClick={() => setCreating(!creating)}><Plus className="size-4" /></button>
+      <button type="button" className={button} disabled={!available || missionBound} aria-label={t('native.createProfile')} title={t('native.createProfile')} onClick={() => setCreating(!creating)}><Plus className="size-4" /></button>
               </div>
-    {profile && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('browserPanel.native.profileOwner', { profile: profile.name, owner: profileOwnerLabel(profile.owner) })}</p>}
-    {missionForeign && <p role="status" className="px-2 py-1 text-[10px] text-muted-foreground">{t('browserPanel.native.foreignMission')}</p>}
-    {missionBound && <p className="px-2 py-1 text-[10px] text-muted-foreground">{t('browserPanel.native.frozenProfile')} <a className="underline" href={`/edit?agent=${encodeURIComponent(agent)}`} onClick={(e) => { e.preventDefault(); openAgentEditor({ agent }); }}>{t('browserPanel.native.editAgent')}</a></p>}
-    {creating && <form className="flex gap-1 p-1.5" onSubmit={(event) => { event.preventDefault(); void createProfile(); }}><input className={cn(field, 'flex-1')} autoFocus placeholder={t('browserPanel.native.profileName')} aria-label={t('browserPanel.native.profileName')} value={newProfileName} onChange={(event) => setNewProfileName(event.target.value)} /><button type="submit" className={button} disabled={!newProfileName.trim()}>{t('browserPanel.native.create')}</button></form>}
+    {profile && <p className="px-2 pt-1 text-[10px] text-muted-foreground">{t('native.profileOwner', { profile: profile.name, owner: profileOwnerLabel(profile.owner) })}</p>}
+    {missionForeign && <p role="status" className="px-2 py-1 text-[10px] text-muted-foreground">{t('native.foreignMission')}</p>}
+    {missionBound && <p className="px-2 py-1 text-[10px] text-muted-foreground">{t('native.frozenProfile')} <a className="underline" href={`/edit?agent=${encodeURIComponent(agent)}`} onClick={(e) => { e.preventDefault(); openAgentEditor({ agent }); }}>{t('native.editAgent')}</a></p>}
+    {creating && <form className="flex gap-1 p-1.5" onSubmit={(event) => { event.preventDefault(); void createProfile(); }}><input className={cn(field, 'flex-1')} autoFocus placeholder={t('native.profileName')} aria-label={t('native.profileName')} value={newProfileName} onChange={(event) => setNewProfileName(event.target.value)} /><button type="submit" className={button} disabled={!newProfileName.trim()}>{t('native.create')}</button></form>}
 
             </div>
-            {(error || capabilityError) && <div className="rounded bg-destructive/10 p-2 text-xs text-destructive"><p>{error || capabilityError}</p><button type="button" className={menuButton} onClick={() => { setDrawer(null); if (capabilityError) retryCapability(); else setRevision((value) => value + 1); }}>{t('browserPanel.native.retry')}</button></div>}
+            {(error || capabilityError) && <div className="rounded bg-destructive/10 p-2 text-xs text-destructive"><p>{error || capabilityError}</p><button type="button" className={menuButton} onClick={() => { setDrawer(null); if (capabilityError) retryCapability(); else setRevision((value) => value + 1); }}>{t('native.retry')}</button></div>}
             <div className="grid grid-cols-3 gap-1">
-              {([{ mode: 'auto', label: 'normal', Icon: AppWindow }, { mode: 'mobile', label: 'mobile', Icon: Smartphone }, { mode: 'desktop', label: 'desktop', Icon: Monitor }] as const).map(({ mode, label, Icon }) => <button key={mode} type="button" className={cn(button, 'flex flex-col items-center gap-1 text-[10px]', display === mode && 'bg-muted text-foreground')} disabled={!controlled || watchingLane} aria-label={t(`browserPanel.native.${label}`)} aria-pressed={display === mode} onClick={() => { onDisplay(mode); setDrawer(null); }}><Icon className="size-4" /><span>{t(`browserPanel.native.${label}`)}</span></button>)}
+              {([{ mode: 'auto', label: 'normal', Icon: AppWindow }, { mode: 'mobile', label: 'mobile', Icon: Smartphone }, { mode: 'desktop', label: 'desktop', Icon: Monitor }] as const).map(({ mode, label, Icon }) => <button key={mode} type="button" className={cn(button, 'flex flex-col items-center gap-1 text-[10px]', display === mode && 'bg-muted text-foreground')} disabled={!controlled || watchingLane} aria-label={t(`native.${label}`)} aria-pressed={display === mode} onClick={() => { onDisplay(mode); setDrawer(null); }}><Icon className="size-4" /><span>{t(`native.${label}`)}</span></button>)}
             </div>
             <div className="rounded bg-muted/30 py-1">
-              <button type="button" className={menuButton} disabled={!profile || watchingLane} onClick={() => setDrawer('credentials')}><KeyRound className="size-4" />{t('browserPanel.native.credentials')}</button>
-              <button type="button" className={menuButton} disabled={!profile || !status?.running || watchingLane} onClick={openChromeSignin}><LogIn className="size-4" />{t('browserPanel.native.chromeSignin')}</button>
-              <button type="button" className={menuButton} disabled={!profile} onClick={() => setDrawer('downloads')}><Download className="size-4" />{t('browserPanel.native.downloads')}</button>
-              <button type="button" className={menuButton} aria-pressed={audioEnabled} onClick={() => { setAudioEnabled(!audioEnabled); setDrawer(null); }}>{audioEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}{t('browserPanel.native.audio')}</button>
+              <button type="button" className={menuButton} disabled={!profile || watchingLane} onClick={() => setDrawer('credentials')}><KeyRound className="size-4" />{t('native.credentials')}</button>
+              <button type="button" className={menuButton} disabled={!profile || !status?.running || watchingLane} onClick={openChromeSignin}><LogIn className="size-4" />{t('native.chromeSignin')}</button>
+              <button type="button" className={menuButton} disabled={!profile} onClick={() => setDrawer('downloads')}><Download className="size-4" />{t('native.downloads')}</button>
+              <button type="button" className={menuButton} aria-pressed={audioEnabled} onClick={() => { setAudioEnabled(!audioEnabled); setDrawer(null); }}>{audioEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}{t('native.audio')}</button>
             </div>
             <div className="grid grid-cols-2 gap-1">
-              <button type="button" className={menuButton} disabled={!controlled} onClick={() => { setDrawer(null); void copySelection(false); }}><Copy className="size-4 shrink-0" />{t('browserPanel.native.copy')}</button>
-              <button type="button" className={menuButton} disabled={!controlled} onClick={() => { setDrawer(null); void pasteFromDevice(); }}><ClipboardPaste className="size-4 shrink-0" />{t('browserPanel.native.paste')}</button>
+              <button type="button" className={menuButton} disabled={!controlled} onClick={() => { setDrawer(null); void copySelection(false); }}><Copy className="size-4 shrink-0" />{t('native.copy')}</button>
+              <button type="button" className={menuButton} disabled={!controlled} onClick={() => { setDrawer(null); void pasteFromDevice(); }}><ClipboardPaste className="size-4 shrink-0" />{t('native.paste')}</button>
             </div>
-            <button type="button" className={menuButton} disabled={!controlled} aria-pressed={dragTouch} onClick={() => { setDragTouch(!dragTouch); setDrawer(null); }}><MousePointer2 className="size-4" />{t('browserPanel.native.dragTouch')}</button>
-            <label className="block text-[10px] text-muted-foreground">{t('browserPanel.native.typeText')}</label>
+            <button type="button" className={menuButton} disabled={!controlled} aria-pressed={dragTouch} onClick={() => { setDragTouch(!dragTouch); setDrawer(null); }}><MousePointer2 className="size-4" />{t('native.dragTouch')}</button>
+            <label className="block text-[10px] text-muted-foreground">{t('native.typeText')}</label>
       <form className="flex gap-1 p-1.5" onSubmit={(event) => { event.preventDefault(); if (textInput) { sendInput({ type: 'text', text: textInput }); setTextInput(''); setDrawer(null); } }}>
-      <input value={textInput} onChange={(event) => setTextInput(event.target.value)} disabled={!status?.running || !controlled} className={cn(field, 'flex-1')} aria-label={t('browserPanel.native.typeText')} placeholder={t('browserPanel.native.typeText')} />
-      <button type="submit" disabled={!textInput || !status?.running || !controlled} className={button} aria-label={t('browserPanel.native.sendText')}><Send className="size-4" /></button>
+      <input value={textInput} onChange={(event) => setTextInput(event.target.value)} disabled={!status?.running || !controlled} className={cn(field, 'flex-1')} aria-label={t('native.typeText')} placeholder={t('native.typeText')} />
+      <button type="submit" disabled={!textInput || !status?.running || !controlled} className={button} aria-label={t('native.sendText')}><Send className="size-4" /></button>
       <button type="button" disabled={!status?.running || !controlled} className={cn(button, 'text-xs')} onClick={() => { if (textInput) { sendInput({ type: 'text', text: textInput }); setTextInput(''); setDrawer(null); } sendInput({ type: 'key', key: 'Enter' }); }}>↵</button>
-      <button type="button" disabled={!status?.running || !controlled} className={cn(button, 'text-xs')} aria-label={t('browserPanel.native.backspace')} onClick={() => sendInput({ type: 'key', key: 'Backspace' })}>⌫</button>
+      <button type="button" disabled={!status?.running || !controlled} className={cn(button, 'text-xs')} aria-label={t('native.backspace')} onClick={() => sendInput({ type: 'key', key: 'Backspace' })}>⌫</button>
     </form>
             <div className="rounded bg-muted/30 py-1">
-              {!controlled && <p className="px-2 py-1 text-[10px] text-muted-foreground">{holder === 'other' ? t('browserPanel.native.otherControl') : t('browserPanel.native.viewer')}</p>}
-              <button type="button" className={menuButton} disabled={!profile || busy || watchingLane || !!status?.running && !controlled} onClick={() => { void command(status?.running ? 'stop' : 'start'); setDrawer(null); }}><Power className="size-4" />{status?.running ? t('browserPanel.native.stop') : t('browserPanel.native.start')}</button>
-              <p className="px-2 text-[10px] text-muted-foreground">{useShots ? t('browserPanel.native.screenshotMode') : media.phase === 'error' ? media.error : electron && display !== 'desktop' && controlled ? t('browserPanel.native.localView') : media.transport === 'webrtc' ? 'WebRTC' : 'HTTPS'}</p>
-              <button type="button" className={menuButton} onClick={() => { setScreenshotMode(false); setLaneStreamFailed(null); setMediaRevision((value) => value + 1); setDrawer(null); }}>{t('browserPanel.native.retryVideo')}</button>
-              {!screenshotMode && <button type="button" className={menuButton} onClick={() => { setScreenshotMode(true); setDrawer(null); }}>{t('browserPanel.native.useScreenshots')}</button>}
+              {!controlled && <p className="px-2 py-1 text-[10px] text-muted-foreground">{holder === 'other' ? t('native.otherControl') : t('native.viewer')}</p>}
+              <button type="button" className={menuButton} disabled={!profile || busy || watchingLane || !!status?.running && !controlled} onClick={() => { void command(status?.running ? 'stop' : 'start'); setDrawer(null); }}><Power className="size-4" />{status?.running ? t('native.stop') : t('native.start')}</button>
+              <p className="px-2 text-[10px] text-muted-foreground">{useShots ? t('native.screenshotMode') : media.phase === 'error' ? media.error : electron && display !== 'desktop' && controlled ? t('native.localView') : media.transport === 'webrtc' ? 'WebRTC' : 'HTTPS'}</p>
+              <button type="button" className={menuButton} onClick={() => { setScreenshotMode(false); setLaneStreamFailed(null); setMediaRevision((value) => value + 1); setDrawer(null); }}>{t('native.retryVideo')}</button>
+              {!screenshotMode && <button type="button" className={menuButton} onClick={() => { setScreenshotMode(true); setDrawer(null); }}>{t('native.useScreenshots')}</button>}
             </div>
           </div>
         </section>
       </div>}
       {drawer === 'credentials' && profile && <BrowserCredentials key={profile.id} profileId={profile.id} url={activeTab?.url ?? ''} controlled={controlled} command={runAction} close={() => setDrawer(null)} />}
       {drawer === 'chromeSignin' && profile && <BrowserChromeSignin key={profile.id} controlled={controlled} command={runAction} close={() => setDrawer(null)} startUrl={signin.plan?.startUrl} reason={signin.reason} onSignedIn={(result) => void returnFromSignin(result)} />}
-      {drawer === 'downloads' && profile && <section role="dialog" aria-modal="true" aria-label={t('browserPanel.native.downloads')} className="absolute inset-0 z-20 space-y-3 overflow-y-auto bg-card p-3">
-        <div className="flex items-center justify-between"><h2 className="text-sm font-medium">{t('browserPanel.native.downloads')}</h2><button type="button" className={button} aria-label={t('browserPanel.native.close')} onClick={() => setDrawer(null)}><X className="size-4" /></button></div>
-        {!status?.downloads?.length && <p className="text-xs text-muted-foreground">{t('browserPanel.native.noDownloads')}</p>}
+      {drawer === 'downloads' && profile && <section role="dialog" aria-modal="true" aria-label={t('native.downloads')} className="absolute inset-0 z-20 space-y-3 overflow-y-auto bg-card p-3">
+        <div className="flex items-center justify-between"><h2 className="text-sm font-medium">{t('native.downloads')}</h2><button type="button" className={button} aria-label={t('native.close')} onClick={() => setDrawer(null)}><X className="size-4" /></button></div>
+        {!status?.downloads?.length && <p className="text-xs text-muted-foreground">{t('native.noDownloads')}</p>}
         {status?.downloads?.map((download) => <div key={download.id} className="space-y-1 rounded border border-border p-2 text-xs"><p className="break-all font-medium">{download.name}</p><p className="text-muted-foreground">{download.state} · {Math.round(download.receivedBytes / 1024)} / {Math.round(download.size / 1024)} KiB{/* i18n-exempt: unit symbol */}</p><div className="flex gap-2">
-          {download.state === 'completed' && <a className="rounded border border-border px-2 py-1" download href={`/api/ui/native-browser/${encodeURIComponent(profile.id)}/downloads/${encodeURIComponent(download.id)}?clientId=${encodeURIComponent(clientId)}`}>{t('browserPanel.native.downloadToDevice')}</a>}
-          {download.state === 'progressing' ? <button type="button" className={button} disabled={!controlled} onClick={() => void command('downloadCancel', { downloadId: download.id })}>{t('browserPanel.native.cancel')}</button> : <button type="button" className={button} disabled={!controlled} onClick={() => void command('downloadDelete', { downloadId: download.id })}>{t('browserPanel.native.delete')}</button>}
+          {download.state === 'completed' && <a className="rounded border border-border px-2 py-1" download href={`/api/ui/native-browser/${encodeURIComponent(profile.id)}/downloads/${encodeURIComponent(download.id)}?clientId=${encodeURIComponent(clientId)}`}>{t('native.downloadToDevice')}</a>}
+          {download.state === 'progressing' ? <button type="button" className={button} disabled={!controlled} onClick={() => void command('downloadCancel', { downloadId: download.id })}>{t('native.cancel')}</button> : <button type="button" className={button} disabled={!controlled} onClick={() => void command('downloadDelete', { downloadId: download.id })}>{t('native.delete')}</button>}
         </div></div>)}
       </section>}
-      {pluginDrawer && <BrowserDrawerSlot entryKey={pluginDrawer} label={t('browserPanel.native.pluginDrawer')} />}
-      {drawer === 'clipboard' && <section role="dialog" aria-modal="true" aria-label={t('browserPanel.native.clipboard')} className="absolute inset-0 z-20 space-y-3 bg-card p-3"><div className="flex justify-between"><h2 className="text-sm font-medium">{t('browserPanel.native.clipboard')}</h2><button type="button" className={button} aria-label={t('browserPanel.native.close')} onClick={() => setDrawer(null)}><X className="size-4" /></button></div>{clipboardNotice && <p role="status" className="text-xs text-destructive">{clipboardNotice}</p>}<p className="text-xs text-muted-foreground">{t('browserPanel.native.clipboardHint')}</p><textarea aria-label={t('browserPanel.native.clipboard')} className="h-40 w-full rounded border border-input bg-field-page p-2 text-sm [@media_(pointer:coarse)]:text-[16px]" value={clipboardText} onChange={(event) => setClipboardText(event.target.value)} /><button type="button" className="rounded border border-border px-3 py-2 text-xs" disabled={!controlled} onClick={() => { void execute('clipboardPaste', { text: clipboardText }).then(() => setDrawer(null)).catch((err) => setError((err as Error).message)); }}>{t('browserPanel.native.paste')}</button></section>}
+      {pluginDrawer && <BrowserDrawerSlot entryKey={pluginDrawer} label={t('native.pluginDrawer')} />}
+      {drawer === 'clipboard' && <section role="dialog" aria-modal="true" aria-label={t('native.clipboard')} className="absolute inset-0 z-20 space-y-3 bg-card p-3"><div className="flex justify-between"><h2 className="text-sm font-medium">{t('native.clipboard')}</h2><button type="button" className={button} aria-label={t('native.close')} onClick={() => setDrawer(null)}><X className="size-4" /></button></div>{clipboardNotice && <p role="status" className="text-xs text-destructive">{clipboardNotice}</p>}<p className="text-xs text-muted-foreground">{t('native.clipboardHint')}</p><textarea aria-label={t('native.clipboard')} className="h-40 w-full rounded border border-input bg-field-page p-2 text-sm [@media_(pointer:coarse)]:text-[16px]" value={clipboardText} onChange={(event) => setClipboardText(event.target.value)} /><button type="button" className="rounded border border-border px-3 py-2 text-xs" disabled={!controlled} onClick={() => { void execute('clipboardPaste', { text: clipboardText }).then(() => setDrawer(null)).catch((err) => setError((err as Error).message)); }}>{t('native.paste')}</button></section>}
       {!drawer && status?.contextMenu && <div role="menu" className="absolute bottom-3 left-3 z-10 flex max-w-[90%] flex-col gap-1 rounded border border-border bg-card p-2 shadow-xl">
-        {status.contextMenu.selectionText && <button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void copySelection(false); void command('contextMenuDismiss'); }}>{t('browserPanel.native.copy')}</button>}
-        {status.contextMenu.isEditable && <><button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void copySelection(true); void command('contextMenuDismiss'); }}>{t('browserPanel.native.cut')}</button><button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void pasteFromDevice(); void command('contextMenuDismiss'); }}>{t('browserPanel.native.paste')}</button></>}
-        {status.contextMenu.linkURL && <button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void command('newTab', { url: status.contextMenu!.linkURL }); void command('contextMenuDismiss'); }}>{t('browserPanel.native.openLink')}</button>}
-        <button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => void command('contextMenuDismiss')}>{t('browserPanel.native.close')}</button>
+        {status.contextMenu.selectionText && <button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void copySelection(false); void command('contextMenuDismiss'); }}>{t('native.copy')}</button>}
+        {status.contextMenu.isEditable && <><button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void copySelection(true); void command('contextMenuDismiss'); }}>{t('native.cut')}</button><button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void pasteFromDevice(); void command('contextMenuDismiss'); }}>{t('native.paste')}</button></>}
+        {status.contextMenu.linkURL && <button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => { void command('newTab', { url: status.contextMenu!.linkURL }); void command('contextMenuDismiss'); }}>{t('native.openLink')}</button>}
+        <button type="button" role="menuitem" className={button} disabled={!controlled} onClick={() => void command('contextMenuDismiss')}>{t('native.close')}</button>
       </div>}
     </BrowserRemoteSurface>
     </div>

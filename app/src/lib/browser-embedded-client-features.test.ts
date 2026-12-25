@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BrowserCommand, NativeBrowserStatus } from './native-browser';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 async function fixture() {
   const { JSDOM } = await import('jsdom');
@@ -21,7 +22,7 @@ async function fixture() {
 
 test('remote surface supports drag, double click, right click, and keeps keyboard focus on the page', async () => {
   const f = await fixture();
-  const { BrowserRemoteSurface } = await import('../components/browser-remote-surface');
+  const { BrowserRemoteSurface } = await packagePart<typeof import('../../../plugins/browser-embedded/src/remote-surface.js')>('browser-embedded', ['remote-surface.tsx']);
   const inputs: Record<string, unknown>[] = [];
   const surface = f.React.createRef<HTMLDivElement>();
   const video = f.React.createRef<HTMLVideoElement>();
@@ -67,7 +68,7 @@ test('remote surface supports drag, double click, right click, and keeps keyboar
 
 test('Ctrl+V, Ctrl+C and Ctrl+X travel through the DOM clipboard events, never through navigator.clipboard', async () => {
   const f = await fixture();
-  const { BrowserRemoteSurface } = await import('../components/browser-remote-surface');
+  const { BrowserRemoteSurface } = await packagePart<typeof import('../../../plugins/browser-embedded/src/remote-surface.js')>('browser-embedded', ['remote-surface.tsx']);
   const inputs: Record<string, unknown>[] = [];
   const actions: unknown[] = [];
   let reads = 0;
@@ -123,7 +124,7 @@ test('Ctrl+V, Ctrl+C and Ctrl+X travel through the DOM clipboard events, never t
 
 test('video and screenshot pixels map to CSS coordinates independently of capture resolution', async () => {
   const f = await fixture();
-  const { BrowserRemoteSurface } = await import('../components/browser-remote-surface');
+  const { BrowserRemoteSurface } = await packagePart<typeof import('../../../plugins/browser-embedded/src/remote-surface.js')>('browser-embedded', ['remote-surface.tsx']);
   const surface = f.React.createRef<HTMLDivElement>(), video = f.React.createRef<HTMLVideoElement>();
   const inputs: Record<string, unknown>[] = [];
   try {
@@ -151,7 +152,7 @@ test('video and screenshot pixels map to CSS coordinates independently of captur
 
 test('remote page dialogs and host permission requests require explicit answers', async () => {
   const f = await fixture();
-  const { BrowserPrompts } = await import('../components/browser-prompts');
+  const { BrowserPrompts } = await packagePart<typeof import('../../../plugins/browser-embedded/src/prompts.js')>('browser-embedded', ['prompts.tsx']);
   const actions: Array<{ action: string; data?: Record<string, unknown> }> = [];
   const command: BrowserCommand = async <T>(action: string, data?: Record<string, unknown>) => { actions.push({ action, data }); return {} as T; };
   const status: NativeBrowserStatus = { profileId: 'profile', running: true, tabs: [], activeTabId: null, width: 390, height: 700, dialog: { id: 'dialog-one', tabId: 'tab', type: 'prompt', message: 'Name?', url: 'https://service.example', defaultPrompt: 'Ada' } };
@@ -170,7 +171,7 @@ test('remote page dialogs and host permission requests require explicit answers'
 
 test('profile credentials never list passwords, match exact origin, and use authenticated CRUD', async () => {
   const f = await fixture();
-  const { BrowserCredentials } = await import('../components/browser-credentials');
+  const { BrowserCredentials } = await packagePart<{ BrowserCredentials: import('react').ComponentType<Record<string, unknown>> }>('browser-embedded', ['credentials.tsx']);
   const originalFetch = globalThis.fetch;
   const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
   const actions: string[] = [];

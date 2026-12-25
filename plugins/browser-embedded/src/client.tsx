@@ -1,47 +1,47 @@
-'use client';
+/**
+ * Browser half of the built-in browser: the browser as a content of the island workspace, and the
+ * navigation pilot in the settings. "Open the browser" (`native-browser-opener.tsx` of the app)
+ * opens it as a popup over the page; it has no window of its own.
+ */
+import { Suspense, createElement, lazy, type ComponentType } from 'react';
+import { ISLAND_ICON_BROWSER, installPackageStyles, scopedToPackage, type ClientContext } from '@timon/system';
+import css from 'timon:styles';
+import { BROWSER_ISLAND_KEY, BROWSER_ISLAND_TYPE, parseBrowserIslandParams } from './island-params.js';
+import { t } from './strings.js';
 
-import { ISLAND_ICON_BROWSER } from '@/lib/island-tab-icons';
-import { t } from '@/lib/i18n';
-import dynamic from 'next/dynamic';
-import { BROWSER_ISLAND_KEY } from '@/components/native-browser-opener';
-import { parseBrowserIslandParams } from '@/lib/browser-island-params';
-import type { BundledClientPlugin } from './types';
+const PLUGIN = 'browser-embedded';
 
-/** The view (remote surface, credentials, prompts) loads when a browser tab
- *  first shows, not with the root layout (docs/BUNDLE-SIZE.md). */
-const BrowserIsland = dynamic(() => import('@/components/browser-island').then((m) => m.BrowserIsland), { ssr: false });
-const BrowserPilotSettings = dynamic(() => import('./browser-embedded/pilot-model-settings').then((m) => m.BrowserPilotSettings), { ssr: false });
+/** Read when a tab first shows: the view (remote surface, passwords, prompts) weighs more than the rest of the package. */
+function onDemand(load: () => Promise<{ default: ComponentType }>): ComponentType {
+  const Screen = lazy(load);
+  return scopedToPackage(PLUGIN, () => <Suspense fallback={null}><Screen /></Suspense>);
+}
 
-/** Client half of `@timon/browser-embedded`: the browser as a content of the
- *  island workspace. "Open the browser" (`NativeBrowserPanel`, mounted by the
- *  root layout) opens it as a popup; it has no window of its own. */
-export const browserEmbeddedClient: BundledClientPlugin = {
-  module: '@timon/browser-embedded',
-  apply(ctx) {
-    // Same slot, same contract as a third-party content: no privilege (§5).
-    ctx.register({
-      slot: 'island.content',
-      key: BROWSER_ISLAND_KEY,
-      island: {
-        title: t('browserPanel.aria.embeddedBrowser'),
-        icon: ISLAND_ICON_BROWSER,
-        parseParams: parseBrowserIslandParams,
-        // Published to the daemon, which checks an agent's proposal against
-        // it: undeclared, a proposal without `agent` passed there and was
-        // refused only on the user's card.
-        params: {
-          agent: { type: 'string', required: true, maxLength: 128, description: 'Name of the agent whose built-in browser opens (letters, digits, `.`, `_`, `-`). Its profile follows from the agent; no param chooses one.' },
-          // Still declared so a proposal that carries it is not refused; the view drops it.
-          mission: { type: 'string', nullable: true, maxLength: 64, description: 'Ignored: the browser follows the conversation the chat shows for this agent, or the agent\'s own profile.' },
-          display: { type: 'string', enum: ['auto', 'mobile', 'desktop'], description: 'Viewport the page renders at; `auto` follows the island\'s width.' },
-        },
-        volatileParams: ['mission'],
-        // One native view and one control lease per agent's browser.
-        singletonBy: 'agent',
-        minWidth: 320,
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => installPackageStyles(PLUGIN, css));
+  ctx.slots.register({
+    slot: 'island.content',
+    key: BROWSER_ISLAND_KEY,
+    island: {
+      typeId: BROWSER_ISLAND_TYPE,
+      title: t('aria.embeddedBrowser'),
+      icon: ISLAND_ICON_BROWSER,
+      parseParams: parseBrowserIslandParams,
+      // Published to the daemon, which checks an agent's proposal against
+      // it: undeclared, a proposal without `agent` passed there and was
+      // refused only on the user's card.
+      params: {
+        agent: { type: 'string', required: true, maxLength: 128, description: 'Name of the agent whose built-in browser opens (letters, digits, `.`, `_`, `-`). Its profile follows from the agent; no param chooses one.' },
+        // Still declared so a proposal that carries it is not refused; the view drops it.
+        mission: { type: 'string', nullable: true, maxLength: 64, description: 'Ignored: the browser follows the conversation the chat shows for this agent, or the agent\'s own profile.' },
+        display: { type: 'string', enum: ['auto', 'mobile', 'desktop'], description: 'Viewport the page renders at; `auto` follows the island\'s width.' },
       },
-    }, BrowserIsland);
-    // The navigation pilot, under the module's own rows (pointer speed, lanes).
-    ctx.register({ slot: 'settings.browser', key: 'navigation-pilot' }, BrowserPilotSettings);
-  },
-};
+      volatileParams: ['mission'],
+      // One native view and one control lease per agent's browser.
+      singletonBy: 'agent',
+      minWidth: 320,
+    },
+  }, onDemand(async () => ({ default: (await import('./island.js')).BrowserIsland })));
+  // Under the rows of the browser's own settings (pointer speed, lanes).
+  ctx.slots.register({ slot: 'settings.browser', key: 'navigation-pilot' }, onDemand(async () => ({ default: (await import('./pilot-settings.js')).BrowserPilotSettings as ComponentType })));
+}

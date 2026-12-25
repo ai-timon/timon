@@ -182,10 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/browser-embedded": {
-        "label": "Browser integrato",
-        "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Avvia l’interfaccia Next.js come processo figlio del daemon, invece di Compose."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
+      },
+      "browser-embedded": {
+        "label": "Browser integrato",
+        "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
       }
     }
   },

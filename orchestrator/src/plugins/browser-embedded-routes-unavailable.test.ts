@@ -2,24 +2,28 @@
  * The browser routes when no provider answers: the refusal says who should provide the browser
  * on this machine (`built-in-browser.ts`), to the panel coded and to an agent in English.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { createBrowserProfile } from '../../browser-profiles.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { registerNativeBrowserRoutes } from './native-routes.js';
-import { browserCommandTimeout, NativeBrowserError } from '../../native-browser-provider.js';
-import { apiError } from '../../api-error.js';
-import { builtInBrowserRefusal } from '../../built-in-browser.js';
+import { dbApi } from '../db.js';
+import { createBrowserProfile } from '../browser-profiles.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { registerNativeBrowserRoutes } from '../../../plugins/browser-embedded/src/native-routes.js';
+import { browserCommandTimeout, NativeBrowserError } from '../native-browser-provider.js';
+import { apiError } from '../api-error.js';
+import { builtInBrowserRefusal } from '../built-in-browser.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { useTimon } from '../../../plugins/browser-embedded/src/timon.js';
+
+useTimon(await systemApi('browser-embedded'));
 
 const alice = createTestAccount(dbApi, { email: 'unavailable-alice@example.test', name: 'Alice', passwordHash: 'unused' });
 const cookie = randomUUID();

@@ -7,8 +7,19 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ComponentType } from 'react';
+import type { ModelPickerFilter } from '@/components/model-picker';
 import type { BackendCatalog, CatalogBackend } from '@/lib/backends';
 import { waitUntil } from '@/lib/test-wait';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Choice = 'off' | 'inherit' | { backend: string; model: string };
+type Pilot = {
+  BrowserPilotSettings: ComponentType;
+  pilotMode(value: Choice): string;
+  pilotModelFilter(backends: typeof VIEW_BACKENDS): ModelPickerFilter;
+  pilotStatus(value: Choice, backends: typeof VIEW_BACKENDS, picking: boolean): string;
+};
 
 // The daemon labels a model by its slug; the status line must use the picker's name.
 const VIEW_BACKENDS = [
@@ -50,7 +61,7 @@ test('the pilot graft is off by default, picks through the ModelPicker and keeps
   const { resetModelFavoritesForTest } = await import('@/hooks/use-model-favorites');
   invalidateBackendCatalog();
   resetModelFavoritesForTest();
-  const { BrowserPilotSettings } = await import('./pilot-model-settings');
+  const { BrowserPilotSettings } = await packagePart<Pilot>('browser-embedded', ['pilot-settings.tsx']);
   const originalFetch = globalThis.fetch;
 
   // The daemon's side, held across mounts: what a reload reads back.
@@ -193,7 +204,7 @@ test('the pilot graft is off by default, picks through the ModelPicker and keeps
 
 // After the DOM test: the module loads react-dom, which must first see a document.
 test('the filter keeps only the models the daemon lists', async () => {
-  const { pilotModelFilter, pilotMode } = await import('./pilot-model-settings');
+  const { pilotModelFilter, pilotMode } = await packagePart<Pilot>('browser-embedded', ['pilot-settings.tsx']);
   const filter = pilotModelFilter(VIEW_BACKENDS);
   const [claude, faraway] = CATALOG.backends as [CatalogBackend, CatalogBackend];
   assert.equal(filter(claude, claude.models[1]!), true);
@@ -205,6 +216,6 @@ test('the filter keeps only the models the daemon lists', async () => {
 });
 
 test('a stored model the daemon no longer offers hands the choice back to the agent', async () => {
-  const { pilotStatus } = await import('./pilot-model-settings');
+  const { pilotStatus } = await packagePart<Pilot>('browser-embedded', ['pilot-settings.tsx']);
   assert.match(pilotStatus({ backend: 'gone', model: 'old' }, VIEW_BACKENDS, false), /old is no longer available: your agent chooses/);
 });

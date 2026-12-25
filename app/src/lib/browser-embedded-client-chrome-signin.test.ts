@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type ChromeSignin = { BrowserChromeSignin: import('react').ComponentType<{ onSignedIn?: (status: Record<string, unknown>) => void } & Record<string, unknown>> };
 
 /**
  * The sign-in dialog of the embedded browser: it says plainly when no Chrome is
@@ -40,7 +43,7 @@ test('without Chrome the dialog gives the reason and opens nothing', async () =>
   await withDom(async ({ React, root, install }) => {
     install('fetch', async () => Response.json({ available: true, chrome: { available: false, reason: 'none', message: 'daemon english' } }));
     const sent: string[] = [];
-    const { BrowserChromeSignin } = await import('./browser-chrome-signin');
+    const { BrowserChromeSignin } = await packagePart<ChromeSignin>('browser-embedded', ['chrome-signin.tsx']);
     await React.act(async () => {
       root.render(React.createElement(BrowserChromeSignin, {
         controlled: true, close: () => {},
@@ -61,7 +64,7 @@ test('with Chrome: open, then done copies the sign-in and reports how many cooki
     install('fetch', async () => Response.json({ available: true, chrome: { available: true, name: 'Google Chrome' } }));
     const sent: string[] = [];
     let state: Record<string, unknown> = { state: 'idle' };
-    const { BrowserChromeSignin } = await import('./browser-chrome-signin');
+    const { BrowserChromeSignin } = await packagePart<ChromeSignin>('browser-embedded', ['chrome-signin.tsx']);
     await React.act(async () => {
       root.render(React.createElement(BrowserChromeSignin, {
         controlled: true, close: () => {},
@@ -87,7 +90,7 @@ test('with Chrome: open, then done copies the sign-in and reports how many cooki
 test('a control held by another device keeps the button off', async () => {
   await withDom(async ({ React, root, install }) => {
     install('fetch', async () => Response.json({ available: true, chrome: { available: true, name: 'Microsoft Edge' } }));
-    const { BrowserChromeSignin } = await import('./browser-chrome-signin');
+    const { BrowserChromeSignin } = await packagePart<ChromeSignin>('browser-embedded', ['chrome-signin.tsx']);
     await React.act(async () => {
       root.render(React.createElement(BrowserChromeSignin, { controlled: false, close: () => {}, command: (async () => ({ state: 'idle' })) as never }));
     });
@@ -101,7 +104,7 @@ test('the start carries the planned page, and a window closed by hand still lead
     const sent: Array<[string, Record<string, unknown> | undefined]> = [];
     let state: Record<string, unknown> = { state: 'idle' };
     const signedIn: unknown[] = [];
-    const { BrowserChromeSignin } = await import('./browser-chrome-signin');
+    const { BrowserChromeSignin } = await packagePart<ChromeSignin>('browser-embedded', ['chrome-signin.tsx']);
     await React.act(async () => {
       root.render(React.createElement(BrowserChromeSignin, {
         controlled: true, close: () => {}, startUrl: 'https://app.example.com/login', reason: 'rejectedSite', onSignedIn: (status) => { signedIn.push(status); },
@@ -131,7 +134,7 @@ test('a result left by an earlier sign-in leads nowhere when the dialog opens', 
   await withDom(async ({ React, root, install }) => {
     install('fetch', async () => Response.json({ available: true, chrome: { available: true, name: 'Google Chrome' } }));
     const signedIn: unknown[] = [];
-    const { BrowserChromeSignin } = await import('./browser-chrome-signin');
+    const { BrowserChromeSignin } = await packagePart<ChromeSignin>('browser-embedded', ['chrome-signin.tsx']);
     await React.act(async () => {
       root.render(React.createElement(BrowserChromeSignin, {
         controlled: true, close: () => {}, onSignedIn: (status) => { signedIn.push(status); },

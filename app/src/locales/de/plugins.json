@@ -182,10 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/browser-embedded": {
-        "label": "Eingebetteter Browser",
-        "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Trigger",
         "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
+      },
+      "browser-embedded": {
+        "label": "Eingebetteter Browser",
+        "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
       }
     }
   },

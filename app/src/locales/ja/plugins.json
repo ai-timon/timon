@@ -182,10 +182,6 @@
         "label": "通知",
         "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       },
-      "@timon/browser-embedded": {
-        "label": "埋め込みブラウザー",
-        "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "トリガー",
         "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
+      },
+      "browser-embedded": {
+        "label": "埋め込みブラウザー",
+        "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
       }
     }
   },

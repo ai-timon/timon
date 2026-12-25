@@ -21,9 +21,7 @@ const MEMBERS: Record<ModuleGroup, readonly string[]> = {
     'backends', 'notifications', 'chrome-extension',
     'machines', 'marketplace',
   ],
-  machine: [
-    'browser-embedded',
-  ],
+  machine: [],
   foundation: [
     'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
     'web-app', 'updates',

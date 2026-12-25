@@ -1,35 +1,40 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { coverNativeViews, resetNativeViewCoversForTests } from './native-view-cover';
-import { browserPanelBounds, browserPointer, browserRectOnSurface, detachedFrame, nativeBrowserCommand, nativeBrowserRequest, profileOptionLabel, profileOwnerLabel, shouldAutoClaim } from './native-browser';
+import { nativeBrowserRequest } from './native-browser';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Part = typeof import('../../../plugins/browser-embedded/src/browser.js');
+let part: Part;
+before(async () => { part = await packagePart<Part>('browser-embedded', ['browser.ts']); });
 
 test('the frame a detach answers with is read strictly; an older desktop answers none', () => {
   const frame = { data: 'AAAA', mimeType: 'image/jpeg', width: 390, height: 700 };
-  assert.deepEqual(detachedFrame({ frame }), frame);
-  assert.equal(detachedFrame(undefined), null, 'an older desktop resolves nothing');
-  assert.equal(detachedFrame({ frame: null }), null, 'no frame came in time');
-  assert.equal(detachedFrame({ frame: { ...frame, mimeType: 'text/html' } }), null, 'only an image goes into the data URL');
-  assert.equal(detachedFrame({ frame: { ...frame, data: '' } }), null);
-  assert.equal(detachedFrame({ frame: { ...frame, width: 0 } }), null);
+  assert.deepEqual(part.detachedFrame({ frame }), frame);
+  assert.equal(part.detachedFrame(undefined), null, 'an older desktop resolves nothing');
+  assert.equal(part.detachedFrame({ frame: null }), null, 'no frame came in time');
+  assert.equal(part.detachedFrame({ frame: { ...frame, mimeType: 'text/html' } }), null, 'only an image goes into the data URL');
+  assert.equal(part.detachedFrame({ frame: { ...frame, data: '' } }), null);
+  assert.equal(part.detachedFrame({ frame: { ...frame, width: 0 } }), null);
 });
 
 test('native bounds round inward and clip the surface to the content window', () => {
-  assert.deepEqual(browserPanelBounds({ left: 600.5, top: 263.5, width: 519.5, height: 474.5 }, { width: 1120, height: 738 }), { x: 601, y: 264, width: 519, height: 474 });
-  assert.deepEqual(browserPanelBounds({ left: -1, top: 250, width: 521, height: 600 }, { width: 520, height: 738 }), { x: 0, y: 250, width: 520, height: 488 });
+  assert.deepEqual(part.browserPanelBounds({ left: 600.5, top: 263.5, width: 519.5, height: 474.5 }, { width: 1120, height: 738 }), { x: 601, y: 264, width: 519, height: 474 });
+  assert.deepEqual(part.browserPanelBounds({ left: -1, top: 250, width: 521, height: 600 }, { width: 520, height: 738 }), { x: 0, y: 250, width: 520, height: 488 });
 });
 
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.2, 1.25, 1.33, 1.5, 1.75, 2];
 
 test('native bounds under the interface size are window DIPs: the CSS rectangle times the zoom, rounded inward', () => {
-  assert.deepEqual(browserPanelBounds({ left: 600.5, top: 263.5, width: 519.5, height: 474.5 }, { width: 1120, height: 738 }, 1),
-    browserPanelBounds({ left: 600.5, top: 263.5, width: 519.5, height: 474.5 }, { width: 1120, height: 738 }), 'zoom 1 is the old answer');
+  assert.deepEqual(part.browserPanelBounds({ left: 600.5, top: 263.5, width: 519.5, height: 474.5 }, { width: 1120, height: 738 }, 1),
+    part.browserPanelBounds({ left: 600.5, top: 263.5, width: 519.5, height: 474.5 }, { width: 1120, height: 738 }), 'zoom 1 is the old answer');
   // 1250×800 DIPs at 125 %: the page lays out 1000×640 CSS pixels.
-  assert.deepEqual(browserPanelBounds({ left: 600, top: 40, width: 400, height: 600 }, { width: 1000, height: 640 }, 1.25), { x: 750, y: 50, width: 500, height: 750 });
-  assert.deepEqual(browserPanelBounds({ left: 600.3, top: 40.1, width: 399.4, height: 599.6 }, { width: 1000, height: 640 }, 1.25), { x: 751, y: 51, width: 498, height: 748 });
-  assert.deepEqual(browserPanelBounds({ left: 500, top: 0, width: 600, height: 700 }, { width: 1000, height: 640 }, 1.25), { x: 625, y: 0, width: 625, height: 800 }, 'clipped to the window');
+  assert.deepEqual(part.browserPanelBounds({ left: 600, top: 40, width: 400, height: 600 }, { width: 1000, height: 640 }, 1.25), { x: 750, y: 50, width: 500, height: 750 });
+  assert.deepEqual(part.browserPanelBounds({ left: 600.3, top: 40.1, width: 399.4, height: 599.6 }, { width: 1000, height: 640 }, 1.25), { x: 751, y: 51, width: 498, height: 748 });
+  assert.deepEqual(part.browserPanelBounds({ left: 500, top: 0, width: 600, height: 700 }, { width: 1000, height: 640 }, 1.25), { x: 625, y: 0, width: 625, height: 800 }, 'clipped to the window');
   for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.deepEqual(browserPanelBounds({ left: 10, top: 10, width: 100, height: 100 }, { width: 500, height: 500 }, bad), { x: 10, y: 10, width: 100, height: 100 }, `zoom ${bad} reads as 100 %`);
+    assert.deepEqual(part.browserPanelBounds({ left: 10, top: 10, width: 100, height: 100 }, { width: 500, height: 500 }, bad), { x: 10, y: 10, width: 100, height: 100 }, `zoom ${bad} reads as 100 %`);
   }
 });
 
@@ -41,7 +46,7 @@ test('native bounds never pass the real content window, at any stop and any wind
       const contentHeight = Math.round(contentWidth * 0.6);
       const innerHeight = Math.floor(contentHeight / zoom);
       for (const [left, width] of [[0, innerWidth], [innerWidth - 333.3, 333.3], [innerWidth * 0.5 + 0.7, innerWidth], [-12.5, 80.25]] as const) {
-        const b = browserPanelBounds({ left, top: innerHeight * 0.1, width, height: innerHeight }, { width: innerWidth, height: innerHeight }, zoom);
+        const b = part.browserPanelBounds({ left, top: innerHeight * 0.1, width, height: innerHeight }, { width: innerWidth, height: innerHeight }, zoom);
         assert.ok(b.x >= 0 && b.y >= 0 && b.width >= 0 && b.height >= 0, `${zoom} @ ${contentWidth}: ${JSON.stringify(b)}`);
         assert.ok(b.x + b.width <= contentWidth, `${zoom} @ ${contentWidth}: ${JSON.stringify(b)} passes the width`);
         assert.ok(b.y + b.height <= contentHeight, `${zoom} @ ${contentWidth}: ${JSON.stringify(b)} passes the height`);
@@ -54,32 +59,32 @@ test('native bounds never pass the real content window, at any stop and any wind
 
 test('an open panel on a free running browser claims it by itself; a browser held by another device is left alone', () => {
   const open = { visible: true, hasProfile: true, running: true };
-  assert.equal(shouldAutoClaim({ ...open, holder: null }), true);
-  assert.equal(shouldAutoClaim({ ...open, holder: 'you' }), false);
-  assert.equal(shouldAutoClaim({ ...open, holder: 'other' }), false, 'taking over from another device takes a click');
-  assert.equal(shouldAutoClaim({ ...open, holder: null, visible: false }), false);
-  assert.equal(shouldAutoClaim({ ...open, holder: null, running: false }), false);
+  assert.equal(part.shouldAutoClaim({ ...open, holder: null }), true);
+  assert.equal(part.shouldAutoClaim({ ...open, holder: 'you' }), false);
+  assert.equal(part.shouldAutoClaim({ ...open, holder: 'other' }), false, 'taking over from another device takes a click');
+  assert.equal(part.shouldAutoClaim({ ...open, holder: null, visible: false }), false);
+  assert.equal(part.shouldAutoClaim({ ...open, holder: null, running: false }), false);
 });
 
 test('pointer mapping excludes portrait letterboxing and preserves CSS viewport coordinates', () => {
   const box = { left: 40, top: 100, width: 390, height: 700 };
-  assert.equal(browserPointer(100, 120, box, { width: 1366, height: 768 }), null);
-  assert.deepEqual(browserPointer(235, 450, box, { width: 1366, height: 768 }), { x: 683, y: 384 });
-  assert.deepEqual(browserPointer(235, 450, box, { width: 390, height: 700 }), { x: 195, y: 350 });
-  assert.equal(browserPointer(430, 450, box, { width: 390, height: 700 }), null);
-  assert.equal(browserPointer(235, 450, { ...box, height: 0 }, { width: 390, height: 700 }), null);
+  assert.equal(part.browserPointer(100, 120, box, { width: 1366, height: 768 }), null);
+  assert.deepEqual(part.browserPointer(235, 450, box, { width: 1366, height: 768 }), { x: 683, y: 384 });
+  assert.deepEqual(part.browserPointer(235, 450, box, { width: 390, height: 700 }), { x: 195, y: 350 });
+  assert.equal(part.browserPointer(430, 450, box, { width: 390, height: 700 }), null);
+  assert.equal(part.browserPointer(235, 450, { ...box, height: 0 }, { width: 390, height: 700 }), null);
 });
 
 test('a page rectangle lands where the pointer mapping reads it back, clipped to the picture', () => {
   const box = { left: 40, top: 100, width: 390, height: 700 };
   const viewport = { width: 1366, height: 768 };
-  const on = browserRectOnSurface({ x: 683, y: 384, width: 100, height: 50 }, box, viewport);
+  const on = part.browserRectOnSurface({ x: 683, y: 384, width: 100, height: 50 }, box, viewport);
   assert.ok(on);
-  assert.deepEqual(browserPointer(box.left + on.left + 0.01, box.top + on.top + 0.01, box, viewport), { x: 683, y: 384 });
+  assert.deepEqual(part.browserPointer(box.left + on.left + 0.01, box.top + on.top + 0.01, box, viewport), { x: 683, y: 384 });
   assert.ok(Math.abs(on.width - 100 * 390 / 1366) < 1e-9);
-  assert.deepEqual(browserRectOnSurface({ x: -50, y: 0, width: 100, height: 10 }, { width: 1366, height: 768 }, viewport), { left: 0, top: 0, width: 50, height: 10 });
-  assert.equal(browserRectOnSurface({ x: 2000, y: 0, width: 10, height: 10 }, box, viewport), null, 'off the picture');
-  assert.equal(browserRectOnSurface({ x: 0, y: 0, width: 10, height: 10 }, { width: 0, height: 10 }, viewport), null);
+  assert.deepEqual(part.browserRectOnSurface({ x: -50, y: 0, width: 100, height: 10 }, { width: 1366, height: 768 }, viewport), { left: 0, top: 0, width: 50, height: 10 });
+  assert.equal(part.browserRectOnSurface({ x: 2000, y: 0, width: 10, height: 10 }, box, viewport), null, 'off the picture');
+  assert.equal(part.browserRectOnSurface({ x: 0, y: 0, width: 10, height: 10 }, { width: 0, height: 10 }, viewport), null);
 });
 
 test('native browser client stays same-origin, preserves selected profile, and surfaces access failures', async () => {
@@ -90,7 +95,7 @@ test('native browser client stays same-origin, preserves selected profile, and s
     return calls.length === 1 ? Response.json({ result: { running: true } }) : Response.json({ error: 'Profile access denied' }, { status: 403 });
   };
   try {
-    assert.deepEqual(await nativeBrowserCommand('profile / private', 'status', { clientId: 'client' }), { running: true });
+    assert.deepEqual(await part.nativeBrowserCommand('profile / private', 'status', { clientId: 'client' }), { running: true });
     assert.equal(calls[0]?.url, '/api/ui/native-browser/profile%20%2F%20private/command');
     assert.equal(calls[0]?.init?.credentials, 'same-origin');
     assert.equal(new Headers(calls[0]?.init?.headers).has('Authorization'), false);
@@ -127,7 +132,7 @@ for (const mode of ['web', 'native', 'refused', 'declined', 'remote'] as const) 
   const { createRoot } = await import('react-dom/client');
   const { PathnameContext, SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { WorkspaceLayoutProvider } = await import('../components/workspace-layout-provider');
-  const { NativeBrowserView, useNativeBrowserCapability } = await import('../components/native-browser-panel');
+  const { NativeBrowserView, useNativeBrowserCapability } = await packagePart<{ NativeBrowserView: import('react').ComponentType<Record<string, unknown>>; useNativeBrowserCapability: () => { available: boolean; error: string | null; retry: () => void } }>('browser-embedded', ['view.tsx']);
   // What the browser island paints, with the island's own state held here: the
   // display is a param; the mission is the chat's, which the view follows itself.
   const { IslandUnderPopupContext } = await import('./island-cover');
@@ -379,11 +384,11 @@ for (const mode of ['web', 'native', 'refused', 'declined', 'remote'] as const) 
 
 test('a profile is named with its owner; one\'s own profile stays bare in the list', () => {
   const base = { id: 'bp-1', name: 'General', scope_kind: 'general', scope_ref: null };
-  assert.equal(profileOwnerLabel({ kind: 'you', name: null }), 'you');
-  assert.equal(profileOwnerLabel({ kind: 'plugin', name: 'acme-scraper' }), 'plugin acme-scraper');
-  assert.equal(profileOwnerLabel({ kind: 'user', name: 'Alice' }), 'Alice');
-  assert.equal(profileOwnerLabel({ kind: 'user', name: null }), 'another account');
-  assert.equal(profileOwnerLabel({ kind: 'system', name: null }), 'system');
-  assert.equal(profileOptionLabel({ ...base, owner: { kind: 'you', name: null } }), 'General');
-  assert.equal(profileOptionLabel({ ...base, owner: { kind: 'plugin', name: 'acme-scraper' } }), 'General · plugin acme-scraper');
+  assert.equal(part.profileOwnerLabel({ kind: 'you', name: null }), 'you');
+  assert.equal(part.profileOwnerLabel({ kind: 'plugin', name: 'acme-scraper' }), 'plugin acme-scraper');
+  assert.equal(part.profileOwnerLabel({ kind: 'user', name: 'Alice' }), 'Alice');
+  assert.equal(part.profileOwnerLabel({ kind: 'user', name: null }), 'another account');
+  assert.equal(part.profileOwnerLabel({ kind: 'system', name: null }), 'system');
+  assert.equal(part.profileOptionLabel({ ...base, owner: { kind: 'you', name: null } }), 'General');
+  assert.equal(part.profileOptionLabel({ ...base, owner: { kind: 'plugin', name: 'acme-scraper' } }), 'General · plugin acme-scraper');
 });

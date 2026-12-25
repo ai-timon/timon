@@ -26,7 +26,6 @@ import { notificationSoundsClient } from './notification-sounds';
 import { localDictationClient } from './local-dictation';
 import { filesWidgetClient } from './files-widget';
 import { widgetCardIslandClient } from './widget-card-island';
-import { browserEmbeddedClient } from './browser-embedded';
 import { machinesClient } from './machines';
 import { chromeExtensionClient } from './chrome-extension';
 import { updatesClient } from './updates';
@@ -50,7 +49,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   notificationSoundsClient,
   localDictationClient,
   filesWidgetClient,
-  browserEmbeddedClient,
   widgetCardIslandClient,
   machinesClient,
   chromeExtensionClient,

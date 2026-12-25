@@ -182,10 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/browser-embedded": {
-        "label": "Wbudowana przeglądarka",
-        "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
-      },
       "@timon/web-app": {
         "label": "Aplikacja webowa",
         "description": "Uruchamia UI Next.js jako proces potomny demona zamiast przez Compose."
@@ -610,6 +606,10 @@
       "triggers": {
         "label": "Wyzwalacze",
         "description": "Natywne wyzwalacze: harmonogram, webhook lub zdarzenie wewnętrzne uruchamia pomysł TO DO, zadanie agenta lub powiadomienie."
+      },
+      "browser-embedded": {
+        "label": "Wbudowana przeglądarka",
+        "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
       }
     }
   },

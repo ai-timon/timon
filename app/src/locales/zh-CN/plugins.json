@@ -265,6 +265,10 @@
       "triggers": {
         "label": "触发器",
         "description": "原生触发器：通过定时计划、Webhook 或内部事件处理待办想法、运行智能体任务或发送通知。"
+      },
+      "browser-embedded": {
+        "label": "嵌入式浏览器",
+        "description": "为每个项目提供具有持久化配置文件的 Chromium 实例，并通过 Traefik 提供访问。"
       }
     },
     "modules": {
@@ -319,10 +323,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/browser-embedded": {
-        "label": "嵌入式浏览器",
-        "description": "为每个项目提供具有持久化配置文件的 Chromium 实例，并通过 Traefik 提供访问。"
       },
       "@timon/web-app": {
         "label": "Web 应用",

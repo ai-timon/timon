@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { RemoteInput } from '@/lib/native-browser-input';
+import type { RemoteInput } from '../../../plugins/browser-embedded/src/input.js';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 async function surfaceDom() {
   const { JSDOM } = await import('jsdom');
@@ -25,7 +26,7 @@ async function surfaceDom() {
   const slots = await import('@/lib/plugin-host/slots');
   const chromeModule = await import('@/components/browser-chrome');
   const { mountBundledClients } = await import('@/plugins-client/mount');
-  const { BrowserRemoteSurface } = await import('@/components/browser-remote-surface');
+  const { BrowserRemoteSurface } = await packagePart<typeof import('../../../plugins/browser-embedded/src/remote-surface.js')>('browser-embedded', ['remote-surface.tsx']);
   slots.resetSlotsForTests();
   const undeclare = slots.declareSlot(chromeModule.BROWSER_SURFACE_SLOT, 'list');
   // A layer with its own field, as the PWA's annotation bubble.

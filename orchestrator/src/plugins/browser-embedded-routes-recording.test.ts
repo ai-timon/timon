@@ -4,30 +4,32 @@
  * imported from `desktop/src/native-browser-recorder.ts`, so these tests fail if the daemon ever
  * lets a caller choose its actor or hands recorded steps back in a response.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { dbApi } from '../../db.js';
-import { createBrowserProfile } from '../../browser-profiles.js';
-import { issueMissionApiToken } from '../../users/api-tokens.js';
-import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
-import { createDaemonAuthMiddleware } from '../http/auth.js';
-import { NATIVE_COMMAND_SETS, registerNativeBrowserRoutes } from './native-routes.js';
-import { registerBrowserRecordingRoutes } from '../../../../plugins/browser-recording/src/routes.js';
-import { useTimon } from '../../../../plugins/browser-recording/src/timon.js';
-import { systemApi } from '../../../tests/helpers/system-api.js';
-import { upsertBrowserCredential } from '../../browser-credentials.js';
-import { getBrowserRecording, listBrowserRecordings, readBrowserRecordingSteps } from '../../browser-recordings.js';
-import { NativeBrowserError } from '../../native-browser-provider.js';
-import { resolveMasterKey } from '../../secrets/key.js';
+import { dbApi } from '../db.js';
+import { createBrowserProfile } from '../browser-profiles.js';
+import { issueMissionApiToken } from '../users/api-tokens.js';
+import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
+import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { NATIVE_COMMAND_SETS, registerNativeBrowserRoutes } from '../../../plugins/browser-embedded/src/native-routes.js';
+import { registerBrowserRecordingRoutes } from '../../../plugins/browser-recording/src/routes.js';
+import { useTimon as useRecordingTimon } from '../../../plugins/browser-recording/src/timon.js';
+import { useTimon } from '../../../plugins/browser-embedded/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { upsertBrowserCredential } from '../browser-credentials.js';
+import { getBrowserRecording, listBrowserRecordings, readBrowserRecordingSteps } from '../browser-recordings.js';
+import { NativeBrowserError } from '../native-browser-provider.js';
+import { resolveMasterKey } from '../secrets/key.js';
 
-const desktop = await import(new URL('../../../../desktop/src/native-browser-recorder.ts', import.meta.url).href) as typeof import('../../../../desktop/src/native-browser-recorder.js');
+useTimon(await systemApi('browser-embedded'));
+const desktop = await import(new URL('../../../desktop/src/native-browser-recorder.ts', import.meta.url).href) as typeof import('../../../desktop/src/native-browser-recorder.js');
 resolveMasterKey({ keyring: null });
 
 const alice = createTestAccount(dbApi, { email: 'rec-alice@example.test', name: 'Alice', passwordHash: 'unused' });
@@ -80,7 +82,7 @@ app.use(express.json());
 // `shared`: the agent drives the main lane, where the user's recording lives (in its own lane, the desktop never holds it off).
 registerNativeBrowserRoutes(app, { laneMode: () => 'shared', capabilities: async () => ({ available: true }), call: fakeDesktop });
 // The user's Stop goes through the recording plugin's route, on the same desktop.
-useTimon(await systemApi('browser-recording'));
+useRecordingTimon(await systemApi('browser-recording'));
 registerBrowserRecordingRoutes(app, { call: fakeDesktop });
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

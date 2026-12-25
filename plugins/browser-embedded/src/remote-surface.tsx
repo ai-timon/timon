@@ -1,10 +1,8 @@
-'use client';
-
-import { useEffect, useRef, type RefObject, type ReactNode } from 'react';
-import { browserModifiers, browserPointer, browserRectOnSurface, type BrowserShot } from '@/lib/native-browser';
-import { BrowserSurfaceSlot, type BrowserSurface } from '@/components/browser-chrome';
-import { clipboardShortcut, mouseButton, type ClipboardKind, type RemoteInput } from '@/lib/native-browser-input';
-import { t } from '@/lib/i18n';
+import { createElement, useEffect, useRef, type RefObject, type ReactNode } from 'react';
+import { BrowserSurfaceSlot, type BrowserShot, type BrowserSurface } from '@timon/system';
+import { browserModifiers, browserPointer, browserRectOnSurface } from './browser.js';
+import { clipboardShortcut, mouseButton, type ClipboardKind, type RemoteInput } from './input.js';
+import { t } from './strings.js';
 
 export function BrowserRemoteSurface({ surface, video, overlay, controlled, blocked, running, viewport, screenshot, useScreenshot, agentPointer = null, dragTouch, sendInput, children, onClipboard }: {
   surface: RefObject<HTMLDivElement | null>; video: RefObject<HTMLVideoElement | null>; overlay: boolean; controlled: boolean; blocked: boolean; running: boolean;
@@ -69,7 +67,7 @@ export function BrowserRemoteSurface({ surface, video, overlay, controlled, bloc
   const inLayer = (event: { target: EventTarget; currentTarget: EventTarget }) =>
     event.target !== event.currentTarget && !!(event.target as Partial<Element>).closest?.('[data-browser-surface]');
   const notTheSurface = (event: { target: EventTarget; currentTarget: EventTarget }) => event.target !== event.currentTarget;
-  return <div ref={surface} tabIndex={interactive ? 0 : -1} aria-label={t('browserPanel.native.page')} className="relative min-h-0 flex-1 touch-none overflow-hidden bg-black outline-none"
+  return <div ref={surface} tabIndex={interactive ? 0 : -1} aria-label={t('native.page')} className="relative min-h-0 flex-1 touch-none overflow-hidden bg-black outline-none"
     onPointerEnter={updateCursor}
     onPointerLeave={hideCursor}
     onBlur={hideCursor}
@@ -137,7 +135,7 @@ export function BrowserRemoteSurface({ surface, video, overlay, controlled, bloc
     onCopy={(event) => { if (!clipboardReady || event.target !== event.currentTarget) return; event.preventDefault(); onClipboard({ kind: 'copy' }); }}
     onCut={(event) => { if (!clipboardReady || event.target !== event.currentTarget) return; event.preventDefault(); onClipboard({ kind: 'cut' }); }}>
     <video ref={video} playsInline autoPlay disablePictureInPicture disableRemotePlayback className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${overlay || useScreenshot || !running ? 'hidden' : ''}`} />
-    {!overlay && useScreenshot && screenshot && running && <img alt={t('browserPanel.native.page')} draggable={false} src={`data:${screenshot.mimeType};base64,${screenshot.data}`} className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain" />}
+    {!overlay && useScreenshot && screenshot && running && <img alt={t('native.page')} draggable={false} src={`data:${screenshot.mimeType};base64,${screenshot.data}`} className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain" />}
     <svg ref={cursor} data-browser-cursor aria-hidden="true" width="18" height="24" viewBox="0 0 18 24" className="pointer-events-none absolute left-0 top-0 z-10" style={{ visibility: 'hidden' }}>
       <path d="M1 1L1 19L5.5 14.5L9 22L12.5 20.5L9 13L16 13Z" fill="white" stroke="black" strokeWidth="1.5" strokeLinejoin="round" />
     </svg>

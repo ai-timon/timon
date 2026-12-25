@@ -39,7 +39,7 @@ const { resolveId } = await import('./toggle.js');
 const { licenseState, setLicenseState } = await import('../license/runtime.js');
 const { dbApi } = await import('../db.js');
 const { addMemoryRule } = await import('../memory-rule-add.js');
-const { createBrowserProfile } = await import('../browser-profiles.js');
+const { createBrowserProfile, getBrowserProfile } = await import('../browser-profiles.js');
 const { getBrowserAnnotation, saveBrowserAnnotations } = await import('../browser-annotations.js');
 const { CHANNELS_DIR } = await import('../paths.js');
 const { setConfig } = await import('../config/load.js');
@@ -135,6 +135,15 @@ const theBoard = () => {
 const PACKAGES: Package[] = [
   { module: '@timon/kanban', route: '/api/tasks', seed: theBoard },
   { module: '@timon/kanban-code', route: 'POST /api/tasks/cycle/worktree', seed: theBoard },
+  {
+    module: '@timon/browser-embedded',
+    route: '/api/native-browser/capabilities',
+    seed() {
+      const owner = createTestAccount(dbApi, { email: `cycle-${randomUUID()}@example.test`, name: 'Cycle', passwordHash: 'unused' });
+      const profile = createBrowserProfile({ name: 'Cycle', owner_user_id: owner.id });
+      return () => assert.equal(getBrowserProfile(profile.id)?.name, 'Cycle', 'the profile, and the sign-ins it holds, are still there');
+    },
+  },
   {
     module: '@timon/browser-annotations',
     route: '/api/native-browser/annotations',
