@@ -11,6 +11,8 @@ function apply(ctx) {
           const leave = setup();
           if (leave) leaves.push(leave);
         } });
+      }).catch((err) => {
+        if (!gone) console.warn("The routines page could not be loaded", err);
       });
       return () => {
         gone = true;
