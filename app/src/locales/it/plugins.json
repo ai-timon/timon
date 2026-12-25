@@ -178,10 +178,6 @@
         "label": "Progetti",
         "description": "Registro dei progetti: cwd, ruoli e associazione tra una cartella e un agente."
       },
-      "@timon/notifications": {
-        "label": "Notifiche",
-        "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Trigger nativi: una pianificazione, un webhook o un evento interno eseguono un’idea TO DO, un’attività di un agente o una notifica."
@@ -610,6 +606,10 @@
       "agents-projects": {
         "label": "Agenti · Progetti",
         "description": "Agenti raggruppati per progetto. Può essere disattivato indipendentemente dal canvas."
+      },
+      "notifications": {
+        "label": "Notifiche",
+        "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       }
     }
   },

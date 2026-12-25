@@ -186,7 +186,7 @@ test("another client's account asks to reconnect, and its token is never used", 
 test('the vault off: nothing read, nothing stored', async () => {
   clearGoogleAccountsForTests();
   const view = connect('600');
-  setActiveModules(['@timon/agents', '@timon/notifications']);
+  setActiveModules(['@timon/agents']);
   try {
     assert.deepEqual(listGoogleAccounts(), []);
     assert.throws(() => connect('601'), (e: unknown) => e instanceof GoogleAccountError && e.code === 'unavailable');

@@ -1,9 +1,8 @@
-'use client';
-
-import { Tile } from '@/components/tile';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { t } from '@/lib/i18n';
-import { ActionOnlyToggle, MarkAllReadButton, NotificationFeed, SeeAllLink, useNotificationFeed } from './notification-feed';
+import { createElement, Fragment } from 'react';
+import { Tile } from '@timon/ui';
+import type { WidgetProps } from '@timon/system';
+import { ActionOnlyToggle, MarkAllReadButton, NotificationFeed, SeeAllLink, useNotificationFeed } from './notification-feed.js';
+import { t } from './strings.js';
 
 /** The bell's dropdown, as a card: same list, same actions, placed wherever the
  *  user drops it (cockpit, the nav rail's widget zone, the chat columns). */

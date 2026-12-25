@@ -900,83 +900,10 @@
       "report": "Raport"
     },
     "urgent": "Pilne",
-    "dismissed": "Odrzucone",
     "copy": "Kopiuj",
     "copied": "Skopiowano",
     "copyFailed": "Nie udało się skopiować (przeglądarka odmówiła dostępu do schowka)",
-    "archiveTitle": "Powiadomienia — Archiwum",
-    "loading": "Wczytywanie…",
-    "empty": "Brak powiadomień.",
-    "emptyFiltered": "Brak powiadomień pokazywanych tu rodzajów.",
-    "prefs": {
-      "title": "Menu dzwonka",
-      "hint": "Co wyświetla menu dzwonka i widżet Powiadomienia dla tego konta.",
-      "types": "Pokazywane rodzaje",
-      "type": {
-        "action_required": "Wymagające ciebie",
-        "alert": "Alerty",
-        "report": "Raporty"
-      },
-      "lastType": "Co najmniej jeden rodzaj musi pozostać widoczny.",
-      "max": "Pokazuj najwyżej",
-      "maxRange": "powiadomień ({min}–{max})"
-    },
-    "sounds": {
-      "title": "Dźwięki",
-      "hint": "Dźwięk, gdy coś się dzieje, dla tego konta. Odtwarza go jedna otwarta karta lub okno, gdy już w nią klikniesz.",
-      "volume": "Głośność",
-      "muted": "Wyciszone",
-      "sound": "Dźwięk",
-      "listen": "Posłuchaj: {sound}",
-      "enable": "Dźwięk dla „{event}”",
-      "event": {
-        "taskStarted": {
-          "label": "Zadanie rozpoczęte",
-          "description": "Twoje zadanie Kanban zaczyna się wykonywać: raz na zadanie, nie przy ponowieniu. Przeglądy, scalenia i dokumentacja pozostają ciche.",
-          "toast": "Pokaż też powiadomienie",
-          "toastDescription": "Komunikat na ekranie z tytułem zadania, nawet przy wyłączonym dźwięku."
-        },
-        "taskDone": {
-          "label": "Zadanie wykonane",
-          "description": "Zadanie Kanban zostaje oznaczone jako wykonane."
-        },
-        "taskBlocked": {
-          "label": "Zadanie zablokowane lub nieudane",
-          "description": "Zadanie Kanban się zatrzymuje: zablokowane, nieudane lub bez limitu."
-        },
-        "missionDone": {
-          "label": "Misja zakończona",
-          "description": "Agent kończy turę w rozmowie, którą rozpocząłeś — nie dotyczy misji zadań Kanban, które mają własne dźwięki."
-        },
-        "approval": {
-          "label": "Potrzebna zgoda",
-          "description": "Agent czeka na ciebie: karta uprawnienia lub pytania."
-        }
-      },
-      "toast": {
-        "taskStarted": "Zadanie rozpoczęte"
-      },
-      "custom": {
-        "option": "Mój plik",
-        "browse": "Wybierz plik dźwiękowy dla „{event}”",
-        "clear": "Usuń {name}",
-        "error": {
-          "too_large": "Ten plik przekracza {kib} KiB.",
-          "too_long": "Ten dźwięk trwa dłużej niż {seconds} s.",
-          "unsupported": "Ta przeglądarka nie może odtworzyć tego pliku. Spróbuj WAV, MP3, OGG, FLAC lub M4A.",
-          "no_audio": "Brak dostępnego wyjścia audio.",
-          "failed": "Nie udało się zapisać dźwięku. Spróbuj ponownie."
-        }
-      },
-      "name": {
-        "chime": "Kurant",
-        "bell": "Dzwonek",
-        "pop": "Pyk",
-        "ping": "Ping",
-        "rise": "Wznoszący",
-        "fall": "Opadający"
-      }
-    }
+    "empty": "Brak powiadomień."
   },
   "settings": {
     "title": "Ustawienia",
@@ -2453,9 +2380,6 @@
   "route": {
     "unknown": "Dla {path} nie zarejestrowano żadnej strony.",
     "loading": "Wczytywanie wtyczek…",
-    "pluginOff": "Ta wtyczka jest wyłączona.",
-    "pluginOffHint": "Włącz ją w Marketplace, aby używać {path}.",
-    "openPlugins": "Otwórz Marketplace",
     "forbiddenTitle": "Odmowa dostępu",
     "forbidden": "Nie masz uprawnień do wyświetlenia tej strony."
   },
@@ -2514,10 +2438,6 @@
     "injections": {
       "title": "Wstrzyknięcia agenta",
       "description": "Wszystko, co Timon przekazuje agentowi przy starcie (reguły, pamięć, umiejętności), aby zrozumieć agenta, który zbacza z kursu."
-    },
-    "bell": {
-      "title": "Dzwonek powiadomień",
-      "description": "Dzwonek z liczbą aktywnych powiadomień; lista otwiera się po kliknięciu."
     },
     "missionsList": {
       "title": "Lista misji",

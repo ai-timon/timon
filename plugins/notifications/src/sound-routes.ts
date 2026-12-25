@@ -15,21 +15,16 @@
  *    never buffered. Duration is checked by the browser, which decodes it.
  *  - **Written atomically**, `0600`, under a directory per account.
  */
-import express, { type Request, type Response, type Router } from 'express';
+import type { Request, Response, Router } from 'express';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { z } from 'zod';
-import { NOTIFICATION_SOUNDS_DIR } from '../../paths.js';
-import { auditRequest } from '../../users/audit-actor.js';
-import { isPersonAuth } from '../../users/identity.js';
-import { apiError } from '../../api-error.js';
+import { timon } from './timon.js';
 
 export const SOUND_EVENTS = ['taskDone', 'taskBlocked', 'approval', 'missionDone', 'taskStarted'] as const;
 export type SoundEvent = (typeof SOUND_EVENTS)[number];
 export const SOUND_MAX_BYTES = 1024 * 1024;
 
-const EventParam = z.enum(SOUND_EVENTS);
 /** Account ids are uuids; anything else never reaches a path. */
 const USER_ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -51,7 +46,7 @@ export function sniffAudio(b: Buffer): string | null {
 type Meta = { mime: string; name: string; size: number; updatedAt: number };
 
 function fileOf(userId: string, event: SoundEvent): string {
-  return join(NOTIFICATION_SOUNDS_DIR, userId, event);
+  return join(timon.notifications.soundsDir, userId, event);
 }
 
 function readMeta(userId: string, event: SoundEvent): Meta | null {
@@ -65,10 +60,10 @@ function readMeta(userId: string, event: SoundEvent): Meta | null {
 }
 
 function sessionUserId(req: Request, res: Response): string | null {
-  const auth = req.auth;
+  const { auth } = req;
   if (!auth) { res.status(401).json({ error: 'unauthorized' }); return null; }
-  if (!isPersonAuth(auth) || !auth.user || !USER_ID.test(auth.user.id)) {
-    res.status(403).json(apiError('sound_session_required', 'a notification sound belongs to a signed-in account'));
+  if (!timon.identity.isPersonAuth(auth) || !auth.user || !USER_ID.test(auth.user.id)) {
+    res.status(403).json(timon.kit.apiError('sound_session_required', 'a notification sound belongs to a signed-in account'));
     return null;
   }
   return auth.user.id;
@@ -82,7 +77,10 @@ function cleanName(raw: unknown): string {
 }
 
 export function registerSoundRoutes(router: Router): void {
-  const raw = express.raw({ type: () => true, limit: SOUND_MAX_BYTES, inflate: false });
+  const { apiError, z } = timon.kit;
+  const { auditRequest } = timon.identity;
+  const EventParam = z.enum(SOUND_EVENTS);
+  const raw = timon.http.rawBody(SOUND_MAX_BYTES);
 
   router.get('/api/notifications/sounds', (req, res) => {
     const userId = sessionUserId(req, res);
@@ -139,7 +137,7 @@ export function registerSoundRoutes(router: Router): void {
         return;
       }
       const file = fileOf(userId, event.data);
-      mkdirSync(join(NOTIFICATION_SOUNDS_DIR, userId), { recursive: true, mode: 0o700 });
+      mkdirSync(join(timon.notifications.soundsDir, userId), { recursive: true, mode: 0o700 });
       const tmp = `${file}.tmp`;
       writeFileSync(tmp, body, { mode: 0o600 });
       renameSync(tmp, file);

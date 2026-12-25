@@ -78,10 +78,6 @@
     "save": "Speichern"
   },
   "notifications": {
-    "bell": {
-      "open": "Benachrichtigungen",
-      "unread": "Benachrichtigungen — {count} ungelesen"
-    },
     "dismiss": "Verwerfen",
     "center": "Benachrichtigungscenter",
     "sure": "Sicher?",
@@ -96,15 +92,7 @@
     "reports": "Berichte",
     "ago": "her",
     "showMore": "Mehr anzeigen",
-    "showLess": "Weniger anzeigen",
-    "feed": {
-      "markRead": "Als gelesen markieren",
-      "markAllRead": "Alle als gelesen markieren",
-      "seeAll": "Alle Benachrichtigungen ansehen",
-      "actionOnly": "Nur was dich braucht",
-      "actionOnlyHint": "Nur die Benachrichtigungen auflisten, die auf eine Aktion von dir warten",
-      "emptyActionOnly": "Nichts wartet auf dich."
-    }
+    "showLess": "Weniger anzeigen"
   },
   "multichat": {
     "desktopOnly": "Multichat — nur Desktop",

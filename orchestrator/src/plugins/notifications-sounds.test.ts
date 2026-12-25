@@ -3,8 +3,8 @@
  * caller, an agent token, a file that only claims to be audio, an oversized
  * body, another account reading the sound of the first.
  */
-import { createTestAccount } from '../../../tests/helpers/accounts.js';
-import '../../test-home.js';
+import { createTestAccount } from '../../tests/helpers/accounts.js';
+import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -12,9 +12,12 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
-await import('../../../tests/helpers/paid-license.js');
-const { registerSoundRoutes, sniffAudio, SOUND_MAX_BYTES } = await import('./sound-routes.js');
-const { dbApi } = await import('../../db.js');
+await import('../../tests/helpers/paid-license.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { useTimon } = await import('../../../plugins/notifications/src/timon.js');
+useTimon(await systemApi('notifications'));
+const { registerSoundRoutes, sniffAudio, SOUND_MAX_BYTES } = await import('../../../plugins/notifications/src/sound-routes.js');
+const { dbApi } = await import('../db.js');
 
 const owner = createTestAccount(dbApi, { email: 's-owner@example.com', name: 'owner', passwordHash: 'x', isSuperadmin: true });
 const other = createTestAccount(dbApi, { email: 's-other@example.com', name: 'other', passwordHash: 'x', isSuperadmin: true });

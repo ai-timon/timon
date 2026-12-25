@@ -4,7 +4,7 @@
  * nothing to fetch before the first sound, and a sound is re-tuned by editing
  * a number. They are original to Timon (public domain, CC0).
  */
-import type { SoundId } from './notification-sounds';
+import type { SoundId } from './notification-sounds.js';
 
 type Tone = {
   /** Hz. */

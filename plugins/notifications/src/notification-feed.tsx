@@ -1,33 +1,3 @@
-'use client';
-
-import Link from 'next/link';
-import { ChatLink } from '@/components/chat/chat-link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, Zap } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { plainPreview } from '@/lib/plain-preview';
-import { t } from '@/lib/i18n';
-import { sseOn } from '@/lib/sse-stream';
-import { notificationHref } from '@/lib/notification-href';
-import { useProviderAccess } from '@/hooks/use-me';
-import { reltime } from '@/lib/notification-age';
-import { NotificationIconBadge, UrgentPill } from '@/components/notifications/notification-icon';
-import { AgentAvatar, useAgentIdentities } from '@/components/agent-avatar';
-import { BRAND } from '@/lib/brand';
-import { CopyNotificationButton } from '@/components/notifications/copy-notification-button';
-import { useNotificationPrefs } from '@/hooks/use-notification-prefs';
-import {
-  applyNotificationPrefs,
-  feedFetchLimit,
-  isFeedFiltered,
-  toggleActionOnly,
-  visibleNotificationTotal,
-  visibleNotificationTypes,
-} from '@/lib/notification-prefs';
-import { systemNotificationText, type SystemNotificationPresentation } from '@/lib/system-notifications';
-import { PluginPermissionNotificationAction } from '@/components/plugin-permissions/notification-action';
-import type { PluginPermissionTarget } from '@/lib/plugin-permission-requests';
-
 /**
  * The short list of recent notifications, shared by the bell's dropdown and
  * the movable "Notifications" widget: one body, two surfaces, so they can
@@ -36,6 +6,24 @@ import type { PluginPermissionTarget } from '@/lib/plugin-permission-requests';
  * "Read" is the center's own notion of done: a notification marked as read is
  * dismissed — it leaves the badge and this list, and stays in the archive.
  */
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Check, Zap } from 'lucide-react';
+import { cn } from '@timon/ui';
+import {
+  AgentAvatar, ChatLink, CopyNotificationButton, Link, notificationHref, NotificationIconBadge, plainPreview, PluginPermissionNotificationAction,
+  PRODUCT_NAME, reltime, sseOn, systemNotificationText, UrgentPill, useAgentIdentities, useProviderAccess,
+  type PluginPermissionTarget, type SystemNotificationPresentation,
+} from '@timon/system';
+import {
+  applyNotificationPrefs,
+  feedFetchLimit,
+  isFeedFiltered,
+  toggleActionOnly,
+  visibleNotificationTotal,
+  visibleNotificationTypes,
+} from './notification-prefs.js';
+import { t } from './strings.js';
+import { useNotificationPrefs } from './use-notification-prefs.js';
 
 export type FeedNotification = {
   id: string;
@@ -82,7 +70,7 @@ type Snapshot = { rows: FeedNotification[]; totalActive: number; counts: Counts 
 const EMPTY: Snapshot = { rows: [], totalActive: 0, counts: undefined };
 
 /** The list and badge of the bell and the widget, filtered and capped by the
- *  settings of the archive page (`lib/notification-prefs.ts`). */
+ *  settings of the archive page (`notification-prefs.ts`). */
 export function useNotificationFeed(): NotificationFeedState {
   const { prefs, known, ready, setPrefs } = useNotificationPrefs();
   const [data, setData] = useState<Snapshot>(EMPTY);
@@ -174,7 +162,6 @@ export function useNotificationFeed(): NotificationFeedState {
   return { items, total, loading: loading || !known, filtered, actionOnly, toggleActionOnly: flipActionOnly, markRead, markAllRead };
 }
 
-
 /** Rows only: the header and the "See all" link belong to each surface. */
 export function NotificationFeed({
   items,
@@ -234,7 +221,7 @@ export function NotificationFeed({
                 className="truncate font-medium text-muted-foreground"
                 style={n.agent ? { color: identityOf(n.agent).accent } : undefined}
               >
-                {n.agent ?? BRAND.displayName}
+                {n.agent ?? PRODUCT_NAME}
               </span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0 tabular-nums">{reltime(n.created_at)} {t('notifications.ago')}</span>

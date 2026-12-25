@@ -12,18 +12,21 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { mountOfficialProviders } from '../../../tests/helpers/official-providers.js';
+import { mountOfficialProviders } from '../../tests/helpers/official-providers.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-notify-lifecycle-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 
 // This test intentionally loads daemon modules only after selecting its temporary home.
-const { backendBinaryAnchor, backendBinaryNotice, checkBackendBinaries } = await import('../../backends/binary-check.js');
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes } = await import('./routes.js');
-const { dbApi } = await import('../../db.js');
+const { backendBinaryAnchor, backendBinaryNotice, checkBackendBinaries } = await import('../backends/binary-check.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { useTimon } = await import('../../../plugins/notifications/src/timon.js');
+useTimon(await systemApi('notifications'));
+const { registerRoutes } = await import('../../../plugins/notifications/src/routes.js');
+const { dbApi } = await import('../db.js');
 // Keep notification creation behind the same temporary-home module boundary.
-const { createNotification } = await import('../../notifications.js');
+const { createNotification } = await import('../notifications.js');
 
 const TOKEN = 'witness-daemon-token';
 const app = express();

@@ -33,6 +33,7 @@ import { nameNavPage } from '@/lib/nav-labels';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
 import { useCapabilities } from '@/lib/capabilities';
+import { BRAND } from '@/lib/brand';
 import { fileViewer } from '@/lib/file-viewer';
 import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
@@ -68,7 +69,7 @@ export { resolveRole } from '@/lib/roles';
 export { createProjectStatusStore, postProjectAction } from '@/lib/project-status-store';
 export { default as Link } from 'next/link';
 export { usePathname, useRouter, useSearchParams } from 'next/navigation';
-export { SlotRegion, useSlotEntries } from './render';
+export { renderSlotEntries, SlotRegion, useSlotEntries } from './render';
 export { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 export { MENU_DIMMED, MENU_FOLLOWS } from '@/lib/menu-colours';
 export { accentVars } from '@/lib/accent-color';
@@ -89,7 +90,7 @@ export { TonePill } from '@/components/provider-page/provider-status-pill';
 // The chat names the account behind a Google result: read again after one is connected or removed.
 export { refreshGoogleAccountNames } from '@/components/chat/google-content-block';
 export { WIDGET_SELECT, WidgetButton } from '@/components/widget-toolbar';
-export { useAccess } from '@/hooks/use-me';
+export { useAccess, useProviderAccess } from '@/hooks/use-me';
 export { responseErrorText } from '@/lib/permission-refusal';
 export type { FileBody } from '@/components/chat/chat-types';
 // The page's one state of each repository: the composer's branch reads it too.
@@ -110,6 +111,22 @@ export {
   type TerminalOpenRequest, type TerminalScope, type TerminalSession, type TerminalStatus, type TerminalUnavailableReason,
 } from '@/lib/terminal-web';
 export { useColorScheme } from '@/components/theme-provider';
+// A notification as the Agents page's rail and the notification centre both paint it.
+export { CopyNotificationButton } from '@/components/notifications/copy-notification-button';
+export { NotificationIconBadge, NotificationKindBadge, UrgentPill } from '@/components/notifications/notification-icon';
+export { PluginPermissionNotificationAction } from '@/components/plugin-permissions/notification-action';
+export { AccountLinkDialog, type AccountLinkDialogTarget } from '@/components/plugin-permissions/account-link-dialog';
+export { PluginPermissionDialog } from '@/components/plugin-permissions/permission-dialog';
+export type { PluginPermissionTarget } from '@/lib/plugin-permission-requests';
+export { notificationHref } from '@/lib/notification-href';
+export { reltime } from '@/lib/notification-age';
+export { systemNotificationText, type SystemNotificationPresentation } from '@/lib/system-notifications';
+export { plainPreview } from '@/lib/plain-preview';
+/** Clears the count on the app's icon: only a page that read zero knows it is stale. */
+export { reportNoUnread } from '@/lib/app-badge';
+/** The account of the page each time it is named, the first included: for a store that lives outside React. */
+export { onAccountChange as onAccountAnnounced } from '@/lib/account-change';
+export const PRODUCT_NAME: string = BRAND.displayName;
 export { machineScopedStorage } from '@/lib/machines/machine-storage';
 export { mdToSafeHtml } from '@/lib/markdown';
 export { useSettingsNavigation } from '@/lib/settings-navigation';
@@ -125,7 +142,7 @@ export const AgentFiles = dynamic(() => import('@/components/chat/file-browser')
 export { AGENTS_CHANGED_EVENT, type AgentRename } from '@/lib/agents-changed';
 export { agentFace, findAgent, findProject, useAgents, useProjects, type KnownProject, type PickableAgent, type Visage } from '@/lib/installed-agents';
 export { FaceAgent, faceFrame, FramedFace } from '@/components/agent-face';
-export { ActiveAgentAvatar, AgentAvatar, agentIdentity, isHttpUrl, showsMascot } from '@/components/agent-avatar';
+export { ActiveAgentAvatar, AgentAvatar, agentIdentity, isHttpUrl, showsMascot, useAgentIdentities } from '@/components/agent-avatar';
 export { useActiveAgents } from '@/lib/active-agents';
 export { STATE_VISUALS, type ActiveState } from '@/lib/agent-state';
 export { isGlobalAgent } from '@/lib/global-agents';

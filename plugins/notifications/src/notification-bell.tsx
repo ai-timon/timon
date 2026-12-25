@@ -1,25 +1,19 @@
-'use client';
-
-import { useEffect, useId, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { createElement, Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
-import { AnchoredPopover } from '@/components/anchored-popover';
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
-import { bellBadgeText } from '@/lib/notification-bell';
-import { reportNoUnread } from '@/lib/app-badge';
-import { AccountLinkDialog, type AccountLinkDialogTarget } from '@/components/plugin-permissions/account-link-dialog';
-import { PluginPermissionDialog } from '@/components/plugin-permissions/permission-dialog';
-import type { PluginPermissionTarget } from '@/lib/plugin-permission-requests';
-import type { PopoverPlacement } from '@/lib/popover-placement';
+import { AnchoredPopover, Button, cn } from '@timon/ui';
+import {
+  AccountLinkDialog, PluginPermissionDialog, reportNoUnread, usePathname, type AccountLinkDialogTarget, type PluginPermissionTarget,
+} from '@timon/system';
+import { bellBadgeText } from './bell-badge.js';
 import {
   ActionOnlyToggle,
   MarkAllReadButton,
   NotificationFeed,
   SeeAllLink,
   useNotificationFeed,
-} from '@/plugins-client/notifications/notification-feed';
+} from './notification-feed.js';
+import { Scope } from './scope.js';
+import { t } from './strings.js';
 
 /** The bell button: opens a dropdown of the recent notifications, with a
  *  link to the archive page. The button is the same fixed 36px square whether
@@ -30,7 +24,7 @@ import {
  *  The same button in every compact zone: under it on the top bar's line
  *  (`below`), next to it in a sidebar (`beside`). The panel is the shared
  *  `AnchoredPopover`, which keeps it inside the window. */
-export function NotificationBell({ placement = 'below' }: { placement?: PopoverPlacement } = {}) {
+export function NotificationBell({ placement = 'below' }: { placement?: 'below' | 'beside' } = {}) {
   const feed = useNotificationFeed();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -52,9 +46,11 @@ export function NotificationBell({ placement = 'below' }: { placement?: PopoverP
 
   return (
     <>
-      <button
+      <Button
         ref={button}
         type="button"
+        variant="ghost"
+        size="icon"
         aria-label={label}
         title={label}
         aria-expanded={open}
@@ -62,7 +58,6 @@ export function NotificationBell({ placement = 'below' }: { placement?: PopoverP
         aria-haspopup="dialog"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          buttonVariants({ variant: 'ghost', size: 'icon' }),
           'relative z-10 shrink-0 text-muted-foreground hover:text-foreground',
           (open || pathname === '/notifications') && 'text-foreground',
         )}
@@ -76,7 +71,7 @@ export function NotificationBell({ placement = 'below' }: { placement?: PopoverP
             {badge}
           </span>
         )}
-      </button>
+      </Button>
       <AnchoredPopover
         open={open}
         onClose={close}
@@ -85,6 +80,7 @@ export function NotificationBell({ placement = 'below' }: { placement?: PopoverP
         id={panelId}
         label={t('notifications.bell.open')}
       >
+        <Scope>
         <div className="flex shrink-0 items-center gap-2 px-3 pb-1 pt-2.5">
           <span className="text-sm font-semibold">{t('notifications.bell.open')}</span>
           {feed.total > 0 && (
@@ -118,6 +114,7 @@ export function NotificationBell({ placement = 'below' }: { placement?: PopoverP
         <div className="shrink-0 px-2 pb-2 pt-1">
           <SeeAllLink onClick={close} />
         </div>
+        </Scope>
       </AnchoredPopover>
       <PluginPermissionDialog
         target={permission}

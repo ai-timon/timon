@@ -4,8 +4,8 @@
  * format"), then stored on the account's daemon so every device plays it.
  * The preference only says `custom` (`notification-sounds.ts`).
  */
-import { CUSTOM_MAX_SECONDS, forgetCustomSound, hasCustomSound, loadCustomSound } from './notification-sound-player';
-import { isSoundEvent, type SoundEvent } from './notification-sounds';
+import { CUSTOM_MAX_SECONDS, forgetCustomSound, hasCustomSound, loadCustomSound } from './notification-sound-player.js';
+import { isSoundEvent, type SoundEvent } from './notification-sounds.js';
 
 export const CUSTOM_MAX_BYTES = 1024 * 1024;
 

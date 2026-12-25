@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import {
   DEFAULT_NOTIFICATION_SOUND_PREFS,
   readNotificationSoundPrefs,
@@ -7,9 +7,17 @@ import {
   type NotificationSoundPrefs,
   type SoundChoice,
   type SoundEvent,
-} from '@/lib/notification-sounds';
-import { HIDDEN_TAB_DELAY_MS } from '@/lib/notification-sound-player';
-import { startNotificationSounds, type SoundBehaviorDeps } from './notification-sounds';
+} from '../../../plugins/notifications/src/notification-sounds';
+import type * as Player from '../../../plugins/notifications/src/notification-sound-player';
+import type * as Behavior from '../../../plugins/notifications/src/sound-behavior';
+import { packagePart } from './package-client-test-dom';
+
+let HIDDEN_TAB_DELAY_MS: typeof Player.HIDDEN_TAB_DELAY_MS;
+let startNotificationSounds: typeof Behavior.startNotificationSounds;
+before(async () => {
+  ({ HIDDEN_TAB_DELAY_MS, startNotificationSounds } = await packagePart<typeof Player & typeof Behavior>('notifications', ['notification-sound-player.ts', 'sound-behavior.ts']));
+});
+type SoundBehaviorDeps = Behavior.SoundBehaviorDeps;
 
 /**
  * The behavior listens to the stream every tab already shares, and plays one

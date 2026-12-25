@@ -26,9 +26,11 @@ const { registerRoutes: registerWorkflows } = await import('../workflows/routes.
 const { registerRoutes: registerProjects } = await import('../projects/routes.js');
 const { registerRoutes: registerSettings } = await import('../settings/routes.js');
 const { registerRoutes: registerHttp } = await import('../http/routes.js');
-const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
-const { registerRoutes: registerAgents } = await import('../agents/routes.js');
 const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useNotificationCentre } = await import('../../../../plugins/notifications/src/timon.js');
+useNotificationCentre(await systemApi('notifications'));
+const { registerRoutes: registerNotifs } = await import('../../../../plugins/notifications/src/routes.js');
+const { registerRoutes: registerAgents } = await import('../agents/routes.js');
 const { useTimon: useMemory } = await import('../../../../plugins/memory/src/timon.js');
 useMemory(await systemApi('memory'));
 const { registerRoutes: registerMemory } = await import('../../../../plugins/memory/src/routes.js');

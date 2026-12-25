@@ -61,10 +61,12 @@ const { registerRoutes: registerKanbanRoutes } = await import('../../plugins/kan
 const { registerRoutes: registerTodoRoutes } = await import('../../plugins/kanban/src/project-todo-routes.js');
 const { registerRoutes: registerMissionRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { registerMissionShareRoutes } = await import('./plugins-bundled/missions/share-routes.js');
-const { registerRoutes: registerNotificationRoutes } = await import('./plugins-bundled/notifications/routes.js');
+const { systemApi } = await import('../tests/helpers/system-api.js');
+const { useTimon: useNotificationCentre } = await import('../../plugins/notifications/src/timon.js');
+useNotificationCentre(await systemApi('notifications'));
+const { registerRoutes: registerNotificationRoutes } = await import('../../plugins/notifications/src/routes.js');
 const { registerRoutes: registerMemoryRoutes } = await import('../../plugins/memory/src/routes.js');
 const { useTimon } = await import('../../plugins/memory/src/timon.js');
-const { systemApi } = await import('../tests/helpers/system-api.js');
 useTimon(await systemApi('memory'));
 import type { ProjectRole } from './users/project-access.js';
 

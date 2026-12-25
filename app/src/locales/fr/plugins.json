@@ -349,6 +349,10 @@
       "google-connector": {
         "label": "Google pour les agents",
         "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "L'endroit où vos agents vous alertent dans Timon."
       }
     },
     "modules": {
@@ -399,10 +403,6 @@
       "@timon/projects": {
         "label": "Projets",
         "description": "Relie vos dossiers à des projets et à leurs agents."
-      },
-      "@timon/notifications": {
-        "label": "Notifications",
-        "description": "L'endroit où vos agents vous alertent dans Timon."
       },
       "@timon/chrome-extension": {
         "label": "Extension Chrome",

@@ -14,12 +14,15 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-notify-list-'));
-await import('../../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/paid-license.js');
 
 // Daemon modules load only once the temporary home is selected.
-const { createDaemonAuthMiddleware } = await import('../http/auth.js');
-const { registerRoutes } = await import('./routes.js');
-const { db, dbApi } = await import('../../db.js');
+const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { useTimon } = await import('../../../plugins/notifications/src/timon.js');
+useTimon(await systemApi('notifications'));
+const { registerRoutes } = await import('../../../plugins/notifications/src/routes.js');
+const { db, dbApi } = await import('../db.js');
 
 const TOKEN = 'witness-daemon-token';
 const app = express();

@@ -14,9 +14,7 @@ import { NAV_SECONDARY_ORDER } from '@/plugins-client/nav';
 import {
   isNavSurfaceAllowed,
   isPageSurfaceAllowed,
-  isProductPageOn,
   isWidgetSurfaceAllowed,
-  PAGE_MODULE,
   type Capabilities,
 } from './capabilities';
 
@@ -161,7 +159,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/workflows:workflow-runs', 'Workflow runs', 'gauche', 240, 140],
       // The bell: one widget, first placed on the top bar's line; a button in
       // a sidebar, a card of the dropdown's list in a wide zone.
-      ['plugin:@timon/notifications:bell', 'Notification bell', 'topbar.widget', 320, 160],
       // Home card while no Chrome profile is connected (it hides itself once one is).
       ['plugin:@timon/chrome-extension:connect', 'Connect Chrome', 'gauche', 220, 150],
     ],
@@ -264,23 +261,6 @@ test('every tile registers with a key: without one, a card loses its place on re
   for (const entry of slotEntries('cockpit.widget')) {
     assert.ok(entry.key, `${entry.pluginId} registers a widget without a key`);
   }
-});
-
-test('a disableable product page follows its module, a core page does not', () => {
-  // `/notifications` stays a Next route on purpose (see its own page.tsx):
-  // it must render outside `ui-layout`, so it cannot be a `page`-slot
-  // occupant, which only exists as a child of the `root` it declares.
-  assert.equal(PAGE_MODULE['/notifications'], '@timon/notifications');
-  assert.equal(PAGE_MODULE['/settings'], undefined);
-  assert.equal(PAGE_MODULE['/users'], undefined, 'account administration is a plugin page now');
-  const off = capabilities({
-    modules: [
-      { id: '@timon/notifications', tier: 'std', active: false, reason: 'disabled in timon.config.json', missing: [] },
-    ],
-  });
-  assert.equal(isProductPageOn(off, '/notifications'), false);
-  assert.equal(isProductPageOn(off, '/settings'), true);
-  assert.equal(isProductPageOn(null, '/notifications'), true, 'caps not loaded yet: show, do not flash empty');
 });
 
 function employeeCaps(): Capabilities {
@@ -412,7 +392,6 @@ test('an employee without the surface grant does not see kanban, settings, or th
   assert.equal(isPageSurfaceAllowed(caps, '/chat'), true);
   assert.equal(isPageSurfaceAllowed(caps, '/kanban'), false);
   assert.equal(isPageSurfaceAllowed(caps, '/settings'), false);
-  assert.equal(isProductPageOn(caps, '/settings'), false);
   assert.equal(isNavSurfaceAllowed(caps, '/kanban', '@timon/kanban'), false);
   assert.equal(isNavSurfaceAllowed(caps, '/', '@timon/ui-layout'), true);
   assert.equal(isWidgetSurfaceAllowed(caps, '@timon/agents', 'injections'), false);
@@ -433,15 +412,6 @@ test('superadmin-shaped capabilities (`surfaces.all`) keep every product surface
   mountBundledClients(caps);
   assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'), true);
-});
-
-test('pages extracted into the `page` slot are not in PAGE_MODULE: they disappear on their own', () => {
-  // These used to need this table too (module-page-gate.tsx). They no
-  // longer do: each is a plugin now, registered by its module's client
-  // half, and the catch-all is its off-switch.
-  for (const route of ['/dreams', '/kanban', '/routines', '/memory', '/secrets', '/brain']) {
-    assert.equal(PAGE_MODULE[route], undefined, route);
-  }
 });
 
 

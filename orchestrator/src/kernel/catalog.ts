@@ -28,7 +28,6 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/agents', name: './plugins-bundled/agents/index.js', tier: 'core' },
   { id: '@timon/missions', name: './plugins-bundled/missions/index.js', tier: 'core' },
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
-  { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
   { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std' },
   // No `dependsOn`: workflows only inject core services and spawn their own

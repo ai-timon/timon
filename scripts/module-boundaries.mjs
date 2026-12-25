@@ -64,7 +64,6 @@ export const CLIENT_OWNERS = {
   'agents-node-card': 'agents',
   'agents-workspace-wheel': 'agents',
   'island-arrangements': 'ui-layout',
-  'notification-sounds': 'notifications',
   'theme-timon-floor': 'ui-theme',
   'ui-theme-appearance': 'ui-theme',
   'ui-theme-dock-icon': 'ui-theme',

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ComponentType } from 'react';
+import { packagePart } from './package-client-test-dom';
 
 /**
  * The settings block: one row per event (switch, sound, listen), one volume.
@@ -58,12 +60,12 @@ async function withSettings(
     return new Response(JSON.stringify({ layout: row }), { status: 200 });
   }) as unknown as typeof fetch;
 
-  const { resetNotificationSoundPrefsForTest } = await import('@/hooks/use-notification-sound-prefs');
-  const { resetNotificationSoundPlayerForTest } = await import('@/lib/notification-sound-player');
+  const { NotificationSoundSettings, resetNotificationSoundPlayerForTest, resetNotificationSoundPrefsForTest } = await packagePart<{
+    NotificationSoundSettings: ComponentType; resetNotificationSoundPlayerForTest(): void; resetNotificationSoundPrefsForTest(): void;
+  }>('notifications', ['use-notification-sound-prefs.ts', 'notification-sound-player.ts', 'notification-sound-settings.tsx']);
   resetNotificationSoundPrefsForTest();
   resetNotificationSoundPlayerForTest();
   const { createRoot } = await import('react-dom/client');
-  const { NotificationSoundSettings } = await import('./notification-sound-settings');
   const host = document.getElementById('root')!;
   const root = createRoot(host);
   try {

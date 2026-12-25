@@ -103,7 +103,7 @@ const SURFACE: Record<string, string[]> = {
     'sealGoogleRevocation', 'setGoogleTouchPurgePending', 'transaction',
   ],
   host: ['ensurePrivateDir', 'getHost', 'homeFolder', 'processImage', 'stopProcessGroup', 'systemEnv'],
-  http: ['WebSocketServer', 'router', 'textBody', 'upgrade'],
+  http: ['WebSocketServer', 'rawBody', 'router', 'textBody', 'upgrade'],
   identity: [
     'auditRequest', 'delegationRefusal', 'forbidden', 'forbiddenBody', 'isMissionToken', 'isPersonAuth', 'isSessionAuth', 'placesVisibleTo',
     'reauthenticate', 'rejectIfAgentDenied', 'rejectIfDenied', 'rejectIfProjectDenied', 'rejectOverride', 'rejectUnlessAny',
@@ -156,7 +156,9 @@ const SURFACE: Record<string, string[]> = {
   missions: [
     'BackendExhaustedError', 'answersElicitations', 'attended', 'events', 'exists', 'get', 'notifyResourceKill', 'record', 'sendTurn', 'spawn',
   ],
-  notifications: ['create', 'daemonMessage', 'resolveAnchor'],
+  notifications: [
+    'DISMISS_ON', 'agentsOf', 'centreOf', 'closePushFor', 'create', 'daemonMessage', 'dismiss', 'presentationsOf', 'resolveAnchor', 'soundsDir', 'startResolver',
+  ],
   oauth: [
     'OAUTH_RETURN_PATHS', 'OAuthFlowError', 'OAuthRefreshError', 'buildAuthorizeUrl', 'exchangeCodeWithIdToken', 'forgetOAuthFlows',
     'isLoopbackHost', 'loopbackRedirect', 'oauthReturnPath', 'oauthState', 'pkcePair', 'putPending', 'refreshTokens',

@@ -178,10 +178,6 @@
         "label": "Proyectos",
         "description": "Registro de proyectos: cwd, roles y la asignación de una carpeta a un agente."
       },
-      "@timon/notifications": {
-        "label": "Notificaciones",
-        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
-      },
       "@timon/triggers": {
         "label": "Disparadores",
         "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
@@ -610,6 +606,10 @@
       "agents-projects": {
         "label": "Agentes · Proyectos",
         "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
+      },
+      "notifications": {
+        "label": "Notificaciones",
+        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
       }
     }
   },

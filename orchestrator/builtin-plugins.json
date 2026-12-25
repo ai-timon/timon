@@ -198,6 +198,10 @@
     {
       "pkg": "@timon-ai/plugin-agents-projects",
       "source": "../plugins/agents-projects"
+    },
+    {
+      "pkg": "@timon-ai/plugin-notifications",
+      "source": "../plugins/notifications"
     }
   ]
 }

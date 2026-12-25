@@ -39,7 +39,7 @@ test('every source has a picto, and no emoji is left in the notification surface
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const emoji = /\p{Extended_Pictographic}/u;
-  for (const file of ['app/agents/notification-rail.tsx', 'plugins-client/notifications/notification-feed.tsx', 'app/notifications/page.tsx']) {
+  for (const file of ['app/agents/notification-rail.tsx', '../../plugins/notifications/src/notification-feed.tsx', '../../plugins/notifications/src/notifications-page.tsx']) {
     assert.doesNotMatch(readFileSync(join(process.cwd(), 'src', file), 'utf8'), emoji, file);
   }
 });

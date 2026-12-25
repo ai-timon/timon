@@ -178,10 +178,6 @@
         "label": "Projekte",
         "description": "Projektregister: cwd, Rollen und die Zuordnung eines Ordners zu einem Agenten."
       },
-      "@timon/notifications": {
-        "label": "Benachrichtigungen",
-        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
-      },
       "@timon/triggers": {
         "label": "Trigger",
         "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
@@ -610,6 +606,10 @@
       "agents-projects": {
         "label": "Agenten · Projekte",
         "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
+      },
+      "notifications": {
+        "label": "Benachrichtigungen",
+        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       }
     }
   },

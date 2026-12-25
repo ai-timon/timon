@@ -1,12 +1,7 @@
-'use client';
-
-import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { createElement, useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { FolderOpen, Play, X } from 'lucide-react';
-import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
-import { t } from '@/lib/i18n';
-import { useNotificationSoundPrefs } from '@/hooks/use-notification-sound-prefs';
-import { previewSound } from '@/lib/notification-sound-player';
+import { Switch } from '@timon/ui';
+import { toast } from '@timon/system';
 import {
   CUSTOM_ACCEPT,
   CUSTOM_MAX_BYTES,
@@ -15,7 +10,8 @@ import {
   importCustomSound,
   listCustomSounds,
   type CustomSounds,
-} from '@/lib/notification-custom-sounds';
+} from './notification-custom-sounds.js';
+import { previewSound } from './notification-sound-player.js';
 import {
   BUILTIN_SOUNDS,
   SOUND_EVENTS,
@@ -26,7 +22,9 @@ import {
   setEventSound,
   type SoundChoice,
   type SoundEvent,
-} from '@/lib/notification-sounds';
+} from './notification-sounds.js';
+import { t } from './strings.js';
+import { useNotificationSoundPrefs } from './use-notification-sound-prefs.js';
 
 const SELECT = 'h-8 rounded-md border border-border bg-field-page px-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 [@media_(pointer:coarse)]:text-[16px]';
 

@@ -20,9 +20,9 @@ import {
   type SoundChoice,
   type SoundEvent,
   type SoundId,
-} from './notification-sounds';
-import { renderSound } from './notification-sound-synth';
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
+} from './notification-sounds.js';
+import { renderSound } from './notification-sound-synth.js';
+import { machineLocalStorage } from '@timon/system';
 
 type AudioContextCtor = new () => AudioContext;
 

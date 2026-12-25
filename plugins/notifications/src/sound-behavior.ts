@@ -15,8 +15,8 @@ import {
   type SoundChoice,
   type SoundEvent,
   type SoundTrigger,
-} from '@/lib/notification-sounds';
-import { HIDDEN_TAB_DELAY_MS, type ClaimEnv, claimSound } from '@/lib/notification-sound-player';
+} from './notification-sounds.js';
+import { HIDDEN_TAB_DELAY_MS, type ClaimEnv, claimSound } from './notification-sound-player.js';
 
 export type SoundBehaviorDeps = {
   on: (type: string, listener: (event: MessageEvent) => void) => () => void;

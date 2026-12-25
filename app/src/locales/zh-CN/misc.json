@@ -78,7 +78,6 @@
     "save": "保存"
   },
   "notifications": {
-    "bell": { "open": "通知", "unread": "通知 · {count} 条未读" },
     "dismiss": "忽略",
     "center": "通知中心",
     "sure": "确定吗？",
@@ -93,15 +92,7 @@
     "reports": "报告",
     "ago": "前",
     "showMore": "展开更多",
-    "showLess": "收起",
-    "feed": {
-      "markRead": "标为已读",
-      "markAllRead": "全部标为已读",
-      "seeAll": "查看所有通知",
-      "actionOnly": "仅显示待我处理",
-      "actionOnlyHint": "只显示需要你处理的通知",
-      "emptyActionOnly": "没有需要你处理的通知。"
-    }
+    "showLess": "收起"
   },
   "multichat": {
     "picker": {

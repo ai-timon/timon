@@ -11,41 +11,27 @@
  *      extraction is meant to make impossible.
  */
 // Isolates TIMON_HOME BEFORE any module that touches TIMON state (see test-home.ts).
-import '../../test-home.js';
-import '../../../tests/helpers/paid-license.js';
+import '../test-home.js';
+import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const { createNotification, notificationsEnabled, registerPushSink,
-        closePushFor, closePushForAnchor } = await import('../../notifications.js');
-const { setActiveModules, resetActiveModules } = await import('../../kernel/module-state.js');
-const { dbApi } = await import('../../db.js');
-const { CATALOG } = await import('../../kernel/catalog.js');
-const { planEntries } = await import('../../kernel/registry.js');
-const { config } = await import('../../config/load.js');
+        closePushFor, closePushForAnchor } = await import('../notifications.js');
+const { setPackagedStates, resetActiveModules } = await import('../kernel/module-state.js');
+const { dbApi } = await import('../db.js');
 
-test('notifications is std, and the web-push package requires it', () => {
-  const notifications = CATALOG.find((m) => m.id === '@timon/notifications');
-  assert.equal(notifications?.tier, 'std');
-
+test('the web-push package requires the notification centre', () => {
   // Without a notification centre, push has nothing to relay: the dependency
   // is declared to the loader, not only documented.
-  const manifest = JSON.parse(readFileSync(new URL('../../../../plugins/web-push/package.json', import.meta.url), 'utf8')) as { timon: { requires?: Record<string, string> } };
+  const manifest = JSON.parse(readFileSync(new URL('../../../plugins/web-push/package.json', import.meta.url), 'utf8')) as { timon: { requires?: Record<string, string> } };
   assert.ok(manifest.timon.requires?.['@timon/notifications']);
 });
 
-test('the catalogue lets notifications be turned off', () => {
-  const cfg = { ...config(), modules: { '@timon/notifications': false } };
-  const decisions = planEntries(CATALOG, { config: cfg, capabilities: [] });
-  const d = decisions.find((x) => x.id === '@timon/notifications');
-  assert.equal(d?.disabled, true);
-  assert.match(d?.reason ?? '', /timon\.config\.json/);
-});
-
 test('centre off: createNotification does not throw, returns null, writes nothing', () => {
-  // The kernel spoke and did not name `notifications`: the centre is off.
-  setActiveModules(['@timon/db', '@timon/http']);
+  // The plugin loader spoke and did not name `notifications`: the centre is off.
+  setPackagedStates(new Map());
   try {
     assert.equal(notificationsEnabled(), false);
     const before = dbApi.countActiveNotifications();

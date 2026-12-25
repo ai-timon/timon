@@ -1,9 +1,5 @@
-'use client';
-
-import { useEffect, useId, useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { t } from '@/lib/i18n';
-import { useNotificationPrefs } from '@/hooks/use-notification-prefs';
+import { createElement, useEffect, useId, useState } from 'react';
+import { Input } from '@timon/ui';
 import {
   FEED_MAX_MAX,
   FEED_MAX_MIN,
@@ -11,7 +7,9 @@ import {
   clampFeedMax,
   toggleNotificationType,
   type NotificationType,
-} from '@/lib/notification-prefs';
+} from './notification-prefs.js';
+import { t } from './strings.js';
+import { useNotificationPrefs } from './use-notification-prefs.js';
 
 const TYPE_LABEL: Record<NotificationType, string> = {
   action_required: 'notifications.prefs.type.action_required',

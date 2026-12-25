@@ -1,17 +1,13 @@
-'use client';
-
 import { useSyncExternalStore } from 'react';
-import { toast } from 'sonner';
-import { t } from '@/lib/i18n';
-import { onAccountChange } from '@/lib/account-change';
-import { loadLayout, saveLayout } from '@/lib/ui-layout-store';
+import { loadLayout, onAccountAnnounced, saveLayout, toast } from '@timon/system';
 import {
   DEFAULT_NOTIFICATION_PREFS,
   NOTIFICATION_PREFS_SCOPE,
   readNotificationPrefs,
   writeNotificationPrefs,
   type NotificationPrefs,
-} from '@/lib/notification-prefs';
+} from './notification-prefs.js';
+import { t } from './strings.js';
 
 /**
  * The feed's settings: ONE store for the document, read once and written from
@@ -80,7 +76,7 @@ function reset(): void {
   if (listeners.size > 0) load();
 }
 
-onAccountChange((next) => {
+onAccountAnnounced((next) => {
   if (owner !== undefined && owner !== next) reset();
   owner = next;
 });

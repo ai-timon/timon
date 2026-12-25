@@ -1,19 +1,8 @@
-/**
- * Module `notifications` — the in-app notification centre.
- * Tier `std`: active by default, can be disabled.
- *
- * Routes extracted verbatim from `index.ts` (step 1.4).
- */
+/** The routes of the notification centre: what it holds, a card raised by an agent or the CLI, and dismissing. */
 import type { Router } from 'express';
-import { z } from 'zod';
-import { bus } from '../../bus.js';
-import { config } from '../../config/load.js';
-import { dbApi, NOTIFICATION_DISMISS_ON, type NotificationDismissOn, type NotificationType } from '../../db.js';
-import { closePushFor, createNotification, dismissNotificationRow } from '../../notifications.js';
-import { viewerFromRequest } from '../../users/identity.js';
-import { scopedDb } from '../../users/scoped-db.js';
-import { apiError, type ApiErrorBody } from '../../api-error.js';
-import { backendBinaryPresentation, checkBackendBinaries } from '../../backends/binary-check.js';
+import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
+import type { NotificationDismissOn, NotificationType } from '../../../orchestrator/src/system-api/notifications.js';
+import { timon } from './timon.js';
 
 /**
  * How an agent's `action_required` goes away by itself (SUG-0048). An agent
@@ -26,10 +15,13 @@ import { backendBinaryPresentation, checkBackendBinaries } from '../../backends/
 const NOTIFY_TTL_MAX_MIN = 30 * 24 * 60;
 export const NOTIFY_DEFAULT_TTL_MIN = 24 * 60;
 export const NOTIFY_BACKSTOP_TTL_MIN = 7 * 24 * 60;
-const LifecycleBody = z.object({
-  dismiss_on: z.array(z.enum(NOTIFICATION_DISMISS_ON as [NotificationDismissOn, ...NotificationDismissOn[]])).max(2).nullish(),
-  ttl_minutes: z.number().int().min(1).max(NOTIFY_TTL_MAX_MIN).nullish(),
-});
+function lifecycleBody() {
+  const { z } = timon.kit;
+  return z.object({
+    dismiss_on: z.array(z.enum(timon.notifications.DISMISS_ON as [NotificationDismissOn, ...NotificationDismissOn[]])).max(2).nullish(),
+    ttl_minutes: z.number().int().min(1).max(NOTIFY_TTL_MAX_MIN).nullish(),
+  });
+}
 
 type Lifecycle = { dismissOn: NotificationDismissOn[] | null; expiresAt: number | null };
 
@@ -40,8 +32,9 @@ export function notifyLifecycle(
   link: { taskId: string | null; missionId: string | null },
   now = Date.now(),
 ): Lifecycle | { error: ApiErrorBody } {
+  const { apiError } = timon.kit;
   const raw = (body ?? {}) as Record<string, unknown>;
-  const parsed = LifecycleBody.safeParse({ dismiss_on: raw.dismiss_on, ttl_minutes: raw.ttl_minutes });
+  const parsed = lifecycleBody().safeParse({ dismiss_on: raw.dismiss_on, ttl_minutes: raw.ttl_minutes });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const detail = `${issue?.path.join('.') || 'body'}: ${issue?.message ?? 'invalid'}`;
@@ -67,18 +60,22 @@ export function notifyLifecycle(
 }
 
 export function registerRoutes(app: Router): void {
+  const { apiError } = timon.kit;
+  const { viewerFromRequest } = timon.identity;
+  const { agentsOf, centreOf, closePushFor, create, dismiss, presentationsOf } = timon.notifications;
+
   app.get('/api/notifications', (req, res) => {
     const archived = req.query.archived === 'true';
     const limit = Math.min(200, Number(req.query.limit ?? 50) || 50);
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = centreOf(viewerFromRequest(req));
     const rows = scope.listNotifications({ archived, limit });
     // Which agent raised it: the center shows it on every row.
-    const agents = dbApi.notificationAgents(rows);
-    const binaries = rows.some((n) => n.anchor?.startsWith('backend-binary:')) ? checkBackendBinaries() : [];
-    const notifications = rows.map((n) => ({
+    const agents = agentsOf(rows);
+    const presentations = presentationsOf(rows);
+    const notifications = rows.map((n, i) => ({
       ...n,
       agent: agents.get(n.id) ?? null,
-      presentation: backendBinaryPresentation(n, binaries),
+      presentation: presentations[i],
     }));
     const { counts, total } = scope.countActiveNotificationsSummary();
     res.json({ notifications, counts, total_active: total });
@@ -94,7 +91,7 @@ export function registerRoutes(app: Router): void {
     // SECU-USERS U-7: the owner is inherited from the linked task / mission,
     // so a caller may only link what they can read — otherwise a notification
     // lands in someone else's centre. Unknown and foreign answer the same 404.
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = centreOf(viewerFromRequest(req));
     if (typeof task_id === 'string' && task_id && !scope.getTask(task_id)) {
       res.status(404).json(apiError('task_not_found', 'task not found'));
       return;
@@ -108,13 +105,13 @@ export function registerRoutes(app: Router): void {
       missionId: typeof mission_id === 'string' && mission_id ? mission_id : null,
     });
     if ('error' in lifecycle) { res.status(400).json(lifecycle.error); return; }
-    const n = createNotification({
+    const n = create({
       type, urgent: Boolean(urgent), title, body, taskId: task_id, missionId: mission_id, anchor,
       ownerUserId: task_id || mission_id ? undefined : viewerFromRequest(req)?.id ?? null,
       ...lifecycle,
     });
     // `null` = centre off. Impossible from THIS route (it is only mounted
-    // by the module), but the type requires it and the 503 stays the honest
+    // by the package), but the type requires it and the 503 stays the honest
     // answer if the mounting order ever changed.
     if (!n) { res.status(503).json(apiError('notifications_disabled', 'notifications module disabled')); return; }
     res.status(201).json({ notification: n });
@@ -127,21 +124,21 @@ export function registerRoutes(app: Router): void {
       return;
     }
     const t = type as NotificationType | undefined;
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = centreOf(viewerFromRequest(req));
     // Rows read BEFORE the dismiss: afterwards, they can no longer be listed and we
     // could no longer close their system notifications.
     const rows = scope.listActiveNotifications(t);
     const dismissed = scope.dismissAllNotifications(t);
     for (const row of rows) closePushFor(row);
-    if (dismissed > 0) bus.publish({ kind: 'notifications_changed', ownerUserId: viewerFromRequest(req)?.id ?? null });
+    if (dismissed > 0) timon.events.publish({ kind: 'notifications_changed', ownerUserId: viewerFromRequest(req)?.id ?? null });
     res.json({ ok: true, dismissed });
   });
 
   app.post('/api/notifications/:id/dismiss', (req, res) => {
     // Row read BEFORE the dismiss: afterwards, its system notification can no longer be closed.
-    const row = scopedDb(viewerFromRequest(req)).getNotification(req.params.id);
+    const row = centreOf(viewerFromRequest(req)).getNotification(req.params.id);
     if (!row) { res.status(404).json(apiError('already_dismissed', 'not found or already dismissed')); return; }
-    if (!dismissNotificationRow(row)) { res.status(404).json(apiError('already_dismissed', 'not found or already dismissed')); return; }
+    if (!dismiss(row)) { res.status(404).json(apiError('already_dismissed', 'not found or already dismissed')); return; }
     res.json({ ok: true });
   });
 }

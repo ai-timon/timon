@@ -1,8 +1,7 @@
-'use client';
-
-import { NotificationBell } from '@/components/notification-bell';
-import type { WidgetProps } from '@/components/widget-host/widget-props';
-import { NotificationsWidget } from './notifications-widget';
+import { createElement, Fragment } from 'react';
+import type { WidgetProps } from '@timon/system';
+import { NotificationBell } from './notification-bell.js';
+import { NotificationsWidget } from './notifications-widget.js';
 
 /** The bell, shaped by its zone. In a compact zone — the top bar's line or a
  *  sidebar — it is the button and its badge, the list opening on click: under
