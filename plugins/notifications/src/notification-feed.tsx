@@ -11,7 +11,7 @@ import { Bell, Check, Zap } from 'lucide-react';
 import { cn } from '@timon/ui';
 import {
   AgentAvatar, ChatLink, CopyNotificationButton, Link, notificationHref, NotificationIconBadge, plainPreview, PluginPermissionNotificationAction,
-  PRODUCT_NAME, reltime, sseOn, systemNotificationText, UrgentPill, useAgentIdentities, useProviderAccess,
+  PRODUCT_NAME, reltime, sseOn, systemNotificationText, UrgentPill, useAgentIdentities, useBoardOn, useProviderAccess,
   type PluginPermissionTarget, type SystemNotificationPresentation,
 } from '@timon/system';
 import {
@@ -187,6 +187,7 @@ export function NotificationFeed({
 }) {
   const { identityOf } = useAgentIdentities();
   const providers = useProviderAccess();
+  const board = useBoardOn();
   if (items.length === 0) {
     return (
       <div className={cn('flex flex-col items-center justify-center gap-2 py-6 text-center text-muted-foreground', className)}>
@@ -202,7 +203,7 @@ export function NotificationFeed({
     // Rows are set apart by space and their own hover surface, never by a rule.
     <ul className={cn('flex flex-col gap-0.5', className)}>
       {items.map((n) => {
-        const href = notificationHref(n, { providers });
+        const href = notificationHref(n, { providers, board });
         const display = systemNotificationText(n);
         const text = (
           <>

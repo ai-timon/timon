@@ -38,8 +38,11 @@ import { BRAND } from '@/lib/brand';
 import { fileViewer } from '@/lib/file-viewer';
 import type { FileBody } from '@/components/chat/chat-types';
 import type { ClientContext } from './loader';
+import { PACKAGE_SCOPE, PackageScopeContext } from './package-scope';
 import { AGENTS_VIEW_SLOT, type AgentsViewOptions, type PageOptions, type WidgetOptions } from './slots';
 
+export * from './system-kit-board';
+export { registerProposalKind } from '@/components/chat/packaged-proposal-kinds';
 export { default as Link } from 'next/link';
 export { usePathname, useRouter } from 'next/navigation';
 export { useChatRail } from '@/components/chat/chat-rails';
@@ -82,7 +85,6 @@ export { sharedGet } from '@/lib/shared-read';
 export { taskModelPick } from '@/lib/task-model-pick';
 export { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
 export { workspaceRowHandover } from '@/lib/workspace-route';
-export type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
 export type { AppView } from '@/components/plugins-area/connectors/catalogue';
 // The built-in browser: its bar, which other packages graft on, and what the chat and the desktop tell it.
 export {
@@ -249,8 +251,6 @@ export function AgentConversation({ agent }: { agent: string }) {
 export const MainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.MainAgentWelcome), { ssr: false });
 export const EndedMainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.EndedMainAgentWelcome), { ssr: false });
 
-const SCOPE = 'data-timon-plugin';
-
 /**
  * Lays down the styles `scripts/build-package.mjs` compiled for a package.
  *
@@ -265,10 +265,11 @@ export function installPackageStyles(pluginId: string, css: string): () => void 
   return () => { style.remove(); };
 }
 
-/** The component inside the scope its styles are written for. The wrapper has no box of its own. */
+/** The component inside the scope its styles are written for, the panels it opens in the body included. The wrapper has no box of its own. */
 export function scopedToPackage<P extends object = Record<string, never>>(pluginId: string, Component: ComponentType<P>): ComponentType<P> {
   function Scoped(props: P) {
-    return createElement('div', { [SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props));
+    return createElement(PackageScopeContext.Provider, { value: pluginId },
+      createElement('div', { [PACKAGE_SCOPE]: pluginId, style: { display: 'contents' } }, createElement(Component, props)));
   }
   return Scoped;
 }
@@ -401,7 +402,11 @@ export type ProductPage = {
   /** How the island workspace paints it. */
   options?: PageOptions;
   /** Absent: a page reached from elsewhere, without an entry. */
-  nav?: { label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string };
+  nav?: {
+    label: () => string; icon: ComponentProps<typeof NavLink>['icon']; order: number; zone: string;
+    /** Routes below this one with an entry of their own: this entry stays unlit there. */
+    exceptRoutes?: readonly string[];
+  };
 };
 
 /**
@@ -418,9 +423,9 @@ export function registerProductPage(ctx: ClientContext, page: ProductPage): void
     () => ctx.slots.register(slot, Component),
   ));
   if (!nav) return;
-  const { label, icon, order, zone } = nav;
+  const { label, icon, order, zone, exceptRoutes } = nav;
   ctx.effect(() => nameNavPage(route, label));
-  const Entry = () => createElement(NavLink, { href: route, label: label(), icon, activeRoutes: formerRoutes });
+  const Entry = () => createElement(NavLink, { href: route, label: label(), icon, activeRoutes: formerRoutes, exceptRoutes });
   ctx.effect(() => whileAllowed(
     (caps) => isZoneVisible(caps, zone) && [route, ...formerRoutes].some((path) => isNavSurfaceAllowed(caps, path, ctx.id)),
     () => ctx.slots.register({ slot: 'nav.item', key: route, order }, Entry),

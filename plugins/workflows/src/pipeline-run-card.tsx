@@ -5,7 +5,7 @@
  */
 import { SquareKanban } from 'lucide-react';
 import { createElement } from 'react';
-import { Link } from '@timon/system';
+import { BoardLink } from '@timon/system';
 import { cn } from '@timon/ui';
 import { t } from './strings.js';
 import { safeJson, type RunNode, type WorkflowDefinition } from './types.js';
@@ -55,7 +55,7 @@ export function PipelineRunCards({ views }: { views: readonly PipelineRunView[] 
           {view.state === 'cancelled' && view.taskId && <p className="mt-0.5 text-[11px] text-muted-foreground">{t('workflows.pipelineRun.cancelledHint')}</p>}
           {view.mergedSha && <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">{t('workflows.pipelineRun.merged', { sha: view.mergedSha.slice(0, 10) })}</p>}
           {view.taskId && (
-            <Link href={`/kanban?task=${encodeURIComponent(view.taskId)}`} className="mt-1.5 inline-block text-[11px] text-primary hover:underline">{t('workflows.pipelineRun.openTask')}</Link>
+            <BoardLink href={`/kanban?task=${encodeURIComponent(view.taskId)}`} className="mt-1.5 inline-block text-[11px] text-primary hover:underline">{t('workflows.pipelineRun.openTask')}</BoardLink>
           )}
         </div>
       ))}

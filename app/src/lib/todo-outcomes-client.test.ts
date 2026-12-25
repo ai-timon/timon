@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerProductTodoForm } from './kanban/board-test-dom';
 
 /**
  * OutcomeBlock warns when only the public note changes on an already-announced
@@ -37,7 +38,8 @@ async function show(stored: StoredOutcome, run: (ctx: Ctx) => void | Promise<voi
   const { declareSlot, register, slotKind } = await import('@/lib/plugin-host/slots');
   const { packageClient } = await import('@/lib/package-client-test-dom');
   const outcomes = await packageClient('todo-outcomes');
-  const { TodoFormModal } = await import('@/plugins-client/kanban/todo-form-modal');
+  const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
+  await registerProductTodoForm();
   const undo: Array<() => void> = [];
   if (slotKind('kanban.todo.detail') === null) undo.push(declareSlot('kanban.todo.detail', 'list'));
   outcomes.apply({

@@ -43,7 +43,7 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
   mountBundledClients(null);
   const entries = slotEntries('nav.item');
   // Named, not counted: an entry whose module became a package comes with that package.
-  for (const href of ['/', '/agents', '/multichat', '/activity', '/kanban', '/plugins']) {
+  for (const href of ['/', '/agents', '/multichat', '/activity', '/plugins']) {
     assert.ok(entries.some((e) => e.key === href), `no entry for ${href}`);
   }
   // One entry for plugins, connectors and skills.
@@ -62,10 +62,10 @@ test('the main nav entries come from the modules, ranked, not from a hard list',
 test('a module switched off takes its nav entry away', () => {
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/kanban', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/missions', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'), false);
-  assert.equal(slotEntries('nav.item').some((e) => e.key === '/multichat'), true);
+  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'), false);
+  assert.equal(slotEntries('nav.item').some((e) => e.key === '/agents'), true);
 });
 
 test('a zone hidden by config takes the entry away without touching the module', () => {
@@ -143,16 +143,6 @@ test('the cockpit cards keep their placement id, title, rail and heights', () =>
       ['plugin:@timon/missions:egress', 'Mission network', 'chat.right.widget', 320, 160],
       // What the open mission received at launch and did with secrets since.
       ['plugin:@timon/missions:secrets', 'Mission secrets', 'chat.right.widget', 280, 140],
-      // The notebook has TWO surfaces since part 4/4: the "TO DO" column of the
-      // board, and this tile — a widget in its own right, not the alternative
-      // it was in the days of `@timon/backlog`.
-      ['plugin:@timon/kanban:todo', 'All-projects TO DO', 'droite', 320, 160],
-      ['plugin:@timon/kanban:project-todo', 'Project TO DO', 'droite', 300, 160],
-      // A project's open pull requests and their read-only review, next to
-      // its notebook.
-      ['plugin:@timon/kanban:pull-requests', 'Pull requests', 'droite', 320, 160],
-      // The jobs that land through a pull request, and their preview.
-      ['plugin:@timon/kanban:landings', 'Jobs', 'droite', 320, 160],
       // No Dreams tile: the module holds back its surfaces for the beta
       // as long as its `ui` option is not true (see the dedicated test below).
       // The bell: one widget, first placed on the top bar's line; a button in
@@ -199,56 +189,9 @@ test('a tile hidden by config, or whose module is off, never registers', () => {
   mountBundledClients(capabilities({
     modules: [{ id: '@timon/missions', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  // Turning a module off takes its tile away, and only it: the "TO DO" column
-  // stays, it belongs to the Kanban.
+  // Turning a module off takes its tile away, and only it.
   assert.deepEqual(slotEntries('cockpit.widget').filter((e) => e.pluginId === '@timon/missions'), []);
-  assert.equal(slotEntries('kanban.column').some((e) => e.pluginId === '@timon/kanban'), true,
-    'turning a module off only takes it away: the notebook is on the board');
-});
-
-// ── The notebook: the first column of the board ─────────────────────────────
-
-test('the notebook is a Kanban column, with no setting to move it out', () => {
-  // Part 2/4: `@timon/backlog` and its `surfaces` option are gone. The
-  // column is no longer a surface to turn on — it is there, or the whole
-  // board is not.
-  mountLayout();
-  mountBundledClients(null);
-  assert.deepEqual(
-    slotEntries('kanban.column').map((e) => [e.pluginId, e.key]),
-    [['@timon/kanban', 'todo']],
-  );
-  // Part 4/4: the two notebook tiles are widgets, next to the
-  // column and no longer in its place. They do not occupy `kanban.column`,
-  // and neither do the two pull request widgets the module added since.
-  assert.deepEqual(
-    slotEntries('cockpit.widget').filter((e) => e.pluginId === '@timon/kanban').map((e) => e.key),
-    ['todo', 'project-todo', 'pull-requests', 'landings'],
-  );
-});
-
-test('a config that still carries @timon/backlog changes nothing', () => {
-  // The id is removed on the daemon side, with no alias: nobody listens to it any more, and
-  // above all it does not turn the Kanban off as a side effect.
-  mountLayout();
-  mountBundledClients(capabilities({
-    modules: [{ id: '@timon/backlog', tier: 'std', active: false, reason: null, missing: [] }],
-  }));
-  assert.equal(slotEntries('kanban.column').length, 1);
-});
-
-test('@timon/kanban off: no board, no "TO DO" column', () => {
-  mountLayout();
-  mountBundledClients(capabilities({
-    modules: [{ id: '@timon/kanban', tier: 'std', active: false, reason: null, missing: [] }],
-  }));
-  assert.equal(slotEntries('kanban.column').length, 0);
-});
-
-test('the column also hides through ui.hidden, without touching the module', () => {
-  mountLayout();
-  mountBundledClients(capabilities({ ui: { hidden: ['kanban.todo'], home: '/' } }));
-  assert.equal(slotEntries('kanban.column').length, 0);
+  assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/agents'), true);
 });
 
 test('every tile registers with a key: without one, a card loses its place on reload', () => {
@@ -362,12 +305,12 @@ test('SlotRoot occupies root once the layout surface is granted', () => {
 
 test('denying the layout surface does not filter other bundled halves', () => {
   mountLayout();
-  mountBundledClients(restrictedLayoutCaps([], { pages: ['/kanban'], nav: ['kanban'] }));
+  mountBundledClients(restrictedLayoutCaps([], { pages: ['/multichat'], nav: ['multichat'] }));
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === UI_LAYOUT_MODULE), false);
   assert.equal(
-    slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'),
+    slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'),
     true,
-    'kanban is not a layout: the layout curtain must not skip it',
+    'missions is not a layout: the layout curtain must not skip it',
   );
 });
 
@@ -382,32 +325,32 @@ test('a widget grant opens the card, not a nav entry to a forbidden page (TODO #
   assert.equal(isNavSurfaceAllowed(wholePackage, '/multichat', '@timon/missions'), true);
 });
 
-test('an employee without the surface grant does not see kanban, settings, or the cards of the agents', () => {
+test('an employee without the surface grant does not see the parallel chats, the secrets, settings, or the cards of the agents', () => {
   const caps = employeeCaps();
   assert.equal(isPageSurfaceAllowed(caps, '/'), true);
   assert.equal(isPageSurfaceAllowed(caps, '/chat'), true);
-  assert.equal(isPageSurfaceAllowed(caps, '/kanban'), false);
+  assert.equal(isPageSurfaceAllowed(caps, '/secrets'), false);
   assert.equal(isPageSurfaceAllowed(caps, '/settings'), false);
-  assert.equal(isNavSurfaceAllowed(caps, '/kanban', '@timon/kanban'), false);
+  assert.equal(isNavSurfaceAllowed(caps, '/multichat', '@timon/missions'), false);
   assert.equal(isNavSurfaceAllowed(caps, '/', '@timon/ui-layout'), true);
   assert.equal(isWidgetSurfaceAllowed(caps, '@timon/agents', 'injections'), false);
 
   mountLayout();
   mountBundledClients(caps);
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'), false);
+  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'), false);
   assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/ui-layout'), true);
-  assert.equal(slotEntry('page', '/kanban'), null);
+  assert.equal(slotEntry('page', '/secrets'), null);
   assert.equal(slotEntries('cockpit.widget').some((e) => e.pluginId === '@timon/agents'), false);
 });
 
 test('superadmin-shaped capabilities (`surfaces.all`) keep every product surface', () => {
   const caps = capabilities({ surfaces: { all: true } });
-  assert.equal(isPageSurfaceAllowed(caps, '/kanban'), true);
+  assert.equal(isPageSurfaceAllowed(caps, '/secrets'), true);
   assert.equal(isPageSurfaceAllowed(caps, '/settings'), true);
   mountLayout();
   mountBundledClients(caps);
-  assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
-  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/kanban'), true);
+  assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
+  assert.equal(slotEntries('nav.item').some((e) => e.pluginId === '@timon/missions'), true);
 });
 
 
@@ -416,14 +359,13 @@ test('superadmin-shaped capabilities (`surfaces.all`) keep every product surface
 test('extracted product pages occupy the `page` slot at their own route, and only while on', () => {
   mountLayout();
   mountBundledClients(null);
-  assert.equal(slotEntry('page', '/kanban')?.pluginId, '@timon/kanban');
   assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault');
 
   mountLayout();
   mountBundledClients(capabilities({
-    modules: [{ id: '@timon/kanban', tier: 'std', active: false, reason: null, missing: [] }],
+    modules: [{ id: '@timon/secrets-vault', tier: 'std', active: false, reason: null, missing: [] }],
   }));
-  assert.equal(slotEntry('page', '/kanban'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
+  assert.equal(slotEntry('page', '/secrets'), null, 'off: nothing claims the key, the catch-all shows "unknown route"');
 });
 
 test('the retired mail placement is ignored without a gap or a transfer to the third-party widget', () => {

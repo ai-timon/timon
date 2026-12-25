@@ -254,7 +254,7 @@ test('the comments of the web client and of the plugin templates are in scope', 
   // reads them outside the daemon, so its scope must not lose these two trees.
   for (const file of [
     'app/src/components/chat/composer.tsx',
-    'app/src/plugins-client/kanban/kanban-page.tsx',
+    'plugins/kanban/src/kanban-page.tsx',
     'app/src/lib/i18n.ts',
     'plugins/vault/src/vendor/vault-graph/page.js',
     'examples/plugin-hello/lib/client.js',

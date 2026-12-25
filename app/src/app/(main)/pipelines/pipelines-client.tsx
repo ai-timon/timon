@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { BoardLink } from '@/components/kanban/board-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -261,12 +262,12 @@ export function PipelinesClient({ initialRun, initialPipeline }: { initialRun?: 
                             {t('pipelinesPage.mission')}
                           </Link>
                         ) : (
-                          <Link
+                          <BoardLink
                             href={`/kanban?task=${s.task_id}`}
                             className="text-[10px] text-[hsl(var(--info))] hover:underline"
                           >
                             {t('pipelinesPage.task')}
-                          </Link>
+                          </BoardLink>
                         )}
                       </li>
                     ))}

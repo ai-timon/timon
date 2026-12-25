@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import type { JSX } from 'react';
 import { getLocale, setLocale } from '@/lib/i18n';
 import '@/lib/i18n-test-locales';
-import type { KanbanPipelineView } from '@/plugins-client/kanban/pipeline-types';
-import { workflowReturnOf } from '@/plugins-client/kanban/workflow-return-link';
+import type { KanbanPipelineView } from '@/lib/kanban/pipeline-types';
+import { workflowReturnOf } from '../../../plugins/kanban/src/workflow-return';
 import { t } from '../../../plugins/workflows/src/strings';
 import {
   nodeOfSearch, pipelineCreatedSince, pipelinesPageHref, rememberPipelineReturn, takePipelineReturn, workflowNodeHref,

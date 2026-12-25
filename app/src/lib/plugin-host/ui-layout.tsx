@@ -116,6 +116,11 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // declaring any widget slot is admitted into all of them.
   'sidebar.left.widget': 'list',
   'sidebar.right.widget': 'list',
+  // The chat's two columns. Declared at boot and not by the chat: a package
+  // registers its card wherever the app was opened, and leaving the chat
+  // would otherwise take every card with the zone, for good.
+  'chat.left.widget': 'list',
+  'chat.right.widget': 'list',
   // The top bar's own widget zone. A line, not a column: only a widget that
   // registers a flat form (`bar: true`) is let in — see `widget-dnd.ts`.
   // `topbar.item` above keeps its contract for plain controls.

@@ -105,6 +105,8 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'mission.card.badge': 'list',
   'sidebar.left.widget': 'list',
   'sidebar.right.widget': 'list',
+  'chat.left.widget': 'list',
+  'chat.right.widget': 'list',
   // The top bar's line of widgets (bell, quota ring). Mirrors the app's
   // `UI_LAYOUT_CHILD_SLOTS`; admission there also asks for a flat form.
   'topbar.widget': 'list',

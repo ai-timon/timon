@@ -93,11 +93,27 @@ export function asBundled(name: string, module: PackageModule): BundledClientPlu
  * like the shipped half: for a test of a piece `lib/client.js` does not
  * export. The styles are left out.
  */
-export async function packagePart<T>(name: string, files: readonly string[]): Promise<T> {
+export function packagePart<T>(name: string, files: readonly string[]): Promise<T> {
+  return bundleSources<T>(name, files.map((file) => `export * from './src/${file}';`));
+}
+
+const sources = new Map<string, Promise<Record<string, unknown>>>();
+
+/** The same, each file by its name, read once: every caller gets the same modules. */
+export function packageSources(name: string, files: readonly string[]): Promise<Record<string, unknown>> {
+  const known = sources.get(name);
+  if (known) return known;
+  const bundled = bundleSources<Record<string, unknown>>(name, files.map((file, i) => `export * as file${i} from './src/${file}';`))
+    .then((all) => Object.fromEntries(files.map((file, i) => [file, all[`file${i}`]])));
+  sources.set(name, bundled);
+  return bundled;
+}
+
+async function bundleSources<T>(name: string, entry: readonly string[]): Promise<T> {
   const script = pathToFileURL(resolve(process.cwd(), '..', 'scripts', 'build-package.mjs')).href;
-  const { buildSources } = await import(script) as { buildSources(dir: string, files: readonly string[]): Promise<string> };
+  const { buildSources } = await import(script) as { buildSources(dir: string, entry: readonly string[]): Promise<string> };
   const { bind } = await platform(name);
-  const tmp = writeModules(name, { 'part.js': bind(await buildSources(packageDir(name), files)) });
+  const tmp = writeModules(name, { 'part.js': bind(await buildSources(packageDir(name), entry)) });
   return await import(pathToFileURL(join(tmp, 'part.js')).href) as T;
 }
 

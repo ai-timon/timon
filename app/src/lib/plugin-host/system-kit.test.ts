@@ -1,6 +1,8 @@
 /** `@timon/system`: the names it opens, and how a package's styles stay in their place. */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PLATFORM_MODULES } from './modules';
@@ -8,43 +10,66 @@ import { platformModuleExports } from './platform-modules';
 import * as system from './system-kit';
 
 const NAMES = [
-  'AGENTS_CHANGED_EVENT', 'AGENTS_STRUCTURE_CHANGED_EVENT', 'ATTENTION_TEXT', 'AccountLinkDialog', 'ActiveAgentAvatar', 'AgentAvatar',
-  'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentMenuSlot', 'AgentPointerMenu', 'BROKEN_TEXT', 'BROWSER_DRAWER_SLOT',
-  'BROWSER_PANEL_NAVIGATE', 'BackToLocalButton', 'Badge', 'BrowserChromeProvider', 'BrowserDrawerSlot', 'BrowserProfileSelect', 'BrowserSurfaceSlot',
-  'BrowserToolbarSlot', 'CHAT_ISLAND_TYPE', 'ChatLink', 'ChipToggles', 'ConnectorCards', 'ConversationView', 'CopyNotificationButton',
-  'DEFAULT_EXCLUDED_APPS', 'DropdownMenuGroup', 'DuplicateAgentDialog', 'EMPTY_PROJECTS_ACTIVITY', 'EndedMainAgentWelcome', 'ExcludedAppsDialog',
-  'FaceAgent', 'FileContextMenu', 'FramedFace', 'GestureLink', 'HOST_ROUTE', 'HOST_SOURCE', 'ISLAND_ICON_BROWSER', 'ISLAND_ICON_TERMINAL',
-  'LOCAL_MACHINE_ID', 'Link', 'LogoField', 'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MENU_DIMMED', 'MENU_FOLLOWS', 'MainAgentWelcome',
-  'MissionSpansTimeline', 'ModelPickerPopover', 'NotificationIconBadge', 'NotificationKindBadge', 'PLUGIN_DRAWER_PREFIX', 'PRIVACY_DOCS_URL',
-  'PRODUCT_NAME', 'PluginPermissionDialog', 'PluginPermissionNotificationAction', 'PoleDialog', 'ProjectDisc', 'ProjectEditDialog',
-  'ProjectSignalReporters', 'ProjectSignalSlot', 'RenameAgentDialog', 'RunStatusBadge', 'STATE_VISUALS', 'SegControl', 'SegmentedChoice', 'Sheet',
-  'SheetContent', 'SheetHeader', 'SheetTitle', 'SlotRegion', 'TERMINAL_SHOWN_EVENT', 'Textarea', 'Tip', 'TonePill', 'TraceTimeline', 'UiDocumentNote',
-  'UrgentPill', 'VIEW_SEARCH_KEYSHORTCUTS', 'WIDGET_SELECT', 'WidgetButton', 'WorkspaceMenuSlot', 'accentVars', 'activateIslandTab',
-  'activeMachineId', 'agentFace', 'agentIdentity', 'agentLabel', 'agentsInMission', 'annotationElementLabel', 'annotationPageLabel',
-  'announceBrowserAnnotationsPosted', 'apiErrorMessage', 'apiErrorMessageOrNull', 'apiLevelVerdict', 'autoColor', 'cachedUiZoom', 'cardPrimary',
-  'chatHref', 'chatMissionHref', 'checkoutBranch', 'cleanMachineName', 'commandsProblem', 'computerAppMode', 'connectorCategories', 'copyToClipboard',
-  'createProjectStatusStore', 'cwdValue', 'dateTimeFormat', 'defaultLookFor', 'deleteWorkspaceAfterConfirm', 'desktopBridge',
-  'detectTerminalPlatform', 'dropConfirmText', 'dropDoneText', 'faceFrame', 'fetchTelemetryPreference', 'fetchTerminalStatus', 'findAgent',
-  'findProject', 'fleetErrorKind', 'foldText', 'formatDuration', 'formatTokens', 'gitRepoId', 'humanAge', 'installPackageStyles', 'invalidateGit',
-  'isAsleep', 'isExternalHref', 'isGlobalAgent', 'isHttpUrl', 'isIconUrl', 'isModuleExplicitlyOn', 'isModuleOn', 'isValidAgentName', 'islandTabOf',
-  'lastSeenLabel', 'listMachines', 'loadLayout', 'machineLocalStorage', 'machineScopedStorage', 'machineSessionStorage', 'mainAgentChatMode',
-  'mainAgentOf', 'mdToSafeHtml', 'nativeBrowserRequest', 'newIslandId', 'newestBrowserAnnotation', 'normalizeAgentName', 'normalizeAllowedApps',
-  'normalizeExcludedApps', 'normalizeMachineUrl', 'notificationHref', 'onAccountAnnounced', 'onAddRequest', 'onConnectorsChanged', 'onTerminalOpen',
-  'openAgentEditor', 'openChat', 'openIslandTab', 'openTerminalWindow', 'openTextFile', 'pairMachine', 'parseJsonList', 'pendingFor', 'pickLabel',
-  'pickableServers', 'pipelineOptionName', 'pipelineRefusal', 'plainPreview', 'planPipelineOptions', 'postProjectAction', 'probeMachine',
-  'projectLastActivity', 'putTelemetryPreference', 'readAnnotationAttachment', 'readProject', 'readUiZoom', 'refreshGit', 'refreshGoogleAccountNames',
-  'registerAgentsView', 'registerCockpitCard', 'registerDefaultOccupant', 'registerProductPage', 'reltime', 'remoteAccountLabel', 'removeMachine',
-  'renameMachine', 'renderSlotEntries', 'replaceBrowserRecording', 'reportNoUnread', 'reportUsage', 'requestAddMachine', 'resolveHierarchy',
-  'resolveRole', 'responseErrorMessage', 'responseErrorText', 'safeJson', 'saveLayout', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setGitRemote',
-  'setIslandTabParams', 'setProjectPole', 'settingsPath', 'sharedGet', 'showsMascot', 'slotEntry', 'sseOn', 'subscribeUiZoom', 'switchToLocal',
-  'switchToMachine', 'systemNotificationText', 'takeAddRequest', 'takePendingBrowserUrl', 'taskModelPick', 'telemetryStatusText', 'thinkingBarFor',
-  'thinkingValues', 'toast', 'updateBrowserAnnotationState', 'usageSurface', 'useAccess', 'useActiveAgents', 'useAgentIdentities', 'useAgentLabels',
-  'useAgents', 'useAgentsContentClass', 'useBuiltInBrowser', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject',
-  'useChatRail', 'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useIslandBus',
-  'useIslandGesture', 'useIslandUnderPopup', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
-  'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf', 'useRouter', 'useSearchParams',
-  'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'useSlotEntry', 'useStoredLayout', 'useViewSearchShortcut', 'useWorkspaceLayout',
-  'useZoneVisible', 'whileModuleOff', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass', 'workspaceRowHandover',
+  'AGENTS_CHANGED_EVENT', 'AGENTS_STRUCTURE_CHANGED_EVENT', 'ALL_FILTER', 'ATTENTION_TEXT', 'AccountLinkDialog', 'ActiveAgentAvatar',
+  'AgentAvatar', 'AgentConversation', 'AgentFiles', 'AgentMenuActions', 'AgentMenuSlot', 'AgentPointerMenu', 'AttachmentsField',
+  'BROKEN_TEXT', 'BROWSER_DRAWER_SLOT', 'BROWSER_PANEL_NAVIGATE', 'BackToLocalButton', 'Badge', 'BoardLink', 'BrowserChromeProvider',
+  'BrowserDrawerSlot', 'BrowserProfileSelect', 'BrowserSurfaceSlot', 'BrowserToolbarSlot', 'CHAT_ISLAND_TYPE', 'CONFLICT_DIALOG_SLOT',
+  'ChatLink', 'ChipToggles', 'ClampedText', 'ConnectorCards', 'ConversationView', 'CopyNotificationButton', 'CrewStack',
+  'DEFAULT_EXCLUDED_APPS', 'DEFAULT_KANBAN_FILTERS', 'DialogPanel', 'Dropdown', 'DropdownMenuGroup', 'DropdownMenuRadioGroup',
+  'DropdownMenuRadioItem', 'DuplicateAgentDialog', 'EMPTY_PROJECTS_ACTIVITY', 'EndedMainAgentWelcome', 'ExcludedAppsDialog', 'FaceAgent',
+  'FileContextMenu', 'FramedFace', 'GITHUB_STEP_KINDS', 'GestureLink', 'HOST_ROUTE', 'HOST_SOURCE', 'HumanStepForm', 'HumanStepSection',
+  'INSPECTOR_FIELD', 'ISLAND_ICON_BROWSER', 'ISLAND_ICON_TERMINAL', 'InspectorSelect', 'JOB_DIALOG_SLOT', 'JobDialogContext',
+  'KANBAN_CARD_SLOT', 'KanbanCardProvider', 'LANDING_CHOICES', 'LANDING_FILTER_KEYS', 'LOCAL_MACHINE_ID', 'Link', 'LogoField',
+  'MACHINE_NAME_MAX', 'MACHINE_URL_MAX', 'MENU_DIMMED', 'MENU_FOLLOWS', 'MainAgentWelcome', 'MarkMergedSection', 'MissionSpansTimeline',
+  'ModelPickerPopover', 'NotificationIconBadge', 'NotificationKindBadge', 'PIPELINE_EDITOR_SLOT', 'PLUGIN_DRAWER_PREFIX',
+  'PRIVACY_DOCS_URL', 'PRODUCT_NAME', 'PROGRESS_CLASS', 'PROJECT_SETTINGS_SLOT', 'PUBLISH_DIALOG_SLOT', 'PULL_REQUEST_DIALOG_SLOT',
+  'PipelineEditorProvider', 'PluginBoundary', 'PluginPermissionDialog', 'PluginPermissionNotificationAction', 'PoleDialog',
+  'ProductTaskForm', 'ProjectDisc', 'ProjectEditDialog', 'ProjectSignalReporters', 'ProjectSignalSlot', 'PublishDialogContext',
+  'PullRequestDialogContext', 'REPOSITORY_KIND', 'RenameAgentDialog', 'RoleBadge', 'RunStatusBadge', 'STATE_VISUALS',
+  'STEP_KIND_BEHAVIOURS', 'STEP_REPOSITORY', 'SegControl', 'SegmentedChoice', 'Sheet', 'SheetContent', 'SheetHeader', 'SheetTitle',
+  'SlotRegion', 'SlotSingle', 'StackProjectPicker', 'StatusLabel', 'TASK_FORM_SLOT', 'TERMINAL_SHOWN_EVENT', 'TODO_BADGE_SLOT',
+  'TODO_FORM_SLOT', 'TODO_LANDING_SLOT', 'TODO_PROGRESSES', 'TODO_SURFACE_LIMIT', 'TODO_URGENCIES', 'Tabs', 'TabsContent', 'TabsList',
+  'TabsTrigger', 'TaskFormModal', 'Textarea', 'Tip', 'TodoBadgeSlot', 'TodoDetailSlot', 'TodoFormModal', 'TodoItemProvider', 'TonePill',
+  'TraceTimeline', 'URGENCY_CLASS', 'URGENCY_FILTER_KEYS', 'UiDocumentNote', 'UrgentPill', 'VIEW_SEARCH_KEYSHORTCUTS', 'WIDGET_SELECT',
+  'WidgetButton', 'WorkspaceMenuSlot', 'accentVars', 'actingUser', 'activateIslandTab', 'activeMachineId', 'agentFace', 'agentIdentity',
+  'agentLabel', 'agentOptions', 'agentsInMission', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
+  'apiErrorMessage', 'apiErrorMessageOrNull', 'apiLevelVerdict', 'approvalPill', 'autoColor', 'backendShortName', 'blocCrew',
+  'blockedForLine', 'boardTaskQuery', 'cachedUiZoom', 'canEditTaskModel', 'canMarkMerged', 'cardPrimary', 'chatHref', 'chatMissionHref',
+  'checkoutBranch', 'cleanMachineName', 'commandsProblem', 'computerAppMode', 'connectorCategories', 'copyToClipboard', 'countByUrgency',
+  'createProjectStatusStore', 'crewFaces', 'currentAccount', 'cwdValue', 'daemonMessageText', 'dateTimeFormat', 'defaultLookFor',
+  'deleteWorkspaceAfterConfirm', 'desktopBridge', 'detectTerminalPlatform', 'dispatchWaitLine', 'dropConfirmText', 'dropDoneText',
+  'effectiveProgress', 'faceFrame', 'fetchTelemetryPreference', 'fetchTerminalStatus', 'filterBoardTasks', 'filterByLanding',
+  'filterByUrgency', 'filterTodoItems', 'findAgent', 'findProject', 'fleetErrorKind', 'foldText', 'forgeMarkdownHtml', 'formatDuration',
+  'formatRunningFor', 'formatScheduled', 'formatTokens', 'gitRepoId', 'handOffIdea', 'hasKey', 'humanAge', 'installPackageStyles',
+  'interruptionLabel', 'invalidateGit', 'isAsleep', 'isDaemonRunKind', 'isExternalHref', 'isFiltered', 'isGithubStepKind',
+  'isGlobalAgent', 'isHttpUrl', 'isIconUrl', 'isModuleExplicitlyOn', 'isModuleOn', 'isPluginProofId', 'isPluginStepKind',
+  'isValidAgentName', 'islandTabOf', 'landingChoice', 'landingOf', 'landingView', 'lastSeenLabel', 'listHumanSteps',
+  'listKanbanPipelines', 'listMachines', 'loadLayout', 'machineLocalStorage', 'machineScopedStorage', 'machineSessionStorage',
+  'mainAgentChatMode', 'mainAgentOf', 'mdToSafeHtml', 'nativeBrowserRequest', 'newIslandId', 'newestBrowserAnnotation',
+  'normalizeAgentName', 'normalizeAllowedApps', 'normalizeExcludedApps', 'normalizeMachineUrl', 'notificationHref', 'numberFormat',
+  'onAccountAnnounced', 'onAccountChange', 'onAddRequest', 'onConnectorsChanged', 'onTerminalOpen', 'openAgentEditor', 'openChat',
+  'openIslandTab', 'openTerminalWindow', 'openTextFile', 'pairMachine', 'parseDeps', 'parseJsonList', 'pastedFiles', 'pendingFor',
+  'pendingPermissionLine', 'pickLabel', 'pickableServers', 'pipelineOptionName', 'pipelineRefusal', 'plainPreview', 'planPipelineOptions',
+  'postProjectAction', 'priorityTone', 'probeMachine', 'projectDefaultRefusalText', 'projectLastActivity', 'projectOptions',
+  'pseudoIdentity', 'putTelemetryPreference', 'readAnnotationAttachment', 'readKanbanFilters', 'readProject', 'readUiZoom', 'refreshGit',
+  'refreshGoogleAccountNames', 'refusalText', 'registerAgentsView', 'registerCockpitCard', 'registerDefaultOccupant',
+  'registerProductPage', 'registerProposalKind', 'reltime', 'remoteAccountLabel', 'removeMachine', 'renameMachine', 'renderSlotEntries',
+  'replaceBrowserRecording', 'reportNoUnread', 'reportUsage', 'repositoryOfKind', 'requestAddMachine', 'requestNavigation',
+  'resolveHierarchy', 'resolveRole', 'responseErrorMessage', 'responseErrorText', 'runByTitle', 'safeJson', 'saveLayout', 'saveTaskModel',
+  'savedLanding', 'scopeFromKey', 'scopeKey', 'scopedToPackage', 'setGitRemote', 'setIslandTabParams', 'setProjectPole', 'settingsPath',
+  'sharedGet', 'shortModelName', 'showLandingFilter', 'showsMascot', 'slotEntry', 'sseOn', 'statusTotal',
+  'subscribeMissionsPermissionChanges', 'subscribeUiZoom', 'switchToLocal', 'switchToMachine', 'systemNotificationText', 'takeAddRequest',
+  'takePendingBrowserUrl', 'taskModelMark', 'taskModelPick', 'taskRunAgent', 'taskRunView', 'telemetryStatusText', 'thinkingBarFor',
+  'thinkingValues', 'toast', 'toggleUrgency', 'unblocksCount', 'updateBrowserAnnotationState', 'usageSurface', 'useAccess',
+  'useActiveAgents', 'useAgentIdentities', 'useAgentLabels', 'useAgents', 'useAgentsContentClass', 'useAttachmentItems', 'useBoardOn',
+  'useBuiltInBrowser', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject', 'useChatRail', 'useChatSkills',
+  'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useIslandBus', 'useIslandGesture',
+  'useIslandUnderPopup', 'useMe', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
+  'useProjectMeta', 'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf',
+  'useRouter', 'useSearchParams', 'useSeededIslands', 'useSettingsNavigation', 'useSlotEntries', 'useSlotEntry', 'useStackProject',
+  'useStoredLayout', 'useViewSearchShortcut', 'useWorkspaceLayout', 'useZoneVisible', 'visibleUrgencyKeys', 'waitingOnCount',
+  'whileModuleOff', 'whileModuleOption', 'whilePageAllowed', 'whileZoneVisible', 'widgetButtonClass', 'widgetPicto', 'widgetSegmentClass',
+  'withProject', 'withTaskModel', 'workspaceRowHandover', 'writeKanbanFilters',
 ];
 
 test('the module serves exactly the names of the kit, and no other', () => {
@@ -56,6 +81,16 @@ test('the module serves exactly the names of the kit, and no other', () => {
 test('a package is painted inside its scope, in a wrapper without a box, its props untouched', () => {
   const Scoped = system.scopedToPackage('acme', ({ name }: { name: string }) => React.createElement('b', null, name));
   assert.equal(renderToStaticMarkup(React.createElement(Scoped, { name: 'x' })), '<div data-timon-plugin="acme" style="display:contents"><b>x</b></div>');
+});
+
+test('what a package paints in the body carries its scope, and an app component outside a package none', async () => {
+  const { usePackageScope } = await import('./package-scope');
+  const Panel = () => React.createElement('i', usePackageScope());
+  assert.equal(renderToStaticMarkup(React.createElement(Panel)), '<i></i>');
+  assert.match(renderToStaticMarkup(React.createElement(system.scopedToPackage('acme', Panel))), /<i data-timon-plugin="acme"><\/i>/);
+  const { packageStyles } = await import(pathToFileURL(join(process.cwd(), '..', 'scripts', 'build-package.mjs')).href) as { packageStyles: (dir: string, id: string) => Promise<string> };
+  const css = await packageStyles(join(process.cwd(), '..', 'plugins', 'dreams'), 'dreams');
+  assert.match(css, /^:where\(\[data-timon-plugin="dreams"\],\[data-timon-plugin="dreams"\] \*\)\.flex \{/m);
 });
 
 test('its styles come before the app\'s, and leave with it', async (t) => {

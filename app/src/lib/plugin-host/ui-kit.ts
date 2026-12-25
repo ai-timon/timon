@@ -32,8 +32,8 @@ import {
 import { MenuActionItem } from '@/components/ui/menu-action-item';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useTodoItem } from '@/plugins-client/kanban/todo-badge-slot';
-import { useTodoDetail } from '@/plugins-client/kanban/todo-detail-slot';
+import { useTodoItem } from '@/components/kanban/todo-badge-slot';
+import { useTodoDetail } from '@/components/kanban/todo-detail-slot';
 import { useMissionItem } from '@/plugins-client/missions/mission-badge-slot';
 import { useAgentMenuItem } from '@/components/agent-editor/agent-menu-slot';
 import { useAgentsView } from '@/lib/agents-views';
@@ -95,14 +95,14 @@ import { BoardCard } from '@/components/board-card';
 import { DetailShell } from '@/components/detail-shell';
 import { DetailFrame } from '@/components/detail-frame';
 import { NavLink } from '@/components/nav-link';
-import { useKanbanCard } from '@/plugins-client/kanban/kanban-card-context';
-import { useTodoForm } from '@/plugins-client/kanban/todo-form-context';
-import { useJobDialog } from '@/plugins-client/kanban/job-dialog-context';
-import { usePublishDialog } from '@/plugins-client/kanban/publish-dialog-context';
-import { usePullRequestDialog } from '@/plugins-client/kanban/pull-request-dialog-context';
-import { usePipelineEditor } from '@/plugins-client/kanban/pipeline-editor-context';
-import { GitStackProjectPicker, useGitStackProject } from '@/plugins-client/kanban/git-stack-project';
-import { useTodoOpener } from '@/plugins-client/kanban/todo-opener';
+import { useKanbanCard } from '@/lib/kanban/kanban-card-context';
+import { useTodoForm } from '@/lib/kanban/todo-form-context';
+import { useJobDialog } from '@/lib/kanban/job-dialog-context';
+import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
+import { usePullRequestDialog } from '@/lib/kanban/pull-request-dialog-context';
+import { usePipelineEditor } from '@/lib/kanban/pipeline-editor-context';
+import { GitStackProjectPicker, useGitStackProject } from '@/components/kanban/git-stack-project';
+import { useTodoOpener } from '@/components/kanban/todo-opener';
 import { useProjectSettings } from '@/components/project-settings-slot';
 import { useProjectSignal } from '@/components/project-signal/project-signal';
 import { useMarketplaceCard, useMarketplacePage } from '@/components/marketplace/marketplace-context';
@@ -335,5 +335,11 @@ export const UI_KIT = {
  * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
 export {
-  Button, createTranslator, formatAgeShort, formatNumber, formatRelativeTime, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t,
+  AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
+  DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
+  HUD_SURFACE, Input, NativeViewCover, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
+  TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
+  usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
+  useWidgetMenu,
 };

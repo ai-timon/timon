@@ -11,7 +11,6 @@ import { uiLayoutClient } from './ui-layout';
 import { uiThemeClient } from './ui-theme';
 import { coreAgentsClient } from './agents';
 import { coreMissionsClient } from './missions';
-import { kanbanClient } from './kanban';
 import { remoteAccessClient } from './mcp-remote-access';
 import { coreSettingsClient } from './settings';
 import { coreSecretsClient } from './secrets-vault';
@@ -30,7 +29,6 @@ export const BUNDLED_CLIENT_PLUGINS: readonly BundledClientPlugin[] = [
   uiLayoutClient,
   coreAgentsClient,
   coreMissionsClient,
-  kanbanClient,
   remoteAccessClient,
   coreSettingsClient,
   coreSecretsClient,
