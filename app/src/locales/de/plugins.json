@@ -182,10 +182,6 @@
         "label": "Benachrichtigungen",
         "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
-      },
       "@timon/browser-embedded": {
         "label": "Eingebetteter Browser",
         "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
       }
     }
   },

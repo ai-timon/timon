@@ -14,11 +14,11 @@ export type ModuleGroup = (typeof MODULE_GROUPS)[number];
 
 const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   work: [
-    'agents', 'missions', 'agents-projects', 'projects', 'git',
+    'agents', 'missions', 'agents-projects', 'projects',
   ],
   chat: [],
   connections: [
-    'backends', 'google-connector', 'notifications', 'chrome-extension',
+    'backends', 'notifications', 'chrome-extension',
     'machines', 'marketplace',
   ],
   machine: [

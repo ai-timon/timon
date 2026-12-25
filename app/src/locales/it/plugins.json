@@ -182,10 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
-      },
       "@timon/browser-embedded": {
         "label": "Browser integrato",
         "description": "Chromium per progetto con profilo persistente, pubblicato tramite Traefik."
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "I tuoi TIM e gli agenti dei tuoi progetti, raggruppati per team e per progetto, con la chat di quello che scegli."
+      },
+      "git": {
+        "label": "Git",
+        "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
       }
     }
   },

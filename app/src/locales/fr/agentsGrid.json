@@ -13,18 +13,8 @@
     "index": "Indexer",
     "start": "Lancer",
     "dockerContainers": "Conteneurs Docker",
-    "notGitRepository": "pas un dépôt git",
-    "unpublishedLocalOnly": "non publié — ce disque uniquement",
-    "unpublishedNoCommits": "non publié — aucun commit",
-    "ghCliMissing": "CLI gh introuvable",
-    "noCommitToPublish": "aucun commit à publier",
-    "createRemoteAndPush": "Créer le dépôt distant et pousser",
     "publish": "Publier",
-    "pendingPush": "{count} à pousser",
-    "uncommitted": "{count} {count, plural, one {non commité} other {non commités}}",
-    "gitPush": "git push — {count, plural, one {# commit} other {# commits}}",
     "push": "Push {count}",
-    "gitFetch": "git fetch",
     "filterProject": "Filtrer un projet…",
     "hideHiddenProjects": "Masquer à nouveau les projets mis de côté",
     "showHiddenProjects": "Afficher les projets masqués",
@@ -53,17 +43,13 @@
       "noActivity": "aucune activité",
       "agentTip": "{name} · {role}",
       "moreAgents": "{count, plural, one {# autre agent} other {# autres agents}}",
-      "unpublished": "non publié",
       "atWork": "{count, plural, one {# agent au travail} other {# agents au travail}}",
-      "openCode": "Ouvrir le dépôt",
       "openTerminal": "Ouvrir un terminal dans son dossier",
       "terminalRefused": "Aucun terminal ne peut s'ouvrir sur cette page.",
       "decideCommands": "Trancher les commandes en attente avec {name}",
       "decideCommandsHere": "Ouvrir le projet pour voir les commandes en attente",
       "problem": {
-        "gitPush": "{count, plural, one {# commit à pousser} other {# commits à pousser}}",
-        "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}",
-        "gitUnpublished": "jamais publié"
+        "commands": "{count, plural, one {# commande en attente} other {# commandes en attente}}"
       }
     },
     "band": {
@@ -73,9 +59,6 @@
       "showing": "{count, plural, one {# projet affiché} other {# projets affichés}}",
       "showAll": "Tout afficher",
       "box": {
-        "gitPush": "{count, plural, one {branche à pousser} other {branches à pousser}}",
-        "commits": "{count, plural, one {# commit} other {# commits}}",
-        "gitUnpublished": "{count, plural, one {jamais publié} other {jamais publiés}}",
         "commandsProjects": "{count, plural, one {projet avec des commandes en attente} other {projets avec des commandes en attente}}"
       },
       "bulk": {
@@ -102,9 +85,6 @@
         "show": "Afficher les indications (git, conteneurs…)",
         "hide": "Masquer les indications (git, conteneurs…)"
       }
-    },
-    "signal": {
-      "git": "Git"
     }
   }
 }

@@ -182,10 +182,6 @@
         "label": "Powiadomienia",
         "description": "Centrum powiadomień w aplikacji. Kanał, którym agenci cię alarmują."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
-      },
       "@timon/browser-embedded": {
         "label": "Wbudowana przeglądarka",
         "description": "Chromium dla każdego projektu z trwałym profilem, publikowany przez Traefik."
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "Twoje TIM-y i agenci Twoich projektów, pogrupowani według zespołów i projektów, z czatem wybranego."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Gałęzie projektu, checkout i zdalne repozytorium GitHub, w kartach Git czatu. Działa z Kanbanem lub bez; wymaga git na tej maszynie."
       }
     }
   },

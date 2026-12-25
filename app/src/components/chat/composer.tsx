@@ -75,7 +75,7 @@ import { QuoteSelection } from './quote-selection';
 import { ReplyStrip } from './reply-quote';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
-import { isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
+import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
 import { backendLabel, capabilitiesFor, isAccountInstance, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { AccountStateBadge } from '@/components/account-state-badge';
@@ -87,7 +87,7 @@ import { useProviderAccess } from '@/hooks/use-me';
 import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
-import { GitBranchPicker } from '@/plugins-client/git/git-branch-picker';
+import { GitBranchPicker } from './git-branch-picker';
 import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
@@ -1127,7 +1127,8 @@ function ActionButton({
  * refused the read (TODO #689), so it shows no bar rather than a broken one.
  */
 export function composerGitAllowed(caps: Capabilities | null): boolean {
-  return isModuleOn(caps, '@timon/git') && isWidgetSurfaceAllowed(caps, '@timon/git', 'branches');
+  // A package absent from the installation is named by no capability: only an explicit one says its routes answer.
+  return isModuleExplicitlyOn(caps, '@timon/git') && isWidgetSurfaceAllowed(caps, '@timon/git', 'branches');
 }
 
 /**
@@ -1161,8 +1162,7 @@ function ComposerHeader({
   const appearance = useChatAppearance();
   // The cwd's branch comes from the shared Git store: a checkout in the Git
   // panel, a push or the end of a turn refreshes it with the panels. Nothing
-  // is asked while `@timon/git` is off (step 5.9.5: the route belongs to that
-  // module) or before the conversation has loaded (`lib/load-priority.ts`).
+  // is asked while the `git` package is off or absent (the route is its own) or before the conversation has loaded (`lib/load-priority.ts`).
   const gitOn = composerGitAllowed(useCapabilities());
   const later = useAfterConversation();
   // Same derivation as the chat's Git widget: the picker reads its keys.

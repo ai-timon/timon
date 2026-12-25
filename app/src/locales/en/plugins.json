@@ -345,6 +345,14 @@
       "bots": {
         "label": "TIMs",
         "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Your project's Git branches and GitHub repository, next to the chat."
+      },
+      "google-connector": {
+        "label": "Google for agents",
+        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       }
     },
     "modules": {
@@ -404,10 +412,6 @@
         "label": "Chrome extension",
         "description": "Talk to your agents from Chrome and lend them your tabs."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Your project's Git branches and GitHub repository, next to the chat."
-      },
       "@timon/browser-embedded": {
         "label": "Embedded browser",
         "description": "A browser of its own for each project, inside Timon."
@@ -435,10 +439,6 @@
       "@timon/agents-projects": {
         "label": "Agents · Projects",
         "description": "Your agents grouped by project."
-      },
-      "@timon/google-connector": {
-        "label": "Google for agents",
-        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
       }
     },
     "install": {

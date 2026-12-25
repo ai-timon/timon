@@ -900,25 +900,6 @@
     "close": "Fermer",
     "save": "Enregistrer"
   },
-  "gitRemoteCreate": {
-    "title": "Créer le dépôt distant",
-    "repoName": "Nom du dépôt",
-    "charsReplaced": "caractères non autorisés remplacés par « - »",
-    "visibility": "Visibilité",
-    "private": "Privé",
-    "public": "Public",
-    "publicWarning": "Public = indexable et clonable par n'importe qui, immédiatement. Vérifie le",
-    "publicWarningEnd": "et l'absence de secrets dans l'historique.",
-    "description": "Description",
-    "optional": "optionnelle",
-    "branchPushed": "Branche poussée",
-    "becomesDefault": "elle deviendra la branche par défaut du dépôt.",
-    "commitsWillLeave": "{count, plural, one {# commit partira} other {# commits partiront}} au premier push.",
-    "account": "Compte",
-    "unknown": "inconnu",
-    "creating": "Création…",
-    "createAndPush": "Créer et pousser"
-  },
   "browserToggle": {
     "close": "Replier le navigateur",
     "open": "Ouvrir le navigateur"
@@ -1943,11 +1924,9 @@
     "openRootInExplorer": "Ouvrir la racine dans l'explorateur système",
     "revealNoDesktop": "Ce fichier est sur l'ordinateur qui fait tourner le démon Timon, et celui-ci n'a pas de session de bureau où l'afficher. Ouvrez-le depuis l'application de bureau Timon sur cet ordinateur.",
     "refreshFiles": "Rafraîchir les fichiers",
-    "cannotOpen": "impossible d'ouvrir {path}",
     "dirtyWorkingTreeConfirm": "Working tree non-propre ({count, plural, one {# fichier} other {# fichiers}}). Switcher quand même vers \"{branch}\" ?",
     "checkoutFailed": "checkout échoué",
     "refresh": "Rafraîchir",
-    "clean": "Propre",
     "occupiedByWorktree": "occupée par un worktree",
     "currentBranch": "branche courante",
     "openInSystemExplorer": "Ouvrir dans l'explorateur système — {name}",
@@ -2406,18 +2385,6 @@
     "missionsList": {
       "title": "Liste des missions",
       "description": "Les missions de l'agent ouvert dans le chat : en choisir une, en démarrer une ou en arrêter une."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "L’arbre de travail et les branches du dépôt : voir les changements, changer de branche."
-    },
-    "gitGraph": {
-      "title": "Graphe",
-      "description": "Le graphe des commits du dépôt, avec ses branches et ses worktrees."
-    },
-    "gitPublish": {
-      "title": "Publier",
-      "description": "Où en est la publication du dépôt : remote, commits à pousser, push et fetch."
     },
     "agentTasks": {
       "title": "Liste de tâches de l'agent",

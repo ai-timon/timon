@@ -253,6 +253,10 @@
       "bots": {
         "label": "TIMs",
         "description": "按团队和项目分组显示你的 TIMs 与项目智能体，并打开所选智能体的聊天。"
+      },
+      "git": {
+        "label": "Git",
+        "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
       }
     },
     "modules": {
@@ -307,10 +311,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "在聊天的 Git 卡片中管理项目的分支、检出和 GitHub 远程仓库。无需启用看板，但此设备必须安装 git。"
       },
       "@timon/browser-embedded": {
         "label": "嵌入式浏览器",

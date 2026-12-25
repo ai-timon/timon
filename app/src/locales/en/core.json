@@ -900,25 +900,6 @@
     "close": "Close",
     "save": "Save"
   },
-  "gitRemoteCreate": {
-    "title": "Create remote repository",
-    "repoName": "Repository name",
-    "charsReplaced": "unauthorized characters replaced with \"-\"",
-    "visibility": "Visibility",
-    "private": "Private",
-    "public": "Public",
-    "publicWarning": "Public = indexable and clonable by anyone, immediately. Check",
-    "publicWarningEnd": "and the absence of secrets in the history.",
-    "description": "Description",
-    "optional": "optional",
-    "branchPushed": "Branch pushed",
-    "becomesDefault": "it will become the repository's default branch.",
-    "commitsWillLeave": "{count, plural, one {# commit} other {# commits}} will leave on the first push.",
-    "account": "Account",
-    "unknown": "unknown",
-    "creating": "Creating…",
-    "createAndPush": "Create and push"
-  },
   "browserToggle": {
     "close": "Collapse browser",
     "open": "Open browser"
@@ -1943,11 +1924,9 @@
     "openRootInExplorer": "Open root in system explorer",
     "revealNoDesktop": "This file is on the computer running the Timon daemon, which has no desktop session to show it on. Open it from the Timon desktop app on that computer.",
     "refreshFiles": "Refresh files",
-    "cannotOpen": "could not open {path}",
     "dirtyWorkingTreeConfirm": "Dirty working tree ({count, plural, one {# file} other {# files}}). Switch to \"{branch}\" anyway?",
     "checkoutFailed": "checkout failed",
     "refresh": "Refresh",
-    "clean": "Clean",
     "occupiedByWorktree": "occupied by a worktree",
     "currentBranch": "current branch",
     "openInSystemExplorer": "Open in system explorer — {name}",
@@ -2406,18 +2385,6 @@
     "missionsList": {
       "title": "Missions list",
       "description": "The missions of the agent open in the chat; pick one, start a new one or stop one."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "The repository's working tree and branches: see the changes, switch branch."
-    },
-    "gitGraph": {
-      "title": "Graph",
-      "description": "The repository's commit graph, with its branches and worktrees."
-    },
-    "gitPublish": {
-      "title": "Publish",
-      "description": "Where the repository's publication stands: remote, commits to push, push and fetch."
     },
     "agentTasks": {
       "title": "Agent task list",

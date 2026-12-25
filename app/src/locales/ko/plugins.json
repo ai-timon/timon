@@ -182,10 +182,6 @@
         "label": "알림",
         "description": "앱 내 알림 센터. 에이전트가 나에게 알리는 채널입니다."
       },
-      "@timon/git": {
-        "label": "Git",
-        "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
-      },
       "@timon/browser-embedded": {
         "label": "내장 브라우저",
         "description": "영구 프로필이 있는 프로젝트별 Chromium으로, Traefik을 통해 게시됩니다."
@@ -610,6 +606,10 @@
       "bots": {
         "label": "TIMs",
         "description": "TIM과 프로젝트 에이전트를 팀별, 프로젝트별로 묶고, 고른 에이전트의 채팅을 보여 줍니다."
+      },
+      "git": {
+        "label": "Git",
+        "description": "채팅의 Git 카드에서 프로젝트의 브랜치, 체크아웃, GitHub 원격을 다룹니다. Kanban 유무와 관계없이 작동하며, 이 컴퓨터에 git이 필요합니다."
       }
     }
   },

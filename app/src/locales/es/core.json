@@ -853,25 +853,6 @@
     "close": "Cerrar",
     "save": "Guardar"
   },
-  "gitRemoteCreate": {
-    "title": "Crear repositorio remoto",
-    "repoName": "Nombre del repositorio",
-    "charsReplaced": "caracteres no permitidos sustituidos por \"-\"",
-    "visibility": "Visibilidad",
-    "private": "Privado",
-    "public": "Público",
-    "publicWarning": "Público = indexable y clonable por cualquiera, de inmediato. Comprueba",
-    "publicWarningEnd": "y que no haya secretos en el historial.",
-    "description": "Descripción",
-    "optional": "opcional",
-    "branchPushed": "Rama enviada",
-    "becomesDefault": "pasará a ser la rama por defecto del repositorio.",
-    "commitsWillLeave": "{count, plural, one {# commit saldrá} other {# commits saldrán}} en el primer push.",
-    "account": "Cuenta",
-    "unknown": "desconocida",
-    "creating": "Creando…",
-    "createAndPush": "Crear y hacer push"
-  },
   "browserToggle": {
     "close": "Contraer navegador",
     "open": "Abrir navegador"
@@ -1787,11 +1768,9 @@
     "openRootInExplorer": "Abrir la raíz en el explorador del sistema",
     "revealNoDesktop": "Este archivo está en el ordenador donde se ejecuta el daemon de Timon, que no tiene sesión de escritorio donde mostrarlo. Ábrelo desde la aplicación de escritorio de Timon en ese ordenador.",
     "refreshFiles": "Actualizar archivos",
-    "cannotOpen": "no se pudo abrir {path}",
     "dirtyWorkingTreeConfirm": "Árbol de trabajo con cambios ({count, plural, one {# archivo} other {# archivos}}). ¿Cambiar a \"{branch}\" de todos modos?",
     "checkoutFailed": "el checkout falló",
     "refresh": "Actualizar",
-    "clean": "Limpio",
     "occupiedByWorktree": "ocupada por un worktree",
     "currentBranch": "rama actual",
     "openInSystemExplorer": "Abrir en el explorador del sistema — {name}",
@@ -2178,18 +2157,6 @@
     "missionsList": {
       "title": "Lista de misiones",
       "description": "Las misiones del agente abierto en el chat; elige una, inicia una nueva o detén una."
-    },
-    "gitBranches": {
-      "title": "Ramas",
-      "description": "El árbol de trabajo y las ramas del repositorio: ver los cambios, cambiar de rama."
-    },
-    "gitGraph": {
-      "title": "Grafo",
-      "description": "El grafo de commits del repositorio, con sus ramas y worktrees."
-    },
-    "gitPublish": {
-      "title": "Publicar",
-      "description": "El estado de publicación del repositorio: remoto, commits por enviar, push y fetch."
     },
     "agentTasks": {
       "title": "Lista de tareas del agente",
