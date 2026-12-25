@@ -792,11 +792,13 @@ function BubbleAvatar({ color, iconUrl, fallback, roleKey, agent }: {
           className="group block rounded-[var(--avatar-radius)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         >
           {disc}
-          {/* The role picto turns into a pencil on hover, inside a ring that turns. */}
+          {/* The role picto turns into a pencil on hover, inside a ring that turns.
+              Paused until then: one per message, unseen, they had the window
+              repaint sixty times a second. */}
           <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center overflow-hidden rounded-full">
             <span
               aria-hidden
-              className="absolute -inset-2 animate-spin opacity-0 transition-opacity [animation-duration:2.4s] group-hover:opacity-100 group-focus-visible:opacity-100"
+              className="absolute -inset-2 animate-spin opacity-0 transition-opacity [animation-duration:2.4s] [animation-play-state:paused] group-hover:opacity-100 group-hover:[animation-play-state:running] group-focus-visible:opacity-100 group-focus-visible:[animation-play-state:running]"
               style={{ background: 'conic-gradient(from 0deg, transparent 0 55%, hsl(var(--primary)) 100%)' }}
             />
             <span
