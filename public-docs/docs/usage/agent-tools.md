@@ -429,7 +429,7 @@ A **routine** is a cron expression that creates a Kanban task for an agent on ea
 
 ### Workflows
 
-A workflow is a graph of nodes (agents, conditions, waits…) that you build in the Workflows module. A run starts from a **published** version of the workflow. An agent can read and run workflows, and propose changes to one, but it never publishes or applies a change itself.
+A workflow is a graph of nodes (agents, conditions, waits…) that you build in the Workflows plugin. A run starts from a **published** version of the workflow. An agent can read and run workflows, and propose changes to one, but it never publishes or applies a change itself.
 
 - `workflow_list` lists the workflows you can see, and `workflow_get` returns one by id or slug with its current draft. Read the draft right before proposing a change: it may have moved since it was described to the agent.
 - `workflow_node_types` returns the live catalogue of node types, their output ports and the JSON schema of their config. It is the only authority on which types and ports exist; an agent should not guess them.
