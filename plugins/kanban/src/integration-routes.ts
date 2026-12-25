@@ -33,20 +33,11 @@
  * the mode and whether the forge is ready, without the account, folder or remote.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { projectRepository } from '../../../orchestrator/src/external-pr-review.js';
-import { ghLogin, type GhLoginOutcome } from '../../../orchestrator/src/host/gh.js';
-import { checkPlanBranch, landingSetting, MAX_PLAN_BRANCH_CHARS } from '../../../orchestrator/src/plan-landing.js';
-import { announceProjectUpdated } from '../../../orchestrator/src/project-service.js';
-import {
-  changedPushTargetFields, checkProjectIntegration, clearProjectIntegration, ProjectIntegrationError, ProjectIntegrationPatchSchema,
-  readProjectIntegration, updateProjectIntegration, type ProjectIntegration,
-} from '../../../orchestrator/src/project-integration.js';
-import { readMeta } from '../../../orchestrator/src/projects.js';
-import { todoOriginFromRequest } from '../../../orchestrator/src/todo-origin.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { isPersonAuth, rejectIfDenied, requireAuth } from '../../../orchestrator/src/users/identity.js';
+import type { GhLoginOutcome } from '../../../orchestrator/src/host/gh.js';
+import type { ProjectIntegration } from '../../../orchestrator/src/project-integration.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 export type IntegrationRouteDeps = {
   /** Stands in for `gh api user` in tests: nothing here reaches GitHub. */
@@ -58,17 +49,17 @@ export type IntegrationRouteDeps = {
 /** Auth, permission and the project: answers the refusal itself and returns
  *  null when the request stops there. */
 function projectForRoute(req: Request, res: Response): string | null {
-  if (!requireAuth(req, res)) return null;
-  if (rejectIfDenied(req, res, 'projects:manage')) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
+  if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return null;
   const slug = req.params.slug;
   if (typeof slug !== 'string') {
-    res.status(400).json(apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
+    res.status(400).json(timon.kit.apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
     return null;
   }
   // `readMeta` validates the slug and brings a project still described by its
   // legacy file into the table, where the setting lives.
-  try { readMeta(slug); } catch {
-    res.status(400).json(apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
+  try { timon.kanban.readMeta(slug); } catch {
+    res.status(400).json(timon.kit.apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
     return null;
   }
   return slug;
@@ -76,14 +67,14 @@ function projectForRoute(req: Request, res: Response): string | null {
 
 /** Auth and an existing project, with no permission beyond being signed in. */
 function visibleProject(req: Request, res: Response): string | null {
-  if (!requireAuth(req, res)) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
   const slug = req.params.slug;
   if (typeof slug !== 'string') {
-    res.status(400).json(apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
+    res.status(400).json(timon.kit.apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
     return null;
   }
-  try { readMeta(slug); } catch {
-    res.status(400).json(apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
+  try { timon.kanban.readMeta(slug); } catch {
+    res.status(400).json(timon.kit.apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
     return null;
   }
   return slug;
@@ -94,49 +85,49 @@ class PersonRequired extends Error {}
 
 function answerError(res: Response, err: unknown): void {
   if (err instanceof PersonRequired) {
-    res.status(403).json(apiError('person_required', err.message));
+    res.status(403).json(timon.kit.apiError('person_required', err.message));
     return;
   }
-  if (err instanceof ProjectIntegrationError) {
-    if (err.code === 'not_found') { res.status(404).json(apiError('project_not_found', err.message)); return; }
-    res.status(400).json(apiError('integration_invalid', err.message, { detail: err.message }));
+  if (err instanceof timon.forge.ProjectIntegrationError) {
+    if (err.code === 'not_found') { res.status(404).json(timon.kit.apiError('project_not_found', err.message)); return; }
+    res.status(400).json(timon.kit.apiError('integration_invalid', err.message, { detail: err.message }));
     return;
   }
   // Not echoed: an unexpected failure may quote the folder the setting names.
   console.error('[kanban] project integration request failed:', (err as Error).message);
-  res.status(500).json(apiError('project_request_failed', 'the integration setting could not be handled', {
+  res.status(500).json(timon.kit.apiError('project_request_failed', 'the integration setting could not be handled', {
     detail: 'the integration setting could not be handled',
   }));
 }
 
 /** A draft the settings dialog checks before it is saved: the account and
  *  the folder only, held to the same rules as a write. */
-const CheckDraftBody = ProjectIntegrationPatchSchema.pick({ account: true, gh_config_dir: true }).strict();
+const CheckDraftBody = timon.forge.ProjectIntegrationPatchSchema.pick({ account: true, gh_config_dir: true }).strict();
 
 const PlanBranchBody = z.object({
-  branch: z.string().max(MAX_PLAN_BRANCH_CHARS),
+  branch: z.string().max(timon.forge.MAX_PLAN_BRANCH_CHARS),
   /** `new` (default) cuts a branch, `existing` starts from one the repository has. */
   kind: z.enum(['new', 'existing']).optional(),
 }).strict();
 
 /** Auth, permission and a valid slug for the planner's branch check. */
 function plannerProject(req: Request, res: Response): string | null {
-  if (!requireAuth(req, res)) return null;
-  if (rejectIfDenied(req, res, 'kanban:write')) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
+  if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return null;
   const slug = req.params.slug;
   if (typeof slug !== 'string') {
-    res.status(400).json(apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
+    res.status(400).json(timon.kit.apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
     return null;
   }
-  try { readMeta(slug); } catch {
-    res.status(400).json(apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
+  try { timon.kanban.readMeta(slug); } catch {
+    res.status(400).json(timon.kit.apiError('project_refused', 'invalid project slug', { detail: 'invalid project slug' }));
     return null;
   }
   return slug;
 }
 
 export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDeps = {}): void {
-  const login = deps.ghLogin ?? ((dir: string | null) => ghLogin(dir));
+  const login = deps.ghLogin ?? ((dir: string | null) => timon.forge.ghLogin(dir));
 
   // `valid: false` when the stored setting no longer validates: the jobs then
   // land with the default, and the screen says so rather than "local".
@@ -144,10 +135,10 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
     const slug = visibleProject(req, res);
     if (!slug) return;
     try {
-      const read = readProjectIntegration(slug);
+      const read = timon.forge.readProjectIntegration(slug);
       res.json({
         mode: read.integration.mode, configured: read.configured, valid: !read.invalid,
-        forgeReady: read.integration.mode === 'pr' && projectRepository(slug).ok,
+        forgeReady: read.integration.mode === 'pr' && timon.forge.projectRepository(slug).ok,
       });
     } catch (err) { answerError(res, err); }
   });
@@ -155,24 +146,24 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
   app.get('/api/projects/:slug/integration', (req, res) => {
     const slug = projectForRoute(req, res);
     if (!slug) return;
-    try { res.json(readProjectIntegration(slug)); } catch (err) { answerError(res, err); }
+    try { res.json(timon.forge.readProjectIntegration(slug)); } catch (err) { answerError(res, err); }
   });
 
   app.put('/api/projects/:slug/integration', (req, res) => {
     const slug = projectForRoute(req, res);
     if (!slug) return;
-    const person = !!req.auth && isPersonAuth(req.auth);
+    const person = !!req.auth && timon.identity.isPersonAuth(req.auth);
     let journal: { conflicts: string | null; pushTarget: string[] } = { conflicts: null, pushTarget: [] };
     const guard = (current: ProjectIntegration, next: ProjectIntegration): void => {
       journal = {
         conflicts: current.contributor_conflicts !== next.contributor_conflicts ? next.contributor_conflicts : null,
-        pushTarget: changedPushTargetFields(current, next),
+        pushTarget: timon.forge.changedPushTargetFields(current, next),
       };
       if (person || next.contributor_conflicts !== 'resolve') return;
       if (current.contributor_conflicts !== 'resolve') {
         throw new PersonRequired('only a signed-in person lets Timon resolve a contributor\'s conflict');
       }
-      const changed = changedPushTargetFields(current, next);
+      const changed = timon.forge.changedPushTargetFields(current, next);
       if (changed.length > 0) {
         throw new PersonRequired(
           `while Timon resolves contributors' conflicts, only a signed-in person changes ${changed.join(', ')}`,
@@ -180,14 +171,14 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
       }
     };
     try {
-      const integration = updateProjectIntegration(slug, req.body, { ...(deps.home ? { home: deps.home } : {}), guard });
-      auditRequest(req, 'project.integration_set', `${slug}:${integration.mode}`);
+      const integration = timon.forge.updateProjectIntegration(slug, req.body, { ...(deps.home ? { home: deps.home } : {}), guard });
+      timon.identity.auditRequest(req, 'project.integration_set', `${slug}:${integration.mode}`);
       // Their own rows: an agent may switch back to "ask", repoint the remote,
       // then wait for a person to turn "resolve" on again. The journal shows
       // who did each step; the field names only, a URL may carry a credential.
-      if (journal.conflicts) auditRequest(req, 'project.contributor_conflicts_set', `${slug}:${journal.conflicts}`);
-      if (journal.pushTarget.length > 0) auditRequest(req, 'project.push_target_changed', `${slug}:${journal.pushTarget.join(',')}`);
-      announceProjectUpdated(slug, ['integration'], todoOriginFromRequest(req));
+      if (journal.conflicts) timon.identity.auditRequest(req, 'project.contributor_conflicts_set', `${slug}:${journal.conflicts}`);
+      if (journal.pushTarget.length > 0) timon.identity.auditRequest(req, 'project.push_target_changed', `${slug}:${journal.pushTarget.join(',')}`);
+      timon.kanban.announceProjectUpdated(slug, ['integration'], timon.kanban.todoOriginFromRequest(req));
       res.json({ integration, configured: true });
     } catch (err) { answerError(res, err); }
   });
@@ -196,10 +187,10 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
     const slug = projectForRoute(req, res);
     if (!slug) return;
     try {
-      clearProjectIntegration(slug);
-      auditRequest(req, 'project.integration_cleared', slug);
-      announceProjectUpdated(slug, ['integration'], todoOriginFromRequest(req));
-      res.json(readProjectIntegration(slug));
+      timon.forge.clearProjectIntegration(slug);
+      timon.identity.auditRequest(req, 'project.integration_cleared', slug);
+      timon.kanban.announceProjectUpdated(slug, ['integration'], timon.kanban.todoOriginFromRequest(req));
+      res.json(timon.forge.readProjectIntegration(slug));
     } catch (err) { answerError(res, err); }
   });
 
@@ -212,14 +203,14 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
     const draft = CheckDraftBody.safeParse(req.body ?? {});
     if (!draft.success) {
       const detail = draft.error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
-      res.status(400).json(apiError('integration_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('integration_invalid', detail, { detail }));
       return;
     }
     const drafted = Object.keys(draft.data).length > 0;
     let read;
-    try { read = readProjectIntegration(slug); } catch (err) { answerError(res, err); return; }
+    try { read = timon.forge.readProjectIntegration(slug); } catch (err) { answerError(res, err); return; }
     if (read.invalid && !drafted) {
-      res.status(409).json(apiError('integration_invalid', `the stored setting is invalid: ${read.invalid}`, { detail: read.invalid }));
+      res.status(409).json(timon.kit.apiError('integration_invalid', `the stored setting is invalid: ${read.invalid}`, { detail: read.invalid }));
       return;
     }
     let checked = read.integration;
@@ -227,7 +218,7 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
       // `local` so a draft without its account still reaches gh: the check is
       // what tells the person which login to type.
       try {
-        checked = checkProjectIntegration(
+        checked = timon.forge.checkProjectIntegration(
           { ...read.integration, ...draft.data, mode: 'local' }, deps.home ? { home: deps.home } : {},
         );
       } catch (err) { answerError(res, err); return; }
@@ -252,20 +243,20 @@ export function registerIntegrationRoutes(app: Router, deps: IntegrationRouteDep
     const parsed = PlanBranchBody.safeParse(req.body ?? {});
     if (!parsed.success) {
       const detail = parsed.error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
-      res.status(400).json(apiError('plan_branch_refused', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('plan_branch_refused', detail, { detail }));
       return;
     }
-    const found = landingSetting(slug);
+    const found = timon.forge.landingSetting(slug);
     if (!found) {
-      res.status(409).json(apiError('plan_branch_unavailable', `the integration setting of project ${slug} cannot be read`));
+      res.status(409).json(timon.kit.apiError('plan_branch_unavailable', `the integration setting of project ${slug} cannot be read`));
       return;
     }
-    const out = checkPlanBranch(parsed.data.branch, found.setting, found.repo, {
+    const out = timon.forge.checkPlanBranch(parsed.data.branch, found.setting, found.repo, {
       kind: parsed.data.kind ?? 'new', strict: true, local: found.setting.mode !== 'pr',
     });
     if (!out.ok) {
       res.status(400).json({
-        ...apiError('plan_branch_refused', out.refusal, { detail: out.refusal }),
+        ...timon.kit.apiError('plan_branch_refused', out.refusal, { detail: out.refusal }),
         ok: false, branch: out.branch, refusal: out.refusal,
       });
       return;

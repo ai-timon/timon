@@ -26,6 +26,7 @@ const { createTestAccount, grantTestPermissions } = await import('../../../tests
 const { dbApi } = await import('../../db.js');
 const { registerRoutes } = await import('./routes.js');
 const { registerMissionShareRoutes } = await import('./share-routes.js');
+await import('../../../tests/helpers/board.js');
 const { registerRoutes: registerKanbanRoutes } = await import('../../../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { sseHandler } = await import('../../sse.js');

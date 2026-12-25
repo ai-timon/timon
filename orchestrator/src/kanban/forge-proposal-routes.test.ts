@@ -23,6 +23,7 @@ import {
   proposalAnchor, proposalMarker, proposeForgeWrite, recoverInterruptedPublications,
 } from '../forge-proposals.js';
 import { sessionHoldsPermission, type RequestAuth } from '../users/identity.js';
+import '../../tests/helpers/board.js';
 import { registerForgeProposalRoutes } from '../../../plugins/kanban/src/forge-proposal-routes.js';
 
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'timon-forge-proposals-')));
@@ -401,7 +402,8 @@ test('a person edits, then discards: the card goes, the forge never hears of it'
 });
 
 test('no agent surface creates or publishes a proposal: no MCP tool, no CLI verb; the plugin facade only proposes', () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const board = join(root, '..', 'plugins', 'kanban', 'src');
   const files: string[] = [];
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir)) {
@@ -413,10 +415,13 @@ test('no agent surface creates or publishes a proposal: no MCP tool, no CLI verb
   };
   walk(join(root, 'bin'));
   walk(join(root, 'src'));
+  walk(board);
   const allowed = new Set([
     join(root, 'src', 'forge-proposals.ts'),
-    join(root, 'src', 'plugins-bundled', 'kanban', 'forge-proposal-routes.ts'),
-    join(root, 'src', 'plugins-bundled', 'kanban', 'index.ts'),
+    join(board, 'forge-proposal-routes.ts'),
+    join(board, 'board.ts'),
+    // What the board's package reads of the daemon: granted to the plugins Timon vouches for, never to an agent.
+    join(root, 'src', 'system-api', 'forge.ts'),
   ]);
   // `ctx.forge.propose` (API 19) stores a proposal for a person to publish:
   // its facade may create one, never edit, discard or publish one.
@@ -427,7 +432,7 @@ test('no agent surface creates or publishes a proposal: no MCP tool, no CLI verb
   // and proposes the update; the person publishes it through the route above.
   const branch = [
     join(root, 'src', 'forge-branch-update.ts'),
-    join(root, 'src', 'plugins-bundled', 'kanban', 'forge-branch-routes.ts'),
+    join(board, 'forge-branch-routes.ts'),
   ];
   // A person's conflict resolution: proposed by the daemon on a person's
   // click; dropping it drops its waiting publication too, never publishes it.

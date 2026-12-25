@@ -20,6 +20,7 @@ import type { ForgeProposalDeps } from '../forge-proposals.js';
 import type {
   BranchUpdateOutcome, ForgeBranchWriter, ForgeCommentWriter, PullRequestBranch, PullRequestBranchOutcome,
 } from '../host/forge.js';
+import '../../tests/helpers/board.js';
 import { registerForgeBranchRoutes } from '../../../plugins/kanban/src/forge-branch-routes.js';
 import { registerForgeProposalRoutes } from '../../../plugins/kanban/src/forge-proposal-routes.js';
 import { registerIntegrationRoutes } from '../../../plugins/kanban/src/integration-routes.js';

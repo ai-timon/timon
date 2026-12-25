@@ -6,73 +6,31 @@
  * Routes extracted verbatim from `index.ts` (step 1.4).
  */
 import express, { type Router } from 'express';
-import { z } from 'zod';
-import { AgentConfig, isRunning, listAgents } from '../../../orchestrator/src/agent.js';
-import { backendIdForModel, catalogClaimsModel } from '../../../orchestrator/src/backends/catalog.js';
-import { asBackendName, backendCatalog } from '../../../orchestrator/src/backends/index.js';
-import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal, shaInBase, taskRepo } from '../../../orchestrator/src/code-gate.js';
-import { config } from '../../../orchestrator/src/config/load.js';
-import { FALLBACK_SCOPES, TASK_TYPES, db, dbApi, isFallbackScope, isTaskType, normalizeTaskStatusInput, rowVisible, taskProjectOf, type MissionRunnerRow, type TaskDeleteOutcome, type TaskDeleteResult, type TaskRow, type TaskStatus, type TaskType } from '../../../orchestrator/src/db.js';
-import { forbidden, forbiddenBody, isPersonAuth, rejectIfDenied, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
-import { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
-import { missionLlm, previewTaskRouting, resolveTaskLlm, type SeriesLlmChoice, type TaskLlmCache, type TaskRouting } from '../../../orchestrator/src/dispatcher.js';
-import {
-  clearSeriesFallbackRule, clearSeriesRoleChoice, listSeriesFallbackRules, listSeriesRoleChoices, resolveSeriesId,
-  SeriesParamSchema, SeriesServiceError, seriesVisibleTo, setSeriesFallbackRule, setSeriesRoleChoice,
-  type FallbackRuleInput,
-} from '../../../orchestrator/src/series-service.js';
-import { applySeriesFallbackRule } from '../../../orchestrator/src/backend-fallback.js';
-import { automationOriginOf, emitAutomationEvent } from '../../../orchestrator/src/plugins/automation-events.js';
-import { createPipeline, deletePipeline, getPipeline, getRunStatus, listPipelines, pipelineProjects, pipelineRunVisibleTo, pipelineVisibleTo, pipelineWritableBy, runPipeline, type Pipeline, type PipelineDefinition, updatePipeline } from '../../../orchestrator/src/pipelines.js';
-import { type RoleSpec } from '../../../orchestrator/src/projects.js';
-import { codeAwaitsMerge } from '../../../orchestrator/src/merge-gate.js';
+import type { z as Zod } from 'zod';
+import type { AgentConfig } from '../../../orchestrator/src/agent.js';
+import type { dbApi, MissionRunnerRow, TaskDeleteOutcome, TaskDeleteResult, TaskRow, TaskStatus, TaskType } from '../../../orchestrator/src/db.js';
+import type { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
+import type { SeriesLlmChoice, TaskLlmCache, TaskRouting } from '../../../orchestrator/src/dispatcher.js';
+import type { FallbackRuleInput } from '../../../orchestrator/src/series-service.js';
+import type { Pipeline, PipelineDefinition } from '../../../orchestrator/src/pipelines.js';
+import type { RoleSpec } from '../../../orchestrator/src/projects.js';
 import { approvalDetail, approvalView, pendingApprovalsByTask, type ApprovalView } from './approval-routes.js';
 import { awaitingPersonView, pendingHumanStepsByTask, personDetail, type AwaitingPersonView } from './human-step-routes.js';
-import { integrationTargetLabel, usesIntegrationBranch } from '../../../orchestrator/src/git-integration.js';
-import { chainLanding, integrationOfTask } from '../../../orchestrator/src/chain-landing.js';
-import { concludeMerged, type Notify } from '../../../orchestrator/src/integration-poller.js';
-import { applyTodoClosure } from '../../../orchestrator/src/todo-closure.js';
-import { checkScheduledAtPlausibility, validateScheduledAt } from '../../../orchestrator/src/task-guards.js';
-import { delegatingAgent, delegationRefusal } from '../../../orchestrator/src/delegation-guard.js';
-import { CAP_WAY_OUT, chainCapHold } from '../../../orchestrator/src/verification-loop.js';
-import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../../../orchestrator/src/crash-loop.js';
-import { loadConfig } from '../../../orchestrator/src/agent-config.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import {
-  isPrivilegedCaller, llmChoiceRefusal, overrideAuthority, rejectOverride, spawnWideningDenied
-  ,
-} from '../../../orchestrator/src/users/privileged-overrides.js';
-import { preambleToStore } from '../../../orchestrator/src/preamble-mode.js';
+import type { Notify } from '../../../orchestrator/src/integration-poller.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { isPlausibleGitRef } from '../../../orchestrator/src/task-git.js';
-import { taskBaseInUse, taskIntegrationBaseRefusal } from '../../../orchestrator/src/task-landing.js';
-import { taskWorkspaceRefusal } from '../../../orchestrator/src/task-workspace.js';
-import { taskOriginFromRequest, withTaskOrigin } from '../../../orchestrator/src/task-origin.js';
-import { backendRefusal } from '../../../orchestrator/src/kanban/task-field-guards.js';
-import { checkStepClose, stepCloseErrorBody, withVerdictLine } from '../../../orchestrator/src/kanban/step-output-close.js';
-import { isClosingOnly, parseTaskUpdateBody } from '../../../orchestrator/src/kanban/task-update-body.js';
-import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskRetryBody } from '../../../orchestrator/src/kanban/task-write-bodies.js';
+import type { checkStepClose } from '../../../orchestrator/src/kanban/step-output-close.js';
 import { parsePipelineCreateBody, parsePipelineRunBody, parsePipelineUpdateBody } from './pipeline-body.js';
-import { isOwnMissionTask, ownMissionTaskId } from '../../../orchestrator/src/kanban/own-task.js';
-import { crossProjectRefusal, installTaskProjectResolver, rejectCrossProject } from '../../../orchestrator/src/kanban/project-fence.js';
-import { projectRoleRefusal, rejectProjectRole, rejectTaskLaunch, rejectTaskProjectRole } from '../../../orchestrator/src/kanban/project-role.js';
-import { parseTaskCreateBody } from '../../../orchestrator/src/kanban/task-create-body.js';
-import { countTaskAttachments, publicTaskAttachment, taskAttachmentsWithInherited } from '../../../orchestrator/src/attachments.js';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { pendingPermissionSummaries, type PendingPermissionSummary } from '../../../orchestrator/src/permissions.js';
-import { withLandingBranchLock } from '../../../orchestrator/src/landing-lock.js';
-import { dispatchWaitOf, type DispatchWait } from '../../../orchestrator/src/dispatch-wait.js';
-import {
-  listLinkRows, listQueuedTasks, listScopedTaskHeads, listScopedTasks, listTasksCut, listTaskWindow,
-  type LinkRow, type ProjectMatch, type QueryRow, type TaskListScope,
-} from '../../../orchestrator/src/kanban/task-list-query.js';
-import { closeTask, mergedShaRefusal } from '../../../orchestrator/src/kanban/close-task.js';
-import { taskOverrideDenied, TodoIdSchema, createTaskFromBody, agentCwd, parseTodoLink } from '../../../orchestrator/src/kanban/create-task.js';
+import type { PendingPermissionSummary } from '../../../orchestrator/src/permissions.js';
+import type { DispatchWait } from '../../../orchestrator/src/dispatch-wait.js';
+import type { LinkRow, ProjectMatch, QueryRow, TaskListScope } from '../../../orchestrator/src/kanban/task-list-query.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 /** `:id` of a series route, resolved by the shared rule (`series-service.ts`). */
 function resolveSeriesParam(req: express.Request): string | null {
-  return resolveSeriesId(String(req.params.id ?? ''), req.header('X-TIMON-Mission') ?? undefined);
+  return timon.kanban.resolveSeriesId(String(req.params.id ?? ''), req.header('X-TIMON-Mission') ?? undefined);
 }
 
 /**
@@ -114,7 +72,7 @@ function readablePendingPermissions(
   tasks: readonly TaskRow[],
   scope: ReturnType<typeof scopedDb>,
 ): Map<string, PendingPermissionSummary> {
-  const summaries = pendingPermissionSummaries();
+  const summaries = timon.kanban.pendingPermissionSummaries();
   if (summaries.size === 0) return summaries;
   const waiting = tasks
     .filter((t) => t.status === 'IN_PROGRESS' && t.mission_id && summaries.has(t.mission_id))
@@ -139,7 +97,7 @@ function withPendingPermission(
 
 /** Why a ready PENDING task has not started (#195); absent otherwise. */
 export function withDispatchWait(task: TaskRow, now = Date.now()): { dispatch_wait?: DispatchWait } {
-  const wait = dispatchWaitOf(task, now);
+  const wait = timon.kanban.dispatchWaitOf(task, now);
   return wait ? { dispatch_wait: wait } : {};
 }
 
@@ -171,7 +129,7 @@ export type TaskRunner = {
 
 export function taskRunner(
   task: Pick<TaskRow, 'agent_name' | 'mission_id'>,
-  lookup: (missionId: string) => { agent_name: string; source_meta: string | null } | undefined = dbApi.getMissionRunner,
+  lookup: (missionId: string) => { agent_name: string; source_meta: string | null } | undefined = timon.kanban.db.getMissionRunner,
 ): TaskRunner | null {
   if (!task.mission_id) return null;
   return missionRunner(task, lookup(task.mission_id));
@@ -205,21 +163,21 @@ export type TaskExecutionCache = TaskLlmCache & { routing?: Map<string, TaskRout
 export function taskExecution(
   task: TaskRow,
   cache?: TaskExecutionCache,
-  lookup: (missionId: string) => MissionRunnerRow | undefined = dbApi.getMissionRunner,
+  lookup: (missionId: string) => MissionRunnerRow | undefined = timon.kanban.db.getMissionRunner,
 ): { backend: string; model: string | null; runner: TaskRunner | null } {
   const mission = task.mission_id && task.status !== 'PENDING' ? lookup(task.mission_id) : undefined;
-  if (mission) return { ...missionLlm(mission, cache), runner: missionRunner(task, mission) };
+  if (mission) return { ...timon.kanban.missionLlm(mission, cache), runner: missionRunner(task, mission) };
   // The routine and the strict flag change who runs a task named on an orchestrator.
   const key = `${task.agent_name}\u0000${task.type}\u0000${task.project ?? ''}\u0000${task.creator_mission_id ?? ''}` +
     `\u0000${task.routine_id ?? ''}\u0000${task.strict_agent}`;
   let routing = cache?.routing?.get(key);
   if (!routing) {
-    routing = previewTaskRouting(task);
+    routing = timon.kanban.previewTaskRouting(task);
     cache?.routing?.set(key, routing);
   }
   const rerouted = routing.agent !== task.agent_name;
   return {
-    ...resolveTaskLlm(task, cache, routing.agent),
+    ...timon.kanban.resolveTaskLlm(task, cache, routing.agent),
     runner: rerouted ? { agent: routing.agent, source: routing.source, reason: routing.refusal ?? null, planned: true } : null,
   };
 }
@@ -349,12 +307,12 @@ export function doneTaskFilter(
 
 /** Agent → project, as `/api/agents` serves it (`cfg.project`, else the cwd's). */
 function agentProjectMap(): Map<string, string | null> {
-  return new Map(listAgents().map((a) => [a.name, a.project ?? null]));
+  return new Map(timon.kanban.listAgents().map((a) => [a.name, a.project ?? null]));
 }
 
 /** The series visibility rule applied to a request's caller. */
 function seriesVisible(req: express.Request, seriesId: string): boolean {
-  return seriesVisibleTo(viewerFromRequest(req), seriesId);
+  return timon.kanban.seriesVisibleTo(timon.identity.viewerFromRequest(req), seriesId);
 }
 
 /** `?group=<name>` of a `DELETE` on a series rule: the group of volets the rule
@@ -369,18 +327,18 @@ function groupQuery(req: express.Request): string | undefined | null {
 /** Auth + series resolution shared by the `/roles` routes. Answers the error
  *  itself and returns null when the request stops there. */
 function seriesForRolesRoute(req: express.Request, res: express.Response): string | null {
-  if (!requireAuth(req, res)) return null;
-  if (!SeriesParamSchema.safeParse(req.params).success) {
-    res.status(400).json(apiError('series_invalid', 'invalid series identifier'));
+  if (!timon.identity.requireAuth(req, res)) return null;
+  if (!timon.kanban.SeriesParamSchema.safeParse(req.params).success) {
+    res.status(400).json(timon.kit.apiError('series_invalid', 'invalid series identifier'));
     return null;
   }
   const seriesId = resolveSeriesParam(req);
   if (!seriesId) {
-    res.status(400).json(apiError('series_unresolved', 'series unknown (X-TIMON-Mission header missing?)'));
+    res.status(400).json(timon.kit.apiError('series_unresolved', 'series unknown (X-TIMON-Mission header missing?)'));
     return null;
   }
   if (!seriesVisible(req, seriesId)) {
-    res.status(404).json(apiError('series_not_found', 'series not found'));
+    res.status(404).json(timon.kit.apiError('series_not_found', 'series not found'));
     return null;
   }
   return seriesId;
@@ -393,16 +351,16 @@ function seriesForRolesRoute(req: express.Request, res: express.Response): strin
  * enough — `seriesForRolesRoute` only proves that. Refused = 403, audited.
  */
 function seriesLlmDenied(req: express.Request, res: express.Response, seriesId: string, kind: 'role' | 'fallback'): boolean {
-  if (isPrivilegedCaller(req)) return false;
+  if (timon.kanban.isPrivilegedCaller(req)) return false;
   const body: { backend?: unknown; model?: unknown } = req.body && typeof req.body === 'object' ? req.body : {};
-  const refusal = llmChoiceRefusal({ backend: body.backend, model: body.model }, overrideAuthority(req), `series ${kind} rule`);
+  const refusal = timon.kanban.llmChoiceRefusal({ backend: body.backend, model: body.model }, timon.kanban.overrideAuthority(req), `series ${kind} rule`);
   if (!refusal) return false;
-  rejectOverride(req, res, 'series.override_denied', `series:${seriesId}`, refusal);
+  timon.identity.rejectOverride(req, res, 'series.override_denied', `series:${seriesId}`, refusal);
   return true;
 }
 /** The lighter reads of `GET /api/tasks` (`view=`). */
 const TaskListViewSchema = z.enum(['deps', 'queue']);
-type TaskListView = z.infer<typeof TaskListViewSchema>;
+type TaskListView = Zod.infer<typeof TaskListViewSchema>;
 
 /** Acceptable merge sha: 7 to 40 hex. Below 7, the abbreviated sha git
  *  shows everywhere proves nothing. */
@@ -423,25 +381,25 @@ function parseSummary(raw: unknown): string | undefined {
 }
 
 function rejectCappedRequeue(req: express.Request, res: express.Response, task: TaskRow): boolean {
-  const hold = chainCapHold(task);
+  const hold = timon.kanban.chainCapHold(task);
   if (!hold) return false;
-  auditRequest(req, 'task.requeue_refused', task.id);
+  timon.identity.auditRequest(req, 'task.requeue_refused', task.id);
   const reason = hold.rootId === task.id
     ? hold.reason
-    : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${CAP_WAY_OUT}`;
-  res.status(409).json(apiError('verification_cap_held', `task refused: ${reason}`));
+    : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${timon.kanban.CAP_WAY_OUT}`;
+  res.status(409).json(timon.kit.apiError('verification_cap_held', `task refused: ${reason}`));
   return true;
 }
 
 /** Answers 409 when a `merge` or `full` code task may not go DONE yet; true if it did. */
 function rejectUnprovenClose(res: express.Response, task: TaskRow, sha: string | null): boolean {
   // First: until its pull request is open, the PR task has nothing to prove.
-  const prRefusal = pullRequestCloseRefusal(task);
-  if (prRefusal) { res.status(409).json(apiError('pr_not_opened', prRefusal, { detail: prRefusal })); return true; }
-  const mergeRefusal = mergeCloseRefusal(task, sha);
-  if (mergeRefusal) { res.status(409).json(apiError('merge_not_proven', mergeRefusal, { detail: mergeRefusal })); return true; }
-  const codeRefusal = codeCloseRefusal(task);
-  if (codeRefusal) { res.status(409).json(apiError('branch_unreviewable', codeRefusal, { detail: codeRefusal })); return true; }
+  const prRefusal = timon.kanban.pullRequestCloseRefusal(task);
+  if (prRefusal) { res.status(409).json(timon.kit.apiError('pr_not_opened', prRefusal, { detail: prRefusal })); return true; }
+  const mergeRefusal = timon.kanban.mergeCloseRefusal(task, sha);
+  if (mergeRefusal) { res.status(409).json(timon.kit.apiError('merge_not_proven', mergeRefusal, { detail: mergeRefusal })); return true; }
+  const codeRefusal = timon.kanban.codeCloseRefusal(task);
+  if (codeRefusal) { res.status(409).json(timon.kit.apiError('branch_unreviewable', codeRefusal, { detail: codeRefusal })); return true; }
   return false;
 }
 
@@ -455,10 +413,10 @@ export type { TaskCreateBody } from '../../../orchestrator/src/kanban/task-creat
  */
 function pipelineWideningDenied(req: express.Request, definition: PipelineDefinition | undefined): string | null {
   for (const step of definition?.steps ?? []) {
-    const target = (() => { try { return loadConfig(step.agent); } catch { return null; } })();
-    const refusal = spawnWideningDenied(req, step, target, step.agent);
+    const target = (() => { try { return timon.kanban.loadConfig(step.agent); } catch { return null; } })();
+    const refusal = timon.identity.spawnWideningDenied(req, step, target, step.agent);
     if (refusal) {
-      auditRequest(req, 'pipeline.override_denied', `agent:${step.agent} — ${refusal}`);
+      timon.identity.auditRequest(req, 'pipeline.override_denied', `agent:${step.agent} — ${refusal}`);
       return `step ${step.id}: ${refusal}`;
     }
   }
@@ -473,7 +431,7 @@ function pipelineWideningDenied(req: express.Request, definition: PipelineDefini
  */
 function pipelineAccountOf(req: express.Request): string | undefined {
   if (req.auth?.user?.id) return req.auth.user.id;
-  const viewer = viewerFromRequest(req);
+  const viewer = timon.identity.viewerFromRequest(req);
   return viewer && !viewer.isSuperadmin ? viewer.id : undefined;
 }
 
@@ -487,16 +445,16 @@ function rejectPipelineProjects(
   req: express.Request, res: express.Response, definition: PipelineDefinition | undefined, action: 'edit' | 'launch',
 ): boolean {
   if (!definition || !Array.isArray(definition.steps)) return false;
-  for (const slug of pipelineProjects({ definition }).projects) {
-    if (rejectProjectRole(req, res, slug, action)) return true;
+  for (const slug of timon.kanban.pipelineProjects({ definition }).projects) {
+    if (timon.kanban.rejectProjectRole(req, res, slug, action)) return true;
   }
   return false;
 }
 
 /** The pipeline as this caller may see it, `null` when missing or someone else's. */
 function visiblePipeline(req: express.Request, id: string): Pipeline | null {
-  const p = getPipeline(id);
-  return p && pipelineVisibleTo(p, viewerFromRequest(req)) ? p : null;
+  const p = timon.kanban.getPipeline(id);
+  return p && timon.kanban.pipelineVisibleTo(p, timon.identity.viewerFromRequest(req)) ? p : null;
 }
 
 /**
@@ -505,13 +463,13 @@ function visiblePipeline(req: express.Request, id: string): Pipeline | null {
  * caller's role does not reach `edit` (a reader).
  */
 function rejectReadOnlyPipeline(req: express.Request, res: express.Response, p: Pipeline): boolean {
-  if (pipelineWritableBy(p, viewerFromRequest(req))) return false;
+  if (timon.kanban.pipelineWritableBy(p, timon.identity.viewerFromRequest(req))) return false;
   if (p.owner_user_id !== null && rejectPipelineProjects(req, res, p.definition, 'edit')) return true;
   // A `pipelines:read:all` holder sees another account's row without the role to change it.
   const message = p.owner_user_id === null
     ? 'this is a shared system pipeline: only a superadmin can change or delete it'
     : 'this pipeline belongs to another account: you may read it, not change or delete it';
-  res.status(403).json(apiError('pipeline_read_only', message));
+  res.status(403).json(timon.kit.apiError('pipeline_read_only', message));
   return true;
 }
 
@@ -528,12 +486,12 @@ function rejectPipelineRedefinition(
 ): boolean {
   if (!definition) return false;
   if (rejectPipelineProjects(req, res, definition, 'edit')) return true;
-  const viewer = viewerFromRequest(req);
+  const viewer = timon.identity.viewerFromRequest(req);
   if (!viewer || viewer.isSuperadmin || existing.owner_user_id === viewer.id) return false;
-  const before = new Set(pipelineProjects(existing).projects);
-  const after = pipelineProjects({ definition });
+  const before = new Set(timon.kanban.pipelineProjects(existing).projects);
+  const after = timon.kanban.pipelineProjects({ definition });
   if (!after.unscoped && after.projects.length > 0 && after.projects.every((slug) => before.has(slug))) return false;
-  res.status(403).json(forbiddenBody(req, { kind: 'project_role' }));
+  res.status(403).json(timon.identity.forbiddenBody(req, { kind: 'project_role' }));
   return true;
 }
 
@@ -556,52 +514,52 @@ async function markIntegrationMerged(
 ): Promise<void> {
   // A PENDING or running task still belongs to its agent.
   if (task.status !== 'BLOCKED' && task.status !== 'DONE') {
-    res.status(409).json(apiError('task_still_running', 'The task is still running: wait for it to finish before marking it merged.'));
+    res.status(409).json(timon.kit.apiError('task_still_running', 'The task is still running: wait for it to finish before marking it merged.'));
     return;
   }
   // Keyed by the agent's repository, as the dispatcher recorded it: never the
   // task's worktree.
-  const row = integrationOfTask(task);
+  const row = timon.forge.integrationOfTask(task);
   if (!row) {
     const branch = task.base_branch ?? '';
-    res.status(409).json(apiError('integration_not_found', `Timon has no record of the integration branch ${branch}: dispatch the job first.`, { branch }));
+    res.status(409).json(timon.kit.apiError('integration_not_found', `Timon has no record of the integration branch ${branch}: dispatch the job first.`, { branch }));
     return;
   }
   if (row.state === 'merged') {
-    res.status(409).json(apiError('integration_already_landed', `${row.branch} has already landed.`, { branch: row.branch }));
+    res.status(409).json(timon.kit.apiError('integration_already_landed', `${row.branch} has already landed.`, { branch: row.branch }));
     return;
   }
   // `origin/main`, or the local `main` of a job that merges locally.
-  const target = integrationTargetLabel(row);
-  const found = shaInBase(row.repo, target, sha);
+  const target = timon.forge.integrationTargetLabel(row);
+  const found = timon.kanban.shaInBase(row.repo, target, sha);
   if (found === 'not_contained') {
-    res.status(409).json(apiError('sha_not_in_base', `Commit ${sha} is not in ${target} of this repository. Check the sha of the merge.`, { sha, base: target }));
+    res.status(409).json(timon.kit.apiError('sha_not_in_base', `Commit ${sha} is not in ${target} of this repository. Check the sha of the merge.`, { sha, base: target }));
     return;
   }
-  await concludeMerged(row.id, sha, deps.notifyLanding);
+  await timon.forge.concludeMerged(row.id, sha, deps.notifyLanding);
   const note = found === 'contained'
     ? `Marked as merged outside Timon: ${row.branch} landed as ${sha} (found in ${target}).`
     : `Marked as merged outside Timon: ${row.branch} landed as ${sha} (not found in the local ${target}: not verified, fetch to check).`;
   const trimmed = comment?.trim();
   const report = trimmed ? `${note}\n\n${trimmed}` : note;
-  const scope = scopedDb(viewerFromRequest(req));
+  const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
   if (task.status === 'BLOCKED') {
-    dbApi.setTaskMergedSha(task.id, sha);
+    timon.kanban.db.setTaskMergedSha(task.id, sha);
     task.merged_commit_sha = sha;
-    closeTask(scope.getTask, task, 'DONE', { doneComment: report });
+    timon.kanban.closeTask(scope.getTask, task, 'DONE', { doneComment: report });
   } else {
     // A DONE task keeps the sha of its merge into the integration branch;
     // one without any gets the target's, as in a local chain.
-    if (!task.merged_commit_sha) dbApi.setTaskMergedSha(task.id, sha);
-    dbApi.appendTaskDoneComment(task.id, report);
+    if (!task.merged_commit_sha) timon.kanban.db.setTaskMergedSha(task.id, sha);
+    timon.kanban.db.appendTaskDoneComment(task.id, report);
     try {
-      applyTodoClosure(scope.getTask(task.id) ?? task);
+      timon.kanban.applyTodoClosure(scope.getTask(task.id) ?? task);
     } catch (err) {
       console.error(`[kanban] TO DO closure failed for ${task.id}: ${(err as Error).message}`);
     }
   }
-  auditRequest(req, 'task.mark_merged', `${task.id} ${sha} ${row.branch}`);
-  const landed = dbApi.getIntegrationById(row.id);
+  timon.identity.auditRequest(req, 'task.mark_merged', `${task.id} ${sha} ${row.branch}`);
+  const landed = timon.kanban.db.getIntegrationById(row.id);
   res.json({
     task: scope.getTask(task.id),
     verified: found === 'contained',
@@ -614,11 +572,11 @@ export const LEGACY_PIPELINES_SUCCESSOR_DOCS = 'https://docs.timon-ai.com/usage/
 
 export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   // Project sharing reads a task's project from its agent when it has none.
-  installTaskProjectResolver();
+  timon.kanban.installTaskProjectResolver();
   // The writer of every task write below, for the `origin` that the lifecycle
   // events carry: without it a change made from the board would read as the
   // daemon's, and a sync plugin could not tell it from its own echo.
-  app.use('/api/tasks', (req, _res, next) => withTaskOrigin(taskOriginFromRequest(req), next));
+  app.use('/api/tasks', (req, _res, next) => timon.kanban.withTaskOrigin(timon.kanban.taskOriginFromRequest(req), next));
 
   // The legacy templates answer as before; the headers only tell a client that
   // Kanban pipelines replace them (RFC 9745 `Deprecation`, RFC 8288 `Link`).
@@ -631,8 +589,8 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   });
 
   app.get('/api/pipelines', (req, res) => {
-    const viewer = viewerFromRequest(req);
-    res.json({ pipelines: listPipelines().filter((p) => pipelineVisibleTo(p, viewer)) });
+    const viewer = timon.identity.viewerFromRequest(req);
+    res.json({ pipelines: timon.kanban.listPipelines().filter((p) => timon.kanban.pipelineVisibleTo(p, viewer)) });
   });
 
   // Writing or running a pipeline opens Kanban tasks: `kanban:write`, after
@@ -641,76 +599,76 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   // shared system row (owner NULL) is read and run by all, changed by a
   // superadmin only (403, the row being visible).
   app.post('/api/pipelines', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const parsed = parsePipelineCreateBody(req.body);
-    if (!parsed.ok) { res.status(400).json(apiError('pipeline_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('pipeline_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const body = parsed.value;
     const widening = pipelineWideningDenied(req, body.definition as PipelineDefinition);
-    if (widening) { res.status(403).json(forbiddenBody(req, { kind: 'override', reason: widening })); return; }
+    if (widening) { res.status(403).json(timon.identity.forbiddenBody(req, { kind: 'override', reason: widening })); return; }
     if (rejectPipelineProjects(req, res, body.definition as PipelineDefinition, 'edit')) return;
     try {
-      const pipeline = createPipeline({
+      const pipeline = timon.kanban.createPipeline({
         name: body.name,
         description: body.description ?? null,
         definition: body.definition as PipelineDefinition,
         ownerUserId: pipelineAccountOf(req) ?? null,
       });
-      emitAutomationEvent({ kind: 'pipeline_created', pipeline, origin: automationOriginOf(req) });
+      timon.kanban.emitAutomationEvent({ kind: 'pipeline_created', pipeline, origin: timon.kanban.automationOriginOf(req) });
       res.status(201).json({ pipeline });
     } catch (err) {
-      res.status(400).json(apiError('pipeline_refused', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(timon.kit.apiError('pipeline_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
   app.get('/api/pipelines/:id', (req, res) => {
     const p = visiblePipeline(req, req.params.id);
     if (!p) {
-      res.status(404).json(apiError('pipeline_not_found', 'pipeline not found'));
+      res.status(404).json(timon.kit.apiError('pipeline_not_found', 'pipeline not found'));
       return;
     }
     res.json({ pipeline: p });
   });
 
   app.put('/api/pipelines/:id', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const parsed = parsePipelineUpdateBody(req.body);
-    if (!parsed.ok) { res.status(400).json(apiError('pipeline_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('pipeline_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const existing = visiblePipeline(req, req.params.id);
-    if (!existing) { res.status(404).json(apiError('pipeline_not_found', 'pipeline not found')); return; }
+    if (!existing) { res.status(404).json(timon.kit.apiError('pipeline_not_found', 'pipeline not found')); return; }
     if (rejectReadOnlyPipeline(req, res, existing)) return;
     const { definition, ...rest } = parsed.value;
     const widening = pipelineWideningDenied(req, definition as PipelineDefinition | undefined);
-    if (widening) { res.status(403).json(forbiddenBody(req, { kind: 'override', reason: widening })); return; }
+    if (widening) { res.status(403).json(timon.identity.forbiddenBody(req, { kind: 'override', reason: widening })); return; }
     if (rejectPipelineRedefinition(req, res, existing, definition as PipelineDefinition | undefined)) return;
     try {
-      const updated = updatePipeline(existing.id, { ...rest, ...(definition ? { definition: definition as PipelineDefinition } : {}) });
-      emitAutomationEvent({ kind: 'pipeline_updated', pipeline: updated, origin: automationOriginOf(req) });
+      const updated = timon.kanban.updatePipeline(existing.id, { ...rest, ...(definition ? { definition: definition as PipelineDefinition } : {}) });
+      timon.kanban.emitAutomationEvent({ kind: 'pipeline_updated', pipeline: updated, origin: timon.kanban.automationOriginOf(req) });
       res.json({ pipeline: updated });
     } catch (err) {
-      res.status(400).json(apiError('pipeline_refused', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(timon.kit.apiError('pipeline_refused', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
   app.delete('/api/pipelines/:id', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const existing = visiblePipeline(req, req.params.id);
-    if (!existing) { res.status(404).json(apiError('pipeline_not_found', 'pipeline not found')); return; }
+    if (!existing) { res.status(404).json(timon.kit.apiError('pipeline_not_found', 'pipeline not found')); return; }
     if (rejectReadOnlyPipeline(req, res, existing)) return;
-    deletePipeline(existing.id);
-    emitAutomationEvent({ kind: 'pipeline_deleted', pipeline: existing, origin: automationOriginOf(req) });
+    timon.kanban.deletePipeline(existing.id);
+    timon.kanban.emitAutomationEvent({ kind: 'pipeline_deleted', pipeline: existing, origin: timon.kanban.automationOriginOf(req) });
     res.json({ ok: true });
   });
 
   app.post('/api/pipelines/:id/run', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const parsed = parsePipelineRunBody(req.body);
-    if (!parsed.ok) { res.status(400).json(apiError('pipeline_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('pipeline_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const target = visiblePipeline(req, req.params.id);
-    if (!target) { res.status(404).json(apiError('pipeline_not_found', 'pipeline not found')); return; }
+    if (!target) { res.status(404).json(timon.kit.apiError('pipeline_not_found', 'pipeline not found')); return; }
     // Each step opens a card on its agent's project: the role a card created
     // by hand needs there (`launch`), so a reader of X sees X's pipeline and
     // may not start it.
@@ -720,9 +678,9 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // not orchestrate `coder` cannot make it work through a pipeline either. A
     // person or an operator has no list (`delegatingAgent` is null).
     for (const step of target.definition.steps) {
-      const refusal = delegationRefusal(req, step.agent);
+      const refusal = timon.identity.delegationRefusal(req, step.agent);
       if (refusal) {
-        res.status(403).json(apiError('orchestration_denied', `pipeline run refused: step ${step.id}: ${refusal}`, { detail: `step ${step.id}: ${refusal}` }));
+        res.status(403).json(timon.kit.apiError('orchestration_denied', `pipeline run refused: step ${step.id}: ${refusal}`, { detail: `step ${step.id}: ${refusal}` }));
         return;
       }
     }
@@ -730,9 +688,9 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // by hand takes (`POST /api/tasks`), before `runPipeline` writes the run.
     // Without it, a pipeline was the way around that guard.
     for (const step of target.definition.steps) {
-      const refusal = taskOverrideDenied(req, { ...step }, step.agent);
+      const refusal = timon.kanban.taskOverrideDenied(req, { ...step }, step.agent);
       if (refusal) {
-        res.status(403).json(forbiddenBody(req, { kind: 'override', reason: `step ${step.id}: ${refusal}` }));
+        res.status(403).json(timon.identity.forbiddenBody(req, { kind: 'override', reason: `step ${step.id}: ${refusal}` }));
         return;
       }
     }
@@ -741,27 +699,27 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // row stayed NULL and its tasks took an inherited owner.
     const owner = pipelineAccountOf(req);
     try {
-      const result = runPipeline(target.id, parsed.value.input ?? {}, owner !== undefined ? { ownerUserId: owner } : {});
-      const pipeline = getPipeline(target.id);
+      const result = timon.kanban.runPipeline(target.id, parsed.value.input ?? {}, owner !== undefined ? { ownerUserId: owner } : {});
+      const pipeline = timon.kanban.getPipeline(target.id);
       if (pipeline) {
-        emitAutomationEvent({
+        timon.kanban.emitAutomationEvent({
           kind: 'pipeline_run_started', pipeline, run: result,
-          ownerUserId: owner ?? pipeline.owner_user_id, origin: automationOriginOf(req),
+          ownerUserId: owner ?? pipeline.owner_user_id, origin: timon.kanban.automationOriginOf(req),
         });
       }
       res.status(201).json(result);
     } catch (err) {
-      res.status(400).json(apiError('pipeline_run_failed', (err as Error).message, { detail: (err as Error).message }));
+      res.status(400).json(timon.kit.apiError('pipeline_run_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
   app.get('/api/pipelines/runs/:runId', (req, res) => {
     // Someone else's run answers like a missing one: its input and steps are theirs.
-    const run = dbApi.getPipelineRun(req.params.runId);
-    const viewer = viewerFromRequest(req);
-    const status = run && pipelineRunVisibleTo(run, viewer) ? getRunStatus(run.id, viewer) : null;
+    const run = timon.kanban.db.getPipelineRun(req.params.runId);
+    const viewer = timon.identity.viewerFromRequest(req);
+    const status = run && timon.kanban.pipelineRunVisibleTo(run, viewer) ? timon.kanban.getRunStatus(run.id, viewer) : null;
     if (!status) {
-      res.status(404).json(apiError('pipeline_run_not_found', 'run not found'));
+      res.status(404).json(timon.kit.apiError('pipeline_run_not_found', 'run not found'));
       return;
     }
     res.json(status);
@@ -770,7 +728,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   app.get('/api/tasks', (req, res) => {
     // `TODO` as input = deprecated alias of `PENDING` (see normalizeTaskStatusInput).
     const status = typeof req.query.status === 'string'
-      ? normalizeTaskStatusInput(req.query.status)
+      ? timon.kanban.normalizeTaskStatusInput(req.query.status)
       : undefined;
     const full = req.query.full === '1' || req.query.full === 'true';
     // A lighter read for a screen that needs less than the board, over the
@@ -780,7 +738,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (req.query.view !== undefined) {
       const parsed = TaskListViewSchema.safeParse(req.query.view);
       if (!parsed.success) {
-        res.status(400).json(apiError('view_invalid', `view must be one of: ${TaskListViewSchema.options.join(', ')}`));
+        res.status(400).json(timon.kit.apiError('view_invalid', `view must be one of: ${TaskListViewSchema.options.join(', ')}`));
         return;
       }
       view = parsed.data;
@@ -788,9 +746,9 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // Tasks implementing one TO DO idea: what its detail dialog lists.
     let todoId: number | null = null;
     if (req.query.todo_id !== undefined) {
-      const parsed = TodoIdSchema.safeParse(Number(req.query.todo_id));
+      const parsed = timon.kanban.TodoIdSchema.safeParse(Number(req.query.todo_id));
       if (typeof req.query.todo_id !== 'string' || !parsed.success) {
-        res.status(400).json(apiError('todo_id_invalid', 'todo_id must be a positive integer'));
+        res.status(400).json(timon.kit.apiError('todo_id_invalid', 'todo_id must be a positive integer'));
         return;
       }
       todoId = parsed.data;
@@ -801,7 +759,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (req.query.project !== undefined && req.query.project !== '') {
       const parsed = ProjectSlugSchema.safeParse(req.query.project);
       if (!parsed.success) {
-        res.status(400).json(apiError('project_invalid', 'project must be a project slug'));
+        res.status(400).json(timon.kit.apiError('project_invalid', 'project must be a project slug'));
         return;
       }
       project = parsed.data;
@@ -810,7 +768,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (req.query.limit !== undefined && req.query.limit !== '') {
       limit = parseDoneLimit(req.query.limit);
       if (limit === null) {
-        res.status(400).json(apiError('limit_invalid', 'limit must be a positive integer'));
+        res.status(400).json(timon.kit.apiError('limit_invalid', 'limit must be a positive integer'));
         return;
       }
     }
@@ -820,7 +778,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (req.query.done_project !== undefined && req.query.done_project !== '') {
       const parsed = ProjectSlugSchema.safeParse(req.query.done_project);
       if (!parsed.success) {
-        res.status(400).json(apiError('done_project_invalid', 'done_project must be a project slug'));
+        res.status(400).json(timon.kit.apiError('done_project_invalid', 'done_project must be a project slug'));
         return;
       }
       doneProject = parsed.data;
@@ -828,8 +786,8 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const doneQuery = typeof req.query.done_q === 'string' ? req.query.done_q.trim().slice(0, 200) : '';
     // Filters, order and windows run in SQL (`task-list-query.ts`): the board
     // polls this route, and reading the whole table froze the daemon.
-    const viewer = viewerFromRequest(req);
-    const scope = scopedDb(viewer);
+    const viewer = timon.identity.viewerFromRequest(req);
+    const scope = timon.kanban.scopedDb(viewer);
     const storedStatus = status as TaskStatus | undefined;
     const byAgent = project !== null || doneProject !== null ? agentProjectMap() : null;
     const projectMatch = (slug: string): ProjectMatch => ({
@@ -845,14 +803,14 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (view === 'deps') {
       // Id, title and the status the board shows: the whole list, none of
       // its enrichment (backends, links, chains) the picker never reads.
-      const heads = listScopedTaskHeads(listScope)
+      const heads = timon.kanban.listScopedTaskHeads(listScope)
         .map((h) => (BOARD_STATUSES.includes(h.status) ? h : { ...h, status: 'DONE' as TaskStatus }));
       res.json({ tasks: heads, view: 'deps' });
       return;
     }
     const doneWindow = doneLimit === null || view === 'queue'
       ? null
-      : listTaskWindow(listScope, doneLimit, {
+      : timon.kanban.listTaskWindow(listScope, doneLimit, {
         agent: doneAgent,
         project: doneProject === null ? null : projectMatch(doneProject),
         query: doneQuery ? doneTaskFilter(null, null, undefined, doneQuery) : null,
@@ -866,12 +824,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       tasks = cut?.tasks ?? windowed;
     } else if (view === 'queue') {
       // No closed task, so no chain to walk: only what the rail shows.
-      tasks = listQueuedTasks(listScope);
+      tasks = timon.kanban.listQueuedTasks(listScope);
     } else if (limit !== null) {
-      cut = listTasksCut(listScope, limit);
+      cut = timon.kanban.listTasksCut(listScope, limit);
       tasks = cut.tasks.map(boardStatusRow);
     } else {
-      tasks = listScopedTasks(listScope).map(boardStatusRow);
+      tasks = timon.kanban.listScopedTasks(listScope).map(boardStatusRow);
     }
     // Effective backend + model per task (override → role → config → default),
     // resolved on the server side because the client does not have the agent config. Cache shared
@@ -885,12 +843,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     };
     // One lookup for the whole reply: the links are read once, and the
     // iterations of one chain share their root's walk.
-    const listChain = dbApi.verificationChainLookup();
+    const listChain = timon.kanban.db.verificationChainLookup();
     // Only the number: the card shows a paperclip, the dialog reads the list.
-    const attachmentCounts = countTaskAttachments(tasks);
+    const attachmentCounts = timon.kanban.countTaskAttachments(tasks);
     // Over every task the viewer reads (stored status aside), not the filtered
     // list: a todo_id or project filter must not hide a task's dependents.
-    const rows = withDependents(tasks, listLinkRows(viewer, storedStatus, tasks.map((t) => t.id)));
+    const rows = withDependents(tasks, timon.kanban.listLinkRows(viewer, storedStatus, tasks.map((t) => t.id)));
     const pending = readablePendingPermissions(rows, scope);
     // A chain waiting for a person's approval: the card's pill, read once.
     const approvals = pendingApprovalsByTask();
@@ -916,13 +874,13 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
         ...withPendingPermission(t, pending),
         ...withDispatchWait(t),
         // A user pipeline's merge may follow a doc step, which `listChain` does not walk through.
-        ...(codeAwaitsMerge(t, (root) => (dbApi.gateDefinitionOf(t).builtin ? listChain(root) : dbApi.listChainSteps(root)),
-          (dep) => dbApi.gateDefinitionOf(dep)) ? { awaiting_merge: true } : {}),
+        ...(timon.kanban.codeAwaitsMerge(t, (root) => (timon.kanban.db.gateDefinitionOf(t).builtin ? listChain(root) : timon.kanban.db.listChainSteps(root)),
+          (dep) => timon.kanban.db.gateDefinitionOf(dep)) ? { awaiting_merge: true } : {}),
         ...approvalOf(t.id),
         ...personOf(t.id),
         // Only on a chain merged into an integration branch: 'integrated'
         // until that branch lands, then 'landed' (or 'closed').
-        ...(usesIntegrationBranch(t.integration_mode) ? { landing: chainLanding(t) } : {}),
+        ...(timon.forge.usesIntegrationBranch(t.integration_mode) ? { landing: timon.forge.chainLanding(t) } : {}),
       };
     });
     res.json({
@@ -934,12 +892,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   });
 
   app.post('/api/tasks', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     // After the right, like the update: a refused caller learns nothing of the shape.
-    const parsed = parseTaskCreateBody(req.body);
-    if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
-    const r = createTaskFromBody(req, parsed.value);
+    const parsed = timon.kanban.parseTaskCreateBody(req.body);
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    const r = timon.kanban.createTaskFromBody(req, parsed.value);
     res.status(r.status).json(r.json);
   });
 
@@ -948,7 +906,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   app.get('/api/series/:id/fallbacks', (req, res) => {
     const seriesId = seriesForRolesRoute(req, res);
     if (!seriesId) return;
-    res.json({ series_id: seriesId, fallbacks: listSeriesFallbackRules(seriesId) });
+    res.json({ series_id: seriesId, fallbacks: timon.kanban.listSeriesFallbackRules(seriesId) });
   });
 
   /** Sets a fallback rule and applies it, unless `apply: false` (see `setSeriesFallbackRule`). */
@@ -956,9 +914,9 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const seriesId = seriesForRolesRoute(req, res);
     if (!seriesId || seriesLlmDenied(req, res, seriesId, 'fallback')) return;
     try {
-      res.json(await setSeriesFallbackRule(seriesId, (req.body ?? {}) as FallbackRuleInput));
+      res.json(await timon.kanban.setSeriesFallbackRule(seriesId, (req.body ?? {}) as FallbackRuleInput));
     } catch (err) {
-      if (err instanceof SeriesServiceError) { res.status(400).json(apiError('series_rule_refused', err.message, { detail: err.message })); return; }
+      if (err instanceof timon.kanban.SeriesServiceError) { res.status(400).json(timon.kit.apiError('series_rule_refused', err.message, { detail: err.message })); return; }
       throw err;
     }
   });
@@ -967,11 +925,11 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const seriesId = seriesForRolesRoute(req, res);
     if (!seriesId) return;
     const group = groupQuery(req);
-    if (group === null) { res.status(400).json(apiError('series_group_invalid', 'group must be a single string')); return; }
+    if (group === null) { res.status(400).json(timon.kit.apiError('series_group_invalid', 'group must be a single string')); return; }
     try {
-      res.json({ series_id: seriesId, fallbacks: clearSeriesFallbackRule(seriesId, req.params.scope, group) });
+      res.json({ series_id: seriesId, fallbacks: timon.kanban.clearSeriesFallbackRule(seriesId, req.params.scope, group) });
     } catch (err) {
-      if (err instanceof SeriesServiceError) { res.status(400).json(apiError('series_rule_refused', err.message, { detail: err.message })); return; }
+      if (err instanceof timon.kanban.SeriesServiceError) { res.status(400).json(timon.kit.apiError('series_rule_refused', err.message, { detail: err.message })); return; }
       throw err;
     }
   });
@@ -980,16 +938,16 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   app.get('/api/series/:id/roles', (req, res) => {
     const seriesId = seriesForRolesRoute(req, res);
     if (!seriesId) return;
-    res.json({ series_id: seriesId, roles: listSeriesRoleChoices(seriesId) });
+    res.json({ series_id: seriesId, roles: timon.kanban.listSeriesRoleChoices(seriesId) });
   });
 
   app.put('/api/series/:id/roles', (req, res) => {
     const seriesId = seriesForRolesRoute(req, res);
     if (!seriesId || seriesLlmDenied(req, res, seriesId, 'role')) return;
     try {
-      res.json({ series_id: seriesId, roles: setSeriesRoleChoice(seriesId, req.body) });
+      res.json({ series_id: seriesId, roles: timon.kanban.setSeriesRoleChoice(seriesId, req.body) });
     } catch (err) {
-      if (err instanceof SeriesServiceError) { res.status(400).json(apiError('series_rule_refused', err.message, { detail: err.message })); return; }
+      if (err instanceof timon.kanban.SeriesServiceError) { res.status(400).json(timon.kit.apiError('series_rule_refused', err.message, { detail: err.message })); return; }
       throw err;
     }
   });
@@ -998,11 +956,11 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const seriesId = seriesForRolesRoute(req, res);
     if (!seriesId) return;
     const group = groupQuery(req);
-    if (group === null) { res.status(400).json(apiError('series_group_invalid', 'group must be a single string')); return; }
+    if (group === null) { res.status(400).json(timon.kit.apiError('series_group_invalid', 'group must be a single string')); return; }
     try {
-      res.json({ series_id: seriesId, roles: clearSeriesRoleChoice(seriesId, req.params.scope, group) });
+      res.json({ series_id: seriesId, roles: timon.kanban.clearSeriesRoleChoice(seriesId, req.params.scope, group) });
     } catch (err) {
-      if (err instanceof SeriesServiceError) { res.status(400).json(apiError('series_rule_refused', err.message, { detail: err.message })); return; }
+      if (err instanceof timon.kanban.SeriesServiceError) { res.status(400).json(timon.kit.apiError('series_rule_refused', err.message, { detail: err.message })); return; }
       throw err;
     }
   });
@@ -1024,9 +982,9 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
    */
   app.post('/api/tasks/close', (req, res) => {
     // Identity, then the right, then the shape (TODO #787), like the PUT.
-    const auth = requireAuth(req, res);
+    const auth = timon.identity.requireAuth(req, res);
     if (!auth) return;
-    const parsed = parseTaskCloseBody(req.body);
+    const parsed = timon.kanban.parseTaskCloseBody(req.body);
     const explicitId = parsed.ok && typeof parsed.value.id === 'string' ? parsed.value.id.trim() : '';
     const claimedMission = parsed.ok
       ? (typeof parsed.value.mission_id === 'string' ? parsed.value.mission_id.trim() : '') || req.header('X-TIMON-Mission') || ''
@@ -1034,17 +992,17 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // Closing the task one's own mission runs needs no `kanban:write`. Its
     // mission is the token's binding: the header and `mission_id` only say
     // which mission the caller claims, so a claim elsewhere needs the right.
-    const ownTaskId = parsed.ok ? ownMissionTaskId(req) : null;
+    const ownTaskId = parsed.ok ? timon.kanban.ownMissionTaskId(req) : null;
     const ownClose = ownTaskId !== null && (explicitId
       ? explicitId === ownTaskId
       : !claimedMission || claimedMission === auth.missionId);
-    if (!ownClose && rejectIfDenied(req, res, 'kanban:write')) return;
-    if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!ownClose && timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const body = parsed.value;
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
     const outcome = body.outcome ?? 'done';
     if (outcome !== 'done' && outcome !== 'failed') {
-      res.status(400).json(apiError('task_outcome_invalid', `invalid outcome "${String(body.outcome)}" (expected: done | failed)`));
+      res.status(400).json(timon.kit.apiError('task_outcome_invalid', `invalid outcome "${String(body.outcome)}" (expected: done | failed)`));
       return;
     }
     // Resolution by mission: no id to copy, the first cause of a failed
@@ -1053,12 +1011,12 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (!taskId) {
       const missionId = claimedMission || (ownClose ? auth.missionId ?? '' : '');
       if (!missionId) {
-        res.status(400).json(apiError('task_close_target_missing', 'no task id, and no mission to resolve one from (X-TIMON-Mission absent)'));
+        res.status(400).json(timon.kit.apiError('task_close_target_missing', 'no task id, and no mission to resolve one from (X-TIMON-Mission absent)'));
         return;
       }
-      const resolved = dbApi.getTaskByMission(missionId);
+      const resolved = timon.kanban.db.getTaskByMission(missionId);
       if (!resolved) {
-        res.status(404).json(apiError('mission_has_no_task', `no task attached to mission ${missionId}`));
+        res.status(404).json(timon.kit.apiError('mission_has_no_task', `no task attached to mission ${missionId}`));
         return;
       }
       taskId = resolved.id;
@@ -1067,46 +1025,46 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // through `dbApi`, which does not know the viewer. Without this second pass, the
     // closing would be the only path of this file ignoring the partitioning.
     const task = scope.getTask(taskId);
-    if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
-    if (rejectCrossProject(req, res, task)) return;
+    if (!task) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, task)) return;
     // Someone else's card of a shared project: closing it is an edit, a review
     // verdict or a merge sha an approval. The mission closing its own card is
     // spared, as it is the right.
     const approves = (body.verdict !== undefined && body.verdict !== null) || body.merged_sha !== undefined;
-    if (!ownClose && rejectTaskProjectRole(req, res, task, approves ? 'approve' : 'edit')) return;
+    if (!ownClose && timon.kanban.rejectTaskProjectRole(req, res, task, approves ? 'approve' : 'edit')) return;
 
     if (outcome === 'failed') {
       const reason = (typeof body.reason === 'string' ? body.reason
         : typeof body.blocked_reason === 'string' ? body.blocked_reason : '').trim();
       if (!reason) {
-        res.status(400).json(apiError('task_reason_required', 'reason is required to mark a task as failed'));
+        res.status(400).json(timon.kit.apiError('task_reason_required', 'reason is required to mark a task as failed'));
         return;
       }
-      closeTask(scope.getTask, task, 'BLOCKED', { blockedReason: reason, byPerson: isPersonAuth(req.auth) });
+      timon.kanban.closeTask(scope.getTask, task, 'BLOCKED', { blockedReason: reason, byPerson: timon.identity.isPersonAuth(req.auth) });
       res.json({ task: scope.getTask(taskId) });
       return;
     }
 
     const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
     if (!comment) {
-      res.status(400).json(apiError('task_comment_required', 'comment is required to mark a task as done'));
+      res.status(400).json(timon.kit.apiError('task_comment_required', 'comment is required to mark a task as done'));
       return;
     }
     // A user pipeline step's contract first: it may carry the verdict and the
     // sha, which then go through the same checks as the closing's own.
-    const step = checkStepClose(req, task, {
+    const step = timon.kanban.checkStepClose(req, task, {
       output: body.output,
       comment,
       verdict: typeof body.verdict === 'string' ? body.verdict : null,
       mergedSha: typeof body.merged_sha === 'string' ? body.merged_sha : task.merged_commit_sha,
     });
-    if (!step.ok) { res.status(step.error.status).json(stepCloseErrorBody(step.error)); return; }
+    if (!step.ok) { res.status(step.error.status).json(timon.kanban.stepCloseErrorBody(step.error)); return; }
     const accepted = step.accepted;
     let verdict: 'pass' | 'changes_requested' | null = null;
     // A checked contract judged the verdict against the step's own values.
     if (!accepted && body.verdict !== undefined && body.verdict !== null) {
       if (body.verdict !== 'pass' && body.verdict !== 'changes_requested') {
-        res.status(400).json(apiError('task_verdict_invalid', `invalid verdict "${String(body.verdict)}" (expected: pass | changes_requested)`));
+        res.status(400).json(timon.kit.apiError('task_verdict_invalid', `invalid verdict "${String(body.verdict)}" (expected: pass | changes_requested)`));
         return;
       }
       verdict = body.verdict;
@@ -1114,18 +1072,18 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const mergedShaIn: unknown = accepted?.mergedSha && accepted.mergedSha !== task.merged_commit_sha ? accepted.mergedSha : body.merged_sha;
     if (mergedShaIn !== undefined) {
       if (typeof mergedShaIn !== 'string' || !MERGED_SHA_RE.test(mergedShaIn)) {
-        res.status(400).json(apiError('sha_invalid', 'merged_sha must be 7-40 hex chars'));
+        res.status(400).json(timon.kit.apiError('sha_invalid', 'merged_sha must be 7-40 hex chars'));
         return;
       }
-      const shaRefusal = mergedShaRefusal(task, mergedShaIn);
-      if (shaRefusal) { res.status(409).json(apiError('sha_not_in_base', shaRefusal, { sha: mergedShaIn, base: task.base_branch ?? '' })); return; }
+      const shaRefusal = timon.kanban.mergedShaRefusal(task, mergedShaIn);
+      if (shaRefusal) { res.status(409).json(timon.kit.apiError('sha_not_in_base', shaRefusal, { sha: mergedShaIn, base: task.base_branch ?? '' })); return; }
     }
     const declaredSha = typeof mergedShaIn === 'string' ? mergedShaIn : null;
-    if (rejectUnprovenClose(res, task, effectiveMergeSha(task, declaredSha, comment))) return;
+    if (rejectUnprovenClose(res, task, timon.kanban.effectiveMergeSha(task, declaredSha, comment))) return;
     if (typeof mergedShaIn === 'string') {
       // Set BEFORE the status: the merge guard refuses DONE on a
       // type='merge' task without a sha, and the reverse order degrades the transition into BLOCKED.
-      dbApi.setTaskMergedSha(taskId, mergedShaIn);
+      timon.kanban.db.setTaskMergedSha(taskId, mergedShaIn);
       // The gate must inspect the SHA just persisted, not the earlier snapshot.
       task.merged_commit_sha = mergedShaIn;
     }
@@ -1133,13 +1091,13 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // the truncation of everything that follows. It is not doubled if the agent has
     // already written it itself. A checked review states the verdict its proof read.
     const doneComment = accepted
-      ? withVerdictLine(comment, accepted.verdict)
+      ? timon.kanban.withVerdictLine(comment, accepted.verdict)
       : verdict && !/^verdict\s*[:=]/i.test(comment)
         ? `verdict: ${verdict}\n\n${comment}`
         : comment;
     // Stored before the status, like the sha: `task_done` readers find it.
-    if (accepted) dbApi.setTaskStepOutput(taskId, accepted.stepId, accepted.output);
-    closeTask(scope.getTask, task, 'DONE', { doneComment, summary: parseSummary(body.summary) });
+    if (accepted) timon.kanban.db.setTaskStepOutput(taskId, accepted.stepId, accepted.output);
+    timon.kanban.closeTask(scope.getTask, task, 'DONE', { doneComment, summary: parseSummary(body.summary) });
     res.json({ task: scope.getTask(taskId) });
   });
 
@@ -1157,34 +1115,34 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
    * lands its whole job instead: `markIntegrationMerged`.
    */
   app.post('/api/tasks/:id/mark-merged', async (req, res) => {
-    if (!requireAuth(req, res)) return;
+    if (!timon.identity.requireAuth(req, res)) return;
     // A human gesture of the board: no exception for a mission (TODO #787).
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const params = z.object({ id: z.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
-    if (!params.success) { res.status(400).json(apiError('task_invalid', 'Invalid task identifier.')); return; }
-    const parsed = parseMarkMergedBody(req.body);
-    if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return; }
+    const parsed = timon.kanban.parseMarkMergedBody(req.body);
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const rawSha = parsed.value.sha;
     if (typeof rawSha !== 'string' || !MERGED_SHA_RE.test(rawSha)) {
-      res.status(400).json(apiError('sha_invalid', 'sha must be a commit id (7 to 40 hex characters).'));
+      res.status(400).json(timon.kit.apiError('sha_invalid', 'sha must be a commit id (7 to 40 hex characters).'));
       return;
     }
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
     const task = scope.getTask(params.data.id);
-    if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
-    if (rejectCrossProject(req, res, task)) return;
-    if (rejectTaskProjectRole(req, res, task, 'approve')) return;
+    if (!task) { res.status(404).json(timon.kit.apiError('task_not_found', 'Task not found.')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, task)) return;
+    if (timon.kanban.rejectTaskProjectRole(req, res, task, 'approve')) return;
     if (task.type !== 'code' && task.type !== 'merge') {
-      res.status(400).json(apiError('task_not_mergeable', 'Only a code or merge task can be marked merged.'));
+      res.status(400).json(timon.kit.apiError('task_not_mergeable', 'Only a code or merge task can be marked merged.'));
       return;
     }
-    if (usesIntegrationBranch(task.integration_mode)) {
+    if (timon.forge.usesIntegrationBranch(task.integration_mode)) {
       try {
         await markIntegrationMerged(req, res, task, rawSha.toLowerCase(), parsed.value.comment, deps);
       } catch (err) {
         // Not echoed: an unexpected failure may quote a path of this machine.
         console.error(`[kanban] marking ${task.id} merged failed: ${(err as Error).message}`);
-        if (!res.headersSent) res.status(500).json(apiError('task_mark_merged_failed', 'The task could not be marked merged.'));
+        if (!res.headersSent) res.status(500).json(timon.kit.apiError('task_mark_merged_failed', 'The task could not be marked merged.'));
       }
       return;
     }
@@ -1192,19 +1150,19 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const doneUnmerged = task.status === 'DONE' && !task.merged_commit_sha;
     if (task.status !== 'BLOCKED' && !doneUnmerged) {
       res.status(409).json(task.status === 'DONE' && task.merged_commit_sha
-        ? apiError('task_already_merged', `The task is already merged (${task.merged_commit_sha}).`, { sha: task.merged_commit_sha })
-        : apiError('task_not_blocked', task.merged_commit_sha
+        ? timon.kit.apiError('task_already_merged', `The task is already merged (${task.merged_commit_sha}).`, { sha: task.merged_commit_sha })
+        : timon.kit.apiError('task_not_blocked', task.merged_commit_sha
           ? `The task is already merged (${task.merged_commit_sha}).`
           : 'Only a blocked task, or a done one without a merge commit, can be marked merged.'));
       return;
     }
     const sha = rawSha.toLowerCase();
-    const found = shaInBase(taskRepo(task), task.base_branch, sha);
+    const found = timon.kanban.shaInBase(timon.kanban.taskRepo(task), task.base_branch, sha);
     if (found === 'not_contained') {
-      res.status(409).json(apiError('sha_not_in_base', `Commit ${sha} is not in ${task.base_branch} of this repository. Check the sha of the merge.`, { sha, base: task.base_branch ?? '' }));
+      res.status(409).json(timon.kit.apiError('sha_not_in_base', `Commit ${sha} is not in ${task.base_branch} of this repository. Check the sha of the merge.`, { sha, base: task.base_branch ?? '' }));
       return;
     }
-    dbApi.setTaskMergedSha(task.id, sha);
+    timon.kanban.db.setTaskMergedSha(task.id, sha);
     task.merged_commit_sha = sha;
     const note = found === 'contained'
       ? `Marked as merged outside Timon: ${sha} (found in ${task.base_branch}).`
@@ -1212,17 +1170,17 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const comment = parsed.value.comment?.trim();
     const report = comment ? `${note}\n\n${comment}` : note;
     if (doneUnmerged) {
-      dbApi.appendTaskDoneComment(task.id, report);
+      timon.kanban.db.appendTaskDoneComment(task.id, report);
       // The close already ran its chain: the TO DO idea it realises only lands now.
       try {
-        applyTodoClosure(task);
+        timon.kanban.applyTodoClosure(task);
       } catch (err) {
         console.error(`[kanban] TO DO closure failed for ${task.id}: ${(err as Error).message}`);
       }
     } else {
-      closeTask(scope.getTask, task, 'DONE', { doneComment: report });
+      timon.kanban.closeTask(scope.getTask, task, 'DONE', { doneComment: report });
     }
-    auditRequest(req, 'task.mark_merged', `${task.id} ${sha}`);
+    timon.identity.auditRequest(req, 'task.mark_merged', `${task.id} ${sha}`);
     res.json({ task: scope.getTask(task.id), verified: found === 'contained' });
   });
 
@@ -1240,48 +1198,48 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
    * cannot see answers the same, so the refusal confirms nothing.
    */
   app.post('/api/tasks/:id/attach-series', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const params = z.object({ id: z.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
-    if (!params.success) { res.status(400).json(apiError('task_invalid', 'Invalid task identifier.')); return; }
-    const parsed = parseAttachSeriesBody(req.body);
-    if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return; }
+    const parsed = timon.kanban.parseAttachSeriesBody(req.body);
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const named = parsed.value.series;
-    if (!named || !SeriesParamSchema.safeParse({ id: named }).success) {
-      res.status(400).json(apiError('series_invalid', 'series must be a series id, a pilot mission id or "current".'));
+    if (!named || !timon.kanban.SeriesParamSchema.safeParse({ id: named }).success) {
+      res.status(400).json(timon.kit.apiError('series_invalid', 'series must be a series id, a pilot mission id or "current".'));
       return;
     }
-    const viewer = viewerFromRequest(req);
-    const scope = scopedDb(viewer);
+    const viewer = timon.identity.viewerFromRequest(req);
+    const scope = timon.kanban.scopedDb(viewer);
     const task = scope.getTask(params.data.id);
-    if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
-    if (rejectCrossProject(req, res, task)) return;
-    if (rejectTaskProjectRole(req, res, task, 'edit')) return;
+    if (!task) { res.status(404).json(timon.kit.apiError('task_not_found', 'Task not found.')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, task)) return;
+    if (timon.kanban.rejectTaskProjectRole(req, res, task, 'edit')) return;
     // A mission-bound token IS its mission; the header is only a claim (`pilotMissionOf`).
     const tokenMission = req.auth?.kind === 'api-token' ? req.auth.missionId : undefined;
     const raw = named === 'current' ? (tokenMission ?? req.header('X-TIMON-Mission') ?? '').trim() : named;
     if (!raw) {
-      res.status(400).json(apiError('series_invalid', 'series "current" needs a mission: call from inside one, or name the series.'));
+      res.status(400).json(timon.kit.apiError('series_invalid', 'series "current" needs a mission: call from inside one, or name the series.'));
       return;
     }
-    const notFound = () => res.status(404).json(apiError('series_not_found', `Series ${raw} not found: name a series id or the id of the mission piloting it.`));
-    const known = dbApi.seriesIdForMission(raw);
+    const notFound = () => res.status(404).json(timon.kit.apiError('series_not_found', `Series ${raw} not found: name a series id or the id of the mission piloting it.`));
+    const known = timon.kanban.db.seriesIdForMission(raw);
     const seriesId = known ?? (scope.getMission(raw) ? raw : null);
     if (!seriesId || !seriesVisible(req, seriesId)) { notFound(); return; }
-    const pilotId = (known ? dbApi.seriesPilotMission(known) : null) ?? seriesId;
+    const pilotId = (known ? timon.kanban.db.seriesPilotMission(known) : null) ?? seriesId;
     // The stored pilot seeds follow-up agents on its backend (TIM-0082): a
     // restricted caller may only name a pilot it can see.
     const pilot = scope.getMission(pilotId);
     if (!pilot) { notFound(); return; }
     if (pilot.task_id) {
-      res.status(400).json(apiError('series_pilot_is_task', `Mission ${pilot.id} runs a task: a series is piloted by the mission that plans it.`));
+      res.status(400).json(timon.kit.apiError('series_pilot_is_task', `Mission ${pilot.id} runs a task: a series is piloted by the mission that plans it.`));
       return;
     }
     // Only what the caller sees moves: someone else's follow-up keeps its row.
-    const lineage = (dbApi.listTaskLineage(task.id) ?? []).filter((t) => scope.getTask(t.id));
+    const lineage = (timon.kanban.db.listTaskLineage(task.id) ?? []).filter((t) => scope.getTask(t.id));
     const ids = lineage.map((t) => t.id);
-    dbApi.attachTasksToSeries(ids, seriesId, pilot.id);
-    auditRequest(req, 'task.attach_series', `${task.id} series:${seriesId} pilot:${pilot.id} tasks:${ids.length}`);
+    timon.kanban.db.attachTasksToSeries(ids, seriesId, pilot.id);
+    timon.identity.auditRequest(req, 'task.attach_series', `${task.id} series:${seriesId} pilot:${pilot.id} tasks:${ids.length}`);
     res.json({ series_id: seriesId, pilot_mission_id: pilot.id, attached: ids, task: scope.getTask(task.id) });
   });
 
@@ -1290,73 +1248,73 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   // It is the PUT's requeue with its refusals, minus everything that is not a
   // retry: the chain (iteration, root, group, series, worktree) is not touched.
   app.post('/api/tasks/:id/retry', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const params = z.object({ id: z.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
-    if (!params.success) { res.status(400).json(apiError('task_invalid', 'Invalid task identifier.')); return; }
-    const parsed = parseTaskRetryBody(req.body ?? {});
-    if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return; }
+    const parsed = timon.kanban.parseTaskRetryBody(req.body ?? {});
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const body = parsed.value;
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
     const task = scope.getTask(params.data.id);
-    if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
-    if (rejectCrossProject(req, res, task)) return;
+    if (!task) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, task)) return;
     if (task.status !== 'BLOCKED') {
-      res.status(409).json(apiError('task_retry_not_blocked',
+      res.status(409).json(timon.kit.apiError('task_retry_not_blocked',
         `task refused: only a BLOCKED task can be retried, this one is ${task.status}`, { status: task.status }));
       return;
     }
     if ((body.backend_override === undefined) !== (body.model_override === undefined)) {
       const detail = 'backend and model go together: pass both, or neither';
-      res.status(400).json(apiError('task_field_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('task_field_invalid', detail, { detail }));
       return;
     }
-    const backendError = backendRefusal(body);
-    if (backendError) { res.status(400).json(apiError('task_field_invalid', backendError, { detail: backendError })); return; }
+    const backendError = timon.kanban.backendRefusal(body);
+    if (backendError) { res.status(400).json(timon.kit.apiError('task_field_invalid', backendError, { detail: backendError })); return; }
     if (body.backend_override !== undefined) {
-      const slugs = backendCatalog().find((b) => b.id === body.backend_override)?.models.map((m) => m.slug) ?? [];
+      const slugs = timon.kanban.backendCatalog().find((b) => b.id === body.backend_override)?.models.map((m) => m.slug) ?? [];
       if (slugs.length > 0 && !slugs.includes(body.model_override ?? '')) {
         const detail = `model "${body.model_override}" is not a model of backend "${body.backend_override}" (available: ${slugs.join(' | ')})`;
-        res.status(400).json(apiError('task_field_invalid', detail, { detail }));
+        res.status(400).json(timon.kit.apiError('task_field_invalid', detail, { detail }));
         return;
       }
     }
     const reassigned = body.agent_name !== undefined && body.agent_name !== task.agent_name;
     if (reassigned) {
-      const refusal = delegationRefusal(req, body.agent_name!);
+      const refusal = timon.identity.delegationRefusal(req, body.agent_name!);
       if (refusal) {
-        res.status(403).json(apiError('orchestration_denied', `task refused: ${refusal}`, { detail: refusal }));
+        res.status(403).json(timon.kit.apiError('orchestration_denied', `task refused: ${refusal}`, { detail: refusal }));
         return;
       }
     }
     const agent = body.agent_name ?? task.agent_name;
     // A retry starts the card again: on its project, and on the project of the
     // agent that will run it (its new one when reassigned).
-    if (rejectTaskProjectRole(req, res, task, 'launch')) return;
-    if (rejectTaskLaunch(req, res, task.project, agent)) return;
-    const overrideRefusal = taskOverrideDenied(req, body, agent, reassigned ? task : null, task);
+    if (timon.kanban.rejectTaskProjectRole(req, res, task, 'launch')) return;
+    if (timon.kanban.rejectTaskLaunch(req, res, task.project, agent)) return;
+    const overrideRefusal = timon.kanban.taskOverrideDenied(req, body, agent, reassigned ? task : null, task);
     if (overrideRefusal) {
-      forbidden(req, res, { kind: 'override', reason: overrideRefusal });
+      timon.identity.forbidden(req, res, { kind: 'override', reason: overrideRefusal });
       return;
     }
     if (reassigned && (task.type === 'code' || task.type === 'merge')) {
-      const detail = taskWorkspaceRefusal({ project: task.project, agent_name: agent }, agentCwd(agent));
-      if (detail) { res.status(400).json(apiError('task_field_invalid', detail, { detail })); return; }
+      const detail = timon.kanban.taskWorkspaceRefusal({ project: task.project, agent_name: agent }, timon.kanban.agentCwd(agent));
+      if (detail) { res.status(400).json(timon.kit.apiError('task_field_invalid', detail, { detail })); return; }
     }
     // Same budget as a requeue through the PUT: an agent's retry of a task that
     // keeps dying is refused, a person's resets it.
-    const retrier = delegatingAgent(req);
+    const retrier = timon.kanban.delegatingAgent(req);
     if (retrier !== null) {
-      const refusal = agentRequeueRefusal(task, reassigned || body.backend_override !== undefined);
+      const refusal = timon.kanban.agentRequeueRefusal(task, reassigned || body.backend_override !== undefined);
       if (refusal) {
-        auditRequest(req, 'task.requeue_refused', task.id);
-        res.status(409).json(apiError('crash_loop', refusal, { detail: refusal }));
+        timon.identity.auditRequest(req, 'task.requeue_refused', task.id);
+        res.status(409).json(timon.kit.apiError('crash_loop', refusal, { detail: refusal }));
         return;
       }
     }
     if (rejectCappedRequeue(req, res, task)) return;
     if (reassigned || body.backend_override !== undefined) {
-      dbApi.updateTask(task.id, {
+      timon.kanban.db.updateTask(task.id, {
         agentName: body.agent_name,
         backendOverride: body.backend_override,
         modelOverride: body.model_override,
@@ -1364,19 +1322,19 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     }
     // Clears the blocked reason, the interruption cause and the quota wait with
     // the status, so the dispatcher no longer holds the task for the reopening.
-    dbApi.updateTaskStatus(task.id, 'PENDING');
-    if (retrier === null) dbApi.resetTaskRequeues(task.id);
-    auditRequest(req, 'task.retry', `${task.id}${reassigned ? ` agent:${agent}` : ''}${body.backend_override ? ` backend:${body.backend_override}` : ''}`);
+    timon.kanban.db.updateTaskStatus(task.id, 'PENDING');
+    if (retrier === null) timon.kanban.db.resetTaskRequeues(task.id);
+    timon.identity.auditRequest(req, 'task.retry', `${task.id}${reassigned ? ` agent:${agent}` : ''}${body.backend_override ? ` backend:${body.backend_override}` : ''}`);
     res.json({ task: scope.getTask(task.id) });
   });
 
   app.get('/api/tasks/:id', (req, res) => {
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
     const task = scope.getTask(req.params.id);
-    if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (!task) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
     const { backend, model, runner } = taskExecution(task);
     // Inherited ones included: an iteration works with its root's files.
-    const attachments = taskAttachmentsWithInherited(task).map(publicTaskAttachment);
+    const attachments = timon.kanban.taskAttachmentsWithInherited(task).map(timon.kanban.publicTaskAttachment);
     res.json({ task: {
       ...task, effective_backend: backend, effective_model: model, attachments,
       ...(runner ? { run_by: runner } : {}),
@@ -1390,35 +1348,35 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   app.put('/api/tasks/:id', (req, res, next) => {
     // Identity, then the right, then the shape (TODO #752): a caller refused
     // learns nothing of the body's shape nor of the task's existence.
-    if (!requireAuth(req, res)) return;
-    const parsed = parseTaskUpdateBody(req.body);
+    if (!timon.identity.requireAuth(req, res)) return;
+    const parsed = timon.kanban.parseTaskUpdateBody(req.body);
     // Without `kanban:write`, a mission may still close the task it runs
     // (`timon task done` / `block`): `POST /api/tasks/close` lets it, and a
     // task its owner can no longer close would hang IN_PROGRESS.
-    const ownClose = parsed.ok && isClosingOnly(parsed.value) && isOwnMissionTask(req, req.params.id);
-    if (!ownClose && rejectIfDenied(req, res, 'kanban:write')) return;
-    if (!parsed.ok) { res.status(400).json(apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    const ownClose = parsed.ok && timon.kanban.isClosingOnly(parsed.value) && timon.kanban.isOwnMissionTask(req, req.params.id);
+    if (!ownClose && timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
     const body = parsed.value;
-    const scope = scopedDb(viewerFromRequest(req));
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
     const task = scope.getTask(req.params.id);
-    if (!task) { res.status(404).json(apiError('not_found', 'not found')); return; }
-    if (rejectCrossProject(req, res, task)) return;
+    if (!task) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, task)) return;
     // An empty override means none: stored as '', it would pass for a requeue
     // correction while the dispatcher runs the task on the same LLM (TIM-0065).
     if (body.backend_override === '') body.backend_override = null;
     if (body.model_override === '') body.model_override = null;
     // Re-assigning is delegating, same list as at creation. Before any write.
     if (typeof body.agent_name === 'string' && body.agent_name !== task.agent_name) {
-      const refusal = delegationRefusal(req, body.agent_name);
+      const refusal = timon.identity.delegationRefusal(req, body.agent_name);
       if (refusal) {
-        res.status(403).json(apiError('orchestration_denied', `task refused: ${refusal}`, { detail: refusal }));
+        res.status(403).json(timon.kit.apiError('orchestration_denied', `task refused: ${refusal}`, { detail: refusal }));
         return;
       }
     }
     const reassigned = typeof body.agent_name === 'string' && body.agent_name !== task.agent_name;
-    const overrideRefusal = taskOverrideDenied(req, body, body.agent_name ?? task.agent_name, reassigned ? task : null, task);
+    const overrideRefusal = timon.kanban.taskOverrideDenied(req, body, body.agent_name ?? task.agent_name, reassigned ? task : null, task);
     if (overrideRefusal) {
-      forbidden(req, res, { kind: 'override', reason: overrideRefusal });
+      timon.identity.forbidden(req, res, { kind: 'override', reason: overrideRefusal });
       return;
     }
     // The role on the card's project: an edit, a start when it goes back to the
@@ -1426,114 +1384,114 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // allow it too), an approval when it records a merge. The mission closing
     // its own card is spared.
     if (!ownClose) {
-      const restarts = reassigned || (normalizeTaskStatusInput(body.status) === 'PENDING' && task.status !== 'PENDING');
+      const restarts = reassigned || (timon.kanban.normalizeTaskStatusInput(body.status) === 'PENDING' && task.status !== 'PENDING');
       const action = typeof body.merged_commit_sha === 'string' ? 'approve' : restarts ? 'launch' : 'edit';
-      if (rejectTaskProjectRole(req, res, task, action)) return;
-      if (action === 'launch' && rejectTaskLaunch(req, res, task.project, reassigned ? body.agent_name as string : task.agent_name)) return;
+      if (timon.kanban.rejectTaskProjectRole(req, res, task, action)) return;
+      if (action === 'launch' && timon.kanban.rejectTaskLaunch(req, res, task.project, reassigned ? body.agent_name as string : task.agent_name)) return;
     }
     // A task that keeps dying must not be replayed by its pilot forever
     // (TIM-0065, crash-loop.ts). `null` = a human or an operator.
-    const requeue = normalizeTaskStatusInput(body.status) === 'PENDING' && task.status === 'BLOCKED';
-    const requeuer = requeue ? delegatingAgent(req) : null;
+    const requeue = timon.kanban.normalizeTaskStatusInput(body.status) === 'PENDING' && task.status === 'BLOCKED';
+    const requeuer = requeue ? timon.kanban.delegatingAgent(req) : null;
     if (requeue && requeuer !== null) {
-      const refusal = agentRequeueRefusal(task, isCorrection(task, body));
+      const refusal = timon.kanban.agentRequeueRefusal(task, timon.kanban.isCorrection(task, body));
       if (refusal) {
-        auditRequest(req, 'task.requeue_refused', task.id);
-        res.status(409).json(apiError('crash_loop', refusal, { detail: refusal }));
+        timon.identity.auditRequest(req, 'task.requeue_refused', task.id);
+        res.status(409).json(timon.kit.apiError('crash_loop', refusal, { detail: refusal }));
         return;
       }
     }
-    if (normalizeTaskStatusInput(body.status) === 'PENDING' && task.status !== 'PENDING') {
+    if (timon.kanban.normalizeTaskStatusInput(body.status) === 'PENDING' && task.status !== 'PENDING') {
       if (rejectCappedRequeue(req, res, task)) return;
     }
     // A running task put back in the queue while its mission still runs: the
     // next tick would launch a second agent in the same worktree (TODO #1263,
     // night of 29/11/2026). Stopping the mission is what frees the task.
-    if (normalizeTaskStatusInput(body.status) === 'PENDING' && task.status === 'IN_PROGRESS'
-      && task.mission_id && isRunning(task.mission_id)) {
-      res.status(409).json(apiError('task_mission_running',
+    if (timon.kanban.normalizeTaskStatusInput(body.status) === 'PENDING' && task.status === 'IN_PROGRESS'
+      && task.mission_id && timon.kanban.isRunning(task.mission_id)) {
+      res.status(409).json(timon.kit.apiError('task_mission_running',
         `task refused: mission ${task.mission_id} is still running this task; stop that mission first, then put the task back in the queue`));
       return;
     }
     // Before any write, like the delegation check: a refused link changes nothing.
-    const todo = parseTodoLink(req, body.todo_id);
+    const todo = timon.kanban.parseTodoLink(req, body.todo_id);
     if (!todo.ok) { res.status(todo.status).json(todo.body); return; }
     const base = body.base?.trim();
     if (base !== undefined) {
-      if (taskBaseInUse(task.id)) {
+      if (timon.kanban.taskBaseInUse(task.id)) {
         const detail = 'The worktree is being prepared. Its base cannot change during checkout.';
-        res.status(409).json(apiError('task_field_invalid', detail, { detail }));
+        res.status(409).json(timon.kit.apiError('task_field_invalid', detail, { detail }));
         return;
       }
-      const status = normalizeTaskStatusInput(body.status) ?? task.status;
+      const status = timon.kanban.normalizeTaskStatusInput(body.status) ?? task.status;
       if ((task.status !== 'PENDING' && task.status !== 'BLOCKED') || (status !== 'PENDING' && status !== 'BLOCKED')
         || task.worktree_path || task.merged_commit_sha || body.merged_commit_sha !== undefined) {
         const detail = 'Only a pending or blocked task without a worktree or merge commit can change its base.';
-        res.status(409).json(apiError('task_field_invalid', detail, { detail }));
+        res.status(409).json(timon.kit.apiError('task_field_invalid', detail, { detail }));
         return;
       }
-      if (!isPlausibleGitRef(base)) {
-        res.status(400).json(apiError('task_base_invalid', `base "${base}" is not a plausible git ref`, { base }));
+      if (!timon.kanban.isPlausibleGitRef(base)) {
+        res.status(400).json(timon.kit.apiError('task_base_invalid', `base "${base}" is not a plausible git ref`, { base }));
         return;
       }
-      const detail = taskIntegrationBaseRefusal({
+      const detail = timon.kanban.taskIntegrationBaseRefusal({
         ...task, agent_name: body.agent_name ?? task.agent_name, deps: body.deps ?? task.deps,
       }, base, scope.getTask);
-      if (detail) { res.status(400).json(apiError('task_field_invalid', detail, { detail })); return; }
+      if (detail) { res.status(400).json(timon.kit.apiError('task_field_invalid', detail, { detail })); return; }
     }
     // The merge sha's shape and base, checked with the rest: every refusal
     // comes before the first write, so a 400 or 409 leaves the task untouched.
     let sha = typeof body.merged_commit_sha === 'string' ? body.merged_commit_sha : null;
     if (sha !== null) {
       if (!/^[0-9a-f]{7,40}$/i.test(sha)) {
-        res.status(400).json(apiError('sha_invalid', 'merged_commit_sha must be 7-40 hex chars'));
+        res.status(400).json(timon.kit.apiError('sha_invalid', 'merged_commit_sha must be 7-40 hex chars'));
         return;
       }
-      const shaRefusal = mergedShaRefusal(task, sha);
-      if (shaRefusal) { res.status(409).json(apiError('sha_not_in_base', shaRefusal, { sha, base: task.base_branch ?? '' })); return; }
+      const shaRefusal = timon.kanban.mergedShaRefusal(task, sha);
+      if (shaRefusal) { res.status(409).json(timon.kit.apiError('sha_not_in_base', shaRefusal, { sha, base: task.base_branch ?? '' })); return; }
     }
     // A user pipeline step's contract, on the closing to DONE only: the sha it
     // hands over goes through the checks above as if the body had sent it.
-    const closingDone = normalizeTaskStatusInput(body.status) === 'DONE' && task.status !== 'DONE';
+    const closingDone = timon.kanban.normalizeTaskStatusInput(body.status) === 'DONE' && task.status !== 'DONE';
     let accepted: Extract<ReturnType<typeof checkStepClose>, { ok: true }>['accepted'] = null;
     if (body.output !== undefined && !closingDone) {
       const detail = 'output is only read when the call closes the task as DONE';
-      res.status(400).json(apiError('step_output_unexpected', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('step_output_unexpected', detail, { detail }));
       return;
     }
     if (closingDone) {
-      const step = checkStepClose(req, task, {
+      const step = timon.kanban.checkStepClose(req, task, {
         output: body.output,
         comment: body.done_comment ?? task.done_comment,
         verdict: null,
         mergedSha: sha ?? task.merged_commit_sha,
       });
-      if (!step.ok) { res.status(step.error.status).json(stepCloseErrorBody(step.error)); return; }
+      if (!step.ok) { res.status(step.error.status).json(timon.kanban.stepCloseErrorBody(step.error)); return; }
       accepted = step.accepted;
       if (accepted?.mergedSha && accepted.mergedSha !== task.merged_commit_sha && sha === null) {
         if (!/^[0-9a-f]{7,40}$/i.test(accepted.mergedSha)) {
-          res.status(400).json(apiError('sha_invalid', 'merged_commit_sha must be 7-40 hex chars'));
+          res.status(400).json(timon.kit.apiError('sha_invalid', 'merged_commit_sha must be 7-40 hex chars'));
           return;
         }
-        const shaRefusal = mergedShaRefusal(task, accepted.mergedSha);
-        if (shaRefusal) { res.status(409).json(apiError('sha_not_in_base', shaRefusal, { sha: accepted.mergedSha, base: task.base_branch ?? '' })); return; }
+        const shaRefusal = timon.kanban.mergedShaRefusal(task, accepted.mergedSha);
+        if (shaRefusal) { res.status(409).json(timon.kit.apiError('sha_not_in_base', shaRefusal, { sha: accepted.mergedSha, base: task.base_branch ?? '' })); return; }
         sha = accepted.mergedSha;
       }
     }
-    if (closingDone && rejectUnprovenClose(res, task, effectiveMergeSha(task, sha, body.done_comment))) return;
+    if (closingDone && rejectUnprovenClose(res, task, timon.kanban.effectiveMergeSha(task, sha, body.done_comment))) return;
     // See creation: a non-numeric scheduled_at would go into the database as is.
-    const sched = validateScheduledAt(body.scheduled_at);
+    const sched = timon.kanban.validateScheduledAt(body.scheduled_at);
     if (!sched.ok) {
-      res.status(400).json(apiError('scheduled_at_invalid', sched.error, { detail: sched.error }));
+      res.status(400).json(timon.kit.apiError('scheduled_at_invalid', sched.error, { detail: sched.error }));
       return;
     }
     // See creation: an unknown backend would be dropped at dispatch silently.
-    const backendError = backendRefusal(body);
-    if (backendError) { res.status(400).json(apiError('task_field_invalid', backendError, { detail: backendError })); return; }
+    const backendError = timon.kanban.backendRefusal(body);
+    if (backendError) { res.status(400).json(timon.kit.apiError('task_field_invalid', backendError, { detail: backendError })); return; }
     let type: TaskType | undefined;
     if (body.type !== undefined) {
-      if (!isTaskType(body.type)) {
-        res.status(400).json(apiError('task_type_invalid', `invalid type "${body.type}"`, { type: String(body.type) }));
+      if (!timon.kanban.isTaskType(body.type)) {
+        res.status(400).json(timon.kit.apiError('task_type_invalid', `invalid type "${body.type}"`, { type: String(body.type) }));
         return;
       }
       type = body.type;
@@ -1541,27 +1499,27 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     const nextType = type ?? task.type;
     if ((reassigned || nextType !== task.type) && (nextType === 'code' || nextType === 'merge')) {
       const agent = body.agent_name ?? task.agent_name;
-      const detail = taskWorkspaceRefusal({ project: task.project, agent_name: agent }, agentCwd(agent));
-      if (detail) { res.status(400).json(apiError('task_field_invalid', detail, { detail })); return; }
+      const detail = timon.kanban.taskWorkspaceRefusal({ project: task.project, agent_name: agent }, timon.kanban.agentCwd(agent));
+      if (detail) { res.status(400).json(timon.kit.apiError('task_field_invalid', detail, { detail })); return; }
     }
-    const schedWarning = checkScheduledAtPlausibility(sched.value, Date.now());
+    const schedWarning = timon.kanban.checkScheduledAtPlausibility(sched.value, Date.now());
     if (schedWarning) console.warn(`[tasks] ${schedWarning}`);
 
     const writes = (): void => {
       // ── Writes: every refusal of the request is above. ──
-      if (base !== undefined) dbApi.setTaskBaseBranch(req.params.id, base);
+      if (base !== undefined) timon.kanban.db.setTaskBaseBranch(req.params.id, base);
       // The merge sha goes BEFORE any status transition: the merge guard
       // (dbApi.updateTaskStatus) refuses DONE on a type='merge' task without
       // merged_commit_sha. Lets the direct API/MCP paths close in one call.
       if (sha !== null) {
-        dbApi.setTaskMergedSha(req.params.id, sha);
+        timon.kanban.db.setTaskMergedSha(req.params.id, sha);
         // The gate receives this snapshot, loaded before the SHA was persisted.
         task.merged_commit_sha = sha;
       }
       // Written before the status: a task linked and closed in the same call must
       // already carry its idea when `task_done` fires.
-      if (todo.value !== undefined) dbApi.setTaskTodoId(req.params.id, todo.value);
-      const nextStatus = normalizeTaskStatusInput(body.status);
+      if (todo.value !== undefined) timon.kanban.db.setTaskTodoId(req.params.id, todo.value);
+      const nextStatus = timon.kanban.normalizeTaskStatusInput(body.status);
       // Only a nonblank reason can replace an existing block and cancel its retry.
       // A client may send null to leave the reason unchanged.
       const replacesBlock = nextStatus === 'BLOCKED' && task.status === 'BLOCKED' && !!body.blocked_reason?.trim();
@@ -1572,23 +1530,23 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
         if (nextStatus === 'DONE' || nextStatus === 'BLOCKED') {
           // A checked review states the verdict its proof read; its output is
           // stored before the status, like the sha.
-          if (nextStatus === 'DONE' && accepted) dbApi.setTaskStepOutput(req.params.id, accepted.stepId, accepted.output);
+          if (nextStatus === 'DONE' && accepted) timon.kanban.db.setTaskStepOutput(req.params.id, accepted.stepId, accepted.output);
           // Whatever the call carries a comment or not (`timon task done
           // --output-file` with none): the evaluator and the dependency gate
           // read the verdict from the comment alone.
           const doneComment = nextStatus === 'DONE' && accepted
-            ? withVerdictLine(body.done_comment ?? task.done_comment ?? '', accepted.verdict) || undefined
+            ? timon.kanban.withVerdictLine(body.done_comment ?? task.done_comment ?? '', accepted.verdict) || undefined
             : body.done_comment ?? undefined;
-          closeTask(scope.getTask, task, nextStatus, {
+          timon.kanban.closeTask(scope.getTask, task, nextStatus, {
             doneComment,
             blockedReason: body.blocked_reason ?? undefined,
             summary: parseSummary(body.done_summary),
             // Only a browser session: an agent, the CLI or a plugin blocking a
             // task still hands it to the pilot.
-            byPerson: isPersonAuth(req.auth),
+            byPerson: timon.identity.isPersonAuth(req.auth),
           });
         } else {
-          dbApi.updateTaskStatus(req.params.id, nextStatus as Parameters<typeof dbApi.updateTaskStatus>[1], {
+          timon.kanban.db.updateTaskStatus(req.params.id, nextStatus as Parameters<typeof dbApi.updateTaskStatus>[1], {
             blockedReason: body.blocked_reason,
             doneComment: body.done_comment,
           });
@@ -1602,7 +1560,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
           body.extra_allowed_tools !== undefined || type !== undefined ||
           'backend_override' in body || 'model_override' in body || 'permission_mode_override' in body ||
           'fallback_backend_override' in body || 'fallback_model_override' in body || 'preamble' in body) {
-        dbApi.updateTask(req.params.id, {
+        timon.kanban.db.updateTask(req.params.id, {
           title: body.title,
           description: body.description,
           agentName: body.agent_name,
@@ -1622,23 +1580,23 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
           permissionModeOverride: body.permission_mode_override,
           clearPermissionMode: body.clear_permission_mode === true,
           // `null` puts the full preamble back, the default is stored as nothing.
-          ...('preamble' in body ? { preamble: preambleToStore(body.preamble) } : {}),
+          ...('preamble' in body ? { preamble: timon.kanban.preambleToStore(body.preamble) } : {}),
         });
       }
       // After `updateTask`, so a `scheduled_at` in the same body cannot bring an
       // agent's requeue forward past its backoff.
       if (requeue) {
-        if (requeuer === null) dbApi.resetTaskRequeues(req.params.id);
+        if (requeuer === null) timon.kanban.db.resetTaskRequeues(req.params.id);
         else {
-          const delay = agentRequeueDelayMs(task);
-          if (delay > 0) dbApi.deferTask(req.params.id, Date.now() + delay);
+          const delay = timon.kanban.agentRequeueDelayMs(task);
+          if (delay > 0) timon.kanban.db.deferTask(req.params.id, Date.now() + delay);
         }
       }
     };
     // A task based on a landed branch, reopened, waits for a cleanup deleting
     // that branch to finish (`landing-lock.ts`), or the cleanup reads it
     // reopened and keeps the branch.
-    const nextStatusForLock = normalizeTaskStatusInput(body.status);
+    const nextStatusForLock = timon.kanban.normalizeTaskStatusInput(body.status);
     const reopens = !!task.base_branch && task.status === 'DONE' && !!nextStatusForLock && nextStatusForLock !== 'DONE';
     const answer = (): void => {
       res.json({
@@ -1647,7 +1605,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
       });
     };
     if (reopens) {
-      withLandingBranchLock(task.base_branch!, writes).then(answer, next);
+      timon.forge.withLandingBranchLock(task.base_branch!, writes).then(answer, next);
       return;
     }
     writes();
@@ -1655,32 +1613,32 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
   });
 
   app.delete('/api/tasks/:id', (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     const params = z.object({ id: z.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
-    if (!params.success) { res.status(400).json(apiError('task_invalid', 'Invalid task identifier.')); return; }
+    if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return; }
     const chainFlag = z.enum(['0', '1', 'true', 'false']).optional().safeParse(req.query.chain);
-    if (!chainFlag.success) { res.status(400).json(apiError('chain_invalid', 'chain must be 1 or 0.')); return; }
+    if (!chainFlag.success) { res.status(400).json(timon.kit.apiError('chain_invalid', 'chain must be 1 or 0.')); return; }
     const chain = chainFlag.data === '1' || chainFlag.data === 'true';
     try {
-      const scope = scopedDb(viewerFromRequest(req));
+      const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
       const task = scope.getTask(params.data.id);
-      if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return; }
-      if (rejectCrossProject(req, res, task)) return;
-      if (rejectTaskProjectRole(req, res, task, 'edit')) return;
-      const outcome = dbApi.deleteTask(params.data.id, {
+      if (!task) { res.status(404).json(timon.kit.apiError('task_not_found', 'Task not found.')); return; }
+      if (timon.kanban.rejectCrossProject(req, res, task)) return;
+      if (timon.kanban.rejectTaskProjectRole(req, res, task, 'edit')) return;
+      const outcome = timon.kanban.db.deleteTask(params.data.id, {
         chain,
         // A chain reaching into another project stops there, like one
         // reaching into someone else's tasks, or into a project where the
         // caller's role allows no edit.
-        canDelete: (t) => scope.getTask(t.id) !== undefined && crossProjectRefusal(req, t) === null
-          && projectRoleRefusal(req, taskProjectOf(t), 'edit') === null,
+        canDelete: (t) => scope.getTask(t.id) !== undefined && timon.kanban.crossProjectRefusal(req, t) === null
+          && timon.kanban.projectRoleRefusal(req, timon.kanban.taskProjectOf(t), 'edit') === null,
       });
       if (outcome.result === 'deleted') { res.json({ ok: true, deleted: outcome.chain }); return; }
       res.status(outcome.result === 'not_found' ? 404 : outcome.result === 'forbidden' ? 403 : 409)
         .json(deleteRefusal(outcome, params.data.id, (id) => scope.getTask(id) !== undefined));
     } catch {
-      res.status(500).json(apiError('task_delete_failed', 'Unable to delete the task. Please try again.'));
+      res.status(500).json(timon.kit.apiError('task_delete_failed', 'Unable to delete the task. Please try again.'));
     }
   });
 }

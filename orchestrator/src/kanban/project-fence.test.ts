@@ -24,6 +24,7 @@ const { db, dbApi } = await import('../db.js');
 const { agentDir } = await import('../paths.js');
 const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
+await import('../../tests/helpers/board.js');
 const { registerRoutes: kanban } = await import('../../../plugins/kanban/src/routes.js');
 const { registerRoutes: kanbanCode } = await import('../../../plugins/kanban-code/src/routes.js');
 const { registerAttachmentRoutes } = await import('../../../plugins/kanban/src/attachment-routes.js');

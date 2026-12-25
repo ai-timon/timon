@@ -23,6 +23,7 @@ const { createTestAccount, grantTestPermissions } = await import('../../tests/he
 const { dbApi } = await import('../db.js');
 const { agentDir } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
+await import('../../tests/helpers/board.js');
 const { registerRoutes } = await import('../../../plugins/kanban/src/routes.js');
 const { CLOSED_TASK_STOP_DELAY_MS } = await import('./close-task.js');
 const { registerRoutes: registerTodoRoutes } = await import('../../../plugins/kanban/src/project-todo-routes.js');

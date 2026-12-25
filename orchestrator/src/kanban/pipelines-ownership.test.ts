@@ -15,6 +15,7 @@ import express from 'express';
 import { dbApi } from '../db.js';
 import { createPipeline, getPipeline, listPipelines, seedBundledPipelines, type Pipeline, type PipelineDefinition } from '../pipelines.js';
 import type { RequestAuth } from '../users/identity.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 await import('../../tests/helpers/claude-provider.js');
 

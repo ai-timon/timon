@@ -19,6 +19,7 @@ import { getHost } from '../host/index.js';
 import { ghCredentialsStamp, type GhLoginOutcome } from '../host/gh.js';
 import type { ExecOpts, ExecResult } from '../host/types.js';
 import { ACCOUNT_CHECK_MS, forgetPullRequestPages, PAGE_CACHE_MS, watchPullRequestPages } from '../pull-request-page.js';
+import '../../tests/helpers/board.js';
 import { registerExternalPrRoutes } from '../../../plugins/kanban/src/external-pr-routes.js';
 
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'timon-pr-page-')));

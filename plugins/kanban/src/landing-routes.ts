@@ -46,25 +46,15 @@
  * the widget's landing gesture.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { dbApi, type IntegrationRow } from '../../../orchestrator/src/db.js';
-import {
-  integrationView, integrationVisibleTo, listIntegrationViews, previewIntegration, refreshIntegrationChecks,
-  type PreviewDeps,
-} from '../../../orchestrator/src/integration-preview.js';
-import { withJobLinks } from '../../../orchestrator/src/forge-links.js';
-import {
-  isPrRefusal, landIntegrationBranch, withKeptState, type LandDeps, type LandRefusalCode,
-} from '../../../orchestrator/src/integration-land.js';
-import { reconcilePullRequest } from '../../../orchestrator/src/pr-open.js';
-import { resolveSeriesId } from '../../../orchestrator/src/series-service.js';
+import type { z as Zod } from 'zod';
+import type { IntegrationRow } from '../../../orchestrator/src/db.js';
+import type { PreviewDeps } from '../../../orchestrator/src/integration-preview.js';
+import type { LandDeps, LandRefusalCode } from '../../../orchestrator/src/integration-land.js';
 import { refusalBody as prRefusalBody } from './pr-routes.js';
-import {
-  REPAIR_KINDS, requestRepair, withRepairs, type RepairDeps, type RepairRefusalCode,
-} from '../../../orchestrator/src/landing-repair.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { isPersonAuth, rejectIfDenied, requestHasPermission, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
+import type { RepairDeps, RepairRefusalCode } from '../../../orchestrator/src/landing-repair.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const Id = z.string().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/, 'an id');
 
@@ -81,30 +71,30 @@ const PreviewBody = z.object({
 
 const EmptyBody = z.object({}).strict();
 
-const RepairBody = z.object({ kind: z.enum(REPAIR_KINDS) }).strict();
+const RepairBody = z.object({ kind: z.enum(timon.forge.REPAIR_KINDS) }).strict();
 
 const LandBody = z.object({
   title: z.string().trim().min(1).max(256).optional(),
   body: z.string().max(16_000).optional(),
 }).strict();
 
-function zodDetail(err: z.ZodError): string {
+function zodDetail(err: Zod.ZodError): string {
   return err.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
 function invalid(res: Response, detail: string): void {
-  res.status(400).json(apiError('landing_request_invalid', detail, { detail }));
+  res.status(400).json(timon.kit.apiError('landing_request_invalid', detail, { detail }));
 }
 
 /** Auth and the row, through the caller's scope: answers the refusal itself
  *  and returns null when the request stops there. */
 function landingForRoute(req: Request, res: Response): IntegrationRow | null {
-  if (!requireAuth(req, res)) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
   const id = Id.safeParse(req.params.id);
   if (!id.success) { invalid(res, zodDetail(id.error)); return null; }
-  const row = dbApi.getIntegrationById(id.data);
-  if (!row || !integrationVisibleTo(viewerFromRequest(req), row)) {
-    res.status(404).json(apiError('landing_not_found', 'no job with this id'));
+  const row = timon.kanban.db.getIntegrationById(id.data);
+  if (!row || !timon.forge.integrationVisibleTo(timon.identity.viewerFromRequest(req), row)) {
+    res.status(404).json(timon.kit.apiError('landing_not_found', 'no job with this id'));
     return null;
   }
   return row;
@@ -114,10 +104,10 @@ function landingForRoute(req: Request, res: Response): IntegrationRow | null {
 function repairRefusal(code: RepairRefusalCode, reason: string) {
   const params = { detail: reason };
   switch (code) {
-    case 'landing_repair_refused': return apiError('landing_repair_refused', reason, params);
-    case 'landing_repair_cap': return apiError('landing_repair_cap', reason, params);
-    case 'landing_repair_busy': return apiError('landing_repair_busy', reason, params);
-    case 'landing_repair_unavailable': return apiError('landing_repair_unavailable', reason, params);
+    case 'landing_repair_refused': return timon.kit.apiError('landing_repair_refused', reason, params);
+    case 'landing_repair_cap': return timon.kit.apiError('landing_repair_cap', reason, params);
+    case 'landing_repair_busy': return timon.kit.apiError('landing_repair_busy', reason, params);
+    case 'landing_repair_unavailable': return timon.kit.apiError('landing_repair_unavailable', reason, params);
   }
 }
 
@@ -126,19 +116,19 @@ function repairRefusal(code: RepairRefusalCode, reason: string) {
 function landingToLand(req: Request, res: Response): IntegrationRow | null {
   const id = Id.safeParse(req.params.id);
   if (!id.success) { invalid(res, zodDetail(id.error)); return null; }
-  const viewer = viewerFromRequest(req);
+  const viewer = timon.identity.viewerFromRequest(req);
   const notFound = (): null => {
-    res.status(404).json(apiError('landing_not_found', 'no job with this id'));
+    res.status(404).json(timon.kit.apiError('landing_not_found', 'no job with this id'));
     return null;
   };
-  const direct = dbApi.getIntegrationById(id.data);
-  if (direct) return integrationVisibleTo(viewer, direct) ? direct : notFound();
-  const seriesId = resolveSeriesId(id.data, req.header('X-TIMON-Mission') ?? undefined);
-  const rows = seriesId ? dbApi.listIntegrationsBySeries(seriesId).filter((r) => integrationVisibleTo(viewer, r)) : [];
+  const direct = timon.kanban.db.getIntegrationById(id.data);
+  if (direct) return timon.forge.integrationVisibleTo(viewer, direct) ? direct : notFound();
+  const seriesId = timon.kanban.resolveSeriesId(id.data, req.header('X-TIMON-Mission') ?? undefined);
+  const rows = seriesId ? timon.kanban.db.listIntegrationsBySeries(seriesId).filter((r) => timon.forge.integrationVisibleTo(viewer, r)) : [];
   if (rows.length === 0) return notFound();
   if (rows.length > 1) {
     const reason = `the series has several jobs (${rows.map((r) => r.branch).join(', ')}): land one by its id`;
-    res.status(409).json(apiError('landing_refused', reason, { detail: reason }));
+    res.status(409).json(timon.kit.apiError('landing_refused', reason, { detail: reason }));
     return null;
   }
   return rows[0]!;
@@ -149,29 +139,29 @@ function landRefusal(code: LandRefusalCode, reason: string, files?: string[]) {
   const params = { detail: reason };
   const extra = files ? { files } : {};
   switch (code) {
-    case 'landing_refused': return { ...apiError('landing_refused', reason, params), ...extra };
-    case 'landing_busy': return { ...apiError('landing_busy', reason, params), ...extra };
-    case 'landing_job_running': return { ...apiError('landing_job_running', reason, params), ...extra };
-    case 'landing_conflict': return { ...apiError('landing_conflict', reason, params), ...extra };
-    case 'landing_target_dirty': return { ...apiError('landing_target_dirty', reason, params), ...extra };
-    case 'landing_move_failed': return { ...apiError('landing_move_failed', reason, params), ...extra };
+    case 'landing_refused': return { ...timon.kit.apiError('landing_refused', reason, params), ...extra };
+    case 'landing_busy': return { ...timon.kit.apiError('landing_busy', reason, params), ...extra };
+    case 'landing_job_running': return { ...timon.kit.apiError('landing_job_running', reason, params), ...extra };
+    case 'landing_conflict': return { ...timon.kit.apiError('landing_conflict', reason, params), ...extra };
+    case 'landing_target_dirty': return { ...timon.kit.apiError('landing_target_dirty', reason, params), ...extra };
+    case 'landing_move_failed': return { ...timon.kit.apiError('landing_move_failed', reason, params), ...extra };
   }
 }
 
 function failed(res: Response, what: string, err: unknown): void {
   // Not echoed: an unexpected failure may quote a path of this machine.
   console.error(`[kanban] ${what} failed:`, (err as Error).message);
-  res.status(500).json(apiError('landing_request_failed', 'the landing of the job could not be read'));
+  res.status(500).json(timon.kit.apiError('landing_request_failed', 'the landing of the job could not be read'));
 }
 
 export function registerLandingRoutes(app: Router, deps: PreviewDeps & RepairDeps & LandDeps = {}): void {
   app.get('/api/kanban/landings', (req, res) => {
-    if (!requireAuth(req, res)) return;
+    if (!timon.identity.requireAuth(req, res)) return;
     const query = ListQuery.safeParse(req.query);
     if (!query.success) { invalid(res, zodDetail(query.error)); return; }
     try {
-      const viewer = viewerFromRequest(req);
-      res.json({ landings: withKeptState(withRepairs(withJobLinks(listIntegrationViews(query.data, viewer), viewer))) });
+      const viewer = timon.identity.viewerFromRequest(req);
+      res.json({ landings: timon.forge.withKeptState(timon.forge.withRepairs(timon.forge.withJobLinks(timon.forge.listIntegrationViews(query.data, viewer), viewer))) });
     } catch (err) { failed(res, 'listing the landings', err); }
   });
 
@@ -179,7 +169,7 @@ export function registerLandingRoutes(app: Router, deps: PreviewDeps & RepairDep
     const row = landingForRoute(req, res);
     if (!row) return;
     try {
-      const [landing] = withKeptState(withRepairs(withJobLinks([integrationView(row)], viewerFromRequest(req))));
+      const [landing] = timon.forge.withKeptState(timon.forge.withRepairs(timon.forge.withJobLinks([timon.forge.integrationView(row)], timon.identity.viewerFromRequest(req))));
       res.json({ landing });
     } catch (err) { failed(res, 'reading the links of a job', err); }
   });
@@ -190,14 +180,14 @@ export function registerLandingRoutes(app: Router, deps: PreviewDeps & RepairDep
     const body = EmptyBody.safeParse(req.body ?? {});
     if (!body.success) { invalid(res, zodDetail(body.error)); return; }
     try {
-      const out = await refreshIntegrationChecks(row, deps);
+      const out = await timon.forge.refreshIntegrationChecks(row, deps);
       if (!out.ok) {
         // The reason comes from `host/forge.ts`, which masks every credential.
         const status = out.code === 'checks_not_applicable' ? 409 : 502;
-        res.status(status).json(apiError('landing_checks_unavailable', out.reason, { detail: out.reason }));
+        res.status(status).json(timon.kit.apiError('landing_checks_unavailable', out.reason, { detail: out.reason }));
         return;
       }
-      const [landing] = withKeptState(withRepairs(withJobLinks([out.integration], viewerFromRequest(req))));
+      const [landing] = timon.forge.withKeptState(timon.forge.withRepairs(timon.forge.withJobLinks([out.integration], timon.identity.viewerFromRequest(req))));
       res.json({ landing, fresh: out.fresh });
     } catch (err) { failed(res, 'reading the checks of a pull request', err); }
   });
@@ -208,46 +198,46 @@ export function registerLandingRoutes(app: Router, deps: PreviewDeps & RepairDep
     const body = PreviewBody.safeParse(req.body ?? {});
     if (!body.success) { invalid(res, zodDetail(body.error)); return; }
     try {
-      const preview = await previewIntegration(row, {
+      const preview = await timon.forge.previewIntegration(row, {
         ...body.data,
-        prechecks: requestHasPermission(req, 'projects:manage'),
+        prechecks: timon.identity.requestHasPermission(req, 'projects:manage'),
       }, deps);
       res.json(preview);
     } catch (err) { failed(res, 'previewing a pull request', err); }
   });
 
   app.post('/api/kanban/landings/:id/repairs', async (req, res) => {
-    const auth = requireAuth(req, res);
+    const auth = timon.identity.requireAuth(req, res);
     if (!auth) return;
-    if (!isPersonAuth(auth) || !auth.user) {
-      res.status(403).json(apiError('person_required', 'a repair of a pull request is asked for by a signed-in person'));
+    if (!timon.identity.isPersonAuth(auth) || !auth.user) {
+      res.status(403).json(timon.kit.apiError('person_required', 'a repair of a pull request is asked for by a signed-in person'));
       return;
     }
-    if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return;
     const row = landingForRoute(req, res);
     if (!row) return;
     const body = RepairBody.safeParse(req.body ?? {});
     if (!body.success) { invalid(res, zodDetail(body.error)); return; }
     try {
-      const out = await requestRepair(row, body.data.kind, auth.user.id, deps);
+      const out = await timon.forge.requestRepair(row, body.data.kind, auth.user.id, deps);
       if (!out.ok) { res.status(out.status).json(repairRefusal(out.code, out.reason)); return; }
-      auditRequest(req, 'integration.repair_requested', `${row.branch}:${body.data.kind}`);
-      const fresh = dbApi.getIntegrationById(row.id) ?? row;
-      const [landing] = withKeptState(withRepairs(withJobLinks([integrationView(fresh)], viewerFromRequest(req))));
+      timon.identity.auditRequest(req, 'integration.repair_requested', `${row.branch}:${body.data.kind}`);
+      const fresh = timon.kanban.db.getIntegrationById(row.id) ?? row;
+      const [landing] = timon.forge.withKeptState(timon.forge.withRepairs(timon.forge.withJobLinks([timon.forge.integrationView(fresh)], timon.identity.viewerFromRequest(req))));
       res.status(201).json({ repair: out.repair, task_id: out.task_id, landing });
     } catch (err) { failed(res, 'asking for a repair', err); }
   });
   app.post('/api/kanban/landings/:id/land', async (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return;
     const row = landingToLand(req, res);
     if (!row) return;
     const body = LandBody.safeParse(req.body ?? {});
     if (!body.success) { invalid(res, zodDetail(body.error)); return; }
     try {
-      const out = await landIntegrationBranch(row, body.data, deps);
+      const out = await timon.forge.landIntegrationBranch(row, body.data, deps);
       if (!out.ok) {
-        if (isPrRefusal(out)) {
+        if (timon.forge.isPrRefusal(out)) {
           res.status(out.status).json({ ...prRefusalBody(out.code, out.reason), ...(out.checks ? { checks: out.checks } : {}) });
         } else {
           res.status(out.status).json(landRefusal(out.code, out.reason, out.files));
@@ -256,23 +246,23 @@ export function registerLandingRoutes(app: Router, deps: PreviewDeps & RepairDep
       }
       if (!out.already) {
         const event = out.outcome === 'merged' ? 'integration.landed' : out.updated ? 'integration.pr_updated' : 'integration.pr_opened';
-        auditRequest(req, event, row.branch);
+        timon.identity.auditRequest(req, event, row.branch);
       }
-      const fresh = dbApi.getIntegrationById(row.id) ?? row;
-      const [landing] = withKeptState(withRepairs(withJobLinks([integrationView(fresh)], viewerFromRequest(req))));
+      const fresh = timon.kanban.db.getIntegrationById(row.id) ?? row;
+      const [landing] = timon.forge.withKeptState(timon.forge.withRepairs(timon.forge.withJobLinks([timon.forge.integrationView(fresh)], timon.identity.viewerFromRequest(req))));
       res.json({ ...out, landing });
     } catch (err) { failed(res, 'landing a job', err); }
   });
 
   app.post('/api/kanban/landings/:id/reconcile', async (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return;
     const row = landingToLand(req, res);
     if (!row) return;
     const body = EmptyBody.safeParse(req.body ?? {});
     if (!body.success) { invalid(res, zodDetail(body.error)); return; }
     try {
-      const out = await reconcilePullRequest(
+      const out = await timon.forge.reconcilePullRequest(
         { target: 'integration', id: row.id },
         deps.notify && !deps.notifyMerged ? { ...deps, notifyMerged: deps.notify } : deps,
       );
@@ -281,10 +271,10 @@ export function registerLandingRoutes(app: Router, deps: PreviewDeps & RepairDep
         return;
       }
       if (!out.existing) {
-        auditRequest(req, 'integration.pr_reconciled', `${out.repository}#${out.pr.number}`);
+        timon.identity.auditRequest(req, 'integration.pr_reconciled', `${out.repository}#${out.pr.number}`);
       }
-      const fresh = dbApi.getIntegrationById(row.id) ?? row;
-      const [landing] = withKeptState(withRepairs(withJobLinks([integrationView(fresh)], viewerFromRequest(req))));
+      const fresh = timon.kanban.db.getIntegrationById(row.id) ?? row;
+      const [landing] = timon.forge.withKeptState(timon.forge.withRepairs(timon.forge.withJobLinks([timon.forge.integrationView(fresh)], timon.identity.viewerFromRequest(req))));
       res.json({ ...out, landing });
     } catch (err) { failed(res, 'reconciling a pull request', err); }
   });

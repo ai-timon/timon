@@ -14,6 +14,7 @@ import { isAbsolute, join } from 'node:path';
 import { after, test } from 'node:test';
 import express from 'express';
 import { db, dbApi } from '../db.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { registerAttachmentRoutes } from '../../../plugins/kanban/src/attachment-routes.js';
 import {

@@ -22,17 +22,12 @@
  * resolved here, read from the list without another call to the forge.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import {
-  listPullRequests, prepareReview, readPullRequestDiff,
-  type ExternalPrDeps, type ExternalPrRefusal,
-} from '../../../orchestrator/src/external-pr-review.js';
-import { branchGestures } from '../../../orchestrator/src/forge-branch-update.js';
-import { pullRequestLinks } from '../../../orchestrator/src/forge-links.js';
-import { readCheckLog, readPullRequestPage, type PageDeps } from '../../../orchestrator/src/pull-request-page.js';
-import { readProjectIntegration } from '../../../orchestrator/src/project-integration.js';
-import { rejectIfDenied, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
+import type { z as Zod } from 'zod';
+import type { ExternalPrDeps, ExternalPrRefusal } from '../../../orchestrator/src/external-pr-review.js';
+import type { PageDeps } from '../../../orchestrator/src/pull-request-page.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const Params = z.object({
   slug: z.string().min(1).max(100).regex(/^[a-z0-9][a-z0-9._-]*$/i, 'a project slug'),
@@ -54,7 +49,7 @@ const CheckLogQuery = z.object({
   url: z.string().max(500).url().refine((u) => u.startsWith('https://'), 'an https address'),
 });
 
-function zodDetail(err: z.ZodError): string {
+function zodDetail(err: Zod.ZodError): string {
   return err.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
@@ -62,13 +57,13 @@ function zodDetail(err: z.ZodError): string {
 function refusalBody(out: ExternalPrRefusal) {
   const params = { detail: out.reason };
   switch (out.code) {
-    case 'project_not_found': return apiError('project_not_found', out.reason);
-    case 'integration_invalid': return apiError('integration_invalid', out.reason, params);
-    case 'integration_not_pr': return apiError('integration_not_pr', out.reason);
-    case 'pr_repository_unknown': return apiError('pr_repository_unknown', out.reason);
-    case 'forge_read_failed': return apiError('forge_read_failed', out.reason, params);
-    case 'forge_account_mismatch': return apiError('forge_account_mismatch', out.reason, params);
-    case 'pr_review_running': return apiError('pr_review_running', out.reason);
+    case 'project_not_found': return timon.kit.apiError('project_not_found', out.reason);
+    case 'integration_invalid': return timon.kit.apiError('integration_invalid', out.reason, params);
+    case 'integration_not_pr': return timon.kit.apiError('integration_not_pr', out.reason);
+    case 'pr_repository_unknown': return timon.kit.apiError('pr_repository_unknown', out.reason);
+    case 'forge_read_failed': return timon.kit.apiError('forge_read_failed', out.reason, params);
+    case 'forge_account_mismatch': return timon.kit.apiError('forge_account_mismatch', out.reason, params);
+    case 'pr_review_running': return timon.kit.apiError('pr_review_running', out.reason);
   }
 }
 
@@ -76,20 +71,20 @@ type Parsed = { slug: string; number?: number | undefined };
 
 /** Auth, permission and parameters: answers the refusal itself and returns
  *  null when the request stops there. */
-function guard(req: Request, res: Response, body?: z.ZodTypeAny): Parsed | null {
-  if (!requireAuth(req, res)) return null;
-  if (rejectIfDenied(req, res, 'projects:manage')) return null;
+function guard(req: Request, res: Response, body?: Zod.ZodTypeAny): Parsed | null {
+  if (!timon.identity.requireAuth(req, res)) return null;
+  if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return null;
   const params = Params.safeParse(req.params);
   if (!params.success) {
     const detail = zodDetail(params.error);
-    res.status(400).json(apiError('pr_request_invalid', detail, { detail }));
+    res.status(400).json(timon.kit.apiError('pr_request_invalid', detail, { detail }));
     return null;
   }
   if (body) {
     const parsed = body.safeParse(req.body ?? {});
     if (!parsed.success) {
       const detail = zodDetail(parsed.error);
-      res.status(400).json(apiError('pr_request_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('pr_request_invalid', detail, { detail }));
       return null;
     }
   }
@@ -99,14 +94,14 @@ function guard(req: Request, res: Response, body?: z.ZodTypeAny): Parsed | null 
 function failed(res: Response, err: unknown): void {
   // Not echoed: an unexpected failure may quote a path of this machine.
   console.error('[kanban] pull request read failed:', (err as Error).message);
-  res.status(500).json(apiError('pr_read_failed', 'the pull request could not be read'));
+  res.status(500).json(timon.kit.apiError('pr_read_failed', 'the pull request could not be read'));
 }
 
-function query<T>(req: Request, res: Response, schema: z.ZodType<T>): T | null {
+function query<T>(req: Request, res: Response, schema: Zod.ZodType<T>): T | null {
   const parsed = schema.safeParse(req.query);
   if (parsed.success) return parsed.data;
   const detail = zodDetail(parsed.error);
-  res.status(400).json(apiError('pr_request_invalid', detail, { detail }));
+  res.status(400).json(timon.kit.apiError('pr_request_invalid', detail, { detail }));
   return null;
 }
 
@@ -115,14 +110,14 @@ export function registerExternalPrRoutes(app: Router, deps: ExternalPrDeps & Pag
     const p = guard(req, res);
     if (!p) return;
     try {
-      const out = await listPullRequests(p.slug, deps);
+      const out = await timon.forge.listPullRequests(p.slug, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      const links = pullRequestLinks(p.slug, out.repo, out.pulls, viewerFromRequest(req));
-      const setting = readProjectIntegration(p.slug).integration;
+      const links = timon.forge.pullRequestLinks(p.slug, out.repo, out.pulls, timon.identity.viewerFromRequest(req));
+      const setting = timon.forge.readProjectIntegration(p.slug).integration;
       res.json({
         repo: out.repo,
         pulls: out.pulls.map((pull) => ({
-          ...pull, links: links.get(pull.number)!, gestures: branchGestures(out.repo, pull, setting),
+          ...pull, links: links.get(pull.number)!, gestures: timon.forge.branchGestures(out.repo, pull, setting),
         })),
       });
     } catch (err) { failed(res, err); }
@@ -134,7 +129,7 @@ export function registerExternalPrRoutes(app: Router, deps: ExternalPrDeps & Pag
     const q = query(req, res, PageQuery);
     if (!q) return;
     try {
-      const out = await readPullRequestPage(p.slug, p.number, deps, { fresh: q.fresh === '1', updatedAt: q.updated ?? null });
+      const out = await timon.forge.readPullRequestPage(p.slug, p.number, deps, { fresh: q.fresh === '1', updatedAt: q.updated ?? null });
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
       res.json({ pull: out.view, cached: out.cached });
     } catch (err) { failed(res, err); }
@@ -146,11 +141,11 @@ export function registerExternalPrRoutes(app: Router, deps: ExternalPrDeps & Pag
     const q = query(req, res, CheckLogQuery);
     if (!q) return;
     try {
-      const out = await readCheckLog(p.slug, q.url, deps);
+      const out = await timon.forge.readCheckLog(p.slug, q.url, deps);
       if (out.ok) { res.json({ log: out.log }); return; }
       if (out.code === 'check_log_unavailable') {
         // Not a job of the repository's own CI: GitHub keeps no log gh can read.
-        res.status(out.status).json(apiError('forge_read_failed', out.reason, { detail: out.reason }));
+        res.status(out.status).json(timon.kit.apiError('forge_read_failed', out.reason, { detail: out.reason }));
         return;
       }
       res.status(out.status).json(refusalBody(out));
@@ -161,7 +156,7 @@ export function registerExternalPrRoutes(app: Router, deps: ExternalPrDeps & Pag
     const p = guard(req, res);
     if (!p || p.number === undefined) return;
     try {
-      const out = await readPullRequestDiff(p.slug, p.number, deps);
+      const out = await timon.forge.readPullRequestDiff(p.slug, p.number, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
       res.json({ diff: out.diff, truncated: out.truncated });
     } catch (err) { failed(res, err); }
@@ -171,7 +166,7 @@ export function registerExternalPrRoutes(app: Router, deps: ExternalPrDeps & Pag
     const p = guard(req, res, PrepareBody);
     if (!p || p.number === undefined) return;
     try {
-      const out = await prepareReview(p.slug, p.number, deps);
+      const out = await timon.forge.prepareReview(p.slug, p.number, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
       res.json({ review: out.review, brief: out.brief });
     } catch (err) { failed(res, err); }

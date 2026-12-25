@@ -20,14 +20,12 @@
  * dispatcher to cut the same branch, and a series the caller can see.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { MAX_PLAN_BRANCH_CHARS } from '../../../orchestrator/src/plan-landing.js';
-import { openPullRequest, reconcilePullRequest, type PrOpenDeps, type PrOpenRefusalCode } from '../../../orchestrator/src/pr-open.js';
-import { prepareSeriesBranch, type SeriesBranchDeps, type SeriesBranchRefusalCode } from '../../../orchestrator/src/series-integration.js';
-import { resolveSeriesId, SeriesParamSchema, seriesVisibleTo } from '../../../orchestrator/src/series-service.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { rejectIfDenied, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
+import type { z as Zod } from 'zod';
+import type { PrOpenDeps, PrOpenRefusalCode } from '../../../orchestrator/src/pr-open.js';
+import type { SeriesBranchDeps, SeriesBranchRefusalCode } from '../../../orchestrator/src/series-integration.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const PrOpenParams = z.object({
   id: z.string().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/, 'a task or series id'),
@@ -41,10 +39,10 @@ const PrOpenBody = z.object({
 const PrReconcileBody = z.object({}).strict();
 
 const SeriesBranchBody = z.object({
-  branch: z.string().trim().min(1).max(MAX_PLAN_BRANCH_CHARS),
+  branch: z.string().trim().min(1).max(timon.forge.MAX_PLAN_BRANCH_CHARS),
 }).strict();
 
-function zodDetail(err: z.ZodError): string {
+function zodDetail(err: Zod.ZodError): string {
   return err.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
@@ -53,12 +51,12 @@ function zodDetail(err: z.ZodError): string {
 export function refusalBody(code: PrOpenRefusalCode, reason: string) {
   const params = { detail: reason };
   switch (code) {
-    case 'pr_target_not_found': return apiError('pr_target_not_found', reason, params);
-    case 'pr_refused': return apiError('pr_refused', reason, params);
-    case 'pr_open_busy': return apiError('pr_open_busy', reason, params);
-    case 'pr_precheck_failed': return apiError('pr_precheck_failed', reason, params);
-    case 'pr_push_failed': return apiError('pr_push_failed', reason, params);
-    case 'pr_create_failed': return apiError('pr_create_failed', reason, params);
+    case 'pr_target_not_found': return timon.kit.apiError('pr_target_not_found', reason, params);
+    case 'pr_refused': return timon.kit.apiError('pr_refused', reason, params);
+    case 'pr_open_busy': return timon.kit.apiError('pr_open_busy', reason, params);
+    case 'pr_precheck_failed': return timon.kit.apiError('pr_precheck_failed', reason, params);
+    case 'pr_push_failed': return timon.kit.apiError('pr_push_failed', reason, params);
+    case 'pr_create_failed': return timon.kit.apiError('pr_create_failed', reason, params);
   }
 }
 
@@ -66,32 +64,32 @@ export function refusalBody(code: PrOpenRefusalCode, reason: string) {
 function seriesBranchBody(code: SeriesBranchRefusalCode, reason: string) {
   const params = { detail: reason };
   switch (code) {
-    case 'series_not_found': return apiError('series_not_found', reason);
-    case 'series_branch_not_pr': return apiError('series_branch_not_pr', reason, params);
-    case 'series_branch_refused': return apiError('series_branch_refused', reason, params);
-    case 'series_branch_unavailable': return apiError('series_branch_unavailable', reason, params);
-    case 'series_worktree_failed': return apiError('series_worktree_failed', reason, params);
+    case 'series_not_found': return timon.kit.apiError('series_not_found', reason);
+    case 'series_branch_not_pr': return timon.kit.apiError('series_branch_not_pr', reason, params);
+    case 'series_branch_refused': return timon.kit.apiError('series_branch_refused', reason, params);
+    case 'series_branch_unavailable': return timon.kit.apiError('series_branch_unavailable', reason, params);
+    case 'series_worktree_failed': return timon.kit.apiError('series_worktree_failed', reason, params);
   }
 }
 
 export function registerPrRoutes(app: Router, deps: PrOpenDeps & SeriesBranchDeps = {}): void {
   const handler = (target: 'task' | 'series') => async (req: Request, res: Response): Promise<void> => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return;
     const params = PrOpenParams.safeParse(req.params);
     const parsed = PrOpenBody.safeParse(req.body ?? {});
     if (!params.success || !parsed.success) {
       const detail = !params.success ? zodDetail(params.error) : !parsed.success ? zodDetail(parsed.error) : '';
-      res.status(400).json(apiError('pr_request_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('pr_request_invalid', detail, { detail }));
       return;
     }
     let out;
     try {
-      out = await openPullRequest({ target, id: params.data.id, ...parsed.data }, deps);
+      out = await timon.forge.openPullRequest({ target, id: params.data.id, ...parsed.data }, deps);
     } catch (err) {
       // Not echoed: an unexpected failure may quote a path of this machine.
       console.error('[kanban] opening a pull request failed:', (err as Error).message);
-      res.status(500).json(apiError('pr_request_failed', 'the pull request could not be opened'));
+      res.status(500).json(timon.kit.apiError('pr_request_failed', 'the pull request could not be opened'));
       return;
     }
     if (!out.ok) {
@@ -101,28 +99,28 @@ export function registerPrRoutes(app: Router, deps: PrOpenDeps & SeriesBranchDep
       });
       return;
     }
-    auditRequest(req, 'integration.pr_opened', `${out.repository}#${out.pr.number}`);
+    timon.identity.auditRequest(req, 'integration.pr_opened', `${out.repository}#${out.pr.number}`);
     res.json(out);
   };
   app.post('/api/tasks/:id/pull-request', handler('task'));
   app.post('/api/series/:id/pull-request', handler('series'));
 
   const reconcileHandler = (target: 'task' | 'series') => async (req: Request, res: Response): Promise<void> => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return;
     const params = PrOpenParams.safeParse(req.params);
     const parsed = PrReconcileBody.safeParse(req.body ?? {});
     if (!params.success || !parsed.success) {
       const detail = !params.success ? zodDetail(params.error) : !parsed.success ? zodDetail(parsed.error) : '';
-      res.status(400).json(apiError('pr_request_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('pr_request_invalid', detail, { detail }));
       return;
     }
     let out;
     try {
-      out = await reconcilePullRequest({ target, id: params.data.id }, deps);
+      out = await timon.forge.reconcilePullRequest({ target, id: params.data.id }, deps);
     } catch (err) {
       console.error('[kanban] reconciling a pull request failed:', (err as Error).message);
-      res.status(500).json(apiError('pr_request_failed', 'the pull request could not be reconciled'));
+      res.status(500).json(timon.kit.apiError('pr_request_failed', 'the pull request could not be reconciled'));
       return;
     }
     if (!out.ok) {
@@ -130,7 +128,7 @@ export function registerPrRoutes(app: Router, deps: PrOpenDeps & SeriesBranchDep
       return;
     }
     if (!out.existing) {
-      auditRequest(req, 'integration.pr_reconciled', `${out.repository}#${out.pr.number}`);
+      timon.identity.auditRequest(req, 'integration.pr_reconciled', `${out.repository}#${out.pr.number}`);
     }
     res.json(out);
   };
@@ -138,34 +136,34 @@ export function registerPrRoutes(app: Router, deps: PrOpenDeps & SeriesBranchDep
   app.post('/api/series/:id/pull-request/reconcile', reconcileHandler('series'));
 
   app.post('/api/series/:id/integration-branch', async (req: Request, res: Response): Promise<void> => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
-    const params = SeriesParamSchema.safeParse(req.params);
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
+    const params = timon.kanban.SeriesParamSchema.safeParse(req.params);
     const parsed = SeriesBranchBody.safeParse(req.body ?? {});
     if (!params.success || !parsed.success) {
       const detail = !params.success ? 'invalid series identifier' : !parsed.success ? zodDetail(parsed.error) : '';
-      res.status(400).json(apiError('series_branch_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('series_branch_invalid', detail, { detail }));
       return;
     }
-    const seriesId = resolveSeriesId(params.data.id, req.header('X-TIMON-Mission') ?? undefined);
+    const seriesId = timon.kanban.resolveSeriesId(params.data.id, req.header('X-TIMON-Mission') ?? undefined);
     // "Not found" rather than a refusal: a refusal would confirm the series exists.
-    if (!seriesId || !seriesVisibleTo(viewerFromRequest(req), seriesId)) {
-      res.status(404).json(apiError('series_not_found', 'series not found'));
+    if (!seriesId || !timon.kanban.seriesVisibleTo(timon.identity.viewerFromRequest(req), seriesId)) {
+      res.status(404).json(timon.kit.apiError('series_not_found', 'series not found'));
       return;
     }
     let out;
     try {
-      out = await prepareSeriesBranch(seriesId, parsed.data.branch, deps);
+      out = await timon.forge.prepareSeriesBranch(seriesId, parsed.data.branch, deps);
     } catch (err) {
       console.error('[kanban] preparing a series integration branch failed:', (err as Error).message);
-      res.status(500).json(apiError('series_branch_failed', 'the integration branch could not be prepared'));
+      res.status(500).json(timon.kit.apiError('series_branch_failed', 'the integration branch could not be prepared'));
       return;
     }
     if (!out.ok) {
       res.status(out.status).json(seriesBranchBody(out.code, out.reason));
       return;
     }
-    auditRequest(req, 'integration.series_branch', `${out.project}:${out.branch}`);
+    timon.identity.auditRequest(req, 'integration.series_branch', `${out.project}:${out.branch}`);
     res.json(out);
   });
 }

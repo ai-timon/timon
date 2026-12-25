@@ -10,63 +10,52 @@
  * Staging an idea's files also asks for a mission's own token.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { rejectIfDenied, rejectUnlessAny, requestHasPermission, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
-import { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
-import { dbApi, type ProjectTodoRow, type TaskRow } from '../../../orchestrator/src/db.js';
-import { missionProjectOf } from '../../../orchestrator/src/users/mission-shares.js';
-import { missionComesFromTask } from '../../../orchestrator/src/mission-tasks.js';
-import {
-  AttachmentError, AttachmentIdSchema, AttachmentUploadSchema, attachmentHeaders, attachmentStream,
-  deleteTaskAttachment, deleteTodoAttachment, getTaskAttachment, getTodoAttachment, listTodoAttachments,
-  publicTaskAttachment, publicTodoAttachment, saveTaskAttachment, saveTodoAttachment, stageTodoAttachments,
-  taskAttachmentsWithInherited, TaskIdSchema, TodoIdParamSchema, type StoredAttachment,
-} from '../../../orchestrator/src/attachments.js';
-import { apiError } from '../../../orchestrator/src/api-error.js';
+import type { z as Zod } from 'zod';
+import type { ProjectTodoRow, TaskRow } from '../../../orchestrator/src/db.js';
+import type { AttachmentUploadSchema, StoredAttachment } from '../../../orchestrator/src/attachments.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 // The notebook's tile shows the count: tell the client the idea moved.
-import { publishTodoChanged } from '../../../orchestrator/src/kanban/todo-api.js';
-import { agentProject, rejectCrossProject } from '../../../orchestrator/src/kanban/project-fence.js';
-import { rejectProjectRole, rejectTaskProjectRole } from '../../../orchestrator/src/kanban/project-role.js';
 
 const READ_PERMISSIONS = ['kanban:read', 'kanban:write'] as const;
 
-const TaskParams = z.object({ id: TaskIdSchema });
-const TodoParams = z.object({ id: TodoIdParamSchema });
-const AttachmentParams = z.object({ attachmentId: AttachmentIdSchema });
+const TaskParams = z.object({ id: timon.kanban.TaskIdSchema });
+const TodoParams = z.object({ id: timon.kanban.TodoIdParamSchema });
+const AttachmentParams = z.object({ attachmentId: timon.kanban.AttachmentIdSchema });
 
 /** Auth, permission, then the task as the viewer sees it. Answers every
  *  refusal itself; returns the task when the request may go on. */
 function visibleTask(req: Request, res: Response, access: 'read' | 'write'): TaskRow | null {
-  if (!requireAuth(req, res)) return null;
-  if (access === 'write' ? rejectIfDenied(req, res, 'kanban:write') : rejectUnlessAny(req, res, READ_PERMISSIONS)) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
+  if (access === 'write' ? timon.identity.rejectIfDenied(req, res, 'kanban:write') : timon.identity.rejectUnlessAny(req, res, READ_PERMISSIONS)) return null;
   const params = TaskParams.safeParse({ id: req.params.id });
-  if (!params.success) { res.status(400).json(apiError('task_invalid', 'Invalid task identifier.')); return null; }
-  const task = scopedDb(viewerFromRequest(req)).getTask(params.data.id);
-  if (!task) { res.status(404).json(apiError('task_not_found', 'Task not found.')); return null; }
-  if (access === 'write' && rejectCrossProject(req, res, task)) return null;
-  if (access === 'write' && rejectTaskProjectRole(req, res, task, 'edit')) return null;
+  if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return null; }
+  const task = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getTask(params.data.id);
+  if (!task) { res.status(404).json(timon.kit.apiError('task_not_found', 'Task not found.')); return null; }
+  if (access === 'write' && timon.kanban.rejectCrossProject(req, res, task)) return null;
+  if (access === 'write' && timon.kanban.rejectTaskProjectRole(req, res, task, 'edit')) return null;
   return task;
 }
 
 /** Same gate for an idea, read through the viewer's scope. */
 function visibleTodo(req: Request, res: Response, access: 'read' | 'write'): ProjectTodoRow | null {
-  if (!requireAuth(req, res)) return null;
-  if (access === 'write' ? rejectIfDenied(req, res, 'kanban:write') : rejectUnlessAny(req, res, READ_PERMISSIONS)) return null;
+  if (!timon.identity.requireAuth(req, res)) return null;
+  if (access === 'write' ? timon.identity.rejectIfDenied(req, res, 'kanban:write') : timon.identity.rejectUnlessAny(req, res, READ_PERMISSIONS)) return null;
   const params = TodoParams.safeParse({ id: req.params.id });
-  if (!params.success) { res.status(400).json(apiError('invalid_id', 'invalid id')); return null; }
-  const todo = scopedDb(viewerFromRequest(req)).getProjectTodo(params.data.id);
-  if (!todo) { res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return null; }
-  if (access === 'write' && rejectProjectRole(req, res, todo.project, 'edit')) return null;
+  if (!params.success) { res.status(400).json(timon.kit.apiError('invalid_id', 'invalid id')); return null; }
+  const todo = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getProjectTodo(params.data.id);
+  if (!todo) { res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return null; }
+  if (access === 'write' && timon.kanban.rejectProjectRole(req, res, todo.project, 'edit')) return null;
   return todo;
 }
 
 /** A conversation that runs a series of its own: it plans beyond one project. A task mission
  *  never counts, though creating one task is enough to open a series. */
 function pilotsSeries(missionId: string): boolean {
-  if (missionComesFromTask(missionId)) return false;
-  const seriesId = dbApi.seriesIdForMission(missionId);
-  return seriesId !== null && (dbApi.seriesPilotMission(seriesId) ?? seriesId) === missionId;
+  if (timon.kanban.missionComesFromTask(missionId)) return false;
+  const seriesId = timon.kanban.db.seriesIdForMission(missionId);
+  return seriesId !== null && (timon.kanban.db.seriesPilotMission(seriesId) ?? seriesId) === missionId;
 }
 
 /**
@@ -78,44 +67,44 @@ function pilotsSeries(missionId: string): boolean {
  */
 function stagingMission(req: Request, res: Response, todo: ProjectTodoRow): string | null {
   const missionId = req.auth?.kind === 'api-token' ? req.auth.missionId : null;
-  const mission = missionId ? scopedDb(viewerFromRequest(req)).getMission(missionId) : undefined;
+  const mission = missionId ? timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getMission(missionId) : undefined;
   if (!mission) {
-    res.status(403).json(apiError('mission_token_required', 'Only a mission may stage the files of an idea.'));
+    res.status(403).json(timon.kit.apiError('mission_token_required', 'Only a mission may stage the files of an idea.'));
     return null;
   }
-  const project = missionProjectOf(mission) ?? agentProject(mission.agent_name);
+  const project = timon.kanban.missionProjectOf(mission) ?? timon.kanban.agentProject(mission.agent_name);
   if (project && todo.project === project) return mission.id;
-  if ((!project || pilotsSeries(mission.id)) && requestHasPermission(req, 'kanban:read')) return mission.id;
-  auditRequest(req, 'authz.denied', `todo:${todo.id}:stage`);
-  res.status(403).json(apiError('todo_other_project', 'This mission may only open the files of ideas of its own project.'));
+  if ((!project || pilotsSeries(mission.id)) && timon.identity.requestHasPermission(req, 'kanban:read')) return mission.id;
+  timon.identity.auditRequest(req, 'authz.denied', `todo:${todo.id}:stage`);
+  res.status(403).json(timon.kit.apiError('todo_other_project', 'This mission may only open the files of ideas of its own project.'));
   return null;
 }
 
 function attachmentParams(req: Request, res: Response): string | null {
   const params = AttachmentParams.safeParse({ attachmentId: req.params.attachmentId });
-  if (!params.success) { res.status(400).json(apiError('attachment_invalid', 'Invalid attachment identifier.')); return null; }
+  if (!params.success) { res.status(400).json(timon.kit.apiError('attachment_invalid', 'Invalid attachment identifier.')); return null; }
   return params.data.attachmentId;
 }
 
 function refuse(res: Response, err: unknown): void {
-  if (err instanceof AttachmentError) { res.status(err.status).json({ error: err.message, code: err.code }); return; }
+  if (err instanceof timon.kanban.AttachmentError) { res.status(err.status).json({ error: err.message, code: err.code }); return; }
   console.warn(`[attachments] ${(err as Error).message}`);
-  res.status(500).json(apiError('attachment_write_failed', 'The file could not be stored. Please try again.'));
+  res.status(500).json(timon.kit.apiError('attachment_write_failed', 'The file could not be stored. Please try again.'));
 }
 
 function serve(req: Request, res: Response, found: StoredAttachment | null): void {
-  if (!found) { res.status(404).json(apiError('attachment_not_found', 'Attachment not found.')); return; }
+  if (!found) { res.status(404).json(timon.kit.apiError('attachment_not_found', 'Attachment not found.')); return; }
   const download = req.query.download === '1';
-  res.set(attachmentHeaders(found, download));
-  const stream = attachmentStream(found);
+  res.set(timon.kanban.attachmentHeaders(found, download));
+  const stream = timon.kanban.attachmentStream(found);
   stream.on('error', () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); });
   stream.pipe(res);
 }
 
-function uploadBody(req: Request, res: Response): z.infer<typeof AttachmentUploadSchema> | null {
-  const body = AttachmentUploadSchema.safeParse(req.body ?? {});
+function uploadBody(req: Request, res: Response): Zod.infer<typeof AttachmentUploadSchema> | null {
+  const body = timon.kanban.AttachmentUploadSchema.safeParse(req.body ?? {});
   if (!body.success) {
-    res.status(400).json(apiError('attachment_invalid', 'Expected { name, data } with data in base64.'));
+    res.status(400).json(timon.kit.apiError('attachment_invalid', 'Expected { name, data } with data in base64.'));
     return null;
   }
   return body.data;
@@ -125,7 +114,7 @@ export function registerAttachmentRoutes(app: Router): void {
   app.get('/api/tasks/:id/attachments', (req, res) => {
     const task = visibleTask(req, res, 'read');
     if (!task) return;
-    res.json({ attachments: taskAttachmentsWithInherited(task).map(publicTaskAttachment) });
+    res.json({ attachments: timon.kanban.taskAttachmentsWithInherited(task).map(timon.kanban.publicTaskAttachment) });
   });
 
   app.post('/api/tasks/:id/attachments', (req, res) => {
@@ -134,9 +123,9 @@ export function registerAttachmentRoutes(app: Router): void {
     const body = uploadBody(req, res);
     if (!body) return;
     try {
-      const saved = saveTaskAttachment(id, body);
-      auditRequest(req, 'task.attachment_add', `${id} ${saved.id}`);
-      res.status(201).json({ attachment: publicTaskAttachment(saved) });
+      const saved = timon.kanban.saveTaskAttachment(id, body);
+      timon.identity.auditRequest(req, 'task.attachment_add', `${id} ${saved.id}`);
+      res.status(201).json({ attachment: timon.kanban.publicTaskAttachment(saved) });
     } catch (err) {
       refuse(res, err);
     }
@@ -147,7 +136,7 @@ export function registerAttachmentRoutes(app: Router): void {
     if (!id) return;
     const attachmentId = attachmentParams(req, res);
     if (!attachmentId) return;
-    serve(req, res, getTaskAttachment(id, attachmentId));
+    serve(req, res, timon.kanban.getTaskAttachment(id, attachmentId));
   });
 
   app.delete('/api/tasks/:id/attachments/:attachmentId', (req, res) => {
@@ -155,17 +144,17 @@ export function registerAttachmentRoutes(app: Router): void {
     if (!id) return;
     const attachmentId = attachmentParams(req, res);
     if (!attachmentId) return;
-    if (!deleteTaskAttachment(id, attachmentId)) {
-      res.status(404).json(apiError('attachment_not_found', 'Attachment not found.'));
+    if (!timon.kanban.deleteTaskAttachment(id, attachmentId)) {
+      res.status(404).json(timon.kit.apiError('attachment_not_found', 'Attachment not found.'));
       return;
     }
-    auditRequest(req, 'task.attachment_delete', `${id} ${attachmentId}`);
+    timon.identity.auditRequest(req, 'task.attachment_delete', `${id} ${attachmentId}`);
     res.json({ ok: true });
   });
   app.get('/api/project-todo/:id/attachments', (req, res) => {
     const todo = visibleTodo(req, res, 'read');
     if (!todo) return;
-    res.json({ attachments: listTodoAttachments(todo.id).map(publicTodoAttachment) });
+    res.json({ attachments: timon.kanban.listTodoAttachments(todo.id).map(timon.kanban.publicTodoAttachment) });
   });
 
   app.post('/api/project-todo/:id/attachments', (req, res) => {
@@ -175,10 +164,10 @@ export function registerAttachmentRoutes(app: Router): void {
     const body = uploadBody(req, res);
     if (!body) return;
     try {
-      const saved = saveTodoAttachment(id, body);
-      auditRequest(req, 'todo.attachment_add', `${id} ${saved.id}`);
-      publishTodoChanged(todo);
-      res.status(201).json({ attachment: publicTodoAttachment(saved) });
+      const saved = timon.kanban.saveTodoAttachment(id, body);
+      timon.identity.auditRequest(req, 'todo.attachment_add', `${id} ${saved.id}`);
+      timon.kanban.publishTodoChanged(todo);
+      res.status(201).json({ attachment: timon.kanban.publicTodoAttachment(saved) });
     } catch (err) {
       refuse(res, err);
     }
@@ -191,13 +180,13 @@ export function registerAttachmentRoutes(app: Router): void {
     const missionId = stagingMission(req, res, todo);
     if (!missionId) return;
     try {
-      const staged = new Map(stageTodoAttachments(todo.id, missionId).map((a) => [a.id, a.path]));
-      auditRequest(req, 'todo.attachment_stage', `${todo.id} mission:${missionId} files:${staged.size}`);
+      const staged = new Map(timon.kanban.stageTodoAttachments(todo.id, missionId).map((a) => [a.id, a.path]));
+      timon.identity.auditRequest(req, 'todo.attachment_stage', `${todo.id} mission:${missionId} files:${staged.size}`);
       // The one route that answers a path: it is a copy the calling mission alone is meant to read.
       res.json({
-        attachments: listTodoAttachments(todo.id).map((a) => {
+        attachments: timon.kanban.listTodoAttachments(todo.id).map((a) => {
           const path = staged.get(a.id);
-          return path ? { ...publicTodoAttachment(a), path } : publicTodoAttachment(a);
+          return path ? { ...timon.kanban.publicTodoAttachment(a), path } : timon.kanban.publicTodoAttachment(a);
         }),
       });
     } catch (err) {
@@ -210,7 +199,7 @@ export function registerAttachmentRoutes(app: Router): void {
     if (!id) return;
     const attachmentId = attachmentParams(req, res);
     if (!attachmentId) return;
-    serve(req, res, getTodoAttachment(id, attachmentId));
+    serve(req, res, timon.kanban.getTodoAttachment(id, attachmentId));
   });
 
   app.delete('/api/project-todo/:id/attachments/:attachmentId', (req, res) => {
@@ -219,12 +208,12 @@ export function registerAttachmentRoutes(app: Router): void {
     const id = todo.id;
     const attachmentId = attachmentParams(req, res);
     if (!attachmentId) return;
-    if (!deleteTodoAttachment(id, attachmentId)) {
-      res.status(404).json(apiError('attachment_not_found', 'Attachment not found.'));
+    if (!timon.kanban.deleteTodoAttachment(id, attachmentId)) {
+      res.status(404).json(timon.kit.apiError('attachment_not_found', 'Attachment not found.'));
       return;
     }
-    auditRequest(req, 'todo.attachment_delete', `${id} ${attachmentId}`);
-    publishTodoChanged(todo);
+    timon.identity.auditRequest(req, 'todo.attachment_delete', `${id} ${attachmentId}`);
+    timon.kanban.publishTodoChanged(todo);
     res.json({ ok: true });
   });
 }

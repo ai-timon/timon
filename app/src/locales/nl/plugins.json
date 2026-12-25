@@ -182,14 +182,6 @@
         "label": "Meldingen",
         "description": "Meldingencentrum in de app. Het kanaal waarmee agents je waarschuwen."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
-      },
-      "@timon/kanban-code": {
-        "label": "Codepipeline",
-        "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist de plug-in Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "De branches, checkout en GitHub-remote van je project, in de Git-kaarten van de chat. Werkt met of zonder Kanban; vereist git op deze machine."
@@ -610,6 +602,14 @@
       "company": {
         "label": "Company",
         "description": "Orden je agents in een bewerkbaar organigram."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Takenbord: code, review, merge en de rest van de pipeline. De kolom « TO DO » bevat de ideeën die je parkeert — de orchestrator haalt daar nooit werk op."
+      },
+      "kanban-code": {
+        "label": "Codepipeline",
+        "description": "Geeft elke codetaak een eigen git-worktree en branch, en reviewt en merget hem daarna. Vereist git."
       }
     }
   },

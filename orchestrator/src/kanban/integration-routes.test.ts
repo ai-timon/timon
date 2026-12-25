@@ -10,6 +10,7 @@ import express from 'express';
 import { dbApi } from '../db.js';
 import { TIMON_HOME } from '../paths.js';
 import type { GhLoginOutcome } from '../host/gh.js';
+import '../../tests/helpers/board.js';
 import { registerIntegrationRoutes } from '../../../plugins/kanban/src/integration-routes.js';
 
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'timon-integration-routes-')));

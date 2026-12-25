@@ -22,6 +22,7 @@ const { db, dbApi } = await import('./db.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./plugins-bundled/users/routes.js');
 const { SESSION_COOKIE } = await import('./users/session.js');
+await import('../tests/helpers/board.js');
 const kanban = await import('../../plugins/kanban/src/routes.js');
 const missions = await import('./plugins-bundled/missions/routes.js');
 

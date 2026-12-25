@@ -8,7 +8,7 @@
  * project's adjustment; a pipeline change reports the adjustments it no
  * longer fits.
  *
- * `npm test -- src/plugins-bundled/kanban/kanban-pipeline-adjustment-routes.test.ts`
+ * `npm test -- src/kanban/kanban-pipeline-adjustment-routes.test.ts`
  */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -29,6 +29,7 @@ const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../plugi
 const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
 const { createKanbanPipeline } = await import('../kanban-pipelines.js');
+await import('../../tests/helpers/board.js');
 const { registerKanbanPipelineRoutes } = await import('../../../plugins/kanban/src/kanban-pipeline-routes.js');
 const { KANBAN_PIPELINES_MANAGE } = await import('./pipeline-write.js');
 const { registerKanbanPipelineAdjustmentRoutes } = await import('../../../plugins/kanban/src/kanban-pipeline-adjustment-routes.js');

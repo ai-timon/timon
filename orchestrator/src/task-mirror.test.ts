@@ -20,6 +20,7 @@ import { startDispatcher } from './dispatcher.js';
 import { runTaskChain, startTaskChain } from './task-chain.js';
 import { handleTaskDone } from './wake.js';
 import { eventFromBus } from './triggers/events.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { isMirrorTask } from './task-mirror.js';

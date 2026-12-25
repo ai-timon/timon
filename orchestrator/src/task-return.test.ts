@@ -31,6 +31,7 @@ const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
 type BusEvent = import('./bus.js').BusEvent;
 const { handleTaskDone } = await import('./wake.js');
+await import('../tests/helpers/board.js');
 const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 
 /** `task_closed` returns dropped in an agent's inbox. */

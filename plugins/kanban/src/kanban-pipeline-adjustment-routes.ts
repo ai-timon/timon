@@ -17,18 +17,10 @@
  * path (`steps.<step id>.<field>`), never a value the caller sent.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { dbApi } from '../../../orchestrator/src/db.js';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { KanbanPipelineError } from '../../../orchestrator/src/kanban-pipelines.js';
-import {
-  deleteProjectAdjustment, listProjectAdjustments, putProjectAdjustment, readProjectAdjustment,
-} from '../../../orchestrator/src/kanban-pipeline-adjustments.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { rejectIfDenied, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
 import { readable, writable } from './kanban-pipeline-routes.js';
-import { describeIssues, writeOptions } from '../../../orchestrator/src/kanban/pipeline-write.js';
-import { rejectOverride } from '../../../orchestrator/src/users/privileged-overrides.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const slugSchema = z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
 
@@ -36,9 +28,9 @@ const slugSchema = z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
 function projectParam(req: Request, res: Response): string | null {
   const parsed = slugSchema.safeParse(req.params.slug);
   if (parsed.success) {
-    for (const slug of [parsed.data, parsed.data.toLowerCase()]) if (dbApi.getProjectRow(slug)) return slug;
+    for (const slug of [parsed.data, parsed.data.toLowerCase()]) if (timon.kanban.db.getProjectRow(slug)) return slug;
   }
-  res.status(404).json(apiError('project_not_found', 'project not found'));
+  res.status(404).json(timon.kit.apiError('project_not_found', 'project not found'));
   return null;
 }
 
@@ -47,37 +39,37 @@ function idParam(req: Request): string {
 }
 
 function answerError(req: Request, res: Response, err: unknown): void {
-  if (err instanceof KanbanPipelineError) {
+  if (err instanceof timon.kanban.KanbanPipelineError) {
     switch (err.code) {
       case 'denied':
-        rejectOverride(req, res, 'kanban_pipeline.override_denied', null, err.message);
+        timon.identity.rejectOverride(req, res, 'kanban_pipeline.override_denied', null, err.message);
         return;
       case 'invalid': {
-        const detail = err.issues.length ? describeIssues(err.issues) : err.message;
-        res.status(400).json({ ...apiError('kanban_pipeline_adjustment_invalid', `invalid adjustment: ${detail}`, { detail }), issues: err.issues });
+        const detail = err.issues.length ? timon.kanban.describeIssues(err.issues) : err.message;
+        res.status(400).json({ ...timon.kit.apiError('kanban_pipeline_adjustment_invalid', `invalid adjustment: ${detail}`, { detail }), issues: err.issues });
         return;
       }
       case 'not_found':
-        res.status(404).json(apiError('kanban_pipeline_not_found', 'Kanban pipeline not found'));
+        res.status(404).json(timon.kit.apiError('kanban_pipeline_not_found', 'Kanban pipeline not found'));
         return;
       case 'forbidden':
-        res.status(403).json(apiError('kanban_pipeline_read_only', err.message, { detail: err.message }));
+        res.status(403).json(timon.kit.apiError('kanban_pipeline_read_only', err.message, { detail: err.message }));
         return;
       case 'conflict':
-        res.status(409).json(apiError('kanban_pipeline_conflict', err.message, { detail: err.message }));
+        res.status(409).json(timon.kit.apiError('kanban_pipeline_conflict', err.message, { detail: err.message }));
         return;
     }
   }
   // Not echoed: an unexpected failure may quote the body or a definition.
   const kind = err instanceof Error ? err.name : typeof err;
   console.error(`[kanban] pipeline adjustment request failed (${kind})`);
-  res.status(500).json(apiError('kanban_pipeline_adjustment_failed', 'the pipeline adjustment request failed'));
+  res.status(500).json(timon.kit.apiError('kanban_pipeline_adjustment_failed', 'the pipeline adjustment request failed'));
 }
 
 /** The write checks of a pipeline, then the project's right. */
 function adjustable(req: Request, res: Response): boolean {
   if (!writable(req, res, 'a project\'s adjustment of a Kanban pipeline')) return false;
-  return !rejectIfDenied(req, res, 'projects:manage');
+  return !timon.identity.rejectIfDenied(req, res, 'projects:manage');
 }
 
 export function registerKanbanPipelineAdjustmentRoutes(app: Router): void {
@@ -86,7 +78,7 @@ export function registerKanbanPipelineAdjustmentRoutes(app: Router): void {
     if (!readable(req, res)) return;
     const project = projectParam(req, res);
     if (!project) return;
-    res.json({ adjustments: listProjectAdjustments(project, viewerFromRequest(req)) });
+    res.json({ adjustments: timon.kanban.listProjectAdjustments(project, timon.identity.viewerFromRequest(req)) });
   });
 
   // Auth: identity and `kanban:read`.
@@ -95,7 +87,7 @@ export function registerKanbanPipelineAdjustmentRoutes(app: Router): void {
     const project = projectParam(req, res);
     if (!project) return;
     try {
-      const { effective, ...adjustment } = readProjectAdjustment(project, idParam(req), viewerFromRequest(req));
+      const { effective, ...adjustment } = timon.kanban.readProjectAdjustment(project, idParam(req), timon.identity.viewerFromRequest(req));
       res.json({ adjustment, effective });
     } catch (err) {
       answerError(req, res, err);
@@ -108,8 +100,8 @@ export function registerKanbanPipelineAdjustmentRoutes(app: Router): void {
     const project = projectParam(req, res);
     if (!project) return;
     try {
-      const { effective, ...adjustment } = putProjectAdjustment(project, idParam(req), req.body, viewerFromRequest(req), writeOptions(req));
-      auditRequest(req, 'kanban_pipeline.adjust', `${project}/${idParam(req)}`);
+      const { effective, ...adjustment } = timon.kanban.putProjectAdjustment(project, idParam(req), req.body, timon.identity.viewerFromRequest(req), timon.kanban.writeOptions(req));
+      timon.identity.auditRequest(req, 'kanban_pipeline.adjust', `${project}/${idParam(req)}`);
       res.json({ adjustment, effective });
     } catch (err) {
       answerError(req, res, err);
@@ -122,8 +114,8 @@ export function registerKanbanPipelineAdjustmentRoutes(app: Router): void {
     const project = projectParam(req, res);
     if (!project) return;
     try {
-      const removed = deleteProjectAdjustment(project, idParam(req), viewerFromRequest(req));
-      if (removed) auditRequest(req, 'kanban_pipeline.adjust_reset', `${project}/${idParam(req)}`);
+      const removed = timon.kanban.deleteProjectAdjustment(project, idParam(req), timon.identity.viewerFromRequest(req));
+      if (removed) timon.identity.auditRequest(req, 'kanban_pipeline.adjust_reset', `${project}/${idParam(req)}`);
       res.json({ ok: true, removed });
     } catch (err) {
       answerError(req, res, err);

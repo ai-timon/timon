@@ -10,6 +10,7 @@ import express from 'express';
 import { db, dbApi } from '../db.js';
 import { resolveTaskLlm } from '../dispatcher.js';
 import { agentDir } from '../paths.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes, TASK_PREVIEW_CHARS } from '../../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 

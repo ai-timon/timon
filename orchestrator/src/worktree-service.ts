@@ -1,6 +1,6 @@
 /**
  * The git worktree of a task, created and disposed through one path for the
- * routes (`plugins-bundled/kanban-code`) and the plugin facade
+ * routes (`plugins/kanban-code`) and the plugin facade
  * (`plugins/worktrees-facade.ts`). The bodies are the routes' own, with
  * `res.status(..).json(..)` turned into a thrown `WorktreeServiceError`.
  */

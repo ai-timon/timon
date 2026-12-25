@@ -56,6 +56,7 @@ const { assertRoutineOwnerMayRun } = await import('./routines.js');
 const { stopMissionsOutOfProject } = await import('./account-revocation.js');
 const { registerRoutes: registerProjectRoutes } = await import('./plugins-bundled/projects/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('./plugins-bundled/agents/routes.js');
+await import('../tests/helpers/board.js');
 const { registerRoutes: registerKanbanRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { registerRoutes: registerTodoRoutes } = await import('../../plugins/kanban/src/project-todo-routes.js');
 const { registerRoutes: registerMissionRoutes } = await import('./plugins-bundled/missions/routes.js');

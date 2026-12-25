@@ -17,6 +17,7 @@ import express from 'express';
 import { dbApi } from '../db.js';
 import type { PreviewDeps } from '../integration-preview.js';
 import { updateProjectIntegration } from '../project-integration.js';
+import '../../tests/helpers/board.js';
 import { registerLandingRoutes } from '../../../plugins/kanban/src/landing-routes.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-landing-routes-')));

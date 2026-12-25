@@ -63,6 +63,7 @@ const { dbApi, normalizeTaskStatusInput } = await import('./db.js');
 await import('../tests/helpers/claude-provider.js');
 
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
+await import('../tests/helpers/board.js');
 const { registerRoutes: registerKanban } = await import('../../plugins/kanban/src/routes.js');
 
 test('a database written before the rename brings its rows up as PENDING', () => {

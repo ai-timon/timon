@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { test, after } from 'node:test';
 import express from 'express';
 import { dbApi, type UserRow } from '../db.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 

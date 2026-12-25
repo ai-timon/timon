@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express, { type Router } from 'express';
 
+await import('../../tests/helpers/board.js');
 const routes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 
 async function serve(register: (r: Router) => void): Promise<{ url: (p: string) => string; close: () => void }> {

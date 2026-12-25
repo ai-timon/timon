@@ -18,7 +18,7 @@
  *    `forbidden` on a write, and one outside every grant answers `not_found`.
  *
  * What a task IS, and what a plugin may do with it, comes from the routes
- * (`plugins-bundled/kanban/routes.ts`): the field refusals
+ * (`plugins/kanban/src/routes.ts`): the field refusals
  * (`task-field-guards.ts`), the closure (`closeTask`: code gate, transition),
  * the deletion (`dbApi.deleteTask`) are the routes' own functions.
  *

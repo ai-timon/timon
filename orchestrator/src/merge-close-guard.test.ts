@@ -22,6 +22,7 @@ import { reconcileOrphanedTasks, resolveWorktree, watchMissionComplete } from '.
 import { runVerificationChain } from './verification-loop.js';
 import { type WorktreeInfo } from './worktree.js';
 import { forceRemoveTestWorktree } from './worktree-fixture.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { registerRoutes as registerCodeRoutes } from '../../plugins/kanban-code/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';

@@ -47,7 +47,7 @@ declare module '@deepseek-ai/cordis' {
 export const manifest: ModuleManifest = {
   name: '@timon/triggers',
   tier: 'std',
-  inject: ['http', 'db', 'kanban'],
+  inject: ['http', 'db'],
 };
 
 export const name = manifest.name;

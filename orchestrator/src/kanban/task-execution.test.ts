@@ -18,6 +18,7 @@ import express from 'express';
 const { upsertAgent } = await import('../agent.js');
 const { dbApi } = await import('../db.js');
 const { frozenTaskLlm } = await import('../dispatcher.js');
+await import('../../tests/helpers/board.js');
 const { registerRoutes, taskExecution } = await import('../../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 

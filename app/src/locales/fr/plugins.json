@@ -325,6 +325,14 @@
       "company": {
         "label": "Company",
         "description": "Organisez vos agents dans un organigramme modifiable."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
+      },
+      "kanban-code": {
+        "label": "Pipeline code",
+        "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
       }
     },
     "modules": {
@@ -383,14 +391,6 @@
       "@timon/chrome-extension": {
         "label": "Extension Chrome",
         "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline code",
-        "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
       },
       "@timon/git": {
         "label": "Git",

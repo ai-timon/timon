@@ -57,6 +57,7 @@ import { settlePluginTree } from './plugin-activity.js';
 import type { PluginInactiveCause } from './plugin-standby.js';
 import { closePluginMcpAttachRequests, reconcilePluginMcpConsents } from './mcp-attach.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, type NodeRuntimeFacts } from './node-engine.js';
+import { degradation, PACKAGE_RECOMMENDS } from '../kernel/degradation.js';
 import { canonicalizeIds, formerModuleId, packagedSettings, SOLD_PACKAGES } from '../kernel/legacy-ids.js';
 import { loadSystemAreas, systemAccess, systemRefusal } from '../system-api/index.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
@@ -134,6 +135,8 @@ export type PluginStatus = {
    * installed package.
    */
   builtin?: true;
+  /** It runs, but a missing host capability takes part of it away (`kernel/degradation.ts`). */
+  warning?: string;
 };
 
 /** What a third-party plugin exports from its host half (§10.3). */
@@ -884,14 +887,17 @@ export class PluginLoader {
       // whatever it lacks. Its data and its grants wait, as for a revoked one.
       // As for a module, a person who switched it on by hand knows better than the detection.
       const forced = isForcedOn(wanted[id]);
+      const offered = this.opts.hostCapabilities ?? (() => getHost().capabilities());
       const unmet = unmetDependency(d.manifest, records, modules, loops.get(id))
-        ?? (forced || !d.manifest.hostCapabilities ? null : unmetHost(d.manifest, (this.opts.hostCapabilities ?? (() => getHost().capabilities()))()));
+        ?? (forced || !d.manifest.hostCapabilities ? null : unmetHost(d.manifest, offered()));
       if (unmet) {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: 'skipped:dependency', error: unmet });
         console.warn(`[plugins] ${id} ignored (dependency): ${unmet}`);
         continue;
       }
+      const reduced = Object.hasOwn(PACKAGE_RECOMMENDS, id) ? degradation({ recommends: PACKAGE_RECOMMENDS[id] }, new Set(offered())) : null;
+      if (reduced) base.warning = reduced;
 
       keep.add(id);
       // Lets an unhandled rejection from its files be put on its name. Not

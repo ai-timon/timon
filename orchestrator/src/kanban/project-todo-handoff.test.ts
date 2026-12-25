@@ -12,6 +12,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { type Router } from 'express';
 
+await import('../../tests/helpers/board.js');
 const todoRoutes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 await import('../../tests/helpers/claude-provider.js');
 

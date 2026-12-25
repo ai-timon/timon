@@ -31,6 +31,7 @@ const { createDelegationHandler } = await import('./mission-delegation.js');
 const { PreambleModeSchema, parsePreambleMode, preambleRefusal, preambleToStore, storedPreambleMode } = await import('./preamble-mode.js');
 const { parseTaskCreateBody } = await import('./kanban/task-create-body.js');
 const { parseTaskUpdateBody } = await import('./kanban/task-update-body.js');
+await import('../tests/helpers/board.js');
 const kanbanRoutes = await import('../../plugins/kanban/src/routes.js');
 
 /* ── the prompt ─────────────────────────────────────────────────────────── */

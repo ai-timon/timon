@@ -23,6 +23,7 @@ import { CHAIN_DONE, dbApi, type TaskRow } from '../db.js';
 import { startTaskChain } from '../task-chain.js';
 import { createKanbanPipeline } from '../kanban-pipelines.js';
 import { createStepTemplate } from '../kanban-step-templates.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 import { pendingRootDefinitionOf } from '../user-pipeline-step.js';

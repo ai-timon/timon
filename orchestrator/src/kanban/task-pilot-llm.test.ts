@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
+await import('../../tests/helpers/board.js');
 const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
 const { dbApi } = await import('../db.js');
 const { upsertAgent } = await import('../agent.js');

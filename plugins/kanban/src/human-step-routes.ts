@@ -17,14 +17,11 @@
  * does one after the deadline closed it or after its task left PENDING.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { dbApi, type ChainHumanStepRow, type TaskRow } from '../../../orchestrator/src/db.js';
-import { closeHumanStepWith, humanStepView, mayCloseHumanStep, workBeforeHumanStep } from '../../../orchestrator/src/human-step.js';
-import { describeStepOutputIssues } from '../../../orchestrator/src/pipeline-step-output.js';
-import { isSessionAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
-import { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
+import type { ChainHumanStepRow, TaskRow } from '../../../orchestrator/src/db.js';
 import { person, type Person } from './approval-routes.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const Params = z.object({ id: z.uuid() });
 
@@ -53,25 +50,25 @@ export type AwaitingPersonView = {
 
 /** The waiting person's steps by task id, read once per board list. */
 export function pendingHumanStepsByTask(): Map<string, ChainHumanStepRow> {
-  return new Map(dbApi.listPendingHumanSteps().map((row) => [row.task_id, row]));
+  return new Map(timon.kanban.db.listPendingHumanSteps().map((row) => [row.task_id, row]));
 }
 
 /** The card's view of `row` for the request's viewer; a token never answers. */
 export function awaitingPersonView(req: Request, row: ChainHumanStepRow): AwaitingPersonView {
   const auth = req.auth;
-  const viewer = isSessionAuth(auth) && auth.user ? { id: auth.user.id, isSuperadmin: auth.isSuperadmin } : null;
+  const viewer = timon.identity.isSessionAuth(auth) && auth.user ? { id: auth.user.id, isSuperadmin: auth.isSuperadmin } : null;
   return {
     id: row.id,
     step_id: row.step_id,
     deadline_at: row.deadline_at,
-    can_answer: !!viewer && mayCloseHumanStep(viewer, row),
-    root_title: scopedDb(viewerFromRequest(req)).getTask(row.root_task_id)?.title ?? null,
+    can_answer: !!viewer && timon.kanban.mayCloseHumanStep(viewer, row),
+    root_title: timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getTask(row.root_task_id)?.title ?? null,
   };
 }
 
 /** What the task detail adds for a person's step task still waiting: its card's view. */
 export function personDetail(req: Request, taskId: string): { awaiting_person?: AwaitingPersonView } {
-  const row = dbApi.humanStepOfTask(taskId);
+  const row = timon.kanban.db.humanStepOfTask(taskId);
   return row && row.status === 'pending' ? { awaiting_person: awaitingPersonView(req, row) } : {};
 }
 
@@ -84,20 +81,20 @@ export type PreviousClosingView = { task_id: string | null; comment: string };
 
 /** The code and review closings that led to the step, for its form. */
 function previousWork(req: Request, row: ChainHumanStepRow): { code: PreviousClosingView | null; review: PreviousClosingView | null } {
-  const scope = scopedDb(viewerFromRequest(req));
+  const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
   const view = (task: TaskRow | null): PreviousClosingView | null => (task?.done_comment
     ? { task_id: scope.getTask(task.id) ? task.id : null, comment: task.done_comment }
     : null);
-  const work = workBeforeHumanStep(row);
+  const work = timon.kanban.workBeforeHumanStep(row);
   return { code: view(work.code), review: view(work.review) };
 }
 
 /** The step `:id` names when this person may close it; answers 404 itself. */
 function stepFor(req: Request, res: Response, auth: Person): ChainHumanStepRow | null {
   const params = Params.safeParse(req.params);
-  const row = params.success ? dbApi.getHumanStep(params.data.id) : undefined;
-  if (!row || !mayCloseHumanStep({ id: auth.user.id, isSuperadmin: auth.isSuperadmin }, row)) {
-    res.status(404).json(apiError('not_found', 'no such step'));
+  const row = params.success ? timon.kanban.db.getHumanStep(params.data.id) : undefined;
+  if (!row || !timon.kanban.mayCloseHumanStep({ id: auth.user.id, isSuperadmin: auth.isSuperadmin }, row)) {
+    res.status(404).json(timon.kit.apiError('not_found', 'no such step'));
     return null;
   }
   return row;
@@ -110,9 +107,9 @@ export function registerHumanStepRoutes(app: Router): void {
     const auth = person(req, res, WHAT);
     if (!auth) return;
     const user = { id: auth.user.id, isSuperadmin: auth.isSuperadmin };
-    const steps = dbApi.listPendingHumanSteps()
-      .filter((row) => mayCloseHumanStep(user, row))
-      .map((row) => humanStepView(row))
+    const steps = timon.kanban.db.listPendingHumanSteps()
+      .filter((row) => timon.kanban.mayCloseHumanStep(user, row))
+      .map((row) => timon.kanban.humanStepView(row))
       .filter((view) => view !== null);
     res.json({ steps });
   });
@@ -124,8 +121,8 @@ export function registerHumanStepRoutes(app: Router): void {
     if (!auth) return;
     const row = stepFor(req, res, auth);
     if (!row) return;
-    const view = humanStepView(row);
-    if (!view) { res.status(404).json(apiError('not_found', 'no such step')); return; }
+    const view = timon.kanban.humanStepView(row);
+    if (!view) { res.status(404).json(timon.kit.apiError('not_found', 'no such step')); return; }
     res.json({ step: { ...view, previous: previousWork(req, row) } });
   });
 
@@ -140,20 +137,20 @@ export function registerHumanStepRoutes(app: Router): void {
     if (!body.success) {
       // The issues name their field; no value the caller sent is repeated.
       const detail = body.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; ');
-      res.status(400).json(apiError('human_step_body_invalid', detail, { detail }));
+      res.status(400).json(timon.kit.apiError('human_step_body_invalid', detail, { detail }));
       return;
     }
-    const closed = closeHumanStepWith(row, auth.user.id, body.data.output);
+    const closed = timon.kanban.closeHumanStepWith(row, auth.user.id, body.data.output);
     if (!closed.ok && closed.reason === 'invalid') {
-      const detail = describeStepOutputIssues(closed.issues);
-      res.status(400).json({ ...apiError('human_step_output_invalid', `the form does not meet the step's contract: ${detail}`, { detail }), issues: closed.issues });
+      const detail = timon.kanban.describeStepOutputIssues(closed.issues);
+      res.status(400).json({ ...timon.kit.apiError('human_step_output_invalid', `the form does not meet the step's contract: ${detail}`, { detail }), issues: closed.issues });
       return;
     }
     if (!closed.ok) {
-      res.status(409).json(apiError('human_step_closed', 'this step no longer waits: it was closed, its deadline passed, or its task was moved'));
+      res.status(409).json(timon.kit.apiError('human_step_closed', 'this step no longer waits: it was closed, its deadline passed, or its task was moved'));
       return;
     }
-    const after = dbApi.getHumanStep(row.id) ?? row;
-    res.json({ step: humanStepView(after) });
+    const after = timon.kanban.db.getHumanStep(row.id) ?? row;
+    res.json({ step: timon.kanban.humanStepView(after) });
   });
 }

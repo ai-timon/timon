@@ -17,6 +17,7 @@ await mountOfficialProviders();
 
 const { dbApi } = await import('../db.js');
 const accounts = await import('../backends/accounts.js');
+await import('../../tests/helpers/board.js');
 const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
 const projectRoutes = await import('../plugins-bundled/projects/routes.js');
 const { writeMeta, readRoles } = await import('../projects.js');

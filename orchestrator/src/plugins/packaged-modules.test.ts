@@ -58,7 +58,7 @@ const HOST_CAPABILITIES = ['systemd', 'containers', 'gui', 'git', 'grepai', 'uvx
 
 type Package = {
   module: string;
-  /** A route of the package, with any parameter filled in; `null` for one that serves none, which its state speaks for. */
+  /** A route of the package, with any parameter filled in and its method unless it is a GET; `null` for one that serves none, which its state speaks for. */
   route: string | null;
   /** Writes something of the user's, and returns how to read it back. */
   seed(): () => void;
@@ -109,7 +109,20 @@ const agentChatCards = () => {
   seedMainAgentCard('Nova', '', null);
   return () => assert.match(dbApi.uiLayoutGetOwn('', 'agent-chat')?.value ?? '', /"agent":"Nova"/, 'the card is still listed');
 };
+/** An idea of the notebook and a finished task: nothing the dispatcher would start. */
+const theBoard = () => {
+  const idea = dbApi.insertProjectTodo({ text: 'An idea of the cycle' });
+  const task = randomUUID();
+  dbApi.createTask(task, 'A task of the cycle', 'cycle.coder', { type: 'chore' });
+  dbApi.updateTaskStatus(task, 'DONE');
+  return () => {
+    assert.equal(dbApi.getProjectTodo(idea.id)?.text, 'An idea of the cycle', 'the idea is still there');
+    assert.equal(dbApi.getTask(task)?.status, 'DONE', 'the task is still there');
+  };
+};
 const PACKAGES: Package[] = [
+  { module: '@timon/kanban', route: '/api/tasks', seed: theBoard },
+  { module: '@timon/kanban-code', route: 'POST /api/tasks/cycle/worktree', seed: theBoard },
   {
     module: '@timon/browser-annotations',
     route: '/api/native-browser/annotations',
@@ -251,12 +264,15 @@ async function boot(t: TestContext, install: ReturnType<typeof home>, shipped: t
   return {
     stop,
     record: async (id: string) => (await loader.update()).find((r) => r.id === id),
-    /** 404 is Express with no such route: a mounted one answers something else, refusals included. */
+    /** A page saying 404 is Express with no such route: a mounted one answers in JSON, "no such task" included. */
     mounted: async (route: string | null, id: string) => {
       const record = (await loader.update()).find((r) => r.id === id);
-      const up = route === null
-        ? record?.state === 'active'
-        : (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${route}`)).status !== 404;
+      const ask = async (line: string) => {
+        const [path, method] = line.split(' ').reverse();
+        const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method: method ?? 'GET' });
+        return res.status !== 404 || (res.headers.get('content-type') ?? '').includes('json');
+      };
+      const up = route === null ? record?.state === 'active' : await ask(route);
       // The browser half, where there is one, is offered to the interface exactly while the package runs.
       assert.equal(loader.bundles.get(id) !== null, up && record?.client === true, `${id}: its browser half`);
       return up;

@@ -26,6 +26,7 @@ import {
   UNTRUSTED_EXCERPT_CHARS, watchReviewMissions,
 } from '../external-pr-review.js';
 import type { PullRequestDetails } from '../host/forge.js';
+import '../../tests/helpers/board.js';
 import { registerExternalPrRoutes } from '../../../plugins/kanban/src/external-pr-routes.js';
 
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'timon-external-pr-')));
@@ -273,7 +274,7 @@ test('no route starts a relecture: sending is gone, whoever asks', async () => {
   assert.equal((await listedReview(12))?.state, 'draft');
   // Nothing reachable from these routes can start a mission.
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const file of [join(here, 'external-pr-routes.ts'), join(here, '..', '..', 'external-pr-review.ts')]) {
+  for (const file of [join(here, '..', '..', '..', 'plugins', 'kanban', 'src', 'external-pr-routes.ts'), join(here, '..', 'external-pr-review.ts')]) {
     const source = readFileSync(file, 'utf8');
     assert.doesNotMatch(source, /spawnAgent|agent\.js|mission_spawn|missions:spawn|review\/send/, file);
   }

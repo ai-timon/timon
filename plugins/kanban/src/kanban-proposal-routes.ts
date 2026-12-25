@@ -17,45 +17,43 @@
  * No MCP tool and no CLI command accepts a proposal.
  */
 import type { Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { dbApi } from '../../../orchestrator/src/db.js';
-import { isPersonAuth, rejectIfDenied, requireAuth } from '../../../orchestrator/src/users/identity.js';
-import { kanbanProposalOutcome, proposePipeline, proposeStepTemplate, registerKanbanProposalKinds } from '../../../orchestrator/src/kanban/proposals.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const ProposalId = z.uuid();
 
 export function registerKanbanProposalRoutes(app: Router): void {
-  registerKanbanProposalKinds();
+  timon.kanban.registerKanbanProposalKinds();
 
   // Auth: identity, a mission's token, `kanban:read`.
   app.post('/api/kanban/pipeline-proposals', (req, res) => {
-    if (!requireAuth(req, res) || rejectIfDenied(req, res, 'kanban:read')) return;
+    if (!timon.identity.requireAuth(req, res) || timon.identity.rejectIfDenied(req, res, 'kanban:read')) return;
     res.setHeader('Cache-Control', 'no-store');
-    const out = proposePipeline(req, req.body);
+    const out = timon.kanban.proposePipeline(req, req.body);
     res.status(out.status).json(out.body);
   });
 
   // Auth: identity, a mission's token, `kanban:read`.
   app.post('/api/kanban/step-proposals', (req, res) => {
-    if (!requireAuth(req, res) || rejectIfDenied(req, res, 'kanban:read')) return;
+    if (!timon.identity.requireAuth(req, res) || timon.identity.rejectIfDenied(req, res, 'kanban:read')) return;
     res.setHeader('Cache-Control', 'no-store');
-    const out = proposeStepTemplate(req, req.body);
+    const out = timon.kanban.proposeStepTemplate(req, req.body);
     res.status(out.status).json(out.body);
   });
 
   // Auth: identity; the proposing mission's token, or the person it was proposed to.
   app.get('/api/kanban/proposals/:id', (req, res) => {
-    const auth = requireAuth(req, res);
+    const auth = timon.identity.requireAuth(req, res);
     if (!auth) return;
     res.setHeader('Cache-Control', 'no-store');
     const id = ProposalId.safeParse(req.params.id);
-    const row = id.success ? dbApi.getLayoutProposal(id.data.toLowerCase()) : undefined;
+    const row = id.success ? timon.kanban.db.getLayoutProposal(id.data.toLowerCase()) : undefined;
     const mine = !!row && (auth.missionId
       ? auth.missionId === row.mission_id
-      : isPersonAuth(auth) && auth.user?.id === row.owner_user_id);
-    const outcome = row && mine ? kanbanProposalOutcome(row) : null;
-    if (!outcome) { res.status(404).json(apiError('kanban_proposal_not_found', 'Kanban proposal not found')); return; }
+      : timon.identity.isPersonAuth(auth) && auth.user?.id === row.owner_user_id);
+    const outcome = row && mine ? timon.kanban.kanbanProposalOutcome(row) : null;
+    if (!outcome) { res.status(404).json(timon.kit.apiError('kanban_proposal_not_found', 'Kanban proposal not found')); return; }
     res.json({ proposal: outcome });
   });
 }

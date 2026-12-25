@@ -46,6 +46,7 @@ import { partsDepsGate } from './task-deps-gate.js';
 import { depApprovalOf } from './chain-approval.js';
 import { expireHumanSteps, holdsForPerson, humanStepOutcome, openHumanStep } from './human-step.js';
 import { HUMAN_STEP_TIMEOUT_LINE } from './pipeline-evaluator.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { closeTask } from './kanban/close-task.js';
 import { PluginTaskError, tasksFor } from './plugins/tasks-facade.js';

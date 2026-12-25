@@ -32,6 +32,7 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 await mountOfficialProviders();
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
+await import('../../tests/helpers/board.js');
 const { registerRoutes: registerKanbanRoutes } = await import('../../../plugins/kanban/src/routes.js');
 const { dbApi } = await import('../db.js');
 const { issueMissionApiToken } = await import('./api-tokens.js');

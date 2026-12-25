@@ -27,6 +27,7 @@ import { pollOpenIntegrations } from './integration-poller.js';
 import { claimIntegrationBusy, reconcilePullRequest, type PrOpenDeps } from './pr-open.js';
 import { updateProjectIntegration } from './project-integration.js';
 import { notifyIntegrationOutcome } from './wake.js';
+import '../tests/helpers/board.js';
 import { registerLandingRoutes } from '../../plugins/kanban/src/landing-routes.js';
 import { registerPrRoutes } from '../../plugins/kanban/src/pr-routes.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';

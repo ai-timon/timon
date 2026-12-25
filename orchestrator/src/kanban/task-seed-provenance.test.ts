@@ -21,6 +21,7 @@ import express from 'express';
 
 // Accounts need a paid licence (the free one admits a single superadmin).
 await import('../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/board.js');
 const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
 const { dbApi } = await import('../db.js');
 const { upsertAgent, getAgent } = await import('../agent.js');

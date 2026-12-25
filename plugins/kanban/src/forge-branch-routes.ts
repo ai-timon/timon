@@ -25,17 +25,12 @@
  * `projects:manage`, as reading a pull request's diff does.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { proposeBranchUpdate } from '../../../orchestrator/src/forge-branch-update.js';
-import {
-  conflictView, discardConflict, getForgeConflict, MAX_CONFLICT_FILE_BYTES, prepareConflict, proposeAskContributor,
-  proposeConflictResolution, resolutionDiff, resolveConflictFile, suggestConflictResolution, type ConflictDeps,
-} from '../../../orchestrator/src/forge-conflicts.js';
-import { viewOf } from '../../../orchestrator/src/forge-proposals.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { rejectIfDenied, requireAuth } from '../../../orchestrator/src/users/identity.js';
+import type { z as Zod } from 'zod';
+import type { ConflictDeps } from '../../../orchestrator/src/forge-conflicts.js';
 import { personAt, refusalBody } from './forge-proposal-routes.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const PullParams = z.object({
   slug: z.string().min(1).max(100).regex(/^[a-z0-9][a-z0-9._-]*$/i, 'a project slug'),
@@ -53,17 +48,17 @@ const FileBody = z.discriminatedUnion('choice', [
   z.object({ path: PathField, choice: z.literal('contributor') }).strict(),
   z.object({ path: PathField, choice: z.literal('target') }).strict(),
   // Bytes are checked again once decoded; characters bound the body first.
-  z.object({ path: PathField, choice: z.literal('text'), text: z.string().max(MAX_CONFLICT_FILE_BYTES) }).strict(),
+  z.object({ path: PathField, choice: z.literal('text'), text: z.string().max(timon.forge.MAX_CONFLICT_FILE_BYTES) }).strict(),
 ]);
 const SuggestBody = z.object({ path: PathField }).strict();
 
-function zodDetail(err: z.ZodError): string {
+function zodDetail(err: Zod.ZodError): string {
   return err.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
-function invalid(res: Response, err: z.ZodError): void {
+function invalid(res: Response, err: Zod.ZodError): void {
   const detail = zodDetail(err);
-  res.status(400).json(apiError('forge_proposal_invalid', detail, { detail }));
+  res.status(400).json(timon.kit.apiError('forge_proposal_invalid', detail, { detail }));
 }
 
 /** The person, the pull request and an empty body, or null once answered. */
@@ -78,20 +73,20 @@ function pullRequest(req: Request, res: Response): { slug: string; number: numbe
 }
 
 /** A person, a resolution and a body matching `schema`, or null once answered. */
-function conflictWrite<T extends z.ZodTypeAny>(req: Request, res: Response, schema: T): { slug: string; id: string; userId: string; body: z.infer<T> } | null {
+function conflictWrite<T extends Zod.ZodTypeAny>(req: Request, res: Response, schema: T): { slug: string; id: string; userId: string; body: Zod.infer<T> } | null {
   const who = personAt(req, res);
   if (!who) return null;
   const params = ConflictParams.safeParse(req.params);
   if (!params.success) { invalid(res, params.error); return null; }
   const body = schema.safeParse(req.body ?? {});
   if (!body.success) { invalid(res, body.error); return null; }
-  return { ...params.data, userId: who.userId, body: body.data as z.infer<T> };
+  return { ...params.data, userId: who.userId, body: body.data as Zod.infer<T> };
 }
 
 function failed(res: Response, err: unknown): void {
   // Not echoed: an unexpected failure may quote a path of this machine.
   console.error('[kanban] branch request failed:', (err as Error).name);
-  res.status(500).json(apiError('forge_proposal_failed', 'the proposal could not be handled'));
+  res.status(500).json(timon.kit.apiError('forge_proposal_failed', 'the proposal could not be handled'));
 }
 
 export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}): void {
@@ -99,10 +94,10 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = pullRequest(req, res);
     if (!p) return;
     try {
-      const out = await proposeBranchUpdate(p.slug, p.number, p.userId, deps);
+      const out = await timon.forge.proposeBranchUpdate(p.slug, p.number, p.userId, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      if (out.created) auditRequest(req, 'forge.branch_update_proposed', `${p.slug}:${out.proposal.id}`);
-      res.status(out.created ? 201 : 200).json({ proposal: viewOf(out.proposal), created: out.created });
+      if (out.created) timon.identity.auditRequest(req, 'forge.branch_update_proposed', `${p.slug}:${out.proposal.id}`);
+      res.status(out.created ? 201 : 200).json({ proposal: timon.forge.viewOf(out.proposal), created: out.created });
     } catch (err) { failed(res, err); }
   });
 
@@ -110,10 +105,10 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = pullRequest(req, res);
     if (!p) return;
     try {
-      const out = await proposeAskContributor(p.slug, p.number, p.userId, deps);
+      const out = await timon.forge.proposeAskContributor(p.slug, p.number, p.userId, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      if (out.created) auditRequest(req, 'forge.conflict_ask_proposed', `${p.slug}:${out.proposal.id}`);
-      res.status(out.created ? 201 : 200).json({ proposal: viewOf(out.proposal), created: out.created });
+      if (out.created) timon.identity.auditRequest(req, 'forge.conflict_ask_proposed', `${p.slug}:${out.proposal.id}`);
+      res.status(out.created ? 201 : 200).json({ proposal: timon.forge.viewOf(out.proposal), created: out.created });
     } catch (err) { failed(res, err); }
   });
 
@@ -121,22 +116,22 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = pullRequest(req, res);
     if (!p) return;
     try {
-      const out = await prepareConflict(p.slug, p.number, p.userId, deps);
+      const out = await timon.forge.prepareConflict(p.slug, p.number, p.userId, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      if (out.created) auditRequest(req, 'forge.conflict_prepared', `${p.slug}:${out.row.id}`);
-      res.status(out.created ? 201 : 200).json({ conflict: await conflictView(out.row, deps), created: out.created });
+      if (out.created) timon.identity.auditRequest(req, 'forge.conflict_prepared', `${p.slug}:${out.row.id}`);
+      res.status(out.created ? 201 : 200).json({ conflict: await timon.forge.conflictView(out.row, deps), created: out.created });
     } catch (err) { failed(res, err); }
   });
 
   app.get('/api/projects/:slug/forge-conflicts/:id', async (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'projects:manage')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'projects:manage')) return;
     const params = ConflictParams.safeParse(req.params);
     if (!params.success) { invalid(res, params.error); return; }
     try {
-      const row = getForgeConflict(params.data.slug, params.data.id);
-      if (!row) { res.status(404).json(apiError('conflict_not_found', 'no conflict resolution has this id in this project')); return; }
-      res.json({ conflict: await conflictView(row, deps), diff: await resolutionDiff(row, deps) });
+      const row = timon.forge.getForgeConflict(params.data.slug, params.data.id);
+      if (!row) { res.status(404).json(timon.kit.apiError('conflict_not_found', 'no conflict resolution has this id in this project')); return; }
+      res.json({ conflict: await timon.forge.conflictView(row, deps), diff: await timon.forge.resolutionDiff(row, deps) });
     } catch (err) { failed(res, err); }
   });
 
@@ -144,9 +139,9 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = conflictWrite(req, res, FileBody);
     if (!p) return;
     try {
-      const out = await resolveConflictFile(p.slug, p.id, p.body, deps);
+      const out = await timon.forge.resolveConflictFile(p.slug, p.id, p.body, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      res.json({ conflict: await conflictView(out.row, deps) });
+      res.json({ conflict: await timon.forge.conflictView(out.row, deps) });
     } catch (err) { failed(res, err); }
   });
 
@@ -154,9 +149,9 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = conflictWrite(req, res, SuggestBody);
     if (!p) return;
     try {
-      const out = await suggestConflictResolution(p.slug, p.id, p.body.path, deps);
+      const out = await timon.forge.suggestConflictResolution(p.slug, p.id, p.body.path, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      auditRequest(req, 'forge.conflict_suggested', `${p.slug}:${p.id}`);
+      timon.identity.auditRequest(req, 'forge.conflict_suggested', `${p.slug}:${p.id}`);
       res.json({ path: p.body.path, text: out.text });
     } catch (err) { failed(res, err); }
   });
@@ -165,10 +160,10 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = conflictWrite(req, res, EmptyBody);
     if (!p) return;
     try {
-      const out = await proposeConflictResolution(p.slug, p.id, p.userId, deps);
+      const out = await timon.forge.proposeConflictResolution(p.slug, p.id, p.userId, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      auditRequest(req, 'forge.conflict_proposed', `${p.slug}:${out.proposal.id}`);
-      res.status(201).json({ conflict: await conflictView(out.row, deps), proposal: viewOf(out.proposal), diff: out.diff });
+      timon.identity.auditRequest(req, 'forge.conflict_proposed', `${p.slug}:${out.proposal.id}`);
+      res.status(201).json({ conflict: await timon.forge.conflictView(out.row, deps), proposal: timon.forge.viewOf(out.proposal), diff: out.diff });
     } catch (err) { failed(res, err); }
   });
 
@@ -176,9 +171,9 @@ export function registerForgeBranchRoutes(app: Router, deps: ConflictDeps = {}):
     const p = conflictWrite(req, res, EmptyBody);
     if (!p) return;
     try {
-      const out = discardConflict(p.slug, p.id, p.userId, deps);
+      const out = timon.forge.discardConflict(p.slug, p.id, p.userId, deps);
       if (!out.ok) { res.status(out.status).json(refusalBody(out)); return; }
-      auditRequest(req, 'forge.conflict_discarded', `${p.slug}:${p.id}`);
+      timon.identity.auditRequest(req, 'forge.conflict_discarded', `${p.slug}:${p.id}`);
       res.json({ state: out.row.state });
     } catch (err) { failed(res, err); }
   });

@@ -14,6 +14,7 @@ import { after, test } from 'node:test';
 import express from 'express';
 import { dbApi } from '../db.js';
 import { getPipeline, listPipelines } from '../pipelines.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { registerRoutes as registerCodeRoutes } from '../../../plugins/kanban-code/src/routes.js';
 await import('../../tests/helpers/claude-provider.js');

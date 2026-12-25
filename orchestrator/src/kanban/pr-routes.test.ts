@@ -6,6 +6,7 @@ import { after, test } from 'node:test';
 import express from 'express';
 import { dbApi } from '../db.js';
 import type { PrOpenDeps } from '../pr-open.js';
+import '../../tests/helpers/board.js';
 import { registerPrRoutes } from '../../../plugins/kanban/src/pr-routes.js';
 
 // Every network gesture is a stand-in that records the call: a test that

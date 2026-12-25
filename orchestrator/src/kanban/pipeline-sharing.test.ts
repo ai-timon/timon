@@ -26,6 +26,7 @@ const { dbApi } = await import('../db.js');
 const { agentDir } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
 const { createPipeline, getPipeline } = await import('../pipelines.js');
+await import('../../tests/helpers/board.js');
 const { registerRoutes } = await import('../../../plugins/kanban/src/routes.js');
 const { registerProjectMembershipSource } = await import('../users/project-access.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');

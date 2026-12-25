@@ -233,6 +233,14 @@
       "company": {
         "label": "组织",
         "description": "在可编辑的组织架构图中管理你的智能体。"
+      },
+      "kanban": {
+        "label": "看板",
+        "description": "任务看板，涵盖编写代码、审查、合并等流程阶段。“待办”列用来暂存想法，协调器不会从这一列领取任务。"
+      },
+      "kanban-code": {
+        "label": "代码流水线",
+        "description": "为每项代码任务分配独立的 Git 工作树和分支，然后审查并合并代码。需要 git。"
       }
     },
     "modules": {
@@ -287,14 +295,6 @@
       "@timon/notifications": {
         "label": "通知",
         "description": "应用内通知中心。智能体通过这里向你发送提醒。"
-      },
-      "@timon/kanban": {
-        "label": "看板",
-        "description": "任务看板，涵盖编写代码、审查、合并等流程阶段。“待办”列用来暂存想法，协调器不会从这一列领取任务。"
-      },
-      "@timon/kanban-code": {
-        "label": "代码流水线",
-        "description": "为每项代码任务分配独立的 Git 工作树和分支，然后审查并合并代码。需要 Git 插件。"
       },
       "@timon/git": {
         "label": "Git",

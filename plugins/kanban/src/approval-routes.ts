@@ -16,23 +16,22 @@
  * A decision is taken once: a second one answers 409, whoever sends it.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { dbApi, type ChainApprovalRow, type TaskRow } from '../../../orchestrator/src/db.js';
-import { APPROVAL_COMMENT_MAX } from '../../../orchestrator/src/chain-approval.js';
-import { recordApprovalDecision, type ApprovalDecision } from '../../../orchestrator/src/chain-approval-flow.js';
-import { runTaskChain } from '../../../orchestrator/src/task-chain.js';
-import { isSessionAuth, requireAuth, viewerFromRequest, type RequestAuth } from '../../../orchestrator/src/users/identity.js';
-import { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
+import type { ChainApprovalRow, TaskRow } from '../../../orchestrator/src/db.js';
+import type { ApprovalDecision } from '../../../orchestrator/src/chain-approval-flow.js';
+import type { RequestAuth } from '../../../orchestrator/src/users/identity.js';
+import type { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const Params = z.object({ id: z.uuid() });
 
 const ApproveBody = z.strictObject({
-  comment: z.string().trim().max(APPROVAL_COMMENT_MAX).optional(),
+  comment: z.string().trim().max(timon.kanban.APPROVAL_COMMENT_MAX).optional(),
 });
 
 const RequestChangesBody = z.strictObject({
-  comment: z.string().trim().min(1, 'say what to change').max(APPROVAL_COMMENT_MAX),
+  comment: z.string().trim().min(1, 'say what to change').max(timon.kanban.APPROVAL_COMMENT_MAX),
 });
 
 export type Person = RequestAuth & { kind: 'session'; user: NonNullable<RequestAuth['user']> };
@@ -40,10 +39,10 @@ export type Person = RequestAuth & { kind: 'session'; user: NonNullable<RequestA
 /** Identity, then a signed-in browser session; answers the refusal itself.
  *  Shared with the routes of a person's step (`human-step-routes.ts`). */
 export function person(req: Request, res: Response, what = 'an approval is decided'): Person | null {
-  const auth = requireAuth(req, res);
+  const auth = timon.identity.requireAuth(req, res);
   if (!auth) return null;
-  if (!isSessionAuth(auth) || !auth.user) {
-    res.status(403).json(apiError('person_required', `${what} by a person signed in to the app, never by an agent or a token`));
+  if (!timon.identity.isSessionAuth(auth) || !auth.user) {
+    res.status(403).json(timon.kit.apiError('person_required', `${what} by a person signed in to the app, never by an agent or a token`));
     return null;
   }
   return auth as Person;
@@ -74,15 +73,15 @@ export type ApprovalView = {
 
 /** The pending approvals by task id, read once for a whole board. */
 export function pendingApprovalsByTask(): Map<string, ChainApprovalRow> {
-  return new Map(dbApi.listPendingChainApprovals().map((row) => [row.task_id, row]));
+  return new Map(timon.kanban.db.listPendingChainApprovals().map((row) => [row.task_id, row]));
 }
 
 /** The view of `row` for the request's viewer. */
 export function approvalView(req: Request, row: ChainApprovalRow): ApprovalView {
-  const root = scopedDb(viewerFromRequest(req)).getTask(row.root_task_id);
+  const root = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getTask(row.root_task_id);
   const ownerId = root?.owner_user_id ?? null;
   const auth = req.auth;
-  const viewer = isSessionAuth(auth) && auth.user ? { id: auth.user.id, isSuperadmin: auth.isSuperadmin } : null;
+  const viewer = timon.identity.isSessionAuth(auth) && auth.user ? { id: auth.user.id, isSuperadmin: auth.isSuperadmin } : null;
   return {
     id: row.id,
     step_id: row.step_id,
@@ -91,7 +90,7 @@ export function approvalView(req: Request, row: ChainApprovalRow): ApprovalView 
     kind: row.kind === 'publish' ? 'publish' : 'step',
     requested_at: row.requested_at,
     owner_user_id: ownerId,
-    owner_name: ownerId ? dbApi.getUserById(ownerId)?.name ?? null : null,
+    owner_name: ownerId ? timon.kanban.db.getUserById(ownerId)?.name ?? null : null,
     can_resolve: !!viewer && mayResolve(viewer, root),
     root_title: root?.title ?? null,
   };
@@ -103,9 +102,9 @@ export function approvalView(req: Request, row: ChainApprovalRow): ApprovalView 
  * data. Nothing for any other task.
  */
 export function approvalDetail(req: Request, taskId: string): { awaiting_approval?: ApprovalView; step_output?: Record<string, unknown> } {
-  const row = dbApi.chainApprovalOfTask(taskId) ?? dbApi.publicationApprovalOfTask(taskId);
+  const row = timon.kanban.db.chainApprovalOfTask(taskId) ?? timon.kanban.db.publicationApprovalOfTask(taskId);
   if (!row || row.status !== 'pending') return {};
-  const output = dbApi.getTaskStepOutput(taskId)?.output;
+  const output = timon.kanban.db.getTaskStepOutput(taskId)?.output;
   return { awaiting_approval: approvalView(req, row), ...(output ? { step_output: output } : {}) };
 }
 
@@ -123,30 +122,30 @@ async function decide(req: Request, res: Response, decision: ApprovalDecision): 
   const auth = person(req, res);
   if (!auth) return;
   const params = Params.safeParse(req.params);
-  const row = params.success ? dbApi.getChainApproval(params.data.id) : undefined;
-  if (!row || !mayResolve({ id: auth.user.id, isSuperadmin: auth.isSuperadmin }, scopedDb(viewerFromRequest(req)).getTask(row.root_task_id))) {
-    res.status(404).json(apiError('not_found', 'no such approval'));
+  const row = params.success ? timon.kanban.db.getChainApproval(params.data.id) : undefined;
+  if (!row || !mayResolve({ id: auth.user.id, isSuperadmin: auth.isSuperadmin }, timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getTask(row.root_task_id))) {
+    res.status(404).json(timon.kit.apiError('not_found', 'no such approval'));
     return;
   }
   const body = (decision === 'approved' ? ApproveBody : RequestChangesBody).safeParse(req.body ?? {});
   if (!body.success) {
     // The issues name their field; no value the caller sent is repeated.
     const detail = body.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; ');
-    res.status(400).json(apiError('approval_body_invalid', detail, { detail }));
+    res.status(400).json(timon.kit.apiError('approval_body_invalid', detail, { detail }));
     return;
   }
-  if (row.status !== 'pending' || !recordApprovalDecision(row, decision, auth.user.id, body.data.comment || null)) {
-    res.status(409).json(apiError('approval_resolved', 'this approval was already decided'));
+  if (row.status !== 'pending' || !timon.kanban.recordApprovalDecision(row, decision, auth.user.id, body.data.comment || null)) {
+    res.status(409).json(timon.kit.apiError('approval_resolved', 'this approval was already decided'));
     return;
   }
   // The decision stands whatever the chain does next: a failure is logged,
   // and the reconcile sweep replays the chain (`reconcileUnchainedTasks`).
   try {
-    await runTaskChain(row.task_id);
+    await timon.kanban.runTaskChain(row.task_id);
   } catch (err) {
     console.error(`[approval] chain after ${row.id} failed: ${(err as Error).message}`);
   }
-  const after = dbApi.getChainApproval(row.id) ?? row;
+  const after = timon.kanban.db.getChainApproval(row.id) ?? row;
   res.json({ approval: approvalView(req, after) });
 }
 
@@ -157,8 +156,8 @@ export function registerApprovalRoutes(app: Router): void {
     const auth = person(req, res);
     if (!auth) return;
     const user = { id: auth.user.id, isSuperadmin: auth.isSuperadmin };
-    const scope = scopedDb(viewerFromRequest(req));
-    const approvals = dbApi.listPendingChainApprovals()
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
+    const approvals = timon.kanban.db.listPendingChainApprovals()
       .filter((row) => mayResolve(user, scope.getTask(row.root_task_id)))
       .map((row) => listed(scope, row));
     res.json({ approvals });

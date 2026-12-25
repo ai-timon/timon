@@ -36,13 +36,8 @@ export const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/projects', name: './plugins-bundled/projects/index.js', tier: 'std' },
   { id: '@timon/notifications', name: './plugins-bundled/notifications/index.js', tier: 'std' },
   { id: '@timon/chrome-extension', name: './plugins-bundled/chrome-extension/index.js', tier: 'opt' },
-  // Runs without git: only the code, review and merge tasks of a git project
-  // need it (`task-git.ts`,
-  // TODO #275). `requires: ['git']` instead would switch the board off.
-  { id: '@timon/kanban', name: './plugins-bundled/kanban/index.js', tier: 'std', recommends: { git: 'code, review and merge tasks of a git project are refused' } },
   { id: '@timon/git', name: './plugins-bundled/git/index.js', tier: 'std', requires: ['git'] },
-  { id: '@timon/kanban-code', name: './plugins-bundled/kanban-code/index.js', tier: 'dev', requires: ['git'], licensed: true, dependsOn: ['@timon/kanban', '@timon/git'] },
-  { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std', dependsOn: ['@timon/kanban'] },
+  { id: '@timon/triggers', name: './plugins-bundled/triggers/index.js', tier: 'std' },
   // No `dependsOn`: workflows only inject core services and spawn their own
   // missions; the trigger action follows `triggers` through an optional sub-fiber.
   { id: '@timon/workflows', name: './plugins-bundled/workflows/index.js', tier: 'std' },

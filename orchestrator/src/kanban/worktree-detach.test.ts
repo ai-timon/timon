@@ -19,6 +19,7 @@ import express from 'express';
 import { db, dbApi } from '../db.js';
 import { createWorktree } from '../worktree.js';
 import { detachTaskWorktree } from '../worktree-service.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban-code/src/routes.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 import { registerRoutes as registerTaskRoutes } from '../../../plugins/kanban/src/routes.js';
@@ -45,7 +46,7 @@ function detach(id: string, authenticated = true, body?: unknown) {
 }
 
 function cli(...args: string[]) {
-  const bin = fileURLToPath(new URL('../../../bin/timon', import.meta.url));
+  const bin = fileURLToPath(new URL('../../bin/timon', import.meta.url));
   return promisify(execFile)(process.execPath, [bin, ...args], {
     env: { ...process.env, TIMON_API: base, TIMON_API_TOKEN: 'detach-test' },
     timeout: 10_000,

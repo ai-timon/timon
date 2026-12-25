@@ -23,6 +23,7 @@ import {
 } from '../forge-conflicts.js';
 import { DEFAULT_PROJECT_INTEGRATION, type ProjectIntegration } from '../project-integration.js';
 import type { ForgeBranchWriter, ForgeCommentWriter, PullRequestBranch } from '../host/forge.js';
+import '../../tests/helpers/board.js';
 import { registerForgeBranchRoutes } from '../../../plugins/kanban/src/forge-branch-routes.js';
 import { registerForgeProposalRoutes } from '../../../plugins/kanban/src/forge-proposal-routes.js';
 

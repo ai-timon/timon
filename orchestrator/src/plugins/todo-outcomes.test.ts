@@ -8,6 +8,7 @@ import express from 'express';
 import type { RequestAuth } from '../users/identity.js';
 
 const { dbApi } = await import('../db.js');
+await import('../../tests/helpers/board.js');
 const kanbanRoutes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 const routes = await import('../../../plugins/todo-outcomes/src/routes.js');
 const { patchTodo } = await import('../kanban/todo-api.js');

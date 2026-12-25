@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express, { type Router } from 'express';
 
+await import('../../tests/helpers/board.js');
 const todoLaterRoutes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
 const { CATALOG } = await import('../kernel/catalog.js');
@@ -84,7 +85,7 @@ test('the alice module is gone from the catalogue, its two halves outlive it', (
   // Part 11: the `alice` identity goes back to what it always was, an
   // agent of the user. What was code is here, or in `dreams`.
   assert.equal(CATALOG.some((m) => m.id === '@timon/alice'), false);
-  assert.ok(CATALOG.some((m) => m.id === '@timon/kanban'));
+  assert.ok('@timon/kanban' in PACKAGED_MODULES);
   assert.ok('@timon/dreams' in PACKAGED_MODULES);
 });
 

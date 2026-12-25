@@ -8,6 +8,7 @@ import type { BusEvent } from './bus.js';
 
 const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
+await import('../tests/helpers/board.js');
 const routes = await import('../../plugins/kanban/src/project-todo-routes.js');
 const { registerTodoExtension, TodoExtensionError } = await import('./project-todo-extensions.js');
 const { todoApi } = await import('./kanban/todo-api.js');

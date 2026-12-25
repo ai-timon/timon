@@ -16,7 +16,7 @@
  * before its spawn (`pendingRootOf`, `blockIfPipelineUnresolved`); only an old
  * row falls back to `full`.
  *
- * `npm test -- src/plugins-bundled/kanban/pipeline-llm-authority.test.ts`
+ * `npm test -- src/kanban/pipeline-llm-authority.test.ts`
  */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -39,6 +39,7 @@ const { decodeDaemonMessage } = await import('../daemon-message.js');
 const { agentDir } = await import('../paths.js');
 const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../plugins-bundled/http/auth.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
+await import('../../tests/helpers/board.js');
 const { registerRoutes } = await import('../../../plugins/kanban/src/routes.js');
 const { registerKanbanPipelineRoutes } = await import('../../../plugins/kanban/src/kanban-pipeline-routes.js');
 const { KANBAN_PIPELINES_MANAGE } = await import('./pipeline-write.js');

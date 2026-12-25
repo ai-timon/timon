@@ -5,7 +5,7 @@
  * clean and dirty, conflict, a second call, a job that opens its pull request
  * (forge stubbed), and the access rules.
  *
- * `npm test -- src/plugins-bundled/kanban/land-routes.test.ts`
+ * `npm test -- src/kanban/land-routes.test.ts`
  */
 import '../test-home.js';
 import assert from 'node:assert/strict';
@@ -21,6 +21,7 @@ import express from 'express';
 import { dbApi, type IntegrationRow } from '../db.js';
 import type { Forge, GitTransport } from '../host/forge.js';
 import { updateProjectIntegration } from '../project-integration.js';
+import '../../tests/helpers/board.js';
 import { registerLandingRoutes } from '../../../plugins/kanban/src/landing-routes.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-land-routes-')));

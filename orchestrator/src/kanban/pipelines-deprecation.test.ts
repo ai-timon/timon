@@ -14,6 +14,7 @@ import { after, test } from 'node:test';
 import express from 'express';
 import { seedBundledPipelines } from '../pipelines.js';
 import type { RequestAuth } from '../users/identity.js';
+import '../../tests/helpers/board.js';
 import { LEGACY_PIPELINES_SUCCESSOR_DOCS, registerRoutes } from '../../../plugins/kanban/src/routes.js';
 await import('../../tests/helpers/claude-provider.js');
 

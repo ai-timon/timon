@@ -182,14 +182,6 @@
         "label": "Notifiche",
         "description": "Centro notifiche nell’app. Il canale che gli agenti usano per avvisarti."
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Bacheca delle attività: codice, revisione, merge e il resto della pipeline. La sua colonna « TO DO » contiene le idee che metti da parte — l’orchestratore non vi prende mai lavoro."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline di codice",
-        "description": "Dà a ogni attività di codice il suo worktree e branch git, poi la revisiona e la integra. Richiede il plugin Git."
-      },
       "@timon/git": {
         "label": "Git",
         "description": "I branch, il checkout e il remote GitHub del tuo progetto, nelle schede Git della chat. Funziona con o senza Kanban; richiede git su questa macchina."
@@ -610,6 +602,14 @@
       "company": {
         "label": "Azienda",
         "description": "Organizza i tuoi agenti in un organigramma modificabile."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Bacheca delle attività: codice, revisione, merge e il resto della pipeline. La sua colonna « TO DO » contiene le idee che metti da parte — l’orchestratore non vi prende mai lavoro."
+      },
+      "kanban-code": {
+        "label": "Pipeline di codice",
+        "description": "Dà a ogni attività di codice il suo worktree e branch git, poi la revisiona e la integra. Richiede git."
       }
     }
   },

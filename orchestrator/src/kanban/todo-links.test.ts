@@ -6,6 +6,7 @@ import express from 'express';
 
 const { dbApi } = await import('../db.js');
 const { todoApi, TodoLinkError } = await import('./todo-api.js');
+await import('../../tests/helpers/board.js');
 const routes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 
 const { links } = todoApi;

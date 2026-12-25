@@ -99,15 +99,16 @@ test('a backend that brings its own identity gets the agent\'s own prompt, with 
 });
 
 test('TODO #551: ui_render is promised only while the ui-documents module runs', async () => {
-  const { setActiveModules, resetActiveModules } = await import('./kernel/module-state.js');
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  const on = { active: true, reason: null, options: {} };
   try {
     assert.match(preambleFor('claude'), /ui_render/, 'every module on (no kernel has spoken)');
-    setActiveModules(['@timon/kanban']);
+    setPackagedStates(new Map([['@timon/kanban', on]]));
     const text = preambleFor('claude');
     assert.doesNotMatch(text, /ui_render|ui_document_get/);
     assert.match(text, /chat_show_media/, 'the other bullets stay');
     assert.match(text, /terminal_propose/);
-    setActiveModules(['@timon/ui-documents']);
+    setPackagedStates(new Map([['@timon/ui-documents', on]]));
     assert.match(preambleFor('claude'), /ui_render/);
   } finally { resetActiveModules(); }
 });

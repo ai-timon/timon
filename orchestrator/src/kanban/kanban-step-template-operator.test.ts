@@ -5,7 +5,7 @@
  * the operator's (a superadmin): the pipeline resolves its template when it
  * is changed, offered, and started, instead of seeing only the built-ins.
  *
- * `npm test -- src/plugins-bundled/kanban/kanban-step-template-operator.test.ts`
+ * `npm test -- src/kanban/kanban-step-template-operator.test.ts`
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +21,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-kanban-step-template-
 await import('../../tests/helpers/paid-license.js');
 const { dbApi } = await import('../db.js');
 const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../plugins-bundled/http/auth.js');
+await import('../../tests/helpers/board.js');
 const { registerKanbanPipelineRoutes } = await import('../../../plugins/kanban/src/kanban-pipeline-routes.js');
 const { registerKanbanStepTemplateRoutes } = await import('../../../plugins/kanban/src/kanban-step-template-routes.js');
 const { getKanbanPipelineForAccount, listKanbanPipelinesForAccount } = await import('../kanban-pipelines.js');

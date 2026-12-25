@@ -48,6 +48,7 @@ import { formatInboxDigest, isUrgentReturn } from './wake-digest.js';
 import { stepClosingRules } from './dispatcher.js';
 import { evaluateGroupCompleteForTask } from './wake.js';
 import { userPipelineStepOf } from './user-pipeline-step.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { registerApprovalRoutes } from '../../plugins/kanban/src/approval-routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import express, { type Router } from 'express';
 
 const dreamRoutes = await import('../../../plugins/dreams/src/routes.js');
+await import('../../tests/helpers/board.js');
 const backlogRoutes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 const { useTimon } = await import('../../../plugins/dreams/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');

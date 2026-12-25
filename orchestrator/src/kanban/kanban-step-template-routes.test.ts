@@ -7,7 +7,7 @@
  * template names its field without repeating what was sent, and a template a
  * pipeline uses cannot be deleted.
  *
- * `npm test -- src/plugins-bundled/kanban/kanban-step-template-routes.test.ts`
+ * `npm test -- src/kanban/kanban-step-template-routes.test.ts`
  */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -26,6 +26,7 @@ const { dbApi } = await import('../db.js');
 const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('../plugins-bundled/http/auth.js');
 const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../users/session.js');
+await import('../../tests/helpers/board.js');
 const { registerKanbanPipelineRoutes } = await import('../../../plugins/kanban/src/kanban-pipeline-routes.js');
 const { KANBAN_PIPELINES_MANAGE } = await import('./pipeline-write.js');
 const { registerKanbanStepTemplateRoutes } = await import('../../../plugins/kanban/src/kanban-step-template-routes.js');

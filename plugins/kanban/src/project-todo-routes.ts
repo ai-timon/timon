@@ -13,25 +13,11 @@
  * paths, same codes, same payloads.
  */
 import type { Request, Router } from 'express';
-import { orchestratorForProject } from '../../../orchestrator/src/main-agent.js';
-import { dbApi, PROJECT_TODO_LIST_DEFAULT_LIMIT, type ProjectTodoRow, type ProjectTodoEditableStatus, type ProjectTodoStatus } from '../../../orchestrator/src/db.js';
-import { rejectIfDenied, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
-import { createTaskFromBody } from '../../../orchestrator/src/kanban/create-task.js';
-import { rejectProjectRole } from '../../../orchestrator/src/kanban/project-role.js';
-import { scopedDb } from '../../../orchestrator/src/users/scoped-db.js';
-import { TodoExtensionError } from '../../../orchestrator/src/project-todo-extensions.js';
-import { systemMissionId } from '../../../orchestrator/src/notify.js';
-import { CORE_FIELDS, patchTodo, publishTodoChanged, withLinks, withLinksOne } from '../../../orchestrator/src/kanban/todo-api.js';
-import { alreadyPromoted, promoteTodoItem } from '../../../orchestrator/src/kanban/todo-promote.js';
-import { todoOriginFromRequest, withTodoOrigin } from '../../../orchestrator/src/todo-origin.js';
-import {
-  parseTodoProgress, parseTodoUrgency, TODO_PROGRESSES, TODO_URGENCIES,
-  type TodoProgress, type TodoUrgency,
-} from '../../../orchestrator/src/project-todo-tags.js';
-import { todoExtensionFields } from '../../../orchestrator/src/project-todo-extensions.js';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { z } from 'zod';
-import { TODO_LANDING_STATES } from '../../../orchestrator/src/todo-landing.js';
+import type { ProjectTodoRow, ProjectTodoEditableStatus, ProjectTodoStatus } from '../../../orchestrator/src/db.js';
+import type { TodoProgress, TodoUrgency } from '../../../orchestrator/src/project-todo-tags.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 /** Hard ceiling of one page: a client after more narrows the filters instead. */
 export const PROJECT_TODO_LIST_MAX_LIMIT = 1000;
@@ -40,17 +26,17 @@ const splitComma = (v: string) => v.split(',').map((x) => x.trim());
 
 /** The query fields that are not plain enums. A repeated key arrives as an array: refused. */
 const LIST_QUERY = z.object({
-  limit: z.coerce.number().int().min(1).max(PROJECT_TODO_LIST_MAX_LIMIT).default(PROJECT_TODO_LIST_DEFAULT_LIMIT),
+  limit: z.coerce.number().int().min(1).max(PROJECT_TODO_LIST_MAX_LIMIT).default(timon.kanban.PROJECT_TODO_LIST_DEFAULT_LIMIT),
   ids: z.string().transform(splitComma)
     .pipe(z.array(z.string().regex(/^[1-9]\d{0,15}$/).transform(Number)).min(1).max(PROJECT_TODO_LIST_MAX_LIMIT))
     .optional(),
   // One tag, or several separated by commas; `none` keeps the untagged ideas.
   urgency: z.string().transform(splitComma)
-    .pipe(z.array(z.enum([...TODO_URGENCIES, 'none'])).min(1))
+    .pipe(z.array(z.enum([...timon.kanban.TODO_URGENCIES, 'none'])).min(1))
     .optional(),
   // The idea's landing badge (its worst job): `open` = pull request open,
   // `pending` = not created yet.
-  landing: z.enum(TODO_LANDING_STATES).optional(),
+  landing: z.enum(timon.kanban.TODO_LANDING_STATES).optional(),
 });
 
 /**
@@ -86,7 +72,7 @@ export function registerRoutes(app: Router): void {
     try {
       const rawStatus = typeof req.query.status === 'string' ? req.query.status : undefined;
       if (rawStatus && rawStatus !== 'all' && !parseTodoStatusFilter(rawStatus)) {
-        res.status(400).json(apiError('todo_status_filter_invalid', 'status must be open|done|promoted|all'));
+        res.status(400).json(timon.kit.apiError('todo_status_filter_invalid', 'status must be open|done|promoted|all'));
         return;
       }
       const project = typeof req.query.project === 'string' && req.query.project ? req.query.project : undefined;
@@ -94,20 +80,20 @@ export function registerRoutes(app: Router): void {
       if (!query.success) {
         const field = query.error.issues[0]?.path[0];
         res.status(400).json(field === 'urgency'
-          ? apiError('todo_urgency_filter_invalid', `urgency must be ${[...TODO_URGENCIES, 'none'].join('|')}, comma-separated for several`)
+          ? timon.kit.apiError('todo_urgency_filter_invalid', `urgency must be ${[...timon.kanban.TODO_URGENCIES, 'none'].join('|')}, comma-separated for several`)
           : field === 'landing'
-            ? apiError('todo_landing_filter_invalid', `landing must be ${TODO_LANDING_STATES.join('|')}`)
+            ? timon.kit.apiError('todo_landing_filter_invalid', `landing must be ${timon.kanban.TODO_LANDING_STATES.join('|')}`)
           : field === 'limit'
-            ? apiError('todo_limit_invalid', `limit must be an integer from 1 to ${PROJECT_TODO_LIST_MAX_LIMIT}`, { max: PROJECT_TODO_LIST_MAX_LIMIT })
-            : apiError('todo_ids_invalid', 'ids must be comma-separated positive integers'));
+            ? timon.kit.apiError('todo_limit_invalid', `limit must be an integer from 1 to ${PROJECT_TODO_LIST_MAX_LIMIT}`, { max: PROJECT_TODO_LIST_MAX_LIMIT })
+            : timon.kit.apiError('todo_ids_invalid', 'ids must be comma-separated positive integers'));
         return;
       }
-      const progress = parseTodoProgress(req.query.progress);
+      const progress = timon.kanban.parseTodoProgress(req.query.progress);
       if (req.query.progress !== undefined && !progress) {
-        res.status(400).json(apiError('todo_progress_invalid', `progress must be ${TODO_PROGRESSES.join('|')}`));
+        res.status(400).json(timon.kit.apiError('todo_progress_invalid', `progress must be ${timon.kanban.TODO_PROGRESSES.join('|')}`));
         return;
       }
-      const scope = scopedDb(viewerFromRequest(req));
+      const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
       const status = rawStatus === 'all' ? undefined : parseTodoStatusFilter(rawStatus);
       const filter = { project, urgencies: query.data.urgency, progress, ids: query.data.ids, landing: query.data.landing };
       const items = scope.listProjectTodo({ ...filter, status, limit: query.data.limit });
@@ -119,14 +105,14 @@ export function registerRoutes(app: Router): void {
         : counts.byStatus.open + counts.byStatus.done + counts.byStatus.promoted;
       res.json({
         // Links ride on the rows the caller may see: no second visibility rule.
-        items: withLinks(items, viewerFromRequest(req)),
+        items: timon.kanban.withLinks(items, timon.identity.viewerFromRequest(req)),
         counts,
         truncated: items.length < matching,
         // Kept for older clients: the caller's open ideas across EVERY
         // project, whatever the filters. `counts.byStatus.open` is the filtered one.
         open: scope.countOpenProjectTodo(),
       });
-    } catch (err) { res.status(500).json(apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
+    } catch (err) { res.status(500).json(timon.kit.apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 
   app.post('/api/project-todo', (req, res) => {
@@ -135,7 +121,7 @@ export function registerRoutes(app: Router): void {
       const unknownPost = Object.keys(req.body ?? {}).filter((k) => !KNOWN_POST.has(k));
       if (unknownPost.length) {
         const accepted = [...KNOWN_POST].sort().join(', ');
-        res.status(400).json(apiError('todo_field_unknown', `unknown field: ${unknownPost[0]}; accepted: ${accepted}`, { field: unknownPost[0] ?? '' }));
+        res.status(400).json(timon.kit.apiError('todo_field_unknown', `unknown field: ${unknownPost[0]}; accepted: ${accepted}`, { field: unknownPost[0] ?? '' }));
         return;
       }
       const body = (req.body ?? {}) as {
@@ -143,30 +129,30 @@ export function registerRoutes(app: Router): void {
         urgency?: unknown; progress?: unknown;
       };
       const text = typeof body.text === 'string' ? body.text.trim() : '';
-      if (!text) { res.status(400).json(apiError('text_required', 'text (non-empty string) required')); return; }
+      if (!text) { res.status(400).json(timon.kit.apiError('text_required', 'text (non-empty string) required')); return; }
       if (body.project !== undefined && body.project !== null && typeof body.project !== 'string') {
-        res.status(400).json(apiError('todo_project_invalid', 'project must be a string or null'));
+        res.status(400).json(timon.kit.apiError('todo_project_invalid', 'project must be a string or null'));
         return;
       }
       if (body.notes !== undefined && body.notes !== null && typeof body.notes !== 'string') {
-        res.status(400).json(apiError('todo_notes_invalid', 'notes must be a string or null'));
+        res.status(400).json(timon.kit.apiError('todo_notes_invalid', 'notes must be a string or null'));
         return;
       }
       let urgency: TodoUrgency | null = null;
       if (body.urgency !== undefined && body.urgency !== null) {
-        const u = parseTodoUrgency(body.urgency);
-        if (!u) { res.status(400).json(apiError('todo_urgency_invalid', `urgency must be ${TODO_URGENCIES.join('|')} or null`)); return; }
+        const u = timon.kanban.parseTodoUrgency(body.urgency);
+        if (!u) { res.status(400).json(timon.kit.apiError('todo_urgency_invalid', `urgency must be ${timon.kanban.TODO_URGENCIES.join('|')} or null`)); return; }
         urgency = u;
       }
       let progress: TodoProgress | undefined;
       if (body.progress !== undefined) {
-        progress = parseTodoProgress(body.progress);
-        if (!progress) { res.status(400).json(apiError('todo_progress_invalid', `progress must be ${TODO_PROGRESSES.join('|')}`)); return; }
+        progress = timon.kanban.parseTodoProgress(body.progress);
+        if (!progress) { res.status(400).json(timon.kit.apiError('todo_progress_invalid', `progress must be ${timon.kanban.TODO_PROGRESSES.join('|')}`)); return; }
       }
       const project = typeof body.project === 'string' ? body.project.trim() || null : null;
       // An idea filed on a shared project is an edit of its notebook.
-      if (rejectProjectRole(req, res, project, 'edit')) return;
-      const item = scopedDb(viewerFromRequest(req)).insertProjectTodo({
+      if (timon.kanban.rejectProjectRole(req, res, project, 'edit')) return;
+      const item = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).insertProjectTodo({
         text,
         urgency,
         ...(progress ? { progress } : {}),
@@ -174,22 +160,22 @@ export function registerRoutes(app: Router): void {
         notes: typeof body.notes === 'string' ? body.notes : null,
         author: resolveTodoAuthor(req, body.author),
       });
-      publishTodoChanged(item);
-      res.status(201).json({ item: withLinksOne(item, viewerFromRequest(req)) });
-    } catch (err) { res.status(500).json(apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
+      timon.kanban.publishTodoChanged(item);
+      res.status(201).json({ item: timon.kanban.withLinksOne(item, timon.identity.viewerFromRequest(req)) });
+    } catch (err) { res.status(500).json(timon.kit.apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 
   app.patch('/api/project-todo/:id', (req, res) => {
     // Explicit: plugin fields of the body may write what is read outside Timon.
-    if (!requireAuth(req, res)) return;
+    if (!timon.identity.requireAuth(req, res)) return;
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id)) { res.status(400).json(apiError('invalid_id', 'invalid id')); return; }
-      const allKnown = new Set([...CORE_FIELDS, ...todoExtensionFields()]);
+      if (!Number.isInteger(id)) { res.status(400).json(timon.kit.apiError('invalid_id', 'invalid id')); return; }
+      const allKnown = new Set([...timon.kanban.CORE_FIELDS, ...timon.kanban.todoExtensionFields()]);
       const unknown = Object.keys(req.body ?? {}).filter((k) => !allKnown.has(k));
       if (unknown.length) {
         const accepted = [...allKnown].sort().join(', ');
-        res.status(400).json(apiError('todo_field_unknown', `unknown field: ${unknown[0]}; accepted: ${accepted}`, { field: unknown[0] ?? '' }));
+        res.status(400).json(timon.kit.apiError('todo_field_unknown', `unknown field: ${unknown[0]}; accepted: ${accepted}`, { field: unknown[0] ?? '' }));
         return;
       }
       const body = (req.body ?? {}) as {
@@ -208,38 +194,38 @@ export function registerRoutes(app: Router): void {
       if (body.urgency !== undefined) {
         if (body.urgency === null) fields.urgency = null;
         else {
-          const u = parseTodoUrgency(body.urgency);
-          if (!u) { res.status(400).json(apiError('todo_urgency_invalid', `urgency must be ${TODO_URGENCIES.join('|')} or null`)); return; }
+          const u = timon.kanban.parseTodoUrgency(body.urgency);
+          if (!u) { res.status(400).json(timon.kit.apiError('todo_urgency_invalid', `urgency must be ${timon.kanban.TODO_URGENCIES.join('|')} or null`)); return; }
           fields.urgency = u;
         }
       }
       if (body.progress !== undefined) {
-        const p = parseTodoProgress(body.progress);
-        if (!p) { res.status(400).json(apiError('todo_progress_invalid', `progress must be ${TODO_PROGRESSES.join('|')}`)); return; }
+        const p = timon.kanban.parseTodoProgress(body.progress);
+        if (!p) { res.status(400).json(timon.kit.apiError('todo_progress_invalid', `progress must be ${timon.kanban.TODO_PROGRESSES.join('|')}`)); return; }
         fields.progress = p;
       }
       if (body.text !== undefined) {
         const text = typeof body.text === 'string' ? body.text.trim() : '';
-        if (!text) { res.status(400).json(apiError('text_required', 'text (non-empty string) required')); return; }
+        if (!text) { res.status(400).json(timon.kit.apiError('text_required', 'text (non-empty string) required')); return; }
         fields.text = text;
       }
       if (body.project !== undefined) {
         if (body.project !== null && typeof body.project !== 'string') {
-          res.status(400).json(apiError('todo_project_invalid', 'project must be a string or null'));
+          res.status(400).json(timon.kit.apiError('todo_project_invalid', 'project must be a string or null'));
           return;
         }
         fields.project = typeof body.project === 'string' ? body.project.trim() || null : null;
       }
       if (body.notes !== undefined) {
         if (body.notes !== null && typeof body.notes !== 'string') {
-          res.status(400).json(apiError('todo_notes_invalid', 'notes must be a string or null'));
+          res.status(400).json(timon.kit.apiError('todo_notes_invalid', 'notes must be a string or null'));
           return;
         }
         fields.notes = body.notes;
       }
       if (body.author !== undefined) {
         if (body.author !== null && typeof body.author !== 'string') {
-          res.status(400).json(apiError('todo_author_invalid', 'author must be a string or null'));
+          res.status(400).json(timon.kit.apiError('todo_author_invalid', 'author must be a string or null'));
           return;
         }
         fields.author = typeof body.author === 'string' ? body.author.trim() || null : null;
@@ -248,28 +234,28 @@ export function registerRoutes(app: Router): void {
         const status = parseTodoStatusEdit(body.status);
         if (!status) {
           res.status(400).json(body.status === 'promoted'
-            ? apiError('todo_promoted_by_hand', 'status "promoted" cannot be set by hand — use POST /api/project-todo/:id/promote')
-            : apiError('todo_status_invalid', 'status must be open|done'));
+            ? timon.kit.apiError('todo_promoted_by_hand', 'status "promoted" cannot be set by hand — use POST /api/project-todo/:id/promote')
+            : timon.kit.apiError('todo_status_invalid', 'status must be open|done'));
           return;
         }
         fields.status = status;
       }
-      const existing = scopedDb(viewerFromRequest(req)).getProjectTodo(id);
+      const existing = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getProjectTodo(id);
       if (!existing) {
-        res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return;
+        res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return;
       }
       // An edit on the idea's project, and on the project it moves to.
-      if (rejectProjectRole(req, res, existing.project, 'edit')) return;
+      if (timon.kanban.rejectProjectRole(req, res, existing.project, 'edit')) return;
       if (fields.project !== undefined && fields.project !== existing.project
-        && rejectProjectRole(req, res, fields.project, 'edit')) return;
+        && timon.kanban.rejectProjectRole(req, res, fields.project, 'edit')) return;
       // Fields owned by plugins (`project-todo-extensions.ts`) ride along in the body.
       // The writer rides along: a connector tells its own echo by it.
-      const item = withTodoOrigin(todoOriginFromRequest(req), () => patchTodo(existing, fields, req.body ?? {}));
-      if (!item) { res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return; }
-      res.json({ item: withLinksOne(item, viewerFromRequest(req)) });
+      const item = timon.kanban.withTodoOrigin(timon.kanban.todoOriginFromRequest(req), () => timon.kanban.patchTodo(existing, fields, req.body ?? {}));
+      if (!item) { res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return; }
+      res.json({ item: timon.kanban.withLinksOne(item, timon.identity.viewerFromRequest(req)) });
     } catch (err) {
-      if (err instanceof TodoExtensionError) { res.status(err.status).json(apiError('todo_field_refused', err.message, { detail: err.message })); return; }
-      res.status(500).json(apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message }));
+      if (err instanceof timon.kanban.TodoExtensionError) { res.status(err.status).json(timon.kit.apiError('todo_field_refused', err.message, { detail: err.message })); return; }
+      res.status(500).json(timon.kit.apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message }));
     }
   });
 
@@ -287,33 +273,33 @@ export function registerRoutes(app: Router): void {
    */
   app.post('/api/project-todo/:id/promote', (req, res) => {
     // Promoting creates a task: the same right as `POST /api/tasks` (TODO #752).
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, 'kanban:write')) return;
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id)) { res.status(400).json(apiError('invalid_id', 'invalid id')); return; }
-      const scope = scopedDb(viewerFromRequest(req));
+      if (!Number.isInteger(id)) { res.status(400).json(timon.kit.apiError('invalid_id', 'invalid id')); return; }
+      const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
       const item = scope.getProjectTodo(id);
-      if (!item) { res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return; }
+      if (!item) { res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return; }
       // Marking the idea promoted is an edit of it; the task it opens asks
       // `launch` on its own project, in `createTaskFromBody`.
-      if (rejectProjectRole(req, res, item.project, 'edit')) return;
-      const conflict = alreadyPromoted(item);
+      if (timon.kanban.rejectProjectRole(req, res, item.project, 'edit')) return;
+      const conflict = timon.kanban.alreadyPromoted(item);
       if (conflict) { res.status(conflict.status).json(conflict.json); return; }
       const body = (req.body ?? {}) as {
         agent_name?: unknown; type?: unknown; base?: unknown;
         priority?: unknown; pipeline?: unknown; project?: unknown; trace_id?: unknown;
       };
       if (typeof body.agent_name !== 'string' || !body.agent_name.trim()) {
-        res.status(400).json(apiError('agent_required', 'agent_name (non-empty string) required — who runs the task?'));
+        res.status(400).json(timon.kit.apiError('agent_required', 'agent_name (non-empty string) required — who runs the task?'));
         return;
       }
       const agentName = body.agent_name.trim();
-      const outcome = promoteTodoItem(
+      const outcome = timon.kanban.promoteTodoItem(
         item,
-        viewerFromRequest(req),
+        timon.identity.viewerFromRequest(req),
         typeof body.project === 'string' && body.project.trim() ? body.project.trim() : undefined,
-        (spec) => createTaskFromBody(req, {
+        (spec) => timon.kanban.createTaskFromBody(req, {
           title: spec.title,
           description: spec.description,
           agent_name: agentName,
@@ -331,29 +317,29 @@ export function registerRoutes(app: Router): void {
       );
       if (!outcome.ok) { res.status(outcome.status).json(outcome.json); return; }
       res.status(201).json({ task: outcome.task, item: outcome.item });
-    } catch (err) { res.status(500).json(apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
+    } catch (err) { res.status(500).json(timon.kit.apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 
   app.post('/api/project-todo/:id/handoff', async (req, res) => {
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id)) { res.status(400).json(apiError('invalid_id', 'invalid id')); return; }
-      const item = scopedDb(viewerFromRequest(req)).getProjectTodo(id);
-      if (!item) { res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return; }
+      if (!Number.isInteger(id)) { res.status(400).json(timon.kit.apiError('invalid_id', 'invalid id')); return; }
+      const item = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getProjectTodo(id);
+      if (!item) { res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return; }
       if (!item.project) {
-        res.status(400).json(apiError('todo_project_missing', 'idea without a project — set a project so it can be routed'));
+        res.status(400).json(timon.kit.apiError('todo_project_missing', 'idea without a project — set a project so it can be routed'));
         return;
       }
       // The message wakes the project's orchestrator: work started on the project.
-      if (rejectProjectRole(req, res, item.project, 'launch')) return;
+      if (timon.kanban.rejectProjectRole(req, res, item.project, 'launch')) return;
       // Same rule as the dispatcher's recap routing: the agent holding the
       // orchestrator ROLE on the project, then `<slug>.main`, then the
       // cross-project orchestrator. Never a name convention alone (TIM-0067).
       // `null` means no agent exists on disk: refuse rather than drop the
       // message in a ghost inbox.
-      const toAgent = orchestratorForProject(item.project);
+      const toAgent = timon.kanban.orchestratorForProject(item.project);
       if (!toAgent) {
-        res.status(400).json(apiError('todo_no_orchestrator', `no orchestrator for project "${item.project}": give an agent of this project the orchestrator role`, { project: item.project }));
+        res.status(400).json(timon.kit.apiError('todo_no_orchestrator', `no orchestrator for project "${item.project}": give an agent of this project the orchestrator role`, { project: item.project }));
         return;
       }
       const payload = [
@@ -370,30 +356,30 @@ export function registerRoutes(app: Router): void {
           + `to the idea. Do not recreate it with \`kanban_add\`: the link would be lost.`,
       ].join('\n');
       const { randomUUID } = await import('node:crypto');
-      const row = scopedDb(viewerFromRequest(req)).enqueueMessage({
+      const row = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).enqueueMessage({
         id: randomUUID(),
-        fromMission: systemMissionId(),
+        fromMission: timon.kanban.systemMissionId(),
         fromAgent: 'cockpit',
         toAgent,
         kind: 'request',
         payload,
       });
       res.status(201).json({ to_agent: toAgent, message_id: row.id });
-    } catch (err) { res.status(500).json(apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
+    } catch (err) { res.status(500).json(timon.kit.apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 
   app.delete('/api/project-todo/:id', (req, res) => {
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id)) { res.status(400).json(apiError('invalid_id', 'invalid id')); return; }
-      const item = scopedDb(viewerFromRequest(req)).getProjectTodo(id);
+      if (!Number.isInteger(id)) { res.status(400).json(timon.kit.apiError('invalid_id', 'invalid id')); return; }
+      const item = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req)).getProjectTodo(id);
       if (!item) {
-        res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return;
+        res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return;
       }
-      if (rejectProjectRole(req, res, item.project, 'edit')) return;
-      if (!withTodoOrigin(todoOriginFromRequest(req), () => dbApi.deleteProjectTodo(id))) { res.status(404).json(apiError('todo_not_found', 'project-todo item not found')); return; }
-      publishTodoChanged(item);
+      if (timon.kanban.rejectProjectRole(req, res, item.project, 'edit')) return;
+      if (!timon.kanban.withTodoOrigin(timon.kanban.todoOriginFromRequest(req), () => timon.kanban.db.deleteProjectTodo(id))) { res.status(404).json(timon.kit.apiError('todo_not_found', 'project-todo item not found')); return; }
+      timon.kanban.publishTodoChanged(item);
       res.json({ ok: true });
-    } catch (err) { res.status(500).json(apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
+    } catch (err) { res.status(500).json(timon.kit.apiError('todo_request_failed', (err as Error).message, { detail: (err as Error).message })); }
   });
 }

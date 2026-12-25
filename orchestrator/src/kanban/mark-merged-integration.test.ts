@@ -18,6 +18,7 @@ import express from 'express';
 import { chainLanding } from '../chain-landing.js';
 import { db, dbApi } from '../db.js';
 import { notifyIntegrationOutcome } from '../wake.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 await import('../../tests/helpers/claude-provider.js');

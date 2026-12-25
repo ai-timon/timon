@@ -29,6 +29,7 @@ import { startTaskChain } from './task-chain.js';
 import { createKanbanPipeline } from './kanban-pipelines.js';
 import { openPersonEntry } from './dispatcher.js';
 import { chainSettled } from './worktree-gc.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { registerHumanStepRoutes } from '../../plugins/kanban/src/human-step-routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';

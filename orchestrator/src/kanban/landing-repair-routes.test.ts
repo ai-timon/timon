@@ -23,6 +23,7 @@ import type {
 } from '../host/forge.js';
 import { REPAIR_CAP, REPAIR_REVIEW_LIMIT, REPAIR_THREAD_LIMIT, type RepairDeps } from '../landing-repair.js';
 import { updateProjectIntegration } from '../project-integration.js';
+import '../../tests/helpers/board.js';
 import { registerLandingRoutes } from '../../../plugins/kanban/src/landing-routes.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'timon-landing-repair-routes-')));

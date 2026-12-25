@@ -13,6 +13,7 @@ import express from 'express';
 import { backendCatalog } from '../backends/index.js';
 import { dbApi } from '../db.js';
 import { runVerificationChain, VERIFICATION_MAX_ITERATIONS } from '../verification-loop.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 await import('../../tests/helpers/claude-provider.js');
 

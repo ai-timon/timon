@@ -22,7 +22,7 @@ test('every catalogue module has a gallery identity', () => {
   assert.deepEqual(identityIds, catalogIds);
 });
 
-test('Settings is a page, the kernel a backend, the layout and the board also widgets', () => {
+test('Settings is a page, the kernel a backend, the layout also a widget', () => {
   assert.equal(bundledIdentity('@timon/settings').route, '/settings');
   assert.deepEqual(bundledIdentity('@timon/settings').kind, ['page']);
   assert.deepEqual(bundledIdentity('@timon/db').kind, ['behavior']);
@@ -31,14 +31,8 @@ test('Settings is a page, the kernel a backend, the layout and the board also wi
   assert.equal(bundledIdentity('@timon/ui-layout').slots[0], 'root');
   assert.deepEqual(bundledIdentity('@timon/ui-theme').kind, ['theme']);
   assert.deepEqual(bundledIdentity('@timon/ui-theme').slots, ['theme', 'settings.section']);
-  // Part 4/4: the notebook took over a tile, so the Kanban is ALSO a
-  // widget: two `kind`s.
-  assert.deepEqual(bundledIdentity('@timon/kanban').kind, ['page', 'widget']);
-  assert.deepEqual(bundledIdentity('@timon/kanban').slots, ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings']);
-  // TODO #311: the code pipeline paints nothing any more. TODO #356, #357:
-  // the chat's Files, Skills and MCP cards are packages of their own, so the
+  // TODO #356, #357: the chat's Files, Skills and MCP cards are packages of their own, so the
   // agents module leaves both chat rails.
-  assert.deepEqual(bundledIdentity('@timon/kanban-code').kind, ['behavior']);
   assert.deepEqual(bundledIdentity('@timon/agents').slots, ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access']);
   // One menu entry for agents and projects: the grid is a view of `/agents`.
   assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);

@@ -26,50 +26,34 @@
  * wrong field, an output key or an unknown property never travels back.
  */
 import type { Request, Response, Router } from 'express';
-import { z } from 'zod';
-import { dbApi } from '../../../orchestrator/src/db.js';
-import { isValidAgentName } from '../../../orchestrator/src/agent-name.js';
-import { pipelineProjectFor, pipelineUnavailable, taskPipelineAvailability, type PipelineUnavailable } from '../../../orchestrator/src/pipeline-step-runner.js';
+import type { PipelineUnavailable } from '../../../orchestrator/src/pipeline-step-runner.js';
 import type { PipelineDefinition } from '../../../orchestrator/src/pipeline-definition.js';
-import { apiError } from '../../../orchestrator/src/api-error.js';
-import { loadConfig } from '../../../orchestrator/src/agent-config.js';
-import { accountCrew } from '../../../orchestrator/src/pipeline-crew.js';
-import { taskProjectSlug } from '../../../orchestrator/src/task-project.js';
-import { projectDefaultPipeline, projectsByDefaultPipeline, viewerPipelineLookup } from '../../../orchestrator/src/project-default-pipeline.js';
-import {
-  createKanbanPipeline, deleteKanbanPipeline, duplicateKanbanPipeline, getKanbanPipeline, KanbanPipelineError,
-  listKanbanPipelines, updateKanbanPipeline, type KanbanPipeline,
-} from '../../../orchestrator/src/kanban-pipelines.js';
-import { emitKanbanPipelineEvent } from '../../../orchestrator/src/kanban-pipeline-events.js';
-import { readProjectAdjustment, unfitAdjustments } from '../../../orchestrator/src/kanban-pipeline-adjustments.js';
-import { listRegisteredProofs, listRegisteredStepKinds } from '../../../orchestrator/src/kanban-step-registry.js';
-import { auditRequest } from '../../../orchestrator/src/users/audit-actor.js';
-import { writeOriginFromRequest } from '../../../orchestrator/src/write-origin.js';
-import { rejectOverride } from '../../../orchestrator/src/users/privileged-overrides.js';
-import { forbidden, rejectIfDenied, requireAuth, viewerFromRequest } from '../../../orchestrator/src/users/identity.js';
-import { KANBAN_PIPELINES_MANAGE, locatedIssues, describeIssues, writeOptions } from '../../../orchestrator/src/kanban/pipeline-write.js';
+import type { KanbanPipeline } from '../../../orchestrator/src/kanban-pipelines.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 /** Identity and `kanban:read`; answers the refusal itself. */
 export function readable(req: Request, res: Response): boolean {
-  if (!requireAuth(req, res)) return false;
-  return !rejectIfDenied(req, res, 'kanban:read');
+  if (!timon.identity.requireAuth(req, res)) return false;
+  return !timon.identity.rejectIfDenied(req, res, 'kanban:read');
 }
 
 /** Identity, not a mission, and `kanban-pipelines:manage`; answers the refusal
  *  itself. `what` names what is written, for the refusal. */
 export function writable(req: Request, res: Response, what = 'a Kanban pipeline'): boolean {
-  const auth = requireAuth(req, res);
+  const auth = timon.identity.requireAuth(req, res);
   if (!auth) return false;
   if (auth.missionId != null) {
-    forbidden(req, res, {
+    timon.identity.forbidden(req, res, {
       kind: 'permission',
-      permission: KANBAN_PIPELINES_MANAGE,
+      permission: timon.kanban.KANBAN_PIPELINES_MANAGE,
       reason: `a mission never writes ${what}`,
       hint: 'Propose it instead (kanban_pipeline_propose, kanban_step_propose): the user creates it from a card in the conversation.',
     });
     return false;
   }
-  return !rejectIfDenied(req, res, KANBAN_PIPELINES_MANAGE);
+  return !timon.identity.rejectIfDenied(req, res, timon.kanban.KANBAN_PIPELINES_MANAGE);
 }
 
 /** The steps the caller sent, when it sent any: where an issue's index points. */
@@ -80,27 +64,27 @@ function sentSteps(body: unknown): unknown {
 /** `steps`: where the indexes of the issues point (the body's, or the
  *  source's for a duplicate, which sends none). */
 function answerError(req: Request, res: Response, err: unknown, steps: unknown): void {
-  if (err instanceof KanbanPipelineError) {
+  if (err instanceof timon.kanban.KanbanPipelineError) {
     switch (err.code) {
       case 'denied':
         // Audited and answered as the task routes answer the same override.
-        rejectOverride(req, res, 'kanban_pipeline.override_denied', null, err.message);
+        timon.identity.rejectOverride(req, res, 'kanban_pipeline.override_denied', null, err.message);
         return;
       case 'invalid': {
-        const issues = locatedIssues(err.issues, steps);
-        const detail = issues.length ? describeIssues(issues) : err.message;
+        const issues = timon.kanban.locatedIssues(err.issues, steps);
+        const detail = issues.length ? timon.kanban.describeIssues(issues) : err.message;
         // `issues` beside the translated body: `params` carries scalars only.
-        res.status(400).json({ ...apiError('kanban_pipeline_invalid', `invalid pipeline: ${detail}`, { detail }), issues });
+        res.status(400).json({ ...timon.kit.apiError('kanban_pipeline_invalid', `invalid pipeline: ${detail}`, { detail }), issues });
         return;
       }
       case 'not_found':
-        res.status(404).json(apiError('kanban_pipeline_not_found', 'Kanban pipeline not found'));
+        res.status(404).json(timon.kit.apiError('kanban_pipeline_not_found', 'Kanban pipeline not found'));
         return;
       case 'forbidden':
-        res.status(403).json(apiError('kanban_pipeline_read_only', err.message, { detail: err.message }));
+        res.status(403).json(timon.kit.apiError('kanban_pipeline_read_only', err.message, { detail: err.message }));
         return;
       case 'conflict':
-        res.status(409).json(apiError('kanban_pipeline_conflict', err.message, { detail: err.message }));
+        res.status(409).json(timon.kit.apiError('kanban_pipeline_conflict', err.message, { detail: err.message }));
         return;
     }
   }
@@ -109,7 +93,7 @@ function answerError(req: Request, res: Response, err: unknown, steps: unknown):
   // to know where to look.
   const kind = err instanceof Error ? err.name : typeof err;
   console.error(`[kanban] Kanban pipeline request failed (${kind})`);
-  res.status(500).json(apiError('kanban_pipeline_failed', 'the Kanban pipeline request failed'));
+  res.status(500).json(timon.kit.apiError('kanban_pipeline_failed', 'the Kanban pipeline request failed'));
 }
 
 /** What a pipeline answers as: the definition and who owns it. */
@@ -121,7 +105,7 @@ function view(pipeline: KanbanPipeline) {
 /** A project slug as the query names it; anything else is not read. */
 const projectQuery = z.string().max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
 /** An agent name as the query names it; anything else is not read. */
-const agentQuery = z.string().max(200).refine(isValidAgentName);
+const agentQuery = z.string().max(200).refine(timon.kanban.isValidAgentName);
 
 /**
  * The project `?project=` names, when it is one the daemon knows. Anything
@@ -130,7 +114,7 @@ const agentQuery = z.string().max(200).refine(isValidAgentName);
 function projectOf(req: Request): string | null {
   const parsed = projectQuery.safeParse(req.query.project);
   if (!parsed.success) return null;
-  for (const slug of [parsed.data, parsed.data.toLowerCase()]) if (dbApi.getProjectRow(slug)) return slug;
+  for (const slug of [parsed.data, parsed.data.toLowerCase()]) if (timon.kanban.db.getProjectRow(slug)) return slug;
   return null;
 }
 
@@ -138,7 +122,7 @@ function projectOf(req: Request): string | null {
 function agentProjectOf(req: Request): string | null {
   const agent = agentQuery.safeParse(req.query.agent);
   if (!agent.success) return null;
-  try { return taskProjectSlug({}, loadConfig(agent.data)); } catch { return null; }
+  try { return timon.kanban.taskProjectSlug({}, timon.kanban.loadConfig(agent.data)); } catch { return null; }
 }
 
 /**
@@ -152,8 +136,8 @@ function agentProjectOf(req: Request): string | null {
 function availabilityJudge(req: Request): ((def: PipelineDefinition) => PipelineUnavailable | null) | null {
   const project = projectOf(req);
   const agent = agentQuery.safeParse(req.query.agent);
-  if (agent.success) return (def) => taskPipelineAvailability(def, project, agent.data).unavailable;
-  if (project) return (def) => pipelineUnavailable(def, pipelineProjectFor(def, project));
+  if (agent.success) return (def) => timon.kanban.taskPipelineAvailability(def, project, agent.data).unavailable;
+  if (project) return (def) => timon.kanban.pipelineUnavailable(def, timon.kanban.pipelineProjectFor(def, project));
   return null;
 }
 
@@ -169,12 +153,12 @@ function idParam(req: Request): string {
  */
 function extensionsView() {
   return {
-    kinds: listRegisteredStepKinds().map((k) => ({
+    kinds: timon.kanban.listRegisteredStepKinds().map((k) => ({
       kind: k.kind, plugin_id: k.pluginId, plugin_version: k.pluginVersion, label: k.label,
       description: k.description ?? null, scope: k.scope, config_fields: k.configFields,
       output_fields: k.outputFields, proofs: k.proofs, writes_remote: k.writesRemote,
     })),
-    proofs: listRegisteredProofs().map((p) => ({
+    proofs: timon.kanban.listRegisteredProofs().map((p) => ({
       proof: p.proof, plugin_id: p.pluginId, plugin_version: p.pluginVersion, label: p.label,
       description: p.description ?? null, field_type: p.fieldType, settings_fields: p.settingsFields,
     })),
@@ -192,20 +176,20 @@ export function registerKanbanPipelineRoutes(app: Router): void {
   app.get('/api/kanban/pipelines', (req, res) => {
     if (!readable(req, res)) return;
     const judge = availabilityJudge(req);
-    const defaults = projectsByDefaultPipeline();
+    const defaults = timon.kanban.projectsByDefaultPipeline();
     // `?project=` (or the project of `?agent=`): its default pipeline, as a
     // task created there without one would start in it, or why it would not.
     const named = projectOf(req);
     const project = named ?? agentProjectOf(req);
-    const viewer = viewerFromRequest(req);
-    const projectDefault = project ? projectDefaultPipeline(project, viewerPipelineLookup(viewer)) : null;
+    const viewer = timon.identity.viewerFromRequest(req);
+    const projectDefault = project ? timon.kanban.projectDefaultPipeline(project, timon.kanban.viewerPipelineLookup(viewer)) : null;
     res.json({
-      pipelines: listKanbanPipelines(viewer).map((pipeline) => {
+      pipelines: timon.kanban.listKanbanPipelines(viewer).map((pipeline) => {
         const unavailable = judge ? judge(pipeline.definition) : null;
         const shown = { ...view(pipeline), default_for: defaults.get(pipeline.definition.id) ?? [] };
         // `?project=`: who would run each step there, as the planner card shows it.
         const withCrew = named
-          ? { ...shown, crew: accountCrew(pipeline.definition, pipelineProjectFor(pipeline.definition, named), viewer?.id ?? null) }
+          ? { ...shown, crew: timon.kanban.accountCrew(pipeline.definition, timon.kanban.pipelineProjectFor(pipeline.definition, named), viewer?.id ?? null) }
           : shown;
         return unavailable ? { ...withCrew, unavailable } : withCrew;
       }),
@@ -215,14 +199,14 @@ export function registerKanbanPipelineRoutes(app: Router): void {
 
   app.get('/api/kanban/pipelines/:id', (req, res) => {
     if (!readable(req, res)) return;
-    const found = getKanbanPipeline(idParam(req), viewerFromRequest(req));
-    if (!found) { res.status(404).json(apiError('kanban_pipeline_not_found', 'Kanban pipeline not found')); return; }
-    const pipeline = { ...view(found), default_for: projectsByDefaultPipeline().get(found.definition.id) ?? [] };
+    const found = timon.kanban.getKanbanPipeline(idParam(req), timon.identity.viewerFromRequest(req));
+    if (!found) { res.status(404).json(timon.kit.apiError('kanban_pipeline_not_found', 'Kanban pipeline not found')); return; }
+    const pipeline = { ...view(found), default_for: timon.kanban.projectsByDefaultPipeline().get(found.definition.id) ?? [] };
     // `?project=`: how that project adjusted it, and the definition its chains
     // start from there (null while the adjustment no longer fits).
     const project = found.builtin ? null : projectOf(req);
     if (!project) { res.json({ pipeline }); return; }
-    const { effective, ...adjustment } = readProjectAdjustment(project, found.definition.id, viewerFromRequest(req));
+    const { effective, ...adjustment } = timon.kanban.readProjectAdjustment(project, found.definition.id, timon.identity.viewerFromRequest(req));
     res.json({ pipeline, adjustment, effective });
   });
 
@@ -231,9 +215,9 @@ export function registerKanbanPipelineRoutes(app: Router): void {
     try {
       // The body goes through the strict schema of the core module
       // (`kanbanPipelineCreateSchema`): an unknown field is refused, by name.
-      const created = createKanbanPipeline(req.body, viewerFromRequest(req), writeOptions(req));
-      auditRequest(req, 'kanban_pipeline.create', created.definition.id);
-      emitKanbanPipelineEvent({ kind: 'kanban_pipeline_created', pipeline: created, origin: writeOriginFromRequest(req) });
+      const created = timon.kanban.createKanbanPipeline(req.body, timon.identity.viewerFromRequest(req), timon.kanban.writeOptions(req));
+      timon.identity.auditRequest(req, 'kanban_pipeline.create', created.definition.id);
+      timon.kanban.emitKanbanPipelineEvent({ kind: 'kanban_pipeline_created', pipeline: created, origin: timon.kanban.writeOriginFromRequest(req) });
       res.status(201).json({ pipeline: view(created) });
     } catch (err) {
       answerError(req, res, err, sentSteps(req.body));
@@ -243,12 +227,12 @@ export function registerKanbanPipelineRoutes(app: Router): void {
   app.patch('/api/kanban/pipelines/:id', (req, res) => {
     if (!writable(req, res)) return;
     try {
-      const updated = updateKanbanPipeline(idParam(req), req.body, viewerFromRequest(req), writeOptions(req));
-      auditRequest(req, 'kanban_pipeline.update', `${updated.definition.id} v${updated.definition.version}`);
-      emitKanbanPipelineEvent({ kind: 'kanban_pipeline_updated', pipeline: updated, origin: writeOriginFromRequest(req) });
+      const updated = timon.kanban.updateKanbanPipeline(idParam(req), req.body, timon.identity.viewerFromRequest(req), timon.kanban.writeOptions(req));
+      timon.identity.auditRequest(req, 'kanban_pipeline.update', `${updated.definition.id} v${updated.definition.version}`);
+      timon.kanban.emitKanbanPipelineEvent({ kind: 'kanban_pipeline_updated', pipeline: updated, origin: timon.kanban.writeOriginFromRequest(req) });
       // The projects whose adjustment the new version no longer fits: kept,
       // and told to whoever changed it, never dropped behind their back.
-      const unfit = unfitAdjustments(updated.definition);
+      const unfit = timon.kanban.unfitAdjustments(updated.definition);
       res.json(unfit.length ? { pipeline: view(updated), adjustments_unfit: unfit } : { pipeline: view(updated) });
     } catch (err) {
       answerError(req, res, err, sentSteps(req.body));
@@ -258,22 +242,22 @@ export function registerKanbanPipelineRoutes(app: Router): void {
   app.post('/api/kanban/pipelines/:id/duplicate', (req, res) => {
     if (!writable(req, res)) return;
     try {
-      const copy = duplicateKanbanPipeline(idParam(req), req.body ?? {}, viewerFromRequest(req), writeOptions(req));
-      auditRequest(req, 'kanban_pipeline.duplicate', `${idParam(req)} -> ${copy.definition.id}`);
-      emitKanbanPipelineEvent({ kind: 'kanban_pipeline_created', pipeline: copy, origin: writeOriginFromRequest(req) });
+      const copy = timon.kanban.duplicateKanbanPipeline(idParam(req), req.body ?? {}, timon.identity.viewerFromRequest(req), timon.kanban.writeOptions(req));
+      timon.identity.auditRequest(req, 'kanban_pipeline.duplicate', `${idParam(req)} -> ${copy.definition.id}`);
+      timon.kanban.emitKanbanPipelineEvent({ kind: 'kanban_pipeline_created', pipeline: copy, origin: timon.kanban.writeOriginFromRequest(req) });
       res.status(201).json({ pipeline: view(copy) });
     } catch (err) {
-      answerError(req, res, err, getKanbanPipeline(idParam(req), viewerFromRequest(req))?.definition.steps);
+      answerError(req, res, err, timon.kanban.getKanbanPipeline(idParam(req), timon.identity.viewerFromRequest(req))?.definition.steps);
     }
   });
 
   app.delete('/api/kanban/pipelines/:id', (req, res) => {
     if (!writable(req, res)) return;
     try {
-      const before = getKanbanPipeline(idParam(req), viewerFromRequest(req));
-      deleteKanbanPipeline(idParam(req), viewerFromRequest(req));
-      auditRequest(req, 'kanban_pipeline.delete', idParam(req));
-      if (before) emitKanbanPipelineEvent({ kind: 'kanban_pipeline_deleted', pipeline: before, origin: writeOriginFromRequest(req) });
+      const before = timon.kanban.getKanbanPipeline(idParam(req), timon.identity.viewerFromRequest(req));
+      timon.kanban.deleteKanbanPipeline(idParam(req), timon.identity.viewerFromRequest(req));
+      timon.identity.auditRequest(req, 'kanban_pipeline.delete', idParam(req));
+      if (before) timon.kanban.emitKanbanPipelineEvent({ kind: 'kanban_pipeline_deleted', pipeline: before, origin: timon.kanban.writeOriginFromRequest(req) });
       res.json({ ok: true, id: idParam(req) });
     } catch (err) {
       answerError(req, res, err, undefined);

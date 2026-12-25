@@ -19,6 +19,7 @@ import { dbApi } from './db.js';
 import { issueMissionApiToken } from './users/api-tokens.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { registerRoutes as registerMissionRoutes } from './plugins-bundled/missions/routes.js';
+import '../tests/helpers/board.js';
 import { registerRoutes as registerKanbanRoutes } from '../../plugins/kanban/src/routes.js';
 import { CLOSED_TASK_STOP_DELAY_MS } from './kanban/close-task.js';
 import { describeKillOrigin } from './agent.js';

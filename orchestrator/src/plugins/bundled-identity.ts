@@ -187,18 +187,6 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   // The bell (top bar) and the same list as a movable card.
   '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
   '@timon/chrome-extension': identity('behavior'),
-  // The "TO DO" column has been its own since volet 2/4: it occupies the
-  // `kanban.column` socket it declares, as any plugin would. Volet
-  // 4/4 adds the two tiles of the notebook — hence `widget` as a second
-  // `kind`, and `cockpit.widget` among its sockets.
-  '@timon/kanban': identity(['page', 'widget'], {
-    route: '/kanban',
-    slots: ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings'],
-  }),
-  // Worktrees, review and merge of code tasks: no surface left. Its `/git`
-  // page is gone (c69d708b), its Git cards moved to `@timon/git` (TODO #275)
-  // and its Files card to `@timon/files-widget` (TODO #311, #356).
-  '@timon/kanban-code': identity('behavior'),
   // Git status and Git remote cards of the chat rails (TODO #275), and the
   // git line of a project's card and panel (`project.signal`).
   '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),

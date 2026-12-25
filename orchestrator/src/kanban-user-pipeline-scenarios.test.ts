@@ -41,6 +41,7 @@ import { bus } from './bus.js';
 import { resolveTaskRouting, watchMissionComplete } from './dispatcher.js';
 import { createKanbanPipeline } from './kanban-pipelines.js';
 import { evaluateDeps } from './merge-gate.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { assertCanStart, childrenOf, depsOf, git, mkAgent } from '../tests/helpers/kanban-chain.js';

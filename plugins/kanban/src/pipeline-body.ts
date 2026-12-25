@@ -1,3 +1,4 @@
+
 /**
  * Bodies of `POST`/`PUT /api/pipelines` and `POST /api/pipelines/:id/run`
  * (TODO #787). Strict: a misspelt step field (`depends_on` for `deps_on`)
@@ -6,8 +7,9 @@
  * Types only: step ids, unknown deps, cycles and task types keep the
  * messages of `validateDefinition` (`pipelines.ts`).
  */
-import { z } from 'zod';
-import { parseStrictBody } from '../../../orchestrator/src/kanban/task-update-body.js';
+import { timon } from './timon.js';
+
+const { z } = timon.kit;
 
 const names = z.array(z.string().max(512)).max(256);
 
@@ -41,13 +43,13 @@ const PIPELINE_RUN_FIELDS = { input: z.record(z.string(), z.unknown()).optional(
 const PipelineRunSchema = z.object(PIPELINE_RUN_FIELDS).strict();
 
 export function parsePipelineCreateBody(raw: unknown) {
-  return parseStrictBody(PipelineCreateSchema, Object.keys(PIPELINE_FIELDS), raw);
+  return timon.kanban.parseStrictBody(PipelineCreateSchema, Object.keys(PIPELINE_FIELDS), raw);
 }
 
 export function parsePipelineUpdateBody(raw: unknown) {
-  return parseStrictBody(PipelineUpdateSchema, Object.keys(PIPELINE_FIELDS), raw);
+  return timon.kanban.parseStrictBody(PipelineUpdateSchema, Object.keys(PIPELINE_FIELDS), raw);
 }
 
 export function parsePipelineRunBody(raw: unknown) {
-  return parseStrictBody(PipelineRunSchema, Object.keys(PIPELINE_RUN_FIELDS), raw);
+  return timon.kanban.parseStrictBody(PipelineRunSchema, Object.keys(PIPELINE_RUN_FIELDS), raw);
 }

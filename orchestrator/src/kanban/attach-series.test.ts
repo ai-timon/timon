@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { after, test } from 'node:test';
 import express from 'express';
 import { db, dbApi, type TaskType } from '../db.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 await import('../../tests/helpers/claude-provider.js');
 

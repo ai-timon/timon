@@ -37,6 +37,7 @@ await mountOfficialProviders();
 const { applySeriesFallbackRule, clearBackendCooldown } = await import('./backend-fallback.js');
 const { upsertAgent, killAgent } = await import('./agent.js');
 const { getHost } = await import('./host/index.js');
+await import('../tests/helpers/board.js');
 const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 

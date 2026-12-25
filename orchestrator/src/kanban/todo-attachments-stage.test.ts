@@ -17,6 +17,7 @@ import { join, sep } from 'node:path';
 import { after, test } from 'node:test';
 import express from 'express';
 import { dbApi } from '../db.js';
+import '../../tests/helpers/board.js';
 import { registerAttachmentRoutes } from '../../../plugins/kanban/src/attachment-routes.js';
 import { listTodoAttachments, saveTodoAttachmentBytes, stageTodoAttachments } from '../attachments.js';
 import { chatAttachmentsRoot, purgeChatAttachments } from '../chat-attachments.js';

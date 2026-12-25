@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express, { type Router } from 'express';
 
+await import('../../tests/helpers/board.js');
 const todoRoutes = await import('../../../plugins/kanban/src/project-todo-routes.js');
 const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
 const { dbApi } = await import('../db.js');

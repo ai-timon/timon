@@ -182,14 +182,6 @@
         "label": "通知",
         "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
       },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
-      },
-      "@timon/kanban-code": {
-        "label": "コードパイプライン",
-        "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。Git プラグインが必要です。"
-      },
       "@timon/git": {
         "label": "Git",
         "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
@@ -610,6 +602,14 @@
       "company": {
         "label": "Company",
         "description": "エージェントを編集可能な組織図で整理します。"
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
+      },
+      "kanban-code": {
+        "label": "コードパイプライン",
+        "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。git が必要です。"
       }
     }
   },

@@ -39,6 +39,7 @@ import { daemonMessage, decodeDaemonMessage } from './daemon-message.js';
 import { closeHumanStepWith } from './human-step.js';
 import { createKanbanPipeline } from './kanban-pipelines.js';
 import { agentDir } from './paths.js';
+import '../tests/helpers/board.js';
 import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { createTestAccount } from '../tests/helpers/accounts.js';

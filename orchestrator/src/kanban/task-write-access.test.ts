@@ -20,6 +20,7 @@ import { agentDir } from '../paths.js';
 import { updateProjectIntegration } from '../project-integration.js';
 import { writeRoles } from '../projects.js';
 import { claimTaskBase } from '../task-landing.js';
+import '../../tests/helpers/board.js';
 import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { registerRoutes as registerTodoRoutes } from '../../../plugins/kanban/src/project-todo-routes.js';
 await import('../../tests/helpers/claude-provider.js');
