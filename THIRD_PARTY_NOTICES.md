@@ -34,10 +34,15 @@ third-party components (credited in the `LICENSES.chromium.html` file next to
 the app), and a Node.js runtime (MIT, with the notices of its own dependencies
 in its `LICENSE` file).
 
-## Logos in the README
+## Artwork on GitHub
 
 The provider logos under `.github/assets/logos/` are recoloured
 copies from [Simple Icons](https://simpleicons.org) (CC0-1.0) and, for Codex, Grok and
 Hermes, from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT,
 Copyright (c) 2023 LobeHub). They name the tools Timon works with; each mark
 belongs to its owner and implies no endorsement.
+
+The NVIDIA Inception Program badge in `.github/profile/` identifies Timon's
+membership. The project's software licences do not grant rights to the badge.
+
+© 2025 NVIDIA, the NVIDIA logo, and NVIDIA Inception are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries.
