@@ -793,6 +793,19 @@ Plugin options from `timon.config.json → plugins[<id>]`.
 
 ***
 
+### contracts
+
+> **contracts**: [`PluginContracts`](PluginContracts.md)
+
+Contracts between plugins (API 39): one plugin defines a contract
+(`contracts:define`), others implement it (`contracts:implement`, sensitive,
+signed plugins, listed in the manifest's `implements`), and only its owner
+lists them and calls the one it chose. A job acts for a named account with
+`contracts:call:users` (sensitive). Errors carry a `code`
+(`PluginContractErrorCode`).
+
+***
+
 ### docs
 
 > **docs**: `object`
