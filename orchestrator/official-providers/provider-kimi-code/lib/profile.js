@@ -27,6 +27,7 @@ export const KIMI_CODE_PROFILE = {
   label: 'Kimi Code',
   vendor: 'Moonshot',
   brand: 'moonshot',
+  ownModelBrands: ['moonshot'],
   requiredBinary: manifestBackend('kimi-code').binary?.names[0],
   minCliVersion: '0.27.0',
   subscription: {

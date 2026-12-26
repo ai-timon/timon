@@ -24,7 +24,7 @@
  */
 
 import { modelPreferences, mergeModelPreferences } from './model-preferences.js';
-import { activeProfiles, dialectDeclarations, getDialect, installedProfiles, onBackendsChanged } from './registry.js';
+import { activeProfiles, dialectDeclarations, getDialect, installedProfiles, isTrustedProfile, onBackendsChanged } from './registry.js';
 import { isSecretRef } from './credentials.js';
 import { discoveredModels, onModelsDiscovered, refreshAll, type DiscoverySource } from './model-discovery.js';
 import { profileBaseUrl, resolveModelReasoning, type DeclaredReasoningControl, type ModelReasoning, type ReasoningControl } from './reasoning.js';
@@ -49,6 +49,9 @@ export type CatalogBackend = {
   vendor?: string;
   /** Logo key resolved on the UI side (see `BackendProfile.brand`). */
   brand?: string;
+  /** Model brand keys made by this provider itself (see `BackendProfile.ownModelBrands`).
+   *  Omitted on aggregators, harnesses and non-product custom/redirected profiles. */
+  ownModelBrands?: string[];
   /** Pictogram chosen by the user (see `BackendProfile.icon`). Wins over
    *  `brand`: it is a human's explicit choice against a default. Failing that,
    *  the logo the provider declared (C9, `declares.brand`): a
@@ -538,6 +541,10 @@ function staticCatalogEntries(): CatalogBackend[] {
     ...(profile.custom && dialect.thinkingControls ? { thinkingControls: [...dialect.thinkingControls] } : {}),
     ...(profile.vendor ? { vendor: profile.vendor } : {}),
     ...(profile.brand ? { brand: profile.brand } : {}),
+    // Non-product custom/redirected profiles must never claim first-party model ownership;
+    // official product profiles that reuse another CLI with `custom: true` (API-key endpoints) still own their brands.
+    ...(profile.ownModelBrands?.length && (!profile.custom || isTrustedProfile(profile.id))
+      ? { ownModelBrands: [...profile.ownModelBrands] } : {}),
     ...((profile.icon ?? providerBrandIcon(profile)) ? { icon: (profile.icon ?? providerBrandIcon(profile))! } : {}),
     ...(profile.custom ? { custom: true } : {}),
     ...(profile.subscription ? { subscription: profile.subscription } : {}),

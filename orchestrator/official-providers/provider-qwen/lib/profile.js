@@ -26,6 +26,7 @@ export const QWEN_PROFILE = {
   label: 'Qwen Code',
   vendor: 'Qwen',
   brand: 'qwen',
+  ownModelBrands: ['qwen'],
   requiredBinary: manifestBackend('qwen').binary?.names[0],
   minCliVersion: '0.28.4',
   subscription: {

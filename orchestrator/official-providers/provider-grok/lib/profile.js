@@ -29,6 +29,7 @@ export const GROK_PROFILE = {
   label: 'Grok (xAI)',
   vendor: 'xAI',
   brand: 'xai',
+  ownModelBrands: ['grok'],
   requiredBinary: manifestBackend('grok').binary?.names[0],
   subscription: {
     note: 'Calls go through the SuperGrok / X Premium+ subscription via the '

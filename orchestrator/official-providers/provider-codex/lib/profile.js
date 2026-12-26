@@ -25,6 +25,7 @@ export const CODEX_PROFILE = {
     label: 'Codex (GPT)',
     vendor: 'OpenAI',
     brand: 'openai',
+    ownModelBrands: ['openai'],
     subscription: {
       note: 'Calls go through the host ChatGPT subscription via `codex exec`. '
         + '`codex login` must have been run on the host to create the Codex auth file.',

@@ -1428,3 +1428,8 @@ export function accountInstanceProfile(id: string | null | undefined): ResolvedP
 export function isFileProfile(id: string): boolean {
   return fileOwned.has(id);
 }
+
+/** Whether `id` (or its base backend for an account instance) is a product profile registered by an official provider. */
+export function isTrustedProfile(id: string): boolean {
+  return trustedProfiles.has(baseBackendId(id));
+}
