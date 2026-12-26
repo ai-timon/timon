@@ -390,6 +390,75 @@ export function autoReviewArgs(permissionMode) {
     return permissionMode === 'auto' || permissionMode === 'workspace-write' ? [...AUTO_REVIEW_ARGS] : [];
 }
 
+/** Where the `rm` rule of a fenced launch goes, under the mission's `CODEX_HOME`: Codex reads `rules/*.rules` there. */
+export const CODEX_RM_RULES_FILE = 'rules/timon-rm.rules';
+
+/** The modes whose fenced launch may delete with `-f`: they write the project, and the fence keeps them to it. */
+const RM_RULE_MODES = new Set(['default', 'acceptEdits', 'dontAsk']);
+
+/**
+ * The option words that may stand before the target of a refused `rm`: `-r`/`-R`, `-f` and `-v`
+ * alone or clustered in any order, their long forms, and what lets `rm` take `/` itself.
+ */
+const RM_OPTION_WORDS = [
+    '-r', '-R', '-f', '-v',
+    '-rf', '-fr', '-Rf', '-fR', '-rv', '-vr', '-Rv', '-vR', '-fv', '-vf',
+    '-rfv', '-rvf', '-frv', '-fvr', '-vrf', '-vfr',
+    '-Rfv', '-Rvf', '-fRv', '-fvR', '-vRf', '-vfR',
+    '--recursive', '--force', '--verbose', '--no-preserve-root', '--',
+];
+
+/** How many option words a refusal reaches past: a rule has no wildcard, so each count is its own rule. */
+const RM_MAX_OPTION_WORDS = 4;
+
+/** Whether one of the agent's refusals takes `rm`, or the shell it runs in, away. */
+function refusesRm(disallowedTools) {
+    return (disallowedTools ?? []).some((entry) => {
+        const rule = /^(?:bash|powershell|shell)(?:\(([\s\S]*)\))?$/i.exec(String(entry).trim());
+        if (!rule)
+            return false;
+        const spec = rule[1]?.trim();
+        return !spec || spec === '*' || spec === ':*' || /\brm\b/.test(spec);
+    });
+}
+
+/**
+ * The execpolicy rules that let a mission run `rm -f` and `rm -rf`, or null when it must not.
+ *
+ * `codex exec` takes any forced `rm` for dangerous and asks for an approval nobody can give;
+ * `approval_policy = never` forbids it instead (codex-cli 0.174 to 0.179, #659). Only a rule is read
+ * before that check. But an `allow` rule also runs the command OUTSIDE Codex's own sandbox (measured
+ * on 0.179.0: it deleted a file outside every writable root), so these rules are only ever written
+ * for a launch Timon's fence wraps (`SpawnResult.onFence`), which then is what limits the deletion.
+ *
+ * Not in `plan`, not in `bypassPermissions` (its fence keeps only Timon's own files), not when the
+ * agent refuses `rm`. The product's refused `rm` targets (`/`, `~`, `/*`) stay forbidden, the
+ * strictest decision winning, as does any forbidding rule of the machine or the project.
+ *
+ * A prefix rule reads the words from the first one, with no wildcard: a refused target is only
+ * caught right after the options. Behind another target (`rm -rf x /`), another option or more than
+ * `RM_MAX_OPTION_WORDS` of them, it is not, and the fence is the limit.
+ *
+ * @param {{ permissionMode?: string, disallowedTools?: readonly string[], denyCommands?: readonly string[] }} launch
+ * @returns {string | null}
+ */
+export function fencedRmRules({ permissionMode, disallowedTools, denyCommands }) {
+    if (!RM_RULE_MODES.has(permissionMode) || refusesRm(disallowedTools))
+        return null;
+    // A rule compares whole words, so a `*` is only matched as written; `$HOME` is left to the shell.
+    const targets = [...new Set((denyCommands ?? []).flatMap((command) => {
+        const target = /^rm -rf ([^\s$]+)$/.exec(command)?.[1];
+        if (!target)
+            return [];
+        return target === '~' ? ['~', '~/', '~/*'] : [target];
+    }))];
+    const rule = (pattern, decision) => `prefix_rule(pattern = ${JSON.stringify(pattern)}, decision = ${toml(decision)})`;
+    const refused = targets.length > 0
+        ? Array.from({ length: RM_MAX_OPTION_WORDS }, (_, index) => rule(['rm', ...Array(index + 1).fill(RM_OPTION_WORDS), targets], 'forbidden'))
+        : [];
+    return [rule(['rm'], 'allow'), ...refused, ''].join('\n');
+}
+
 function combineSystemAndUser(systemPrompt, message) {
     // No --append-system-prompt in codex exec. We prepend the system prompt
     // to the user message under an "# Instructions" header so the model
@@ -576,7 +645,10 @@ export function createCodexProvider(services, log) {
         const generated = scratch.resolve('generated_images');
         mkdirSync(generated, { recursive: true });
         services.media.allowShow(opts.missionId, generated);
-        return { scratch, authSource };
+        // The `rm` rule of an earlier turn goes: it is only safe under the fence, which the daemon
+        // decides for this launch after the command is built (`onFence`).
+        scratch.remove('rules');
+        return { scratch, authSource, commandPolicy: plan.commandPolicy };
     }
 
     return {
@@ -635,7 +707,7 @@ export function createCodexProvider(services, log) {
                 if (auth.source === 'environment')
                     apiKey = codexApiKey(env);
             }
-            const { scratch, authSource } = await ensureCodexHome(opts, profile, { useAuthFile: !apiKey && !profile.providerConfig, accountAuth });
+            const { scratch, authSource, commandPolicy } = await ensureCodexHome(opts, profile, { useAuthFile: !apiKey && !profile.providerConfig, accountAuth });
             const imagePaths = writeTurnImages(scratch, opts.images);
             remember(opts.missionId, { home: scratch.path, since: Date.now(), authSource, minimalContext: opts.minimalContext });
             await assertCliVersion(profile.cmd, profile.minCliVersion);
@@ -689,7 +761,18 @@ export function createCodexProvider(services, log) {
             // Codex (fresh and resume alike) then sees the image.
             for (const p of imagePaths)
                 args.push('-i', p);
+            const rmRules = opts.readOnlyTools ? null : fencedRmRules({
+                permissionMode: opts.cfg.permission_mode,
+                disallowedTools: opts.cfg.disallowed_tools,
+                denyCommands: commandPolicy?.denyCommands,
+            });
             return {
+                ...(rmRules ? {
+                    onFence: (fenced) => {
+                        if (fenced)
+                            scratch.writeFile(CODEX_RM_RULES_FILE, rmRules);
+                    },
+                } : {}),
                 cmd: profile.cmd,
                 args,
                 cwd: opts.cfg.cwd,

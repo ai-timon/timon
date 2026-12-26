@@ -7,7 +7,7 @@
 import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BuildSpawnOpts, NativeProviderDefinition, ProfileRuntime } from '../backends/types.js';
@@ -33,7 +33,7 @@ const ctx = kit.createProviderContext({
   binaries: { codex: { version: '0.159.0' } },
 });
 plugin.apply(ctx);
-type Definition = NativeProviderDefinition & { launch(spawn: BuildSpawnOpts, profile: ProfileRuntime): Promise<{ cmd: string; args: string[]; env?: Record<string, string>; initialStdin: string | null }> };
+type Definition = NativeProviderDefinition & { launch(spawn: BuildSpawnOpts, profile: ProfileRuntime): Promise<{ cmd: string; args: string[]; env?: Record<string, string>; initialStdin: string | null; onFence?: (fenced: boolean) => void }> };
 const provider = ctx.registered.providers.get('codex') as Definition;
 const dialect = ctx.registered.dialect('codex') as import('../backends/types.js').Dialect;
 process.on('exit', () => ctx.cleanup());
@@ -359,6 +359,70 @@ test('auto hands the sandbox\'s refusals to Auto-review, before `resume`, and ne
   assert.equal(resumed.args.includes('--approve-for-me'), false);
   const readOnly = await provider.launch(opts({ readOnlyTools: true }), PROFILE);
   assert.equal(readOnly.args.some((arg) => arg.startsWith('approval')), false, 'a read-only-tools launch asks nobody');
+});
+
+const rmRulesOf = (spec: { env?: Record<string, string> }): string | null => {
+  const file = join(spec.env!.CODEX_HOME!, 'rules', 'timon-rm.rules');
+  return existsSync(file) ? readFileSync(file, 'utf8') : null;
+};
+
+/** How execpolicy reads these rules: a pattern is a prefix of words, and a refusal wins over an allow. */
+const rmDecisions = (rules: string) => {
+  const parsed = rules.split('\n').filter(Boolean).map((line) => {
+    const [, pattern, decision] = /^prefix_rule\(pattern = (.+), decision = "(\w+)"\)$/.exec(line)!;
+    return { pattern: JSON.parse(pattern!) as Array<string | string[]>, decision: decision! };
+  });
+  return (command: string): string | undefined => {
+    const words = command.split(' ');
+    const matched = parsed.filter(({ pattern }) => pattern.every((part, i) => i < words.length && [part].flat().includes(words[i]!)));
+    return (matched.find((rule) => rule.decision === 'forbidden') ?? matched[0])?.decision;
+  };
+};
+
+test('`rm -f` is allowed only under the fence, in the modes that write the project (#659)', async () => {
+  const modes: Array<[string | undefined, boolean]> = [
+    ['default', true], ['acceptEdits', true], ['dontAsk', true],
+    ['plan', false], ['auto', false], ['bypassPermissions', false], [undefined, false],
+  ];
+  for (const [permission_mode, allowed] of modes) {
+    const spec = await provider.launch(opts({ cfg: { cwd: REPO, ...(permission_mode ? { permission_mode } : {}) } }), PROFILE);
+    assert.equal(rmRulesOf(spec), null, `${permission_mode}: nothing before the daemon answers`);
+    spec.onFence?.(false);
+    assert.equal(rmRulesOf(spec), null, `${permission_mode}: an allow rule would take rm out of Codex's sandbox`);
+    spec.onFence?.(true);
+    assert.equal(rmRulesOf(spec)?.startsWith('prefix_rule(pattern = ["rm"], decision = "allow")\n') ?? false, allowed, `fenced ${permission_mode}`);
+  }
+  const tools = await provider.launch(opts({ readOnlyTools: true, cfg: { cwd: REPO, permission_mode: 'acceptEdits' } }), PROFILE);
+  assert.equal(tools.onFence, undefined);
+});
+
+test('a turn that runs unfenced drops the `rm` rule of the turn before it (#659)', async () => {
+  const mission = opts({ cfg: { cwd: REPO, permission_mode: 'acceptEdits' } });
+  const first = await provider.launch(mission, PROFILE);
+  first.onFence!(true);
+  assert.ok(rmRulesOf(first));
+  const second = await provider.launch({ ...mission, resumeSession: 'thread-1' }, PROFILE);
+  assert.equal(rmRulesOf(second), null);
+});
+
+test('an agent that refuses `rm` keeps its refusal, and the product\'s refused `rm` lines stay forbidden (#659)', async () => {
+  for (const refusal of ['Bash', 'Bash(rm:*)', 'Bash(rm -rf *)', 'Bash(/bin/rm:*)', 'PowerShell(*)']) {
+    const spec = await provider.launch(opts({ cfg: { cwd: REPO, permission_mode: 'acceptEdits', disallowed_tools: [refusal] } }), PROFILE);
+    assert.equal(spec.onFence, undefined, refusal);
+  }
+  const spec = await provider.launch(opts({ cfg: { cwd: REPO, permission_mode: 'acceptEdits', disallowed_tools: ['Bash(git push:*)', 'WebSearch'] } }), PROFILE);
+  spec.onFence!(true);
+  const decide = rmDecisions(rmRulesOf(spec)!);
+  // Only words are compared here: nothing runs.
+  for (const command of [
+    'rm -rf /', 'rm -rf ~', 'rm -rf /*', 'rm -rf -- /', 'rm -rfv /', 'rm -vRf ~/', 'rm -r -f /', 'rm --force --recursive ~/*',
+    'rm -rf --no-preserve-root /', 'rm -r -f -v -- /', 'rm -fr ~*',
+  ]) assert.equal(decide(command), 'forbidden', command);
+  for (const command of ['rm -f file', 'rm -rf dir', 'rm -rf -- dir', 'rm -rfv build /tmp/x', 'rm -rf ~/project/dist', 'rm file']) {
+    assert.equal(decide(command), 'allow', command);
+  }
+  // Known limit of a prefix rule: the fence alone holds these.
+  for (const command of ['rm -rf x /', 'rm -rfd /']) assert.equal(decide(command), 'allow', command);
 });
 
 test('codex declares every mode, Auto included: an unset mode resolves as auto, a typo as plan', () => {
