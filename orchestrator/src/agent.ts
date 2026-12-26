@@ -1647,11 +1647,32 @@ export function parseExtraSkills(json: string | null | undefined): string[] {
   } catch { return []; }
 }
 
-/** The skills an agent spawns with, its attachments resolved (skill-attachments.ts). */
-export function resolveSpawnSkills(agentName: string, cfg: AgentConfig, forcedSkills: string[] = [], draft?: AgentSkillsDraft): ResolvedSkill[] {
+/**
+ * The project whose skills and extra folders a mission gets: its agent's, or
+ * the project of the task it runs when the agent has none (#636). A shared
+ * agent works in a task's worktree, whose path under the Timon home names no
+ * project. The task comes last so an agent attached to a project keeps it, and
+ * a mission without a task still gets no project.
+ */
+function projectForMission(cfg: Pick<AgentConfig, 'project' | 'cwd'>, taskProject: string | null | undefined): string | null {
+  return cfg.project || projectFromCwd(cfg.cwd) || taskProject || null;
+}
+
+/**
+ * The skills an agent spawns with, its attachments resolved
+ * (skill-attachments.ts). `taskProject` is the project of the task the mission
+ * runs, absent when the agent is looked at outside a mission.
+ */
+export function resolveSpawnSkills(
+  agentName: string,
+  cfg: AgentConfig,
+  forcedSkills: string[] = [],
+  draft?: AgentSkillsDraft,
+  taskProject?: string | null,
+): ResolvedSkill[] {
   return resolveAgentSkills({
     agent: agentName,
-    project: cfg.project ?? projectFromCwd(cfg.cwd),
+    project: projectForMission(cfg, taskProject),
     role: cfg.role ?? null,
     draft,
   }, forcedSkills);
@@ -1663,8 +1684,14 @@ export function resolveSpawnSkills(agentName: string, cfg: AgentConfig, forcedSk
  * thus carries its own permission prerequisites without being copied on every
  * agent.
  */
-function missionGrants(agentName: string, cfg: AgentConfig, forcedSkills: string[], extraAllowedJson: string | null | undefined): string[] {
-  const skillAllowed = readSkillsAllowedTools(resolveSpawnSkills(agentName, cfg, forcedSkills).map((sk) => sk.id));
+function missionGrants(
+  agentName: string,
+  cfg: AgentConfig,
+  forcedSkills: string[],
+  extraAllowedJson: string | null | undefined,
+  taskProject: string | null,
+): string[] {
+  const skillAllowed = readSkillsAllowedTools(resolveSpawnSkills(agentName, cfg, forcedSkills, undefined, taskProject).map((sk) => sk.id));
   let extraAllowed: string[] = [];
   if (extraAllowedJson) {
     try {
@@ -1686,7 +1713,9 @@ export function missionToolRules(missionId: string, agentName: string): AgentToo
   const cfg = loadConfig(agentName);
   const row = dbApi.getMission(missionId);
   if (row?.cwd_override) cfg.cwd = row.cwd_override;
-  const grants = missionGrants(agentName, cfg, parseExtraSkills(row?.extra_skills), row?.extra_allowed_tools);
+  const grants = missionGrants(
+    agentName, cfg, parseExtraSkills(row?.extra_skills), row?.extra_allowed_tools, projectOfTask(taskIdOfMission(row)),
+  );
   // The Google tools above the granted level, as a spawn hides them from a CLI: an ACP agent is told of
   // no rule, so its gate refuses them instead. The servers are the mission's own, composed as the spawn does.
   applyMissionMcpServers(cfg, row);
@@ -1796,8 +1825,9 @@ export function buildSkillsBlock(
   forcedSkills: string[],
   caps: BackendCapabilities,
   draft?: AgentSkillsDraft,
+  taskProject?: string | null,
 ): { block: string; skills: NonNullable<PromptSegment['skills']> } {
-  const resolved = resolveSpawnSkills(agentName, cfg, forcedSkills, draft);
+  const resolved = resolveSpawnSkills(agentName, cfg, forcedSkills, draft, taskProject);
   if (resolved.length === 0) return { block: '', skills: [] };
   const found = new Map(readSkillsContent(resolved.map((s) => s.id)).map((s) => [s.id, s.content]));
   const skills: NonNullable<PromptSegment['skills']> = [];
@@ -1862,6 +1892,8 @@ export type PromptLaunch = {
   readOnly?: boolean;
   /** How much of Timon's preamble the launch asked for (`preamble-mode.ts`); absent is `full`. */
   preamble?: PreambleMode | null;
+  /** The project of the task the mission runs: an agent without a project gets that project's skills. */
+  taskProject?: string | null;
 };
 
 /**
@@ -1884,7 +1916,9 @@ export function buildPromptSegments(
   // `model_override`), so this is the model that will actually run.
   const model = cfg.model ?? null;
   const base = withCurrentCloseFlags(draft.systemPrompt ?? loadSystemPrompt(agentName));
-  const { block: skillsBlock, skills } = buildSkillsBlock(agentName, cfg, forcedSkills, backendCapabilities(backend.name), draft.skills);
+  const { block: skillsBlock, skills } = buildSkillsBlock(
+    agentName, cfg, forcedSkills, backendCapabilities(backend.name), draft.skills, launch.taskProject,
+  );
   // Role block: the role's default directives + the agent's custom ones.
   // Placed after the TIMON preamble and before system-prompt.md so the
   // model sees its trade first, then its specific personality. Memory comes
@@ -2520,8 +2554,10 @@ export function missionFenceTarget(input: {
     timonRead: [...(attachments ? [attachments] : []), ...missionTaskAttachmentDirs(input.missionId)],
     // Read again from the agent's config file and the project's row, like
     // `agentCwd`: the folders a person gave the agent or its project, each
-    // checked again at this launch.
-    extraDirs: missionExtraDirs(input.agentName, input.project || null),
+    // checked again at this launch. The task's project counts here as it does
+    // for the backend: a folder the CLI is told of must not be refused by its
+    // fence. `project` above stays the agent's, it opens more than folders.
+    extraDirs: missionExtraDirs(input.agentName, input.project || projectOfTask(taskIdOfMission(dbApi.getMission(input.missionId)))),
   };
 }
 
@@ -2936,6 +2972,7 @@ async function spawnTurn(args: {
   const missionRow = dbApi.getMission(missionId);
   // From the first turn on: the dispatcher links the task to the row only after the spawn (#1366).
   const missionTaskId = taskIdOfMission(missionRow);
+  const taskProject = projectOfTask(missionTaskId);
   // Exclude this turn when deciding whether any prior context survived.
   const historyEventId = dbApi.getLastEventId(missionId);
   assertAccountMayAct(missionRow?.owner_user_id);
@@ -3111,7 +3148,7 @@ async function spawnTurn(args: {
   // A read-only mission keeps none: a pre-allowed write tool must not outlive the `plan` mode.
   if (readOnlyMission) cfg.allowed_tools = [];
   else {
-    const grants = missionGrants(agentName, cfg, forcedSkills, missionRow?.extra_allowed_tools);
+    const grants = missionGrants(agentName, cfg, forcedSkills, missionRow?.extra_allowed_tools, taskProject);
     if (grants.length) cfg.allowed_tools = [...new Set([...(cfg.allowed_tools ?? []), ...grants])];
   }
   // Backend resolved BEFORE the prompt: the preamble describes its
@@ -3140,6 +3177,7 @@ async function spawnTurn(args: {
   const systemPrompt = buildEffectivePrompt(agentName, cfg, backend, message, forcedSkills, {
     readOnly: Boolean(readOnlyMission),
     preamble: storedPreambleMode(missionRow?.preamble),
+    taskProject,
   });
 
   // Resolve memory dir based on scope. Create it if needed.
@@ -3173,7 +3211,7 @@ async function spawnTurn(args: {
     // A mission that reads no file is handed no folder either (its CLI still gets the `TMPDIR`).
     ...(tmpDir && !readOnlyTools && !readOnlyCommands ? { tmpDir } : {}),
     // Nor does a read-only mission get the agent's extra folders: its working directory is its ground.
-    ...(readOnlyTools || readOnlyMission ? {} : extraDirsOpt(agentName, cfg.project ?? projectFromCwd(cfg.cwd) ?? null, missionId)),
+    ...(readOnlyTools || readOnlyMission ? {} : extraDirsOpt(agentName, projectForMission(cfg, taskProject), missionId)),
     // A backend that cannot use Timon's MCP servers is not handed them.
     // Nor a read-only mission: Timon's own tools write through the API.
     ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission ? {} : { timonMcp: false }),
@@ -5592,11 +5630,13 @@ export function missionWriteScope(missionId: string): WriteScope | null {
     cwdOverride: mission.cwd_override, agentCwd: cfg.cwd,
     taskProject: projectOfTask(mission.task_id), agentProject: cfg.project,
   });
-  const agentProject = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
+  // From the mission's folder, like the launch: an agent's own folder does not
+  // decide for a task that runs in a worktree of another project.
+  const project = projectForMission({ project: cfg.project, cwd: cwd ?? undefined }, projectOfTask(taskIdOfMission(mission)));
   return {
     cwd,
     projects: scopeProjects(mission.task_id, cfg.project, cfg.cwd ?? null, cwd),
-    extraDirs: missionExtraDirs(mission.agent_name, agentProject),
+    extraDirs: missionExtraDirs(mission.agent_name, project),
     seriesId: pilotSeriesOf(missionId) ?? null,
     tmpDir: missionTmpPath(TIMON_HOME, missionId),
   };
