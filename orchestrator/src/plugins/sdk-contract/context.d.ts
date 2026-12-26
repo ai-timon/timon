@@ -24,7 +24,7 @@ import type { PluginApprovals, PluginKanbanPipelineEventKind, PluginKanbanPipeli
 import type { PluginPublicImage, PluginPublicImageOptions } from './public-images.js';
 import type { ScopedChat, ScopedLayout } from './layout.js';
 import type { PluginMcpServers, PluginMessages, PluginNotifications, PluginOutbox, PluginQuestions, PluginSkills, PluginUiDocuments } from './facades.js';
-import type { PluginBusinessEvents, PluginConnections, PluginTransports, PluginWorkflows } from './integration.js';
+import type { PluginBusinessEvents, PluginConnections, PluginContracts, PluginTransports, PluginWorkflows } from './integration.js';
 import type { PluginMemoryEventKind, PluginMemoryEventMap, PluginMemoryFile, PluginMemoryFileInfo, PluginMemoryOverview, PluginMemoryRule, PluginMemoryRuleFilter, PluginMemoryRuleInput, PluginMemorySearchResult, PluginMemoryTargetScope } from './memory.js';
 import type { PluginMissionEventKind, PluginMissionEventMap, PluginMissionFork, PluginMissionForkInput, PluginMissionSearchFilter, PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSummary, PluginStopReport, PluginStopScope, PluginTraceOptions, PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './missions.js';
 import type { PluginModuleInfo } from './modules.js';
@@ -71,6 +71,15 @@ export type PluginContext = {
         cancel(runId: string): Promise<boolean>;
     };
     transports: PluginTransports;
+    /**
+     * Contracts between plugins (API 39): one plugin defines a contract
+     * (`contracts:define`), others implement it (`contracts:implement`, sensitive,
+     * signed plugins, listed in the manifest's `implements`), and only its owner
+     * lists them and calls the one it chose. A job acts for a named account with
+     * `contracts:call:users` (sensitive). Errors carry a `code`
+     * (`PluginContractErrorCode`).
+     */
+    contracts: PluginContracts;
     connections: PluginConnections;
     readonly id: string;
     readonly version: string;

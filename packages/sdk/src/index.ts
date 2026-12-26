@@ -487,6 +487,18 @@ export type {
   PluginWorkflowExecutorResult, PluginWorkflowTriggerContext, PluginWorkflowTriggerDefinition,
 } from './contract/integration.js';
 
+/**
+ * Contracts between plugins, API 39 — host half. `ctx.contracts`: the plugin
+ * that defines a contract (`contracts:define`) lists its implementers and calls
+ * the one it chose; an implementer (`contracts:implement`, sensitive, signed
+ * plugins) names the contract in its manifest's `implements`. Errors carry a
+ * `code`.
+ */
+export type {
+  PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
+  PluginContractImplementer, PluginContracts,
+} from './contract/integration.js';
+
 /** Per-user connections of a plugin-declared type, available from apiVersion 7. */
 export type {
   PluginConnectionApproval, PluginConnectionField, PluginConnectionSecretField,

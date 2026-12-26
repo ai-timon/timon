@@ -459,6 +459,35 @@
       "arity": 3,
       "since": 7
     },
+    "contracts": {
+      "type": "object",
+      "since": 39
+    },
+    "contracts.call": {
+      "type": "function",
+      "arity": 5,
+      "since": 39
+    },
+    "contracts.define": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
+    "contracts.implement": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.implementers": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.onImplementersChange": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
     "docs": {
       "type": "object",
       "since": 10

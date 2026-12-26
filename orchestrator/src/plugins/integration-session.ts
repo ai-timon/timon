@@ -1,18 +1,21 @@
 import { integrationRegistries, grantIntegrationPermissions, integrationRequestIdentity, assertIntegrationPermission } from './integration-host.js';
-import { callIntegration, integrationJson, PluginIntegrationError } from './integration-primitives.js';
+import { callIntegration, integrationJson, PluginContractError, PluginIntegrationError } from './integration-primitives.js';
 import { currentPluginOwnerUserId, currentPluginViewer, pluginCallBySession, runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { publishPluginBusinessEvent } from './business-events.js';
 import { integrationService } from './integration-runtime.js';
 import { PluginIntegrationScope } from './integration-registry.js';
+import {
+  callContract, contractImplementation, listContractImplementers, ownContract, watchContractImplementers, type ContractCallOptions,
+} from './integration-contracts.js';
 import { viewerAllows } from '../users/surfaces.js';
 import { publicUserConnection, UserConnectionError, userConnectionService, type ConnectionActor } from './user-connections.js';
 import { ownCreateSchema, ownIdSchema, ownUpdateSchema } from './user-connection-schemas.js';
 import { dbApi } from '../db.js';
 import { freeAccountAllowed } from '../users/free-access.js';
-import type { PluginPermission } from './manifest.js';
+import { SIGNED_ONLY_PLUGIN_PERMISSIONS, type PluginPermission } from './manifest.js';
 import type {
   PluginBusinessEvent, PluginBusinessEventHandler, PluginJsonValue, PluginReceivedBusinessEvent, PluginBusinessEventDefinition, PluginBusinessEventInput, PluginConnectionInput, PluginConnectionPatch, PluginConnectionTypeDefinition, PluginUserConnection,
-  PluginConnectionReceipts, PluginConnections, PluginMessagingConnection, PluginTransportDefinition, PluginWorkflowExecutorDefinition, PluginWorkflowTriggerDefinition,
+  PluginConnectionReceipts, PluginConnections, PluginContractDefinition, PluginContractHandler, PluginContractImplementer, PluginMessagingConnection, PluginTransportDefinition, PluginWorkflowExecutorDefinition, PluginWorkflowTriggerDefinition,
 } from './integration-types.js';
 
 /** Internal binding owned by one plugin load; never returned to the plugin. */
@@ -32,6 +35,11 @@ export type PluginIntegrationSession = Pick<PluginConnections, 'createOwn' | 'up
   registerConnectionType(definition: PluginConnectionTypeDefinition): () => void;
   listUserConnections(owner: string): PluginUserConnection[];
   userConnectionSecret(owner: string, id: string, name: string): string | undefined;
+  defineContract(definition: PluginContractDefinition): () => void;
+  implementContract(contract: string, handler: PluginContractHandler): () => void;
+  contractImplementers(contract: string, options?: { ownerUserId?: string }): PluginContractImplementer[];
+  callContract(contract: string, implementer: string, operation: string, request: PluginJsonValue, options?: ContractCallOptions): Promise<PluginJsonValue>;
+  watchImplementers(contract: string, listener: () => void): () => void;
 };
 
 function deepFreeze(value: PluginJsonValue): PluginJsonValue {
@@ -73,6 +81,12 @@ function eventOwnerIdentity(pluginId: string, owner: string, namedOwner?: true):
 export type PluginIntegrationSessionOptions = {
   /** Full event names the manifest lists in `listens`. */
   listens?: readonly string[];
+  /** Full contract names the manifest lists in `implements`. */
+  implements?: readonly string[];
+  /** The plugin's display name, from its manifest. */
+  label?: string;
+  /** Signed, shipped with Timon, or admitted by `developer.unsignedPlugins`. Absent, `SIGNED_ONLY_PLUGIN_PERMISSIONS` stay closed. */
+  trusted?: boolean;
 };
 
 export function openIntegrationSession(
@@ -82,12 +96,29 @@ export function openIntegrationSession(
   const scope = new PluginIntegrationScope(pluginId);
   const grants = new Set(permissions);
   const listens = new Set(options.listens ?? []);
+  const implemented = new Set(options.implements ?? []);
+  const signedOnly: ReadonlySet<string> = new Set(SIGNED_ONLY_PLUGIN_PERMISSIONS);
   const subscriptions = new Set<() => void>();
   const unloaded = new AbortController();
   let disposed = false;
   const assert = (permission: PluginPermission) => {
     if (disposed) throw new Error('Plugin integration session was unloaded');
     if (!grants.has(permission)) throw new Error(`Plugin ${pluginId} lacks ${permission}`);
+    if (signedOnly.has(permission) && !options.trusted) {
+      throw new PluginContractError('forbidden', `Plugin ${pluginId} must be signed to use ${permission}`);
+    }
+  };
+  /** Bounds a listener to this load: it stops with the plugin, or with the returned function. */
+  const untilUnload = (remove: () => void) => {
+    let active = true;
+    const stop = () => {
+      if (!active) return;
+      active = false;
+      subscriptions.delete(stop);
+      remove();
+    };
+    subscriptions.add(stop);
+    return stop;
   };
   const writeActor = (): ConnectionActor => {
     assert('connections:users:write');
@@ -133,15 +164,7 @@ export function openIntegrationSession(
           catch (error) { if (!unloaded.signal.aborted) throw error; }
         },
       });
-      let active = true;
-      const stop = () => {
-        if (!active) return;
-        active = false;
-        subscriptions.delete(stop);
-        remove();
-      };
-      subscriptions.add(stop);
-      return stop;
+      return untilUnload(remove);
     },
     async publishEvent(owner, type, input, connectionId, namedOwner) {
       const authorize = () => {
@@ -185,5 +208,28 @@ export function openIntegrationSession(
     },
     listUserConnections(owner) { assert('connections:users:read'); return userConnectionService().forUser(pluginId, owner); },
     userConnectionSecret(owner, id, name) { assert('connections:users:read'); return userConnectionService().secret(pluginId, owner, id, name); },
+    defineContract(definition) { assert('contracts:define'); return scope.register(integrationRegistries.contracts, definition).dispose; },
+    implementContract(contract, handler) {
+      assert('contracts:implement');
+      // The same refusal whether or not the owner is installed: it says nothing about it.
+      if (typeof contract !== 'string' || !implemented.has(contract)) {
+        throw new PluginContractError('forbidden', `Plugin ${pluginId} does not list this contract in \`implements\``);
+      }
+      return scope.register(integrationRegistries.implementations, contractImplementation(contract, options.label ?? null, handler)).dispose;
+    },
+    contractImplementers(contract, callOptions) {
+      assert('contracts:define');
+      return listContractImplementers(pluginId, contract, { ownerUserId: callOptions?.ownerUserId, namesAccounts: grants.has('contracts:call:users') });
+    },
+    async callContract(contract, implementer, operation, request, callOptions) {
+      assert('contracts:define');
+      return callContract(pluginId, contract, implementer, operation, request, { ...callOptions, namesAccounts: grants.has('contracts:call:users') });
+    },
+    watchImplementers(contract, listener) {
+      assert('contracts:define');
+      ownContract(pluginId, contract);
+      if (typeof listener !== 'function') throw new PluginContractError('invalid', 'listener must be a function');
+      return untilUnload(watchContractImplementers(pluginId, contract, listener));
+    },
   };
 }
