@@ -18,6 +18,7 @@ export const CLAUDE_PROFILE = {
     label: 'Claude',
     vendor: 'Anthropic',
     brand: 'anthropic',
+    ownModelBrands: ['claude'],
     subscription: {
         note: "Calls go through the host's Claude Code subscription "
             + '(no per-token API billing).',

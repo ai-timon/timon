@@ -503,6 +503,13 @@ export type BackendProfile = {
      */
     brand?: string;
     /**
+     * Model brand keys made by this provider itself (e.g. `['claude']` for
+     * Anthropic, `['openai']` for OpenAI). Lets the UI tell a model's maker
+     * from an aggregator without guessing from catalog membership or brand-key
+     * equality. Omitted by aggregators, harnesses and redirected profiles.
+     */
+    ownModelBrands?: readonly string[];
+    /**
      * Picture chosen by the user for this profile, when `brand` names no logo we
      * ship: an emoji, or a URL served by our OWN uploads route. Never an
      * arbitrary URL — a menu that fetched a third-party host on every opening

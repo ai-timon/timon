@@ -27,6 +27,7 @@ export const ZAI_PROFILE = {
   label: 'GLM (Z.ai)',
   vendor: 'Z.ai',
   brand: 'zhipu',
+  ownModelBrands: ['zhipu'],
   custom: true,
   // Claude Code's Auto needs a Claude model: on GLM there is no judge behind it, so Auto is not
   // offered and an agent set to it (or given no mode) runs in acceptEdits.

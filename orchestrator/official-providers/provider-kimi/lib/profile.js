@@ -20,6 +20,7 @@ export const KIMI_PROFILE = {
     label: 'Kimi (Moonshot)',
     vendor: 'Moonshot',
     brand: 'moonshot',
+    ownModelBrands: ['moonshot'],
     custom: true,
     // Claude Code's Auto needs a Claude model: on kimi-k3 there is no judge behind it, so Auto is not
     // offered and an agent set to it (or given no mode) runs in acceptEdits.

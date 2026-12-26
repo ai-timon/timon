@@ -19,6 +19,7 @@ export type PluginBackendCatalog = {
     label: string;
     vendor?: string;
     brand?: string;
+    ownModelBrands?: string[];
     icon?: string;
     models: CatalogModel[];
     defaultModel: string | null;
