@@ -493,7 +493,8 @@ Memory (rules injected into agents — DIRECT write to the database):
       defaults: --scope agent, --kind pitfall, agent = $TIMON_AGENT, project = $TIMON_PROJECT.
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
-  timon memory rule rm <id>
+  timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
+                                               that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
@@ -1332,16 +1333,16 @@ usage: timon project-todo <list|add|update|done|promote|rm> …
 usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core]
 ```
 
-### timon memory rule rm id
+### timon memory rule rm id [--dry-run]
 
 ```text
-usage: timon memory rule rm <id>
+usage: timon memory rule rm <id> [--dry-run]
 ```
 
-### timon memory rule add text… | list | rm id
+### timon memory rule add text… | list | rm id [--dry-run]
 
 ```text
-usage: timon memory rule <add <text…> | list | rm <id>>
+usage: timon memory rule <add <text…> | list | rm <id> [--dry-run]>
 ```
 
 ### timon memory search query…
