@@ -447,7 +447,9 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
     root.render(React.createElement(WidgetHost, null, React.createElement(Fixture, { effBackend, effModel })));
   });
   const chip = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-  const labelText = () => chip().querySelector<HTMLSpanElement>('span.truncate')?.textContent ?? '';
+  const labelText = () => chip().querySelector<HTMLSpanElement>('[data-model-label]')?.textContent ?? '';
+  const accountBadge = () => chip().querySelector<HTMLSpanElement>('[data-account-badge]');
+  const popover = () => document.querySelector<HTMLElement>('[data-model-chip-popover]');
 
   try {
     // 1. Copilot + Claude Sonnet/Opus -> 2 icons (GitHub, then Claude), narrow folding on provider, model-only label
@@ -467,8 +469,8 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
     assert.ok(providerSvg?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'), 'provider icon hides on narrow containers');
     assert.ok(!modelSvg?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'), 'model icon stays visible on narrow containers');
     assert.equal(labelText(), 'sonnet-4', 'visible label is model name only');
+    assert.equal(accountBadge(), null, 'single-account setup shows no account badge');
     assert.equal(chip().getAttribute('aria-label'), 'GitHub · sonnet-4');
-    assert.match(chip().getAttribute('title') ?? '', /GitHub · sonnet-4/);
 
     // 2. Copilot + Gemini -> 2 icons (GitHub, then Gemini)
     await render('copilot', 'gemini-2.5-pro');
@@ -488,21 +490,22 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
     assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), claudePath, 'single icon is the model mark, not Anthropic');
     assert.ok(!chip().children[0]?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'), 'single icon never folds away on narrow containers');
     assert.equal(labelText(), 'opus');
+    assert.equal(accountBadge(), null, 'plain provider shows no account badge');
     assert.equal(chip().getAttribute('aria-label'), 'Anthropic · opus');
-    assert.match(chip().getAttribute('title') ?? '', /Anthropic · opus/);
 
-    // 5. Named account instance (claude@work) inherits ownModelBrands -> 1 icon, model-only label, account in aria-label/title
+    // 5. Named account instance (claude@work) inherits ownModelBrands -> 1 icon, model-only label, separate account badge, full aria-label
     await render('claude@work', 'opus');
     assert.equal(chip().querySelectorAll('svg').length, 1, 'account instance collapses to one icon');
     assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), claudePath);
     assert.equal(labelText(), 'opus', 'visible label omits account suffix');
+    assert.equal(accountBadge()?.textContent, 'Work', 'named account renders a separate badge');
     assert.equal(chip().getAttribute('aria-label'), 'Anthropic · Work · opus');
-    assert.match(chip().getAttribute('title') ?? '', /Anthropic · Work · opus/);
 
     // 5b. Account state badge text is preserved in aria-label so screen readers do not lose it
     await render('claude@reauth', 'opus');
     assert.equal(chip().querySelectorAll('svg').length, 1);
-    const stateBadgeText = chip().querySelectorAll('span')[1]?.textContent?.trim();
+    assert.equal(accountBadge()?.textContent, 'Personal');
+    const stateBadgeText = chip().querySelectorAll('span')[2]?.textContent?.trim();
     assert.ok(stateBadgeText, 'reauth account renders AccountStateBadge');
     assert.equal(chip().getAttribute('aria-label'), `Anthropic · Personal · opus · ${stateBadgeText}`);
 
@@ -567,6 +570,176 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
     const bareChildren = Array.from(chip().children);
     assert.equal(bareChildren[0]?.tagName.toLowerCase(), 'svg', 'only the model icon renders when backend has no brand or icon');
     assert.equal(chip().querySelectorAll('svg').length, 1);
+    assert.equal(popover(), null, 'popover stays closed until hovered, focused, or tapped');
+  } finally {
+    await React.act(async () => root.unmount());
+    invalidateBackendCatalog();
+    window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});
+
+test('the model chip shows a capped named-account badge and opens a full-detail popover on hover, focus, and touch', async () => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
+  const { window } = dom;
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const longAccount = 'Perso -Failback with a very long subscription account name';
+  const catalog = {
+    defaultBackend: 'claude',
+    modelBrands: [{ match: 'opus', brand: 'claude' }],
+    backends: [
+      {
+        id: 'claude', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'Claude Opus' }],
+      },
+      {
+        id: 'claude@perso', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'perso', name: 'Perso' },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'Claude Opus' }],
+      },
+      {
+        id: 'claude@failback', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'failback', name: 'Perso -Failback' },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'Claude Opus' }],
+      },
+      {
+        id: 'claude@long', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'long', name: longAccount },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'Claude Opus' }],
+      },
+    ],
+  };
+  const globals = {
+    window, document: window.document, Node: window.Node, Element: window.Element,
+    HTMLElement: window.HTMLElement, React,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    getComputedStyle: window.getComputedStyle.bind(window),
+    fetch: async (input: string) => {
+      if (String(input).includes('/api/ui/backends/catalog')) {
+        return new Response(JSON.stringify(catalog), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({}), { status: 404, headers: { 'content-type': 'application/json' } });
+    },
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  resetSlotsForTests();
+  const { invalidateBackendCatalog } = await import('./backends');
+  const { waitUntil } = await import('./test-wait');
+  const { createRoot } = await import('react-dom/client');
+  const { WidgetHost } = await import('@/components/widget-host/widget-host');
+  invalidateBackendCatalog();
+
+  const root = createRoot(document.querySelector('#root')!);
+  function Fixture({ effBackend, effModel = 'opus' }: { effBackend: string; effModel?: string }) {
+    const draft = useComposerDraftStore('account-badge-fixture');
+    const value = {
+      agent: { name: 'nova', model: effModel, kind: 'live', status: 'idle' },
+      liveStats: { model: null, rateLimits: {} },
+      currentMissionId: null,
+      effBackend,
+      effModel,
+      draft, setInput: draft.set, quotes: [], setQuotes: () => {}, allSkills: [],
+      placeholder: 'Write a message',
+      send: () => {},
+      taRef: React.useRef<HTMLTextAreaElement>(null),
+      threadRef: React.useRef<HTMLDivElement>(null),
+      fileRef: React.useRef<HTMLInputElement>(null),
+      pendingImages: [],
+      pendingFiles: [],
+      audioLevels: [],
+      gptLive: null,
+      dense: false,
+      narrow: false,
+    } as unknown as ChatComposerPageValue;
+    return React.createElement(ChatComposerSlot, { value });
+  }
+  const render = (effBackend: string) => React.act(async () => {
+    root.render(React.createElement(WidgetHost, null, React.createElement(Fixture, { effBackend })));
+  });
+  const chip = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+  const modelLabel = () => chip().querySelector<HTMLSpanElement>('[data-model-label]')!;
+  const badge = () => chip().querySelector<HTMLSpanElement>('[data-account-badge]');
+  const popover = () => document.querySelector<HTMLElement>('[data-model-chip-popover]');
+
+  try {
+    // Single-account setup shows no badge and omits the Account row in the popover.
+    await render('claude');
+    await waitUntil(React.act, () => chip().getAttribute('aria-label') === 'Anthropic · opus', 'catalog to load');
+    assert.equal(badge(), null);
+    await React.act(async () => {
+      chip().dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true }));
+    });
+    assert.ok(popover(), 'hover opens the detail popover');
+    assert.match(popover()!.textContent ?? '', /Anthropic/);
+    assert.match(popover()!.textContent ?? '', /Claude Opus/);
+    assert.doesNotMatch(popover()!.textContent ?? '', /Account/);
+    await React.act(async () => {
+      chip().dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true }));
+    });
+    assert.equal(popover(), null, 'leaving the chip closes the detail popover');
+
+    // Two Claude accounts (Perso and Perso -Failback) are distinguishable on a wide toolbar.
+    await render('claude@perso');
+    assert.equal(badge()?.textContent, 'Perso');
+    await render('claude@failback');
+    assert.equal(badge()?.textContent, 'Perso -Failback');
+    assert.ok(badge()!.className.includes('max-w-[110px]'), 'wide toolbar caps badge at ~110px');
+    assert.ok(badge()!.className.includes('[@container_(max-width:30rem)]:max-w-[70px]'), 'narrow toolbar caps badge at ~70px');
+    assert.ok(badge()!.className.includes('truncate'), 'badge truncates with ellipsis');
+    assert.ok(modelLabel().className.includes('shrink-0'), 'model name does not truncate before the account badge');
+
+    // Very long account name truncates in the badge and shows in full in the popover and aria-label.
+    await render('claude@long');
+    assert.equal(badge()?.textContent, longAccount);
+    assert.equal(chip().getAttribute('aria-label'), `Anthropic · ${longAccount} · opus`);
+
+    // Keyboard focus opens the popover and Escape closes it.
+    await React.act(async () => { chip().focus(); });
+    assert.ok(popover(), 'keyboard focus opens the detail popover');
+    assert.equal(chip().getAttribute('aria-describedby'), popover()!.id);
+    assert.match(popover()!.textContent ?? '', /Anthropic/);
+    assert.match(popover()!.textContent ?? '', /Claude Opus/);
+    assert.ok((popover()!.textContent ?? '').includes(longAccount), 'popover shows full account name');
+    assert.equal(popover()!.querySelectorAll('.rounded-full').length, 0, 'popover has no colored dot');
+    await React.act(async () => {
+      chip().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    assert.equal(popover(), null, 'Escape closes the detail popover');
+
+    // Touch tap opens the popover on first tap without opening LlmMenu; second tap opens LlmMenu.
+    await React.act(async () => {
+      chip().dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+      chip().click();
+    });
+    assert.ok(popover(), 'first touch tap opens the detail popover');
+    assert.equal(chip().getAttribute('aria-expanded'), 'false', 'first touch tap does not immediately open LlmMenu');
+
+    // Second touch tap closes the popover and opens LlmMenu.
+    await React.act(async () => {
+      chip().dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+      chip().click();
+    });
+    assert.equal(popover(), null, 'opening LlmMenu closes the detail popover');
+    assert.equal(chip().getAttribute('aria-expanded'), 'true', 'second tap opens LlmMenu');
   } finally {
     await React.act(async () => root.unmount());
     invalidateBackendCatalog();

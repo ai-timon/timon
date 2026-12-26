@@ -112,7 +112,7 @@ Only an account's owner or an administrator signs it in, renames it or deletes i
 
 ## Where an account appears
 
-An account is chosen like any model, in the [model picker](missions.md#choosing-a-model): the chat composer, the agent editor, a Kanban task, a series' role or fallback, and a workflow node. It lists only the accounts you may use, each as its own button in the left rail, and shows their state (**Sign in again**, **Out of quota**).
+An account is chosen like any model, in the [model picker](missions.md#choosing-a-model): the chat composer, the agent editor, a Kanban task, a series' role or fallback, and a workflow node. It lists only the accounts you may use, each as its own button in the left rail, and shows their state (**Sign in again**, **Out of quota**). In the chat composer, an active named account appears as a separate badge next to the model name; hover, focus, or tap the chip to read the full provider, model, and account name when the badge is truncated.
 
 Wherever Timon stores a backend, an account is written `claude@<account id>` (for example `claude@k3f9a2b1c0`), so a command-line or tool call that sets a backend takes the same form. The `instance` field of `GET /api/backends/accounts` gives the exact string.
 
