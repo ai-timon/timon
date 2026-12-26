@@ -1754,6 +1754,11 @@
     "backendModelOfConv": "Backend + model of this conversation",
     "currentlyRunning": "currently: {model}",
     "perMissionOverride": "Per-mission override; does not affect the agent's config",
+    "modelChip": {
+      "provider": "Provider",
+      "model": "Model",
+      "account": "Account"
+    },
     "composerProject": "Project {name}",
     "projectSettings": "Project settings…",
     "copyMarkdown": "Copy as Markdown",

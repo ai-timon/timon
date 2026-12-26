@@ -77,6 +77,14 @@ test('the setup composer chip applies the one-icon rule, model-only label, and a
         ],
       },
       {
+        id: 'claude@perso', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'perso', name: 'Perso -Failback with a very long account name' },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'Claude Opus' }],
+      },
+      {
         id: 'acme', label: 'Acme', vendor: 'Acme', brand: 'anthropic',
         ownModelBrands: ['acme-unmapped'],
         defaultModel: 'acme-1',
@@ -127,23 +135,65 @@ test('the setup composer chip applies the one-icon rule, model-only label, and a
     root.render(createElement(SetupComposer, { value: value({ effBackend, effModel }) }));
   });
   const chip = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-  const labelText = () => chip().querySelector<HTMLSpanElement>('span.truncate')?.textContent ?? '';
+  const labelText = () => chip().querySelector<HTMLSpanElement>('[data-model-label]')?.textContent ?? '';
+  const accountBadge = () => chip().querySelector<HTMLSpanElement>('[data-account-badge]');
+  const popover = () => document.querySelector<HTMLElement>('[data-model-chip-popover]');
 
   try {
-    // Anthropic + Opus -> 1 icon (Claude mark only)
+    // Anthropic + Opus -> 1 icon (Claude mark only), no account badge on single-account setup
     await render('claude', 'opus');
     await waitUntil(React.act, () => chip().getAttribute('aria-label') === 'Anthropic · opus', 'catalog to load');
     assert.equal(chip().querySelectorAll('svg').length, 1);
     assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), claudePath);
     assert.equal(labelText(), 'opus');
-    assert.match(chip().getAttribute('title') ?? '', /Anthropic · opus/);
+    assert.equal(accountBadge(), null);
 
-    // Copilot + Claude Sonnet -> 2 icons (GitHub then Claude), model-only label
+    // Named account on setup composer -> capped badge, full aria-label, hover/focus/touch popover
+    await render('claude@perso', 'opus');
+    assert.equal(chip().querySelectorAll('svg').length, 1);
+    assert.equal(labelText(), 'opus');
+    assert.equal(accountBadge()?.textContent, 'Perso -Failback with a very long account name');
+    assert.ok(accountBadge()!.className.includes('max-w-[110px]'));
+    assert.ok(accountBadge()!.className.includes('[@container_(max-width:30rem)]:max-w-[70px]'));
+    assert.ok(chip().querySelector<HTMLSpanElement>('[data-model-label]')!.className.includes('shrink-0'));
+    assert.equal(chip().getAttribute('aria-label'), 'Anthropic · Perso -Failback with a very long account name · opus');
+
+    await React.act(async () => { chip().focus(); });
+    assert.ok(popover(), 'keyboard focus opens popover on setup composer');
+    assert.match(popover()!.textContent ?? '', /Anthropic/);
+    assert.match(popover()!.textContent ?? '', /Claude Opus/);
+    assert.match(popover()!.textContent ?? '', /Perso -Failback with a very long account name/);
+    await React.act(async () => {
+      chip().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    assert.equal(popover(), null);
+
+    // Touch tap opens popover on setup composer without breaking LlmMenu
+    await React.act(async () => {
+      chip().dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+      chip().click();
+    });
+    assert.ok(popover(), 'touch tap opens popover on setup composer');
+    assert.equal(chip().getAttribute('aria-expanded'), 'false');
+    await React.act(async () => {
+      chip().dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+      chip().click();
+    });
+    assert.equal(popover(), null);
+    assert.equal(chip().getAttribute('aria-expanded'), 'true');
+    // Close LlmMenu before continuing
+    await React.act(async () => {
+      window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+    // Copilot + Claude Sonnet -> 2 icons (GitHub then Claude), provider folds under 30rem, model-only label
     await render('copilot', 'claude-sonnet-4');
     assert.equal(chip().querySelectorAll('svg').length, 2);
     assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), githubPath);
     assert.equal(chip().children[1]?.querySelector('path')?.getAttribute('d'), claudePath);
+    assert.ok(chip().children[0]?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'));
     assert.equal(labelText(), 'sonnet-4');
+    assert.equal(accountBadge(), null);
     assert.equal(chip().getAttribute('aria-label'), 'GitHub · sonnet-4');
 
     // Copilot + Gemini -> 2 icons (GitHub then Gemini)

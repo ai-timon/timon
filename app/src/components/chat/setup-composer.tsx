@@ -8,7 +8,7 @@
 import { ArrowUp, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LlmMenu } from '@/components/chat/llm-menu';
-import { ComposerModelIcons, composerModelAccessibleLabel, composerModelLabel } from './composer-model-chip';
+import { ComposerModelChip } from './composer-model-chip';
 import { useBackendCatalog } from '@/lib/backends';
 import { t } from '@/lib/i18n';
 import type { ChatComposerValue } from './composer';
@@ -22,8 +22,6 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
   } = value;
   const catalog = useBackendCatalog();
   const effEntry = catalog.backends.find((b) => b.id === effBackend);
-  const llmLabel = composerModelLabel(effModel);
-  const llmSummary = composerModelAccessibleLabel(catalog, effBackend, effModel, effEntry);
   const effort = missionReasoningEffort ?? pendingReasoningEffort ?? null;
   const canSend = input.trim().length > 0 && !thinking;
   return (
@@ -44,7 +42,7 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
         }}
         className="max-h-40 min-h-[2.75rem] w-full resize-none bg-transparent px-1 text-[14px] leading-relaxed outline-none placeholder:text-muted-foreground [@media_(pointer:coarse)]:text-[16px]"
       />
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 [container-type:inline-size]">
         <LlmMenu
           backend={effBackend}
           model={effModel}
@@ -56,21 +54,18 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
           busy={modelSwitching}
           thinking={thinking}
         >
-          <button
-            type="button"
+          <ComposerModelChip
+            catalog={catalog}
+            effBackend={effBackend}
+            effEntry={effEntry}
+            effModel={effModel}
+            iconClassName="size-3.5"
+            providerClassName="[@container_(max-width:30rem)]:hidden"
             disabled={modelSwitching}
-            aria-label={llmSummary || t('setupChat.model')}
-            title={[llmSummary || null, t('setupChat.model')].filter(Boolean).join('\n')}
+            fallbackAriaLabel={t('setupChat.model')}
+            notes={[t('setupChat.model')]}
             className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
-          >
-            <ComposerModelIcons
-              catalog={catalog}
-              effEntry={effEntry}
-              effModel={effModel}
-              iconClassName="size-3.5"
-            />
-            <span className="truncate">{llmLabel}</span>
-          </button>
+          />
         </LlmMenu>
         <span className="flex-1" />
         {!dictationUnavailable && (

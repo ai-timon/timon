@@ -55,7 +55,7 @@ import {
 import { t as i18n } from '@/lib/i18n';
 import type { GptLiveState } from '@/lib/gpt-live/use-gpt-live';
 import { BRAND } from '@/lib/brand';
-import { ComposerModelIcons, composerModelAccessibleLabel, composerModelLabel } from './composer-model-chip';
+import { ComposerModelChip } from './composer-model-chip';
 import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
 import { ChatAppearanceButton, useChatAppearance } from './chat-appearance-menu';
 import { SetupComposer } from './setup-composer';
@@ -1281,12 +1281,7 @@ function ComposerSettingsPills({
   const catalog = useBackendCatalog();
   const appearance = useChatAppearance();
   const [effortBusy, setEffortBusy] = useState(false);
-  const modelShort = composerModelLabel(effModel);
   const effEntry = catalog.backends.find((b) => b.id === effBackend);
-  // Visible chip label is always the model name alone; full provider, account
-  // and model identification stays in `aria-label` and `title`.
-  const llmLabel = modelShort;
-  const llmSummary = composerModelAccessibleLabel(catalog, effBackend, effModel, effEntry);
   const hasOverride =
     !!pendingBackendOverride
     || (!!pendingModelOverride && pendingModelOverride !== agent.model);
@@ -1325,13 +1320,16 @@ function ComposerSettingsPills({
           thinking={thinking}
           target={{ project: agent.project, agent: agent.name }}
         >
-          <button
-            type="button"
+          <ComposerModelChip
+            catalog={catalog}
+            effBackend={effBackend}
+            effEntry={effEntry}
+            effModel={effModel}
+            iconClassName={modelIconSize}
+            providerClassName={foldedProvider}
             disabled={modelSwitching}
             className={cn(pill, 'shrink')}
-            aria-label={llmSummary || undefined}
-            title={[
-              llmSummary || null,
+            notes={[
               currentMissionId
                 ? i18n('chatPage.changeLlm')
                 : i18n('chatPage.backendModelOfConv'),
@@ -1341,23 +1339,16 @@ function ComposerSettingsPills({
                 ? i18n('chatPage.currentlyRunning', { model: liveStats.model })
                 : null,
               !currentMissionId && hasOverride ? i18n('chatPage.perMissionOverride') : null,
-            ].filter(Boolean).join('\n')}
-          >
-            {/* One icon when the provider makes the model; otherwise provider
-              * then model, with the provider icon folding first under 30rem. */}
-            <ComposerModelIcons
-              catalog={catalog}
-              effEntry={effEntry}
-              effModel={effModel}
-              iconClassName={modelIconSize}
-              providerClassName={foldedProvider}
-            />
-            <span className="block min-w-0 truncate">{llmLabel}</span>
-            <AccountStateBadge backend={effEntry} />
-            {!currentMissionId && hasOverride && (
-              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+            ]}
+            trailing={(
+              <>
+                <AccountStateBadge backend={effEntry} />
+                {!currentMissionId && hasOverride && (
+                  <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                )}
+              </>
             )}
-          </button>
+          />
         </LlmMenu>
       )}
       {/* A mission only — before the first send there is no row to carry
