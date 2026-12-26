@@ -189,6 +189,46 @@ test('a legacy job prefers the explicit task project over the agent project', as
   assert.equal(dbApi.getIntegrationById(f.integrationId)!.project, f.slug);
 });
 
+/** A role agent shared between projects: no folder and no project of its own. */
+function sharedAgent(): string {
+  const agent = 'shared.merger';
+  mkdirSync(agentDir(agent), { recursive: true });
+  writeFileSync(join(agentDir(agent), 'config.json'), JSON.stringify({ role: 'merger', cwd: null, project: null }));
+  return agent;
+}
+
+test('a task of an agent without a folder opens the pull request from its project\'s repository', async () => {
+  const f = fixture({ branch: 'feat/shared-agent' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+    type: 'merge', project: f.slug, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main', seriesId: f.seriesId,
+  });
+  const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.deepEqual(calls.push, [`${REMOTE_URL} ${f.branch}`]);
+  assert.equal(dbApi.getIntegrationById(f.integrationId)!.state, 'open');
+});
+
+test('a task whose agent and project both have no folder is refused before contacting the forge', async () => {
+  const f = fixture({ branch: 'feat/no-folder' });
+  const folderless = `${f.slug}-folderless`;
+  dbApi.upsertProject(folderless, {});
+  assert.equal(dbApi.getProjectRow(folderless)?.cwd ?? null, null);
+  for (const project of [folderless, null]) {
+    const id = randomUUID();
+    dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+      type: 'merge', project, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main',
+    });
+    const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+    assert.ok(!out.ok);
+    assert.equal(out.status, 409);
+    assert.equal(out.code, 'pr_refused');
+    assert.match(out.reason, /the folder of agent shared\.merger is unknown/);
+  }
+  assert.equal(calls.login, 0);
+  assert.deepEqual(calls.push, []);
+});
+
 test('a missing agent cannot supply a project for an old job', async () => {
   const f = fixture({ legacy: true, branch: 'feat/missing-agent' });
   rmSync(join(agentDir(dbApi.getTask(f.taskId)!.agent_name), 'config.json'));
