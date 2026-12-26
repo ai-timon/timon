@@ -1305,7 +1305,8 @@ Memory (rules injected into agents — DIRECT write to the database):
       This is THE way to memorize: writing to pieges.md no longer injects anything.
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
-  timon memory rule rm <id>
+  timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
+                                               that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
@@ -4704,19 +4705,30 @@ async function cmdMemoryRule(argv) {
   }
 
   if (sub === 'rm' || sub === 'delete') {
-    const id = rest[0];
-    if (!id) { process.stderr.write('usage: timon memory rule rm <id>\n'); process.exit(64); }
-    const j = await http('DELETE', `/api/memory/rules/${encodeURIComponent(id)}`);
+    const args = rest.filter((a) => a !== '--dry-run');
+    const dryRun = args.length < rest.length;
+    const id = args[0];
+    // A misspelt --dry-run must not delete the rule.
+    if (!id || args.some((a) => a.startsWith('-'))) { process.stderr.write('usage: timon memory rule rm <id> [--dry-run]\n'); process.exit(64); }
+    const j = await http('DELETE', `/api/memory/rules/${encodeURIComponent(id)}${dryRun ? '?dry_run=1' : ''}`);
+    const fresh = Array.isArray(j.fresh_conversation) ? j.fresh_conversation : [];
+    // Read from the answer, not from the flag: a daemon that predates the preview deletes the rule.
+    if (j.dry_run === true) {
+      process.stdout.write(`dry run: rule #${(j.rule || {}).id ?? id} was not deleted\n`);
+      process.stdout.write(fresh.length
+        ? `deleting it would make these agents start a fresh conversation at their next mission: ${fresh.join(', ')}\n`
+        : 'deleting it would not affect the conversation of any agent\n');
+      return;
+    }
     process.stdout.write(`rule #${(j.deleted || {}).id ?? id} deleted\n`);
     // The rule lives on in the sessions that saw it: say who loses theirs.
-    const fresh = Array.isArray(j.fresh_conversation) ? j.fresh_conversation : [];
     if (fresh.length) {
       process.stdout.write(`the agent will start a fresh conversation at its next mission: ${fresh.join(', ')}\n`);
     }
     return;
   }
 
-  process.stderr.write('usage: timon memory rule <add <text…> | list | rm <id>>\n');
+  process.stderr.write('usage: timon memory rule <add <text…> | list | rm <id> [--dry-run]>\n');
   process.exit(64);
 }
 
