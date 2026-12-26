@@ -1,0 +1,43 @@
+{
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.24.0"
+  },
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "lib",
+    "README.md"
+  ],
+  "license": "AGPL-3.0-only",
+  "main": "lib/index.js",
+  "name": "@timon-ai/plugin-floo",
+  "private": true,
+  "timon": {
+    "apiVersion": 23,
+    "author": "Floo",
+    "description": "Registers the Floo MCP server as a built-in tool provider, so Timon agents can build and run production web apps on Floo: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP.",
+    "id": "floo",
+    "kind": [
+      "behavior"
+    ],
+    "label": "Floo",
+    "license": {
+      "required": false
+    },
+    "permissions": [
+      "mcp-servers:read",
+      "mcp-servers:write",
+      "settings"
+    ],
+    "settings": [
+      {
+        "key": "apiKey",
+        "label": "Floo API key (sent as the FLOO_KEY bearer token)",
+        "type": "secret"
+      }
+    ]
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
