@@ -1218,13 +1218,20 @@ export function createPluginContext(
   let integrationSession: PluginIntegrationSession | undefined;
   let integrationClosed = false;
   ctx.effect(() => () => { integrationClosed = true; integrationSession?.dispose(); });
+  const vouched = spec.builtin === true || spec.developer === true
+    || spec.publisher?.trust === 'signed' || spec.publisher?.trust === 'builtin';
+  const openIntegrations = (): PluginIntegrationSession => {
+    if (!host.integrations) throw new Error('Integration host unavailable');
+    return integrationSession ??= host.integrations.open(id, [...granted], {
+      listens: spec.manifest.listens ?? [], implements: spec.manifest.implements ?? [], label: spec.manifest.label, trusted: vouched,
+    });
+  };
   const integration = (permission: PluginPermission): PluginIntegrationSession => {
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
     // Jobs act as this plugin. Requests and callbacks retain their own user.
     if (currentPluginOwnerUserId(id) !== `plugin:${id}`) assertPermission(permission);
-    if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
+    return openIntegrations();
   };
   // A request can target only its own account. A background job can name one.
   const scopedIntegrationOwner = (ownerUserId: string, permission: PluginPermission): string => {
@@ -1236,12 +1243,16 @@ export function createPluginContext(
   const userConnections = (permission: PluginPermission): PluginIntegrationSession => {
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
-    if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
+    return openIntegrations();
   };
+  /**
+   * A contract call needs no grant of the account beyond both plugins, which the
+   * session checks: the permissions here are the plugin's, like a connection type's.
+   */
+  const contracts = userConnections;
   const ownConnections = () => {
     const session = userConnections('connections:users:write');
-    if (!spec.builtin && !spec.developer && spec.publisher?.trust !== 'signed' && spec.publisher?.trust !== 'builtin') {
+    if (!vouched) {
       throw new PluginCallerError(id, 'connections:users:write');
     }
     return session;
@@ -1354,6 +1365,15 @@ export function createPluginContext(
     },
     transports: {
       register(definition) { return integration('transports:register').registerTransport(definition); },
+    },
+    contracts: {
+      define(definition) { return contracts('contracts:define').defineContract(definition); },
+      async implementers(contract, options) { return contracts('contracts:define').contractImplementers(contract, options); },
+      async call(contract, implementer, operation, request, options) {
+        return contracts('contracts:define').callContract(contract, implementer, operation, request, options);
+      },
+      implement(contract, handler) { return contracts('contracts:implement').implementContract(contract, handler); },
+      onImplementersChange(contract, listener) { return contracts('contracts:define').watchImplementers(contract, listener); },
     },
     connections: {
       async create(input) { return integration('connections:write').createConnection(integrationOwner(), input); },

@@ -11,4 +11,6 @@ export type {
   PluginConnectionTestContext, PluginConnectionTestResult, PluginConnectionTypeDefinition,
   PluginIntegrationReceiptStatus, PluginConnectionReceiptsOptions, PluginIntegrationReceiptCounts,
   PluginIntegrationReceipt, PluginConnectionReceipts,
+  PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
+  PluginContractImplementer, PluginContracts,
 } from './sdk-contract/integration.js';

@@ -32,7 +32,7 @@ const FAMILIES: Readonly<Record<string, string>> = {
   pipelines: 'pipelines', notify: 'notify', storage: 'storage', settings: 'settings', secrets: 'secrets',
   accounts: 'accounts', plugins: 'plugins', system: 'system', backup: 'backup', browser: 'browser',
   docs: 'docs', license: 'license', users: 'users', events: 'events', realtime: 'realtime', usage: 'usage',
-  backends: 'backends', workflows: 'workflows', transports: 'transports', connections: 'connections',
+  backends: 'backends', workflows: 'workflows', transports: 'transports', contracts: 'contracts', connections: 'connections',
   webhooks: 'webhooks', agents: 'agents', messages: 'messages', skills: 'skills', 'mcp-servers': 'mcpServers',
   'ui-documents': 'uiDocuments', questions: 'questions', notifications: 'notifications', memory: 'memory',
   projects: 'projects', series: 'series', worktrees: 'worktrees', layout: 'layout', chat: 'chat',
