@@ -1298,7 +1298,7 @@ left, with the name and the job you suggest to type there.
   },
   {
     // The conversion mission of a browser recording (TODO #461): started by
-    // `@timon/browser-recording`'s learn route, which hands it this id.
+    // the learn route of the `browser-recording` package, which hands it this id.
     id: 'learn-browser-recording',
     version: 7,
     content: `---

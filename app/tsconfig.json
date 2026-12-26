@@ -28,8 +28,14 @@
       "@timon/ui": [
         "src/lib/plugin-host/ui-kit.ts"
       ],
+      "@timon/system": [
+        "src/lib/plugin-host/system-kit.ts"
+      ],
       "@/*": [
         "src/*"
+      ],
+      "lucide-react": [
+        "node_modules/lucide-react"
       ]
     }
   },

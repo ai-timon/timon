@@ -91,7 +91,7 @@ import {
   MAX_HASH_BYTES, scriptPreviews, scriptsChanged, type ScriptCheck, type ScriptPreview, type ScriptPreviews,
 } from './script-preview.js';
 import type { PushFanoutResult } from './notifications.js';
-import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './plugins-bundled/terminal-web/command-requests.js';
+import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './command-requests/requests.js';
 import { listElicitations } from './elicitations.js';
 import { emitQuestionEvent, type FormQuestionKind, type FormQuestionSnapshot, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
 import { formMessageOf, postAgentMessage, withoutFormMessage } from './chat-post.js';

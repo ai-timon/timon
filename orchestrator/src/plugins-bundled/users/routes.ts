@@ -12,9 +12,10 @@ import { config } from '../../config/load.js';
 import { setupPolicy, type SetupPolicy } from '../../users/setup-policy.js';
 import { consumeSetupToken, readOrCreateSetupToken, setupListenerExposed, verifySetupToken } from '../../users/setup-token.js';
 import { activate, LicenseServerError, type ClientOptions } from '../../license/client.js';
+import { LicenseCapabilityError, licenseState } from '../../license/index.js';
 import { installLicenseToken } from '../../license/license.js';
 import { writeLicenseKey, recordServerContact } from '../../license/refresh.js';
-import { licenseState, setLicenseState } from '../../license/runtime.js';
+import { setLicenseState } from '../../license/runtime.js';
 import { applyLicensedSurfaces } from '../../kernel/routes/license.js';
 import {
   dbApi,
@@ -50,7 +51,6 @@ import {
 } from '../../users/identity.js';
 import { agentVisibility } from '../../users/agent-access.js';
 import { assertLicenseCompatible } from '../../license/compliance.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
 import { resolveChromeChoice } from '../../users/surfaces.js';
 import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';

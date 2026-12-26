@@ -1,0 +1,31 @@
+{
+  "name": "@timon-ai/plugin-telegram",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "telegram",
+    "apiVersion": 38,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Telegram",
+    "description": "Talk to an agent from Telegram.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["host", "workers"],
+    "license": {
+      "required": false
+    }
+  }
+}

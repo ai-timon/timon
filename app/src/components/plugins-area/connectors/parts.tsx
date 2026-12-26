@@ -10,16 +10,16 @@ import Link from 'next/link';
 import { Check, Pencil, Plug, Trash2 } from 'lucide-react';
 import { AppCardHost } from '@/components/app-card/app-card';
 import { Button } from '@/components/ui/button';
+import { isModuleExplicitlyOn, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
-import { GOOGLE_CONNECTOR_ROUTE } from '@/plugins-client/google-connector/model';
-import { CARD_GRID } from '@/plugins-client/mcp-apps/connectors-section';
+import { CARD_GRID } from './catalogue';
 import type { CoverSource } from '../cover';
 import { itemLook } from '../icon-look';
 import type { ItemTileValue } from '../items/context';
 import { ItemTile } from '../items/pieces';
 import { ProviderWords } from '../provided-by';
 import { useConnectorActions, useOptionalConnectorActions } from './actions-context';
-import { repairOf, type ConnectorRepair } from './model';
+import { GOOGLE_CONNECTOR, GOOGLE_CONNECTOR_ROUTE, repairOf, type ConnectorRepair } from './model';
 import type { ConnectorEntry } from './source';
 
 /** The hue of a tile without a publisher's mark. */
@@ -55,8 +55,15 @@ export function connectorCover(entry: ConnectorEntry): CoverSource {
   };
 }
 
-export function repairFor(entry: ConnectorEntry): ConnectorRepair {
-  return repairOf(entry.health, entry.origin, entry.view?.auth.type ?? null, entry.server?.transport_type);
+/** Whether the page that holds the Google accounts exists: its package can be off or uninstalled. */
+export function useGoogleConnector(): boolean {
+  return isModuleExplicitlyOn(useCapabilities(), GOOGLE_CONNECTOR);
+}
+
+export function useRepair(entry: ConnectorEntry): ConnectorRepair {
+  const google = useGoogleConnector();
+  const repair = repairOf(entry.health, entry.origin, entry.view?.auth.type ?? null, entry.server?.transport_type);
+  return repair === 'google' && !google ? null : repair;
 }
 
 /** A server a person, a mission or a plugin declared by address or command: its form is here. */
@@ -85,7 +92,7 @@ export function ConnectorState({ entry }: { entry: ConnectorEntry }): ReactEleme
 /** The one button that repairs this connector, or nothing. */
 export function RepairAction({ entry, size = 'sm' }: { entry: ConnectorEntry; size?: 'sm' | 'default' }): ReactElement | null {
   const actions = useOptionalConnectorActions();
-  const repair = repairFor(entry);
+  const repair = useRepair(entry);
   const { id, name } = entry.item;
   if (!repair) return null;
   const link = (href: string, label: string): ReactElement => (
@@ -117,6 +124,7 @@ export function RepairAction({ entry, size = 'sm' }: { entry: ConnectorEntry; si
 export function ConnectorRowAction({ entry }: { entry: ConnectorEntry }): ReactElement {
   const actions = useOptionalConnectorActions();
   const { id, name } = entry.item;
+  const repair = useRepair(entry);
   if (entry.health === 'available') {
     return (
       <Button asChild size="sm" variant="secondary">
@@ -124,7 +132,6 @@ export function ConnectorRowAction({ entry }: { entry: ConnectorEntry }): ReactE
       </Button>
     );
   }
-  const repair = repairFor(entry);
   const repaired = repair !== null && (!actions || actions.canManage || repair === 'secrets' || repair === 'google' || repair === 'plugin');
   return (
     // On a phone the gestures stand under the state, which leaves the name its room.
@@ -147,7 +154,7 @@ export function ConnectorRowAction({ entry }: { entry: ConnectorEntry }): ReactE
 /** The card of a server no entry of the catalogue paints. */
 function ServerCard({ entry }: { entry: ConnectorEntry }): ReactElement {
   const actions = useConnectorActions();
-  const repair = repairFor(entry);
+  const repair = useRepair(entry);
   return (
     <article data-server-card={entry.item.id} className="relative flex min-w-0 flex-col gap-3 rounded-[20px] bg-card p-4 transition-colors hover:bg-muted/60">
       <div className="flex min-w-0 items-center gap-3">

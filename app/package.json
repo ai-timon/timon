@@ -10,7 +10,7 @@
     "build": "next build --webpack && node scripts/build-server.mjs",
     "start": "tsx --require ./scripts/production-env.cjs src/server.ts",
     "pretypecheck": "node scripts/build-locales.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "pretest": "node scripts/build-locales.mjs",
     "test": "node ../scripts/run-tests.mjs",
     "worker:telegram": "tsx src/workers/telegram-poll.ts",

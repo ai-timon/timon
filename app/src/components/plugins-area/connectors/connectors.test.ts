@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ReactElement } from 'react';
 import { displayCommand, displayUrl, healthOf, holdersOf, originOf, repairOf, type ServerSummary } from './model';
-import type { AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import type { AppView } from './catalogue';
 
 const app = (slug: string, name: string, state: Partial<AppView['state']> = {}, auth: AppView['auth'] = { type: 'oauth' }): AppView => ({
   slug,
@@ -64,6 +64,18 @@ test('a page shows a command and an address without the values that look secret'
   assert.equal(displayCommand('run', ['https://u:p@host/x']), 'run https://host/x');
 });
 
+test('the form of a server added by hand knows the vault without the official connectors', async () => {
+  const known = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL) => (String(input) === '/api/ui/mcp'
+      ? Response.json({ servers: [], vault: true })
+      : Response.json({ error: 'not found' }, { status: 404 }))) as typeof fetch;
+    assert.equal(await (await import('./api')).readVault(), true);
+  } finally {
+    if (known) Object.defineProperty(globalThis, 'fetch', known);
+  }
+});
+
 type Call = { method: string; url: string; body: unknown };
 
 type World = {
@@ -112,14 +124,14 @@ async function mount(path: string, state: World) {
     }
     if (call.method === 'GET' && call.url === '/api/ui/agents') return Response.json({ agents: state.agents });
     if (state.account && call.method === 'GET' && call.url === '/api/ui/mcp') {
-      return Response.json({ servers: state.servers, account_connectors: { ...state.account } });
+      return Response.json({ servers: state.servers, vault: true, account_connectors: { ...state.account } });
     }
     if (state.account && call.method === 'PUT' && call.url === '/api/ui/settings') {
       state.account.policy = (call.body as { value: 'blocked' | 'allowed' | 'removed' }).value;
       return Response.json({ ok: true });
     }
     if (call.url === '/api/ui/mcp-apps/linear/connect') return Response.json({ next: 'oauth' });
-    if (call.method === 'GET' && call.url === '/api/ui/mcp') return Response.json({ servers: state.servers });
+    if (call.method === 'GET' && call.url === '/api/ui/mcp') return Response.json({ servers: state.servers, vault: true });
     if (call.method === 'GET' && call.url === '/api/ui/mcp-apps') return Response.json({ apps: state.apps, vault: true });
     if (call.method === 'GET' && call.url === '/api/ui/projects') return Response.json({ projects: [{ slug: 'shop', name: 'Shop' }] });
     if (call.url === '/api/ui/mcp/check' && state.check) return Response.json(state.check);

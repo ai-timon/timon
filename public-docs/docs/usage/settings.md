@@ -68,7 +68,9 @@ automatic default, unless a higher-priority value still controls it.
 The resource guard applies changes on its next tick (normally within 30 seconds)
 without restarting Timon. Lowering a ceiling can stop a process already over
 that limit. Enforcement uses the host's available confinement support;
-detecting RAM does not add systemd confinement to Windows or macOS.
+detecting RAM does not add systemd confinement to Windows or macOS. The guard
+is a plugin installed with Timon (**Resource guard**): without it, the shared day
+and night ceilings are neither applied nor watched.
 
 ## Providers and fallback choices
 
@@ -227,7 +229,7 @@ How sign-in works, who may use which account, instance accounts, assigning an ac
 
 **System › Backups & trash** holds the safety net of your data.
 
-- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. The backup covers every account's data, so only a superadmin can see or switch it on.
+- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. It runs as a routine: it stops while the **Routines** plugin is uninstalled or switched off. The backup covers every account's data, so only a superadmin can see or switch it on.
   Timon verifies a backup before recording it as successful. Keep the hidden backup receipt with the archives: after a restart Timon uses it to finish recording the interrupted run without creating a second archive. If an archive exists without matching proof, Timon preserves it and logs the problem instead of overwriting it or recording a success.
 - **Backups kept** (7 by default) and **Delete backups older than** (in days, `0` = no age limit): before and after each backup, the archives beyond these limits are deleted, even on a night the backup fails. The newest archive is always kept, and only complete archives count: a backup in progress is written as `timon-<date>.tar.gz.partial` and removed if it fails.
 - Before writing an archive, Timon checks that the disk has about one and a half times the size of the newest one free. If not, it skips the backup and alerts you in the Notification center. Any other failure is alerted after three nights in a row; the alert closes by itself at the next successful backup.
@@ -253,7 +255,7 @@ Two settings bound what Timon keeps about finished missions. They are independen
 
 `TIMON_EVENTS_RETENTION_DAYS` (180 by default) deletes for good, once a day, the history of a mission idle for that many days; past it, **Rebuild the timeline** has nothing left to rebuild from. `TIMON_LEARNINGS_RETENTION_DAYS` (0 by default, off) does the same for raw memory facts. Both are set in **Settings → System → Privacy**; see [Keeping less](privacy.md#keeping-less).
 
-The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. See [Usage statistics](privacy.md#usage-statistics).
+The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. The row belongs to the **Usage statistics** plugin: uninstalling it removes the row, and nothing is sent. See [Usage statistics](privacy.md#usage-statistics).
 
 ## Stopping stuck missions (Cleanup)
 
@@ -327,7 +329,7 @@ Plugins can add fields to an existing tab or provide their own tab under **Plugi
 
 ## Layout preferences
 
-A fresh install starts with few widgets. The cockpit shows **Notifications** and a dashed **Your widget here** card on the left, your main agent in the middle, and **TODO** and **Tasks** on the right. A project's chat shows **Missions** and **Files** on the left, and **Git** and **Docker** on the right. The agents canvas starts with no widget, only a **Your widget here** card at the foot of each column. Click the **+** of a **Your widget here** card to open the widget window. You can move that card or delete it like any other widget.
+A fresh install starts with few widgets. The cockpit shows **Notifications** and a dashed **Your widget here** card on the left, your main agent in the middle, and **TODO** and **Tasks** on the right. The conversations of the cockpit come from the **Agent chat** plugin, which you can uninstall and reinstall like any other: its cards come back where they were. A project's chat shows **Missions** and **Files** on the left, and **Git** and **Docker** on the right. The agents canvas starts with no widget, only a **Your widget here** card at the foot of each column. Click the **+** of a **Your widget here** card to open the widget window. You can move that card or delete it like any other widget.
 
 Widgets move and resize at any time: there is no layout mode to switch on. Drag a widget by its title (a stack by the space beside its tabs, or by a tab to take that one alone) and drop it in any zone. Rest the pointer on a title for two seconds and the hand appears, with a small bar at the top of the card holding a grip (the keyboard's way to move it: focus it, then Space and the arrow keys) and a gear. The gear opens the widget's settings — appearance, detaching a tab — and, last and in red, **Delete**; a right click on the title (or on a tab) opens the same menu. Deleting offers **Undo** for a few seconds, and a removed card remains available in the palette. In a column, widgets always share its whole height; drag the gap between two of them to trade height, with natural stops at 25 %, 33 %, 50 % and 100 % of the column (Shift drags freely). **Add widget** opens the widget window (the catalog of removed widgets) with its **Done** button; Done, its cross or Escape close it. The window has one tab per page (Cockpit, Chat, Agents, Sidebars, Top bar), a search that reads each widget's name and description, and a one-line description under every name. Drag a card from the window into a zone: the widget itself follows your pointer, as it will appear; while you drag, empty zones show where they are. From the **Manage** mode of the appearance menu, you can also apply a saved layout to every project's view of the same page (the island tabs it replaces there close, and a replaced terminal ends its shell), or overwrite a saved layout with the current one. Host configuration and disabled modules can hide surfaces independently of your personal placement preferences.
 
@@ -364,7 +366,7 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes.
+**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. Voice calls are a plugin of Timon: remove it in **Plugins** and the button and its settings go away; install it again from there.
 
 1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
 2. Turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.

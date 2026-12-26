@@ -100,6 +100,16 @@ API 38 — the plugin's website, an `https://` address.
 
 ***
 
+### hostCapabilities?
+
+> `optional` **hostCapabilities?**: (`"systemd"` \| `"containers"` \| `"gui"` \| `"git"` \| `"grepai"` \| `"uvx"` \| `"keyring"`)[]
+
+API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+switches it on by hand.
+
+***
+
 ### http?
 
 > `optional` **http?**: [`PluginHttpDecl`](PluginHttpDecl.md)
@@ -240,6 +250,17 @@ API 38 — the plugin's source repository, an `https://` address (not npm's `{ t
 
 ***
 
+### requires?
+
+> `optional` **requires?**: `Record`\<`string`, `string`\>
+
+API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+missing, switched off or older leaves this plugin installed and stopped, with
+`skipped:dependency`; it starts on its own once the dependency runs.
+
+***
+
 ### route?
 
 > `optional` **route?**: `string`
@@ -293,6 +314,14 @@ API 38 — one sentence for the marketplace's cards and search results, at most 
 > `optional` **support?**: `string`
 
 API 38 — where a user asks for help: an `https://` address or an e-mail address.
+
+***
+
+### system?
+
+> `optional` **system?**: `string`[]
+
+API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused.
 
 ***
 

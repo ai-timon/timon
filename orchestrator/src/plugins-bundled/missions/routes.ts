@@ -32,7 +32,7 @@ import { parseTimeBound } from '../../mission-search.js';
 import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix } from '../../mission-search-results.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
 import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
-import { decideAccess } from '../terminal-web/access.js';
+import { decideAccess } from '../../command-requests/terminal-access.js';
 import { resolve } from '../../settings.js';
 import { expandSlashCommand } from '../../slash.js';
 import {
@@ -622,7 +622,7 @@ async function deliverMissionTurn(
     : { text: body.input, presentation: shown!.presentation };
   const logMessage = shown?.text;
   // A message written in the thread continues it, session or not. A posted batch keeps its
-  // own rule: a conversation without a session restarts fresh (browser-annotations/routes.ts).
+  // own rule: a conversation without a session restarts fresh (`plugins/browser-annotations/src/routes.ts`).
   const resumeTurn = { replayContext: !shown };
   // The files stay only when the turn reached the agent: any other exit
   // (turn in flight, refused fallback, no usable backend…) leaves them with

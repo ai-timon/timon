@@ -1,8 +1,6 @@
 /* First, as CSS requires: Turbopack refuses an `@import` after the rules
  * `@tailwind` expands to. webpack's css-loader already hoisted these two above
  * the file's own rules, so the cascade is unchanged. */
-@import '@xyflow/react/dist/style.css';
-@import '@xterm/xterm/css/xterm.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -875,47 +873,6 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
   .timon-code-shake { animation: none; }
 }
 
-/* ── Workflow canvas (@timon/workflows) — xyflow chrome on theme tokens ──
- * The library ships a white, light-only skin; the canvas must read like the
- * rest of the product in both palettes. */
-.wf-canvas .react-flow__controls {
-  box-shadow: none;
-  border: 1px solid hsl(var(--border));
-  border-radius: calc(var(--radius) * 0.8);
-  overflow: hidden;
-  background: hsl(var(--card));
-}
-.wf-canvas .react-flow__controls-button {
-  width: 26px;
-  height: 26px;
-  background: hsl(var(--card));
-  border-bottom: 1px solid hsl(var(--border));
-  color: hsl(var(--foreground));
-}
-.wf-canvas .react-flow__controls-button:last-child { border-bottom: 0; }
-.wf-canvas .react-flow__controls-button:hover { background: hsl(var(--muted)); }
-.wf-canvas .react-flow__controls-button svg { fill: currentColor; }
-.wf-canvas .react-flow__minimap {
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: calc(var(--radius) * 0.8);
-}
-.wf-canvas .react-flow__minimap-mask { fill: hsl(var(--background) / 0.65); }
-.wf-canvas .react-flow__attribution {
-  background: transparent;
-  color: hsl(var(--muted-foreground) / 0.6);
-  font-size: 9px;
-}
-.wf-canvas .react-flow__attribution a { color: inherit; }
-.wf-canvas .react-flow__node { cursor: grab; }
-.wf-canvas .react-flow__node.dragging { cursor: grabbing; }
-.wf-canvas .react-flow__node:focus, .wf-canvas .react-flow__node:focus-visible { outline: none; }
-.wf-canvas .react-flow__connectionline path { stroke: hsl(var(--primary)); stroke-dasharray: 4 4; }
-.wf-canvas .react-flow__edge:focus, .wf-canvas .react-flow__edge:focus-visible { outline: none; }
-.wf-canvas .react-flow__handle { transition: transform 120ms ease; }
-.wf-canvas .react-flow__handle-left:hover, .wf-canvas .react-flow__handle-right:hover { transform: translate(0, -50%) scale(1.4); }
-.wf-canvas-drop .react-flow__pane { outline: 2px dashed hsl(var(--primary) / 0.5); outline-offset: -8px; }
-
 /* Widget chrome is a user preference, independent of a plugin's own frame. */
 .widget-frame[data-borderless] > .widget-content > section,
 .widget-frame[data-borderless] > .widget-content > section > header,
@@ -949,14 +906,17 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
    being written (`data-voice-call="writing"`), on keyboard focus (a focused
    field always counts, a button clicked with the mouse does not), with one of
    its menus open, and under the pointer anywhere but on the hang-up button.
-   The sphere then steps back instead. */
+   The sphere then steps back instead.
+   Each part that fades is named: with `:has()` in front, a target that could be
+   any element (`> :not(…)`) had the browser restyle the whole page at every
+   letter typed, call or no call. */
 /* The sphere reaches below a short composer: unclipped, that made the column
    scrollable and focusing the field slid the whole chat up. */
 [data-chat-shell]:has(> [data-voice-stage]) { overflow: clip; }
 [data-composer-dock] [data-voice-fade],
 [data-voice-stage] { transition: opacity 0.3s ease; }
 [data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
-  :is([data-voice-fade], [data-voice-actions] > :not([data-voice-keep])) { opacity: 0.12; }
+  [data-voice-fade] { opacity: 0.12; }
 /* The card's own surface holds that button too: its colours fade, through the
    `transition-colors` it already has. */
 [data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
@@ -966,8 +926,7 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 @media (prefers-reduced-motion: reduce) {
   [data-composer-dock] [data-voice-fade],
   [data-voice-stage],
-  [data-voice-call] [data-voice-surface],
-  [data-voice-call] [data-voice-actions] > * { transition: none; }
+  [data-voice-call] [data-voice-surface] { transition: none; }
 }
 /* A widget's header is its toolbar, not a heading to rule off from the body. */
 .widget-frame > .widget-content > section > header { border-bottom: 0; }

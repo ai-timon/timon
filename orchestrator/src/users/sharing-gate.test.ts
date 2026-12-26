@@ -28,8 +28,11 @@ const { registerProjectMembershipSource } = await import('./project-access.js');
 const { createProjectSharingGate, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerMemoryRoutes } = await import('../plugins-bundled/memory/routes.js');
-const { registerRoutes: registerProjectRoutes } = await import('../plugins-bundled/projects/routes.js');
+const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
+const { registerProjectRoutes } = await import('../plugins-bundled/agents/project-routes.js');
 
 const root = createTestAccount(dbApi, { email: 'gate-root@test.local', name: 'Root', passwordHash: 'unused', isSuperadmin: true });
 const alice = createTestAccount(dbApi, { email: 'gate-alice@test.local', name: 'Alice', passwordHash: 'unused' });

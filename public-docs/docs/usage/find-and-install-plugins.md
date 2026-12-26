@@ -72,7 +72,7 @@ If a licence ends, Multi-user stops and the team's accounts are suspended, never
 
 ## Uninstall a plugin
 
-A superadmin signed in to the app finds **Uninstall** at the bottom of the plugin's **Settings** tab. Timon first lists what goes with it, what is withdrawn and what is kept, naming the connectors your agents lose (with the agents that hold them) and the skills that stay, and removes nothing until you confirm. A Timon module, or a plugin shipped with Timon, can only be turned off.
+A superadmin signed in to the app finds **Uninstall** at the bottom of the plugin's **Settings** tab. Timon first lists what goes with it, what is withdrawn and what is kept, naming the connectors your agents lose (with the agents that hold them) and the skills that stay, and removes nothing until you confirm. A plugin shipped with Timon can be uninstalled too, and [comes back without a network](plugins-gallery.md#built-in-plugins). A Timon module can only be turned off.
 
 Turning a plugin off asks first only when your agents would lose a connector. A connector attached on the plugin's request is removed, and turning the plugin on again does not bring it back; a server the plugin runs itself stops answering while it is off. Skills stay.
 

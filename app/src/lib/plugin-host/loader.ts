@@ -13,7 +13,7 @@ import type { MascotPart } from '@/lib/mascot/parts-contract';
 import { recordMascotDeclarations } from '@/lib/mascot/parts-declarations';
 import { createClientRealtime } from './realtime';
 import { isSubscribableKind, PLUGIN_EVENT_KINDS, TRANSCRIPT_EVENT_KIND, TRANSCRIPT_PERMISSION } from './event-kinds';
-import { mountableOnRemote } from './remote-plugins';
+import { anchoredHere, mountableOnRemote } from './remote-plugins';
 import { activeMachineId } from '@/lib/machines/machine-storage';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { grantClientPermissions } from './plugin-permissions';
@@ -35,12 +35,15 @@ export type PublicPlugin = {
   dictation?: unknown;
   /** A mascot pack's parts, by look field (`timon.mascot`): what its drawings are admitted against. */
   mascot?: unknown;
-  /** `digest`: line-ending-blind code identity, absent from older daemons (`remote-plugins.ts`). */
-  client: { url: string; rev: string; digest?: string; slots: string[]; permissions?: string[] } | null;
+  /**
+   * `digest`: line-ending-blind code identity, absent from older daemons (`remote-plugins.ts`).
+   * `system`: this computer's daemon vouches for the package, which holds the system API.
+   */
+  client: { url: string; rev: string; digest?: string; slots: string[]; permissions?: string[]; system?: boolean } | null;
 };
 type ClientModule = { apply(context: ClientContext): void | (() => void) | Promise<void | (() => void)> };
 /** Inferred, not imported from the SDK: `app/sdk-guards/sdk-mirrors.ts` holds it to `ClientContext`. */
-type ClientContext = ReturnType<typeof clientContext>;
+export type ClientContext = ReturnType<typeof clientContext>;
 type LoadClientModule = (url: string) => Promise<ClientModule>;
 
 /**
@@ -204,7 +207,7 @@ async function readChromePrefs(response: Response | null): Promise<ChromePrefs> 
   }
 }
 
-export function clientContext(id: string, declaredSlots: readonly string[], subscribeSse: typeof sseOn = sseOn, permissions: readonly string[] = [], mayOccupyRoot = false) {
+export function clientContext(id: string, declaredSlots: readonly string[], subscribeSse: typeof sseOn = sseOn, permissions: readonly string[] = [], mayOccupyRoot = false, official = false) {
   // What the browser checks on its own (`browser:control`), for this load only.
   const effects: Array<() => void> = [grantClientPermissions(id, permissions)];
   // What `ctx.notices` pushed leaves with the plugin, like its slot entries.
@@ -255,9 +258,10 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
             throw new Error(`Plugin ${id}: a page registers under its route (\`/acme\`), not \`${options.key ?? ''}\`.`);
           }
           const reserved = reservedRouteSegment(options.key);
-          if (reserved) throw new Error(`Plugin ${id} cannot register page ${options.key}: \`${reserved}\` is a route of the product.`);
+          // A page of the product may live in a package Timon vouches for.
+          if (reserved && !official) throw new Error(`Plugin ${id} cannot register page ${options.key}: \`${reserved}\` is a route of the product.`);
         }
-        const dispose = register({ ...options, pluginId: id }, Component);
+        const dispose = register({ ...options, pluginId: id, official }, Component);
         effects.push(dispose);
         return dispose;
       },
@@ -337,10 +341,16 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
     remote ? sharedGet('/api/ui/plugins/local').catch(() => null) : Promise.resolve(null),
   ]);
   if (epoch !== syncEpoch) return;
-  if (!response?.ok) { markSynced(false); return; }
+  const locals = remote ? await localPlugins(localResponse) : [];
+  if (!response?.ok) {
+    // The other machine went quiet: the screens of this computer (the way back) do not wait for it.
+    for (const plugin of anchoredHere(locals)) await mountClient(plugin, false, epoch);
+    if (epoch === syncEpoch) markSynced(false);
+    return;
+  }
   const listed = (await response.json() as { plugins: PublicPlugin[] }).plugins;
   // No local list to compare with: no remote browser half at all.
-  const plugins = remote ? mountableOnRemote(listed, await localPlugins(localResponse)) : listed;
+  const plugins = remote ? mountableOnRemote(listed, locals) : listed;
   const prefs = await readChromePrefs(meResponse);
   if (epoch !== syncEpoch) return;
   // The same prefs the halves below are chosen with: the floor never wears a
@@ -364,25 +374,30 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
     if (!next?.client || next.client.rev !== current.rev) { current.dispose(); loaded.delete(id); }
   }
   for (const plugin of wanted.values()) {
-    if (!plugin.client || loaded.has(plugin.id)) continue;
-    const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel));
-    try {
-      const url = `/api/ui/plugin-bundles/${encodeURIComponent(plugin.id)}?rev=${encodeURIComponent(plugin.client.rev)}`;
-      const module = await loadClientModule(url);
-      if (epoch !== syncEpoch) { context.dispose(); return; }
-      const moduleDispose = await module.apply(context);
-      if (epoch !== syncEpoch) {
-        if (typeof moduleDispose === 'function') moduleDispose();
-        context.dispose();
-        return;
-      }
-      loaded.set(plugin.id, { rev: plugin.client.rev, dispose: () => { if (typeof moduleDispose === 'function') moduleDispose(); context.dispose(); } });
-    } catch (error) {
-      context.dispose();
-      console.error(`[plugin:${plugin.id}] chargement client impossible`, error);
-    }
+    await mountClient(plugin, whitelabel, epoch);
+    if (epoch !== syncEpoch) return;
   }
   markSynced(true);
+}
+
+async function mountClient(plugin: PublicPlugin, whitelabel: boolean, epoch: number): Promise<void> {
+  if (!plugin.client || loaded.has(plugin.id)) return;
+  const context = clientContext(plugin.id, plugin.client.slots, sseOn, plugin.client.permissions ?? [], rootAllowed(plugin, whitelabel), plugin.client.system === true);
+  try {
+    const url = `/api/ui/plugin-bundles/${encodeURIComponent(plugin.id)}?rev=${encodeURIComponent(plugin.client.rev)}`;
+    const module = await loadClientModule(url);
+    if (epoch !== syncEpoch) { context.dispose(); return; }
+    const moduleDispose = await module.apply(context);
+    if (epoch !== syncEpoch) {
+      if (typeof moduleDispose === 'function') moduleDispose();
+      context.dispose();
+      return;
+    }
+    loaded.set(plugin.id, { rev: plugin.client.rev, dispose: () => { if (typeof moduleDispose === 'function') moduleDispose(); context.dispose(); } });
+  } catch (error) {
+    context.dispose();
+    console.error(`[plugin:${plugin.id}] chargement client impossible`, error);
+  }
 }
 
 async function localPlugins(response: Response | null): Promise<PublicPlugin[]> {

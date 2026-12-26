@@ -142,12 +142,18 @@ export function kindLabel(kind: string): string {
   return copy(`pluginsPage.kind.${kind}`, kind);
 }
 
-function bundledCopy(plugin: PluginPublic, field: 'label' | 'description'): string | null {
+function bundledCopy(plugin: Pick<PluginPublic, 'id' | 'label' | 'description' | 'source'>, field: 'label' | 'description'): string | null {
   const key = `pluginsPage.${plugin.source === 'bundled' ? 'modules' : 'packages'}.${plugin.id}.${field}`;
   const value = t(key);
   if (value !== key) return value;
   if (field === 'label') return plugin.label ?? plugin.id;
   return plugin.description;
+}
+
+/** The words of a plugin shipped with Timon while it is uninstalled: the same as on its row when it is there. */
+export function removedPluginWords(plugin: Pick<PluginPublic, 'id' | 'label' | 'description'>): { name: string; description: string | null } {
+  const shipped = { ...plugin, source: 'third-party' as const };
+  return shippedWords(plugin.id) ?? { name: bundledCopy(shipped, 'label') ?? plugin.id, description: bundledCopy(shipped, 'description') };
 }
 
 /** Gallery title: locale copy for a bundled module, else `timon.label`, else the id. */

@@ -19,7 +19,8 @@ import { register, resetSlotsForTests, slotEntries, APP_CARD_SLOT } from '@/lib/
 import { setLocale } from '@/lib/i18n';
 import { AppCardHost, monogramInk } from './app-card';
 import { useAppCard, type AppCardValue } from './app-card-context';
-import { appCardApp, appStatus, connectorsInOrder, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp, appStatus, type AppView } from '@/components/plugins-area/connectors/catalogue';
+import { connectorsInOrder } from '../../../../plugins/mcp-apps/src/order';
 
 // The components are compiled with the classic JSX runtime under the test runner.
 (globalThis as { React?: typeof React }).React = React;

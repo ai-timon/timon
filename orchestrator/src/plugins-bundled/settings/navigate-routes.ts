@@ -32,6 +32,7 @@ import {
   movedRoute,
   NAVIGATE_PROPOSAL_MAX_BYTES,
   NavigateProposal,
+  pagesOff,
   pluginPages,
   validateNavigateProposal,
   type CorePageAllowed,
@@ -111,7 +112,7 @@ export function proposeNavigate(
     };
   }
   const { payload, warning } = movedRoute(parsed.data);
-  const { problems, warnings } = validateNavigateProposal(payload, ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins));
+  const { problems, warnings } = validateNavigateProposal(payload, ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins), pagesOff(plugins));
   if (problems.length) return { status: 400, body: { error: 'invalid_proposal', problems } };
   if (warning) warnings.unshift(warning);
   // Under a live tour of THIS mission the page opens at once; the grant is the owner's
@@ -178,7 +179,7 @@ export function registerNavigateRoutes(app: Router, opts: NavigateRouteOptions =
     if (!caller) return;
     const plugins = pluginsOf(req);
     res.json({
-      routes: describeRoutes(ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins)),
+      routes: describeRoutes(ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins), pagesOff(plugins)),
       note: 'origin "core" pages are the product\'s pages the user can open; "bundled" and "third-party" pages come from a plugin the user can open, '
         + 'and take no declared parameters.',
     });
