@@ -1037,6 +1037,8 @@
     "models": {
       "title": "Modèles",
       "search": "Rechercher un modèle",
+      "onlyVisible": "Uniquement les modèles du sélecteur",
+      "noVisible": "Aucun modèle du sélecteur ne correspond à ces filtres.",
       "count": "{shown} sur {total, plural, one {# modèle apparaît} other {# modèles apparaissent}} dans le sélecteur",
       "saved": "Modèles enregistrés.",
       "hideAll": "Tout masquer",
