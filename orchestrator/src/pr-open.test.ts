@@ -327,6 +327,59 @@ test('a really ignored folder is still refused with a CRLF .gitignore', async ()
   assert.deepEqual(failedChecks(out), ['private_paths']);
 });
 
+/** A fixture whose base already tracks `private/a/.keep`, force-added under the
+ *  ignored `private/`, with the job's branch cut from that base and checked out. */
+function trackedPrivateFixture(): Fixture {
+  const f = fixture();
+  writeFileSync(join(f.repo, '.gitignore'), 'private/\n');
+  git(f.repo, 'add', '.gitignore');
+  commit(f.repo, 'private/a/.keep', 'chore: keep the private folder', { force: true });
+  git(f.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(f.repo, 'checkout', '-q', '-B', f.branch);
+  return f;
+}
+
+test('a branch that only deletes a tracked file of an ignored folder is opened', async () => {
+  const f = trackedPrivateFixture();
+  git(f.repo, 'rm', '-q', 'private/a/.keep');
+  git(f.repo, 'commit', '-q', '-m', 'chore(x): stop tracking the private folder');
+  git(f.repo, 'checkout', '-q', 'main');
+  const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.equal(out.checks.find((c) => c.name === 'private_paths')?.ok, true);
+  assert.deepEqual(calls.push, [`${REMOTE_URL} ${f.branch}`]);
+  assert.equal(calls.created.length, 1);
+});
+
+for (const [verb, file] of [['adds', 'private/b/notes.md'], ['modifies', 'private/a/.keep']] as const) {
+  test(`a branch that ${verb} a file of an ignored folder is still refused`, async () => {
+    const f = trackedPrivateFixture();
+    commit(f.repo, file, 'chore(x): touch the private folder', { force: true });
+    git(f.repo, 'checkout', '-q', 'main');
+    const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+    assert.deepEqual(failedChecks(out), ['private_paths']);
+    assert.ok(!out.ok);
+    assert.equal(out.status, 409);
+    assert.ok(out.reason.includes(file), out.reason);
+    assert.deepEqual(calls.push, []);
+  });
+}
+
+test('deleting one ignored file does not hide another one added: refused, naming the added file alone', async () => {
+  const f = trackedPrivateFixture();
+  git(f.repo, 'rm', '-q', 'private/a/.keep');
+  commit(f.repo, 'private/b/notes.md', 'chore(x): move the private notes', { force: true });
+  git(f.repo, 'checkout', '-q', 'main');
+  const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+  assert.deepEqual(failedChecks(out), ['private_paths']);
+  assert.ok(!out.ok);
+  assert.equal(out.status, 409);
+  const detail = out.checks?.find((c) => c.name === 'private_paths')?.detail ?? '';
+  assert.ok(detail.includes('private/b/notes.md'), detail);
+  assert.ok(!detail.includes('private/a/.keep'), detail);
+  assert.deepEqual(calls.push, []);
+});
+
 test('the public tree check finds a blocker: refused', async () => {
   const f = fixture();
   publicTree = { ran: true, ok: false, summary: 'Blockers: 2' };

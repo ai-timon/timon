@@ -356,12 +356,15 @@ const PRIVATE_PATHS_CHUNK = 200;
  * Paths of the diff that the repository's own ignore rules cover: force-added
  * files that were meant to stay out of it. For Timon this is `docs/`, the
  * maintainers' internal repository, which the public one ignores.
+ *
+ * Deleted paths are left out: a deletion publishes nothing, and it is how a
+ * repository stops tracking such a file.
  */
 async function checkPrivatePaths(repo: string, range3: string): Promise<PrCheck> {
-  const diff = await gitRead(repo, ['diff', '--name-only', '-z', '--no-renames', range3]);
+  const diff = await gitRead(repo, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', range3]);
   if (diff.code !== 0) return { name: 'private_paths', ok: false, detail: 'cannot list the files the branch changes' };
   const paths = diff.stdout.split('\0').filter(Boolean);
-  if (paths.length === 0) return { name: 'private_paths', ok: true, detail: 'the branch changes no file' };
+  if (paths.length === 0) return { name: 'private_paths', ok: true, detail: 'the branch adds or modifies no file' };
   // Real file paths, never a folder spec ending in a slash: git matches such a
   // spec against a blank CRLF line or a line of spaces of the .gitignore, a
   // false positive on every folder. git still honours a rule that ignores a
