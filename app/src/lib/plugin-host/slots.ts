@@ -77,8 +77,9 @@ export type WidgetOptions = {
   /**
    * Product-internal, not part of the SDK: full placement ids a bundled
    * widget had under ANOTHER module (`plugin:@timon/kanban-code:Git` before
-   * `@timon/git`, TODO #275). Honoured only for an `@timon/` registration —
-   * a third-party plugin cannot claim a product card's place.
+   * `@timon/git`, TODO #275), or while it was a module and not yet a package.
+   * Honoured only for a registration of the product (`official`): a
+   * third-party plugin cannot claim a product card's place.
    */
   formerIds?: readonly string[];
   /**
@@ -136,6 +137,13 @@ export type IslandParamSpec = {
 };
 
 export type IslandContentOptions = {
+  /**
+   * The type id saved layouts already name, for a content of the product that
+   * moved to a package (`@timon/<module>:<key>`). Honoured only for a
+   * registration of the product (`official`): a third-party plugin may not
+   * take the type of another. Product-internal: not published in the SDK.
+   */
+  typeId?: string;
   /** What the tab and its menus show until the content sets its own title. */
   title: string;
   /** SVG markup, same rules as `WidgetOptions.icon`: the picto at the left of the tab. */
@@ -304,6 +312,8 @@ export type SlotEntry = {
   dictation?: DictationEngine;
   /** The part of a `mascot.parts` entry, checked; see `RegisterOptions.mascotPart`. */
   mascotPart?: MascotPart;
+  /** See `RegisterOptions.official`. */
+  official?: boolean;
   /** See `RegisterOptions.fallback`. */
   fallback?: boolean;
   /** Sort rank inside a list slot. See `RegisterOptions.order`. */
@@ -350,6 +360,8 @@ function collapseSlot(name: string, owner: string): void {
 export type RegisterOptions = {
   slot: string;
   pluginId: string;
+  /** Set by the loader, never by a plugin: a package Timon vouches for, a former module most often. */
+  official?: boolean;
   key?: string;
   /** Read by the placement host when the slot is of `widget` nature. */
   widget?: WidgetOptions;
@@ -514,7 +526,7 @@ export function register(options: RegisterOptions, Component: ComponentType = NO
 
   slot.entries.set(entryKey, {
     id, pluginId: options.pluginId, key: options.key, section: options.section, Component,
-    widget: options.widget, island: options.island, view: options.view, page: options.page, dictation: options.dictation, mascotPart: options.mascotPart, fallback: options.fallback,
+    widget: options.widget, island: options.island, view: options.view, page: options.page, dictation: options.dictation, mascotPart: options.mascotPart, official: options.official, fallback: options.fallback,
     order: options.order ?? Number.POSITIVE_INFINITY, seq: sequence,
   });
   registrations.set(id, { id, slot: options.slot, childSlots, disposed: false });

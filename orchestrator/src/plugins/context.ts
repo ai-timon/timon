@@ -39,6 +39,7 @@
  * makes the contract testable without spawning an agent and later allows a
  * plugin to run outside the daemon process without rewriting its surface.
  */
+import type { SystemApi } from '../system-api/index.js';
 import { assertMessagesHaveReader, createAccountLinksFacade } from './account-links-facade.js';
 import { isPluginAccountLinkEventKind, PLUGIN_ACCOUNT_LINK_EVENT_KINDS, subscribePluginAccountLinkEvent } from './account-link-events.js';
 import type { PluginAccountLinkEventKind, PluginAccountLinkEventMap } from './sdk-contract/account-links.js';
@@ -61,8 +62,8 @@ import { PLUGIN_OWN_SECRET_KV_PREFIX } from '../secrets/store.js';
 import { systemEnv } from '../secrets/env.js';
 import { credentialDirProblem } from '../backends/provider-declarations.js';
 import { scopedDb } from '../users/scoped-db.js';
-import { TodoLinkError, todosFor, type ScopedTodoApi, type TodoCallerScope } from '../plugins-bundled/kanban/todo-api.js';
-import { promoteTodoFor } from '../plugins-bundled/kanban/todo-promote.js';
+import { TodoLinkError, todosFor, type ScopedTodoApi, type TodoCallerScope } from '../kanban/todo-api.js';
+import { promoteTodoFor } from '../kanban/todo-promote.js';
 import {
   collectBackendUsage, collectUsage, registerUsageCollector,
   type UsageCollector, type UsageEntry,
@@ -91,8 +92,7 @@ import {
   type PluginCaller,
   type PluginUser,
 } from './als.js';
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { assertCompositionMutable, licenseState } from '../license/index.js';
 import { assertExecAllowed, assertFetchAllowed, assertSpawnAllowed, grantedKanbanProjects, PluginPolicyError, requestPluginHttpHost, requestPluginPolicyPermission } from './policy.js';
 import { maybeUserConnectionService, userConnectionService } from './user-connections.js';
 import { requestPluginMcpAttach } from './mcp-attach.js';
@@ -731,6 +731,8 @@ export type PluginSpec = {
   developer?: boolean;
   /** The plugin's own database, opened and migrated by the loader before `apply` (API 15). */
   sqlDb?: PluginSqlDatabase;
+  /** The areas of the system API the loader granted (`system-api/index.ts`), as `ctx.timon`. */
+  system?: Partial<SystemApi>;
 };
 
 // ── Construction ──────────────────────────────────────────────────────────────
@@ -2358,6 +2360,9 @@ export function createPluginContext(
       enumerable: true,
     });
   }
+
+  // Not in the SDK's types: only a package signed by Timon ever finds it.
+  if (spec.system) Object.defineProperty(pluginContext, 'timon', { value: spec.system, enumerable: true });
 
   return pluginContext;
 }

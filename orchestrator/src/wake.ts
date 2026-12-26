@@ -65,7 +65,8 @@ import { composePrompt } from './prompt-presentation.js';
  * The wake-loop NEVER rebuilds/restarts the orchestrator: it spawns a mission
  * UNDER the current orchestrator.
  *
- * Wiring: `startWake()` at boot, after `startRecovery()` / `startDispatcher()`.
+ * Wiring: `startWake()`, by the `@timon/missions` module. The dispatcher, when the
+ * board is there, puts itself ahead of this loop on the bus.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -2096,6 +2097,28 @@ export function handleUserInput(missionId: string, payload: unknown): void {
   if (agent) resetAgentPairs(agent);
 }
 
+/** Run by the board when it starts: an install without it has no task to hand back. */
+export function sweepBlockedTasksAtBoot(): void {
+  // Boot sweep of BLOCKED tasks: this is DURABLE state (tasks table), not
+  // an ephemeral message. A task blocked while the orchestrator was
+  // dead (or whose recap expired) must be re-presented on resume —
+  // otherwise it stays BLOCKED forever (the bug the user hit). The
+  // task_blocked recap comes from `orchestrator-wake` → excluded from the inbox sweep above,
+  // hence this dedicated pass. handleTaskBlocked honours the anti-loop.
+  try {
+    const requeued = requeueRecentSystemDeaths();
+    if (requeued) console.log(`[wake] boot: ${requeued} task(s) BLOCKED by a system death requeued`);
+  } catch (err) {
+    console.error(`[wake] boot requeue-sweep error: ${(err as Error).message}`);
+  }
+  try {
+    const presented = representBlockedTasks();
+    if (presented) console.log(`[wake] boot: ${presented} task(s) BLOCKED re-presented`);
+  } catch (err) {
+    console.error(`[wake] boot blocked-sweep error: ${(err as Error).message}`);
+  }
+}
+
 export function startWake(): () => void {
   const onBusEvent = (ev: BusEvent) => {
     if (ev.kind === 'turn_complete') {
@@ -2170,25 +2193,6 @@ export function startWake(): () => void {
     console.error(`[wake] boot expire error: ${(err as Error).message}`);
   }
   sweepInboxes('boot sweep');
-
-  // Boot sweep of BLOCKED tasks: this is DURABLE state (tasks table), not
-  // an ephemeral message. A task blocked while the orchestrator was
-  // dead (or whose recap expired) must be re-presented on resume —
-  // otherwise it stays BLOCKED forever (the bug the user hit). The
-  // task_blocked recap comes from `orchestrator-wake` → excluded from the inbox sweep above,
-  // hence this dedicated pass. handleTaskBlocked honours the anti-loop.
-  try {
-    const requeued = requeueRecentSystemDeaths();
-    if (requeued) console.log(`[wake] boot: ${requeued} task(s) BLOCKED by a system death requeued`);
-  } catch (err) {
-    console.error(`[wake] boot requeue-sweep error: ${(err as Error).message}`);
-  }
-  try {
-    const presented = representBlockedTasks();
-    if (presented) console.log(`[wake] boot: ${presented} task(s) BLOCKED re-presented`);
-  } catch (err) {
-    console.error(`[wake] boot blocked-sweep error: ${(err as Error).message}`);
-  }
 
   // Reaper: continuously expire stale pending messages (live hygiene).
   const reaper = setInterval(() => {

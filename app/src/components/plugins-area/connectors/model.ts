@@ -3,7 +3,7 @@
  * came from, the state it is in and the gesture that repairs it. Pure.
  */
 import type { AgentIdentitySource } from '@/components/agent-avatar';
-import type { AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import type { AppView } from './catalogue';
 
 /** A server as `GET /api/mcp` lists it: no secret, no transport. */
 export type ServerSummary = {
@@ -50,6 +50,10 @@ export type ConnectorHealth = 'available' | 'connected' | 'unchecked' | 'signin'
 
 /** The gesture that repairs a connector; `null` when Timon has none to offer. */
 export type ConnectorRepair = 'signin' | 'key' | 'edit' | 'google' | 'plugin' | 'secrets' | null;
+
+/** The package that holds the agents' Google accounts, and its page. */
+export const GOOGLE_CONNECTOR = '@timon/google-connector';
+export const GOOGLE_CONNECTOR_ROUTE = '/connectors/google';
 
 /** The id the Google connector gives the servers it declares (`googleServerId`). */
 const GOOGLE_SERVER = /^google-(gmail|calendar|drive)-/;

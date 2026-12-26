@@ -21,7 +21,7 @@ Creating, editing and deleting triggers needs the **Manage triggers** permission
 
 ### Routines (schedule)
 
-A schedule fires at the times of a cron expression, for example `0 9 * * 1` (Mondays at 9:00). In the editor, choose how often it runs (every few minutes, every few hours, every day, some days of the week, or once a month), the days and one or more times; the next three runs are shown as you go, with the expression it makes. **Cron expression** takes one typed by hand. Optionally pick a time zone. A schedule has no incoming data, so it has no filter; its templates can use `{now}`, `{timestamp}` and `{trigger.name}`. A schedule runs at most once a minute: an optional sixth field for seconds may hold a single value (`30 * * * * *`), never several.
+A schedule fires at the times of a cron expression, for example `0 9 * * 1` (Mondays at 9:00). In the editor, choose how often it runs (every few minutes, every few hours, every day, some days of the week, or once a month), the days and one or more times; the next three runs are shown as you go, with the expression it makes. **Cron expression** takes one typed by hand. Optionally pick a time zone. A schedule has no incoming data, so it has no filter; its templates can use `{now}`, `{timestamp}` and `{trigger.name}`. A schedule runs at most once a minute: an optional sixth field for seconds may hold a single value (`30 * * * * *`), never several. Triggers is a plugin that ships with Timon: while it is uninstalled or switched off, no trigger fires, and reinstalling it finds your triggers again. Routines come with the **Routines** plugin: while it is uninstalled or switched off, no routine runs and the nightly backup stops too; reinstalling it finds your routines again.
 
 If Timon was not running at a scheduled time, that occurrence runs once when Timon is back, and the next run is computed from that moment, without catching up on the others. A trigger that runs a workflow waits for the Workflows module to start (up to five minutes) before it runs. When a scheduled run fails, its journal shows why and you get a notification.
 
@@ -124,7 +124,7 @@ Any other pattern or substring that reads the new name differently is left uncha
 | **TO DO idea** | Adds an idea to a project's TO DO notebook: text, notes, project and urgency (`critical`, `bug`, `minor`, `idea`). No agent runs, no token is spent. |
 | **Agent task** | Creates a Kanban task for the agent you choose, with your prompt. The task is dispatched like any other. Tick **Silent return** when the agent reports somewhere else (an idea's notes, a notification): its return then never reaches your orchestrator. |
 | **Notification** | Sends a report or an alert to the notification center, optionally urgent. |
-| **Run a workflow** | Starts a workflow at one of its entry nodes. Offered only while the Workflows module is on. |
+| **Run a workflow** | Starts a workflow at one of its entry nodes. Offered only while the Workflows plugin is on. |
 | **Webhook (send)** | POSTs `{"type", "timestamp", "data"}` to an https address you choose, `data` being what the trigger received and `type` its event (or `webhook` / `schedule`). Needs the **Outbound HTTP calls** permission. |
 | **Script (run)** | Runs a program on your computer, with no agent and no model: a tick spends no token. Needs the **Run scripts on the host** permission; an agent can only propose one for you to approve, unless its conversation runs in **Bypass**. See [Running a script](#running-a-script). |
 

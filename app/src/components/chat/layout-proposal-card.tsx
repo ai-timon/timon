@@ -33,6 +33,7 @@ import {
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { PROPOSAL_KINDS } from './layout-proposal-kinds';
+import { usePackagedProposalKind } from './packaged-proposal-kinds';
 
 /** A decided copy wins over a pending one; among pending ones, the later read. */
 function freshest(event: LayoutProposalView, listed: LayoutProposalView | null): LayoutProposalView {
@@ -60,7 +61,8 @@ export function LayoutProposalCard({
   const [busy, setBusy] = useState(false);
   const shown = freshest(proposal, fresh);
   const pending = shown.status === 'pending';
-  const kind = PROPOSAL_KINDS[shown.kind];
+  const packaged = usePackagedProposalKind(shown.kind);
+  const kind = PROPOSAL_KINDS[shown.kind] ?? packaged;
   const workspace = useWorkspaceLayout();
   const owner = ownerOverride ?? workspace.owner;
   const catalog = useWidgetCatalog();

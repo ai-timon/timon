@@ -47,6 +47,12 @@ Every feature is a plugin: the daemon side is a [Cordis](https://www.npmjs.com/p
 plugin, the screen side a slot occupant. A new surface registers in a slot; it
 is never wired into a component by hand.
 
+A module that can be switched off must also be removable, so nothing outside it
+imports its files: go through a service, an event, a slot or a shared contract.
+The imports and import cycles that predate this rule are listed in
+`scripts/module-boundaries.json`, a list that only shrinks. After a change of
+imports, `node scripts/module-boundaries.mjs` says what differs from it.
+
 ## Checks
 
 Run the tests through the package script, which caps their memory and duration:

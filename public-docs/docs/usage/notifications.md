@@ -19,6 +19,8 @@ From a terminal, `timon notify list` lists the active notifications (`--archived
 
 The **Copy** button of a notification (in the bell's menu, the Notifications widget, the notification column and the archive) puts its title and its whole text on the clipboard, to paste an error message elsewhere. It works over plain HTTP on a local network too.
 
+Notifications are a [built-in plugin](plugins-gallery.md#built-in-plugins): you can disable or uninstall them. The bell, the archive and the sounds go with it, **Web Push** needs it, and Timon raises no notification until it is back. What was already there, your settings and your imported sounds are kept.
+
 ## Choose what the bell's menu lists
 
 On the archive page, the **Bell menu** block sets what the bell's menu and the Notifications widget list:
@@ -34,7 +36,7 @@ When some kinds are hidden, the bell's badge only counts the kinds shown, and **
 
 ## Push notifications
 
-The button at the top of the archive page turns on push (system) notifications for the device you are on. The browser asks for permission the first time; each device is switched on separately.
+The button at the top of the archive page turns on push (system) notifications for the device you are on. The browser asks for permission the first time; each device is switched on separately. The switch comes with the **Web push** plugin, which can be uninstalled and reinstalled later: the devices that were on stay on.
 
 On an app added to the home screen (iPhone with iOS 16.4 or later, or a computer where the browser offers app badges), the icon also carries a badge: the number of push notifications still waiting on the device. It goes down as you open or dismiss them and disappears once the bell has nothing unread. Chrome on Android has no app badges, so it only shows the notification itself.
 

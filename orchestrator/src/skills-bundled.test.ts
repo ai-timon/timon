@@ -279,7 +279,7 @@ test('the developer tour lays the code screen out in one card, never with its ow
 
 test('learn-browser-recording is the product skill the learn route hands its conversion mission', async () => {
   const { isSystemSkillId } = await import('./skills.js');
-  const { LEARN_BROWSER_RECORDING_SKILL } = await import('./plugins-bundled/browser-recording/routes.js');
+  const { LEARN_BROWSER_RECORDING_SKILL } = await import('../../plugins/browser-recording/src/routes.js');
   const id = 'learn-browser-recording';
   assert.equal(LEARN_BROWSER_RECORDING_SKILL, id);
   // A product skill: `skills-mcp-guard` refuses a mission's `skill_put` on it.

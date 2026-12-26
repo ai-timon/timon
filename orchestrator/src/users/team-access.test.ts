@@ -26,7 +26,10 @@ const { AGENTS_DIR } = await import('../paths.js');
 const { putSkillAttachment } = await import('../skill-attachments.js');
 const { createTeamGate } = await import('./team-access.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerMemoryRoutes } = await import('../plugins-bundled/memory/routes.js');
+const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 
 const alice = createTestAccount(dbApi, { email: 'team-alice@test.local', name: 'Alice', passwordHash: 'unused' });
 grantTestPermissions(dbApi, alice.id, ['agents:read', 'agents:manage']);

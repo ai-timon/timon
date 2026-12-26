@@ -436,6 +436,8 @@ Only programs that use the `HTTP_PROXY` / `HTTPS_PROXY` variables go through the
 
 ## The built-in browser
 
+The browser is a plugin that ships with Timon (**Embedded browser**): you can [uninstall it](find-and-install-plugins.md#uninstall-a-plugin) and reinstall it. Without it, its buttons and its settings are gone and agents have no browser tools of their own; browser recording and browser annotations, built on it, stop too. Your profiles, their sign-ins and the saved passwords are kept.
+
 The browser opens in the same window as the terminal. It floats and moves by its title bar, or docks to the **left** or **right** of the app; docked, one more button chooses whether it sits **beside the content** (the chat makes room) or **over it**. Its place is remembered on each device. On a phone it fills the screen.
 
 The address bar accepts an address without `https://` (`google.fr`), and searches the web when you type words instead of an address.

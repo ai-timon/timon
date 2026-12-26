@@ -12,8 +12,8 @@ import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/intl';
 import { mainAgentOf } from '@/lib/main-agent';
 import { MENU_DIMMED } from '@/lib/menu-colours';
-import { FramedFace } from '@/plugins-client/agent-chat/agent-avatar';
-import { agentFace, type KnownProject } from '@/plugins-client/agent-chat/use-agents';
+import { FramedFace } from '@/components/agent-face';
+import { agentFace, type KnownProject } from '@/lib/installed-agents';
 import type { OrchestrationRosterEntry } from './orchestration-section';
 
 export type ReportingRosterEntry = OrchestrationRosterEntry & { display_name?: string | null; main?: boolean };

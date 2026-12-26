@@ -22,7 +22,7 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { LicenseCapabilityError } from '../../license/index.js';
 import { PluginSourceError } from '../../plugins/install-sources.js';
 import { isPluginId } from '../../plugins/marketplace/client.js';
 import { requireCatalogOperator, requirePersonOrOperator } from './routes.js';

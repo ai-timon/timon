@@ -25,7 +25,6 @@ import { DevicesSettings } from '@/components/settings/devices-settings';
 import { DeveloperModeSettings } from '@/components/settings/developer-mode-settings';
 import { MissionIsolationSettings } from '@/components/settings/mission-isolation-settings';
 import { LanguageSettings } from '@/components/settings/language-settings';
-import { PushToggle } from '@/components/push-toggle';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
@@ -553,6 +552,16 @@ function CategoryItem({
   );
 }
 
+/** Says what this device's push switch is; without the package that paints the switch, there is nothing to say. */
+function DevicePushIntro(): ReactElement | null {
+  if (!useSlotEntries('settings.notifications').some((entry) => entry.key === 'push')) return null;
+  return (
+    <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
+      {t('settingsPage.notificationsDescription')}
+    </p>
+  );
+}
+
 function TabContent({
   tab,
   rows,
@@ -586,11 +595,7 @@ function TabContent({
       case 'push':
         return (
           <div>
-            <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-              {t('settingsPage.notificationsDescription')}
-            </p>
-            {/* Push subscription requires a user gesture ON the device. */}
-            <PushToggle />
+            <DevicePushIntro />
             {grafts}
           </div>
         );

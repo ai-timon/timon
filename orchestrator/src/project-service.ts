@@ -1,5 +1,5 @@
 /**
- * Project operations shared by the HTTP routes (`plugins-bundled/projects`) and
+ * Project operations shared by the HTTP routes (`plugins-bundled/agents/project-routes.ts`) and
  * the plugin facade (`plugins/projects-facade.ts`): what a body may contain,
  * how a workspace is resolved, how a role spec is read. Extracted verbatim from
  * the routes so both callers apply one rule.

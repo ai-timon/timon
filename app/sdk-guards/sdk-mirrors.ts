@@ -23,7 +23,7 @@ import type * as Dictation from '../src/lib/dictation/contract';
 import type * as Mascot from '../src/lib/mascot/parts-contract';
 import type { IslandParams } from '../src/lib/island-tree';
 import type { PluginEventKind } from '../src/lib/plugin-host/event-kinds';
-import type { clientContext } from '../src/lib/plugin-host/loader';
+import type { ClientContext as AppClientContext } from '../src/lib/plugin-host/loader';
 import type {
   AgentsViewOptions, IslandContentOptions, IslandParamSpec, ProjectSettingsSectionOptions, SlotChildren, SlotKind, WidgetOptions,
 } from '../src/lib/plugin-host/slots';
@@ -45,7 +45,7 @@ type Accepts<B, A> = [A] extends [B] ? true : false;
  * to the loader that unloads.
  */
 type HostOnlyWidgetKeys = 'formerIds' | 'bareIslandOn';
-type HostOnlyIslandKeys = 'tabIcon' | 'bare';
+type HostOnlyIslandKeys = 'tabIcon' | 'bare' | 'typeId';
 type HostOnlyAgentsViewKeys = 'Icon';
 type HostOnlyRegisterKeys = 'order' | 'page';
 type LoaderOnlyContextKeys = 'dispose';
@@ -108,7 +108,7 @@ type _RemoteExecutionIsolation = Assert<Equals<RemoteExecutionIsolation, Sdk.Plu
 // options are the SDK's plus the host-only keys. `slots.register` is compared
 // through its options only: the host takes a React `ComponentType` where the
 // SDK, which has no React, types the component loosely (`ClientComponent`).
-type AppContext = Omit<ReturnType<typeof clientContext>, LoaderOnlyContextKeys>;
+type AppContext = Omit<AppClientContext, LoaderOnlyContextKeys>;
 type SdkContext = Sdk.ClientContext;
 type AppRegisterOptions = Parameters<AppContext['slots']['register']>[0];
 type SdkRegisterOptions = Parameters<SdkContext['slots']['register']>[0];

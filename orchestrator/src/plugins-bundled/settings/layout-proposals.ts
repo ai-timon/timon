@@ -29,7 +29,7 @@ import { deliverLate } from '../../late-delivery.js';
 import { createNotification } from '../../notifications.js';
 import { daemonMessage } from '../../daemon-message.js';
 import { auditRequest } from '../../users/audit-actor.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
 import type { ProposalProblem } from './widget-model.js';
 import { isPersonAuth } from '../../users/identity.js';
 import { apiError } from '../../api-error.js';
@@ -76,6 +76,11 @@ const KINDS = new Map<string, ProposalKind>();
 
 export function registerProposalKind(kind: string, handler: ProposalKind): void {
   KINDS.set(kind, handler);
+}
+
+/** A kind leaves with the package that serves it: its pending cards can no longer be applied. */
+export function unregisterProposalKind(kind: string): void {
+  KINDS.delete(kind);
 }
 
 /** The proposal as the card and the agent see it, in the events and the routes alike. */

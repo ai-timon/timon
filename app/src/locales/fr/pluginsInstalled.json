@@ -34,8 +34,14 @@
       "forbidden-inject": "Il demande un accès interdit aux plugins.",
       "import": "Son code n’a pas pu démarrer.",
       "migration": "Ses données n’ont pas pu être préparées.",
+      "dependency": "Un plugin dont il a besoin est absent, désactivé ou trop ancien.",
       "failed": "Il s’est arrêté sur une erreur."
     },
+    "removed": "Retirés",
+    "reinstall": "Réinstaller",
+    "reinstallNamed": "Réinstaller {name}",
+    "reinstalled": "{name} est de retour, avec ses données et ses réglages.",
+    "reinstallFailed": "Le plugin n'a pas pu être réinstallé. Le journal du daemon donne le détail.",
     "group": {
       "attention": "À vérifier",
       "updates": "À mettre à jour",
