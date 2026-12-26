@@ -13,6 +13,7 @@
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 17px; fill: #e4dfe8; text-anchor: middle; }
     .label { font-size: 15px; font-weight: 650; letter-spacing: 1.6px; fill: #ffcd9d; text-anchor: start; }
+    .left { text-anchor: start; }
     .name { font-size: 20px; font-weight: 650; fill: #fffaf5; }
     .note { fill: #ffcd9d; font-size: 16px; }
     .node { fill: #332e3c; }
@@ -43,8 +44,8 @@
   <text x="495" y="198">You decide how to proceed.</text>
 
   <text class="label" x="28" y="239">OTHER BUILT-INS  /  NO AUTOMATIC REVIEW</text>
-  <text x="360" y="273"><tspan class="name">code-self</tspan> · The coder merges its own branch</text>
-  <text x="360" y="305"><tspan class="name">code-group</tspan> · One final merge for several tasks</text>
+  <text class="left" x="28" y="273"><tspan class="name">code-self</tspan> · The coder merges its own branch</text>
+  <text class="left" x="28" y="305"><tspan class="name">code-group</tspan> · One final merge for several tasks</text>
   <text class="label" x="28" y="350">JOB INTEGRATION  /  PROJECT OR PIPELINE SETTING</text>
-  <text x="360" y="383">Land directly · Keep a branch · Merge locally · Open a pull request</text>
+  <text class="left" x="28" y="383">Land directly · Keep a branch · Merge locally · Open a pull request</text>
 </svg>
