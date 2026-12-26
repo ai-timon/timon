@@ -222,7 +222,10 @@ function resolveFromTask(task: TaskRow, agentCwd: (name: string) => string | nul
   }
   const branch = task.base_branch;
   if (!branch) return refuse(409, 'pr_refused', 'the task has no integration branch yet: dispatch the job first');
-  const repo = agentCwd(task.agent_name);
+  // A role agent shared between projects has no folder of its own: the dispatch
+  // then recorded the branch under the project's (`blockIfBaseUnavailable`).
+  const repo = agentCwd(task.agent_name)
+    ?? (task.project ? dbApi.getProjectRow(task.project)?.cwd ?? null : null);
   if (!repo) return refuse(409, 'pr_refused', `the folder of agent ${task.agent_name} is unknown`);
   const row = dbApi.getIntegration(repo, branch);
   if (!row) return refuse(409, 'pr_refused', `${branch} was never created by Timon: dispatch the job first`);

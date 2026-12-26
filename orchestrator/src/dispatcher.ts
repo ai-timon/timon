@@ -1553,7 +1553,9 @@ export async function blockIfBaseUnavailable(
 ): Promise<boolean> {
   if (task.type !== 'code' && task.type !== 'merge') return false;
   const cfg = agentConfigOrNull(repoAgent);
-  const cwd = cfg?.cwd;
+  // A role agent shared between projects has no folder of its own: its task
+  // works in the project's repository, the one `worktreeSources` cuts from.
+  const cwd = cfg?.cwd ?? taskProjectCwd(task);
   if (!cwd) return false;
   // Use the same project to choose the landing and to record the PR branch.
   const project = taskProjectSlug(task, cfg);
