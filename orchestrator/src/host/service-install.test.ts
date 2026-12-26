@@ -609,10 +609,18 @@ test('windows: a source checkout, which has no Timon.exe, hides the launcher thr
   assert.match(windowsScriptedTaskArguments(electron), /EnvironmentVariables\['ELECTRON_RUN_AS_NODE'\] = '1'/);
 });
 
-test('windows: with no answer, the task in place is kept as found; a first install stops with the session', () => {
+/**
+ * An S4U task that runs as the user at boot is suspected of leaving DPAPI
+ * unable to open the user's master key, which signs every Chromium and
+ * Electron application of the machine out at each restart (a support report;
+ * documented on Windows 10 only, see `windowsWantsOffSession`). With no
+ * recorded answer, every install and every rewrite registers the session task,
+ * whatever runs in place; only an explicit "always" asks for S4U.
+ */
+test('windows: with no answer, every install registers the session task, at logon, whatever is in place', () => {
   const task = (logonType: string | null) => (n: string, a: string[]): ExecResult => {
     if (n === 'schtasks' && a[0] === '/Query') {
-      return logonType ? { code: 0, stdout: `<Task><Principals><Principal><LogonType>${logonType}</LogonType></Principal></Principals></Task>`, stderr: '' }
+      return logonType ? { code: 0, stdout: `<Task><Triggers><BootTrigger /></Triggers><Principals><Principal><LogonType>${logonType}</LogonType></Principal></Principals></Task>`, stderr: '' }
         : { code: 1, stdout: '', stderr: 'ERROR: The system cannot find the file specified.' };
     }
     return { code: 0, stdout: '', stderr: '' };
@@ -620,35 +628,54 @@ test('windows: with no answer, the task in place is kept as found; a first insta
   const unreadable = (n: string, a: string[]): ExecResult => (n === 'schtasks' && a.includes('/XML')
     ? { code: 1, stdout: '', stderr: 'ERROR: Access is denied.' }
     : { code: 0, stdout: '', stderr: '' });
-  for (const [exec, expected, label] of [
-    [task('S4U'), 'S4U', 'boot task in place'],
-    [task('InteractiveToken'), 'InteractiveToken', 'logon task in place'],
-    [task(null), 'InteractiveToken', 'no task'],
-    // Every release before the question registered the boot task.
-    [unreadable, 'S4U', 'registered, definition unreadable'],
+  for (const [exec, label] of [
+    [task('S4U'), 'S4U boot task in place: migrated'],
+    [task('Password'), 'stored-password task in place'],
+    [task('InteractiveToken'), 'logon task in place'],
+    [task(null), 'no task'],
+    [unreadable, 'registered, definition unreadable'],
   ] as const) {
-    const found = label;
     const opts = fixture('win32', exec);
     const res = installService({ ...opts, sessionMode: null, readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
     assert.equal(res.ok, true, res.lines.join('\n'));
-    assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), new RegExp(`<LogonType>${expected}</LogonType>`), String(found));
+    const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
+    assert.match(xml, /<LogonType>InteractiveToken<\/LogonType>/, label);
+    assert.match(xml, /<LogonTrigger>/, label);
+    assert.doesNotMatch(xml, /BootTrigger|S4U/, label);
   }
 });
 
-test('#116: with no answer, a task switched by hand to the session is reinstalled off session if it kept its boot trigger', () => {
+test('windows: a recorded "always" keeps S4U at boot; a recorded "session" never does', () => {
+  const s4u = (n: string, a: string[]): ExecResult => (n === 'schtasks' && a[0] === '/Query'
+    ? { code: 0, stdout: '<Task><Principals><Principal><LogonType>S4U</LogonType></Principal></Principals></Task>', stderr: '' }
+    : { code: 0, stdout: '', stderr: '' });
+  for (const [mode, expected] of [['always', 'S4U'], ['session', 'InteractiveToken']] as const) {
+    const opts = fixture('win32', s4u);
+    writeServiceSessionMode(opts.timonHome, mode);
+    // Read from the file, as the desktop's rewrite and a CLI reinstall do.
+    const res = installService({ ...opts, readFile: () => transcript({ create: 0, logon: 0, stop: 0, run: 0, verify: 0 }) });
+    assert.equal(res.ok, true, res.lines.join('\n'));
+    const xml = readFileSync(taskXmlPath(STAGING), 'utf16le');
+    assert.match(xml, new RegExp(`<LogonType>${expected}</LogonType>`), mode);
+    assert.match(xml, mode === 'always' ? /<BootTrigger>/ : /<LogonTrigger>/, mode);
+  }
+});
+
+test('#116: a task switched by hand to the session stays in the session, boot trigger or not', () => {
   const task = (command: string, triggers: string) => (n: string, a: string[]): ExecResult => (n === 'schtasks' && a[0] === '/Query'
     ? { code: 0, stdout: `<Task><Triggers>${triggers}</Triggers><Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals><Actions><Exec><Command>${command}</Command></Exec></Actions></Task>`, stderr: '' }
     : { code: 0, stdout: '', stderr: '' });
   const boot = '<BootTrigger /><TimeTrigger />';
   const logon = '<LogonTrigger /><TimeTrigger />';
   for (const [exec, sessionMode, expected, label] of [
-    [task('cmd.exe', boot), null, 'S4U', 'console task, boot trigger kept'],
+    // The gesture of a user who switched off S4U to get their sessions back.
+    [task('node.exe', boot), null, 'InteractiveToken', 'console task, boot trigger kept'],
     [task('cmd.exe', logon), null, 'InteractiveToken', 'console task, logon trigger only'],
-    [task('cmd.exe', boot), 'session', 'InteractiveToken', 'the recorded answer wins over the trigger'],
-    [task('C:\\Timon\\Timon.exe', boot), null, 'InteractiveToken', 'session task with no console: kept as found'],
+    [task('cmd.exe', boot), 'always', 'S4U', 'an explicit answer still wins'],
+    [task('C:\\Timon\\Timon.exe', boot), null, 'InteractiveToken', 'session task with no console'],
   ] as const) {
     const opts = fixture('win32', exec);
-    const res = installService({ ...opts, sessionMode, readFile: () => transcript({ create: 0, stop: 0, run: 0, verify: 0 }) });
+    const res = installService({ ...opts, sessionMode, readFile: () => transcript({ create: 0, logon: 0, stop: 0, run: 0, verify: 0 }) });
     assert.equal(res.ok, true, res.lines.join('\n'));
     assert.match(readFileSync(taskXmlPath(STAGING), 'utf16le'), new RegExp(`<LogonType>${expected}</LogonType>`), label);
   }

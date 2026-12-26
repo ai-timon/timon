@@ -20,8 +20,11 @@
  * it print "not supported in v1". Installing the daemon as a service is now
  * mandatory on the three OSes, so the refusal had to go. It is a SCHEDULED
  * TASK: a real Windows service would need a third-party wrapper, a dependency
- * outside plan §0.5. Since backlog #141 it starts at BOOT and runs under an S4U
- * logon, so it survives the user logging off (docs/SERVICE-HORS-SESSION.md).
+ * outside plan §0.5. Backlog #141 made it start at BOOT under an S4U logon, so
+ * it survived the user logging off (docs/SERVICE-HORS-SESSION.md). That costs
+ * the user's DPAPI sessions on some machines (`windowsWantsOffSession`): it is
+ * now only registered for an explicit "always", and the task otherwise starts
+ * at logon in the user's session.
  *
  * That task WAS believed to need no administrator rights — this file, the
  * README and `desktop/build/installer.nsh` all said so. Windows disagrees: a
@@ -797,9 +800,11 @@ export function windowsTaskUserId(opts: Pick<ServiceOpts, 'userName' | 'userDoma
  * - `BootTrigger` + `S4U`: starts without anyone logging on, and survives the
  *   user logging off — an InteractiveToken task died with the session. S4U
  *   stores no password; registering it needs the elevation the install
- *   already asks for.
+ *   already asks for. It is also what may leave DPAPI unable to open the
+ *   user's master key, so only an explicit answer asks for it
+ *   (`windowsWantsOffSession`).
  *
- * Session only (`session`):
+ * Session only (`session`, and no answer at all):
  * - `LogonTrigger` for this account + `InteractiveToken`: starts when the user
  *   logs on and runs in their session, which Windows ends at logoff — the
  *   very behaviour the S4U task was introduced to avoid (SERVICE-HORS-SESSION
@@ -895,32 +900,30 @@ export function windowsTaskOffSession(opts: Pick<ServiceOpts, 'exec'>): boolean 
 }
 
 /**
- * Does the task about to be written keep running when the user logs out? The
- * answer when there is one; otherwise the task in place is kept as found (an
- * install, or an upgrade's rewrite, from before the question), and a first
- * install with nobody asked stops with the session, as on Linux and macOS.
- * A task registered but unreadable is kept off session: every release before
- * the question registered the boot task, and silently turning an upgraded
- * user's night tasks off is the worse mistake.
+ * Does the task about to be written keep running when the user logs out? Only
+ * when the user explicitly answered `always`. Anything else, an install or an
+ * upgrade's rewrite with no recorded answer included, registers the session
+ * task, whatever the task in place runs under.
  *
- * A task in place that opens a console was switched by hand to "Run only when
- * user is logged on" (#116): its logon type no longer says what the user
- * wanted, its boot trigger still does. Same rule as the desktop's rewrite
- * (`windowsSessionIntent`, desktop `upgrade.ts`), so a reinstall from the CLI
- * and a repair from the app register the same task.
+ * The task in place used to be kept as found, and every release before the
+ * question registered the boot task under S4U. An S4U task that runs as the
+ * user's own account, at boot, before that user logs on, is suspected of
+ * leaving DPAPI unable to open the user's master key: every Chromium or
+ * Electron application of the machine then loses its encrypted cookies and
+ * sessions at each restart. That bug is documented on Windows 10 2004/20H2
+ * and fixed there by KB4598291 (2021, Chromium issue 1069383); nothing
+ * documents it on Windows 11, where the evidence is a support report whose
+ * sign-ins held once the task left S4U. Turning an upgraded user's night tasks
+ * off is the smaller harm; an explicit `always` still brings S4U back, as
+ * before.
+ *
+ * A task switched by hand to "Run only when user is logged on" (#116) keeps
+ * its boot trigger, which used to be read as the wish to run logged out. It is
+ * the gesture an affected user makes to get their sessions back: no longer
+ * read as one.
  */
 function windowsWantsOffSession(opts: ServiceOpts): boolean {
-  const mode = sessionModeOf(opts);
-  if (mode !== null) return mode === 'always';
-  const shape = readWindowsTaskShape(opts);
-  if (shape?.consoleVisible) return shape.triggers.includes('Boot');
-  const found = windowsTaskOffSession(opts);
-  if (found !== null) return found;
-  try {
-    return opts.exec('schtasks', ['/Query', '/TN', WINDOWS_TASK]).code === 0;
-  } catch {
-    return false;
-  }
+  return sessionModeOf(opts) === 'always';
 }
 
 /**
