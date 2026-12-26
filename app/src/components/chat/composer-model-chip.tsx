@@ -9,6 +9,7 @@
 
 import { BRAND_KEYS, BrandMark, brandOfSlug } from '@/components/brand-mark';
 import {
+  accountStateLabel,
   backendLabel,
   providerMakesModel,
   vendorLabel,
@@ -39,7 +40,8 @@ export function composerModelAccessibleLabel(
     : effBackend
       ? backendLabel(catalog, effBackend)
       : '';
-  return [providerSummary, composerModelLabel(effModel)].filter(Boolean).join(' · ');
+  const state = accountStateLabel(entry);
+  return [providerSummary, composerModelLabel(effModel), state].filter(Boolean).join(' · ');
 }
 
 /**

@@ -291,6 +291,8 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
     modelBrands: [
       { match: 'claude', brand: 'claude' },
       { match: 'opus', brand: 'claude' },
+      { match: 'gpt', brand: 'openai' },
+      { match: 'qwen', brand: 'qwen' },
       { match: 'gemini', brand: 'gemini' },
       { match: 'deepseek', brand: 'deepseek' },
       { match: 'kimi', brand: 'moonshot' },
@@ -313,6 +315,26 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
         account: { id: 'work', name: 'Work' },
         defaultModel: 'opus',
         models: [{ slug: 'opus', label: 'opus' }],
+      },
+      {
+        id: 'claude@reauth', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'reauth', name: 'Personal', state: 'reauth' },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'opus' }],
+      },
+      {
+        id: 'codex', label: 'Codex (GPT)', vendor: 'OpenAI', brand: 'openai',
+        ownModelBrands: ['openai'],
+        defaultModel: 'gpt-5.6-sol',
+        models: [{ slug: 'gpt-5.6-sol', label: 'gpt-5.6-sol' }],
+      },
+      {
+        id: 'qwen', label: 'Qwen Code', vendor: 'Qwen', brand: 'qwen',
+        ownModelBrands: ['qwen'],
+        defaultModel: 'qwen3-coder',
+        models: [{ slug: 'qwen3-coder', label: 'qwen3-coder' }],
       },
       {
         id: 'claude-fox', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic', icon: '🦊',
@@ -380,7 +402,7 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
   const { invalidateBackendCatalog } = await import('./backends');
   const { waitUntil } = await import('./test-wait');
   const {
-    AnthropicIcon, ClaudeIcon, DeepSeekIcon, GeminiIcon, GithubIcon, MoonshotIcon,
+    AnthropicIcon, ClaudeIcon, DeepSeekIcon, GeminiIcon, GithubIcon, MoonshotIcon, OpenaiIcon, QwenIcon,
   } = await import('@/components/brand-icons');
   const { createRoot } = await import('react-dom/client');
   const { WidgetHost } = await import('@/components/widget-host/widget-host');
@@ -393,7 +415,9 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
   const geminiPath = pathOf(renderToStaticMarkup(React.createElement(GeminiIcon)));
   const githubPath = pathOf(renderToStaticMarkup(React.createElement(GithubIcon)));
   const moonshotPath = pathOf(renderToStaticMarkup(React.createElement(MoonshotIcon)));
-  assert.ok(anthropicPath && claudePath && deepseekPath && geminiPath && githubPath && moonshotPath);
+  const openaiPath = pathOf(renderToStaticMarkup(React.createElement(OpenaiIcon)));
+  const qwenPath = pathOf(renderToStaticMarkup(React.createElement(QwenIcon)));
+  assert.ok(anthropicPath && claudePath && deepseekPath && geminiPath && githubPath && moonshotPath && openaiPath && qwenPath);
 
   const root = createRoot(document.querySelector('#root')!);
   function Fixture({ effBackend, effModel }: { effBackend: string; effModel: string }) {
@@ -474,6 +498,24 @@ test('the model chip collapses to one icon for provider-made models, keeps two f
     assert.equal(labelText(), 'opus', 'visible label omits account suffix');
     assert.equal(chip().getAttribute('aria-label'), 'Anthropic · Work · opus');
     assert.match(chip().getAttribute('title') ?? '', /Anthropic · Work · opus/);
+
+    // 5b. Account state badge text is preserved in aria-label so screen readers do not lose it
+    await render('claude@reauth', 'opus');
+    assert.equal(chip().querySelectorAll('svg').length, 1);
+    const stateBadgeText = chip().querySelectorAll('span')[1]?.textContent?.trim();
+    assert.ok(stateBadgeText, 'reauth account renders AccountStateBadge');
+    assert.equal(chip().getAttribute('aria-label'), `Anthropic · Personal · opus · ${stateBadgeText}`);
+
+    // 5c. Codex (OpenAI) + GPT and Qwen + qwen3-coder resolve via modelBrands -> 1 icon each
+    await render('codex', 'gpt-5.6-sol');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'codex + gpt collapses to one OpenAI icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), openaiPath);
+    assert.equal(labelText(), 'gpt-5.6-sol');
+
+    await render('qwen', 'qwen3-coder');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'qwen + qwen3-coder collapses to one Qwen icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), qwenPath);
+    assert.equal(labelText(), 'qwen3-coder');
 
     // 6. Anthropic (claude) + DeepSeek -> 2 icons (Anthropic, then DeepSeek)
     await render('claude', 'deepseek-chat');
