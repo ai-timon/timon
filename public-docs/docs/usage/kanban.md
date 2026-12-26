@@ -435,7 +435,7 @@ pipelines](#custom-pipelines)).
 | `code-self` | Code and self-merge | The coding agent integrates its own branch and supplies the merge SHA |
 | `code-group` | Code in parts, one grouped merge | Coding tasks form a group integrated by a designated final merge task |
 
-![Full pipeline: code, then review when the code has a diff, then merge on a pass verdict, then doc when an agent holds the librarian role. Changes requested return to another code round, three rounds at most, then the task is blocked. code-self and code-group have no automatic review.](/img/diagrams/kanban-pipeline.svg)
+![With changes in Git, full runs code, review, merge and optional docs. A review can send changes back for up to three coding rounds. The other built-ins skip automatic review. Job integration can keep a branch, merge it or open a pull request.](/img/diagrams/kanban-pipeline.svg)
 
 In the `full` pipeline, Timon creates at most one automatic review per coding round. If the reviewer requests changes, the next coding round gets its own review. See [How Timon works](how-timon-works.md#the-kanban-pipeline) for each stage.
 
@@ -926,7 +926,9 @@ reset model lets the agent running the step use its own again:
 
 ```bash
 timon task step update security-review --reset backend,model --version 2
-``` Agents read the templates with the tools
+```
+
+Agents read the templates with the tools
 `kanban_step_list` and `kanban_step_get`, and propose new ones; as for
 pipelines, writing is the CLI's and the editor's only.
 
