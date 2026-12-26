@@ -187,6 +187,14 @@ The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_del
 
 When the mission waits on a permission or a question, `GET /api/missions/:id` and `timon status` also carry `pending_permission`: the tool, when the request was raised, when it is refused automatically (`null` for a conversation, which waits for you), and how many requests wait. The command stays in the chat, on the request itself.
 
+`GET /api/missions/:id`, `timon status` and the `mission_status` tool also say how full the conversation's context window is, so an agent can hand its work over before it runs out of room:
+
+- `context_tokens`: the tokens the conversation held at its last step, cached prompt included. A subagent's own context does not count. `null` before the first answer.
+- `context_window`: the size of the model's context window in tokens, `null` when neither the agent CLI nor Timon's model list gives it.
+- `context_percent`: the share in use, with one decimal (`40.5`), `null` when either figure is missing.
+
+`tokens_in` and `tokens_out` answer another question: what the last finished turn used, a count that may leave the cached prompt out.
+
 A conversation left idle for a long time (an hour by default) has its process closed to free a slot; it stays in the list and keeps its session. Your next message, even one sent while that process is still shutting down, reopens the same mission with its context: the conversation never splits into a second mission on the same session.
 
 To interrupt work deliberately, use the mission's stop control or `timon kill MISSION_ID`. In the chat, the send button turns into a stop square while a turn runs and the message box is empty; once you type, it sends again (your message waits for the turn) and the stop square sits just before it. Interruption does not mean the requested work was completed: check files and task status before retrying.
