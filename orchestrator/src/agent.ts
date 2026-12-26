@@ -122,6 +122,7 @@ import { accountConfinement, confinedToolchain, type AccountConfinement } from '
 import { config as timonConfig } from './config/load.js';
 import { settingBool, settingInt, settingNum } from './settings.js';
 import { boundHookEvent } from './hook-events.js';
+import { PROMPT_SUGGESTION, suggestionText } from './prompt-suggestion.js';
 import { appendCappedLine } from './agent-log.js';
 import {
   MissionFenceBlockedError, missionFenceApplies, missionFenceExpected, missionScopeActive, missionUnixSocketsDenied, profileLimits, releaseFencePolicy, watchFencedLaunch, wrapMissionLaunch,
@@ -3178,6 +3179,8 @@ async function spawnTurn(args: {
     // Nor a read-only mission: Timon's own tools write through the API.
     ...(backendCapabilities(backend.name).timonMcp && !readOnlyMission ? {} : { timonMcp: false }),
     ...(readOnlyTools || readOnlyCommands ? { readOnlyTools: true } : {}),
+    // A mission nobody reads (no composer to show it in) would only pay for the extra request.
+    ...(settingBool('TIMON_PROMPT_SUGGESTIONS') && !missionRow?.task_id && !readOnlyTools && !readOnlyMission ? { promptSuggestions: true } : {}),
     // The preamble already leaves the global instructions out of a read-only mission; its CLI must not
     // load them (nor its own memory, hooks and settings) by itself for text nobody vouches for to echo.
     ...(readOnlyMission ? { userContext: false } : {}),
@@ -8031,6 +8034,13 @@ function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   // a delta carries neither a session ID, usage, nor a rate-limit signal.
   if (type === ASSISTANT_DELTA) {
     bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload });
+    return;
+  }
+  // The CLI's guess at the next prompt: ephemeral too, never recorded, and an
+  // empty one is dropped here so the chat never has to.
+  if (type === PROMPT_SUGGESTION) {
+    const suggestion = suggestionText(payload);
+    if (suggestion) bus.publish({ kind: 'event_delta', missionId: agent.missionId, type, payload: { suggestion } });
     return;
   }
   // The CLI holds its turn on a request to its host (an MCP elicitation): it
