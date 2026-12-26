@@ -3250,7 +3250,7 @@ Source: `examples/plugin-contract-owner`. Manifest ID: `contract-owner-example`.
 
 API 39. Defines `contract-owner-example:codec@1`, with two operations and the schemas of a request and of a reply, through `ctx.contracts.define`. `GET /implementers` lists the plugins that implement it for the signed-in account, and `POST /call` runs one operation of the one named. A call never falls back to another implementer: it fails with `not_found` when that one is gone, with `unloaded` when it stops during the call. The implementer below is the other half.
 
-Permissions: `contracts:define`. Read the [related guide](permissions.md).
+Permissions: `contracts:define`. Read the [related guide](contracts.md).
 
 `timon plugin add ./examples/plugin-contract-owner` installs this package on the target instance.
 
@@ -3303,7 +3303,7 @@ Source: `examples/plugin-contract-implementer`. Manifest ID: `contract-implement
 
 API 39. Answers the contract of the example above, in base64. The manifest names the contract in `implements` and its owner in `requires`, so the plugin starts once its owner runs; the owner never names it. Install the owner first. Implementing a contract takes a signed plugin, or developer mode for an unsigned one.
 
-Permissions: `contracts:implement`. Read the [related guide](permissions.md).
+Permissions: `contracts:implement`. Read the [related guide](contracts.md).
 
 `timon plugin add ./examples/plugin-contract-implementer` installs this package on the target instance.
 

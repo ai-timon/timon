@@ -124,6 +124,7 @@ const sidebars: SidebarsConfig = {
         "plugins/kanban-sync",
         "plugins/webhooks",
         "plugins/integrations",
+        "plugins/contracts",
         "plugins/connections",
         "plugins/automations",
         "plugins/administration",
