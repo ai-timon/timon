@@ -181,7 +181,7 @@ Choose a provider in **Settings → AI models → Providers** to open its page. 
 
 ### Model pool
 
-**Settings → AI models → Auto switch → Model pool** lists the accounts and models Timon may use when the planned one is unavailable: quota used up, account signed out or deleted, model at capacity or refused. Give each entry a level (**Large**, **Medium**, **Small**). At each launch, Timon keeps the entries that work at that moment, then takes:
+**Settings → AI models → Auto switch → Model pool** lists the accounts and models Timon may use when the planned one is unavailable: quota used up, provider or account signed out, account deleted, model at capacity or refused. Give each entry a level (**Large**, **Medium**, **Small**). At each launch, Timon keeps the entries that work at that moment, then takes:
 
 1. one of the same level as the planned model, otherwise one level below, otherwise a stronger one;
 2. inside a level, the one with the most quota left; the order of the list settles a tie. An account whose usage cannot be read counts as half full.

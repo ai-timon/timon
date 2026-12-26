@@ -146,7 +146,7 @@ export function spawnHasContent(body: Pick<SpawnBody, 'mission' | 'input' | 'pas
  * fallback leaves the launch as it was.
  */
 export async function spawnFallbackTarget(
-  body: Pick<SpawnBody, 'backend_override' | 'model_override' | 'source_meta'>,
+  body: Pick<SpawnBody, 'agent_name' | 'agent' | 'backend_override' | 'model_override' | 'source_meta'>,
   agentConfig: { backend?: string | null; model?: string | null } | null,
   ownerUserId: string | null,
 ): Promise<FallbackTarget | null> {
@@ -161,6 +161,7 @@ export async function spawnFallbackTarget(
     scope: 'orchestrator',
     fromModel: agentConfig?.model ?? null,
     ownerUserId,
+    agentName: body.agent_name ?? body.agent,
   });
 }
 
