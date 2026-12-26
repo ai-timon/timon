@@ -109,6 +109,9 @@ export type CatalogBackend = {
   /** Logo key, resolved to an SVG component by `brand-icons.tsx`. An unknown
    *  key must degrade to a dot, never break the rendering. */
   brand?: string;
+  /** Model brand keys made by this provider itself (mirror of `CatalogBackend.ownModelBrands`).
+   *  Omitted on aggregators, harnesses and non-product custom/redirected profiles. */
+  ownModelBrands?: string[];
   /** Icon picked by the user for this vendor (emoji or image from our upload
    *  route). Also the fallback for the models that have none — the case of a
    *  backend added by hand. */
@@ -397,6 +400,17 @@ function entryWarning(b: CatalogBackend | null | undefined): 'reauth' | 'cooldow
 export function vendorLabel(b: CatalogBackend): string {
   const vendor = b.vendor ?? b.label;
   return b.account ? `${vendor} · ${b.account.name}` : vendor;
+}
+
+/** True when `entry` declares that it makes models of `modelBrand` itself.
+ *  `ownModelBrands` is gated daemon-side to official/trusted profiles, so
+ *  `custom` is not rejected here (official API-key profiles like `kimi` and
+ *  `zai` carry both `custom: true` and `ownModelBrands`). */
+export function providerMakesModel(
+  entry: Pick<CatalogBackend, 'ownModelBrands'> | null | undefined,
+  modelBrand: string | null | undefined,
+): boolean {
+  return Boolean(modelBrand && entry?.ownModelBrands?.includes(modelBrand));
 }
 
 /**
