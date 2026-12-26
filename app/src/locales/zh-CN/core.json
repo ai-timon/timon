@@ -3073,6 +3073,7 @@
       "ok": "端点响应正常，密钥有效。",
       "okModels": "端点响应正常，密钥有效，找到 {count} 个模型。",
       "keyRefused": "端点有响应，但拒绝了密钥（HTTP {status}）。",
+      "managementKey": "这是管理密钥，只能用于管理其他密钥，无法运行模型。请创建普通 API 密钥并改用它。",
       "unreachable": "此地址没有响应。",
       "unexpected": "查询模型列表时，端点返回 HTTP {status}，无法验证密钥。",
       "noListing": "端点有响应，但未在此地址列出模型，请在下方手动填写。"

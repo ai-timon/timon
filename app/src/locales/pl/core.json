@@ -3007,6 +3007,7 @@
       "ok": "Punkt końcowy odpowiada i akceptuje klucz.",
       "okModels": "Punkt końcowy odpowiada i akceptuje klucz — znalezione modele: {count}.",
       "keyRefused": "Punkt końcowy odpowiada, ale odrzuca klucz (HTTP {status}).",
+      "managementKey": "To klucz do zarządzania: służy tylko do zarządzania innymi kluczami i nie może uruchomić modelu. Utwórz zwykły klucz API i użyj go.",
       "unreachable": "Brak odpowiedzi pod tym adresem.",
       "unexpected": "Punkt końcowy odpowiada HTTP {status} na listowanie modeli: nie udało się sprawdzić klucza.",
       "noListing": "Punkt końcowy odpowiada, ale nie wymienia modeli pod tym adresem — wpisz je sam poniżej."

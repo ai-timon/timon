@@ -3552,6 +3552,7 @@
       "ok": "Le point d'accès répond et accepte la clé.",
       "okModels": "Le point d'accès répond et accepte la clé — {count} modèles trouvés.",
       "keyRefused": "Le point d'accès répond, mais refuse la clé (HTTP {status}).",
+      "managementKey": "C'est une clé de gestion : elle ne sert qu'à gérer d'autres clés et ne peut pas faire tourner un modèle. Créez une clé d'API ordinaire et utilisez-la.",
       "unreachable": "Aucune réponse à cette adresse.",
       "unexpected": "Le point d'accès répond HTTP {status} à la liste des modèles : la clé n'a pas pu être vérifiée.",
       "noListing": "L'endpoint répond mais n'énumère aucun modèle à cette adresse — saisissez-les vous-même ci-dessous."
