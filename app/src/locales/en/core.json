@@ -3552,6 +3552,7 @@
       "ok": "The endpoint answers and accepts the key.",
       "okModels": "The endpoint answers and accepts the key — {count} models found.",
       "keyRefused": "The endpoint answers, but refuses the key (HTTP {status}).",
+      "managementKey": "This is a management key: it only manages other keys and cannot run a model. Create a regular API key and use that one.",
       "unreachable": "No answer at this address.",
       "unexpected": "The endpoint answers HTTP {status} to a model listing: the key could not be checked.",
       "noListing": "The endpoint answers, but lists no models at this address — name them yourself below."

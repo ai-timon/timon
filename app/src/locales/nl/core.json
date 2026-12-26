@@ -3007,6 +3007,7 @@
       "ok": "Het endpoint antwoordt en accepteert de sleutel.",
       "okModels": "Het endpoint antwoordt en accepteert de sleutel — {count} modellen gevonden.",
       "keyRefused": "Het endpoint antwoordt, maar weigert de sleutel (HTTP {status}).",
+      "managementKey": "Dit is een beheersleutel: die beheert alleen andere sleutels en kan geen model uitvoeren. Maak een gewone API-sleutel aan en gebruik die.",
       "unreachable": "Geen antwoord op dit adres.",
       "unexpected": "Het endpoint antwoordt HTTP {status} op een modellijst: de sleutel kon niet worden gecontroleerd.",
       "noListing": "Het endpoint antwoordt, maar toont op dit adres geen modellen — vul ze hieronder zelf in."

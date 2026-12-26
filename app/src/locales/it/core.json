@@ -3007,6 +3007,7 @@
       "ok": "L’endpoint risponde e accetta la chiave.",
       "okModels": "L’endpoint risponde e accetta la chiave: {count} modelli trovati.",
       "keyRefused": "L’endpoint risponde, ma rifiuta la chiave (HTTP {status}).",
+      "managementKey": "È una chiave di gestione: gestisce solo altre chiavi e non può eseguire un modello. Crea una normale chiave API e usa quella.",
       "unreachable": "Nessuna risposta a questo indirizzo.",
       "unexpected": "L’endpoint risponde HTTP {status} a un elenco di modelli: impossibile verificare la chiave.",
       "noListing": "L’endpoint risponde, ma non elenca modelli a questo indirizzo: indicali tu qui sotto."

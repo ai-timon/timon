@@ -3007,6 +3007,7 @@
       "ok": "Der Endpunkt antwortet und akzeptiert den Schlüssel.",
       "okModels": "Der Endpunkt antwortet und akzeptiert den Schlüssel — {count} Modelle gefunden.",
       "keyRefused": "Der Endpunkt antwortet, lehnt aber den Schlüssel ab (HTTP {status}).",
+      "managementKey": "Das ist ein Verwaltungsschlüssel: Er verwaltet nur andere Schlüssel und kann kein Modell ausführen. Erstelle einen normalen API-Schlüssel und verwende diesen.",
       "unreachable": "Keine Antwort unter dieser Adresse.",
       "unexpected": "Der Endpunkt antwortet auf eine Modellabfrage mit HTTP {status}: Der Schlüssel konnte nicht geprüft werden.",
       "noListing": "Der Endpunkt antwortet, listet unter dieser Adresse aber keine Modelle — benenne sie unten selbst."
