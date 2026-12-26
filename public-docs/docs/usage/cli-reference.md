@@ -60,7 +60,9 @@ Agents & missions:
   timon trace backfill [--days N]         explicitly replay cold events into spans
 
   timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
-  timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
+  timon agent update <name> [flags]       partial update: only the fields you pass change.
+                                         Text piped on stdin REPLACES the system prompt, even next to
+                                         other flags; in a script, CI or ssh, add < /dev/null to keep it
     flags: --backend NAME          --model SLUG   --permission-mode MODE
            --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
@@ -791,6 +793,7 @@ usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model �
 ```text
 usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …
        (everything optional; supply only the fields to change)
+       (text piped on stdin replaces the system prompt; add < /dev/null to keep it)
 ```
 
 ### timon agent set-scope name NONE|SESSION|AGENT|GLOBAL

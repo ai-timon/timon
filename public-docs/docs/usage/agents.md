@@ -220,7 +220,7 @@ From a terminal, `timon agent doc list|get|put|rm <agent> [<file>]` does the sam
 
 The agent's role is picked in the same tab. There is no separate Role tab.
 
-For `timon agent update`, each daemon request and any read from piped stdin have a 60-second limit. Set a different limit with `--timeout SECONDS`. Close stdin in scripts that only change settings, or pass `--prompt-file` when replacing the prompt from a file. If the daemon times out while saving, check the agent's settings before retrying. The change may already be saved.
+For `timon agent update`, each daemon request and any read from piped stdin have a 60-second limit. Set a different limit with `--timeout SECONDS`. Without `--prompt-file`, any text piped on stdin **replaces the agent's system prompt**, even when the command only names other settings, and a warning on stderr says so. This happens easily where stdin is the script itself (`ssh host 'bash -s'`), in a CI job or inside a `while read` loop: in scripts that only change settings, add `< /dev/null` to the command (`< NUL` in the Windows Command Prompt). Pass `--prompt-file` when replacing the prompt from a file; stdin is then not read. If the daemon times out while saving, check the agent's settings before retrying. The change may already be saved.
 
 ### Changing an agent while its missions run
 
