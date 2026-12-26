@@ -63,6 +63,7 @@ import {
 import { MissionFenceBlockedError, MissionFenceRefusedError, MissionRemoteExecutionRefusedError, profileLimits } from './resources.js';
 import { fenceMechanismName } from './fence-refusal.js';
 import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from './code-gate.js';
+import { refusedToolsCloseRefusal } from './refused-tools.js';
 import { pendingRootOf, taskAgentTypeOf, taskFallbackOf, taskRoleOf, taskRepoAgentOf, taskRunnerReason, taskStepAgentOf, userPipelineStepOf,userStepLlmOf, type StepLlm, type StepLlmCache, type UserPipelineStep } from './user-pipeline-step.js';
 import { isHumanStepKind, requiresApproval, type OutputField, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
 import { entryStepOf } from './pipeline-evaluator.js';
@@ -3012,11 +3013,18 @@ function autoCloseContractRefusal(task: TaskRow): string | null {
  * must still be reviewable, the task that opens a job's pull request must have
  * opened it. A refused close goes BLOCKED with the reason, so the chain never
  * starts on a merge that did not happen or a review of nothing.
+ *
+ * Tools refused during the mission block it too (#687): an agent that got past
+ * them closes its task itself, so what is left here most likely stopped on
+ * them. They are named beside any other refusal, which they often explain (a
+ * pull request never opened because the push was refused). BLOCKED without an
+ * interruption cause, so nothing replays the task into the same refusals.
  */
 function autoCloseTask(task: TaskRow, missionId: string): 'DONE' | 'BLOCKED' {
-  const refusal = pullRequestCloseRefusal(task)
+  const unproven = pullRequestCloseRefusal(task)
     ?? mergeCloseRefusal(task, effectiveMergeSha(task, null, null)) ?? codeCloseRefusal(task)
     ?? autoCloseContractRefusal(task);
+  const refusal = [unproven, refusedToolsCloseRefusal(missionId)].filter(Boolean).join(' ');
   if (refusal) {
     dbApi.updateTaskStatus(task.id, 'BLOCKED', {
       blockedReason: `The mission ended without closing its task, and the automatic close was refused. ${refusal}`,
