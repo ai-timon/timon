@@ -81,7 +81,7 @@ import {
   backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
 import { hasPoolMiss, llmPool, notePoolMiss } from './backend-pool.js';
-import { BackendAccountError, launchObstacle } from './backends/account-launch.js';
+import { BackendAccountError, launchObstacle, ProviderSignedOutError } from './backends/account-launch.js';
 import { isRequestErrorEvent } from './backend-breaker.js';
 import { chainCapHold } from './verification-loop.js';
 import { resultFailureText } from './turn-retry.js';
@@ -2271,6 +2271,9 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
     const effectiveAgentName = routing.agent;
     const rerouted = effectiveAgentName !== task.agent_name;
     let claimed: TaskRow | null = null;
+    // The definition a root about to start is judged on, read below: a launch
+    // refused for its sign-in picks its way out on the same one.
+    let rootDefinition: PipelineDefinition | null = null;
 
     try {
       let taskExtraSkills: string[] = [];
@@ -2301,7 +2304,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
         blockIfPipelineUnresolved(task, pendingRoot.unresolvedPipelineId, pendingRoot.templateStep, pendingRoot.adjustmentProject);
         continue;
       }
-      const rootDefinition = pendingRoot?.definition ?? null;
+      rootDefinition = pendingRoot?.definition ?? null;
       // The agent whose folder this launch's git work happens in, resolved
       // ONCE from the definition read above, in the same synchronous stretch
       // as the routing that picked the mission's agent: the base check, the
@@ -2342,6 +2345,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
           declaredOnly: task.strict_agent === 1,
           taskId,
           critical: isCriticalTask(task),
+          agentName: effectiveAgentName,
         },
         // Fallback set explicitly on THIS task at creation — takes
         // priority over the series rule and the global setting (cf.
@@ -2537,6 +2541,17 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       if (err instanceof BackendExhaustedError) {
         spawnFailures.delete(taskId);
         blockOnRefusedSpawn(task, err.backend);
+        continue;
+      }
+      // The provider has no sign-in to launch on, now recorded: the next tick
+      // sends the task to its fallback. With none, it waits for the sign-in.
+      if (err instanceof ProviderSignedOutError) {
+        spawnFailures.delete(taskId);
+        if (taskResumeRoute(task, null, rootDefinition) === 'fallback') {
+          console.warn(`[dispatcher] task ${taskId} leaves on its fallback: nobody is signed in to ${err.backend}`);
+        } else {
+          blockOnUnusableAccount(task, err.backend, err);
+        }
         continue;
       }
       // Signed out or removed between the check above and the launch.
@@ -3313,6 +3328,31 @@ export function resetBackendRequeues(): void {
   backendWaitsLogged.clear();
 }
 
+/** By which way `task` could leave now (`backendResumeRoute`), judged on the backend its next spawn would use. */
+function taskResumeRoute(
+  task: TaskRow, reopenedAt: number | null, rootDefinition?: PipelineDefinition | null,
+): ReturnType<typeof backendResumeRoute> {
+  const agent = resolveTaskRouting(task).agent;
+  const spec = resolveRoleSpec(task, rootDefinition);
+  const cfg = loadConfig(agent);
+  return backendResumeRoute(
+    spec.backend ?? cfg.backend ?? defaultBackendName(),
+    {
+      seriesId: task.series_id,
+      scope: task.type,
+      planGroup: task.plan_group,
+      fromModel: spec.model ?? cfg.model ?? null,
+      ownerUserId: task.owner_user_id ?? null,
+      declaredOnly: task.strict_agent === 1,
+      taskId: task.id,
+      critical: isCriticalTask(task),
+      agentName: agent,
+    },
+    taskFallbackOf(task, userStepLlmOf(task, undefined, rootDefinition)),
+    reopenedAt,
+  );
+}
+
 /**
  * Requeues the tasks that ONLY their backend stopped (usage limit, account with
  * no credit, circuit breaker) as soon as they can leave again: the backend they
@@ -3352,24 +3392,7 @@ export function requeueBackendBlockedTasks(now = Date.now()): number {
     if (!reopened && now - task.updated_at < requeueBackoffMs(attempts + 1)) continue;
     let route: ReturnType<typeof backendResumeRoute>;
     try {
-      const agent = resolveTaskRouting(task).agent;
-      const spec = resolveRoleSpec(task);
-      const cfg = loadConfig(agent);
-      route = backendResumeRoute(
-        spec.backend ?? cfg.backend ?? defaultBackendName(),
-        {
-          seriesId: task.series_id,
-          scope: task.type,
-          planGroup: task.plan_group,
-          fromModel: spec.model ?? cfg.model ?? null,
-          ownerUserId: task.owner_user_id ?? null,
-          declaredOnly: task.strict_agent === 1,
-          taskId: task.id,
-          critical: isCriticalTask(task),
-        },
-        taskFallbackOf(task, userStepLlmOf(task)),
-        reopened ? reopensAt : null,
-      );
+      route = taskResumeRoute(task, reopened ? reopensAt : null);
     } catch (err) {
       // A backend that is no longer there (uninstalled, refused) is a block the
       // dispatcher would raise again at spawn: the task waits for a human.

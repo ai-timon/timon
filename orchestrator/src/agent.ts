@@ -163,7 +163,9 @@ import { closeLaunchSeal, openLaunchSeal } from './backends/launch-seal.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
 import { parkProviderScratch } from './backends/provider-scratch.js';
 import { packageCacheEnv } from './backends/package-cache-env.js';
-import { launchBackendName, launchForMission, replaceMissionLaunch, resolveLaunchBackend } from './backends/account-launch.js';
+import { launchBackendName, launchForMission, ProviderSignedOutError, replaceMissionLaunch, resolveLaunchBackend } from './backends/account-launch.js';
+import { setBackendAccountStatus } from './backends/accounts.js';
+import { isUsageNotSignedInError } from './backends/usage-error.js';
 import { servedIconUrl } from './uploads.js';
 import { storedExtraDirs, type AgentExtraDir } from './agent-extra-dirs.js';
 import { missionExtraDirs } from './project-extra-dirs.js';
@@ -2372,6 +2374,8 @@ export async function spawnAgent(
  * relaunch and the steer restart, so none of them reads it as a crash.
  */
 function launchFailureCause(err: unknown): InterruptionReason | null {
+  // Nobody is signed in: the provider is out of service, its CLI did not crash.
+  if (err instanceof ProviderSignedOutError) return 'backend_unavailable';
   // Same for a path the fence refuses (`fencePreflight`): the thread's `fence_refused` names it.
   // And for an `env node` CLI with no Node the host vouches for: a replay meets the same machine.
   return err instanceof CwdUnusableError || err instanceof MissionFenceBlockedError || err instanceof NoTrustedNodeError
@@ -2618,10 +2622,19 @@ async function launchMissionProcess(
     // Whatever failed — the plugin's `buildSpawn`, the launcher, the spawn itself — the
     // references of a launch that never reached a process must not outlive it.
     if (seal) closeLaunchSeal(seal);
-    throw err;
+    throw isUsageNotSignedInError(err) ? signedOutLaunch(backend.name, err.message) : err;
   } finally {
     prepared();
   }
+}
+
+/** The provider found no sign-in to launch on: recorded where the next choice of a backend
+ *  reads it, the account's row or the host's verdict, like a turn its CLI refused to authenticate. */
+function signedOutLaunch(backend: string, message: string): ProviderSignedOutError {
+  const { accountId } = splitBackendInstance(backend);
+  if (accountId) setBackendAccountStatus(accountId, 'reauth');
+  else noteProviderSignedOut(backend);
+  return new ProviderSignedOutError(backend, message);
 }
 
 /** How the daemon's runtime is checked before a launch; replaced by a test to simulate a runtime that fails. */

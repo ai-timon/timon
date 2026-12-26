@@ -938,6 +938,7 @@ async function deliverViaFallbackIfExhausted(
     scope: 'orchestrator',
     fromModel: currentModel,
     missionOwnerUserId: m.owner_user_id ?? null,
+    agentName: m.agent_name,
   });
   if (!target) return false;
   try {
@@ -1220,6 +1221,7 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
       scope: 'orchestrator',
       fromModel: loadConfig(agent).model ?? null,
       ownerUserId,
+      agentName: agent,
     });
     if (redirect) {
       console.warn(`[wake] wake ${agent} redirected to ${redirect.backend} (backend exhausted)`);

@@ -51,7 +51,11 @@ import { notifyUser } from './notify.js';
 import { backendStillDry } from './backend-recheck.js';
 import { hasPoolMiss, llmPool, pickFromPool, refreshPoolQuota } from './backend-pool.js';
 import { backendBinaryAvailable } from './backends/binary-check.js';
-import { providerSignedOut } from './backends/sign-in-state.js';
+import { primeProviderSignIn, providerSignedOut } from './backends/sign-in-state.js';
+import { builtinSignInKeys, hostSignInKept } from './backends/registry.js';
+import { inheritEnvEnabled, injectedSecretsFor } from './secrets/env.js';
+import { loadConfig } from './agent-config.js';
+import { projectFromCwd } from './task-project.js';
 import { messageDateTime, messageTime } from './message-dates.js';
 import { bus } from './bus.js';
 import { daemonMessage } from './daemon-message.js';
@@ -417,6 +421,7 @@ export function cooldownReason(backend: string | null | undefined): string {
   if (!name || !dbApi.getBackendCooldown(name)) {
     const obstacle = launchObstacle(backend, undefined);
     if (obstacle) return obstacle.code === 'missing' ? 'on an account that no longer exists' : 'signed out';
+    if (providerSignedOut(backend)) return 'signed out';
   }
   const cause = cooldownCause(backend);
   if (cause === 'quota') return 'out of quota';
@@ -522,29 +527,61 @@ type FallbackScopeArg = {
   taskId?: string | null;
   /** Critical work never moves to a weaker model (the pool only). */
   critical?: boolean;
+  /** The agent this launch runs, for the sign-in keys the vault gives it alone (`plannedSignedOut`). */
+  agentName?: string;
 };
 
 const scopeOwner = (scope: FallbackScopeArg | undefined): string | null | undefined =>
   scope?.missionOwnerUserId !== undefined ? scope.missionOwnerUserId : scope?.ownerUserId;
 
 /**
+ * Whether the host's own sign-in of the planned provider is known to be missing
+ * (an account carries its own status, read by `launchObstacle`). The verdict is
+ * read in the MAIN agent's environment: an agent whose own vault grants hold a
+ * key of this provider runs on that key, and keeps its backend. Not when Timon
+ * keeps the host's sign-in: no key stands in for it then.
+ */
+function plannedSignedOut(source: string | null | undefined, scope?: FallbackScopeArg): boolean {
+  if (!source || !providerSignedOut(source)) return false;
+  const names = builtinSignInKeys(source);
+  if (!scope?.agentName || names.length === 0 || inheritEnvEnabled() || hostSignInKept(source)) return true;
+  let project: string | null = null;
+  try {
+    const cfg = loadConfig(scope.agentName);
+    project = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
+  } catch { /* an agent with no readable config has no project grant */ }
+  return Object.keys(injectedSecretsFor({ agent: scope.agentName, project }, names).env).length === 0;
+}
+
+/**
  * Whether the planned connection cannot take this launch: sidelined, or its
- * account refuses it (signed out, deleted, no longer assigned), or this very
- * pair already died on this task and a pool can offer another.
+ * account refuses it (signed out, deleted, no longer assigned), or nobody is
+ * signed in to its provider, or this very pair already died on this task and a
+ * pool can offer another.
  */
 function plannedUnusable(source: string | null | undefined, scope?: FallbackScopeArg): boolean {
   if (isBackendCoolingDownFor(source, scope?.fromModel)) return true;
   if (launchObstacle(source, scopeOwner(scope))) return true;
+  if (plannedSignedOut(source, scope)) return true;
   return !!source && llmPool(scope?.scope).length > 0 && hasPoolMiss(scope?.taskId, source, scope?.fromModel);
 }
 
 /**
  * An account problem alone never opens the AUTOMATIC levels: moving off a chosen
- * subscription takes a fallback someone declared, or the pool.
+ * subscription takes a fallback someone declared, or the pool. The host's own
+ * sign-in gone is a provider outage, like the breaker's `authentication failed`:
+ * it opens them all.
  */
 function cascadeScope(source: string | null | undefined, scope?: FallbackScopeArg): FallbackScopeArg | undefined {
   if (!scope || llmPool(scope.scope).length > 0 || isBackendCoolingDownFor(source, scope.fromModel)) return scope;
+  if (!launchObstacle(source, scopeOwner(scope)) && plannedSignedOut(source, scope)) return scope;
   return { ...scope, declaredOnly: true };
+}
+
+/** A sign-out is asked again before work moves away on it: the person may have
+ *  signed in from a terminal since. Bounded, and a no-op for a signed-in provider. */
+async function recheckSignOut(source: string | null | undefined): Promise<void> {
+  if (source && providerSignedOut(source)) await primeProviderSignIn([source]);
 }
 
 /**
@@ -851,7 +888,8 @@ export async function redirectIfStillDry(
 ): Promise<FallbackTarget | null> {
   const source = fallbackSource(backend, scope);
   const dry = await backendStillDry(source, { claimTrial: false }, scope?.fromModel);
-  if (!dry && !launchObstacle(source, scopeOwner(scope))) return null;
+  await recheckSignOut(source);
+  if (!dry && !launchObstacle(source, scopeOwner(scope)) && !plannedSignedOut(source, scope)) return null;
   await refreshPoolQuota(scope?.scope);
   const target = fallbackFor(backend, dry ? scope : cascadeScope(source, scope), taskOverride);
   if (target) announceFallback(source, target.backend);
@@ -888,6 +926,7 @@ export async function redirectTaskSpawn(
   taskOverride?: TaskFallbackOverride | null,
 ): Promise<FallbackTarget | null> {
   await backendStillDry(fallbackSource(backend, scope), { claimTrial: false }, scope.fromModel);
+  await recheckSignOut(fallbackSource(backend, scope));
   if (plannedUnusable(fallbackSource(backend, scope), scope)) await refreshPoolQuota(scope.scope);
   const target = redirectIfExhausted(backend, scope, taskOverride);
   if (target) announceFallback(fallbackSource(backend, scope), target.backend);
@@ -918,7 +957,7 @@ export function backendResumeRoute(
   reopenedAt?: number | null,
 ): 'reopened' | 'fallback' | null {
   const source = fallbackSource(backend, scope);
-  const obstacle = launchObstacle(source, scopeOwner(scope));
+  const obstacle = launchObstacle(source, scopeOwner(scope)) !== null || plannedSignedOut(source, scope);
   if (!isBackendCoolingDownFor(source, scope?.fromModel) && !obstacle) return 'reopened';
   // Before the estimate below: `redirectTaskSpawn` reads the same row, and a
   // workable fallback is where that spawn goes.
