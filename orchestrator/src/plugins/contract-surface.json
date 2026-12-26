@@ -1,5 +1,5 @@
 {
-  "apiVersion": 38,
+  "apiVersion": 39,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -4611,6 +4611,7 @@
         "mcpServers?": "PluginMcpServerDecl[] | undefined",
         "migrations?": "string | undefined",
         "listens?": "string[] | undefined",
+        "implements?": "string[] | undefined",
         "google?": "PluginGoogleDecl | undefined",
         "routes?": "PluginRoutesDecl | undefined",
         "license": "{ required: boolean; features?: string[] | undefined; }"

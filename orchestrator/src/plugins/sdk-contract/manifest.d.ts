@@ -7,7 +7,7 @@ import type { PluginPermission } from './permissions.js';
  * `apiVersion` is `<=` its own. The minor of `@timon-ai/sdk`'s version is this
  * number.
  */
-export declare const PLUGIN_API_VERSION = 38;
+export declare const PLUGIN_API_VERSION = 39;
 /**
  * What a plugin is; spelled out from `PLUGIN_KINDS`. Not exported by the SDK:
  * `@inline` writes its values out where the reference uses it.
@@ -241,6 +241,8 @@ export type PluginManifest = {
     migrations?: string | undefined;
     /** API 22 — business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`. */
     listens?: string[] | undefined;
+    /** API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`. */
+    implements?: string[] | undefined;
     /** API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google:use`. */
     google?: PluginGoogleDecl | undefined;
     /** API 15 — routes reachable without a session, under the plugin prefix. Requires `http:public`. */

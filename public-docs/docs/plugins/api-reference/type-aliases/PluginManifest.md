@@ -128,6 +128,14 @@ switches it on by hand.
 
 ***
 
+### implements?
+
+> `optional` **implements?**: `string`[]
+
+API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`.
+
+***
+
 ### keywords?
 
 > `optional` **keywords?**: `string`[]

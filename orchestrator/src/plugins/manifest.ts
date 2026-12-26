@@ -317,8 +317,15 @@ import type { Capability } from '../host/types.js';
  * each with the oldest version it works with, `hostCapabilities`, what the
  * machine must offer, and the loader's
  * `skipped:dependency` state when one is missing (docs/SDK-COMPAT.md §192).
+ *
+ * 39 — contracts between plugins (`ctx.contracts`): a plugin defines a
+ * contract, others implement it, and only its owner lists them and calls the
+ * one it chose. With the manifest's `implements` and the permissions
+ * `contracts:define`, `contracts:implement` (sensitive, signed plugins only)
+ * and `contracts:call:users` (sensitive): a manifest using any of them must
+ * declare 39.
  */
-export const PLUGIN_API_VERSION = 38;
+export const PLUGIN_API_VERSION = 39;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
@@ -346,6 +353,9 @@ export const PUBLIC_IMAGES_API_VERSION = 20;
 
 /** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
 export const EVENTS_LISTEN_API_VERSION = 22;
+
+/** First contract that knows `ctx.contracts`, `implements` and the `contracts:*` permissions. */
+export const CONTRACTS_API_VERSION = 39;
 
 /** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
 export const GOOGLE_API_VERSION = 22;
@@ -537,6 +547,10 @@ export const PLUGIN_PERMISSIONS = [
   'events:publish:users',
   // Receives the business events of another plugin, named in the manifest's `listens`. Sensitive.
   'events:listen',
+  // API 39 — contracts between plugins (`ctx.contracts`). The last two are sensitive.
+  'contracts:define',
+  'contracts:implement',
+  'contracts:call:users',
   'workflows:read',
   'workflows:run',
   'workflows:triggers:register',
@@ -660,6 +674,8 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'connections:users:write', // opens an approved destination for the plugin
   'events:listen', // receives the payloads another plugin publishes: reading that plugin's data
   'events:publish:users', // publishes events under another account's identity, so that account's workflows run
+  'contracts:implement', // receives the requests of the plugin that owns the contract, and acts for the account behind each one
+  'contracts:call:users', // calls other plugins under a named account's identity, with nobody signed in
   'accounts:read', // lists accounts
   'accounts:manage', // disables accounts, shares subscription accounts
   'plugins:read', // which plugins and modules are installed, and in what state
@@ -690,6 +706,16 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
 ] as const satisfies readonly PluginPermission[]);
 
 const SENSITIVE: ReadonlySet<string> = new Set(SENSITIVE_PLUGIN_PERMISSIONS);
+
+/**
+ * Granted by the manifest, usable only by a plugin whose origin is vouched for:
+ * signed, shipped with Timon, or admitted by `developer.unsignedPlugins`. The
+ * manifest cannot tell its own signature, so the integration session enforces
+ * it. Facades with the same rule and a check of their own are not listed here.
+ */
+export const SIGNED_ONLY_PLUGIN_PERMISSIONS = Object.freeze([
+  'contracts:implement', // whoever answers a contract receives what its owner sends
+] as const satisfies readonly PluginPermission[]);
 
 /** The sensitive ones among `permissions`, in their order. */
 export function sensitivePermissions(permissions: readonly string[]): string[] {
@@ -723,6 +749,7 @@ export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'usage:collect', // reports usage for a backend
   'events:register', // declares events in the plugin's own namespace
   'events:publish', // publishes events in the plugin's own namespace
+  'contracts:define', // names a contract in the plugin's own namespace; only signed plugins can answer it
   'workflows:read', // existence and shape of the caller's workflows
   'workflows:triggers:register', // adds a trigger type; nothing runs until a person wires it
   'workflows:executors:register', // adds a node type; it runs only in workflows a person started
@@ -1383,6 +1410,15 @@ export const PluginManifestSchema = z.object({
     .refine((list) => new Set(list).size === list.length, 'duplicate event name')
     .optional(),
   /**
+   * API 39 — contracts of other plugins this plugin implements
+   * (`ctx.contracts.implement`), by full name `<plugin>:<name>@<version>`.
+   * Requires `contracts:implement`; a name absent from this list cannot be implemented.
+   */
+  implements: z.array(z.string().refine((name) => parseIntegrationId(name) !== undefined,
+    'invalid contract name (expected `<plugin>:<name>@<version>`, e.g. `acme-notes:exporter@1`)')).max(50)
+    .refine((list) => new Set(list).size === list.length, 'duplicate contract name')
+    .optional(),
+  /**
    * API 15 — routes reachable without a session, under the plugin's own prefix
    * (`/api/plugins/<id>/…`), behind the core's rate limit, body ceiling and
    * cross-site refusal. Requires `http:public`.
@@ -1750,6 +1786,15 @@ export function readManifest(
   }
   if (manifest.listens?.length && !manifest.permissions.includes('events:listen')) {
     return fail('manifest', '`listens` requires permission `events:listen`');
+  }
+  // `ctx.contracts` is contract 39: a manifest written for an older one cannot know it.
+  if (manifest.apiVersion < CONTRACTS_API_VERSION) {
+    const contracts = manifest.permissions.find((permission) => permission.startsWith('contracts:'));
+    if (contracts) return fail('manifest', `permission \`${contracts}\` needs \`apiVersion: ${CONTRACTS_API_VERSION}\` or later`);
+    if (manifest.implements !== undefined) return fail('manifest', `\`implements\` needs \`apiVersion: ${CONTRACTS_API_VERSION}\` or later`);
+  }
+  if (manifest.implements?.length && !manifest.permissions.includes('contracts:implement')) {
+    return fail('manifest', '`implements` requires permission `contracts:implement`');
   }
   if (manifest.webhooks?.length && !manifest.permissions.includes('webhooks:receive')) {
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');
