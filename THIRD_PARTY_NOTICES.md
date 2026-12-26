@@ -36,13 +36,13 @@ in its `LICENSE` file).
 
 ## Artwork on GitHub
 
-The provider logos under `.github/assets/logos/` are recoloured
-copies from [Simple Icons](https://simpleicons.org) (CC0-1.0) and, for Codex, Grok and
+The provider logos under `.github/assets/logos/`, also drawn in the pictures of
+`.github/assets/readme/`, are recoloured copies from [Simple Icons](https://simpleicons.org) (CC0-1.0) and, for Codex, Grok and
 Hermes, from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT,
 Copyright (c) 2023 LobeHub). They name the tools Timon works with; each mark
 belongs to its owner and implies no endorsement.
 
-The NVIDIA Inception Program badge in `.github/profile/` identifies Timon's
+The NVIDIA Inception Program badge in `.github/assets/` identifies Timon's
 membership. The project's software licences do not grant rights to the badge.
 
 © 2025 NVIDIA, the NVIDIA logo, and NVIDIA Inception are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries.
