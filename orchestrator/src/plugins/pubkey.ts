@@ -1,6 +1,4 @@
-import { fixedComposition, licenseCurrentlyValid } from '../license/capabilities.js';
-import type { LicenseState } from '../license/license.js';
-import { mutationLicenseState } from '../license/runtime.js';
+import { fixedComposition, licenseCurrentlyValid, type LicenseState, mutationLicenseState } from '../license/index.js';
 import { pemFromJwkX } from '../license/pubkey.js';
 
 /** Third-party plugin admission keys. The private key never lives here. */
@@ -16,6 +14,12 @@ export type PluginPublicKey = {
    * maintainers' own plugin key never speaks for the marketplace.
    */
   marketplace?: true;
+  /**
+   * A key that signs Timon's own removable packages and nothing else: what it
+   * signs may hold the system API (`system-api/index.ts`). Never set on a key
+   * that also signs a third party's package, nor on a marketplace key.
+   */
+  system?: true;
 };
 
 /**

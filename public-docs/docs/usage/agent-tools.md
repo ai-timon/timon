@@ -10,7 +10,7 @@ Whatever backend an agent runs on, Timon hands it its built-in MCP servers. You 
 | `timon` | Acting on Timon: the Kanban, missions, other agents, memory, this documentation. |
 | `timon_ask` | Asking **you**: forms that open in the chat and wait for your answer. |
 | `timon-browser` | Driving the project's built-in browser, while it is running. |
-| `grepai` | Searching the project's semantic index, when the project has one. The agent editor names it only while the grepai module is on. |
+| `grepai` | Searching the project's semantic index, when the project has one. The agent editor names it only while the grepai plugin is on. |
 
 They do not appear in the list of the agent editor's **MCP** tab, which only holds the servers you added: the tab shows them on a separate, read-only line. Nothing you select there, and no MCP override on a Kanban task or a mission (`extra_mcp_servers`, an empty list included), removes them. What an agent may do with some `timon` tools (creating agents or projects, declaring MCP servers) depends on the permissions of the account it acts for, set in **Settings → Users**, not on the agent's MCP servers.
 
@@ -429,7 +429,7 @@ A **routine** is a cron expression that creates a Kanban task for an agent on ea
 
 ### Workflows
 
-A workflow is a graph of nodes (agents, conditions, waits…) that you build in the Workflows module. A run starts from a **published** version of the workflow. An agent can read and run workflows, and propose changes to one, but it never publishes or applies a change itself.
+A workflow is a graph of nodes (agents, conditions, waits…) that you build in the Workflows plugin. A run starts from a **published** version of the workflow. An agent can read and run workflows, and propose changes to one, but it never publishes or applies a change itself.
 
 - `workflow_list` lists the workflows you can see, and `workflow_get` returns one by id or slug with its current draft. Read the draft right before proposing a change: it may have moved since it was described to the agent.
 - `workflow_node_types` returns the live catalogue of node types, their output ports and the JSON schema of their config. It is the only authority on which types and ports exist; an agent should not guess them.

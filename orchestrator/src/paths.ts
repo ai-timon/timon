@@ -148,7 +148,7 @@ export const PLUGINS_DIR = join(TIMON_HOME, 'plugins');
 /** User-added backend profiles, one `<id>.json` each (docs/BACKENDS-OUVERTS.md §3). */
 export const BACKENDS_DIR = join(TIMON_HOME, 'backends');
 /** Notification sounds a user imported, `<userId>/<event>` + `<event>.json`
- *  (`plugins-bundled/notifications/sound-routes.ts`). Never served by path:
+ *  (`plugins/notifications/src/sound-routes.ts`). Never served by path:
  *  only through the owner's authenticated route. */
 export const NOTIFICATION_SOUNDS_DIR = join(TIMON_HOME, 'notification-sounds');
 export const PLUGINS_DATA_DIR = join(TIMON_HOME, 'plugins-data');

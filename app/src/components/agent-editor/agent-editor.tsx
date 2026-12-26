@@ -86,6 +86,7 @@ import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent'
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
 import { useCapabilities } from '@/lib/capabilities';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 import { builtinMcpServers } from './builtin-mcp';
 import { sharedGet } from '@/lib/shared-read';
 import { installedHref } from '@/lib/plugins-routes';
@@ -422,6 +423,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const catalog = useBackendCatalog();
   // The built-in MCP servers a module brings only show while it runs.
   const caps = useCapabilities();
+  const builtInBrowser = useBuiltInBrowser();
   // The cwd is read by the active machine's daemon (TIM-0136).
   const directoryPicker = useDirectoryPicker();
   const [agents, setAgents] = useState<AgentSummary[]>([]);
@@ -1480,9 +1482,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   )}
                 </div>
               </FormRow>
-              <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
+              {builtInBrowser && <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
                 <BrowserProfileSelect value={draft.browserProfileId} onChange={(value) => updateDraft('browserProfileId', value)} />
-              </FormRow>
+              </FormRow>}
               {/* Saved on their own, not with the draft: the daemon keeps them
                   behind a door of their own, which a person opens. */}
               {!wantsNew && selected?.name ? <AgentFoldersSection agents={[selected.name]} /> : null}

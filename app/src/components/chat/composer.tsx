@@ -75,7 +75,7 @@ import { QuoteSelection } from './quote-selection';
 import { ReplyStrip } from './reply-quote';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
-import { isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
+import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
 import { backendLabel, capabilitiesFor, isAccountInstance, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { AccountStateBadge } from '@/components/account-state-badge';
@@ -87,7 +87,7 @@ import { useProviderAccess } from '@/hooks/use-me';
 import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
-import { GitBranchPicker } from '@/plugins-client/git/git-branch-picker';
+import { GitBranchPicker } from './git-branch-picker';
 import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
@@ -677,7 +677,9 @@ function ChatComposer() {
         onReasoningEffort={applyReasoningEffort}
         onOpenLlm={() => setLlmOpen(true)}
       />
-      <div data-voice-actions="" className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-0.5">
+        {/* Two groups fade during a voice call, around the button that ends it. */}
+        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         {recording && (
           <div
             className="mr-1 flex h-8 items-center gap-2 rounded-full bg-destructive/10 px-2.5 text-xs font-medium text-destructive"
@@ -742,6 +744,7 @@ function ChatComposer() {
             <Paperclip className="size-4" />
           </button>
         </span>
+        </div>
         {gptLive && (
           <button
             type="button"
@@ -762,6 +765,7 @@ function ChatComposer() {
               : <AudioLines className={cn('size-4', gptLive.state === 'live' && 'motion-safe:animate-pulse')} />}
           </button>
         )}
+        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
@@ -800,6 +804,7 @@ function ChatComposer() {
             <Mic className="size-4" />
           </ActionButton>
         )}
+        </div>
       </div>
     </div>
     <input
@@ -929,12 +934,12 @@ export function TerminalButton({ cwd, agent, small = false }: {
 }) {
   const caps = useCapabilities();
   const builtIn = useBuiltInTerminal(isModuleOn(caps, '@timon/terminal-web'));
-  const terminalEnabled = useTerminalEnabled();
   // Double condition, two directions: `terminalEnabled` says the machine
   // has a graphical session, the zone says the user wants the button. A
   // `ui.hidden` containing `chat.terminal` removes it even on a capable
   // machine.
   const terminalZone = isZoneVisible(caps, 'chat.terminal');
+  const terminalEnabled = useTerminalEnabled(terminalZone);
   const zoneHidden = Boolean(caps?.ui.hidden.includes('chat.terminal'));
   const [busy, setBusy] = useState(false);
 
@@ -1019,26 +1024,29 @@ function useBuiltInTerminal(moduleOn: boolean): boolean {
   return moduleOn && enabled;
 }
 
-function useTerminalEnabled(): boolean {
+/** Can the machine open its own terminal? Asked only when the plugin that opens it runs. */
+function useTerminalEnabled(offered: boolean): boolean {
   const [enabled, setEnabled] = useState(terminalEnabledCache ?? false);
   // A button that appears a beat later costs nothing; its read taking a
   // connection from the conversation does (`lib/load-priority.ts`).
   const later = useAfterConversation();
   useEffect(() => {
-    if (terminalEnabledCache !== null || !later) return;
+    if (!offered || terminalEnabledCache !== null || !later) return;
     let alive = true;
     void fetch('/api/ui/terminal', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        terminalEnabledCache = Boolean(j?.enabled);
+        // No answer is not a no: the plugin may be installed again before the page is reloaded.
+        if (!j) return;
+        terminalEnabledCache = Boolean(j.enabled);
         if (alive) setEnabled(terminalEnabledCache);
       })
       .catch(() => {
         /* silent orchestrator: no button, no error shown */
       });
     return () => { alive = false; };
-  }, [later]);
-  return enabled;
+  }, [offered, later]);
+  return offered && enabled;
 }
 
 /** An icon button of the composer's toolbar, round like the send beside it. */
@@ -1124,7 +1132,8 @@ function ActionButton({
  * refused the read (TODO #689), so it shows no bar rather than a broken one.
  */
 export function composerGitAllowed(caps: Capabilities | null): boolean {
-  return isModuleOn(caps, '@timon/git') && isWidgetSurfaceAllowed(caps, '@timon/git', 'branches');
+  // A package absent from the installation is named by no capability: only an explicit one says its routes answer.
+  return isModuleExplicitlyOn(caps, '@timon/git') && isWidgetSurfaceAllowed(caps, '@timon/git', 'branches');
 }
 
 /**
@@ -1158,8 +1167,7 @@ function ComposerHeader({
   const appearance = useChatAppearance();
   // The cwd's branch comes from the shared Git store: a checkout in the Git
   // panel, a push or the end of a turn refreshes it with the panels. Nothing
-  // is asked while `@timon/git` is off (step 5.9.5: the route belongs to that
-  // module) or before the conversation has loaded (`lib/load-priority.ts`).
+  // is asked while the `git` package is off or absent (the route is its own) or before the conversation has loaded (`lib/load-priority.ts`).
   const gitOn = composerGitAllowed(useCapabilities());
   const later = useAfterConversation();
   // Same derivation as the chat's Git widget: the picker reads its keys.

@@ -27,7 +27,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { loadConfig, setConfig } = await import('../../config/load.js');
 const { createHostPlugin } = await import('../../kernel/host-service.js');
-const webApp = await import('./index.js');
+const webApp = { ...await import('../../web-app/control.js'), ...await import('../../web-app/launch.js'), ...await import('../../host/node-runtime.js'), ...await import('./index.js') };
 const { TimonConfigSchema } = await import('../../config/schema.js');
 
 type FakeChild = EventEmitter & { pid?: number; kill: () => boolean; killed: boolean };

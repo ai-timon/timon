@@ -11,6 +11,7 @@ sidebar_position: 2
 |---|---|
 | **Canvas** | The map of your workspaces, projects and agents. The page opens on it. |
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
+| **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
 The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
 
@@ -20,7 +21,7 @@ An account whose role may see the former **Projects** page but not the **Agents*
 
 What you had arranged on the former **Projects** page follows you once: if you had not placed the cards of the **Agents** page yet, it takes the cards of **Projects** the first time you open it, and the arrangements you had saved under a name on **Projects** join those of the **Agents** page in the appearance menu (one with the same name already there is kept instead).
 
-The **Projects** view can be switched off on its own in **Marketplace**; a plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
+The **Projects** view is a plugin: switch it off or uninstall it on its own in **Marketplace**. The **Agents** page then opens on the canvas, `/projects` included, and your projects, workspaces and sort choices are kept for the day you install it again. A plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
 
 A notice card at the bottom left stacks above the canvas's arrangement buttons.
 
@@ -307,6 +308,8 @@ An agent that drifts is often following an instruction you forgot it had. Add th
 3. `SOUL.md`, the other identity docs, the role, then the agent's custom directives;
 4. `system-prompt.md`, then the skills — imported ones whole, then the catalogue, one line per skill (each entry is badged **imported** or **catalogue**, with where it comes from);
 5. the memory: the global digest, the curated rules that apply to the project, the role and the agent, then the recent pitfalls.
+
+The memory is a plugin that ships with Timon. While it is off or uninstalled, prompts carry no memory, the Memory tab of Activity disappears and nothing new is learned; the rules already recorded are kept, and come back with it.
 
 The stable text comes first and what is recalled for each mission comes last, so a memory that differs from one mission to the next never breaks the identical start of the prompt.
 

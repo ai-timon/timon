@@ -571,7 +571,8 @@ Third-party plugins (hot-loaded, no daemon restart):
                                              it to start missions (never implied by --yes), on the
                                              subscription of the only superadmin or of --approver's
                                              (a signed plugin takes --approver alone)
-  timon plugin remove <id>                   npm uninstall (data kept)
+  timon plugin remove <id>                   npm uninstall (data kept); a plugin shipped with Timon leaves the app
+  timon plugin restore <id>                  puts back a removed plugin shipped with Timon, without a network
   timon plugin enable <id> | disable <id>    toggles in timon.config.json
   timon plugin check <dir> [--json] [--strict] [--deny <word>]…
                                              pre-ship check of a plugin folder: manifest, engines.node,
@@ -1486,6 +1487,12 @@ usage: timon plugin add <spec> [--yes] [--approve-spawn] [--approver <email>]
 
 ```text
 usage: timon plugin remove <id>
+```
+
+### timon plugin restore id
+
+```text
+usage: timon plugin restore <id>
 ```
 
 ### timon plugin sign dir

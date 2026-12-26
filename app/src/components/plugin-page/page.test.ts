@@ -124,9 +124,9 @@ test('warnings: a missing signature and the refusal of the daemon', () => {
   assert.match(html, /data-testid="page-blocked"[^>]*>No signature\./);
 });
 
-test('uninstalling is offered for a package the person added, never for the product\'s own', () => {
+test('uninstalling is offered for every package, the product\'s own included, never for a module of the core', () => {
   assert.match(paint('acme-mail', 'tab=settings'), /data-testid="page-uninstall"/);
-  assert.doesNotMatch(paint('shipped-thing', 'tab=settings'), /data-testid="page-uninstall"/);
+  assert.match(paint('shipped-thing', 'tab=settings'), /data-testid="page-uninstall"/);
   assert.doesNotMatch(paint('acme-mail', 'tab=settings', { canInstall: false }), /data-testid="page-uninstall"/);
   const module = paint('@timon/memory', 'tab=settings');
   assert.doesNotMatch(module, /data-testid="page-uninstall"|data-tab="permissions"|data-tab="versions"/);

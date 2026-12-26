@@ -67,6 +67,15 @@ function paint(Component: () => ReactElement, value: PluginsArea, query = ''): s
   );
 }
 
+test('an uninstalled plugin of Timon is listed apart, with its way back and no switch', () => {
+  const removed = [{ id: 'shipped', pkg: '@timon-ai/shipped', version: '1.0.0', label: 'Shipped', description: 'Ships with Timon' }];
+  const html = paint(InstalledScreen, area([installedPlugin('on-one', '1.0.0')], { removed }));
+  assert.deepEqual([...html.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]), ['active', 'removed']);
+  assert.match(html, /aria-label="Reinstall Shipped"/);
+  assert.equal(html.match(/role="switch"/g)?.length, 1);
+  assert.doesNotMatch(paint(InstalledScreen, area([installedPlugin('on-one', '1.0.0')], { removed }), 'q=notes'), /data-removed-plugin/);
+});
+
 test('the groups in their order, each row with its one action', () => {
   resetUpdateAllForTests();
   const installed: PluginPublic[] = [
@@ -122,6 +131,16 @@ test('to check is only what does not run although wanted: refused, or waiting fo
   assert.deepEqual(groupInstalled([awaiting]).map((entry) => entry.group), ['attention']);
   assert.equal(attentionReason(awaiting), 'To approve on this computer');
   assert.deepEqual(groupInstalled([{ ...awaiting, state: 'disabled' }]).map((entry) => entry.group), ['disabled']);
+});
+
+test('a built-in plugin this machine cannot run is off and says what is missing', () => {
+  const lacking = { ...installedPlugin('docker-supervision', '0.1.0'), state: 'skipped' as const, reason: 'skipped:dependency', error: 'host capability unavailable: containers' };
+  const [view] = pluginViews([lacking], []);
+  const shipped = { ...view!, card: { ...view!.card, builtin: true } };
+  assert.equal(attentionReason(shipped), 'Needs a container engine on this machine.');
+  assert.deepEqual(groupInstalled([shipped]).map((entry) => entry.group), ['disabled']);
+  assert.deepEqual(groupInstalled([{ ...shipped, card: { ...shipped.card, builtin: false } }]).map((entry) => entry.group), ['attention'],
+    'one the person installed is still to check');
 });
 
 test('the filter reads names, and a name nobody has offers the wider search', () => {

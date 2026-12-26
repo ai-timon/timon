@@ -11,7 +11,7 @@ import { config } from '../../config/load.js';
 import { db, dbApi } from '../../db.js';
 import { exportInChild } from '../../export.js';
 import { isBetaBuild } from '../../license/build-policy.js';
-import { licenseState } from '../../license/runtime.js';
+import { licenseState } from '../../license/index.js';
 import { TIMON_HOME } from '../../paths.js';
 import { resolve, resolveAll, setSetting, settingGroups } from '../../settings.js';
 import { join, resolve as resolvePath, sep } from 'node:path';

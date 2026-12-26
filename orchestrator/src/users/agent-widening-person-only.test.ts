@@ -33,8 +33,9 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 await mountOfficialProviders();
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerKanbanRoutes } = await import('../plugins-bundled/kanban/routes.js');
-const { registerRoutes: registerProjectRoutes } = await import('../plugins-bundled/projects/routes.js');
+await import('../../tests/helpers/board.js');
+const { registerRoutes: registerKanbanRoutes } = await import('../../../plugins/kanban/src/routes.js');
+const { registerProjectRoutes } = await import('../plugins-bundled/agents/project-routes.js');
 const { dbApi } = await import('../db.js');
 const { issueMissionApiToken } = await import('./api-tokens.js');
 const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('./session.js');
