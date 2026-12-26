@@ -35,8 +35,11 @@ On third-party Anthropic-compatible endpoints, Timon turns off Claude Code's Too
 
 - the endpoint answers and accepts the key — the models it lists are proposed alongside the ones you entered;
 - the endpoint answers but refuses the key;
+- the key is a management key, which cannot run a model (OpenRouter only): create a regular API key and use that one;
 - nothing answers at this address;
 - the endpoint answers with another status (often `404`: it has no model listing). The key could not be checked, which does not mean it is wrong.
+
+OpenRouter lists its models to anyone, with or without a valid key. For an OpenRouter address, **Test** therefore makes a second call, to the endpoint that describes the key.
 
 **Add this provider** saves it and opens its page in the list of providers. It is selectable immediately, in every place where you choose a model. On that page, **Models** changes its models, and **Settings** its name, picture and, under **Advanced**, its address and key. Leave the key field empty to keep the saved key. **Remove this provider**, in **Settings**, also deletes its key from the vault.
 
