@@ -2491,6 +2491,7 @@
         "extraDirs?": "readonly { path: string; mode: \"read\" | \"write\"; }[] | undefined",
         "timonMcp?": "boolean | undefined",
         "readOnlyTools?": "boolean | undefined",
+        "promptSuggestions?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
         "oneShot?": "boolean | undefined",
         "userContext?": "boolean | undefined",

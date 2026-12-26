@@ -391,3 +391,77 @@ test('the model chip shows the provider icon before the model icon, hides it whe
     }
   }
 });
+
+test('a suggestion shows only in an empty field, and Tab asks the page to accept it', async () => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
+  const { window } = dom;
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const globals = {
+    window, document: window.document, Node: window.Node, Element: window.Element,
+    HTMLElement: window.HTMLElement, React,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    getComputedStyle: window.getComputedStyle.bind(window),
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  resetSlotsForTests();
+  const { createRoot } = await import('react-dom/client');
+  const { WidgetHost } = await import('@/components/widget-host/widget-host');
+  const root = createRoot(document.querySelector('#root')!);
+  let accepted = 0;
+  let setDraft: (text: string) => void = () => {};
+  function Fixture() {
+    const draft = useComposerDraftStore('suggestion-fixture');
+    setDraft = (text) => draft.set(text, { store: false });
+    const value = {
+      agent: { name: 'nova', model: 'sonnet', kind: 'live', status: 'idle' },
+      liveStats: { model: null },
+      currentMissionId: null,
+      effBackend: 'claude',
+      effModel: 'sonnet',
+      draft, setInput: draft.set, quotes: [], setQuotes: () => {}, allSkills: [],
+      placeholder: 'Write a message',
+      thinking: false,
+      promptSuggestion: 'run the tests',
+      acceptPromptSuggestion: () => { accepted += 1; },
+      dismissPromptSuggestion: () => {},
+      send: () => {},
+      taRef: React.useRef<HTMLTextAreaElement>(null),
+      threadRef: React.useRef<HTMLDivElement>(null),
+      fileRef: React.useRef<HTMLInputElement>(null),
+      pendingImages: [],
+      pendingFiles: [],
+      audioLevels: [],
+      gptLive: null,
+    } as unknown as ChatComposerPageValue;
+    return React.createElement(ChatComposerSlot, { value });
+  }
+  const input = () => document.querySelector<HTMLTextAreaElement>('textarea')!;
+  const tab = async () => {
+    const event = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    await React.act(async () => { input().dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  try {
+    await React.act(async () => { root.render(React.createElement(WidgetHost, null, React.createElement(Fixture))); });
+    assert.equal(input().placeholder, 'run the tests');
+    assert.equal(await tab(), true);
+    assert.equal(accepted, 1);
+
+    await React.act(async () => { setDraft('my own words'); });
+    assert.equal(input().placeholder, 'Write a message');
+    assert.equal(await tab(), false, 'Tab keeps its usual meaning once the field has text');
+    assert.equal(accepted, 1);
+  } finally {
+    await React.act(async () => root.unmount());
+    window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});
