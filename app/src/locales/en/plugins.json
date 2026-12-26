@@ -720,6 +720,7 @@
         "backends": "Read or add AI providers",
         "workflows": "Read or run workflows",
         "transports": "Add a way to carry messages",
+        "contracts": "Work with other plugins through a shared contract",
         "connections": "Read or manage connections to outside services",
         "webhooks": "Receive calls from outside services",
         "agents": "Read or manage agents",

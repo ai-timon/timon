@@ -3,7 +3,7 @@ title: Business events, workflow nodes and messaging
 sidebar_position: 14.55
 ---
 
-Your plugin can feed Timon's workflows with events from another system, add nodes to the workflow editor, and connect a messaging service so that an outside message starts a mission and the agent's answer goes back. Requires `apiVersion: 3`. The complete template is `examples/plugin-webhook-bridge` ([cookbook](examples.md#webhook-bridge)).
+Your plugin can feed Timon's workflows with events from another system, add nodes to the workflow editor, and connect a messaging service so that an outside message starts a mission and the agent's answer goes back. Requires `apiVersion: 3`. The complete template is `examples/plugin-webhook-bridge` ([cookbook](examples.md#webhook-bridge)). To ask another plugin for an answer rather than announce an event, see [Contracts between plugins](contracts.md).
 
 | Call | Permission |
 | --- | --- |

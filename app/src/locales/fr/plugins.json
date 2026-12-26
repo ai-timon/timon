@@ -720,6 +720,7 @@
         "backends": "Lire ou ajouter des fournisseurs d'IA",
         "workflows": "Lire ou lancer des workflows",
         "transports": "Ajouter un moyen d'acheminer des messages",
+        "contracts": "Travailler avec d'autres plugins par un contrat commun",
         "connections": "Lire ou gérer des connexions à des services extérieurs",
         "webhooks": "Recevoir des appels de services extérieurs",
         "agents": "Lire ou gérer des agents",

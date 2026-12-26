@@ -595,6 +595,7 @@
         "backends": "读取或添加 AI 提供商",
         "workflows": "读取或运行工作流",
         "transports": "添加一种消息传递方式",
+        "contracts": "通过共同的契约与其他插件协作",
         "connections": "读取或管理与外部服务的连接",
         "webhooks": "接收外部服务的调用",
         "agents": "读取或管理代理",

@@ -437,6 +437,7 @@
         "backends": "Czytać lub dodawać dostawców AI",
         "workflows": "Czytać lub uruchamiać przepływy pracy",
         "transports": "Dodać sposób przenoszenia wiadomości",
+        "contracts": "Współpracować z innymi wtyczkami przez wspólny kontrakt",
         "connections": "Czytać lub zarządzać połączeniami z usługami zewnętrznymi",
         "webhooks": "Odbierać wywołania z usług zewnętrznych",
         "agents": "Czytać lub zarządzać agentami",

@@ -437,6 +437,7 @@
         "backends": "AI-aanbieders lezen of toevoegen",
         "workflows": "Workflows lezen of uitvoeren",
         "transports": "Een manier toevoegen om berichten te vervoeren",
+        "contracts": "Met andere plugins samenwerken via een gedeeld contract",
         "connections": "Verbindingen met externe diensten lezen of beheren",
         "webhooks": "Oproepen van externe diensten ontvangen",
         "agents": "Agents lezen of beheren",

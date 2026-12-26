@@ -1,5 +1,5 @@
 {
-  "apiVersion": 38,
+  "apiVersion": 39,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -458,6 +458,35 @@
       "type": "function",
       "arity": 3,
       "since": 7
+    },
+    "contracts": {
+      "type": "object",
+      "since": 39
+    },
+    "contracts.call": {
+      "type": "function",
+      "arity": 5,
+      "since": 39
+    },
+    "contracts.define": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
+    "contracts.implement": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.implementers": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.onImplementersChange": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
     },
     "docs": {
       "type": "object",
@@ -4611,6 +4640,7 @@
         "mcpServers?": "PluginMcpServerDecl[] | undefined",
         "migrations?": "string | undefined",
         "listens?": "string[] | undefined",
+        "implements?": "string[] | undefined",
         "google?": "PluginGoogleDecl | undefined",
         "routes?": "PluginRoutesDecl | undefined",
         "license": "{ required: boolean; features?: string[] | undefined; }"

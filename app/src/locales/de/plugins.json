@@ -437,6 +437,7 @@
         "backends": "KI-Anbieter lesen oder hinzufügen",
         "workflows": "Workflows lesen oder ausführen",
         "transports": "Einen Weg zur Nachrichtenübermittlung hinzufügen",
+        "contracts": "Mit anderen Plugins über einen gemeinsamen Vertrag zusammenarbeiten",
         "connections": "Verbindungen zu externen Diensten lesen oder verwalten",
         "webhooks": "Aufrufe externer Dienste empfangen",
         "agents": "Agenten lesen oder verwalten",

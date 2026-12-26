@@ -186,6 +186,107 @@ export type PluginWorkflows = {
 
 export type PluginTransports = { register(definition: PluginTransportDefinition): () => void };
 
+/**
+ * API 39. A contract one plugin owns and others implement, e.g. an `exporter`
+ * contract with one plugin per file format. The host names it
+ * `<owner>:<name>@<version>`: an implementer names the owner, and the owner
+ * never has to name an implementer.
+ */
+export type PluginContractDefinition = PluginIntegrationDefinition & {
+  /** What an implementer can be asked to do: 1 to 64 distinct names, e.g. `['describe', 'export']`. */
+  operations: readonly string[];
+  /** Validates every request, before the implementer sees it. */
+  requestSchema: PluginIntegrationSchema;
+  /** Validates every reply, before the owner sees it. */
+  replySchema: PluginIntegrationSchema;
+  /** Ceiling of each call, 1 to 300000 ms. Default 30000. */
+  timeoutMs?: number;
+  /** Calls one implementer may serve at the same time, 1 to 16. Default 4. One more is refused with `busy`. */
+  concurrency?: number;
+};
+
+/** What the host tells an implementer about a call. `identity` is the account the call acts for. */
+export type PluginContractCallContext = PluginIntegrationCallContext & {
+  /** Full contract name, `<owner>:<name>@<version>`. */
+  readonly contract: string;
+  /** Always the contract's owner: stamped by the host, never read from the request. */
+  readonly callerPluginId: string;
+  /** One of the contract's `operations`. */
+  readonly operation: string;
+};
+
+/** Runs inside the account the call acts for. Stop when `context.signal` aborts: the reply is dropped by then. */
+export type PluginContractHandler = (
+  context: PluginContractCallContext,
+  request: PluginJsonValue,
+) => PluginJsonValue | Promise<PluginJsonValue>;
+
+/** An implementer the account of the call may use. */
+export type PluginContractImplementer = {
+  readonly pluginId: string;
+  /** The `label` of its manifest. */
+  readonly label: string | null;
+  /** `false` while it serves as many calls as the contract allows: a call now would be refused with `busy`. */
+  readonly ready: boolean;
+};
+
+/**
+ * The `code` of a refused or failed contract call.
+ *
+ * - `invalid`: the contract name, the operation, an option or the request does not pass;
+ * - `not_found`: the contract is not defined, or this implementer does not implement it now;
+ * - `forbidden`: the caller does not own the contract, the account is missing, or it may not use both plugins;
+ * - `timeout`: no reply in time;
+ * - `unloaded`: one of the two plugins stopped during the call;
+ * - `busy`: the implementer already serves as many calls as the contract allows;
+ * - `failed`: the implementer threw, or its reply does not pass `replySchema`. The
+ *   implementer's own message stays in Timon's log.
+ */
+export type PluginContractErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'timeout' | 'unloaded' | 'busy' | 'failed';
+
+/**
+ * API 39. Calls from the plugin that owns a contract to one implementer it
+ * chose. Requests and replies are JSON within 256 KiB and 32 levels, and never
+ * reach business events, workflows or triggers. Put no secret in them: each
+ * plugin keeps its own.
+ */
+export type PluginContracts = {
+  /** Owner side, `contracts:define`. Returns the function that withdraws the contract, which stops its calls. */
+  define(definition: PluginContractDefinition): () => void;
+  /**
+   * Owner side. The implementers the account may use: the account of the
+   * request, or `ownerUserId` in a job (`contracts:call:users`).
+   */
+  implementers(contract: string, options?: { ownerUserId?: string }): Promise<PluginContractImplementer[]>;
+  /**
+   * Owner side. Calls exactly the `implementer` named, never another one in its
+   * place. The account must be active and allowed to use both plugins. A job
+   * names it in `ownerUserId` (`contracts:call:users`); a request can only name
+   * its own. A failure throws an error with a `PluginContractErrorCode` in
+   * `code`; aborting `signal` rejects with the signal's own reason.
+   * `timeoutMs` can only shorten the contract's.
+   */
+  call(
+    contract: string,
+    implementer: string,
+    operation: string,
+    request: PluginJsonValue,
+    options?: { ownerUserId?: string; timeoutMs?: number; signal?: AbortSignal },
+  ): Promise<PluginJsonValue>;
+  /**
+   * Implementer side, `contracts:implement`: signed plugins, or unsigned ones in
+   * developer mode. The manifest lists the contract in `implements`. Works
+   * before the owner defines it. Returns the function that stops implementing it.
+   */
+  implement(contract: string, handler: PluginContractHandler): () => void;
+  /**
+   * Owner side. Called after an implementer of the contract appears, goes or
+   * reloads, outside any request: call `implementers` again. Returns the
+   * function that stops listening.
+   */
+  onImplementersChange(contract: string, listener: () => void): () => void;
+};
+
 export type PluginConnections = {
   create(input: PluginConnectionInput): Promise<PluginMessagingConnection>;
   get(id: string): Promise<PluginMessagingConnection | undefined>;

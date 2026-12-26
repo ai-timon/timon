@@ -437,6 +437,7 @@
         "backends": "Ler ou adicionar provedores de IA",
         "workflows": "Ler ou executar workflows",
         "transports": "Adicionar um meio de transportar mensagens",
+        "contracts": "Trabalhar com outros plugins por um contrato comum",
         "connections": "Ler ou gerenciar conexões com serviços externos",
         "webhooks": "Receber chamadas de serviços externos",
         "agents": "Ler ou gerenciar agentes",

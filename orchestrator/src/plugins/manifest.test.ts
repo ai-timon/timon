@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from '../brand.js';
 import {
-  readManifest, PLUGIN_API_VERSION, SLOT_API_VERSIONS, ALLOWED_INJECT, PLUGIN_PERMISSIONS, SENSITIVE_PLUGIN_PERMISSIONS, ORDINARY_PLUGIN_PERMISSIONS,
+  readManifest, PLUGIN_API_VERSION, SLOT_API_VERSIONS, ALLOWED_INJECT, PLUGIN_PERMISSIONS, SENSITIVE_PLUGIN_PERMISSIONS, ORDINARY_PLUGIN_PERMISSIONS, SIGNED_ONLY_PLUGIN_PERMISSIONS,
   dictationEgressLines, PluginManifestSchema, PLUGIN_KINDS,
   PROVIDER_CREDENTIAL_DIRS_MAX, PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX, PROVIDER_CREDENTIAL_DIRS_API_VERSION,
   PRESENTATION_API_VERSION, PRESENTATION_FIELDS,
@@ -961,6 +961,35 @@ test('business events between plugins need API 22: a released host 21 refuses th
   }
   // The business events of API 3 stay open to a plugin that declared 3.
   assert.ok(readManifest(pkg({ apiVersion: 3, permissions: ['events:register', 'events:publish'] })).ok);
+});
+
+test('contracts between plugins need API 39, and implements needs its permission', () => {
+  const names = ['acme-notes:exporter@1', 'acme-notes:exporter@2'];
+  for (const permission of ['contracts:define', 'contracts:implement', 'contracts:call:users']) {
+    assert.match(refusal(pkg({ apiVersion: 38, permissions: [permission] })),
+      new RegExp(`permission \`${permission}\` needs \`apiVersion: 39\` or later`));
+    assert.ok(readManifest(pkg({ apiVersion: 39, permissions: [permission] })).ok);
+  }
+  assert.match(refusal(pkg({ apiVersion: 38, implements: names })), /`implements` needs `apiVersion: 39` or later/);
+  assert.match(refusal(pkg({ apiVersion: 39, implements: names })), /`implements` requires permission `contracts:implement`/);
+  const res = readManifest(pkg({ apiVersion: 39, permissions: ['contracts:implement'], implements: names }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.deepEqual(res.manifest.implements, names);
+  for (const bad of [['exporter'], ['acme-notes:exporter'], ['acme-notes:exporter@0'], ['acme-notes:*@1'], ['Acme:exporter@1'], [names[0], names[0]], 'acme-notes:exporter@1',
+    Array.from({ length: 51 }, (_, i) => `acme-notes:exporter@${i + 1}`)]) {
+    refusal(pkg({ apiVersion: 39, permissions: ['contracts:implement'], implements: bad }));
+  }
+  // Older manifests carry no trace of the field.
+  const old = readManifest(pkg({ apiVersion: 38 }));
+  assert.ok(old.ok && old.manifest.implements === undefined);
+});
+
+test('implementing and calling for a named account are sensitive, and implementing is for signed plugins', () => {
+  const sensitive: readonly string[] = SENSITIVE_PLUGIN_PERMISSIONS;
+  assert.ok(!sensitive.includes('contracts:define'));
+  assert.ok(sensitive.includes('contracts:implement'));
+  assert.ok(sensitive.includes('contracts:call:users'));
+  assert.deepEqual([...SIGNED_ONLY_PLUGIN_PERMISSIONS], ['contracts:implement']);
 });
 
 test('ctx.google needs API 22, the sensitive google:use permission and a google block, together', () => {

@@ -48,6 +48,9 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `events:register`, `events:publish` | Register and publish business events |
 | `events:listen` | **Sensitive.** Needs `apiVersion: 22`. Listen to the business events another plugin publishes, listed in the manifest's `listens` ([Listening to another plugin's events](integrations.md#listening-to-another-plugins-events)) |
 | `events:publish:users` | **Sensitive.** Needs `apiVersion: 22`. Publish a business event under a named account's identity from a background job. Also requires `events:publish` |
+| `contracts:define` | Needs `apiVersion: 39`. Define a contract other plugins implement, list its implementers and call the one you choose ([Contracts between plugins](contracts.md)) |
+| `contracts:implement` | **Sensitive.** Needs `apiVersion: 39`. Implement a contract of another plugin, listed in the manifest's `implements`. Signed plugins only, or [developer mode](testing.md#developer-admission) ([Implement a contract](contracts.md#implement-a-contract)) |
+| `contracts:call:users` | **Sensitive.** Needs `apiVersion: 39`. List the implementers and call one for a named account from a background job. Also requires `contracts:define` ([Which account a call acts for](contracts.md#which-account-a-call-acts-for)) |
 | `workflows:triggers:register`, `workflows:executors:register` | Workflow extension callbacks |
 | `transports:register` | **Sensitive.** Messaging transport registration |
 | `connections:read`, `connections:write` | Integration connections |
@@ -131,6 +134,8 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `connections:users:write` | Opens an approved network destination for the plugin during a superadmin's browser request. |
 | `events:listen` | Receives the business events another plugin publishes, with their payload: reading that plugin's data. |
 | `events:publish:users` | Publishes business events under another account's identity, so that account's workflows, triggers and listeners receive them. |
+| `contracts:implement` | Receives the requests of the plugin that owns the contract, and acts for the account behind each one. |
+| `contracts:call:users` | Calls other plugins under a named account's identity, with nobody signed in. |
 | `accounts:read` | Lists accounts. |
 | `accounts:manage` | Disables accounts, shares subscription accounts. |
 | `plugins:read` | Which plugins and modules are installed, and in what state. |
