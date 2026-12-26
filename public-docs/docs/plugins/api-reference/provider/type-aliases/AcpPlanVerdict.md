@@ -5,13 +5,20 @@
 
 > **AcpPlanVerdict** = `object`
 
-`note`: what the person typed beside their verdict, `null` when nothing.
+`note`: what the person typed beside their verdict, `null` when nothing. `choice`: the id of the approach
+approved, when the plan offered `choices` (absent otherwise, and on a rejection).
 
 ## Properties
 
 ### approved
 
 > `readonly` **approved**: `boolean`
+
+***
+
+### choice?
+
+> `readonly` `optional` **choice?**: `string`
 
 ***
 

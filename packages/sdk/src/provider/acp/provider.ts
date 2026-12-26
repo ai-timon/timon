@@ -27,7 +27,7 @@ import type { BuildSpawnOpts } from '../types.js';
 import type { ModelsStrategy } from '../engine/definition.js';
 import type { AcpConversation } from './conversation-transport.js';
 import type { AcpSignIn } from './auth.js';
-import type { AcpExtensionHandler } from './extensions.js';
+import type { AcpExtensionHandler, AcpPermissionHook } from './extensions.js';
 import type { PermissionMode } from '../permission-models.js';
 /** What a plugin writes for an ACP agent. */
 export type AcpAgentSpec = {
@@ -59,8 +59,10 @@ export type AcpAgentSpec = {
     /**
      * Ask the agent itself for its models (`session/new`; needs `services.binary`): which models
      * opencode or Hermes offer depends on the account and on what the user configured, so a list
-     * written in the product is right for nobody. The probe leaves an EMPTY session in the agent's
-     * own history — hence a 12 h cache and a start in Timon's home, not in a project.
+     * written in the product is right for nobody. The probe deletes its session once read when the
+     * agent announces `sessionCapabilities.delete` (closes it with only `close`); otherwise it leaves
+     * an EMPTY session in the agent's own history — hence a 12 h cache and a start in Timon's home,
+     * not in a project.
      */
     readonly modelProbe?: 'session-new';
     /**
@@ -104,6 +106,15 @@ export type AcpAgentSpec = {
      */
     readonly extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
     /**
+     * A permission request this provider recognises as its agent's own and answers itself, before the
+     * daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
+     * "revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
+     * and the cards, and returns the option to pick, or `null` for a request that is not its own (the
+     * daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
+     * uses.
+     */
+    readonly permissionRequest?: AcpPermissionHook;
+    /**
      * API 20 — when the agent is declared the session's HTTP MCP servers (ACP's `McpServerHttp`). `'announced'`, the
      * default: only once it announced `agentCapabilities.mcpCapabilities.http` at `initialize`, since an entry an agent
      * refuses fails the whole `session/new`; the daemon then never runs a stdio server behind its relay for this
@@ -119,6 +130,37 @@ export type AcpAgentSpec = {
      * 1.5.25: about 57 KB for all servers together). Passed to `services.mcp` as `compactCatalog`.
      */
     readonly mcpCatalog?: 'full' | 'compact';
+    /**
+     * How the agent compacts its own session in place (`SessionStrategy.compact`), for an agent that takes a
+     * command as the text of a `session/prompt` (Kimi Code's `/compact`). Absent = no native compaction:
+     * Timon summarizes the conversation and forks a new mission.
+     */
+    readonly compact?: AcpCompact;
+};
+/**
+ * Native compaction of an ACP agent. The protocol has no compaction event, so the agent's own words are
+ * the only sign it compacted: `notice` reads them.
+ */
+export type AcpCompact = {
+    /** The text of the turn that makes the agent compact (`/compact`). It is sent alone, Timon's instructions never in front of it. */
+    readonly command: string;
+    /**
+     * What the agent's words say of the compaction: every text it sent since the command, joined, each time it
+     * says more. `running` keeps the turn open past the agent's reply, for an agent that answers at once and
+     * compacts in the background (Kimi Code); `done` ends it with a `system/compact_boundary`, the context gauge
+     * dropping to `postTokens`; `failed` ends it without one; null = nothing said yet about it. A turn that ends
+     * on null or `failed` is a compaction that did not happen.
+     */
+    notice(text: string): AcpCompactNotice | null;
+};
+export type AcpCompactNotice = {
+    readonly state: 'running';
+} | {
+    readonly state: 'done';
+    readonly preTokens?: number;
+    readonly postTokens?: number;
+} | {
+    readonly state: 'failed';
 };
 /** What the session needs: the MCP servers of the mission, and for a `'session-new'` model probe the declared program's pipes. */
 export type AcpProviderServices = {

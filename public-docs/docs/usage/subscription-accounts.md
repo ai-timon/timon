@@ -5,7 +5,7 @@ sidebar_position: 9
 
 A subscription account lets Timon use **several subscriptions of the same provider** side by side: a personal and a work Claude plan, two ChatGPT plans for Codex, or one plan per person on a shared installation. Each account is its own choice in every model selector (`Claude · Perso`), next to the provider's plain entry.
 
-Accounts exist for **Claude** and **Codex**, the two providers that sign in through their own command-line tool. Providers you added yourself, and profiles that use an API key, have a single sign-in.
+Accounts exist for **Claude**, **Codex** and **Kimi Code**, the providers that sign in through their own command-line tool. Providers you added yourself, and profiles that use an API key, have a single sign-in.
 
 :::note One rule to remember
 A mission never moves to another subscription on its own. If its account is signed out, out of quota or deleted, the mission fails with that reason; it is never silently run on someone else's plan. The one exception is the orchestrator piloting a series: it may move to another of **your own** connections (see [Quotas, fallback and Auto switch](#quotas-fallback-and-auto-switch)).
@@ -17,7 +17,7 @@ Open **Settings → AI models → Providers**, choose the provider, then **Add a
 
 | Field | What it is |
 |---|---|
-| **Provider** | Claude or Codex. Only providers whose command-line tool is installed on the Timon machine are offered. |
+| **Provider** | Claude, Codex or Kimi Code. Only providers whose command-line tool is installed on the Timon machine are offered. |
 | **Name** | The label shown in the selectors, for example `Perso` or `Work`. Up to 60 characters; unique for a provider and an owner, whatever the capitals. |
 | **For** | Who owns the account: **Me**, another user, or **The instance** (see [Instance accounts](#instance-accounts)). Only administrators see this field; for everyone else the account is always their own. |
 
@@ -29,10 +29,11 @@ The sign-in runs **on the machine where Timon runs**, while you stay in your own
 
 - **Claude**: open the sign-in page, sign in with the subscription this account is for, then paste the code shown on the last page (or the address of that page) and choose **Finish sign-in**.
 - **Codex**: open the sign-in page and enter the one-time code Timon shows. Timon finishes on its own once you confirm there.
+- **Kimi Code**: the same, with the code Kimi shows: open the sign-in page, sign in with the Kimi account this account is for and confirm the code. See [Kimi Code](kimi-code.md#several-kimi-accounts).
 
 Good to know:
 
-- The sign-in belongs to the browser session that started it. Another session, even yours, cannot see or finish it. It stops after 10 minutes (15 for Codex), when you **Cancel the sign-in**, or when you leave the pane.
+- The sign-in belongs to the browser session that started it. Another session, even yours, cannot see or finish it. It stops after 10 minutes (15 for Codex and Kimi Code), when you **Cancel the sign-in**, or when you leave the pane.
 - The code you paste is sent in the request body, never in an address, and is never shown back or logged.
 - Once it succeeds, the row shows **Signed in as** the address of the subscription. Only the account's owner and administrators see that address; a user the account was assigned to does not.
 - **Timon refuses a subscription that is already signed in under another account** on the machine: one subscription, one account.

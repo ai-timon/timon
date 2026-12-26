@@ -28,6 +28,7 @@ const {
 } = await import('../../backends/accounts.js');
 const { normalizeLoginCode, resetAccountLogins, setLoginOptions } = await import('../../backends/account-login.js');
 const { dbApi } = await import('../../db.js');
+const { inactiveProfiles } = await import('../../backends/registry.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
 const { issueMissionApiToken } = await import('../../users/api-tokens.js');
 
@@ -255,7 +256,9 @@ test('a user signs their account in by pasting the code; nothing secret leaves',
   assert.ok(!logged.some((line) => line.includes(CODE) || line.includes('Secr3t')), 'the code never reaches a log');
 
   const page = (await call('GET', '/api/backends/accounts', { cookie: ada })).json;
-  assert.deepEqual([...(page.backends as string[])].sort(), ['claude', 'codex'], 'where an account can be added');
+  // Kimi Code takes accounts too, but its profile needs its binary: listed only where `kimi` is installed.
+  const kimiInstalled = !inactiveProfiles().some((entry) => entry.id === 'kimi-code');
+  assert.deepEqual([...(page.backends as string[])].sort(), ['claude', 'codex', ...(kimiInstalled ? ['kimi-code'] : [])], 'where an account can be added');
   const listed = page.accounts as { id: string; connected: boolean; identity: string }[];
   const mine = listed.find((a) => a.id === adaPerso)!;
   assert.equal(mine.connected, true);

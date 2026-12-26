@@ -39,6 +39,8 @@ const rigs: Rig[] = [];
 type LaunchOptions = Partial<Omit<DriverOptions, 'io' | 'host'>> & {
   env?: Record<string, string>;
   decide?: (req: PermissionRequest) => Promise<PermissionDecision>;
+  /** Called inside `emit`, as the runner reacts to an event. */
+  onEvent?: (ev: NormalizedEvent, driver: InstanceType<typeof AcpSessionDriver>) => void;
 };
 
 function launch(over: LaunchOptions = {}): Rig {
@@ -50,11 +52,11 @@ function launch(over: LaunchOptions = {}): Rig {
   const events: NormalizedEvent[] = [];
   const asks: PermissionRequest[] = [];
   let closes = 0;
-  const { env: _env, decide, ...rest } = over;
-  const driver = new AcpSessionDriver({
+  const { env: _env, decide, onEvent, ...rest } = over;
+  const driver: InstanceType<typeof AcpSessionDriver> = new AcpSessionDriver({
     io: { stdin: child.stdin!, stdout: child.stdout! },
     host: {
-      emit: (ev) => { events.push(ev); },
+      emit: (ev) => { events.push(ev); onEvent?.(ev, driver); },
       requestPermission: async (req) => {
         asks.push(req);
         return decide ? decide(req) : { allow: true };
@@ -245,6 +247,15 @@ test('options with no `kind` are answered by their ids, hyphenated as Cursor wri
   assert.equal(said(refused.events), 'selected:reject-once');
 });
 
+test('several ways to allow always are still a grant: the Allow/Deny card, its Allow the one allow-once', async () => {
+  const { driver, events, asks } = launch({ decide: async () => ({ allow: true }) });
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('permservers');
+  assert.equal(asks.length, 1);
+  assert.equal(said(events), 'selected:proceed_once');
+});
+
 test('an allow-always-only ask is never turned into a standing grant: the agent is told cancelled', async () => {
   const { driver, events } = launch({ decide: async () => ({ allow: true }) });
   await driver.start();
@@ -408,6 +419,54 @@ test('the MCP servers are handed to session/new as given', async () => {
   assert.deepEqual(JSON.parse(said(events)), servers);
 });
 
+/** What each session method received as `additionalDirectories`, as the fake agent reports it. */
+async function seenDirs(rig: Rig): Promise<Record<string, unknown>> {
+  rig.events.length = 0;
+  await rig.driver.prompt('dirs');
+  return JSON.parse(said(rig.events)) as Record<string, unknown>;
+}
+
+const DIRS = [join(TMP_HOME, 'shared'), join(TMP_HOME, 'notes')];
+
+test('an agent that announces additionalDirectories gets the folders in session/new', async () => {
+  const rig = launch({ additionalDirectories: DIRS, env: { FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  await rig.driver.start();
+  assert.deepEqual(await seenDirs(rig), { 'session/new': DIRS });
+});
+
+test('an agent that does not announce additionalDirectories never sees the field', async () => {
+  const rig = launch({ additionalDirectories: DIRS });
+  await rig.driver.start();
+  assert.deepEqual(await seenDirs(rig), { 'session/new': 'absent' });
+});
+
+test('no folder to add: the field is left out, even for an agent that takes it', async () => {
+  const rig = launch({ additionalDirectories: [], env: { FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  await rig.driver.start();
+  assert.deepEqual(await seenDirs(rig), { 'session/new': 'absent' });
+});
+
+test('a reopened session is not sent the folders: the agent keeps those it was created with', async () => {
+  const rig = launch({ resumeSession: 'old-dirs', additionalDirectories: DIRS, env: { FAKE_ACP_RESUME: '1', FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  const info = await rig.driver.start();
+  assert.equal(info.resumed, true);
+  assert.deepEqual(await seenDirs(rig), { 'session/resume': 'absent' });
+
+  const loaded = launch({ resumeSession: 'old-dirs', additionalDirectories: DIRS, env: { FAKE_ACP_ADDITIONAL_DIRS: '1' } });
+  await loaded.driver.start();
+  assert.deepEqual(await seenDirs(loaded), { 'session/load': 'absent' });
+});
+
+test('a session the agent no longer has starts afresh, with the folders', async () => {
+  const rig = launch({
+    resumeSession: 'gone', additionalDirectories: DIRS,
+    env: { FAKE_ACP_ADDITIONAL_DIRS: '1', FAKE_ACP_LOAD_FAIL: '1' },
+  });
+  const info = await rig.driver.start();
+  assert.equal(info.resumed, false);
+  assert.deepEqual(await seenDirs(rig), { 'session/new': DIRS });
+});
+
 test('the configured model is selected when the session does not already run it', async () => {
   const { driver, events } = launch({ model: 'b' });
   await driver.start();
@@ -516,6 +575,20 @@ test('setModel switches between turns and refuses during one', async () => {
   assert.equal(await driver.setModel!('a'), false);
   await driver.cancel();
   await turn;
+});
+
+test('the turn is over when its result is handed on: a switch the runner makes there goes through', async () => {
+  let atResult: Promise<boolean> | null = null;
+  const { driver, events } = launch({
+    onEvent: (ev, d) => { if (ev.type === 'result' && atResult === null) atResult = d.setModel!('b'); },
+  });
+  await driver.start();
+  await driver.prompt('hello');
+  assert.ok(atResult, 'the turn handed on a result');
+  assert.equal(await atResult, true);
+  events.length = 0;
+  await driver.prompt('model');
+  assert.equal(said(events), 'model:b');
 });
 
 test('the thinking level is selected after the model, through the config option', async () => {

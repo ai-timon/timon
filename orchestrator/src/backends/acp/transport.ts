@@ -111,6 +111,16 @@ export type AcpPermissionHandler = (
 /** Cf. `AcpTransportOptions.onExtensionRequest`. */
 export type AcpExtensionRequestHandler = (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
 
+/** The answer to `elicitation/create`: the form filled in (`accept`), refused (`decline`), or dropped (`cancel`). */
+export type AcpElicitationResponse =
+  | { action: 'accept'; content: Record<string, string | number | boolean | string[]> }
+  | { action: 'decline' }
+  | { action: 'cancel' };
+
+/** Cf. `AcpTransportOptions.onElicitationRequest`. `params` is what the agent sent, an object but
+ *  otherwise unchecked. */
+export type AcpElicitationHandler = (params: AcpRecord, signal: AbortSignal) => Promise<AcpElicitationResponse>;
+
 /* ── Options ────────────────────────────────────────────────────────────── */
 
 export type AcpSpawnFn = (name: string, args: string[], opts: SpawnOptions) => ChildProcess;
@@ -135,6 +145,10 @@ export type AcpTransportOptions = {
   /** Answers one of `extensionMethods`: the value is the `result`, a throw a generic error. `signal`
    *  aborts when the turn is cancelled or the transport dies. */
   onExtensionRequest?: AcpExtensionRequestHandler;
+  /** Answers `elicitation/create` (a form the agent asks the person to fill in). Present = `initialize`
+   *  announces `elicitation.form`; absent = neither the capability nor the method. Throwing, rejecting or
+   *  an answer of no known shape = `decline`: an error would have the agent ask a second way. */
+  onElicitationRequest?: AcpElicitationHandler;
   /** Default budget of a request, ms. Default 30 000. */
   requestTimeoutMs?: number;
   /** Budget of `session/prompt`, ms. Default none: a turn legitimately runs for
@@ -230,7 +244,25 @@ type Inflight = {
   answered: boolean;
   /** An extension request: its handler writes the reply, a cancel only tells it to stop waiting. */
   extension?: boolean;
+  /** What a cancel answers at once, for a request of the protocol's own (a permission, an elicitation). */
+  cancelled?: unknown;
 };
+
+function isElicitationValue(v: unknown): v is string | number | boolean | string[] {
+  return typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))
+    || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
+}
+
+/** An answer the protocol knows, or `decline`: an `accept` whose content is not a flat map of values is not one. */
+function validElicitation(got: unknown): AcpElicitationResponse {
+  const r = asRecord(got);
+  if (r?.action === 'decline' || r?.action === 'cancel') return { action: r.action };
+  const content = asRecord(r?.content);
+  if (r?.action === 'accept' && content && Object.values(content).every(isElicitationValue)) {
+    return { action: 'accept', content: content as Record<string, string | number | boolean | string[]> };
+  }
+  return { action: 'decline' };
+}
 
 /** After a cancel, how long an extension handler has to answer before the agent is answered for it. */
 const EXTENSION_ABORT_GRACE_MS = 5_000;
@@ -309,6 +341,7 @@ export class AcpTransport {
       io: { stdin: proc.stdin, stdout: proc.stdout },
       onSessionUpdate: opts.onSessionUpdate,
       onPermissionRequest: opts.onPermissionRequest,
+      onElicitationRequest: opts.onElicitationRequest,
       requestTimeoutMs: opts.requestTimeoutMs,
       promptTimeoutMs: opts.promptTimeoutMs,
       maxLineBytes: opts.maxLineBytes,
@@ -438,6 +471,15 @@ export class AcpTransport {
       void this.answerPermission(id, req);
       return;
     }
+    if (method === 'elicitation/create' && this.opts.onElicitationRequest) {
+      const p = asRecord(params);
+      if (!p) {
+        this.reply(id, undefined, { code: RPC_INVALID_PARAMS, message: 'invalid elicitation/create params' });
+        return;
+      }
+      void this.answerElicitation(id, p);
+      return;
+    }
     if (this.opts.onExtensionRequest && this.opts.extensionMethods?.has(method)) {
       void this.answerExtension(id, method, params);
       return;
@@ -450,7 +492,7 @@ export class AcpTransport {
   }
 
   private async answerPermission(id: JsonRpcId, req: AcpPermissionRequest): Promise<void> {
-    const slot: Inflight = { sessionId: req.sessionId, abort: new AbortController(), answered: false };
+    const slot: Inflight = { sessionId: req.sessionId, abort: new AbortController(), answered: false, cancelled: { outcome: { outcome: 'cancelled' } } };
     this.inflight.set(id, slot);
     let response: AcpPermissionResponse = { outcome: 'cancelled' };
     try {
@@ -465,6 +507,23 @@ export class AcpTransport {
     if (slot.answered) return; // cancel or death already answered the agent
     slot.answered = true;
     this.reply(id, { outcome: response });
+  }
+
+  private async answerElicitation(id: JsonRpcId, params: AcpRecord): Promise<void> {
+    // A form scoped to a request rather than a session names none: any cancel then stops it.
+    const named = params.sessionId;
+    const slot: Inflight = { sessionId: typeof named === 'string' ? named : null, abort: new AbortController(), answered: false, cancelled: { action: 'cancel' } };
+    this.inflight.set(id, slot);
+    let response: AcpElicitationResponse = { action: 'decline' };
+    try {
+      response = validElicitation(await this.opts.onElicitationRequest!(params, slot.abort.signal));
+    } catch {
+      this.callbackErrors += 1;
+    }
+    this.inflight.delete(id);
+    if (slot.answered) return;
+    slot.answered = true;
+    this.reply(id, response);
   }
 
   private async answerExtension(id: JsonRpcId, method: string, params: unknown): Promise<void> {
@@ -553,12 +612,17 @@ export class AcpTransport {
 
   /* ── ACP client methods ──────────────────────────────────────────────── */
 
-  /** Handshake. Advertises NO client capability (no fs, no terminal): the
-   *  agent works with its own tools and never asks us for either. */
+  /** Handshake. No fs, no terminal: the agent works with its own tools and
+   *  never asks us for either. Form elicitation only when a handler answers it
+   *  (the session driver; a probe has nobody to ask). */
   async initialize(): Promise<AcpRecord> {
     const result = await this.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+      clientCapabilities: {
+        fs: { readTextFile: false, writeTextFile: false },
+        terminal: false,
+        ...(this.opts.onElicitationRequest ? { elicitation: { form: {} } } : {}),
+      },
       clientInfo: { name: 'timon', version: this.opts.clientVersion ?? 'dev' },
     });
     const r = asRecord(result);
@@ -574,7 +638,7 @@ export class AcpTransport {
 
   /** Full `session/new` result (`configOptions`, `models`, `modes`… stay the
    *  dialect's to read) with the session id checked. */
-  async newSession(params: { cwd: string; mcpServers: AcpSessionMcpServer[] }): Promise<{ sessionId: string; result: AcpRecord }> {
+  async newSession(params: { cwd: string; mcpServers: AcpSessionMcpServer[]; additionalDirectories?: string[] }): Promise<{ sessionId: string; result: AcpRecord }> {
     const r = asRecord(await this.request('session/new', params));
     if (!r || typeof r.sessionId !== 'string' || r.sessionId.length === 0) {
       throw new AcpTransportError('protocol', 'session/new: no sessionId in the reply');
@@ -605,13 +669,14 @@ export class AcpTransport {
 
   /**
    * Asks the agent to stop the running turn (a notification: the effect is the
-   * prompt's own reply, `stopReason: 'cancelled'`). Permission asks still
-   * waiting on us are answered `cancelled` right now, as the protocol requires,
-   * and their handlers are told to stop waiting.
+   * prompt's own reply, `stopReason: 'cancelled'`). Permission asks and forms
+   * still waiting on us are answered `cancelled` / `cancel` right now, as the
+   * protocol requires, and their handlers are told to stop waiting.
    */
   cancel(sessionId: string): void {
     for (const [id, slot] of this.inflight) {
-      if (slot.answered || (slot.sessionId !== sessionId && !(slot.extension && slot.sessionId === null))) continue;
+      // A request that names no session (an extension, a request-scoped form) belongs to the only one.
+      if (slot.answered || (slot.sessionId !== null && slot.sessionId !== sessionId)) continue;
       if (slot.extension) {
         // The reply is in the provider's own shape: its handler writes it once told to stop. One that does not, in time, gets an error for it.
         if (slot.abort.signal.aborted) continue;
@@ -626,7 +691,7 @@ export class AcpTransport {
       }
       slot.answered = true;
       slot.abort.abort();
-      this.reply(id, { outcome: { outcome: 'cancelled' } });
+      this.reply(id, slot.cancelled);
     }
     this.notify('session/cancel', { sessionId });
   }
@@ -648,6 +713,12 @@ export class AcpTransport {
    *  per model: the thinking levels follow the model. Never during a turn. */
   async setConfigOption(sessionId: string, configId: string, value: string): Promise<AcpRecord> {
     return asRecord(await this.request('session/set_config_option', { sessionId, configId, value })) ?? {};
+  }
+
+  /** Removes the session from the agent's own history (`session/delete`), for an
+   *  agent that announced `sessionCapabilities.delete`. Never during a turn. */
+  async deleteSession(sessionId: string, timeoutMs?: number): Promise<void> {
+    await this.request('session/delete', { sessionId }, timeoutMs);
   }
 
   /** Ends a session and lets the agent drop it (`session/close`), for an agent that

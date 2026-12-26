@@ -30,11 +30,12 @@ import type { BuildSpawnOpts } from '../types.js';
 import type { ModelsStrategy, ProcessDriverCodec } from '../engine/definition.js';
 import { AcpSessionDriver, type AcpSessionModeState } from './driver.js';
 import { acpPermissionModeOf, forgetAcpSessionModes, recordAcpSessionModes } from './live-session-modes.js';
+import { acpAdditionalDirectories } from './additional-dirs.js';
 import { discoverAcpModels } from './models.js';
 import type { AcpConversation } from './conversation-transport.js';
 import { extractAcpSessionId } from './events.js';
 import type { AcpSignIn } from './auth.js';
-import { acpExtensionMethodProblem, type AcpExtensionHandler } from './extensions.js';
+import { acpExtensionMethodProblem, type AcpExtensionHandler, type AcpPermissionHook } from './extensions.js';
 import { PERMISSION_MODES, resolveSupportedPermissionMode, type PermissionMode } from '../permission-models.js';
 
 /** What a plugin writes for an ACP agent. */
@@ -67,8 +68,10 @@ export type AcpAgentSpec = {
   /**
    * Ask the agent itself for its models (`session/new`; needs `services.binary`): which models
    * opencode or Hermes offer depends on the account and on what the user configured, so a list
-   * written in the product is right for nobody. The probe leaves an EMPTY session in the agent's
-   * own history — hence a 12 h cache and a start in Timon's home, not in a project.
+   * written in the product is right for nobody. The probe deletes its session once read when the
+   * agent announces `sessionCapabilities.delete` (closes it with only `close`); otherwise it leaves
+   * an EMPTY session in the agent's own history — hence a 12 h cache and a start in Timon's home,
+   * not in a project.
    */
   readonly modelProbe?: 'session-new';
   /**
@@ -112,6 +115,15 @@ export type AcpAgentSpec = {
    */
   readonly extensionRequests?: Readonly<Record<string, AcpExtensionHandler>>;
   /**
+   * A permission request this provider recognises as its agent's own and answers itself, before the
+   * daemon's Allow/Deny card: Kimi Code's plan review (`ExitPlanMode`), whose options are "approve",
+   * "revise" and "reject and exit", not a grant. The hook gets the request, the mission's permission mode
+   * and the cards, and returns the option to pick, or `null` for a request that is not its own (the
+   * daemon then answers it as usual). Nothing it returns lifts the daemon's gate on the agent's next tool
+   * uses.
+   */
+  readonly permissionRequest?: AcpPermissionHook;
+  /**
    * API 20 — when the agent is declared the session's HTTP MCP servers (ACP's `McpServerHttp`). `'announced'`, the
    * default: only once it announced `agentCapabilities.mcpCapabilities.http` at `initialize`, since an entry an agent
    * refuses fails the whole `session/new`; the daemon then never runs a stdio server behind its relay for this
@@ -127,7 +139,35 @@ export type AcpAgentSpec = {
    * 1.5.25: about 57 KB for all servers together). Passed to `services.mcp` as `compactCatalog`.
    */
   readonly mcpCatalog?: 'full' | 'compact';
+  /**
+   * How the agent compacts its own session in place (`SessionStrategy.compact`), for an agent that takes a
+   * command as the text of a `session/prompt` (Kimi Code's `/compact`). Absent = no native compaction:
+   * Timon summarizes the conversation and forks a new mission.
+   */
+  readonly compact?: AcpCompact;
 };
+
+/**
+ * Native compaction of an ACP agent. The protocol has no compaction event, so the agent's own words are
+ * the only sign it compacted: `notice` reads them.
+ */
+export type AcpCompact = {
+  /** The text of the turn that makes the agent compact (`/compact`). It is sent alone, Timon's instructions never in front of it. */
+  readonly command: string;
+  /**
+   * What the agent's words say of the compaction: every text it sent since the command, joined, each time it
+   * says more. `running` keeps the turn open past the agent's reply, for an agent that answers at once and
+   * compacts in the background (Kimi Code); `done` ends it with a `system/compact_boundary`, the context gauge
+   * dropping to `postTokens`; `failed` ends it without one; null = nothing said yet about it. A turn that ends
+   * on null or `failed` is a compaction that did not happen.
+   */
+  notice(text: string): AcpCompactNotice | null;
+};
+
+export type AcpCompactNotice =
+  | { readonly state: 'running' }
+  | { readonly state: 'done'; readonly preTokens?: number; readonly postTokens?: number }
+  | { readonly state: 'failed' };
 
 /** What the session needs: the MCP servers of the mission, and for a `'session-new'` model probe the declared program's pipes. */
 export type AcpProviderServices = {
@@ -224,6 +264,13 @@ function sessionModeFor(table: SessionModeTable | undefined, mode: string | null
   return Object.entries(table).find(([m]) => m === canonical)?.[1] ?? null;
 }
 
+/** The mission's permission mode as Timon names it, resolved as `sessionModeFor` does; `null` when it has none. */
+function permissionModeOf(mode: string | undefined): PermissionMode | null {
+  if (!mode) return null;
+  const canonical = resolveSupportedPermissionMode(mode, PERMISSION_MODES);
+  return PERMISSION_MODES.find((m) => m === canonical) ?? null;
+}
+
 /** The provider's extra arguments for this launch; anything but a list of strings fails the launch, named. */
 function launchArgsOf(spec: AcpAgentSpec, spawn: BuildSpawnOpts): string[] {
   if (!spec.launchArgs) return [];
@@ -248,6 +295,22 @@ function checkedMcpCatalog(spec: AcpAgentSpec): 'full' | 'compact' {
   throw new Error(`provider \`${spec.id}\`: \`mcpCatalog\` must be 'full' or 'compact', not ${JSON.stringify(value)}`);
 }
 
+/** The compaction a plugin declared, checked when the provider is defined rather than at the first `/compact`. */
+function checkedCompact(spec: AcpAgentSpec): AcpCompact | undefined {
+  const value: unknown = spec.compact;
+  if (value === undefined) return undefined;
+  const rec = value !== null && typeof value === 'object' ? value as Record<string, unknown> : null;
+  const command = rec?.command;
+  if (typeof command !== 'string' || !/^\/\S+$/.test(command)) {
+    throw new Error(`provider \`${spec.id}\`: \`compact.command\` must be one slash command such as '/compact'`);
+  }
+  const notice = rec?.notice;
+  if (typeof notice !== 'function') {
+    throw new Error(`provider \`${spec.id}\`: \`compact.notice\` must read the agent's words: ACP has no compaction event`);
+  }
+  return { command, notice: (text) => (notice as AcpCompact['notice']).call(value, text) };
+}
+
 export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec): NativeProviderDefinition {
   const permissionsByAgent = spec.permissionsByAgent ?? false;
   const mcpHttpAlways = checkedMcpHttp(spec) === 'always';
@@ -258,10 +321,18 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     if (problem) throw new Error(`provider \`${spec.id}\`: extension request ${problem}`);
     if (typeof handler !== 'function') throw new Error(`provider \`${spec.id}\`: extension request \`${method}\` has no handler`);
   }
+  const permissionRequest: unknown = spec.permissionRequest;
+  if (permissionRequest !== undefined && typeof permissionRequest !== 'function') {
+    throw new Error(`provider \`${spec.id}\`: \`permissionRequest\` must be a function`);
+  }
   const sessionModes = checkedSessionModes(spec);
+  const compact = checkedCompact(spec);
   const models = modelsOf(services, spec);
   // Open sessions by mission, so that killing a mission lets go of its pipes.
   const sessions = new Map<string, AcpSessionDriver>();
+  // The same drivers by the process's stdout, the one pipe `session.setModel` is handed that the driver saw
+  // too: the stdin a plugin driver gets is a wrapper (`mission-token-seal.ts`), the process's own is not.
+  const byPipe = new WeakMap<object, AcpSessionDriver>();
   return {
     id: spec.id,
     // The agent is one process for the whole conversation; its exit ends the chat.
@@ -307,21 +378,32 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
             }
             return servers;
           },
+          // The `write` extra folders only: a `read` one would become writable to an agent that approves its
+          // own edits inside its workspace (`additional-dirs.ts`).
+          additionalDirectories: acpAdditionalDirectories(spawn.extraDirs),
           permissionsByAgent,
           profileId: profileId ?? spec.id,
           ...(spec.signIn ? { signIn: signInFor(spec.signIn, spawn) } : {}),
           ...(spec.authenticateWith ? { authenticateWith: spec.authenticateWith } : {}),
           fenced: () => fenceSource(spawn.missionId),
           ...(extensionRequests ? { extensionRequests } : {}),
+          ...(compact ? { compact } : {}),
+          ...(spec.permissionRequest ? {
+            permissionRequest: spec.permissionRequest,
+            // Read at each request: the mission's level can change mid-session (`live-session-modes.ts`).
+            permissionModeNow: () => permissionModeOf(acpPermissionModeOf(spawn.missionId) ?? spawn.cfg.permission_mode),
+          } : {}),
           // A session that ends on its own (the agent exits) takes its modes with it, but a replaced one never
           // clears what its successor announced.
           onClose: () => {
+            if (byPipe.get(io.stdout) === driver) byPipe.delete(io.stdout);
             if (!current()) return;
             sessions.delete(spawn.missionId);
             forgetAcpSessionModes(spawn.missionId);
           },
         });
         sessions.set(spawn.missionId, driver);
+        byPipe.set(io.stdout, driver);
         return driver;
       },
     }, !mcpHttpAlways),
@@ -334,7 +416,15 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
       initialStdin: null,
     }),
     // opencode and Hermes both keep sessions in their own global store, found again by `session/resume` or `session/load` from any process.
-    session: { store: 'global', resumable: true },
+    // The model switches in the live session (`session/set_model`, else the `model` config option): `false` when no
+    // session is open on these pipes, a turn is running (the daemon then queues it to the turn's end) or the agent refuses.
+    // A declared compaction is sent as the text of a turn, the driver reading the agent's notice (`AcpCompact`).
+    session: {
+      store: 'global',
+      resumable: true,
+      setModel: async (io, model) => (await byPipe.get(io.stdout)?.setModel(model)) ?? false,
+      ...(compact ? { compact: { command: compact.command } } : {}),
+    },
     // Shared by an agent that asks and one that never does: the channel exists, `permissionsByAgent` says which this is.
     permission: { model: 'protocol', byAgent: permissionsByAgent },
     // Provider errors come back as text in the reply, never as a reset time.
@@ -343,6 +433,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
     // Lets go of the pipes; the runner kills the process.
     lifecycle: {
       dispose(missionId: string): void {
+        // `close` calls `onClose`, which drops the pipe entry too.
         sessions.get(missionId)?.close();
         sessions.delete(missionId);
         forgetAcpSessionModes(missionId);

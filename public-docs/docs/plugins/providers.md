@@ -901,7 +901,7 @@ stand-in `ctx` that carries a copy of the runtime for tests run outside Timon.
 | Report the account's consumption | `usage.usageWindow`, `percentOf`, `accountUsage`, and `usage.UsageNotSignedInError` when nobody is signed in |
 | Declare Timon's MCP servers to your CLI | `mcp.serializeMcpJson`, `serializeCodexMcpToml`, `serializeGrokMcpToml`, `serializeAcpMcpServers` |
 | Map `permission_mode` to a sandbox level | `permissions.sandboxLevelForPermissionMode` |
-| Read a model list | `models.modelIdsFromList`, `modelIdsFromSessionNew`, `normalizeDiscoveredModels` |
+| Read a model list | `models.modelIdsFromList`, `modelIdsFromSessionNew`, `modelNamesFromSessionNew`, `normalizeDiscoveredModels` |
 | Check your own declarations | `check.dialectProblems`, `check.definitionProblems` |
 
 Pass the USD cost of a single turn as `totalCostUsd` to a result helper. If your dialect emits its own result, set `cost_scope: 'turn'` for a per-turn `total_cost_usd`. Timon treats an unmarked `total_cost_usd` as the cumulative total for the current process.
@@ -1035,7 +1035,9 @@ The profile's `dialect` is the provider's `id`. `signIn` is the sentence the use
 reads when the agent asks to sign in. `authenticateWith` must name a method the
 agent announced, and is never tried ahead of time because a method can open a
 browser. `modelProbe` costs an empty session in the agent's own history; Timon
-caches the answer for 12 hours.
+caches the answer for 12 hours. The model picker shows each model under the name
+the agent gives it (the `name` of a `model` option's choice, or of an
+`availableModels` entry), and under its id when the agent gives none.
 
 `env(spawn)` adds variables to the agent's process at each launch. `spawn` says
 what that launch is: `spawn.oneShot` for one of Timon's own short prompts, and

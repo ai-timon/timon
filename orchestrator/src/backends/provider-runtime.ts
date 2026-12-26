@@ -59,7 +59,9 @@ import {
 import { CODEX_MCP_APPROVAL_TOML } from './codex-mcp-approval.js';
 import { claudeAskToolNames } from '../ask-mcp.js';
 import { sandboxLevelForPermissionMode } from './permission-models.js';
-import { modelIdsFromList, modelIdsFromSessionNew, normalizeDiscoveredModels } from './model-ids.js';
+import {
+  modelIdsFromList, modelIdsFromSessionNew, modelNamesFromSessionNew, normalizeDiscoveredModels,
+} from './model-ids.js';
 import {
   EXPIRY_MARGIN_MS, exchangeRefreshToken, expiryMs, hhmm, isExpired, serializeRefresh, writeStoreAtomically,
 } from './oauth-store.js';
@@ -97,7 +99,7 @@ export const providerRuntime = frozen({
   resume: frozen({ credentialValues, serializeResumeState, parseResumeState }),
   permissions: frozen({ sandboxLevelForPermissionMode }),
   /** Reading the list of models an agent reports. */
-  models: frozen({ modelIdsFromList, modelIdsFromSessionNew, normalizeDiscoveredModels }),
+  models: frozen({ modelIdsFromList, modelIdsFromSessionNew, modelNamesFromSessionNew, normalizeDiscoveredModels }),
   /** The OAuth refresh-token store: exchange, expiry arithmetic, atomic write. */
   oauth: frozen({
     EXPIRY_MARGIN_MS, exchangeRefreshToken, expiryMs, hhmm, isExpired, serializeRefresh, writeStoreAtomically,

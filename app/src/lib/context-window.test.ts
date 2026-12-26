@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatContextWindow, parseContextWindow } from '@/lib/context-window';
-import { contextLimitFor, contextNudgePct } from '@/components/chat/chat-format';
+import { contextLimitFor, contextNudgePct, reportedContextWindows } from '@/components/chat/chat-format';
 import { blankForm, formErrorKey, formOf, updatePayload, type CustomBackend } from '@/plugins-client/backends/form';
 import type { BackendCatalog } from '@/lib/backends';
 
@@ -29,6 +29,23 @@ test('a window typed by hand wins over the one the runtime reports (#175)', () =
   assert.equal(contextLimitFor(catalog(true), 'claude', 'opus', null, { opus: 200_000 }), 500_000);
   // Without the user's figure, the runtime keeps its precedence over the catalogue.
   assert.equal(contextLimitFor(catalog(false), 'claude', 'opus', null, { opus: 200_000 }), 200_000);
+});
+
+test('an ACP agent\'s reported window fills the gauge of a model the catalogue gives none', () => {
+  // Kimi Code: the profile declares no model, so no catalogue window exists.
+  const empty = { backends: [{ id: 'kimi-code', label: 'Kimi Code', defaultModel: null, models: [] }] } as unknown as BackendCatalog;
+  const model = 'kimi-code/k3.1-pro';
+  assert.equal(contextLimitFor(empty, 'kimi-code', model, model, {}), null, 'nothing known: unknown');
+  const result = { type: 'result', context_tokens: 68_162, context_window: 1_048_576 };
+  const reported = reportedContextWindows(result, model);
+  assert.equal(contextLimitFor(empty, 'kimi-code', model, model, reported), 1_048_576);
+  // The late row carries the same keys.
+  const late = { type: 'system', subtype: 'context_usage', context_tokens: 70_000, context_window: 1_048_576 };
+  assert.deepEqual(reportedContextWindows(late, model), reported);
+  // No observed model, or no window: nothing to file.
+  assert.deepEqual(reportedContextWindows(result, null), {});
+  assert.deepEqual(reportedContextWindows({ type: 'result', context_tokens: 5 }, model), {});
+  assert.deepEqual(reportedContextWindows({ type: 'result', context_window: 0 }, model), {});
 });
 
 const saved: CustomBackend = {

@@ -58,7 +58,8 @@ export function shortModelSlug(slug: string): string {
  *   0. a window the user typed by hand in Settings → AI models → Providers. It exists
  *      because the automatic figure was wrong for them (TODO #175: a runtime
  *      or a catalogue that does not know their plan), so it wins over both;
- *   1. `reported` — what the RUNTIME said (`result.modelUsage[*].contextWindow`).
+ *   1. `reported` — what the RUNTIME said (`result.modelUsage[*].contextWindow`,
+ *      or an ACP agent's `context_window`, see `reportedContextWindows`).
  *      Correct by construction, even for a model released after this build;
  *   2. the orchestrator's catalog (the profiles' declared windows), the only fallback for
  *      backends whose stream carries no window — verified for codex, whose
@@ -90,6 +91,19 @@ export function contextLimitFor(
     if (fromCatalog) return fromCatalog;
   }
   return null;
+}
+
+/**
+ * The window an ACP agent reported with a context snapshot (`context_window`
+ * on a `result` or a `system/context_usage` row), filed under the model that
+ * ran the turn, for `contextLimitFor`'s `reported`. The snapshot names no
+ * model: `observed` (the last `system:init`, or an applied switch) stands in.
+ * Empty when either is missing: a window under no model would follow a switch.
+ */
+export function reportedContextWindows(payload: unknown, observed: string | null): Record<string, number> {
+  const window = payload && typeof payload === 'object' ? (payload as { context_window?: unknown }).context_window : undefined;
+  if (!observed || typeof window !== 'number' || !Number.isFinite(window) || window <= 0) return {};
+  return { [observed]: window, [shortModelSlug(observed)]: window };
 }
 
 /** Share of the context window the compaction nudge reads, or `null` while it

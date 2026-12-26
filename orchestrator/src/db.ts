@@ -8871,9 +8871,12 @@ export const dbApi = {
     // Permission refusal: the classifier refuses a tool use → the CLI stops dead on an
     // error `result` whose stop_reason stays `tool_use` (work possibly finished, but never
     // closed). Tested on the LAST event only: that is the death mode, not a refusal
-    // digested along the way that the agent recovered from.
-    if (last.type === 'result') {
-      const p = parse(last);
+    // digested along the way that the agent recovered from. A `system/context_usage`
+    // row is skipped: ACP agents send their context snapshot after the turn's
+    // `result`, and that bookkeeping row is not something the mission did.
+    const lastWork = rows.find((r) => !(r.type === 'system' && parse(r)?.subtype === 'context_usage'));
+    if (lastWork?.type === 'result') {
+      const p = parse(lastWork);
       if (p?.is_error === true && p.stop_reason === 'tool_use' && p.api_error_status === undefined) {
         return { reason: 'permission_denied' };
       }
