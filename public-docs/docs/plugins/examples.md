@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-57 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+59 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -3242,6 +3242,90 @@ From `examples/plugin-webhook-bridge/lib/index.js`, line 56 (excerpt):
       // Inbound URLs, credentials and identity fields never select the callback.
       return { externalId: text(message.id), text: text(message.text, 64_000), replyContext: { room: text(message.room) } };
     },
+```
+
+## A contract other plugins implement {#contract-owner}
+
+Source: `examples/plugin-contract-owner`. Manifest ID: `contract-owner-example`. Minimum API: **39**.
+
+API 39. Defines `contract-owner-example:codec@1`, with two operations and the schemas of a request and of a reply, through `ctx.contracts.define`. `GET /implementers` lists the plugins that implement it for the signed-in account, and `POST /call` runs one operation of the one named. A call never falls back to another implementer: it fails with `not_found` when that one is gone, with `unloaded` when it stops during the call. The implementer below is the other half.
+
+Permissions: `contracts:define`. Read the [related guide](permissions.md).
+
+`timon plugin add ./examples/plugin-contract-owner` installs this package on the target instance.
+
+From `examples/plugin-contract-owner/lib/index.js`, line 32 (excerpt):
+
+```js
+export function apply(ctx) {
+  // The full name implementers list in their manifest: `contract-owner-example:codec@1`.
+  const contract = `${ctx.id}:codec@1`
+  ctx.contracts.define({
+    name: 'codec',
+    version: 1,
+    operations: ['encode', 'decode'],
+    requestSchema: textSchema,
+    replySchema: textSchema,
+    timeoutMs: 10_000,
+  })
+
+  const router = ctx.router()
+
+  /** @param {(request: import('express').Request) => Promise<unknown>} handler */
+  const answer = (handler) => async (
+    /** @type {import('express').Request} */ request,
+    /** @type {import('express').Response} */ response,
+  ) => {
+    try {
+      response.json(await handler(request))
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+      const status = STATUS.get(code)
+      if (!status) throw error
+      response.status(status).json({ error: code })
+    }
+  }
+
+  // Who can be chosen now. The list changes as plugins come and go.
+  router.get('/implementers', answer(async () => ({ implementers: await ctx.contracts.implementers(contract) })))
+
+  // Calls exactly the implementer named. If it is gone the call fails: choosing another one is up to the caller.
+  router.post('/call', answer(async (request) => {
+    const { implementer, operation, text } = request.body ?? {}
+    return ctx.contracts.call(contract, implementer, operation, { text })
+  }))
+}
+```
+
+## A plugin that implements a contract {#contract-implementer}
+
+Source: `examples/plugin-contract-implementer`. Manifest ID: `contract-implementer-example`. Minimum API: **39**.
+
+API 39. Answers the contract of the example above, in base64. The manifest names the contract in `implements` and its owner in `requires`, so the plugin starts once its owner runs; the owner never names it. Install the owner first. Implementing a contract takes a signed plugin, or developer mode for an unsigned one.
+
+Permissions: `contracts:implement`. Read the [related guide](permissions.md).
+
+`timon plugin add ./examples/plugin-contract-implementer` installs this package on the target instance.
+
+From `examples/plugin-contract-implementer/lib/index.js`, line 10 (excerpt):
+
+```js
+const CONTRACT = 'contract-owner-example:codec@1'
+
+/** @param {import('@timon-ai/sdk').PluginContext} ctx */
+export function apply(ctx) {
+  ctx.contracts.implement(CONTRACT, (context, request) => {
+    // The shape `codec@1` promises: the owner's `requestSchema` already passed.
+    const { text } = /** @type {{ text: string }} */ (request)
+    // Longer work passes `context.signal` on: it aborts on a timeout or an unload.
+    switch (context.operation) {
+      case 'encode': return { text: Buffer.from(text, 'utf8').toString('base64') }
+      case 'decode': return { text: Buffer.from(text, 'base64').toString('utf8') }
+      // The owner only learns that the call failed; this message goes to Timon's log.
+      default: throw new Error(`unknown operation ${context.operation}`)
+    }
+  })
+}
 ```
 
 ## Request approval for a declared permission {#permission-request}
