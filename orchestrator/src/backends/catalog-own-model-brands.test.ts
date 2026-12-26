@@ -29,6 +29,7 @@ await stubCliBinaries('grok', 'kimi', 'qwen', 'copilot', 'pi', 'opencode', 'herm
 await mountOfficialProviders();
 
 const { catalogBackend } = await import('./catalog.js');
+const { productModelBrands } = await import('./builtin-declarations.js');
 const { registerDialect, registerProfile, registerFileProfile } = await import('./registry.js');
 const accounts = await import('./accounts.js');
 
@@ -67,6 +68,29 @@ test('official first-party model-maker profiles expose ownModelBrands on Catalog
     const entry = catalogBackend(id);
     assert.ok(entry, `${id} should be active in the catalogue`);
     assert.deepEqual(entry.ownModelBrands, brands, `${id} should declare ownModelBrands=${JSON.stringify(brands)}`);
+  }
+});
+
+test('every official first-party profile resolves its own models through productModelBrands', () => {
+  const hints = productModelBrands();
+  const brandOf = (slug: string) => hints.find(({ match }) => slug.toLowerCase().includes(match))?.brand ?? null;
+  // Static profiles check every declared model; dynamic-model profiles (kimi-code, qwen) check representative slugs.
+  const dynamicSamples: Record<string, string[]> = {
+    'kimi-code': ['kimi-k3', 'k3-thinking'],
+    qwen: ['qwen3-coder', 'qwen3-coder-plus'],
+  };
+  for (const id of ['claude', 'codex', 'grok', 'kimi', 'kimi-code', 'qwen', 'zai']) {
+    const entry = catalogBackend(id);
+    assert.ok(entry && entry.ownModelBrands?.length, `${id} should declare ownModelBrands`);
+    const slugs = entry.models.length > 0 ? entry.models.map((m) => m.slug) : dynamicSamples[id] ?? [];
+    assert.ok(slugs.length > 0, `${id} should have models or sample slugs to verify`);
+    for (const slug of slugs) {
+      const resolved = brandOf(slug);
+      assert.ok(
+        resolved && entry.ownModelBrands.includes(resolved),
+        `${id}/${slug} resolved to ${JSON.stringify(resolved)}, expected one of ${JSON.stringify(entry.ownModelBrands)}`,
+      );
+    }
   }
 });
 

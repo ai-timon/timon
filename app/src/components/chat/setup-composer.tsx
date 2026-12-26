@@ -8,7 +8,7 @@
 import { ArrowUp, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LlmMenu } from '@/components/chat/llm-menu';
-import { BrandMark } from '@/components/brand-mark';
+import { ComposerModelIcons, composerModelAccessibleLabel, composerModelLabel } from './composer-model-chip';
 import { useBackendCatalog } from '@/lib/backends';
 import { t } from '@/lib/i18n';
 import type { ChatComposerValue } from './composer';
@@ -22,6 +22,8 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
   } = value;
   const catalog = useBackendCatalog();
   const effEntry = catalog.backends.find((b) => b.id === effBackend);
+  const llmLabel = composerModelLabel(effModel);
+  const llmSummary = composerModelAccessibleLabel(catalog, effBackend, effModel, effEntry);
   const effort = missionReasoningEffort ?? pendingReasoningEffort ?? null;
   const canSend = input.trim().length > 0 && !thinking;
   return (
@@ -57,14 +59,17 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
           <button
             type="button"
             disabled={modelSwitching}
-            title={t('setupChat.model')}
+            aria-label={llmSummary || t('setupChat.model')}
+            title={[llmSummary || null, t('setupChat.model')].filter(Boolean).join('\n')}
             className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
           >
-            {(effEntry?.icon || effEntry?.brand) && (
-              <BrandMark icon={effEntry.icon} brand={effEntry.brand} className="size-3.5 shrink-0" />
-            )}
-            <BrandMark slug={effModel} className="size-3.5 shrink-0" />
-            <span className="truncate">{effModel}</span>
+            <ComposerModelIcons
+              catalog={catalog}
+              effEntry={effEntry}
+              effModel={effModel}
+              iconClassName="size-3.5"
+            />
+            <span className="truncate">{llmLabel}</span>
           </button>
         </LlmMenu>
         <span className="flex-1" />

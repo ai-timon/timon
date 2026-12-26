@@ -55,7 +55,7 @@ import {
 import { t as i18n } from '@/lib/i18n';
 import type { GptLiveState } from '@/lib/gpt-live/use-gpt-live';
 import { BRAND } from '@/lib/brand';
-import { BrandMark } from '@/components/brand-mark';
+import { ComposerModelIcons, composerModelAccessibleLabel, composerModelLabel } from './composer-model-chip';
 import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
 import { ChatAppearanceButton, useChatAppearance } from './chat-appearance-menu';
 import { SetupComposer } from './setup-composer';
@@ -77,7 +77,7 @@ import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
 import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
-import { backendLabel, capabilitiesFor, isAccountInstance, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
+import { backendLabel, capabilitiesFor, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { AccountStateBadge } from '@/components/account-state-badge';
 import { Slot, SlotSingle } from '@/lib/plugin-host/render';
 import { declareSlot, register, slotKind } from '@/lib/plugin-host/slots';
@@ -1281,23 +1281,12 @@ function ComposerSettingsPills({
   const catalog = useBackendCatalog();
   const appearance = useChatAppearance();
   const [effortBusy, setEffortBusy] = useState(false);
-  const modelShort = effModel.replace(/^claude-/, '').replace(/-\d{8}$/, '');
-
-  // The current pair may not be cataloged (versioned slug, custom
-  // provider with no list): we then display `backend · model` rather than
-  // just the model name, which would be ambiguous.
-  const catalogued = catalog.backends.some(
-    (b) => b.id === effBackend && b.models.some((m) => m.slug === effModel),
-  );
-  // A subscription account shares its models with its backend: without its
-  // name, `opus` on the Perso account and on the Pro one read the same. An
-  // account the catalogue no longer lists reads as unavailable, not as its id.
+  const modelShort = composerModelLabel(effModel);
   const effEntry = catalog.backends.find((b) => b.id === effBackend);
-  const llmLabel = !catalogued && effBackend
-    ? `${isAccountInstance(effBackend) ? backendLabel(catalog, effBackend) : effBackend} · ${modelShort}`
-    : effEntry?.account
-      ? `${modelShort} · ${effEntry.account.name}`
-      : modelShort;
+  // Visible chip label is always the model name alone; full provider, account
+  // and model identification stays in `aria-label` and `title`.
+  const llmLabel = modelShort;
+  const llmSummary = composerModelAccessibleLabel(catalog, effBackend, effModel, effEntry);
   const hasOverride =
     !!pendingBackendOverride
     || (!!pendingModelOverride && pendingModelOverride !== agent.model);
@@ -1340,7 +1329,9 @@ function ComposerSettingsPills({
             type="button"
             disabled={modelSwitching}
             className={cn(pill, 'shrink')}
+            aria-label={llmSummary || undefined}
             title={[
+              llmSummary || null,
               currentMissionId
                 ? i18n('chatPage.changeLlm')
                 : i18n('chatPage.backendModelOfConv'),
@@ -1352,16 +1343,15 @@ function ComposerSettingsPills({
               !currentMissionId && hasOverride ? i18n('chatPage.perMissionOverride') : null,
             ].filter(Boolean).join('\n')}
           >
-            {/* Provider logo then model logo, plain currentColor, no separator.
-              * Under 30rem the provider logo folds first so the model stays visible. */}
-            {(effEntry?.icon || effEntry?.brand) && (
-              <BrandMark
-                icon={effEntry.icon}
-                brand={effEntry.brand}
-                className={cn('shrink-0', modelIconSize, foldedProvider)}
-              />
-            )}
-            <BrandMark slug={effModel} className={cn('shrink-0', modelIconSize)} />
+            {/* One icon when the provider makes the model; otherwise provider
+              * then model, with the provider icon folding first under 30rem. */}
+            <ComposerModelIcons
+              catalog={catalog}
+              effEntry={effEntry}
+              effModel={effModel}
+              iconClassName={modelIconSize}
+              providerClassName={foldedProvider}
+            />
             <span className="block min-w-0 truncate">{llmLabel}</span>
             <AccountStateBadge backend={effEntry} />
             {!currentMissionId && hasOverride && (

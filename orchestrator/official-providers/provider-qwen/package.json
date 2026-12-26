@@ -57,6 +57,12 @@
             "label": "Qwen Code",
             "order": 9
           },
+          "modelBrands": [
+            {
+              "match": "qwen",
+              "brand": "qwen"
+            }
+          ],
           "installDocs": "https://qwenlm.github.io/qwen-code-docs/en/users/overview/",
           "updateCheck": {
             "latest": {

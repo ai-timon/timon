@@ -270,22 +270,107 @@ test('an early draft can be typed while the conversation opens, and nothing leav
   }
 });
 
-test('the model chip shows the provider icon before the model icon, hides it when narrow, and omits it without a brand or icon', async () => {
+test('providerMakesModel checks ownModelBrands without rejecting trusted custom profiles', async () => {
+  const { providerMakesModel } = await import('./backends');
+  assert.equal(providerMakesModel({ ownModelBrands: ['claude'] }, 'claude'), true);
+  assert.equal(providerMakesModel({ ownModelBrands: ['moonshot'] }, 'moonshot'), true);
+  assert.equal(providerMakesModel({ ownModelBrands: ['claude'] }, 'deepseek'), false);
+  assert.equal(providerMakesModel({ ownModelBrands: ['claude'] }, null), false);
+  assert.equal(providerMakesModel({ ownModelBrands: ['claude'] }, undefined), false);
+  assert.equal(providerMakesModel({ ownModelBrands: undefined }, 'claude'), false);
+  assert.equal(providerMakesModel(undefined, 'claude'), false);
+});
+
+test('the model chip collapses to one icon for provider-made models, keeps two for aggregators/third-party, and shows model-only label', async () => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const { window } = dom;
   const saved = new Map<string, PropertyDescriptor | undefined>();
   const catalog = {
     defaultBackend: 'copilot',
-    modelBrands: [{ match: 'claude', brand: 'claude' }],
+    modelBrands: [
+      { match: 'claude', brand: 'claude' },
+      { match: 'opus', brand: 'claude' },
+      { match: 'gpt', brand: 'openai' },
+      { match: 'qwen', brand: 'qwen' },
+      { match: 'gemini', brand: 'gemini' },
+      { match: 'deepseek', brand: 'deepseek' },
+      { match: 'kimi', brand: 'moonshot' },
+    ],
     backends: [
+      {
+        id: 'claude', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        defaultModel: 'opus',
+        models: [
+          { slug: 'opus', label: 'opus' },
+          { slug: 'opus-star', label: 'opus-star', brand: 'claude', icon: '✨' },
+          { slug: 'deepseek-chat', label: 'deepseek-chat' },
+        ],
+      },
+      {
+        id: 'claude@work', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'work', name: 'Work' },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'opus' }],
+      },
+      {
+        id: 'claude@reauth', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic',
+        ownModelBrands: ['claude'],
+        instanceOf: 'claude',
+        account: { id: 'reauth', name: 'Personal', state: 'reauth' },
+        defaultModel: 'opus',
+        models: [{ slug: 'opus', label: 'opus' }],
+      },
+      {
+        id: 'codex', label: 'Codex (GPT)', vendor: 'OpenAI', brand: 'openai',
+        ownModelBrands: ['openai'],
+        defaultModel: 'gpt-5.6-sol',
+        models: [{ slug: 'gpt-5.6-sol', label: 'gpt-5.6-sol' }],
+      },
+      {
+        id: 'qwen', label: 'Qwen Code', vendor: 'Qwen', brand: 'qwen',
+        ownModelBrands: ['qwen'],
+        defaultModel: 'qwen3-coder',
+        models: [{ slug: 'qwen3-coder', label: 'qwen3-coder' }],
+      },
+      {
+        id: 'claude-fox', label: 'Claude', vendor: 'Anthropic', brand: 'anthropic', icon: '🦊',
+        ownModelBrands: ['claude'],
+        defaultModel: 'opus',
+        models: [
+          { slug: 'opus', label: 'opus' },
+          { slug: 'opus-star', label: 'opus-star', brand: 'claude', icon: '✨' },
+        ],
+      },
+      {
+        id: 'acme-first-party', label: 'Acme', vendor: 'Acme', brand: 'anthropic',
+        ownModelBrands: ['acme-unmapped'],
+        defaultModel: 'acme-1',
+        models: [{ slug: 'acme-1', label: 'acme-1', brand: 'acme-unmapped' }],
+      },
+      {
+        id: 'kimi', label: 'Kimi (Moonshot)', vendor: 'Moonshot', brand: 'moonshot',
+        ownModelBrands: ['moonshot'],
+        custom: true,
+        defaultModel: 'kimi-k3',
+        models: [{ slug: 'kimi-k3', label: 'kimi-k3' }],
+      },
       {
         id: 'copilot', label: 'GitHub Copilot', vendor: 'GitHub', brand: 'github',
         defaultModel: 'claude-sonnet-4',
-        models: [{ slug: 'claude-sonnet-4', label: 'Claude Sonnet 4' }],
+        models: [
+          { slug: 'claude-sonnet-4', label: 'Claude Sonnet 4' },
+          { slug: 'claude-opus-4', label: 'Claude Opus 4' },
+          { slug: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+          { slug: 'custom-star', label: 'Custom Star', icon: '✨' },
+        ],
       },
       {
         id: 'custom-emoji', label: 'Custom', icon: '⚡',
+        custom: true,
         defaultModel: 'claude-sonnet-4',
         models: [{ slug: 'claude-sonnet-4', label: 'Claude Sonnet 4' }],
       },
@@ -316,15 +401,23 @@ test('the model chip shows the provider icon before the model icon, hides it whe
   resetSlotsForTests();
   const { invalidateBackendCatalog } = await import('./backends');
   const { waitUntil } = await import('./test-wait');
-  const { ClaudeIcon, GithubIcon } = await import('@/components/brand-icons');
+  const {
+    AnthropicIcon, ClaudeIcon, DeepSeekIcon, GeminiIcon, GithubIcon, MoonshotIcon, OpenaiIcon, QwenIcon,
+  } = await import('@/components/brand-icons');
   const { createRoot } = await import('react-dom/client');
   const { WidgetHost } = await import('@/components/widget-host/widget-host');
   invalidateBackendCatalog();
 
   const pathOf = (markup: string) => markup.match(/d="([^"]+)"/)?.[1];
-  const githubPath = pathOf(renderToStaticMarkup(React.createElement(GithubIcon)));
+  const anthropicPath = pathOf(renderToStaticMarkup(React.createElement(AnthropicIcon)));
   const claudePath = pathOf(renderToStaticMarkup(React.createElement(ClaudeIcon)));
-  assert.ok(githubPath && claudePath);
+  const deepseekPath = pathOf(renderToStaticMarkup(React.createElement(DeepSeekIcon)));
+  const geminiPath = pathOf(renderToStaticMarkup(React.createElement(GeminiIcon)));
+  const githubPath = pathOf(renderToStaticMarkup(React.createElement(GithubIcon)));
+  const moonshotPath = pathOf(renderToStaticMarkup(React.createElement(MoonshotIcon)));
+  const openaiPath = pathOf(renderToStaticMarkup(React.createElement(OpenaiIcon)));
+  const qwenPath = pathOf(renderToStaticMarkup(React.createElement(QwenIcon)));
+  assert.ok(anthropicPath && claudePath && deepseekPath && geminiPath && githubPath && moonshotPath && openaiPath && qwenPath);
 
   const root = createRoot(document.querySelector('#root')!);
   function Fixture({ effBackend, effModel }: { effBackend: string; effModel: string }) {
@@ -354,9 +447,11 @@ test('the model chip shows the provider icon before the model icon, hides it whe
     root.render(React.createElement(WidgetHost, null, React.createElement(Fixture, { effBackend, effModel })));
   });
   const chip = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+  const labelText = () => chip().querySelector<HTMLSpanElement>('span.truncate')?.textContent ?? '';
 
   try {
-    await render('copilot');
+    // 1. Copilot + Claude Sonnet/Opus -> 2 icons (GitHub, then Claude), narrow folding on provider, model-only label
+    await render('copilot', 'claude-sonnet-4');
     await waitUntil(React.act, () => chip().querySelectorAll('svg').length === 2, 'provider and model icons to render');
 
     const children = Array.from(chip().children);
@@ -371,13 +466,104 @@ test('the model chip shows the provider icon before the model icon, hides it whe
     assert.equal(modelSvg?.getAttribute('fill'), 'currentColor');
     assert.ok(providerSvg?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'), 'provider icon hides on narrow containers');
     assert.ok(!modelSvg?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'), 'model icon stays visible on narrow containers');
+    assert.equal(labelText(), 'sonnet-4', 'visible label is model name only');
+    assert.equal(chip().getAttribute('aria-label'), 'GitHub · sonnet-4');
+    assert.match(chip().getAttribute('title') ?? '', /GitHub · sonnet-4/);
 
-    await render('custom-emoji');
+    // 2. Copilot + Gemini -> 2 icons (GitHub, then Gemini)
+    await render('copilot', 'gemini-2.5-pro');
+    assert.equal(chip().querySelectorAll('svg').length, 2);
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), githubPath);
+    assert.equal(chip().children[1]?.querySelector('path')?.getAttribute('d'), geminiPath);
+    assert.equal(labelText(), 'gemini-2.5-pro');
+
+    // 3. Uncatalogued model on aggregator still shows model-only label (never `copilot · ...`)
+    await render('copilot', 'claude-opus-9');
+    assert.equal(labelText(), 'opus-9', 'uncatalogued model never prepends backend id');
+    assert.equal(chip().getAttribute('aria-label'), 'GitHub · opus-9');
+
+    // 4. Anthropic (claude) + Opus -> 1 icon (Claude mark only, not Anthropic)
+    await render('claude', 'opus');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'provider-made model collapses to one icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), claudePath, 'single icon is the model mark, not Anthropic');
+    assert.ok(!chip().children[0]?.getAttribute('class')?.includes('[@container_(max-width:30rem)]:hidden'), 'single icon never folds away on narrow containers');
+    assert.equal(labelText(), 'opus');
+    assert.equal(chip().getAttribute('aria-label'), 'Anthropic · opus');
+    assert.match(chip().getAttribute('title') ?? '', /Anthropic · opus/);
+
+    // 5. Named account instance (claude@work) inherits ownModelBrands -> 1 icon, model-only label, account in aria-label/title
+    await render('claude@work', 'opus');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'account instance collapses to one icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), claudePath);
+    assert.equal(labelText(), 'opus', 'visible label omits account suffix');
+    assert.equal(chip().getAttribute('aria-label'), 'Anthropic · Work · opus');
+    assert.match(chip().getAttribute('title') ?? '', /Anthropic · Work · opus/);
+
+    // 5b. Account state badge text is preserved in aria-label so screen readers do not lose it
+    await render('claude@reauth', 'opus');
+    assert.equal(chip().querySelectorAll('svg').length, 1);
+    const stateBadgeText = chip().querySelectorAll('span')[1]?.textContent?.trim();
+    assert.ok(stateBadgeText, 'reauth account renders AccountStateBadge');
+    assert.equal(chip().getAttribute('aria-label'), `Anthropic · Personal · opus · ${stateBadgeText}`);
+
+    // 5c. Codex (OpenAI) + GPT and Qwen + qwen3-coder resolve via modelBrands -> 1 icon each
+    await render('codex', 'gpt-5.6-sol');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'codex + gpt collapses to one OpenAI icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), openaiPath);
+    assert.equal(labelText(), 'gpt-5.6-sol');
+
+    await render('qwen', 'qwen3-coder');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'qwen + qwen3-coder collapses to one Qwen icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), qwenPath);
+    assert.equal(labelText(), 'qwen3-coder');
+
+    // 6. Anthropic (claude) + DeepSeek -> 2 icons (Anthropic, then DeepSeek)
+    await render('claude', 'deepseek-chat');
+    assert.equal(chip().querySelectorAll('svg').length, 2, 'third-party model served by first-party provider keeps two icons');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), anthropicPath);
+    assert.equal(chip().children[1]?.querySelector('path')?.getAttribute('d'), deepseekPath);
+    assert.equal(labelText(), 'deepseek-chat');
+
+    // 7. Official API-key profile with custom: true + ownModelBrands (kimi) -> 1 icon
+    await render('kimi', 'kimi-k3');
+    assert.equal(chip().querySelectorAll('svg').length, 1);
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), moonshotPath);
+    assert.equal(labelText(), 'kimi-k3');
+
+    // 8. Provider-made model with unresolvable brand -> falls back to provider icon (1 icon, never zero)
+    await render('acme-first-party', 'acme-1');
+    assert.equal(chip().querySelectorAll('svg').length, 1, 'unresolvable model brand falls back to provider icon');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), anthropicPath);
+    assert.equal(labelText(), 'acme-1');
+
+    // 9. Explicit custom icons on model and provider
+    await render('claude', 'opus-star');
+    assert.equal(chip().querySelectorAll('svg').length, 0);
+    assert.equal(chip().children[0]?.textContent, '✨', 'explicit model icon wins on provider-made model');
+    assert.equal(chip().children[1]?.textContent, 'opus-star');
+
+    await render('claude-fox', 'opus');
+    assert.equal(chip().querySelectorAll('svg').length, 0);
+    assert.equal(chip().children[0]?.textContent, '🦊', 'explicit provider icon wins when model has no explicit icon');
+    assert.equal(chip().children[1]?.textContent, 'opus');
+
+    await render('claude-fox', 'opus-star');
+    assert.equal(chip().querySelectorAll('svg').length, 0);
+    assert.equal(chip().children[0]?.textContent, '✨', 'explicit model icon wins over explicit provider icon');
+
+    await render('copilot', 'custom-star');
+    assert.equal(chip().children[0]?.querySelector('path')?.getAttribute('d'), githubPath);
+    assert.equal(chip().children[1]?.textContent, '✨', 'explicit model icon renders alongside provider icon on aggregator');
+
+    // 10. Custom/unknown provider without ownModelBrands -> 2 icons
+    await render('custom-emoji', 'claude-sonnet-4');
     const emojiChildren = Array.from(chip().children);
     assert.equal(emojiChildren[0]?.textContent, '⚡', 'explicit backend icon is used for the provider');
     assert.equal(emojiChildren[1]?.tagName.toLowerCase(), 'svg', 'model icon follows the provider icon');
+    assert.equal(labelText(), 'sonnet-4');
 
-    await render('bare');
+    // 11. Bare provider with no brand or icon -> model icon only
+    await render('bare', 'claude-sonnet-4');
     const bareChildren = Array.from(chip().children);
     assert.equal(bareChildren[0]?.tagName.toLowerCase(), 'svg', 'only the model icon renders when backend has no brand or icon');
     assert.equal(chip().querySelectorAll('svg').length, 1);
