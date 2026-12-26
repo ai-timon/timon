@@ -26,6 +26,7 @@ import { messageOrigin } from '../../message-origin.js';
 import { missionLiveness } from '../../mission-liveness.js';
 import { MISSION_VIEWS, parseMissionView } from '../../mission-events-view.js';
 import { ServerTiming, sendTimedJson } from '../../server-timing.js';
+import { missionContextUsage } from '../../mission-context-usage.js';
 import { isDeltaQuery, parseHistoryQuery, readHistoryDelta, readHistoryPage, readHistoryPrelude, readLaterResolutions } from '../../mission-history-page.js';
 import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-origin.js';
 import { parseTimeBound } from '../../mission-search.js';
@@ -1391,6 +1392,9 @@ export function registerRoutes(
       status: c.status,
       started_at: c.started_at,
     }));
+    // The agent may be gone: its missions stay readable.
+    let agentCfg: Pick<ReturnType<typeof loadConfig>, 'backend' | 'model'> = {};
+    try { agentCfg = loadConfig(m.agent_name); } catch { /* the mission's own overrides and events are left */ }
     const body = {
       id: m.id,
       agent_name: m.agent_name,
@@ -1420,6 +1424,9 @@ export function registerRoutes(
       total_cost_usd: m.total_cost_usd,
       tokens_in: m.tokens_in,
       tokens_out: m.tokens_out,
+      // How full the conversation is now, which `tokens_in` cannot say: it
+      // leaves the cached prompt out.
+      ...missionContextUsage(m, agentCfg),
       backend_override: m.backend_override,
       model_override: m.model_override,
       reasoning_effort: m.reasoning_effort,
