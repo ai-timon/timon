@@ -29,7 +29,7 @@ export type IslandSplit = {
   /** `row` lays its children side by side (columns), `column` stacks them. */
   dir: 'row' | 'column';
   children: IslandNode[];
-  /** One fraction per child, summing to 1: the same row reads right on 13" and 27". */
+  /** One fraction per child, summing to 1: the same row reads right on 13" and 27" (`childLength`). */
   ratios: number[];
 };
 export type IslandNode = IslandLeaf | IslandSplit;
@@ -1184,27 +1184,44 @@ export type IslandLayout = {
 };
 
 /**
+ * The length of a child holding `ratio` of a split `size` long. A share counts
+ * the tile WITH one gap, over the split plus one gap: a boundary then sits at
+ * the same height for the same shares, however many gaps are above it. Shares
+ * of the room left between the gaps would let two boundaries aligned at one
+ * window size drift apart, by up to a gap, at another.
+ */
+export function childLength(ratio: number, size: number, gap: number): number {
+  return Math.max(0, ratio * (size + gap) - gap);
+}
+
+/**
  * Rectangles of every island and gutter for a container `box`, from the tree
  * alone: contents are rendered flat and positioned over these (§8), so a
  * split never re-parents (and remounts) what it moves.
  */
 export function layoutRects(tree: IslandTree, box: Rect, gap: number): IslandLayout {
-  const out: IslandLayout = { islands: {}, gutters: [] };
+  const { nodes, gutters } = placeNodes(tree, box, gap);
+  return { islands: Object.fromEntries(collectLeaves(tree.root).map((leaf) => [leaf.id, nodes[leaf.id]!])), gutters };
+}
+
+function placeNodes(tree: IslandTree, box: Rect, gap: number): { nodes: Record<IslandId, Rect>; gutters: GutterRect[] } {
+  const nodes: Record<IslandId, Rect> = {};
+  const gutters: GutterRect[] = [];
   const walk = (node: IslandNode, rect: Rect) => {
-    if (node.kind === 'leaf') { out.islands[node.id] = rect; return; }
+    nodes[node.id] = rect;
+    if (node.kind === 'leaf') return;
     const horizontal = node.dir === 'row';
     const total = horizontal ? rect.width : rect.height;
-    const free = Math.max(0, total - gap * (node.children.length - 1));
     let offset = 0;
     node.children.forEach((child, i) => {
-      const size = free * (node.ratios[i] ?? 0);
+      const size = childLength(node.ratios[i] ?? 0, total, gap);
       const childRect = horizontal
         ? { x: rect.x + offset, y: rect.y, width: size, height: rect.height }
         : { x: rect.x, y: rect.y + offset, width: rect.width, height: size };
       walk(child, childRect);
       offset += size;
       if (i < node.children.length - 1) {
-        out.gutters.push({
+        gutters.push({
           splitId: node.id,
           index: i,
           dir: node.dir,
@@ -1218,7 +1235,36 @@ export function layoutRects(tree: IslandTree, box: Rect, gap: number): IslandLay
     });
   };
   walk(tree.root, box);
-  return out;
+  return { nodes, gutters };
+}
+
+/**
+ * The heights, as fractions of the node `id`, where a boundary between two
+ * tiles of the OTHER columns falls. Its own boundaries and those it holds are
+ * left out: they move with it. Without a gap the layout is the shares
+ * themselves, so an edge set on one of these stays level at every size.
+ */
+export function neighbourLevels(tree: IslandTree, id: IslandId): number[] {
+  const node = findNode(tree.root, id);
+  const { nodes, gutters } = placeNodes(tree, { x: 0, y: 0, width: 1, height: 1 }, 0);
+  const own = nodes[id];
+  if (!node || !own || own.height <= 0) return [];
+  return gutters
+    .filter((g) => g.dir === 'column' && !findNode(node, g.splitId))
+    .map((g) => (g.rect.y - own.y) / own.height)
+    .filter((level) => level > 0 && level < 1);
+}
+
+/**
+ * Edges on the browser's own grid (1/64 px). Two boundaries at one level are
+ * reached through different sums: the last bit of a float would otherwise
+ * paint one of them a pixel higher when the level falls on a half pixel.
+ */
+export function onPixelGrid(rect: Rect): Rect {
+  const at = (v: number) => Math.round(v * 64) / 64;
+  const x = at(rect.x);
+  const y = at(rect.y);
+  return { x, y, width: at(rect.x + rect.width) - x, height: at(rect.y + rect.height) - y };
 }
 
 export type MinSize = { width: number; height: number };
@@ -1247,10 +1293,10 @@ export function fitsMinimums(tree: IslandTree, box: Pick<Rect, 'width' | 'height
  * was rendered at.
  */
 export function minFractions(split: IslandSplit, size: number, gap: number, minOf: (leaf: IslandLeaf) => MinSize): number[] {
-  const free = Math.max(1, size - gap * (split.children.length - 1));
+  const whole = Math.max(1, size + gap);
   return split.children.map((child) => {
     const need = minimumSize(child, gap, minOf);
-    return (split.dir === 'row' ? need.width : need.height) / free;
+    return ((split.dir === 'row' ? need.width : need.height) + gap) / whole;
   });
 }
 

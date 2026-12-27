@@ -41,6 +41,8 @@ import {
   leafOfTab,
   mergeLeaf,
   minFractions,
+  neighbourLevels,
+  onPixelGrid,
   moveLeaf,
   moveLeafToRoot,
   moveTab,
@@ -404,7 +406,28 @@ test('fitsMinimums and minFractions follow each island\'s minimum', () => {
   assert.ok(fitsMinimums(tree, { width: 568, height: 160 }, 8, minOf));
   assert.ok(!fitsMinimums(tree, { width: 567, height: 600 }, 8, minOf));
   const fractions = minFractions(tree.root as IslandSplit, 1008, 8, minOf);
-  assert.deepEqual(fractions, [0.28, 0.28]);
+  // A share counts the tile with one gap: (280 + 8) over (1008 + 8).
+  fractions.forEach((fraction) => assert.ok(Math.abs(fraction - 288 / 1016) < 1e-9));
+});
+
+test('boundaries level in two columns stay level at every size, however many tiles are above them', () => {
+  const l = (id: string): IslandNode => ({ id, kind: 'leaf', active: `${id}t`, tabs: [{ id: `${id}t`, content: term(id) }] });
+  const tree: IslandTree = { v: 1, focus: 'a', root: { id: 'row', kind: 'split', dir: 'row', ratios: [0.5, 0.5], children: [
+    { id: 'left', kind: 'split', dir: 'column', ratios: [0.6, 0.4], children: [l('a'), l('b')] },
+    { id: 'right', kind: 'split', dir: 'column', ratios: [0.2, 0.1, 0.3, 0.4], children: [l('c'), l('d'), l('e'), l('f')] },
+  ] } };
+  for (const height of [401, 768, 1007, 2160]) {
+    const { islands } = layoutRects(tree, { x: 8, y: 48, width: 1200, height }, 8);
+    assert.equal(onPixelGrid(islands.b!).y, onPixelGrid(islands.f!).y, `at ${height}px`);
+  }
+  const near = (actual: number[], expected: number[]) => {
+    assert.equal(actual.length, expected.length);
+    actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]!) < 1e-9));
+  };
+  near(neighbourLevels(tree, 'left'), [0.2, 0.3, 0.6]);
+  near(neighbourLevels(tree, 'right'), [0.6]);
+  assert.deepEqual(neighbourLevels(tree, 'row'), [], 'what it holds moves with it');
+  assert.deepEqual(neighbourLevels(tree, 'gone'), []);
 });
 
 test('dropRegionAt: 30 % edge bands, centre elsewhere, nearest edge in a corner', () => {
