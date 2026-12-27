@@ -5,8 +5,17 @@ import type { VoiceHostApi, VoiceUtterance } from './sdk-contract/voice.js';
 
 type Speaker = Parameters<VoiceHostApi['onAnswer']>[1];
 type Listener = Parameters<VoiceHostApi['onCallEnded']>[0];
-type Call = { person: string; pluginId: string; engineId: string; answers: Map<string, Promise<boolean>> };
+type Call = { person: string; pluginId: string; engineId: string; missionId: string | null; answers: Map<string, Promise<boolean>> };
 const calls = new Map<string, Call>();
+
+/**
+ * Someone is talking to this mission: nothing but that person may open a turn in
+ * it, or what they say next waits behind work they did not ask for.
+ */
+export function missionInCall(missionId: string): boolean {
+  for (const call of calls.values()) if (call.missionId === missionId) return true;
+  return false;
+}
 /** A page an agent sends its user to. `id`: the card that stands for it. */
 export type CallPage = { id: string; path: string; params: Record<string, string> };
 /**
@@ -85,9 +94,14 @@ export function callControl() {
     begin(request: unknown, callId: string, pluginId: string, engineId: string) {
       const owner = person(request);
       if (!owner || !callId || calls.has(callId)) return false;
-      calls.set(callId, { person: owner, pluginId, engineId, answers: new Map() });
+      calls.set(callId, { person: owner, pluginId, engineId, missionId: null, answers: new Map() });
       owned.add(callId);
       return true;
+    },
+    /** The mission the call is with, from now on (`missionInCall`). */
+    follow(callId: string, missionId: string): void {
+      const call = calls.get(callId);
+      if (call && owned.has(callId)) call.missionId = missionId;
     },
     /** `false`: the engine did not say it, or the call is over. Lasts as long as the engine speaks. */
     async answer(callId: string, utterance: VoiceUtterance): Promise<boolean> {

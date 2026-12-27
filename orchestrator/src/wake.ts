@@ -122,6 +122,7 @@ import { chainStepOutcome, holdsForPerson } from './human-step.js';
 import { taskDepsGate } from './task-deps-gate.js';
 import { integrationTargetLabel, usesIntegrationBranch } from './git-integration.js';
 import { pluginActivity, type PluginActivity } from './plugins/plugin-activity.js';
+import { missionInCall } from './plugins/voice-facade.js';
 import { isPluginOwner, PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
 
 /** Aggregation window before a wake — absorbs bursts of task completions.
@@ -815,6 +816,14 @@ async function routeToOwnerMissions(
     const msgs = requestDeliveryBatch(batch);
     const exactReply = msgs.some(isPinnedExchange);
     if (exactReply && Date.now() < (routeCwdRefusals.get(missionId)?.retryAfter ?? 0)) continue;
+    // Its person is talking to it: a turn opened here would go before what they
+    // say next. Not a deferral: counted as one, a long call would end in a
+    // second mission. The batch stays `pending` and the first sweep after the
+    // call delivers it; the agent can read it before, from its inbox.
+    if (missionInCall(missionId)) {
+      console.log(`[wake] ${agent}: mission ${missionId.slice(0, 8)} is in a voice call — ${batch.length} msg held until it ends`);
+      continue;
+    }
     // Turn in progress: injecting now would clobber the turn accounting
     // (turnActive/turnSince), the very one the hung and turn budget reaps read.
     if (getTurnState(missionId)?.turnActive) {
@@ -1232,10 +1241,13 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     // injected into the prompt, a fresh session loses nothing essential.
     // Never for a plugin (c): its missions all share one owner, and the latest
     // session may belong to an unrelated one it asked to keep apart (`newConversation`).
-    const session =
+    const latest =
       !remoteOrigin && !isPluginOwner(ownerUserId) && !deliverable.some((m) => m.kind === 'request') && !isAgentLive(agent) && canResumeForeignSession(agent)
         ? dbApi.getLatestSessionForAgent(agent, ownerUserId)
         : null;
+    // A conversation in a voice call counts as live, even with its process reaped.
+    const latestMission = latest ? dbApi.getMissionBySessionId(latest) : null;
+    const session = latestMission && missionInCall(latestMission.id) ? null : latest;
     // Agent backend exhausted: the wake would be born dead. Spawn it on the
     // fallback — this is exactly the case that produced the cascade of dead
     // missions on 2026-08-20 (each return woke a `.main` with no quota).
