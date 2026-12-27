@@ -781,6 +781,8 @@
   },
   "browserToggle": {
     "close": "Zwiń przeglądarkę",
+    "closeFor": "Zwiń przeglądarkę agenta {agent}",
+    "openFor": "Otwórz przeglądarkę agenta {agent}",
     "open": "Otwórz przeglądarkę"
   },
   "agentTrash": {

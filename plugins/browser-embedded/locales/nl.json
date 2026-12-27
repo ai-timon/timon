@@ -24,6 +24,8 @@
     "inherit": "Profiel overnemen",
     "noAccess": "Geen browsertoegang",
     "profileHint": "Eén geïsoleerd profiel. Cookies en toegang van andere profielen worden nooit samengevoegd.",
+    "generalProfile": "Agents zonder project",
+    "generalProfileHint": "Gedeeld door al je agents die bij geen enkel project horen. De aanmeldingen blijven bewaard en het profiel van een project wordt hier nooit gebruikt.",
     "agentProfile": "Profiel voor {agent}",
     "createProfile": "Geïsoleerd profiel aanmaken",
     "profileName": "Profielnaam",

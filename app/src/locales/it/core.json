@@ -781,6 +781,8 @@
   },
   "browserToggle": {
     "close": "Comprimi il browser",
+    "closeFor": "Comprimi il browser di {agent}",
+    "openFor": "Apri il browser di {agent}",
     "open": "Apri il browser"
   },
   "agentTrash": {

@@ -13,7 +13,7 @@
  * Every name here is one more thing a package depends on: list, never re-export
  * a whole module. `system-kit.test.ts` pins them.
  */
-import { createElement, Suspense, useCallback, type ComponentProps, type ComponentType } from 'react';
+import { createElement, useCallback, type ComponentProps, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useChatRail } from '@/components/chat/chat-rails';
@@ -261,11 +261,8 @@ export const ProjectEditDialog = dynamic(() => import('@/components/project-edit
 export const PoleDialog = dynamic(() => import('@/app/agents/pole-dialog').then((m) => m.PoleDialog), { ssr: false });
 export const LogoField = dynamic(() => import('@/components/logo-field').then((m) => m.LogoField), { ssr: false });
 
-const ChatClient = dynamic<{ forcedAgent: string; compact: boolean; chromeComplet: boolean }>(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
 /** The whole chat of one agent, as `/chat` shows it, for a card. A `key` on the agent keeps one's state out of the next. */
-export function AgentConversation({ agent }: { agent: string }) {
-  return createElement(Suspense, { fallback: null }, createElement(ChatClient, { forcedAgent: agent, compact: true, chromeComplet: true }));
-}
+export { EmbeddedConversation as AgentConversation } from '@/components/chat/embedded-conversation';
 
 // The welcome of the main agent, a step of the onboarding a page may host (`mainAgentChatMode` says when).
 export const MainAgentWelcome = dynamic(() => import('@/components/onboarding/main-agent-welcome').then((m) => m.MainAgentWelcome), { ssr: false });

@@ -1,6 +1,6 @@
 import {
   t
-} from "/api/ui/plugin-bundles/browser-embedded/client-chunk-DJUSDZ67.js";
+} from "/api/ui/plugin-bundles/browser-embedded/client-chunk-TKTQLCSJ.js";
 
 // src/pilot-settings.tsx
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";

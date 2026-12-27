@@ -9,9 +9,14 @@ export function profileOwnerLabel(owner: BrowserProfileOwner | undefined): strin
   return owner.name ?? t('native.ownerAccount');
 }
 
-/** Two "General" profiles side by side are told apart by their owner; one's own stays bare. */
+/** The general profile says whom it serves: its stored name, "General", tells nobody. */
+export function profileName(profile: BrowserProfile): string {
+  return profile.scope_kind === 'general' ? t('native.generalProfile') : profile.name;
+}
+
+/** Two general profiles side by side are told apart by their owner; one's own stays bare. */
 export function profileOptionLabel(profile: BrowserProfile): string {
-  return !profile.owner || profile.owner.kind === 'you' ? profile.name : `${profile.name} · ${profileOwnerLabel(profile.owner)}`;
+  return !profile.owner || profile.owner.kind === 'you' ? profileName(profile) : `${profileName(profile)} · ${profileOwnerLabel(profile.owner)}`;
 }
 export const MAIN_BROWSER_LANE = 'main';
 export const SHARED_ORIGIN_WARNING = 'shared_origin';

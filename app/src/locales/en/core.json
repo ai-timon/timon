@@ -828,6 +828,8 @@
   },
   "browserToggle": {
     "close": "Collapse browser",
+    "closeFor": "Collapse {agent}'s browser",
+    "openFor": "Open {agent}'s browser",
     "open": "Open browser"
   },
   "agentTrash": {

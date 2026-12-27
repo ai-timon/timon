@@ -4,6 +4,7 @@
       "profile": "Profil przeglądarki",
       "inherit": "Dziedzicz profil",
       "noAccess": "Brak dostępu do przeglądarki",
+      "generalProfile": "Agenci bez projektu",
       "profileHint": "Jeden odizolowany profil. Ciasteczka i dostępy z innych profili nigdy nie są łączone."
     },
     "annotations": {

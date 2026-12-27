@@ -4,6 +4,7 @@
       "profile": "Browserprofil",
       "inherit": "Profil erben",
       "noAccess": "Kein Browserzugriff",
+      "generalProfile": "Agenten ohne Projekt",
       "profileHint": "Ein isoliertes Profil. Cookies und Zugänge anderer Profile werden nie zusammengeführt."
     },
     "annotations": {

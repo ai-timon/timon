@@ -48,6 +48,7 @@ import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand-logo';
 import { toggleBrowserPanel } from '@/lib/browser-panel-bus';
 import { useBuiltInBrowser } from '@/lib/native-browser';
+import { useEmbeddedBrowserAgent } from '@/hooks/use-embedded-browser-agent';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { NavChromeProvider, useNavExpandedHolds } from '@/components/nav-link';
 import { ChromeCorners } from '@/components/chrome-corners';
@@ -242,6 +243,7 @@ export function VerticalNav({
 
   const isLight = mounted && resolvedTheme === 'light';
   const builtInBrowser = useBuiltInBrowser();
+  const embeddedBrowser = useEmbeddedBrowserAgent();
 
   return (
     <>
@@ -366,7 +368,7 @@ export function VerticalNav({
 
         {/* The browser toggle and theme toggle live here on mobile: the
             header doesn't have the width to carry them plus the hamburger. */}
-        {pathname === '/chat' && builtInBrowser && <button
+        {(pathname === '/chat' || embeddedBrowser) && builtInBrowser && <button
           type="button"
           onClick={() => {
             closeRef.current?.();

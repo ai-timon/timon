@@ -5766,8 +5766,10 @@ export function ChatClient({
   // agent (TODO #481): on "New conversation" it is the one just started, shown as after a first message.
   // The address bar says it at once and the stream again: one bind per conversation.
   const adoptingPosted = useRef<string | null>(null);
+  // The browser also follows a cockpit card (`EmbeddedConversation`), which holds no mission of its own.
+  const followedByBrowser = compact ? chromeComplet && !setup && !forcedMission : !forcedAgent;
   useEffect(() => {
-    if (forcedAgent || compact) return;
+    if (!followedByBrowser) return;
     const onPosted = (event: Event) => {
       const posted = (event as CustomEvent<BrowserAnnotationsPosted>).detail;
       if (!posted || posted.agent !== agentId || posted.missionId === activeMissionId.current || posted.missionId === adoptingPosted.current) return;
@@ -5776,7 +5778,7 @@ export function ChatClient({
     };
     window.addEventListener(BROWSER_ANNOTATIONS_POSTED, onPosted);
     return () => window.removeEventListener(BROWSER_ANNOTATIONS_POSTED, onPosted);
-  }, [agentId, forcedAgent, compact, bindMission, refreshMissions]);
+  }, [agentId, followedByBrowser, bindMission, refreshMissions]);
 
   /** User clicked a mission card in the rail. If the card was flagged
    *  "action requise", `permId` points at the unresolved permission to

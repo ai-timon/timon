@@ -781,6 +781,8 @@
   },
   "browserToggle": {
     "close": "브라우저 접기",
+    "closeFor": "{agent}의 브라우저 접기",
+    "openFor": "{agent}의 브라우저 열기",
     "open": "브라우저 열기"
   },
   "agentTrash": {

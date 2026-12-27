@@ -810,6 +810,8 @@
   },
   "browserToggle": {
     "close": "收起浏览器",
+    "closeFor": "收起 {agent} 的浏览器",
+    "openFor": "打开 {agent} 的浏览器",
     "open": "打开浏览器"
   },
   "agentTrash": {

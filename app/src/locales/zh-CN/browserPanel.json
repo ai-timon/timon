@@ -4,6 +4,7 @@
       "profile": "浏览器配置",
       "inherit": "继承配置",
       "noAccess": "禁止访问浏览器",
+      "generalProfile": "无项目的智能体",
       "profileHint": "每份配置均独立隔离，不会合并其他配置的 Cookie 或访问权限。"
     },
     "annotations": {
