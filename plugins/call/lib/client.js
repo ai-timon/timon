@@ -2,7 +2,7 @@
 import { installPackageStyles, registerCallControl, registerDefaultOccupant, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-0, :where([data-timon-in-call]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .w-40, :where([data-timon-in-call]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-\\[60\\%\\], :where([data-timon-in-call]).max-w-\\[60\\%\\] {\nmax-width: 60%\n}\n:where([data-timon-in-call]) .max-w-\\[calc\\(100vw-2rem\\)\\], :where([data-timon-in-call]).max-w-\\[calc\\(100vw-2rem\\)\\] {\nmax-width: calc(100vw - 2rem)\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .break-words, :where([data-timon-in-call]).break-words {\noverflow-wrap: break-word\n}\n:where([data-timon-in-call]) .break-all, :where([data-timon-in-call]).break-all {\nword-break: break-all\n}\n:where([data-timon-in-call]) .rounded-xl, :where([data-timon-in-call]).rounded-xl {\nborder-radius: min(16px, calc(var(--radius) * 1.2))\n}\n:where([data-timon-in-call]) .bg-panel, :where([data-timon-in-call]).bg-panel {\n--tw-bg-opacity: 1;\nbackground-color: hsl(var(--panel, var(--muted)) / var(--panel-alpha, var(--tw-bg-opacity, 1)))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .opacity-75, :where([data-timon-in-call]).opacity-75 {\nopacity: 0.75\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .running, :where([data-timon-in-call]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}";
+var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-0, :where([data-timon-in-call]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .w-40, :where([data-timon-in-call]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-\\[60\\%\\], :where([data-timon-in-call]).max-w-\\[60\\%\\] {\nmax-width: 60%\n}\n:where([data-timon-in-call]) .max-w-\\[calc\\(100vw-2rem\\)\\], :where([data-timon-in-call]).max-w-\\[calc\\(100vw-2rem\\)\\] {\nmax-width: calc(100vw - 2rem)\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .break-words, :where([data-timon-in-call]).break-words {\noverflow-wrap: break-word\n}\n:where([data-timon-in-call]) .break-all, :where([data-timon-in-call]).break-all {\nword-break: break-all\n}\n:where([data-timon-in-call]) .rounded-xl, :where([data-timon-in-call]).rounded-xl {\nborder-radius: min(16px, calc(var(--radius) * 1.2))\n}\n:where([data-timon-in-call]) .bg-panel, :where([data-timon-in-call]).bg-panel {\n--tw-bg-opacity: 1;\nbackground-color: hsl(var(--panel, var(--muted)) / var(--panel-alpha, var(--tw-bg-opacity, 1)))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .opacity-75, :where([data-timon-in-call]).opacity-75 {\nopacity: 0.75\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .running, :where([data-timon-in-call]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}";
 
 // src/client/bubble.tsx
 import { createElement } from "react";
@@ -1603,8 +1603,6 @@ var de_default = {
   consentRefused: "{engine} ist in deinen Anrufen nicht erlaubt",
   consentGranted: "{engine} ist in deinen Anrufen erlaubt",
   consentAgain: "Erneut fragen",
-  chime: "Signalton zu Beginn eines Anrufs",
-  chimeHint: "Kann Lautsprecher im Standby vor der ersten Antwort wecken.",
   news: {
     sentence: "{news}.",
     done: "{jobs} {count, plural, one {ist} other {sind}} fertig",
@@ -1730,8 +1728,6 @@ var en_default = {
   consentRefused: "{engine} is not allowed in your calls",
   consentGranted: "{engine} is allowed in your calls",
   consentAgain: "Ask again",
-  chime: "Chime when a call opens",
-  chimeHint: "Can wake speakers in standby before the first reply.",
   news: {
     sentence: "{news}.",
     done: "{jobs} {count, plural, one {is} other {are}} finished",
@@ -1857,8 +1853,6 @@ var es_default = {
   consentRefused: "{engine} no está permitido en tus llamadas",
   consentGranted: "{engine} está permitido en tus llamadas",
   consentAgain: "Volver a preguntar",
-  chime: "Aviso sonoro al abrir una llamada",
-  chimeHint: "Puede despertar los altavoces en reposo antes de la primera respuesta.",
   news: {
     sentence: "{news}.",
     done: "{jobs} {count, plural, one {ha terminado} other {han terminado}}",
@@ -1984,8 +1978,6 @@ var fr_default = {
   consentRefused: "{engine} n’est pas autorisé dans vos appels",
   consentGranted: "{engine} est autorisé dans vos appels",
   consentAgain: "Redemander",
-  chime: "Carillon à l’ouverture d’un appel",
-  chimeHint: "Peut réveiller des enceintes en veille avant la première réponse.",
   news: {
     sentence: "{news}.",
     done: "{count, plural, other {c’est terminé pour}} {jobs}",
@@ -2111,8 +2103,6 @@ var it_default = {
   consentRefused: "{engine} non è consentito nelle tue chiamate",
   consentGranted: "{engine} è consentito nelle tue chiamate",
   consentAgain: "Chiedi di nuovo",
-  chime: "Segnale acustico all’apertura di una chiamata",
-  chimeHint: "Può risvegliare gli altoparlanti in standby prima della prima risposta.",
   news: {
     sentence: "{news}.",
     done: "{count, plural, other {il lavoro è finito per}} {jobs}",
@@ -2238,8 +2228,6 @@ var ja_default = {
   consentRefused: "{engine} は通話で許可されていません",
   consentGranted: "{engine} は通話で許可されています",
   consentAgain: "もう一度確認する",
-  chime: "通話開始時のチャイム",
-  chimeHint: "最初の返答の前に、スタンバイ中のスピーカーを起動できることがあります。",
   news: {
     sentence: "{news}。",
     done: "{jobs}{count, plural, other {が完了しました}}",
@@ -2365,8 +2353,6 @@ var ko_default = {
   consentRefused: "{engine}이(가) 통화에서 허용되지 않음",
   consentGranted: "{engine}이(가) 통화에서 허용됨",
   consentAgain: "다시 묻기",
-  chime: "통화 시작 시 알림음",
-  chimeHint: "첫 답변 전에 대기 중인 스피커를 깨울 수 있습니다.",
   news: {
     sentence: "{news}.",
     done: "{jobs} {count, plural, other {작업이 끝났습니다}}",
@@ -2492,8 +2478,6 @@ var nl_default = {
   consentRefused: "{engine} is niet toegestaan in je oproepen",
   consentGranted: "{engine} is toegestaan in je oproepen",
   consentAgain: "Opnieuw vragen",
-  chime: "Belletje bij het begin van een oproep",
-  chimeHint: "Kan luidsprekers uit stand-by wekken vóór het eerste antwoord.",
   news: {
     sentence: "{news}.",
     done: "{jobs} {count, plural, one {is} other {zijn}} klaar",
@@ -2619,8 +2603,6 @@ var pl_default = {
   consentRefused: "{engine} nie ma zgody na udział w rozmowach",
   consentGranted: "{engine} ma zgodę na udział w rozmowach",
   consentAgain: "Zapytaj ponownie",
-  chime: "Sygnał na początku rozmowy",
-  chimeHint: "Może wybudzić głośniki z trybu czuwania przed pierwszą odpowiedzią.",
   news: {
     sentence: "{news}.",
     done: "{count, plural, other {zakończono:}} {jobs}",
@@ -2746,8 +2728,6 @@ var pt_BR_default = {
   consentRefused: "{engine} não é permitido nas suas chamadas",
   consentGranted: "{engine} é permitido nas suas chamadas",
   consentAgain: "Perguntar de novo",
-  chime: "Sinal sonoro ao abrir uma chamada",
-  chimeHint: "Pode acordar alto-falantes em espera antes da primeira resposta.",
   news: {
     sentence: "{news}.",
     done: "o trabalho em {jobs} {count, plural, other {terminou}}",
@@ -2873,8 +2853,6 @@ var zh_CN_default = {
   consentRefused: "通话中不允许使用 {engine}",
   consentGranted: "通话中允许使用 {engine}",
   consentAgain: "重新询问",
-  chime: "通话开始时的提示音",
-  chimeHint: "可在第一句回复前唤醒待机中的扬声器。",
   news: {
     sentence: "{news}。",
     done: "{jobs}{count, plural, other {已完成}}",
@@ -4149,7 +4127,6 @@ function followCallsElsewhere(realtime, begin = beginCallQuiet, liveForMs = LIVE
 // src/client/settings.tsx
 import { createElement as createElement2, useEffect, useId, useRef, useState } from "react";
 import {
-  callChime,
   callEngines as callEngines3,
   chooseAccount as chooseAccount2,
   chooseEngine,
@@ -4158,11 +4135,10 @@ import {
   consentRequest as consentRequest2,
   currentAccount as currentAccount4,
   onAccountChange as onAccountChange2,
-  setCallChime,
   subscribeCallConsent,
   subscribeCallEngines as subscribeCallEngines2
 } from "@timon/system";
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed, Switch } from "@timon/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from "@timon/ui";
 var AUTO = "auto";
 var PICKED = "account:";
 var idOf = (ref) => `${ref.pluginId}/${ref.engineId}`;
@@ -4253,17 +4229,7 @@ function settingsOf(choiceChanged) {
       ), /* @__PURE__ */ createElement2(Button, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
         consent.decide(null);
       } }, t("consentAgain"))));
-    }), engines.length > 0 && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement2(RowLabel, { label: t("chime"), status: t("chimeHint") }), /* @__PURE__ */ createElement2(
-      Switch,
-      {
-        checked: callChime(user),
-        onCheckedChange: (on) => {
-          setCallChime(user, on);
-          repaint((n) => n + 1);
-        },
-        "aria-label": t("chime")
-      }
-    ))));
+    })));
   };
 }
 

@@ -24,8 +24,6 @@
   "consentRefused": "{engine} is not allowed in your calls",
   "consentGranted": "{engine} is allowed in your calls",
   "consentAgain": "Ask again",
-  "chime": "Chime when a call opens",
-  "chimeHint": "Can wake speakers in standby before the first reply.",
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {is} other {are}} finished",

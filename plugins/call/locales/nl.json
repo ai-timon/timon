@@ -24,8 +24,6 @@
   "consentRefused": "{engine} is niet toegestaan in je oproepen",
   "consentGranted": "{engine} is toegestaan in je oproepen",
   "consentAgain": "Opnieuw vragen",
-  "chime": "Belletje bij het begin van een oproep",
-  "chimeHint": "Kan luidsprekers uit stand-by wekken vóór het eerste antwoord.",
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {is} other {zijn}} klaar",

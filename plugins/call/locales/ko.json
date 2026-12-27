@@ -24,8 +24,6 @@
   "consentRefused": "{engine}이(가) 통화에서 허용되지 않음",
   "consentGranted": "{engine}이(가) 통화에서 허용됨",
   "consentAgain": "다시 묻기",
-  "chime": "통화 시작 시 알림음",
-  "chimeHint": "첫 답변 전에 대기 중인 스피커를 깨울 수 있습니다.",
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, other {작업이 끝났습니다}}",

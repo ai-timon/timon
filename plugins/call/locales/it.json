@@ -24,8 +24,6 @@
   "consentRefused": "{engine} non è consentito nelle tue chiamate",
   "consentGranted": "{engine} è consentito nelle tue chiamate",
   "consentAgain": "Chiedi di nuovo",
-  "chime": "Segnale acustico all’apertura di una chiamata",
-  "chimeHint": "Può risvegliare gli altoparlanti in standby prima della prima risposta.",
   "news": {
     "sentence": "{news}.",
     "done": "{count, plural, other {il lavoro è finito per}} {jobs}",

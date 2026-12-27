@@ -24,8 +24,6 @@
   "consentRefused": "通话中不允许使用 {engine}",
   "consentGranted": "通话中允许使用 {engine}",
   "consentAgain": "重新询问",
-  "chime": "通话开始时的提示音",
-  "chimeHint": "可在第一句回复前唤醒待机中的扬声器。",
   "news": {
     "sentence": "{news}。",
     "done": "{jobs}{count, plural, other {已完成}}",

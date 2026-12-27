@@ -1,6 +1,5 @@
 import { t } from '../i18n';
 import { inboundAudio, newVoicePlayer, openCallDevice, type CallNavigator, type PlaybackReport, type StatsReport } from './call-device';
-import { playChime } from './chime';
 import type { VoiceOutput } from './contract';
 import { CallOpenError } from './errors';
 import { meter, sphereEar, type Meter } from './meter';
@@ -15,8 +14,6 @@ export type CallOutput = {
   readonly face: VoiceOutput;
   /** Shared with the microphone: one context for the call, started in its click. */
   readonly context: AudioContext;
-  /** Rings once, from a gesture. Settles when it is no longer heard. */
-  chime(): Promise<void>;
   /** The microphone is open: the screen stays on, and the route is known. */
   listening(track: MediaStreamTrack): void;
   /** What the sphere draws the voice from, whatever brings its sound. */
@@ -170,7 +167,6 @@ export function openCallOutput(opts: {
       drained: () => (queued.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => { waiting.push(resolve); })),
     }),
     ear,
-    chime: () => playChime(context),
     listening: (track) => device.listening(track.label, track),
     // Of blocks of sound, or of a link that says nothing of itself, the player knows nothing: no fault to find.
     spoke() {
