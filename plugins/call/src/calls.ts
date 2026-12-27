@@ -155,6 +155,8 @@ export function createCalls(deps: CallsDeps) {
     call.page = null;
     call.conversation = conversation;
     call.heard = heardUntil;
+    // Returns and reports for this mission wait for the end of the call.
+    deps.voice.follow(call.id, conversation.missionId);
   }
 
   /**
