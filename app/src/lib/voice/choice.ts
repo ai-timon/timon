@@ -1,3 +1,4 @@
+import { machineLocalStorage } from '@/lib/machines/machine-storage';
 import { readStoredChoice, storeChoice } from '../audio/choice';
 import type { EngineKind, EngineRef } from './declaration';
 
@@ -14,6 +15,21 @@ export function chosenEngine(userId: string, kind: EngineKind): Choice | null {
 
 export function chooseEngine(userId: string, kind: EngineKind, choice: Choice | null) {
   storeChoice(key(userId, kind), { v: 1, choice: choice && { kind: 'engine', pluginId: choice.pluginId, engineId: choice.engineId, label: choice.label } });
+}
+
+const chimeKey = (userId: string) => key(userId, 'voice') + '.chime';
+
+/** The chime of a call that opens: on unless this person turned it off here. */
+export function callChime(userId: string): boolean {
+  try { return machineLocalStorage()?.getItem(chimeKey(userId)) !== 'off'; } catch { return true; }
+}
+
+export function setCallChime(userId: string, on: boolean) {
+  try {
+    const storage = machineLocalStorage();
+    if (on) storage?.removeItem(chimeKey(userId));
+    else storage?.setItem(chimeKey(userId), 'off');
+  } catch { /* no storage: it stays as it was, and the switch shows it */ }
 }
 
 /** With the name it had when picked: the account may be gone by the time a call needs to say so. */

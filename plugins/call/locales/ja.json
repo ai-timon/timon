@@ -24,6 +24,8 @@
   "consentRefused": "{engine} は通話で許可されていません",
   "consentGranted": "{engine} は通話で許可されています",
   "consentAgain": "もう一度確認する",
+  "chime": "通話開始時のチャイム",
+  "chimeHint": "最初の返答の前に、スタンバイ中のスピーカーを起動できることがあります。",
   "news": {
     "sentence": "{news}。",
     "done": "{jobs}{count, plural, other {が完了しました}}",

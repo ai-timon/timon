@@ -24,6 +24,8 @@
   "consentRefused": "{engine} nie ma zgody na udział w rozmowach",
   "consentGranted": "{engine} ma zgodę na udział w rozmowach",
   "consentAgain": "Zapytaj ponownie",
+  "chime": "Sygnał na początku rozmowy",
+  "chimeHint": "Może wybudzić głośniki z trybu czuwania przed pierwszą odpowiedzią.",
   "news": {
     "sentence": "{news}.",
     "done": "{count, plural, other {zakończono:}} {jobs}",

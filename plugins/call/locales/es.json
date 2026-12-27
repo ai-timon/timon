@@ -24,6 +24,8 @@
   "consentRefused": "{engine} no está permitido en tus llamadas",
   "consentGranted": "{engine} está permitido en tus llamadas",
   "consentAgain": "Volver a preguntar",
+  "chime": "Aviso sonoro al abrir una llamada",
+  "chimeHint": "Puede despertar los altavoces en reposo antes de la primera respuesta.",
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {ha terminado} other {han terminado}}",

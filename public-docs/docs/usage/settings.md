@@ -448,6 +448,8 @@ While the microphone is open, a phone can treat the conversation as a phone call
 
 Timon writes in its log (`[call] playback:`) what the player did, how smoothly the sun was drawn, and what kept arriving while the page was off screen, with no word of the conversation.
 
+**Chime when a call opens** plays a short sound of about a second as soon as you start a conversation, while it connects. It tells you the call was taken, and it can wake speakers that went into standby, which otherwise may swallow the first reply. Your microphone stays closed to the conversation until the chime is over, so it is never heard as speech. It is on by default, after an update too, and your other voice settings do not change. The choice is kept for your account in this browser.
+
 **Speaking pace** sets how quickly the voice talks: **Calm**, **Normal** (natural and lively, the default) or **Fast**, for its own remarks as well as when it reads the agent's answers. The voice model is asked for that pace when a call opens, so a change applies from the next call, and it follows it more or less closely.
 
 ## Remote access
