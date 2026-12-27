@@ -3,9 +3,13 @@ import * as z from 'zod/mini';
 import { readJobs } from './jobs.js';
 import { serveMcp, type Tool } from './mcp.js';
 import type { Ref } from './work.js';
+import { registerWorkstreamRoutes } from './workstreams/routes.js';
+import { createWorkstreamService } from './workstreams/service.js';
+import { workstreamTools } from './workstreams/tools.js';
 
 export const name = 'jobs';
 const server = 'timon-jobs';
+const workstreamServer = 'timon-workstreams';
 const pattern = /^(mission|task):[A-Za-z0-9_-]{1,255}$/;
 const idSchema = z.string().check(z.regex(pattern));
 const empty = z.strictObject({});
@@ -65,6 +69,14 @@ export async function apply(ctx: PluginContext) {
 
   serveMcp(router, '/mcp', server, [jobStatus(ctx)]);
 
+  const workstreams = createWorkstreamService(ctx);
+  registerWorkstreamRoutes(router, workstreams);
+  // A server of its own: an agent given the read-only `timon_jobs` must not
+  // gain tools that write because the plugin was updated.
+  serveMcp(router, '/mcp/workstreams', workstreamServer, workstreamTools(workstreams));
+
   await ctx.mcpServers.put(server, { name: 'timon_jobs', transport: { type: 'plugin', path: '/mcp' } });
   ctx.effect(() => async () => { await ctx.mcpServers.rm(server); });
+  await ctx.mcpServers.put(workstreamServer, { name: 'timon_workstreams', transport: { type: 'plugin', path: '/mcp/workstreams' } });
+  ctx.effect(() => async () => { await ctx.mcpServers.rm(workstreamServer); });
 }
