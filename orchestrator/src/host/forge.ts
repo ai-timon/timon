@@ -36,7 +36,7 @@ export type GitRunner = (args: string[], opts: ExecOpts) => Promise<ExecResult>;
 
 const hostGh: GhRunner = (args, opts) => getHost().execAsync('gh', args, opts);
 /** Keep the credential inside the host, including on redirects and transport failures. */
-export async function githubRead(configDir: string | null, url: URL, method: 'GET' | 'HEAD', headers: Headers) {
+export async function githubRequest(configDir: string | null, url: URL, method: string, headers: Headers, payload?: string) {
   if (url.origin !== 'https://api.github.com' || !url.pathname.startsWith('/repos/')) throw new Error('Invalid GitHub URL');
   const auth = await hostGh(['auth', 'token', '--hostname', 'github.com'], {
     env: ghEnv(configDir), timeout: 10_000, windowsHide: true,
@@ -44,7 +44,7 @@ export async function githubRead(configDir: string | null, url: URL, method: 'GE
   const token = auth.stdout.trim();
   if (auth.code !== 0 || !token) throw new Error('GitHub authentication failed');
   headers.set('authorization', 'Bearer ' + token);
-  const response = await fetch(url, { method, headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  const response = await fetch(url, { method, headers, body: payload, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
   const clean = (s: string) => maskedSecrets(s.replaceAll(token, '[redacted]'));
   const selected: Record<string, string> = {};
   for (const key of ['etag', 'link', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'retry-after']) {

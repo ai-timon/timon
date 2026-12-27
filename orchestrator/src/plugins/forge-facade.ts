@@ -24,7 +24,7 @@ import {
   getForgeProposal, getForgeProposalByKey, listPluginForgeProposals, openPluginForgeProposals, pluginAuthor, proposeForgeWrite,
   type ForgeProposalDeps, type ForgeProposalRefusal, type ForgeProposalRow,
 } from '../forge-proposals.js';
-import { githubRead } from '../host/forge.js';
+import { githubRequest } from '../host/forge.js';
 import type { PluginForgeRequest, PluginForgeResponse } from './sdk-contract/forge.js';
 import { projectRepository } from '../external-pr-review.js';
 import {
@@ -63,7 +63,7 @@ export type ForgeFacadeDeps = {
 };
 
 export type ScopedForge = {
-  request(project: string, input: PluginForgeRequest): Promise<PluginForgeResponse>;
+  request(project: string, input: PluginForgeRequest, resolved?: (repo: string) => void): Promise<PluginForgeResponse>;
   repository(project: string): PluginForgeRepository | undefined;
   issues: {
     list(project: string, opts: { label: string }): Promise<PluginForgeIssue[]>;
@@ -103,7 +103,7 @@ const requests = new Map<string, number>();
 const READ_PATHS = [
   /^$/,
   /^issues(?:\/\d+(?:\/(?:comments|labels|events|timeline))?|\/(?:comments|events)(?:\/\d+)?)?$/,
-  /^labels(?:\/[a-zA-Z0-9_.-]+)?$/,
+  /^labels(?:\/(?:[\w.-]|%[\da-fA-F]{2})+)?$/,
   /^milestones(?:\/\d+(?:\/labels)?)?$/,
   /^pulls(?:\/comments(?:\/\d+)?|\/\d+(?:\/(?:files|comments|commits|reviews(?:\/\d+(?:\/comments)?)?))?)?$/,
   /^releases(?:\/(?:latest|\d+|tags\/[\w.-]+))?$/,
@@ -112,14 +112,40 @@ const READ_PATHS = [
   /^(?:code-scanning|dependabot)\/alerts(?:\/\d+)?$/,
 ];
 
-function readOptions(repo: string, input: PluginForgeRequest) {
+const writes = {
+  'forge:issues:write': [
+    /^POST (?:issues|issues\/\d+\/(?:comments|labels|assignees)|labels|milestones)$/,
+    /^PATCH (?:issues\/(?:\d+|comments\/\d+)|milestones\/\d+|labels\/(?:[\w.-]|%[\da-fA-F]{2})+)$/,
+    /^PUT issues\/\d+\/labels$/,
+    /^DELETE (?:issues\/comments\/\d+|issues\/\d+\/(?:assignees|labels(?:\/(?:[\w.-]|%[\da-fA-F]{2})+)?)|labels\/(?:[\w.-]|%[\da-fA-F]{2})+|milestones\/\d+)$/,
+  ],
+  'forge:reviews:write': [
+    /^POST pulls\/\d+\/(?:reviews(?:\/\d+\/events)?|comments(?:\/\d+\/replies)?|requested_reviewers)$/,
+    /^PUT pulls\/\d+\/reviews\/\d+\/dismissals$/,
+    /^PATCH pulls\/comments\/\d+$/,
+    /^DELETE pulls\/(?:comments\/\d+|\d+\/requested_reviewers)$/,
+  ],
+  'forge:merge:write': [/^PUT pulls\/\d+\/(?:merge|update-branch)$/],
+  'forge:releases:write': [/^POST releases$/, /^(?:PATCH|DELETE) releases\/\d+$/],
+};
+
+export function writePermission(method: string, route: string) {
+  for (const [permission, patterns] of Object.entries(writes)) {
+    if (patterns.some(pattern => pattern.test(method + ' ' + route))) return permission as keyof typeof writes;
+  }
+  throw new PluginForgeError('invalid');
+}
+
+function requestOptions(repo: string, input: PluginForgeRequest) {
   const invalid = new PluginForgeError('invalid');
-  if (!input || input.body !== undefined) throw invalid;
+  if (!input) throw invalid;
   const { method, path, headers = {} } = input;
-  if (method !== 'GET' && method !== 'HEAD') throw invalid;
-  if (typeof path !== 'string' || path.length > 8192 || /[\\#]|\.\.|%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(path) || CONTROL.test(path)) throw invalid;
+  if (typeof path !== 'string' || path.length > 8192 || /[\\#]/.test(path) || CONTROL.test(path)) throw invalid;
   const route = path.split('?')[0]!;
-  if (!READ_PATHS.some((pattern) => pattern.test(route))) throw invalid;
+  if (/\.\.|%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(route)) throw invalid;
+  const reading = method === 'GET' || method === 'HEAD';
+  if (reading && (input.body !== undefined || !READ_PATHS.some(pattern => pattern.test(route)))) throw invalid;
+  if (!reading) writePermission(method, route);
   const base = '/repos/' + repo;
   const url = new URL('https://api.github.com' + base + (route ? '/' : '') + path);
   if (url.origin !== 'https://api.github.com' || url.pathname !== base + (route ? '/' + route : '')) throw invalid;
@@ -133,7 +159,16 @@ function readOptions(repo: string, input: PluginForgeRequest) {
     } else if (key !== 'if-none-match' || /[^\x20-\x7e]/.test(value)) throw invalid;
     allowed.set(key, value);
   }
-  return { method, url, headers: allowed };
+  let payload: string | undefined;
+  if (!reading && input.body !== undefined) {
+    if (!input.body || typeof input.body !== 'object' || Array.isArray(input.body)) throw invalid;
+    try {
+      payload = JSON.stringify(input.body);
+    } catch { throw invalid; }
+    if (!payload?.startsWith('{') || Buffer.byteLength(payload) > 256 * 1024) throw invalid;
+    allowed.set('content-type', 'application/json');
+  }
+  return { method, url, headers: allowed, payload };
 }
 
 function slugOf(project: unknown): string {
@@ -259,14 +294,15 @@ export function forgeFor(scope: ForgeCallerScope, deps: ForgeFacadeDeps = {}): S
   };
 
   return {
-    async request(project, input) {
+    async request(project, input, resolved) {
       const { repo, configDir } = where(slugOf(project));
-      const { method, url, headers } = readOptions(repo, input);
+      resolved?.(repo);
+      const { method, url, headers, payload } = requestOptions(repo, input);
       const running = requests.get(pluginId) ?? 0;
       if (running >= FORGE_REQUESTS_PER_PLUGIN) throw new PluginForgeError('busy');
       requests.set(pluginId, running + 1);
       try {
-        return await githubRead(configDir, url, method, headers);
+        return await githubRequest(configDir, url, method, headers, payload);
       } catch {
         throw new PluginForgeError('unavailable');
       } finally {

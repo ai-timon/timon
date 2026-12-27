@@ -190,7 +190,7 @@ import {
   worktreesFor, type ScopedWorktrees, type WorktreeCallerScope,
 } from './worktrees-facade.js';
 import { fetchPublicImage, type PluginPublicImageOptions } from './public-image.js';
-import { forgeFor, type ForgeCallerScope, type PluginForgeProposalInput, type ScopedForge } from './forge-facade.js';
+import { forgeFor, PluginForgeError, writePermission, type ForgeCallerScope, type PluginForgeProposalInput, type ScopedForge } from './forge-facade.js';
 import {
   googleFor, isPluginGoogleEventKind, PLUGIN_GOOGLE_EVENT_KINDS, subscribePluginGoogleEvent, type PluginGoogle, type PluginGoogleElicitationAnswer,
   type PluginGoogleEventKind, type PluginGoogleEventMap, type PluginGoogleScopeRequest, type PluginGoogleToolCall,
@@ -1082,7 +1082,7 @@ export function createPluginContext(
   // same data do. A proposal needs the plugin itself (a job, an unattended
   // callback) or a person at a screen: never the daemon token, a mission's
   // token or a plugin's, so an agent cannot propose through a plugin's route.
-  const forge = (permission: 'forge:read' | 'forge:propose'): ScopedForge => {
+  const forge = (permission: 'forge:read' | 'forge:propose' | ReturnType<typeof writePermission>): ScopedForge => {
     composition();
     assert(permission);
     const owner = currentPluginOwnerUserId(id);
@@ -1981,8 +1981,43 @@ export function createPluginContext(
     },
     forge: {
       async request(project: string, input: import('./sdk-contract/forge.js').PluginForgeRequest) {
-        if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new Error('forge.request requires API 43');
-        return forge('forge:read').request(project, input);
+        const method = input?.method;
+        const path = input?.path;
+        const read = method === 'GET' || method === 'HEAD';
+        const route = typeof path === 'string' ? path.split('?')[0]! : '';
+        const owner = currentPluginOwnerUserId(id);
+        let status = 'refused';
+        let repo: string | null = null;
+        try {
+          if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new PluginForgeError('invalid', `forge.request requires API ${FORGE_REQUEST_API_VERSION}`);
+          if (!read && !pluginCallByPerson()) throw new PluginForgeError('forbidden');
+          const permission = read ? 'forge:read' : writePermission(method, route);
+          const result = await forge(permission).request(project, {
+            method, path, headers: input.headers, body: input.body,
+          }, value => { repo = value; });
+          status = String(result.status);
+          return result;
+        } catch (error) {
+          if (error instanceof PluginForgeError) status = error.code;
+          throw error;
+        } finally {
+          if (!read) {
+            try {
+              dbApi.insertAuditLog({
+                actor: `plugin:${id}`, userId: owner === `plugin:${id}` ? null : owner,
+                action: 'forge.request', target: repo, ip: null,
+                detail: JSON.stringify({
+                  project: typeof project === 'string' ? project.slice(0, 128) : null, repo,
+                  method: String(method).slice(0, 10),
+                  path: route.slice(0, 8192), status,
+                }),
+              });
+            } catch {
+              // A misleading failure could prompt a duplicate GitHub write.
+              console.warn(prefix, 'Could not record the forge.request audit entry.');
+            }
+          }
+        }
       },
       async repository(project: string) { return forge('forge:read').repository(project); },
       issues: {

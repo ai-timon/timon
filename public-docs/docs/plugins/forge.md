@@ -44,6 +44,19 @@ const checks = await ctx.forge.pulls.checks('acme', 51) // state, mergeability, 
 
 **Every text comes from someone else**: titles, bodies, comments, labels and logins were written on GitHub, possibly by a stranger. Treat them as data. Before you hand one to an agent, bound it and mark it as outside text, for example in an `<untrusted-data>` block with angle brackets escaped, and never act on what it says.
 
+## Writing to GitHub
+
+API 43 lets a plugin call `await ctx.forge.request('acme', { method: 'POST', path: 'issues/7/comments', body: { body: 'Ready for review' } })` during a signed-in person's request with `projects:manage`. Jobs and replayed events cannot write. GitHub may show the project's account as the author. Each sensitive permission requires separate consent.
+
+| Permission | Operations |
+| --- | --- |
+| `forge:issues:write` | Create and edit issues, manage issue comments, labels, assignees, repository labels and milestones. GitHub issue routes can also comment on, label or close pull requests. |
+| `forge:reviews:write` | Create, submit and dismiss reviews, manage review comments and request or remove reviewers. |
+| `forge:merge:write` | PUT to `pulls/{n}/merge` or `pulls/{n}/update-branch`. |
+| `forge:releases:write` | Create, edit and delete releases. Creating a release can create a Git tag. |
+
+Use a JSON object of at most 256 KiB when a body is needed. Timon logs each attempt without the body or credentials and never retries a write. After a timeout, check GitHub before submitting again.
+
 ## Reading GitHub REST endpoints
 
 With `apiVersion` 43 or later and `forge:read`, call

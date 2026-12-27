@@ -82,6 +82,10 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `speech:engine` | **Sensitive.** Read replies aloud (API 40). |
 | `call:bubble` | Display the call and read recent turns (API 40). |
 | `forge:read` | **Sensitive.** Read the GitHub repository of a project whose integration opens pull requests: open issues carrying a label, one issue, open pull requests, one pull request and its checks (`ctx.forge`), with the project's account, which the plugin never sees ([The GitHub repository of a project](forge.md)). Requires `apiVersion: 19` |
+| `forge:issues:write` | **Sensitive.** Manage issues, comments, labels, assignees and milestones. Issue routes can also comment on, label or close pull requests. Requires `apiVersion: 43` ([GitHub](forge.md)) |
+| `forge:reviews:write` | **Sensitive.** Manage pull request reviews, review comments and reviewer requests. Requires `apiVersion: 43` ([GitHub](forge.md)) |
+| `forge:merge:write` | **Sensitive.** Merge pull requests or update their branches. Requires `apiVersion: 43` ([GitHub](forge.md)) |
+| `forge:releases:write` | **Sensitive.** Create, edit or delete releases. Creating a release can create a Git tag. Requires `apiVersion: 43` ([GitHub](forge.md)) |
 | `forge:propose` | **Sensitive.** Propose a comment on an issue or a pull request of such a project (`ctx.forge.propose`): a person reads it and publishes or discards it in **Publish on GitHub**; the plugin never publishes. Requires `apiVersion: 19` |
 | `http:public-images` | **Sensitive.** Fetch an image from any public host with `ctx.fetchPublicImage`, without an entry in `pluginPolicy.http` ([Images from public hosts](#images-from-public-hosts)). Does not open `ctx.fetch`. Requires `apiVersion: 20` |
 | `kanban-pipelines:read`, `kanban-pipelines:write` | Read the built-in Kanban pipelines and the ones your plugin owns; create, change, duplicate and delete your own (`ctx.kanban.pipelines`). `write` is **sensitive**. Never implied by `pipelines:*` ([Kanban pipelines](kanban-pipelines.md)). Requires `apiVersion: 21` |
@@ -161,6 +165,10 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `speech:engine` | Receives replies to read aloud. |
 | `dictation:engine` | Hears the user's voice and turns it into text, which may leave the window. |
 | `forge:read` | A project's issues and pull requests, read with the project's GitHub account, private repositories included. |
+| `forge:issues:write` | Can change issues and close pull requests under the project's account. |
+| `forge:reviews:write` | Can approve changes or dismiss reviews under the project's account. |
+| `forge:merge:write` | Can merge code or update a pull request branch. |
+| `forge:releases:write` | Can publish or delete releases and create tags. |
 | `forge:propose` | Puts a public comment, to be published under the project's GitHub account, before a person. |
 | `http:public-images` | Reaches any public host with no allowlist: the host sees the address the plugin asks for. |
 | `kanban-pipelines:write` | Writes pipelines, which decide what runs unattended after every task. |
@@ -177,7 +185,7 @@ A plugin holding `dictation:engine` receives the audio of every dictation that u
 
 Declare a sensitive permission only when the plugin cannot work without it. Every other permission is ordinary. `docs:read` reads the documentation that is public on docs.timon-ai.com, and `license:read` returns only the edition and whether the licence includes a feature the plugin lists.
 
-The integration families require API 3; `realtime:publish` requires API 4; `todos:*` and `webhooks:receive` require API 6; `connections:register`, `connections:users:read`, `agents:*` and `mcp:issue` require API 7; a webhook `auth` other than `standard`, and a webhook handler's reply body, require API 8; `ui-documents:*` require API 9; `memory:*`, `missions:control`, `missions:transcript`, `questions:*`, `notifications:*`, `ctx.kanban.todos.list`, `promote` and `delete`, `projects:*`, `series:*`, `worktrees:*`, `agents:docs:*`, `messages:*`, `skills:*`, `mcp-servers:*`, `backends:read`, the agent rename, delete, picture and events, `layout:*`, `chat:*`, `onboarding:read` and the automation permissions (`routines:*`, `triggers:read|write|execute`, `pipelines:*`, `workflows:read|run`) require API 10. `dictation:engine` and `kind: dictation` require API 14. `forge:read` and `forge:propose` require API 19. `http:public-images` requires API 20. The `plugin` transport of `ctx.mcpServers.put` requires API 22. See the generated SDK reference for exact method shapes. `kanban-pipelines:*` and `approvals:read` require API 37.
+The integration families require API 3; `realtime:publish` requires API 4; `todos:*` and `webhooks:receive` require API 6; `connections:register`, `connections:users:read`, `agents:*` and `mcp:issue` require API 7; a webhook `auth` other than `standard`, and a webhook handler's reply body, require API 8; `ui-documents:*` require API 9; `memory:*`, `missions:control`, `missions:transcript`, `questions:*`, `notifications:*`, `ctx.kanban.todos.list`, `promote` and `delete`, `projects:*`, `series:*`, `worktrees:*`, `agents:docs:*`, `messages:*`, `skills:*`, `mcp-servers:*`, `backends:read`, the agent rename, delete, picture and events, `layout:*`, `chat:*`, `onboarding:read` and the automation permissions (`routines:*`, `triggers:read|write|execute`, `pipelines:*`, `workflows:read|run`) require API 10. `dictation:engine` and `kind: dictation` require API 14. `forge:read` and `forge:propose` require API 19. `http:public-images` requires API 20. The `plugin` transport of `ctx.mcpServers.put` requires API 22. See the generated SDK reference for exact method shapes. `kanban-pipelines:*` and `approvals:read` require API 37. `forge:issues:write`, `forge:reviews:write`, `forge:merge:write` and `forge:releases:write` require API 43 and a signed-in person.
 
 ## Operator policy
 
