@@ -190,7 +190,7 @@ import {
   worktreesFor, type ScopedWorktrees, type WorktreeCallerScope,
 } from './worktrees-facade.js';
 import { fetchPublicImage, type PluginPublicImageOptions } from './public-image.js';
-import { forgeFor, type ForgeCallerScope, type PluginForgeProposalInput, type ScopedForge } from './forge-facade.js';
+import { forgeFor, PluginForgeError, type ForgeCallerScope, type PluginForgeProposalInput, type ScopedForge } from './forge-facade.js';
 import {
   googleFor, isPluginGoogleEventKind, PLUGIN_GOOGLE_EVENT_KINDS, subscribePluginGoogleEvent, type PluginGoogle, type PluginGoogleElicitationAnswer,
   type PluginGoogleEventKind, type PluginGoogleEventMap, type PluginGoogleScopeRequest, type PluginGoogleToolCall,
@@ -1981,7 +1981,7 @@ export function createPluginContext(
     },
     forge: {
       async request(project: string, input: import('./sdk-contract/forge.js').PluginForgeRequest) {
-        if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new Error('forge.request requires API 43');
+        if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new PluginForgeError('invalid', 'forge.request requires API 43');
         return forge('forge:read').request(project, input);
       },
       async repository(project: string) { return forge('forge:read').repository(project); },

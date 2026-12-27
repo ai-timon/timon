@@ -169,7 +169,7 @@ test('repository REST reads enforce scope before authentication', async () => {
   await assert.rejects(old.forge.request('acme', { method: 'GET', path: '' }), /API 43/);
   await assert.rejects(plugin.forge.request('local', { method: 'HEAD', path: '' }), forgeCode('not_configured'));
   for (const path of ['/issues', 'https://evil.test', '//evil.test', 'issues/../keys', 'issues%2f1', 'issues%5C1',
-    'issues?x=%252e', 'issues?x=%2e', 'issues\\1', 'issues#x', 'issues\n', 'contents', 'git/refs', 'hooks',
+    'labels/%252e', 'labels/%2e', 'issues\\1', 'issues#x', 'issues\n', 'contents', 'git/refs', 'hooks',
     'secret-scanning/alerts', 'actions/secrets', 'actions/variables', 'collaborators', 'keys', 'pulls/1/merge']) {
     await assert.rejects(read(path), forgeCode('invalid'));
   }
@@ -213,6 +213,26 @@ test('REST preserves HTTP status and masks credentials even on failure', async (
   assert.equal(fake.mock.callCount(), 6);
   status = 0;
   await assert.rejects(read(), (e) => forgeCode('unavailable')(e) && !String(e).includes(TOKEN));
+});
+
+test('encoded cursors and labels share a bounded pool that recovers after timeout', async t => {
+  const plugin = await pluginWith(['forge:read']);
+  const read = (path: string) => plugin.forge.request('acme', { method: 'GET', path });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    if (url.pathname.endsWith('/issues')) return new Response('x'.repeat(4194305));
+    if (url.pathname.includes('/labels/')) return new Response('{}');
+    assert.equal(url.search, '?after=a%2Fb%25%2E..');
+    await pending;
+    throw new DOMException('timeout', 'TimeoutError');
+  });
+  const calls = Array.from({ length: 4 }, () => assert.rejects(read('code-scanning/alerts?after=a%2Fb%25%2E..'), forgeCode('unavailable')));
+  await assert.rejects(read('issues'), forgeCode('busy'));
+  release();
+  await Promise.all(calls);
+  assert.equal((await read('labels/caf%C3%A9%20bug')).status, 200);
+  await assert.rejects(read('issues'), forgeCode('unavailable'));
 });
 
 test('an anonymous request and an account without `projects:manage` are refused', async () => {

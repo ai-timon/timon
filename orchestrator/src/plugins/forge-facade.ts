@@ -103,7 +103,7 @@ const requests = new Map<string, number>();
 const READ_PATHS = [
   /^$/,
   /^issues(?:\/\d+(?:\/(?:comments|labels|events|timeline))?|\/(?:comments|events)(?:\/\d+)?)?$/,
-  /^labels(?:\/[a-zA-Z0-9_.-]+)?$/,
+  /^labels(?:\/(?:[\w.-]|%[\da-fA-F]{2})+)?$/,
   /^milestones(?:\/\d+(?:\/labels)?)?$/,
   /^pulls(?:\/comments(?:\/\d+)?|\/\d+(?:\/(?:files|comments|commits|reviews(?:\/\d+(?:\/comments)?)?))?)?$/,
   /^releases(?:\/(?:latest|\d+|tags\/[\w.-]+))?$/,
@@ -117,8 +117,9 @@ function readOptions(repo: string, input: PluginForgeRequest) {
   if (!input || input.body !== undefined) throw invalid;
   const { method, path, headers = {} } = input;
   if (method !== 'GET' && method !== 'HEAD') throw invalid;
-  if (typeof path !== 'string' || path.length > 8192 || /[\\#]|\.\.|%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(path) || CONTROL.test(path)) throw invalid;
+  if (typeof path !== 'string' || path.length > 8192 || /[\\#]/.test(path) || CONTROL.test(path)) throw invalid;
   const route = path.split('?')[0]!;
+  if (/\.\.|%(?:2e|2f|5c|25|0[0-9a-f]|1[0-9a-f]|7f)/i.test(route)) throw invalid;
   if (!READ_PATHS.some((pattern) => pattern.test(route))) throw invalid;
   const base = '/repos/' + repo;
   const url = new URL('https://api.github.com' + base + (route ? '/' : '') + path);
