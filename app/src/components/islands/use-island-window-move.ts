@@ -5,10 +5,11 @@
  *
  * A pointer gesture, not an HTML5 drag: the island itself follows the pointer.
  * Past a few pixels a docked island becomes a popup, then nothing is drawn
- * while it travels: no target under the pointer, no preview. Only a pointer
- * pressed against the screen's border shows where the window would dock, and
- * only then does releasing it dock it. Released anywhere else, it stays a
- * popup where it is.
+ * while it travels in the page. Near an edge, the place it would take shows,
+ * and only then does releasing it dock it: against the screen's border, a band
+ * across the whole workspace; a little further in, one column (or one row)
+ * only (`windowSnapTargetsAt`). Released anywhere else, it stays a popup where
+ * it is.
  *
  * An island that cannot be a popup (the route's own, or one popup too many)
  * moves as an outline instead: the same edges dock it, the middle of the page
@@ -17,7 +18,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { setIslandWindowMoving } from '@/lib/island-drag';
-import { planIslandDrop, sameDropTarget, windowSnapEdgesAt, windowSnapTargetAt, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
+import { planIslandDrop, sameDropTarget, windowSnapTargetsAt, type IslandDropTarget, type ResolvedContent } from '@/lib/island-drop';
 import {
   clampFloatRect,
   floatLeaf,
@@ -31,6 +32,11 @@ import {
 
 /** The pointer must travel this far before a press on the handle becomes a move: a click stays a click. */
 export const WINDOW_MOVE_THRESHOLD = 4;
+/**
+ * And this far before it can dock: the title of an island at the top of the
+ * page already sits near an edge, and nudging it must not dock it elsewhere.
+ */
+const WINDOW_DOCK_TRAVEL = 48;
 /** A docked island torn off keeps its size, up to these fractions of the workspace. */
 const TORN_MAX_WIDTH = 0.6;
 const TORN_MAX_HEIGHT = 0.7;
@@ -38,8 +44,8 @@ const TORN_MAX_HEIGHT = 0.7;
 export type IslandWindowMove = {
   leafId: string;
   /**
-   * Where the window docks on release, drawn: the whole workspace or one
-   * column (or row) along the screen's edge the pointer presses against.
+   * Where the window docks on release, drawn: across the whole workspace, or
+   * in one column (or row) of it, from how close the pointer is to the edge.
    * `null` = it stays where it is.
    */
   target: IslandDropTarget | null;
@@ -112,25 +118,19 @@ export function useIslandWindowMove({
     const grabY = Math.min(e.clientY - origin.top - placed.y, height);
     const from = { x: e.clientX, y: e.clientY };
     let started = false;
+    let travelled = false;
     let target: IslandDropTarget | null = null;
 
     const accepted = (t: IslandDropTarget) => !planIslandDrop(treeRef.current, { kind: 'island', islandId: leafId }, t, resolveRef.current).refused;
     const targetAt = (x: number, y: number): IslandDropTarget | null => {
-      const edges = windowSnapEdgesAt(x, y, { width: window.innerWidth, height: window.innerHeight });
       const layout = layoutRef.current;
-      if (!edges.length || !layout) return null;
+      travelled ||= Math.hypot(x - from.x, y - from.y) >= WINDOW_DOCK_TRAVEL;
+      if (!layout || !travelled) return null;
       const popups = new Set((treeRef.current.floats ?? []).map((f) => f.leaf.id));
-      popups.add(leafId);
-      const picked = edges
-        .map((edge) => windowSnapTargetAt(layout, boxRef.current, edge, edge === 'top' || edge === 'bottom' ? x - origin.left : y - origin.top, popups))
-        .filter(accepted);
-      // In a corner, the column (or row) under the pointer wins over the whole workspace.
-      const island = picked.find((target) => target.kind === 'island');
-      if (island) return island;
-      if (picked[0]) return picked[0];
-      // One column too deep, say: the whole workspace still takes it.
-      const root: IslandDropTarget = { kind: 'root', edge: edges[0]! };
-      return accepted(root) ? root : null;
+      // Moved as an outline, the island still holds its place: over it, nothing to dock to.
+      if (floats) popups.add(leafId);
+      const viewport = { x: -origin.left, y: -origin.top, width: window.innerWidth, height: window.innerHeight };
+      return windowSnapTargetsAt(layout, boxRef.current, x - origin.left, y - origin.top, viewport, popups).find(accepted) ?? null;
     };
     const move = (ev: PointerEvent) => {
       if (!started) {

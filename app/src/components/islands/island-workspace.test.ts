@@ -872,7 +872,7 @@ test('a popup has eight resize handles above its content; the left edge resizes,
   assert.ok(Math.abs(rect.height - 0.5) < 1e-6);
 });
 
-test('a popup pressed into a bottom corner stacks under that column; the middle of the edge spans the workspace', async (t) => {
+test('a popup against the bottom border spans the workspace; a little higher it stacks under one column', async (t) => {
   const w = await mount(t);
   const drag = await import('@/lib/island-drag');
   t.after(() => drag.resetIslandDragForTests());
@@ -885,9 +885,9 @@ test('a popup pressed into a bottom corner stacks under that column; the middle 
   await w.act(() => { handle.dispatchEvent(pointer('pointerdown', 500, 260)); });
   await w.act(() => { window.dispatchEvent(pointer('pointermove', 600, bottom)); });
   assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'root:bottom');
-  await w.act(() => { window.dispatchEvent(pointer('pointermove', 1195, bottom)); });
-  assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'bottom', 'a corner: the column, not the page');
-  await w.act(() => { window.dispatchEvent(pointer('pointerup', 1195, bottom)); });
+  await w.act(() => { window.dispatchEvent(pointer('pointermove', 1000, bottom - 50)); });
+  assert.equal(document.querySelector<HTMLElement>('[data-island-drop-preview]')!.dataset.islandDropPreview, 'bottom', 'further in: the column, not the page');
+  await w.act(() => { window.dispatchEvent(pointer('pointerup', 1000, bottom - 50)); });
   const after = w.calls.at(-1)!.tree;
   assert.equal(after.floats?.length ?? 0, 0);
   assert.equal(after.root.kind === 'split' ? after.root.dir : '', 'row', 'still two columns');

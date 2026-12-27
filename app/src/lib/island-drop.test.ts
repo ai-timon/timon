@@ -20,7 +20,7 @@ import {
   islandDropTargetAt,
   windowSnapEdgeAt,
   windowSnapEdgesAt,
-  windowSnapTargetAt,
+  windowSnapTargetsAt,
   planIslandDrop,
   rootPreviewRect,
   sameDropTarget,
@@ -241,7 +241,7 @@ test('popup targets: same place is the same target, and the pill has its own lab
   assert.equal(dropLabelKey({ kind: 'float', rect: point }), 'islands.drop.float');
 });
 
-test('a window moved by its handle docks only against the screen\'s border', () => {
+test('the screen\'s border a moved window is pressed against', () => {
   const view = { width: 1440, height: 900 };
   assert.equal(windowSnapEdgeAt(720, 450, view), null, 'the middle of the page: nothing');
   assert.equal(windowSnapEdgeAt(200, 450, view), null, 'near a split, far from the border: nothing');
@@ -254,14 +254,28 @@ test('a window moved by its handle docks only against the screen\'s border', () 
   assert.equal(windowSnapEdgeAt(4, 450, { width: 0, height: 0 }), null);
 });
 
-test('along a screen edge: the column under the pointer, the whole workspace around the middle', () => {
+test('near an edge: the whole workspace against the screen\'s border, one column a little further in', () => {
+  // A 48 px top bar and a 60 px nav rail around the workspace; `viewport` in its coordinates.
   const box = { x: 0, y: 0, width: 1200, height: 800 };
+  const viewport = { x: -60, y: -48, width: 1268, height: 856 };
   const layout = { islands: { page: { x: 0, y: 0, width: 596, height: 800 }, term: { x: 604, y: 0, width: 596, height: 800 }, pop: { x: 300, y: 300, width: 400, height: 400 } }, gutters: [] };
-  const popups = new Set(['pop']);
-  assert.deepEqual(windowSnapTargetAt(layout, box, 'bottom', 1150, popups), { kind: 'island', islandId: 'term', region: 'bottom' }, 'under the right column');
-  assert.deepEqual(windowSnapTargetAt(layout, box, 'bottom', 50, popups), { kind: 'island', islandId: 'page', region: 'bottom' });
-  assert.deepEqual(windowSnapTargetAt(layout, box, 'bottom', 600, popups), { kind: 'root', edge: 'bottom' }, 'the middle: the whole workspace');
-  assert.deepEqual(windowSnapTargetAt(layout, box, 'right', 400, popups), { kind: 'root', edge: 'right' }, 'one island along that edge: the whole workspace');
-  assert.deepEqual(windowSnapTargetAt(layout, box, 'bottom', 1500, popups), { kind: 'island', islandId: 'term', region: 'bottom' }, 'past the box: its end');
+  const at = (x: number, y: number) => windowSnapTargetsAt(layout, box, x, y, viewport, new Set(['pop']));
+  const under = (islandId: string, region: 'top' | 'bottom') => [{ kind: 'island', islandId, region }];
+  assert.deepEqual(at(600, 800), [{ kind: 'root', edge: 'bottom' }]);
+  assert.deepEqual(at(50, 800), [{ kind: 'root', edge: 'bottom' }], 'wherever along the edge');
+  assert.deepEqual(at(1150, 750), under('term', 'bottom'), 'further in: the column');
+  assert.deepEqual(at(640, 750), under('term', 'bottom'), 'near the middle of the edge too');
+  assert.deepEqual(at(500, 750), under('page', 'bottom'));
+  assert.deepEqual(at(600, 700), [], 'deeper: nothing');
+  assert.deepEqual(at(300, -40), [{ kind: 'root', edge: 'top' }]);
+  assert.deepEqual(at(300, -10), under('page', 'top'), 'over the top bar: already the column');
+  assert.deepEqual(at(300, 60), under('page', 'top'));
+  assert.deepEqual(at(1150, 400), [], 'one island along that edge: only the border docks');
+  assert.deepEqual(at(1205, 400), [{ kind: 'root', edge: 'right' }]);
   assert.deepEqual(windowSnapEdgesAt(1190, 795, { width: 1200, height: 800 }), ['bottom', 'right'], 'a corner: both, nearest first');
+
+  // The same on the sides: the whole height, or the height of one row.
+  const rows = { islands: { a: { x: 0, y: 0, width: 1200, height: 396 }, b: { x: 0, y: 404, width: 1200, height: 396 } }, gutters: [] };
+  assert.deepEqual(windowSnapTargetsAt(rows, box, -50, 500, viewport), [{ kind: 'root', edge: 'left' }]);
+  assert.deepEqual(windowSnapTargetsAt(rows, box, 40, 500, viewport), [{ kind: 'island', islandId: 'b', region: 'left' }]);
 });

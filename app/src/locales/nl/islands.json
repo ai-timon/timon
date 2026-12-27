@@ -72,10 +72,10 @@
       "bottom": "Onder {target} stapelen",
       "center": "Een tabblad aan {target} toevoegen",
       "root": {
-        "left": "Nieuwe kolom links",
-        "right": "Nieuwe kolom rechts",
-        "top": "Nieuwe rij bovenaan",
-        "bottom": "Nieuwe rij onderaan"
+        "left": "Kolom over de volle hoogte, links",
+        "right": "Kolom over de volle hoogte, rechts",
+        "top": "Rij over de volle breedte, bovenaan",
+        "bottom": "Rij over de volle breedte, onderaan"
       },
       "float": "Als pop-up openen (Alt)"
     },

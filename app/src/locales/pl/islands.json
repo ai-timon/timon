@@ -72,10 +72,10 @@
       "bottom": "Ułóż pod {target}",
       "center": "Dodaj kartę do {target}",
       "root": {
-        "left": "Nowa kolumna po lewej",
-        "right": "Nowa kolumna po prawej",
-        "top": "Nowy wiersz u góry",
-        "bottom": "Nowy wiersz u dołu"
+        "left": "Kolumna na całą wysokość, po lewej",
+        "right": "Kolumna na całą wysokość, po prawej",
+        "top": "Wiersz na całą szerokość, u góry",
+        "bottom": "Wiersz na całą szerokość, u dołu"
       },
       "float": "Otwórz jako okno wyskakujące (Alt)"
     },

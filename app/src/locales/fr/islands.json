@@ -72,10 +72,10 @@
       "bottom": "Empiler sous {target}",
       "center": "Ajouter un onglet à {target}",
       "root": {
-        "left": "Nouvelle colonne à gauche",
-        "right": "Nouvelle colonne à droite",
-        "top": "Nouvelle rangée en haut",
-        "bottom": "Nouvelle rangée en bas"
+        "left": "Colonne sur toute la hauteur, à gauche",
+        "right": "Colonne sur toute la hauteur, à droite",
+        "top": "Rangée sur toute la largeur, en haut",
+        "bottom": "Rangée sur toute la largeur, en bas"
       },
       "float": "Ouvrir en popup (Alt)"
     },

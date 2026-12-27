@@ -72,10 +72,10 @@
       "bottom": "Empilhar abaixo de {target}",
       "center": "Adicionar uma aba a {target}",
       "root": {
-        "left": "Nova coluna à esquerda",
-        "right": "Nova coluna à direita",
-        "top": "Nova linha no topo",
-        "bottom": "Nova linha na base"
+        "left": "Coluna de altura total, à esquerda",
+        "right": "Coluna de altura total, à direita",
+        "top": "Linha de largura total, no topo",
+        "bottom": "Linha de largura total, na base"
       },
       "float": "Abrir como pop-up (Alt)"
     },

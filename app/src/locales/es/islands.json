@@ -72,10 +72,10 @@
       "bottom": "Apilar debajo de {target}",
       "center": "Añadir una pestaña a {target}",
       "root": {
-        "left": "Nueva columna a la izquierda",
-        "right": "Nueva columna a la derecha",
-        "top": "Nueva fila arriba",
-        "bottom": "Nueva fila abajo"
+        "left": "Columna a toda la altura, a la izquierda",
+        "right": "Columna a toda la altura, a la derecha",
+        "top": "Fila a todo el ancho, arriba",
+        "bottom": "Fila a todo el ancho, abajo"
       },
       "float": "Abrir como ventana emergente (Alt)"
     },
