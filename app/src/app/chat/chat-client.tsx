@@ -326,7 +326,7 @@ import {
   subagentEventType,
   type SubagentRun,
 } from '@/lib/subagent-runs';
-import { COMPOSER_TRAY_WARM, ComposerStack, composerTrayClass } from '@/components/chat/composer-stack';
+import { ComposerStack, composerTrayClass } from '@/components/chat/composer-stack';
 import { JumpToLatest } from '@/components/chat/jump-to-latest';
 import { useDelegations } from '@/hooks/use-delegations';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -8637,11 +8637,11 @@ const RunningToolBar = memo(function RunningToolBar({
   if (!active) return null;
 
   return (
-    // A floor of `ComposerStack`, whose background is OPAQUE, + warning tint —
-    // the original `bg-muted/40` let the page content show through and looked
-    // off in practice.
+    // A floor of `ComposerStack`, whose background is OPAQUE — the original
+    // `bg-muted/40` let the page content show through and looked off in
+    // practice. No urgency: a tool that runs asks nothing of the person.
       <div
-        className={cn(composerTrayClass(), COMPOSER_TRAY_WARM, 'flex min-w-0 flex-col justify-center gap-0.5 px-3 py-1.5')}
+        className={cn(composerTrayClass(), 'flex min-w-0 flex-col justify-center gap-0.5 px-3 py-1.5')}
       >
         {tools.map((t) => {
           const elapsed = t.startedAt ? Math.max(0, Math.floor((now - t.startedAt) / 1000)) : null;
