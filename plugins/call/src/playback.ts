@@ -17,10 +17,23 @@ const SphereReport = schema((z) => z.object({
   longTasks: z.number().int().min(0).max(1e8).nullable(),
   longTaskMs: z.number().min(0).max(86_400_000).nullable(),
 }).strict());
+/** What became of one of the first replies: a voice that arrives and is not heard has several causes. */
+const ReplySound = schema((z) => z.object({
+  reply: z.number().int().min(1).max(10),
+  by: z.enum(['sound', 'words']),
+  at: z.number().int().min(0).max(86_400_000),
+  windowMs: z.number().int().min(0).max(86_400_000),
+  received: z.number().min(0).max(1),
+  energy: z.number().min(0).max(1e9).nullable(),
+  clockMs: z.number().int().min(0).max(86_400_000),
+  context: z.enum(['running', 'suspended', 'other']),
+  attachedAt: z.number().int().min(0).max(86_400_000).nullable(),
+  playingAt: z.number().int().min(0).max(86_400_000).nullable(),
+}).strict());
 /** Numbers and fixed words only, unknown keys refused: nothing said in a call
  *  can reach the log this way. */
 export const PlaybackReport = schema((z) => z.object({
-  when: z.enum(['anomaly', 'end']),
+  when: z.enum(['anomaly', 'reply', 'end']),
   verdict: z.enum(['nothing_received', 'received_not_played', 'played']),
   refusal: z.enum(['NotAllowedError', 'NotSupportedError', 'other']).nullable(),
   attached: z.boolean(),
@@ -53,9 +66,10 @@ export const PlaybackReport = schema((z) => z.object({
     playedSeconds: z.number().int().min(0).max(86_400),
     micMuted: z.boolean(),
   }).strict().optional(),
+  reply: ReplySound().optional(),
 }).strict());
 
-/** A call sends two reports; the rest of a minute's allowance is for retries. */
+/** A call sends four reports at most; the rest of a minute's allowance is for retries. */
 const REPORTS_PER_MINUTE = 10;
 
 /** Past the allowance a report is dropped: the page has nothing to do about it. */
