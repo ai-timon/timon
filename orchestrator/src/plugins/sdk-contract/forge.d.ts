@@ -1,4 +1,16 @@
 // Generated from packages/sdk/src/contract/forge.ts by packages/sdk/scripts/gen-daemon-contract.mjs: do not edit.
+/** Repository-relative REST read (API 40). */
+export interface PluginForgeRequest {
+    method: 'GET' | 'HEAD';
+    path: string;
+    headers?: Record<string, string>;
+    body?: never;
+}
+export interface PluginForgeResponse {
+    status: number;
+    headers: Record<string, string>;
+    data: unknown;
+}
 /** Public plugin types of `ctx.forge` (API 19), the forge of a Timon project. */
 /**
  * The GitHub repository of a project whose integration opens pull requests.

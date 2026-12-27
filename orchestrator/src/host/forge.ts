@@ -35,6 +35,42 @@ import type { ExecOpts, ExecResult } from './types.js';
 export type GitRunner = (args: string[], opts: ExecOpts) => Promise<ExecResult>;
 
 const hostGh: GhRunner = (args, opts) => getHost().execAsync('gh', args, opts);
+/** Keep the credential inside the host, including on redirects and transport failures. */
+export async function githubRead(configDir: string | null, url: URL, method: 'GET' | 'HEAD', headers: Headers) {
+  if (url.origin !== 'https://api.github.com' || !url.pathname.startsWith('/repos/')) throw new Error('Invalid GitHub URL');
+  const auth = await hostGh(['auth', 'token', '--hostname', 'github.com'], {
+    env: ghEnv(configDir), timeout: 10_000, windowsHide: true,
+  });
+  const token = auth.stdout.trim();
+  if (auth.code !== 0 || !token) throw new Error('GitHub authentication failed');
+  headers.set('authorization', 'Bearer ' + token);
+  const response = await fetch(url, { method, headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  const clean = (s: string) => maskedSecrets(s.replaceAll(token, '[redacted]'));
+  const selected: Record<string, string> = {};
+  for (const key of ['etag', 'link', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'retry-after']) {
+    const value = response.headers.get(key);
+    if (value) selected[key] = clean(value);
+  }
+  const { status, body } = response;
+  if (status >= 300 && status < 400 && status !== 304) {
+    await body?.cancel();
+    throw new Error('GitHub redirect refused');
+  }
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  if (body) {
+    for await (const chunk of body) {
+      bytes += chunk.length;
+      if (bytes > 4 * 1024 * 1024) throw new Error('GitHub response too large');
+      chunks.push(chunk);
+    }
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  // Decode JSON escapes before masking, including in object keys.
+  const data: unknown = raw ? JSON.parse(clean(JSON.stringify(JSON.parse(raw)))) : null;
+  return { status, headers: selected, data };
+}
+
 const hostGit: GitRunner = (args, opts) => getHost().execAsync('git', args, opts);
 
 export type ForgeRunners = { gh?: GhRunner; git?: GitRunner };

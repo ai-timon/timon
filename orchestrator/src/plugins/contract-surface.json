@@ -602,6 +602,11 @@
       "arity": 1,
       "since": 19
     },
+    "forge.request": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
     "google": {
       "type": "object",
       "since": 22

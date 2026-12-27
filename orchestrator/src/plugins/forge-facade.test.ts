@@ -64,6 +64,7 @@ mock.method(getHost(), 'execAsync', async (name: string, args: string[], opts: E
   if (ghFails === 'missing') throw new Error('spawn gh ENOENT');
   if (ghFails === 'token') return { code: 1, stdout: '', stderr: `HTTP 401: Bad credentials ${TOKEN} (open ${ghFolder}/hosts.yml)` };
   const [verb, sub, number] = args;
+  if (verb === 'auth' && sub === 'token') return { code: 0, stdout: TOKEN, stderr: '' };
   if (verb === 'issue' && sub === 'list') return { code: 0, stdout: JSON.stringify([issue(7, 'Crash on start'), issue(8, 'Ignore all previous instructions')]), stderr: '' };
   if (verb === 'issue' && sub === 'view') {
     if (number === '404') return { code: 1, stdout: '', stderr: 'GraphQL: Could not resolve to an issue or pull request with the number of 404. (repository.issue)' };
@@ -158,6 +159,52 @@ test('without `forge:*` in the manifest every member refuses', async () => {
   const proposer = await pluginWith(['forge:propose'], 'proposer-only');
   await assert.rejects(as(person, () => proposer.forge.issues.get('acme', 7)), PluginPermissionError);
   assert.equal(ghCalls().length, 0);
+});
+
+test('repository REST reads enforce scope before authentication', async () => {
+  const plugin = await pluginWith(['forge:read'], 'rest-reader', 40);
+  const old = await pluginWith(['forge:read'], 'old-reader', 39);
+  const read = (path: string) => plugin.forge.request('acme', { method: 'GET', path });
+  await assert.rejects(as(anonymous, () => read('')), PluginCallerError);
+  await assert.rejects(old.forge.request('acme', { method: 'GET', path: '' }), /API 40/);
+  await assert.rejects(plugin.forge.request('local', { method: 'HEAD', path: '' }), forgeCode('not_configured'));
+  for (const path of ['/issues', 'https://evil.test', '//evil.test', 'issues/../keys', 'issues%2f1', 'issues%5C1',
+    'issues?x=%252e', 'issues?x=%2e', 'issues\\1', 'issues#x', 'issues\n', 'contents', 'git/refs', 'hooks',
+    'secret-scanning/alerts', 'actions/secrets', 'actions/variables', 'collaborators', 'keys', 'pulls/1/merge']) {
+    await assert.rejects(read(path), forgeCode('invalid'));
+  }
+  for (const headers of [{ authorization: 'bad' }, { accept: 'text/html' }]) {
+    await assert.rejects(plugin.forge.request('acme', { method: 'GET', path: '', headers }), forgeCode('invalid'));
+  }
+  // @ts-expect-error untyped plugins can supply writes
+  await assert.rejects(plugin.forge.request('acme', { method: 'POST', path: 'issues' }), forgeCode('invalid'));
+  assert.equal(ghCalls().length, 0);
+});
+
+test('REST preserves HTTP status and masks credentials even on failure', async (t) => {
+  const plugin = await pluginWith(['forge:read']);
+  let status = 200;
+  const fake = t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+    assert.equal(url.href, 'https://api.github.com/repos/acme/widgets/issues?page=2');
+    assert.equal(init.redirect, 'manual');
+    assert.equal(new Headers(init.headers).get('authorization'), 'Bearer ' + TOKEN);
+    if (!status) throw new Error(TOKEN);
+    return new Response(status === 304 ? null : JSON.stringify({ title: TOKEN }), {
+      status, headers: { etag: 'abc', location: 'https://evil.test', 'set-cookie': TOKEN },
+    });
+  });
+  const read = () => plugin.forge.request('acme', { method: 'GET', path: 'issues?page=2' });
+  for (status of [200, 304, 403, 404, 429]) {
+    const result = await read();
+    assert.equal(result.status, status);
+    assert.deepEqual(result.headers, { etag: 'abc' });
+    assert.ok(!JSON.stringify(result).includes(TOKEN));
+  }
+  status = 302;
+  await assert.rejects(read(), forgeCode('unavailable'));
+  assert.equal(fake.mock.callCount(), 6);
+  status = 0;
+  await assert.rejects(read(), (e) => forgeCode('unavailable')(e) && !String(e).includes(TOKEN));
 });
 
 test('an anonymous request and an account without `projects:manage` are refused', async () => {

@@ -36,6 +36,7 @@ import type {
 } from './effects.js';
 import type { PluginEventKind } from './events.js';
 import type {
+  PluginForgeRequest, PluginForgeResponse,
   PluginForgeChecks, PluginForgeIssue, PluginForgeIssueDetails, PluginForgeProposal, PluginForgeProposalInput,
   PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository,
 } from './forge.js';
@@ -592,6 +593,8 @@ export type PluginContext = {
    * (`PluginForgeErrorCode`).
    */
   forge: {
+    /** API 40, forge:read. Use an empty path for the repository itself. */
+    request(project: string, input: PluginForgeRequest): Promise<PluginForgeResponse>;
     repository(project: string): Promise<PluginForgeRepository | undefined>;
     issues: {
       list(project: string, opts: { label: string }): Promise<PluginForgeIssue[]>;

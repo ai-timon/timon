@@ -17,7 +17,7 @@ import type { PluginDocHit } from './docs.js';
 import type { PluginEdition } from './edition.js';
 import type { PluginAsyncEffectHandle, PluginEffect, PluginEffectHandle, PluginSyncEffect } from './effects.js';
 import type { PluginEventKind } from './events.js';
-import type { PluginForgeChecks, PluginForgeIssue, PluginForgeIssueDetails, PluginForgeProposal, PluginForgeProposalInput, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository } from './forge.js';
+import type { PluginForgeRequest, PluginForgeResponse, PluginForgeChecks, PluginForgeIssue, PluginForgeIssueDetails, PluginForgeProposal, PluginForgeProposalInput, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository } from './forge.js';
 import type { PluginGoogle, PluginGoogleEventKind, PluginGoogleEventMap } from './google.js';
 import type { Router } from './http.js';
 import type { PluginApprovals, PluginKanbanPipelineEventKind, PluginKanbanPipelineEventMap, PluginApprovalEventKind, PluginKanbanPipelines } from './kanban-pipelines.js';
@@ -571,6 +571,8 @@ export type PluginContext = {
      * (`PluginForgeErrorCode`).
      */
     forge: {
+        /** API 40, forge:read. Use an empty path for the repository itself. */
+        request(project: string, input: PluginForgeRequest): Promise<PluginForgeResponse>;
         repository(project: string): Promise<PluginForgeRepository | undefined>;
         issues: {
             list(project: string, opts: {

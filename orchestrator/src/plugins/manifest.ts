@@ -396,6 +396,7 @@ export const TEAM_API_VERSION = 21;
 
 /** First contract that knows `ctx.forge` and the `forge:read` / `forge:propose` permissions. */
 export const FORGE_API_VERSION = 19;
+export const FORGE_REQUEST_API_VERSION = 40;
 
 /**
  * Bound on a provider manifest's `provider.credentialDirs`, for the WHOLE plugin. Every folder listed is
