@@ -45,7 +45,7 @@ try {
   for (const entry of entries) {
     const out = join(root, entry.folder);
     await plugin({siteDir: site, siteConfig: {presets: [['classic', {docs: {path: 'docs'}}]]}}, {
-      entryPoints: [resolve(site, '../packages', entry.pkg, 'src', entry.source)],
+      entryPoints: [resolve(site, '../packages', entry.pkg, 'src', entry.source).replaceAll('\\', '/')],
       tsconfig: resolve(site, '../packages', entry.pkg, 'tsconfig.json'),
       out,
       name: entry.name,
@@ -60,7 +60,9 @@ try {
       gitRevision: 'HEAD',
       validation: {notExported: false},
     });
-    if (!existsSync(join(out, 'index.md'))) throw new Error(`TypeDoc did not produce the ${entry.name} entry page`);
+    if (!existsSync(join(out, 'index.md')) || markdownFiles(out).length < 2) {
+      throw new Error(`TypeDoc found no documented entry point for ${entry.name}`);
+    }
   }
   annotate(root);
   // A type reaching the SDK through a .d.ts can drag daemon internals into the

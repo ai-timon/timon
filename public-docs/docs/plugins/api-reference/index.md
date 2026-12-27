@@ -13,6 +13,8 @@ contexts are distinct; import these contracts as types in plugin code.
 - [ApiErrorBody](interfaces/ApiErrorBody.md)
 - [Dialect](interfaces/Dialect.md)
 - [PluginAccountLinkError](interfaces/PluginAccountLinkError.md)
+- [PluginForgeRequest](interfaces/PluginForgeRequest.md)
+- [PluginForgeResponse](interfaces/PluginForgeResponse.md)
 - [PluginPolicyError](interfaces/PluginPolicyError.md)
 - [PluginPublicImageError](interfaces/PluginPublicImageError.md)
 - [SessionDriver](interfaces/SessionDriver.md)
