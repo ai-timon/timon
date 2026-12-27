@@ -128,6 +128,8 @@ type WidgetHostValue = {
   palette: WidgetLayout[];
   /** Catalog entry behind a placement: its title, its constraints, its body. */
   widget: (id: string) => RenderableEntry | undefined;
+  /** The stored row has an entry for this widget, placed or taken out. Without one, its absence is no one's choice. */
+  named: (id: string) => boolean;
   /** The stored placement of the view has answered; `ready`: it can be written too. */
   known: boolean;
   ready: boolean;
@@ -345,6 +347,11 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
     (id: string) => catalog.byId.get(id),
     [catalog],
   );
+  const namedIds = useMemo(
+    () => new Set(Array.isArray(stored) ? stored.map((item: unknown) => (item as { id?: unknown } | null)?.id) : []),
+    [stored],
+  );
+  const named = useCallback((id: string) => namedIds.has(id), [namedIds]);
 
   const registerZone = useCallback((zone: WidgetZoneDef) => {
     const token = nextToken.current++;
@@ -612,6 +619,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       accepts,
       palette: paletteWidgets,
       widget,
+      named,
       known,
       ready,
       onRemove,
@@ -632,6 +640,7 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       accepts,
       paletteWidgets,
       widget,
+      named,
       onRemove,
       onReplace,
       restoreTargetOf,

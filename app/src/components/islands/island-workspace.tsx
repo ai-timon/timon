@@ -112,7 +112,7 @@ import { IslandBottomEdge } from './island-bottom-edge';
 import { IslandLevelGuide } from './island-level-guide';
 import { ignoresMagnet, snapBoundary, snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
-import { boardWidgets, freePlaceholder, shortenIsland, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
+import { boardWidgets, closedCards, freePlaceholder, holdsGrid, shortenIsland, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
@@ -2342,8 +2342,7 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
     if (!onBoard?.ready || !persist) return;
     const before = lastTree.current;
     lastTree.current = next;
-    const after = boardWidgets(next);
-    const closed = [...boardWidgets(before)].filter((id) => !after.has(id));
+    const closed = closedCards(before, next);
     if (closed.length > 0) {
       // Undone: back where they were, unless the grid was rearranged since.
       const left = shapeOf(next);
@@ -2355,11 +2354,13 @@ export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspace
     onBoard.shown(boardWidgets(splitAmbient(next).view));
   }, [write]);
 
-  // An arrangement recalled here, or saved while the cockpit was a page, is
-  // not a board's row yet: its cards are placed once and the row says so, or
-  // a card taken out later by other means would stay in it.
+  // An arrangement of the grid recalled here comes without the board's flag:
+  // its cards are placed once and the row says so, or a card taken out later
+  // by other means would stay in it. A row saved while the cockpit was a page
+  // of columns is not one: it is shown as a grid and left as it is until a
+  // gesture, so that going back to the older version finds it untouched.
   const adopted = useRef('');
-  const adopting = raw !== null && ready && board?.ready === true && (raw as { pageless?: unknown }).pageless !== true
+  const adopting = raw !== null && ready && board?.ready === true && view.pageless !== true && holdsGrid(view)
     ? `${key}:${JSON.stringify(raw)}` : '';
   useEffect(() => {
     if (!adopting || adopted.current === adopting) return;
