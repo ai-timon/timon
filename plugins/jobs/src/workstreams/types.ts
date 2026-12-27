@@ -144,7 +144,7 @@ export type WorkstreamSaved = {
   warning: { code: 'active_limit'; count: number; limit: number } | null;
 };
 
-export type WorkstreamErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'conflict' | 'not_implemented';
+export type WorkstreamErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'conflict';
 
 /** Another account's workstream answers `not_found`, like one that does not exist. */
 export class WorkstreamError extends Error {

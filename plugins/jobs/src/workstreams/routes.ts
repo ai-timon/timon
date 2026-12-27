@@ -6,7 +6,7 @@ import type { WorkstreamService } from './service.js';
 import { WorkstreamError, type WorkstreamErrorCode } from './types.js';
 
 const STATUS: Record<WorkstreamErrorCode, number> = {
-  invalid: 400, forbidden: 403, not_found: 404, conflict: 409, not_implemented: 501,
+  invalid: 400, forbidden: 403, not_found: 404, conflict: 409,
 };
 const noQuery = z.strictObject({});
 
@@ -32,7 +32,7 @@ function parse<T extends z.ZodMiniType>(schema: T, value: unknown): z.output<T> 
  *
  * `states` repeats in the query: `?states=queued&states=active`. An error is
  * `{ code, error }`: 400 `invalid`, 403 `forbidden`, 404 `not_found`,
- * 409 `conflict`, 501 `not_implemented`.
+ * 409 `conflict`.
  */
 export function registerWorkstreamRoutes(router: ReturnType<PluginContext['router']>, service: WorkstreamService): void {
   const answer = (handle: (req: Request) => Promise<unknown>) => async (req: Request, res: Response, next: NextFunction) => {
