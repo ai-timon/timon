@@ -8,6 +8,7 @@ export interface PluginForgeRequest {
   body?: Record<string, unknown>;
 }
 
+/** Response of `ctx.forge.request` (API 43): HTTP status, allowlisted headers and redacted JSON data. */
 export interface PluginForgeResponse {
   status: number;
   headers: Record<string, string>;
