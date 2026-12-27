@@ -13,7 +13,6 @@
     },
     "board": {
       "move": "{title} 이동",
-      "resize": "{title} 크기 조정",
       "centerZone": "콕핏 가운데",
       "leftRail": "콕핏 왼쪽 레일",
       "rightRail": "콕핏 오른쪽 레일"

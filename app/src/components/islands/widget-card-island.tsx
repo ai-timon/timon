@@ -11,6 +11,8 @@
  */
 
 import { useEffect, type ReactElement } from 'react';
+import { usePathname } from 'next/navigation';
+import { useCockpitBoardValue } from '@/components/cockpit/use-cockpit-board';
 import { useIslandContent } from '@/components/islands/island-content';
 import { useWidgetCatalog } from '@/components/widget-host/use-widget-catalog';
 import { t } from '@/lib/i18n';
@@ -54,18 +56,31 @@ export function WidgetCardIsland(): ReactElement {
   // A tab saved before its widget changed id (moved to another module,
   // renamed key) finds the card under its new id.
   const entry = useWidgetCatalog().lookup(id);
+  const board = useCockpitBoardValue();
+  const route = usePathname() ?? '';
 
   useEffect(() => { if (entry) setTitle(entry.title); }, [entry, setTitle]);
   // Store the current id: `singletonBy: ['widget']` then focuses this tab
   // instead of opening a second one for the same card.
   useEffect(() => { if (entry && entry.id !== id) setParams({ widget: entry.id }); }, [entry, id, setParams]);
 
+  // Its plugin may still be on its way: nothing is missing yet.
+  if (!entry && board && !board.settled) return <div className="h-full" />;
   if (!entry) {
     return <p className="p-4 text-[12.5px] text-muted-foreground">{t('islands.widgetCard.missing', { widget: id })}</p>;
   }
+  const card = entry.render({
+    handle: null,
+    className: 'h-full min-h-0',
+    onReplace: board ? (replacement) => { board.replace(id, replacement); setParams({ widget: replacement }); } : undefined,
+  });
+  if (widgetCardBare(params, { route })) return <div className="flex h-full min-h-0 flex-col overflow-auto">{card}</div>;
+  // The island is the card's frame and says its title: the card's own edge,
+  // fill and title would draw a second one inside it. Same frame as in a zone
+  // (`widget-card.tsx`), so the same rules flatten it.
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto">
-      {entry.render({ handle: null, className: 'h-full min-h-0' })}
+    <div className="widget-frame flex h-full min-h-0 min-w-0 flex-col" data-borderless data-transparent data-untitled>
+      <div className="widget-content flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">{card}</div>
     </div>
   );
 }

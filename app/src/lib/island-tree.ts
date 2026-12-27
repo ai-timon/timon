@@ -50,7 +50,19 @@ export type IslandFloat = {
    */
   minimized?: boolean;
 };
-export type IslandTree = { v: 1; root: IslandNode; focus: IslandId | null; floats?: IslandFloat[] };
+export type IslandTree = {
+  v: 1;
+  root: IslandNode;
+  focus: IslandId | null;
+  floats?: IslandFloat[];
+  /**
+   * The view is a board: its page has nothing of its own to paint, so the
+   * route's tab only stands in while no other tab is docked. Asked by the view
+   * (`readIslandTree`'s option), never taken from a row alone: the same
+   * arrangement recalled on another view must show that view's page.
+   */
+  pageless?: true;
+};
 
 export type IslandEdge = 'top' | 'bottom' | 'left' | 'right';
 export type DropRegion = IslandEdge | 'center';
@@ -167,13 +179,18 @@ function byteLength(text: string): number {
  * tree, never a broken view. A tab whose type is not (or no longer)
  * registered is KEPT — the host paints it as waiting content — so switching a
  * plugin off never destroys an arrangement.
+ *
+ * `board`: the reader is a board's own view, which keeps a stored `pageless`.
+ * Any other reader gets the route's tab back.
  */
-export function readIslandTree(raw: unknown): IslandTree {
+export function readIslandTree(raw: unknown, { board = false }: { board?: boolean } = {}): IslandTree {
   if (!isRecord(raw) || raw.v !== 1) return defaultIslandTree();
   const root = readNode(raw.root, 0);
   if (!root) return defaultIslandTree();
   const focus = typeof raw.focus === 'string' ? raw.focus : null;
-  return normalizeIslandTree({ v: 1, root, focus, floats: readFloats(raw.floats) });
+  return normalizeIslandTree({
+    v: 1, root, focus, floats: readFloats(raw.floats), ...(board && raw.pageless === true ? { pageless: true } : {}),
+  });
 }
 
 /** Stored popups, read without trust: whatever is unreadable is dropped. */
@@ -263,10 +280,13 @@ function readNode(raw: unknown, depth: number): IslandNode | null {
  * Applied after every operation and on every read. Whatever the input, the
  * output is a tree the renderer can trust: no empty island, no one-child
  * split, no same-direction nesting, ratios summing to 1, unique ids, exactly
- * one route tab, and a focus that names an island.
+ * one route tab (none on a `pageless` tree that has other tabs docked), and a
+ * focus that names an island.
  */
 export function normalizeIslandTree(tree: IslandTree): IslandTree {
   const seen = new Set<string>();
+  const withoutRoute = tree.pageless === true
+    && collectLeaves(tree.root).some((leaf) => leaf.tabs.some((tab) => tab.content.type !== HOST_ROUTE));
   let routeSeen = false;
   const visit = (node: IslandNode): IslandNode | null => {
     if (seen.has(node.id)) return null;
@@ -276,7 +296,7 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
       for (const tab of node.tabs) {
         if (seen.has(tab.id)) continue;
         if (tab.content.type === HOST_ROUTE) {
-          if (routeSeen) continue;
+          if (routeSeen || withoutRoute) continue;
           routeSeen = true;
         }
         seen.add(tab.id);
@@ -309,8 +329,13 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
     return { ...node, children, ratios: validRatios(weights, children.length) };
   };
   let root = visit(tree.root);
-  if (!root) return defaultIslandTree();
-  if (!routeSeen) {
+  if (!root) {
+    if (!tree.pageless) return defaultIslandTree();
+    // The last docked tab left a board: its page comes back, the popups stay.
+    root = defaultIslandTree().root;
+    routeSeen = true;
+  }
+  if (!routeSeen && !withoutRoute) {
     // The view must always be able to show its page (§1): first island, first place.
     const tab: IslandTab = { id: newIslandId(), content: routeContent() };
     root = mapLeaves(root, (leaf, index) => (index === 0 ? { ...leaf, tabs: [tab, ...leaf.tabs] } : leaf));
@@ -335,7 +360,7 @@ export function normalizeIslandTree(tree: IslandTree): IslandTree {
   const focus = named(tree.focus)
     ? tree.focus
     : (leaves.find((leaf) => leaf.tabs.some((tab) => tab.content.type === HOST_ROUTE)) ?? leaves[0]!).id;
-  return floats.length > 0 ? { v: 1, root, focus, floats } : { v: 1, root, focus };
+  return { v: 1, root, focus, ...(floats.length > 0 ? { floats } : {}), ...(tree.pageless ? { pageless: true } : {}) };
 }
 
 function validRatios(raw: readonly number[], count: number): number[] {
@@ -346,7 +371,7 @@ function validRatios(raw: readonly number[], count: number): number[] {
   return raw.map((r) => r / sum);
 }
 
-function mapLeaves(node: IslandNode, fn: (leaf: IslandLeaf, index: number) => IslandLeaf): IslandNode {
+export function mapLeaves(node: IslandNode, fn: (leaf: IslandLeaf, index: number) => IslandLeaf): IslandNode {
   let index = 0;
   const walk = (n: IslandNode): IslandNode => {
     if (n.kind === 'leaf') return fn(n, index++);
@@ -460,7 +485,7 @@ const axisOf = (edge: IslandEdge): 'row' | 'column' => (edge === 'left' || edge 
 const before = (edge: IslandEdge): boolean => edge === 'left' || edge === 'top';
 
 /** Replaces the node `id` wherever it sits. */
-function replaceNode(node: IslandNode, id: IslandId, fn: (n: IslandNode) => IslandNode): IslandNode {
+export function replaceNode(node: IslandNode, id: IslandId, fn: (n: IslandNode) => IslandNode): IslandNode {
   if (node.id === id) return fn(node);
   if (node.kind === 'leaf') return node;
   return { ...node, children: node.children.map((child) => replaceNode(child, id, fn)) };
@@ -472,7 +497,7 @@ function replaceNode(node: IslandNode, id: IslandId, fn: (n: IslandNode) => Isla
  * sibling, otherwise target and incoming form a new split in the target's
  * place.
  */
-function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandEdge, incoming: IslandNode): IslandNode {
+export function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandEdge, incoming: IslandNode): IslandNode {
   const axis = axisOf(edge);
   const first = before(edge);
   const wrap = (target: IslandNode): IslandSplit => ({
@@ -574,10 +599,10 @@ function mapAllLeaves(tree: IslandTree, fn: (leaf: IslandLeaf) => IslandLeaf): I
   };
 }
 
-/** The tree without island `id`, wherever it sat; `null` when it is the whole tree. */
+/** The tree without island `id`, wherever it sat; `null` when it is the whole tree (a board gets its page back). */
 function withoutLeaf(tree: IslandTree, id: IslandId): IslandTree | null {
   if (floatOf(tree, id)) return { ...tree, floats: tree.floats!.filter((f) => f.leaf.id !== id) };
-  const root = detachNode(tree.root, id);
+  const root = detachNode(tree.root, id) ?? (tree.pageless ? defaultIslandTree().root : null);
   return root ? { ...tree, root } : null;
 }
 

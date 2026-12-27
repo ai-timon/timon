@@ -105,6 +105,11 @@ import { routeChatOfUrl } from '@/lib/chat-island-params';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
 import { mayCloseTabs } from '@/lib/island-close';
 import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
+import { IslandWidgetDrop } from './island-widget-drop';
+import { IslandBottomEdge } from './island-bottom-edge';
+import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
+import { boardWidgets, freePlaceholder, shortenIsland, widgetOfTab } from '@/components/cockpit/cockpit-bento';
+import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
 import { IslandUnderPopupContext, islandsUnderPopups } from '@/lib/island-cover';
@@ -348,6 +353,12 @@ export type IslandWorkspaceViewProps = {
   routeExclusive?: string;
   /** The view this tree is stored under: a recall aimed at it releases the tabs it replaces. */
   viewKey?: string | null;
+  /**
+   * The view is a board of cards (the cockpit): flat islands, and a widget in
+   * the hand drops among them. `settled` false: its cards are still on their
+   * way, nothing is said to be missing yet.
+   */
+  board?: { settled: boolean } | null;
 };
 
 export function IslandWorkspaceView({
@@ -361,7 +372,10 @@ export function IslandWorkspaceView({
   announce = false,
   routeExclusive,
   viewKey = null,
+  board = null,
 }: IslandWorkspaceViewProps): ReactElement {
+  const waiting = board !== null && !board.settled;
+  const cockpit = useCockpitBoardValue();
   const types = useIslandContentTypes();
   const pathname = usePathname();
   // What the view on screen asks of its workspace (`PageOptions`), from the page plugin registered on its route.
@@ -443,8 +457,9 @@ export function IslandWorkspaceView({
 
   const titleOf = useCallback((tab: IslandTab): string => {
     if (tab.content.type === HOST_ROUTE) return routeTitle || t('islands.page');
-    return titles[tab.id] ?? types.get(tab.content.type)?.options.title ?? pluginOfType(tab.content.type);
-  }, [routeTitle, titles, types]);
+    const card = cockpit?.titleOf(widgetOfTab(tab) ?? '');
+    return titles[tab.id] ?? card ?? (waiting ? '' : types.get(tab.content.type)?.options.title ?? pluginOfType(tab.content.type));
+  }, [routeTitle, titles, types, waiting, cockpit]);
 
   /** Closes a tab and says so (§11): otherwise it vanishes from under a screen reader. */
   const close = useCallback((tabId: TabId): IslandResult => {
@@ -740,7 +755,7 @@ export function IslandWorkspaceView({
   // below 768 px nor while stacked: no split there (§10).
   const canDrop = announce && !narrow && !stacked;
   const canDrag = canDrop && painted;
-  const labelOf = useCallback((d: IslandDrag): string => {
+  const labelOf = useCallback((d: Pick<IslandDrag, 'source' | 'label'>): string => {
     if (d.label) return d.label;
     const source = d.source;
     if (source.kind === 'content') return types.get(source.content.type)?.options.title ?? pluginOfType(source.content.type);
@@ -755,7 +770,7 @@ export function IslandWorkspaceView({
     const tab = leaf ? leaf.tabs.find((x) => x.id === leaf.active) ?? leaf.tabs[0] : undefined;
     return tab ? titleOf(tab) : '';
   }, [titleOf]);
-  const onDrop = useCallback((d: IslandDrag, target: IslandDropTarget) => {
+  const onDrop = useCallback((d: Pick<IslandDrag, 'source' | 'label' | 'onDropped'>, target: IslandDropTarget) => {
     const plan = planIslandDrop(treeRef.current, d.source, target, resolve);
     if (plan.refused) return;
     apply((tr) => droppedOn(tr, d.source, target, resolve));
@@ -767,6 +782,20 @@ export function IslandWorkspaceView({
         ? t('islands.announce.float', vars)
         : t(target.region === 'center' ? 'islands.announce.tab' : `islands.announce.${target.region}`, vars));
   }, [resolve, apply, labelOf, leafTitle]);
+
+  const onWidgetDrop = (content: IslandContent, target: IslandDropTarget) => {
+    const widget = typeof content.params.widget === 'string' ? content.params.widget : '';
+    const leaf = target.kind === 'island' && target.region === 'center' ? findLeaf(tree, target.islandId) : null;
+    const free = leaf?.tabs.length === 1 ? leaf.tabs[0] : undefined;
+    const placeholder = free ? widgetOfTab(free) : null;
+    if (cockpit && free && placeholder && isAddWidgetPlaceholder(placeholder) && !boardWidgets(tree).has(widget)) {
+      // On a free place, the widget takes it rather than a tab beside it.
+      cockpit.replace(placeholder, widget);
+      apply((tr) => setTabParams(tr, free.id, content.params));
+      return;
+    }
+    onDrop({ source: { kind: 'content', content }, label: '' }, target);
+  };
 
   // A drop that landed on nothing — the top bar, the nav rail, another part of
   // the page — is a popup, where the pointer let go (§12). Only a drag nobody
@@ -1014,7 +1043,7 @@ export function IslandWorkspaceView({
           data-glass-scope={leaf.glassScope}
           className={cn(
             'timon-island absolute flex flex-col',
-            popup && 'shadow-elev-2 ring-1 ring-border',
+            popup && (board ? 'shadow-elev-2' : 'shadow-elev-2 ring-1 ring-border'),
           )}
           style={{ ...rectStyle(rect), ...CONFINED_VARS, ...(popup ? { zIndex: floatZ.get(leaf.id) } : {}), ...shiftStyle(leaf.id) }}
           onPointerDownCapture={() => focusIsland(leaf.id)}
@@ -1048,7 +1077,7 @@ export function IslandWorkspaceView({
           />}
         </div>,
       );
-      if (leaf.id === tree.focus && shownLeaves.length > 1 && pageOptions?.focusRing !== false) {
+      if (leaf.id === tree.focus && shownLeaves.length > 1 && pageOptions?.focusRing !== false && !board) {
         // Inside the island, above its content: an outer ring would be cut by
         // the nav rail, the top bar or a neighbour, and the content covers the
         // chassis' own inside.
@@ -1196,6 +1225,7 @@ export function IslandWorkspaceView({
                 islandId={leaf.id}
                 tab={tab}
                 type={type}
+                waiting={waiting}
                 focused={leaf.id === tree.focus}
                 active={visible}
                 primary={isPrimary(tab, type?.options.exclusive)}
@@ -1224,6 +1254,24 @@ export function IslandWorkspaceView({
       />
     );
   }).filter((g): g is ReactElement => g !== null) : [];
+  const placeholder = board?.settled && canDrag ? freePlaceholder(tree) : null;
+  if (layout && placeholder) {
+    for (const leaf of collectLeaves(tree.root)) {
+      const rect = layout.islands[leaf.id];
+      if (!rect || Math.abs(rect.y + rect.height - box.y - box.height) > 1) continue;
+      // A free place gives no room to another free place.
+      if (leaf.tabs.every((tab) => isAddWidgetPlaceholder(widgetOfTab(tab) ?? ''))) continue;
+      gutters.push(
+        <IslandBottomEdge
+          key={`${leaf.id}:bottom`}
+          rect={rect}
+          gap={box.gap}
+          min={ISLAND_MIN_HEIGHT}
+          onShorten={(share) => { apply((tr) => shortenIsland(tr, leaf.id, placeholder, share)); }}
+        />,
+      );
+    }
+  }
 
   return (
     <div
@@ -1305,6 +1353,19 @@ export function IslandWorkspaceView({
           onDrop={onDrop}
         />
       )}
+      {board?.settled && announce && (
+        <IslandWidgetDrop
+          tree={tree}
+          layout={layout}
+          soloId={focusLeafOf.id}
+          box={box}
+          frame={container}
+          headerPx={HEADER_PX}
+          resolve={resolve}
+          leafTitle={leafTitle}
+          onDrop={onWidgetDrop}
+        />
+      )}
       {announce && !stacked && folded.size > 0 && typeof document !== 'undefined' && createPortal(
         <MinimizedPopups tree={tree} titleOf={titleOf} onRestore={restore} />,
         document.body,
@@ -1334,6 +1395,7 @@ function IslandTabBody({
   islandId,
   tab,
   type,
+  waiting,
   focused,
   active,
   primary,
@@ -1342,6 +1404,8 @@ function IslandTabBody({
   islandId: string;
   tab: IslandTab;
   type: IslandContentType | undefined;
+  /** Its plugin may still register: blank rather than "unavailable". */
+  waiting: boolean;
   focused: boolean;
   active: boolean;
   primary: boolean;
@@ -1359,6 +1423,7 @@ function IslandTabBody({
     primary,
   }), [islandId, tab, focused, active, primary, actions]);
   const onClose = actions.close;
+  if (!type && waiting) return <div className="h-full" />;
   if (!type || !valid) {
     // Kept in the tree: it comes back as soon as its plugin registers again (§2).
     return (
@@ -2121,13 +2186,20 @@ function IslandGutter({
 /** Lives with the preset rule (`lib/island-presets.ts`), which a lib must reach without this component. */
 export { ISLANDS_SUFFIX };
 
+/** The docked islands and their sizes, as text. Rounded: each read normalises the shares, which moves their last digits. */
+const shapeOf = (tree: IslandTree): string =>
+  JSON.stringify(tree.root, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e6) : value));
+
 /**
  * The workspace of the view on screen, stored per account, view and project
  * under `<workspaceKey>.islands`. The default tree is never stored: going back
  * to it hands `null` to `useStoredLayout`, which erases the row (a `DELETE`) —
  * the daemon refuses to store `null` itself.
  */
-export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey'>): ReactElement {
+export function IslandWorkspace({ board = null, ...props }: Omit<IslandWorkspaceViewProps, 'tree' | 'onTree' | 'announce' | 'routeTitle' | 'viewKey' | 'board'> & {
+  /** The view's page is a board: its cards are islands of this workspace. */
+  board?: IslandBoard | null;
+}): ReactElement {
   const { key, owner, previousKey, previousOwner } = useWorkspaceLayout();
   const pathname = usePathname();
   // What an agent's `islands_get` lists, and its `islands_propose` is checked against.
@@ -2153,8 +2225,17 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
   const ambient = useMemo(() => readAmbient(pinnedRaw), [pinnedRaw]);
   // Memoised on the stored value: a fresh default tree on every render would
   // be a fresh one for every gesture to start from.
-  const view = useMemo(() => readIslandTree(raw), [raw]);
-  const tree = useMemo(() => mergeAmbient(view, ambient), [view, ambient]);
+  const isBoard = board !== null;
+  const view = useMemo(() => readIslandTree(raw, { board: isBoard }), [raw, isBoard]);
+  const tree = useMemo(() => {
+    const merged = mergeAmbient(view, ambient);
+    return board ? board.read(merged) : merged;
+  }, [view, ambient, board]);
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  // The last tree the user's gestures left, told apart from the next one for the cards it lost.
+  const lastTree = useRef(tree);
+  lastTree.current = tree;
   const ambientRef = useRef(ambient);
   ambientRef.current = ambient;
   const viewRef = useRef(view);
@@ -2170,7 +2251,9 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
    * with the other one as this window holds it now. A gesture that no longer
    * applies there leaves the row as it is.
    */
-  const onTree = useCallback((next: IslandTree, persist: boolean, replay: (tree: IslandTree) => IslandTree | null) => {
+  const write = useCallback((next: IslandTree, persist: boolean, replay: (tree: IslandTree) => IslandTree | null) => {
+    const onBoard = boardRef.current !== null;
+    const read = (merged: IslandTree) => boardRef.current?.read(merged) ?? merged;
     const split = splitAmbient(next);
     // A lone page whose island chose its glass keeps its row: nothing is
     // painted around it, but the choice outlives the other islands.
@@ -2179,18 +2262,53 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
     let firstView = true;
     void update((stored) => {
       if (firstView) { firstView = false; return viewRow(split.view); }
-      const tree = replay(mergeAmbient(stored === null && defaultView.current ? defaultView.current : readIslandTree(stored), ambientRef.current));
+      const tree = replay(read(mergeAmbient(stored === null && defaultView.current ? defaultView.current : readIslandTree(stored, { board: onBoard }), ambientRef.current)));
       return tree ? viewRow(splitAmbient(tree).view) : stored;
     }, persist);
     if (JSON.stringify(split.ambient) !== JSON.stringify(ambientRef.current)) {
       let firstPinned = true;
       void pinnedUpdate((stored) => {
         if (firstPinned) { firstPinned = false; return ambientRow(split.ambient); }
-        const tree = replay(mergeAmbient(viewRef.current, readAmbient(stored)));
+        const tree = replay(read(mergeAmbient(viewRef.current, readAmbient(stored))));
         return tree ? ambientRow(splitAmbient(tree).ambient) : stored;
       }, persist);
     }
   }, [update, pinnedUpdate]);
+  /**
+   * A gesture on a board also says which cards it shows: the ones it closed
+   * leave the placements, the ones it brought in join them. A popup kept
+   * everywhere belongs to the account, not to this board.
+   */
+  const onTree = useCallback((next: IslandTree, persist: boolean, replay: (tree: IslandTree) => IslandTree | null) => {
+    write(next, persist, replay);
+    const onBoard = boardRef.current;
+    if (!onBoard?.ready || !persist) return;
+    const before = lastTree.current;
+    lastTree.current = next;
+    const after = boardWidgets(next);
+    const closed = [...boardWidgets(before)].filter((id) => !after.has(id));
+    if (closed.length > 0) {
+      // Undone: back where they were, unless the grid was rearranged since.
+      const left = shapeOf(next);
+      onBoard.removed(closed, () => {
+        if (shapeOf(lastTree.current) !== left) return;
+        write(before, true, (tree) => (shapeOf(tree) === left ? before : tree));
+      });
+    }
+    onBoard.shown(boardWidgets(splitAmbient(next).view));
+  }, [write]);
+
+  // An arrangement recalled here, or saved while the cockpit was a page, is
+  // not a board's row yet: its cards are placed once and the row says so, or
+  // a card taken out later by other means would stay in it.
+  const adopted = useRef('');
+  const adopting = raw !== null && ready && board?.ready === true && (raw as { pageless?: unknown }).pageless !== true
+    ? `${key}:${JSON.stringify(raw)}` : '';
+  useEffect(() => {
+    if (!adopting || adopted.current === adopting) return;
+    adopted.current = adopting;
+    onTree(lastTree.current, true, (tree) => tree);
+  }, [adopting, onTree]);
   const search = useSearchParams();
   const navLabel = pathname ? navLabelOf(pathname) : null;
   // `/chat?agent=…` is that agent's chat: its tab says who, not "Page". In a
@@ -2207,7 +2325,8 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
       {...props}
       tree={tree}
       onTree={onTree}
-      announce={ready}
+      announce={ready && (board === null || board.ready)}
+      board={board}
       routeTitle={routeTitle}
       routeAgent={routeAgent}
       viewKey={key}
