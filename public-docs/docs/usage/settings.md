@@ -348,7 +348,16 @@ The bell opens the recent notifications: mark one or all as read, or open the fu
 
 Like every placement, this one is saved per page: moving the bell on the cockpit leaves it in the top bar of the chat.
 
-The cockpit's columns are resized by dragging the gap between two of them; a thin line shows under the pointer. The edge stops at a quarter, a third, a half, two thirds and three quarters of the width (hold **Shift** to drag freely), and a double-click restores the default width. From the keyboard, focus the gap with **Tab**, then use the left and right arrow keys (Shift for bigger steps). A column without any widget gives its room to the others, and comes back while you drag a widget or while the widget window is open, so you can drop one there. The widths are saved with the page's layout.
+### The cockpit's grid
+
+On the cockpit every widget is a tile of one grid, the same as the islands of the chat page. All tiles are flat, without a border.
+
+- **Resize**: drag the gap between two tiles, sideways for the width, up or down for the height; a double-click on the gap makes both equal. The bottom edge of a tile at the foot of the page can be dragged up too: a **Your widget here** tile takes the room it leaves. From the keyboard, focus the gap with **Tab**, then use the arrow keys (Shift for bigger steps).
+- **Move**: drag a tile by its title. Dropped on an edge it docks there, elsewhere it stays a popup above the grid. The arrow in its title offers the same choices.
+- **Add**: open the widget window and drag a widget onto the side of a tile, onto its middle to stack both as tabs, or onto **Your widget here** to take its place.
+- **Remove**: the cross of the tile. **Undo**, offered for a few seconds, puts it back where it was.
+
+The widgets you had in the right sidebar are part of this grid on the cockpit; other pages keep them in the sidebar. A cockpit you had arranged in columns opens as a grid with the same widgets, at the widths and heights they had. The arrangement is saved with the page's layout. In a window too small for the grid, the tiles become tabs.
 
 The chat's side columns are resized by dragging their inner edge, and each side can get a second column from the right-click menu of its tab line; see [Column width and a second column](missions.md#column-width-and-a-second-column).
 

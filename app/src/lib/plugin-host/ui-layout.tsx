@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { TopBar } from '@/components/topbar';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
+import { CockpitBoardProvider, useCockpitBoard } from '@/components/cockpit/use-cockpit-board';
 import { IslandWorkspace } from '@/components/islands/island-workspace';
 import { Slot, SlotKeyed, SlotRegion } from './render';
 import type { SlotChildren } from './slots';
@@ -193,11 +194,15 @@ export function OverlayLayer(): React.ReactElement | null {
 }
 
 export function AppFrame(): React.ReactElement {
+  // On the cockpit the cards are the islands, the right sidebar's included:
+  // one grid, where that sidebar was a column nothing could resize.
+  const cockpit = useCockpitBoard();
   return (
     // WidgetHost lives on the root layout: Agents/Multichat/Chat render
     // TopBar → VerticalNav → WidgetZone without this frame, and a second
     // host here would split the drag context. A third-party `root` that
     // wants its own host still can; this frame just consumes the nearest.
+    <CockpitBoardProvider value={cockpit?.value ?? null}>
     <div className="relative z-[1] flex h-dvh flex-col">
       {/* The global banners moved INTO the TopBar: they belong at the very
           top of the page, and their height has to count in
@@ -216,13 +221,14 @@ export function AppFrame(): React.ReactElement {
           // `relative`: a clear island (glass, widgets scope) lays its copy of the wallpaper inside.
           className="timon-island relative flex min-h-0 flex-1 flex-col"
           route={<SlotKeyed name="page" entryKey={NEXT_ROUTER_KEY} />}
+          board={cockpit?.board ?? null}
         />
         {/* Chrome, like the nav rail: a compact zone, where the bell and the
             quota rings show as icons. Content zones (cockpit, chat columns)
             keep the cards. Its colour is the island's fill, not a `bg-*`
             utility: with the glass on, it follows the glass scope (a plate
             over the chrome's frost, or clear) like the other islands. */}
-        <WidgetZone
+        {!cockpit && <WidgetZone
           zone="sidebar.right.widget"
           slot="sidebar.right.widget"
           compact
@@ -230,8 +236,9 @@ export function AppFrame(): React.ReactElement {
           label={t('layout.rightWidgets')}
           className="timon-island flex w-72 shrink-0 flex-col gap-3 overflow-y-auto p-3 [--timon-island-fill:hsl(var(--surface-1))]"
           emptyClassName="w-56 border-dashed bg-transparent"
-        />
+        />}
       </main>
     </div>
+    </CockpitBoardProvider>
   );
 }

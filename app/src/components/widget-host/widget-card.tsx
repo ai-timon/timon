@@ -95,9 +95,9 @@ const HEADERLESS_STRIP = 28;
 /** How long the pointer rests on a title before the drag hint shows. */
 export const DRAG_HINT_DELAY = 2000;
 
-/** The widget's own title bar: the header of the section it paints, if any. */
+/** The widget's own title bar: the header of the section it paints, if any. A package paints it in a scope of its own (`scopedToPackage`). */
 function headerOf(frame: HTMLElement): HTMLElement | null {
-  return frame.querySelector<HTMLElement>(':scope > .widget-content > section > header');
+  return frame.querySelector<HTMLElement>(':scope > .widget-content > section > header, :scope > .widget-content > [data-timon-plugin] > section > header');
 }
 
 /**

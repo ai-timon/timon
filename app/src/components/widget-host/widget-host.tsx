@@ -128,8 +128,11 @@ type WidgetHostValue = {
   palette: WidgetLayout[];
   /** Catalog entry behind a placement: its title, its constraints, its body. */
   widget: (id: string) => RenderableEntry | undefined;
-  /** Takes a widget out of the interface. */
-  onRemove: (id: string) => void;
+  /** The stored placement of the view has answered; `ready`: it can be written too. */
+  known: boolean;
+  ready: boolean;
+  /** Takes a widget out of the interface. `onUndo` runs once the toast's Undo has put it back. */
+  onRemove: (id: string, onUndo?: () => void) => void;
   onReplace: (id: string, replacement: string) => void;
   /** Zone a click would put a removed widget back into, `null` if none is mounted. */
   restoreTargetOf: (id: string) => ZoneId | null;
@@ -402,13 +405,13 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
   const storedRef = useRef(stored);
   storedRef.current = stored;
   const onRemove = useCallback(
-    (id: string) => {
+    (id: string, onUndo?: () => void) => {
       const before = mergeWorkspaceWidgets(storedRef.current, catalog.entries, workspace.view, chatZonesMounted);
       mutate((l) => removeWidget(l, id), true);
       toast(t('widgets.removed', { title: catalog.byId.get(id)?.title ?? id }), {
         action: {
           label: t('widgets.undo'),
-          onClick: () => { if (!removedRef.current.has(id)) return; mutate((l) => restoreWidget(l, before, id), true); },
+          onClick: () => { if (!removedRef.current.has(id)) return; mutate((l) => restoreWidget(l, before, id), true); onUndo?.(); },
         },
       });
     },
@@ -609,6 +612,8 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       accepts,
       palette: paletteWidgets,
       widget,
+      known,
+      ready,
       onRemove,
       onReplace,
       restoreTargetOf,
@@ -618,6 +623,8 @@ export function WidgetHost({ children }: { children: React.ReactNode }) {
       onSelectTab, onDetach, onStyle,
     }),
     [
+      known,
+      ready,
       editing, paletteOpen, zones,
       widgetsOf,
       registerZone,
