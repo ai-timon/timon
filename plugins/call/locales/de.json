@@ -24,6 +24,8 @@
   "consentRefused": "{engine} ist in deinen Anrufen nicht erlaubt",
   "consentGranted": "{engine} ist in deinen Anrufen erlaubt",
   "consentAgain": "Erneut fragen",
+  "chime": "Signalton zu Beginn eines Anrufs",
+  "chimeHint": "Kann Lautsprecher im Standby vor der ersten Antwort wecken.",
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {ist} other {sind}} fertig",

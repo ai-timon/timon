@@ -24,6 +24,8 @@
   "consentRefused": "{engine} n’est pas autorisé dans vos appels",
   "consentGranted": "{engine} est autorisé dans vos appels",
   "consentAgain": "Redemander",
+  "chime": "Carillon à l’ouverture d’un appel",
+  "chimeHint": "Peut réveiller des enceintes en veille avant la première réponse.",
   "news": {
     "sentence": "{news}.",
     "done": "{count, plural, other {c’est terminé pour}} {jobs}",

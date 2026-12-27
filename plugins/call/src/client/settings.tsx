@@ -5,10 +5,10 @@
  */
 import { createElement, useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import {
-  callEngines, chooseAccount, chooseEngine, chosenAccount, chosenEngine, consentRequest, currentAccount, onAccountChange,
-  subscribeCallConsent, subscribeCallEngines, type AccountChoice, type VoiceAccount,
+  callChime, callEngines, chooseAccount, chooseEngine, chosenAccount, chosenEngine, consentRequest, currentAccount, onAccountChange,
+  setCallChime, subscribeCallConsent, subscribeCallEngines, type AccountChoice, type VoiceAccount,
 } from '@timon/system';
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from '@timon/ui';
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed, Switch } from '@timon/ui';
 import { firstReopening, planAccounts, whenText } from './accounts.js';
 import { CHANGED } from './engine.js';
 import { t } from './strings.js';
@@ -164,6 +164,16 @@ export function settingsOf(choiceChanged: () => void): () => ReactElement | null
               </div>
             );
           })}
+          {engines.length > 0 && (
+            <div className="flex items-center justify-between gap-6">
+              <RowLabel label={t('chime')} status={t('chimeHint')} />
+              <Switch
+                checked={callChime(user)}
+                onCheckedChange={(on: boolean) => { setCallChime(user, on); repaint((n) => n + 1); }}
+                aria-label={t('chime')}
+              />
+            </div>
+          )}
         </div>
       </section>
     );
