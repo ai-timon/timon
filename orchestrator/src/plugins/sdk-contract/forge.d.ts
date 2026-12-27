@@ -2,10 +2,10 @@
 /** Public plugin types of `ctx.forge` (API 19), the forge of a Timon project. */
 /** Repository-relative REST read (API 43). */
 export interface PluginForgeRequest {
-    method: 'GET' | 'HEAD';
+    method: 'GET' | 'HEAD' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     path: string;
     headers?: Record<string, string>;
-    body?: never;
+    body?: Record<string, unknown>;
 }
 export interface PluginForgeResponse {
     status: number;

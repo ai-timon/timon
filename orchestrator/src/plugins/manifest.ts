@@ -631,6 +631,10 @@ export const PLUGIN_PERMISSIONS = [
   // API 19 — the GitHub repository of a project (`ctx.forge`). Both sensitive.
   'forge:read',
   'forge:propose',
+  'forge:issues:write',
+  'forge:reviews:write',
+  'forge:merge:write',
+  'forge:releases:write',
   // API 20 — images from any public host (`ctx.fetchPublicImage`). Sensitive.
   'http:public-images',
   // API 22 — Gmail, Calendar and Drive of the Google accounts granted to the plugin (`ctx.google`). Sensitive.
@@ -725,6 +729,10 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'speech:engine', // receives replies for synthesis
   'dictation:engine', // hears the user's voice and turns it into text, which may leave the window
   'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
+  'forge:issues:write',
+  'forge:reviews:write',
+  'forge:merge:write',
+  'forge:releases:write',
   'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
   'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
   'google:use', // reads, and within its scopes writes, the mail, calendar and files of the Google accounts granted to it
@@ -1892,6 +1900,10 @@ export function readManifest(
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');
   }
   // `ctx.forge` is contract 19: a manifest written for an older one cannot know it.
+  const write = manifest.permissions.find(permission => permission.startsWith('forge:') && permission.endsWith(':write'));
+  if (write && manifest.apiVersion < FORGE_REQUEST_API_VERSION) {
+    return fail('manifest', `permission \`${write}\` needs \`apiVersion: 43\` or later`);
+  }
   const forge = manifest.permissions.find((permission) => permission === 'forge:read' || permission === 'forge:propose');
   if (forge && manifest.apiVersion < FORGE_API_VERSION) {
     return fail('manifest', `permission \`${forge}\` needs \`apiVersion: ${FORGE_API_VERSION}\` or later`);

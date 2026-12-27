@@ -176,8 +176,7 @@ test('repository REST reads enforce scope before authentication', async () => {
   for (const headers of [{ authorization: 'bad' }, { accept: 'text/html' }]) {
     await assert.rejects(plugin.forge.request('acme', { method: 'GET', path: '', headers }), forgeCode('invalid'));
   }
-  // @ts-expect-error untyped plugins can supply writes
-  await assert.rejects(plugin.forge.request('acme', { method: 'POST', path: 'issues' }), forgeCode('invalid'));
+  await assert.rejects(plugin.forge.request('acme', { method: 'POST', path: 'issues' }), forgeCode('forbidden'));
   assert.equal(ghCalls().length, 0);
 });
 
@@ -213,6 +212,55 @@ test('REST preserves HTTP status and masks credentials even on failure', async (
   assert.equal(fake.mock.callCount(), 6);
   status = 0;
   await assert.rejects(read(), (e) => forgeCode('unavailable')(e) && !String(e).includes(TOKEN));
+});
+
+test('only a person can write, with separate grants and one attempt per request', async t => {
+  const routes = [
+    ['forge:issues:write', 'POST', 'issues/7/comments'],
+    ['forge:reviews:write', 'POST', 'pulls/7/reviews'],
+    ['forge:merge:write', 'PUT', 'pulls/7/merge'],
+    ['forge:releases:write', 'POST', 'releases'],
+  ] as const;
+  let status = 200;
+  const fake = t.mock.method(globalThis, 'fetch', async (_url: URL, init: RequestInit) => {
+    assert.equal(init.redirect, 'manual');
+    return new Response('{}', { status });
+  });
+  for (const [grant] of routes) {
+    assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes(grant));
+    assert.equal(readManifest({ timon: { id: 'old-writer', apiVersion: 42, permissions: [grant] } }).ok, false);
+    const plugin = await pluginWith([grant, 'forge:read']);
+    for (const [required, method, path] of routes) {
+      const send = () => plugin.forge.request('acme', { method, path, body: { body: 'private' } });
+      if (grant !== required) {
+        await assert.rejects(as(person, send), PluginPermissionError);
+        continue;
+      }
+      for (const caller of [anonymous, token, guest]) await assert.rejects(as(caller, send));
+      await assert.rejects(send(), forgeCode('forbidden'));
+      assert.equal((await as(person, send)).status, 200);
+    }
+  }
+  assert.equal(fake.mock.callCount(), 4);
+  const plugin = await pluginWith(['forge:issues:write', 'forge:read']);
+  const done = () => plugin.forge.request('acme', { method: 'PATCH', path: 'issues/7', body: { state: 'closed' } });
+  await assert.rejects(done(), forgeCode('forbidden'));
+  await assert.rejects(done(), forgeCode('forbidden'));
+  await plugin.forge.request('acme', { method: 'GET', path: 'issues/7' });
+  assert.equal(fake.mock.callCount(), 5);
+  for (const path of ['issues/../contents', 'issues/%2f', 'git/refs', 'hooks', '']) {
+    await assert.rejects(as(person, () => plugin.forge.request('acme', { method: 'PATCH', path })), forgeCode('invalid'));
+  }
+  status = 302;
+  await assert.rejects(as(person, done), forgeCode('unavailable'));
+  status = 503;
+  assert.equal((await as(person, done)).status, 503);
+  assert.equal(fake.mock.callCount(), 7);
+  const audit = dbApi.listAuditLog(100).filter(row => row.action === 'forge.request');
+  assert.ok(audit.some(row => row.target === 'acme/widgets' && row.detail?.includes('"status":"503"')));
+  assert.ok(audit.some(row => row.detail?.includes('forbidden')));
+  assert.ok(!JSON.stringify(audit).includes('private'));
+  assert.ok(!JSON.stringify(audit).includes(TOKEN));
 });
 
 test('encoded cursors and labels share a bounded pool that recovers after timeout', async t => {
