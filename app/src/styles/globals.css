@@ -72,14 +72,23 @@
        (`pr-[var(--timon-browser-w)]`) never end up with a missing value at
        the first paint. */
     --timon-browser-w: 0px;
-    /* Veil of the stack on the composer, and wash of an urgent header
-       (`.composer-stack`, below). The status colours are deep in light: the
+    /* Fills of the stack on the composer (`.composer-stack`, below), opaque.
+       A theme may name them (`--tray-tab`, `--tray-1`, `--tray-2`). Otherwise
+       the tab is the page's own colour with only its lightness moved: `none`
+       takes the page's hue and saturation, where a white or black veil would
+       grey it. The floors then go back towards the page. */
+    --tray-far: 100%;
+    --tray-shift: 14.5%;
+    --timon-tray-tab: var(--tray-tab, color-mix(in hsl, hsl(none none var(--tray-far)) var(--tray-shift), hsl(var(--background))));
+    --timon-tray-1: var(--tray-1, color-mix(in srgb, var(--timon-tray-tab) 63%, hsl(var(--background))));
+    --timon-tray-2: var(--tray-2, color-mix(in srgb, var(--timon-tray-tab) 32%, hsl(var(--background))));
+    /* Wash of an urgent header. The status colours are deep in light: the
        same wash would weigh more there. */
-    --tray-veil-tone: 0 0% 100%;
-    --tray-wash: 0.2;
+    --tray-wash: 0.22;
   }
   :root.light {
-    --tray-veil-tone: 0 0% 0%;
+    --tray-far: 0%;
+    --tray-shift: 12%;
     --tray-wash: 0.13;
   }
 
@@ -199,11 +208,9 @@
    * the top of the next one, which is painted over it: past the largest corner
    * of the scale (16px), so no rounded corner opens on the thread. The last
    * floor does the same under the composer's header tab. No floor has an
-   * outline: its fill alone tells it from the next, a veil of `--tray-veil-tone`
-   * over the page's opaque colour. The veil fades floor by floor from the
-   * header tab (`composer.tsx`) to the top of the stack, where it still shows on
-   * the page. It is white or black, never the text colour nor a status: only the
-   * lightness moves, and every floor keeps the theme's own hue.
+   * outline: its opaque fill alone tells it from the next, in the message
+   * field's own hue. The header tab (`composer.tsx`) is the furthest from the
+   * page, and each floor going up comes nearer without ever reaching it.
    *
    * Urgency is the header line's alone: `data-tray-urgency` lays a light wash of
    * the status colour on it, which melts into the floor's fill.
@@ -224,26 +231,19 @@
     min-height: 2.25rem;
     flex-shrink: 0;
     border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
-    --tray-paint: hsl(var(--tray-veil-tone) / var(--tray-veil, 0.035));
-    background-color: hsl(var(--background));
-    background-image: linear-gradient(var(--tray-paint), var(--tray-paint));
+    --tray-fill: color-mix(in srgb, var(--timon-tray-2) 30%, hsl(var(--background)));
+    background-color: var(--tray-fill);
   }
-  .composer-stack > .composer-tray:nth-last-child(1) { --tray-veil: 0.12; }
-  .composer-stack > .composer-tray:nth-last-child(2) { --tray-veil: 0.095; }
-  .composer-stack > .composer-tray:nth-last-child(3) { --tray-veil: 0.073; }
-  .composer-stack > .composer-tray:nth-last-child(4) { --tray-veil: 0.053; }
+  .composer-stack > .composer-tray:nth-last-child(1) { --tray-fill: var(--timon-tray-1); }
+  .composer-stack > .composer-tray:nth-last-child(2) { --tray-fill: var(--timon-tray-2); }
+  .composer-stack > .composer-tray:nth-last-child(3) { --tray-fill: color-mix(in srgb, var(--timon-tray-2) 70%, hsl(var(--background))); }
+  .composer-stack > .composer-tray:nth-last-child(4) { --tray-fill: color-mix(in srgb, var(--timon-tray-2) 48%, hsl(var(--background))); }
   .composer-stack > [data-tray-urgency='warning'] { --tray-urgency: var(--warning); }
   .composer-stack > [data-tray-urgency='danger'] { --tray-urgency: var(--destructive); }
   .composer-stack > [data-tray-urgency] {
-    background-image:
-      linear-gradient(
-        hsl(var(--tray-urgency) / var(--tray-wash)),
-        hsl(var(--tray-urgency) / calc(var(--tray-wash) * 0.4)) 50%,
-        hsl(var(--tray-urgency) / 0)
-      ),
-      linear-gradient(var(--tray-paint), var(--tray-paint));
+    background-image: linear-gradient(hsl(var(--tray-urgency) / var(--tray-wash)), hsl(var(--tray-urgency) / 0));
     background-repeat: no-repeat;
-    background-size: 100% 2.25rem, 100% 100%;
+    background-size: 100% 34px;
   }
   .composer-stack > .composer-tray:not(:last-child),
   [data-composer-stack='docked'] .composer-stack > .composer-tray {
@@ -253,8 +253,6 @@
   .composer-stack > .composer-tray:not(:last-child) { margin-bottom: -1rem; }
   [data-composer-stack='docked']:has(.composer-tray) { margin-bottom: -1rem; }
   [data-composer-stack='loose'] .composer-stack > .composer-tray:last-child { border-radius: theme('borderRadius.xl'); }
-  /* Opaque once a floor slips under it: it would show through otherwise. */
-  [data-composer-stack='docked']:has(.composer-tray) + [data-composer-dock] [data-composer-header] { background-color: hsl(var(--background)); }
 
   /* An open form gives way before the other floors, down to its header, its
    * actions and a few lines; its actions stay in view while it scrolls. A
@@ -270,8 +268,8 @@
     z-index: 1;
     margin-bottom: -0.75rem;
     padding-block: 0.5rem 0.75rem;
-    /* The floor's own two layers: opaque, and no seam with the card around. */
-    background: linear-gradient(var(--tray-paint, transparent), var(--tray-paint, transparent)) hsl(var(--background));
+    /* The floor's own fill: opaque, and no seam with the card around. */
+    background: var(--tray-fill, hsl(var(--background)));
   }
   [data-composer-stack]:has(.composer-tray) { min-height: 2.25rem; }
   [data-composer-stack='docked']:has(.composer-tray) { min-height: 3.25rem; }
