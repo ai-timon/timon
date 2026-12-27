@@ -7525,6 +7525,21 @@ function listedAgentFolders(): string[] {
   );
 }
 
+const listedProjectOf = (cfg: AgentConfig): string | null => cfg.project ?? projectFromCwd(cfg.cwd);
+
+/** The `project` that `listAgents` gives an agent, reading its config file alone. Null for an unknown agent. */
+export function listedAgentProject(name: string): string | null {
+  // The exact folder name, as in the list: a case-insensitive disk would answer for another spelling.
+  if (!isValidAgentName(name) || findAgentFolder(name) !== name) return null;
+  return listedProjectOf(loadListedAgentConfig(name));
+}
+
+/** The same for every agent. `listAgents` also builds each one's profile, skills and
+ *  servers: ~100 ms for 150 agents, on the event loop. */
+export function listedAgentProjects(): Map<string, string | null> {
+  return new Map(listedAgentFolders().map((name) => [name, listedProjectOf(loadListedAgentConfig(name))]));
+}
+
 /** Agents per backend id, as `listAgents` would count them (same folders, same
  *  implicit default), without building every agent's profile or reading skills. */
 export function agentBackendCounts(): Map<string, number> {
@@ -7569,7 +7584,7 @@ export function listAgents(): AgentSummary[] {
       has_system_prompt: existsSync(agentSystemPrompt(name)),
       reports_to: cfg.reports_to,
       team: cfg.team ?? null,
-      project: cfg.project ?? projectFromCwd(cfg.cwd),
+      project: listedProjectOf(cfg),
       memory_scope: cfg.memory_scope ?? 'NONE',
       ephemeral: cfg.ephemeral === true,
       orchestrator: cfg.orchestrator === true || cfg.role === 'orchestrator',
