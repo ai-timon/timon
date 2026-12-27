@@ -344,8 +344,10 @@ import type { Capability } from '../host/types.js';
  * reaches the agent as data from a third party: it answers no question and no
  * permission. Additive and not gated: without `cards` nothing changes, and an
  * older daemon ignores it.
+ * 43 — ctx.forge.request: repository-scoped GitHub REST reads (GET/HEAD) under
+ * forge:read; gated: a manifest using it must declare 43.
  */
-export const PLUGIN_API_VERSION = 42;
+export const PLUGIN_API_VERSION = 43;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
@@ -396,6 +398,8 @@ export const TEAM_API_VERSION = 21;
 
 /** First contract that knows `ctx.forge` and the `forge:read` / `forge:propose` permissions. */
 export const FORGE_API_VERSION = 19;
+/** First contract that allows repository REST reads through `ctx.forge.request`. */
+export const FORGE_REQUEST_API_VERSION = 43;
 
 /**
  * Bound on a provider manifest's `provider.credentialDirs`, for the WHOLE plugin. Every folder listed is

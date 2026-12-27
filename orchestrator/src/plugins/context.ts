@@ -243,6 +243,7 @@ import {
 import type { WebhookFormatId } from './webhook-format-ids.js';
 import {
   isPluginPermission,
+  FORGE_REQUEST_API_VERSION,
   PROFILE_LAUNCH_DIAGNOSTIC_API_VERSION,
   PLUGIN_MCP_SERVER_ID_RE,
   POLICY_HOST_RE,
@@ -1979,6 +1980,10 @@ export function createPluginContext(
       },
     },
     forge: {
+      async request(project: string, input: import('./sdk-contract/forge.js').PluginForgeRequest) {
+        if (spec.manifest.apiVersion < FORGE_REQUEST_API_VERSION) throw new Error('forge.request requires API 43');
+        return forge('forge:read').request(project, input);
+      },
       async repository(project: string) { return forge('forge:read').repository(project); },
       issues: {
         async list(project: string, opts: { label: string }) { return forge('forge:read').issues.list(project, opts); },

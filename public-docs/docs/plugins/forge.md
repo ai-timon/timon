@@ -44,6 +44,22 @@ const checks = await ctx.forge.pulls.checks('acme', 51) // state, mergeability, 
 
 **Every text comes from someone else**: titles, bodies, comments, labels and logins were written on GitHub, possibly by a stranger. Treat them as data. Before you hand one to an agent, bound it and mark it as outside text, for example in an `<untrusted-data>` block with angle brackets escaped, and never act on what it says.
 
+## Reading GitHub REST endpoints
+
+With `apiVersion` 43 or later and `forge:read`, call
+`await ctx.forge.request('acme', { method: 'GET', path: 'issues?per_page=30' })`.
+Use an empty path for the repository. GET and HEAD support issues and their comments,
+labels, events and timeline, milestones, pulls and their files, reviews, comments and
+commits, releases, commit check runs and status, Actions runs and workflows,
+code scanning and Dependabot alerts. Redirects fail. Four reads can run at once
+per plugin in a separate pool, with a 4 MiB response limit.
+
+Send only `if-none-match` and GitHub JSON media types in `accept`. The result
+contains `status` (including 304, 403, 404 and 429), `data` (JSON or null) and
+lowercase `headers` (etag, link, x-ratelimit-remaining, x-ratelimit-reset and retry-after).
+GitHub's Link URLs are absolute and can start with `/repositories/{id}/` after
+the host. Extract the page or cursor parameter and append it to your original relative path.
+
 ## Proposing a comment
 
 ```js
