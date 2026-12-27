@@ -46,9 +46,7 @@ export function sectionsOf(overview: WorkstreamOverview, project: string | null)
     for (const waiting of item.activity.waitingFor) {
       add({
         key: `${waiting.source}:${waiting.kind}:${waiting.id ?? ''}`, title: waiting.title, kind: waiting.kind, workstream: item.title,
-        // A waiting item carries no date of its own: the last movement of its
-        // workstream is the closest one, since the work stops to wait.
-        target: { source: waiting.source }, at: item.activity.lastMovementAt,
+        target: { source: waiting.source }, at: waiting.at,
       });
     }
   }
