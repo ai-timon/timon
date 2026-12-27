@@ -1,12 +1,13 @@
 # Jobs
 
-Official, removable host package. Enable **Jobs** and attach **timon_jobs**
+Official, removable package. Enable **Jobs** and attach **timon_jobs**
 to an orchestrator to give it the read-only `job_status` tool. The package
-starts no missions and adds no screen. It is off by default.
+starts no missions. It is off by default.
 
-The public SDK (API 40) supplies the work and the caller's scope. No system
-API, background worker, cache, database or extra grouping key is needed.
-Removing the package unloads its router and withdraws its MCP server.
+The public SDK (API 40) supplies the work and the caller's scope. Reading
+jobs needs no system API, background worker, cache, database or extra
+grouping key. Removing the package unloads its router and withdraws its MCP
+servers.
 
 - `src/work.ts` follows visible parents, children, series, task chains and
   runners. Each lineage list has its own cursor. References are
@@ -30,6 +31,27 @@ candidates. For blocked and completed tasks, Jobs sorts each SDK list by
 last status change (creation time if unavailable) before taking 25. The SDK
 caps each list at 1,000 in priority order, oldest first within a priority.
 Looking up an ID follows every visible lineage page.
+
+## Workstreams
+
+A workstream is a goal with milestones, to which work is linked. In progress:
+the contract is in place, the data, the tools and the card are stubs.
+
+| Part | Files |
+| --- | --- |
+| Contract | `src/workstreams/types.ts`, `src/workstreams/schemas.ts`, `lib/migrations/`, `package.json`, `src/index.ts` |
+| Data | `src/workstreams/service.ts`, `src/workstreams/progress.ts` |
+| Tools and routes | `src/workstreams/tools.ts`, `src/workstreams/routes.ts` |
+| Card | `src/client.tsx`, `src/workstreams/widget.tsx`, `src/strings.ts`, `locales/` |
+
+- Only a person's decision is stored. Blocked, running, last movement and
+  progress are computed from the linked work.
+- An agent proposes a delivery, a person confirms it.
+- Going over `activeLimit` active workstreams (5) warns, it never refuses.
+- The tools have their own server, **timon_workstreams**, so that an agent
+  given the read-only `timon_jobs` gains no tool that writes.
+- Migrations are written by hand in `lib/migrations/`, because a release
+  copies `lib/` and no other folder of the package.
 
 See [Following jobs](../../public-docs/docs/usage/jobs.md) for examples.
 The package generator bundles Zod Mini from the daemon's installed dependencies.
