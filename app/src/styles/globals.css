@@ -695,6 +695,17 @@
     mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 40px);
   }
 
+  /* The line of a resize handle dissolves at both ends instead of being cut
+     square against the next area. `-y`: a vertical line, `-x`: a horizontal one. */
+  .timon-fade-ends-y {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  }
+  .timon-fade-ends-x {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent);
+  }
+
   /* Hides the scrollbar while keeping scrolling (wheel / touch). Avoids the
      scroll arrows flickering when an overflow-x-auto container hovers around
      its overflow threshold (e.g. the topbar's strip of active agents, whose

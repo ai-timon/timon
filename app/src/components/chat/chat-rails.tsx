@@ -946,7 +946,7 @@ function WidthHandle({
       tabIndex={0}
       className={cn(
         'absolute inset-y-0 z-10 w-2 cursor-col-resize touch-none outline-none',
-        'after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:transition-colors',
+        'after:timon-fade-ends-y after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:transition-colors',
         'hover:after:bg-primary/50 focus-visible:after:bg-primary',
         active && 'after:bg-primary',
         side === 'left' ? '-right-[10px]' : '-left-[10px]',
@@ -1024,7 +1024,7 @@ export function ThreadHandles({ onChange, onReset }: {
       tabIndex={0}
       className={cn(
         'pointer-events-auto absolute inset-y-0 w-2 cursor-col-resize touch-none outline-none',
-        'after:absolute after:inset-y-6 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:transition-colors',
+        'after:timon-fade-ends-y after:absolute after:inset-y-6 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:transition-colors',
         'hover:after:bg-primary/50 focus-visible:after:bg-primary',
         active === side && 'after:bg-primary',
         side === 'left' ? '-left-3' : '-right-3',

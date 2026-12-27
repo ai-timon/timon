@@ -2081,9 +2081,8 @@ const KEY_STEP_LARGE = 0.1;
 
 /**
  * The gap between two siblings, and the handle that moves their boundary.
- * Nothing at rest, a primary line
- * and a centred grip under the pointer or while dragging — never a permanent
- * line (rule 16).
+ * Nothing at rest; under the pointer or while dragging, a centred grip and a
+ * primary line that dissolves at both ends — never a permanent line (rule 16).
  */
 function IslandGutter({
   gutter,
@@ -2167,7 +2166,7 @@ function IslandGutter({
         aria-hidden
         className={cn(
           'absolute rounded-full bg-primary/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-          row ? 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
+          row ? 'timon-fade-ends-y inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'timon-fade-ends-x inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
           dragging && 'opacity-100',
         )}
       />
