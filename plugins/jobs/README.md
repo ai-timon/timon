@@ -40,12 +40,17 @@ the contract is in place, the data, the tools and the card are stubs.
 | Part | Files |
 | --- | --- |
 | Contract | `src/workstreams/types.ts`, `src/workstreams/schemas.ts`, `lib/migrations/`, `package.json`, `src/index.ts` |
-| Data | `src/workstreams/service.ts`, `src/workstreams/progress.ts` |
-| Tools and routes | `src/workstreams/tools.ts`, `src/workstreams/routes.ts` |
+| Data and routes | `src/workstreams/service.ts`, `src/workstreams/linked.ts`, `src/workstreams/progress.ts`, `src/workstreams/routes.ts` |
+| Tools | `src/workstreams/tools.ts` |
 | Card | `src/client.tsx`, `src/workstreams/widget.tsx`, `src/strings.ts`, `locales/` |
 
 - Only a person's decision is stored. Blocked, running, last movement and
   progress are computed from the linked work.
+- `job_status` climbs to whoever asked and shows a whole conversation. A link
+  only goes down: a task with its chain, a mission with what it started, a
+  series with its tasks. States follow the same rules in both.
+- Unlinked work is counted by job: a conversation with one linked part is not
+  listed, even if it also started work that no workstream has.
 - An agent proposes a delivery, a person confirms it.
 - Going over `activeLimit` active workstreams (5) warns, it never refuses.
 - The tools have their own server, **timon_workstreams**, so that an agent
