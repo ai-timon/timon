@@ -17,8 +17,6 @@ export type CallMicrophone = {
   /** For the engine that starts now: undoes what the one before did to the stream. The mute stays. */
   renew(): void;
   setMuted(muted: boolean): void;
-  /** Hears nothing before `over`: a sound of Timon's own would be taken for the person. The mute is kept apart. */
-  coverUntil(over: Promise<void>): void;
   /** 0 to 1. */
   level(): number;
   /** What the sphere draws the person from. Silent while muted. */
@@ -79,10 +77,7 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
   const track = tracks[0];
   let stopped = false;
   let muted = false;
-  let covered = false;
-  const deaf = () => muted || covered;
   const held = tracks.map(holdTrack);
-  const applyMute = () => { for (const each of held) each.setMuted(deaf()); };
   /** The stream with its tracks: an engine may have taken one out. Adding one it holds does nothing. */
   const whole = () => {
     for (const each of tracks) stream.addTrack(each);
@@ -120,7 +115,7 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
   const deliver = (chunk: Float32Array) => {
     if (stopped) return;
     // Heard just before the mute, on its way since: it is silence too.
-    if (deaf()) chunk.fill(0);
+    if (muted) chunk.fill(0);
     for (const listener of [...listeners]) {
       try { listener(listeners.size > 1 ? chunk.slice() : chunk); } catch (error) { console.warn('[voice] an engine failed on a block of sound', error); }
     }
@@ -147,14 +142,9 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
     },
     setMuted(next) {
       muted = next;
-      applyMute();
+      for (const each of held) each.setMuted(next);
     },
-    coverUntil(over) {
-      covered = true;
-      applyMute();
-      void over.then(() => { covered = false; applyMute(); });
-    },
-    level: () => (stopped || deaf() ? 0 : level?.read() ?? 0),
+    level: () => (stopped || muted ? 0 : level?.read() ?? 0),
     stop,
   };
 }
