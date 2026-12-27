@@ -921,18 +921,29 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
   .timon-code-shake { animation: none; }
 }
 
-/* Widget chrome is a user preference, independent of a plugin's own frame. */
+/* Widget chrome is a user preference, independent of a plugin's own frame.
+   A widget of a package (the chat, the tasks) is painted inside the package's
+   scope, a box-less `[data-timon-plugin]` node between the content and its
+   section: a rule about the section names both, or it misses half the cards. */
 .widget-frame[data-borderless] > .widget-content > section,
 .widget-frame[data-borderless] > .widget-content > section > header,
+.widget-frame[data-borderless] > .widget-content > [data-timon-plugin] > section,
+.widget-frame[data-borderless] > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame[data-borderless] { border-color: transparent; box-shadow: none; }
 .widget-frame[data-transparent],
 .widget-frame[data-transparent] > .widget-content > section,
 .widget-frame[data-transparent] > .widget-content > section > header,
 .widget-frame[data-transparent] > .widget-content > section > div,
+.widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section,
+.widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section > header,
+.widget-frame[data-transparent] > .widget-content > [data-timon-plugin] > section > div,
 .widget-frame[data-transparent] .agent-chat-content { background: transparent; backdrop-filter: none; box-shadow: none; }
-.widget-stack > .widget-content > section { border: 0; border-radius: 0; box-shadow: none; }
-.widget-stack > .widget-content > section > header > span:first-child { display: none; }
-.widget-stack > .widget-content > section > header { min-height: 36px; padding-block: 0; }
+.widget-stack > .widget-content > section,
+.widget-stack > .widget-content > [data-timon-plugin] > section { border: 0; border-radius: 0; box-shadow: none; }
+.widget-stack > .widget-content > section > header > span:first-child,
+.widget-stack > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.widget-stack > .widget-content > section > header,
+.widget-stack > .widget-content > [data-timon-plugin] > section > header { min-height: 36px; padding-block: 0; }
 /* A chat in a widget card takes its margins from the card (the maintainer, 05/11/2026).
    Bordered: the same small margin on the sides and under the composer, inside
    the card's edge. Borderless: none at all, so it lines up with the widgets
@@ -945,12 +956,16 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 0px; }
 .widget-stack[data-borderless] [data-chat-shell],
 .timon-island .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
+/* An island's content is painted beside its plate, not inside it. */
+[data-island-tab] .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
 @media (max-width: 767px) {
   .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
 }
 /* A widget's header is its toolbar, not a heading to rule off from the body. */
-.widget-frame > .widget-content > section > header { border-bottom: 0; }
-.widget-frame > .widget-content > section { min-width: 0; }
+.widget-frame > .widget-content > section > header,
+.widget-frame > .widget-content > [data-timon-plugin] > section > header { border-bottom: 0; }
+.widget-frame > .widget-content > section,
+.widget-frame > .widget-content > [data-timon-plugin] > section { min-width: 0; }
 
 /* Frosted glass (Settings → Appearance). Opt-in: nothing here applies without
  * the attribute the Appearance screen sets on <html>.
@@ -1244,12 +1259,15 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
  * before the hint shows, and a press there never starts a selection. Fields
  * placed in a header keep their own cursor. */
 .widget-frame > .widget-content > section > header,
+.widget-frame > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame > .widget-tabbar { cursor: default; user-select: none; -webkit-user-select: none; }
-.widget-frame > .widget-content > section > header :is(input, textarea, [contenteditable="true"]) { cursor: text; user-select: text; -webkit-user-select: text; }
+.widget-frame > .widget-content > section > header :is(input, textarea, [contenteditable="true"]),
+.widget-frame > .widget-content > [data-timon-plugin] > section > header :is(input, textarea, [contenteditable="true"]) { cursor: text; user-select: text; -webkit-user-select: text; }
 /* The drag hint: once the pointer has rested on a card's title, the title bar
  * (a stack's tab strip, a whole bare form) takes the open hand. Its controls
  * keep their own cursor. */
 .widget-frame[data-drag-ready] > .widget-content > section > header,
+.widget-frame[data-drag-ready] > .widget-content > [data-timon-plugin] > section > header,
 .widget-frame[data-drag-ready] > .widget-tabbar,
 .widget-frame[data-drag-ready] > .widget-tabbar [role="tab"],
 .widget-frame[data-drag-ready][data-compact] { cursor: grab; }
@@ -1257,8 +1275,10 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 .widget-dragging, .widget-dragging * { cursor: grabbing !important; }
 /* Untitled: the header keeps its buttons, loses its title, and goes away when
  * nothing is left in it. */
-.widget-frame[data-untitled] > .widget-content > section > header > span:first-child { display: none; }
-.widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)) { display: none; }
+.widget-frame[data-untitled] > .widget-content > section > header > span:first-child,
+.widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header > span:first-child { display: none; }
+.widget-frame[data-untitled] > .widget-content > section > header:not(:has(button, a, input, select)),
+.widget-frame[data-untitled] > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
 
 @layer base {
   button, input, select, textarea { accent-color: hsl(var(--primary)); }
@@ -1273,7 +1293,8 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 
 .widget-zone:not([data-orientation="horizontal"]) > .widget-frame ~ .widget-frame { margin-top: 12px; }
 
-.widget-stack > .widget-content > section > header:not(:has(button, a, input, select)) { display: none; }
+.widget-stack > .widget-content > section > header:not(:has(button, a, input, select)),
+.widget-stack > .widget-content > [data-timon-plugin] > section > header:not(:has(button, a, input, select)) { display: none; }
 
 
 /* The desktop window without the system's title bar (`components/window-frame.tsx`).
