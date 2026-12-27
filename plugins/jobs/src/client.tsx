@@ -17,6 +17,7 @@
  */
 import { installPackageStyles, scopedToPackage, type ClientContext } from '@timon/system';
 import css from 'timon:styles';
+import type { ComponentType } from 'react';
 import { t } from './strings.js';
 import { workstreamsWidget } from './workstreams/widget.js';
 
@@ -28,6 +29,7 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.register({
     slot: 'cockpit.widget',
     key: 'workstreams',
-    widget: { title: t('widget.title'), description: t('widget.description'), icon: PICTO, height: 420, minHeight: 200 },
-  }, scopedToPackage(PLUGIN, workstreamsWidget(ctx)));
+    // Its header carries the project filter, so it paints its own frame.
+    widget: { title: t('widget.title'), description: t('widget.description'), icon: PICTO, frame: 'none', height: 420, heightMode: 'fill', minHeight: 200 },
+  }, scopedToPackage(PLUGIN, workstreamsWidget(ctx)) as ComponentType);
 }
