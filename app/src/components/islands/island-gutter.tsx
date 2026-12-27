@@ -1,0 +1,227 @@
+'use client';
+
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
+import { t } from '@/lib/i18n';
+import {
+  atBoundary, grabBoundary, grabLine, lineRect, type BoundaryHandle, type GridStage, type IslandBoundary, type LineCrossing, type LineGrab,
+} from '@/lib/island-grid';
+import { ignoresMagnet } from '@/lib/island-snap';
+import { equalizeAt, type IslandResult, type IslandSplit, type IslandTree } from '@/lib/island-tree';
+import { cn } from '@/lib/utils';
+import { IslandLevelGuide } from './island-level-guide';
+
+type Dir = IslandSplit['dir'];
+type Apply = (op: (tree: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
+
+/** Keyboard steps of a gutter, as fractions of the split (§11). */
+const KEY_STEP = 0.02;
+const KEY_STEP_LARGE = 0.1;
+/** Under it a press is not a drag yet: the magnet would move the edge on a mere click. */
+const DRAG_START_PX = 3;
+/** How far around a crossing the pointer takes it: the gap alone is too small to aim at. */
+const CROSSING_REACH_PX = 5;
+
+const ARROWS: Record<string, { dir: Dir; sign: 1 | -1 } | undefined> = {
+  ArrowLeft: { dir: 'row', sign: -1 },
+  ArrowRight: { dir: 'row', sign: 1 },
+  ArrowUp: { dir: 'column', sign: -1 },
+  ArrowDown: { dir: 'column', sign: 1 },
+};
+
+/**
+ * A line followed by the pointer. `dir` is the way its split runs: a `row`
+ * boundary moves sideways. `null` leaves it to the first movement, and the
+ * gesture keeps to that axis.
+ */
+function useLineDrag(dir: Dir | null, grab: (dir: Dir) => LineGrab | null, apply: Apply, onHold?: (held: boolean) => void) {
+  const drag = useRef<{ x: number; y: number; taken: { dir: Dir; line: LineGrab } | null; px: number | null } | null>(null);
+  const [moving, setMoving] = useState<Dir | null>(null);
+  const [pressed, setPressed] = useState(false);
+
+  const end = () => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    setMoving(null);
+    setPressed(false);
+    onHold?.(false);
+    // One write per gesture, at release.
+    if (d.taken && d.px !== null) apply(d.taken.line.op(d.px), true, true);
+  };
+  return {
+    moving,
+    pressed,
+    handlers: {
+      onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        drag.current = { x: e.clientX, y: e.clientY, taken: null, px: null };
+        setPressed(true);
+        onHold?.(true);
+      },
+      onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+        const d = drag.current;
+        if (!d) return;
+        const dx = e.clientX - d.x;
+        const dy = e.clientY - d.y;
+        if (!d.taken) {
+          const axis = dir ?? (Math.abs(dx) > Math.abs(dy) ? 'row' : 'column');
+          if (Math.abs(axis === 'row' ? dx : dy) < DRAG_START_PX) return;
+          const line = grab(axis);
+          if (!line) return;
+          d.taken = { dir: axis, line };
+          setMoving(axis);
+        }
+        const px = d.taken.line.hold(d.taken.dir === 'row' ? dx : dy, ignoresMagnet(e));
+        if (!apply(d.taken.line.op(px), false).refused) d.px = px;
+      },
+      onPointerUp: end,
+      onPointerCancel: end,
+    },
+  };
+}
+
+/** One keyboard step of a line, freely: the magnet would swallow a small one. */
+function step(line: LineGrab | null, share: number, apply: Apply): void {
+  if (line) apply(line.op(line.hold(share * line.whole, true)));
+}
+
+/**
+ * The gap between two neighbours, or the portion of it that is theirs in a
+ * grid, and the handle that moves their boundary. Nothing at rest; under the
+ * pointer or while dragging, a centred grip and a primary line that dissolves
+ * at both ends — never a permanent line (rule 16) — as long as what will move.
+ * It sticks to the known shares and to the other tiles' boundaries
+ * (`lib/island-snap.ts`); Alt or Shift drags it freely.
+ */
+export function IslandGutter({ handle, tree, stage, apply, others, onHold }: {
+  handle: BoundaryHandle;
+  tree: IslandTree;
+  stage: GridStage;
+  apply: Apply;
+  /** Every handle, to show which this one is level with. */
+  others: readonly BoundaryHandle[];
+  /** Told what is being dragged, then `null` at release. */
+  onHold: (held: IslandBoundary | null) => void;
+}): ReactElement {
+  const { boundary, dir, rect } = handle;
+  const row = dir === 'row';
+  const grab = () => grabBoundary(tree, boundary, stage);
+  const { pressed, handlers } = useLineDrag(dir, grab, apply, (held) => onHold(held ? boundary : null));
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const arrow = ARROWS[e.key];
+    let share: number | null = null;
+    if (arrow?.dir === dir) share = arrow.sign * (e.shiftKey ? KEY_STEP_LARGE : KEY_STEP);
+    else if (e.key === 'Home') share = -1;
+    else if (e.key === 'End') share = 1;
+    if (share === null) return;
+    e.preventDefault();
+    step(grab(), share, apply);
+  };
+  return (
+    <>
+      {pressed && <IslandLevelGuide dir={dir} edge={rect} others={others} />}
+      <div
+        role="separator"
+        aria-orientation={row ? 'vertical' : 'horizontal'}
+        aria-label={t('islands.resize')}
+        aria-valuenow={Math.round(handle.share * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        tabIndex={0}
+        {...handlers}
+        onDoubleClick={() => { if (grab()) apply((current) => atBoundary(current, boundary, equalizeAt)); }}
+        onKeyDown={onKeyDown}
+        className={cn('group absolute z-10 touch-none outline-none', row ? 'cursor-col-resize' : 'cursor-row-resize')}
+        style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'absolute rounded-full bg-primary/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
+            row ? 'timon-fade-ends-y inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'timon-fade-ends-x inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
+            pressed && 'opacity-100',
+          )}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
+            row ? 'h-10 w-1.5' : 'h-1.5 w-10',
+            pressed && 'opacity-100',
+          )}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Where two lines of a grid cross. The gaps around it move one tile's side
+ * each; from here a whole line moves, up and down or sideways as the drag
+ * starts. Under the pointer both lines show at their full length: that is what
+ * is about to move.
+ */
+export function IslandCrossing({ crossing, tree, stage, apply, others }: {
+  crossing: LineCrossing;
+  tree: IslandTree;
+  stage: GridStage;
+  apply: Apply;
+  others: readonly BoundaryHandle[];
+}): ReactElement {
+  const { rect, lines } = crossing;
+  const grab = (dir: Dir) => grabLine(tree, lines[dir], stage);
+  const { moving, handlers } = useLineDrag(null, grab, apply);
+  const spans = { row: lineRect(lines.row), column: lineRect(lines.column) };
+  const left = rect.x - CROSSING_REACH_PX;
+  const top = rect.y - CROSSING_REACH_PX;
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const arrow = ARROWS[e.key];
+    if (!arrow) return;
+    e.preventDefault();
+    step(grab(arrow.dir), arrow.sign * (e.shiftKey ? KEY_STEP_LARGE : KEY_STEP), apply);
+  };
+  const shown = (dir: Dir | null) => (moving
+    ? (dir === null || dir === moving ? 'opacity-100' : 'opacity-0')
+    : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100');
+  return (
+    <>
+      {moving && <IslandLevelGuide dir={moving} edge={spans[moving]} others={others} />}
+      <div
+        role="group"
+        data-island-crossing=""
+        aria-label={t('islands.resizeLine')}
+        title={t('islands.resizeLine')}
+        tabIndex={0}
+        {...handlers}
+        onKeyDown={onKeyDown}
+        className={cn(
+          'group absolute z-10 touch-none outline-none',
+          moving === 'row' ? 'cursor-col-resize' : moving === 'column' ? 'cursor-row-resize' : 'cursor-move',
+        )}
+        style={{ left, top, width: rect.width + 2 * CROSSING_REACH_PX, height: rect.height + 2 * CROSSING_REACH_PX }}
+      >
+        <span
+          aria-hidden
+          className={cn('timon-fade-ends-y pointer-events-none absolute w-0.5 -translate-x-1/2 rounded-full bg-primary/70 transition-opacity', shown('row'))}
+          style={{ left: spans.row.x + spans.row.width / 2 - left, top: spans.row.y - top, height: spans.row.height }}
+        />
+        <span
+          aria-hidden
+          className={cn('timon-fade-ends-x pointer-events-none absolute h-0.5 -translate-y-1/2 rounded-full bg-primary/70 transition-opacity', shown('column'))}
+          style={{ left: spans.column.x - left, top: spans.column.y + spans.column.height / 2 - top, width: spans.column.width }}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm transition-opacity',
+            shown(null),
+          )}
+        />
+      </div>
+    </>
+  );
+}

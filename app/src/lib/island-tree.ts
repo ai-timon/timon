@@ -1239,19 +1239,24 @@ function placeNodes(tree: IslandTree, box: Rect, gap: number): { nodes: Record<I
 }
 
 /**
- * The heights, as fractions of the node `id`, where a boundary between two
- * tiles of the OTHER columns falls. Its own boundaries and those it holds are
- * left out: they move with it. Without a gap the layout is the shares
+ * Where, as fractions of the node `id`, a boundary between two tiles of the
+ * OTHER columns falls along its height, or of the other rows along its width
+ * when `id` is a row. The boundaries of the `moving` splits and those they
+ * hold are left out: they move too. Without a gap the layout is the shares
  * themselves, so an edge set on one of these stays level at every size.
  */
-export function neighbourLevels(tree: IslandTree, id: IslandId): number[] {
+export function neighbourLevels(tree: IslandTree, id: IslandId, moving: readonly IslandId[] = [id]): number[] {
   const node = findNode(tree.root, id);
   const { nodes, gutters } = placeNodes(tree, { x: 0, y: 0, width: 1, height: 1 }, 0);
   const own = nodes[id];
-  if (!node || !own || own.height <= 0) return [];
+  if (!node || !own) return [];
+  const dir = node.kind === 'split' ? node.dir : 'column';
+  const [start, length] = dir === 'row' ? [own.x, own.width] : [own.y, own.height];
+  if (length <= 0) return [];
+  const held = moving.flatMap((split) => findNode(tree.root, split) ?? []);
   return gutters
-    .filter((g) => g.dir === 'column' && !findNode(node, g.splitId))
-    .map((g) => (g.rect.y - own.y) / own.height)
+    .filter((g) => g.dir === dir && !held.some((split) => findNode(split, g.splitId)))
+    .map((g) => ((dir === 'row' ? g.rect.x : g.rect.y) - start) / length)
     .filter((level) => level > 0 && level < 1);
 }
 

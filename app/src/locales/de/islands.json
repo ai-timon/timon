@@ -24,6 +24,7 @@
     "closeTab": "{title} schließen",
     "detach": "In einem Fenster öffnen",
     "resize": "Größe ändern",
+    "resizeLine": "Ziehen, um die ganze Linie zu verschieben",
     "unavailable": "Inhalt nicht verfügbar — {plugin}",
     "refused": {
       "maxIslands": "Höchstens 8 Inseln",

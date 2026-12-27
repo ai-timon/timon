@@ -60,33 +60,25 @@ import {
   setFloatPinned,
   setLeafGlassScope,
   shownIslandTree,
-  equalizeAt,
   expandIslandFromGrid,
   findLeaf,
-  findNode,
   fitsMinimums,
   focusLeaf,
   insertAt,
   isDefaultIslandTree,
   layoutRects,
   leafOfTab,
-  minFractions,
-  neighbourLevels,
   onPixelGrid,
   readIslandTree,
-  resizeAt,
-  setSplitRatios,
   withIslandIds,
   type DropRegion,
   type IslandContent,
   type IslandLeaf,
   type IslandParams,
   type IslandResult,
-  type IslandSplit,
   type IslandTab,
   type IslandTree,
   type MinSize,
-  type GutterRect,
   type Rect,
   type TabId,
   sameContentAs,
@@ -109,8 +101,9 @@ import { mayCloseTabs } from '@/lib/island-close';
 import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
 import { IslandWidgetDrop } from './island-widget-drop';
 import { IslandBottomEdge } from './island-bottom-edge';
-import { IslandLevelGuide } from './island-level-guide';
-import { ignoresMagnet, snapBoundary, snapShortened } from '@/lib/island-snap';
+import { IslandCrossing, IslandGutter } from './island-gutter';
+import { gridHandles, type GridStage, type IslandBoundary } from '@/lib/island-grid';
+import { snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
 import { boardWidgets, closedCards, freePlaceholder, holdsGrid, shortenIsland, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
@@ -669,6 +662,9 @@ export function IslandWorkspaceView({
     }
     return { ...placed, islands };
   }, [painted, stacked, tree, shown, box]);
+  // The boundary under the pointer during a drag: its handle outlives the tree being turned around it.
+  const [heldBoundary, setHeldBoundary] = useState<IslandBoundary | null>(null);
+  const grid = useMemo(() => (layout ? gridHandles(tree, layout.gutters, box.gap, heldBoundary) : null), [tree, layout, box.gap, heldBoundary]);
   // Stacking of the popups: in their order, the focused one on top.
   const floatZ = useMemo(() => {
     const floats = tree.floats ?? [];
@@ -1255,24 +1251,18 @@ export function IslandWorkspaceView({
   }
 
   // ------------------------------------------------------------- gutters
-  const gutters: ReactElement[] = layout ? layout.gutters.map((gutter) => {
-    const split = findNode(tree.root, gutter.splitId);
-    if (!split || split.kind !== 'split') return null;
-    return (
-      <IslandGutter
-        key={`${gutter.splitId}:${gutter.index}`}
-        gutter={gutter}
-        split={split}
-        gap={box.gap}
-        minOf={minOf}
-        apply={apply}
-        gutters={layout.gutters}
-        levels={() => neighbourLevels(tree, split.id)}
-      />
-    );
-  }).filter((g): g is ReactElement => g !== null) : [];
+  const stage: GridStage = { box, gap: box.gap, minOf };
+  const gutters: ReactElement[] = !layout || !grid ? [] : [
+    ...grid.handles.map((handle) => (
+      <IslandGutter key={handle.key} handle={handle} tree={tree} stage={stage} apply={apply} others={grid.handles} onHold={setHeldBoundary} />
+    )),
+    // After the gaps, so the crossing of two of them is on top.
+    ...grid.crossings.map((crossing) => (
+      <IslandCrossing key={crossing.key} crossing={crossing} tree={tree} stage={stage} apply={apply} others={grid.handles} />
+    )),
+  ];
   const placeholder = board?.settled && canDrag ? freePlaceholder(tree) : null;
-  if (layout && placeholder) {
+  if (layout && grid && placeholder) {
     for (const leaf of collectLeaves(tree.root)) {
       const rect = layout.islands[leaf.id];
       if (!rect || Math.abs(rect.y + rect.height - box.y - box.height) > 1) continue;
@@ -1284,7 +1274,7 @@ export function IslandWorkspaceView({
           rect={rect}
           gap={box.gap}
           min={ISLAND_MIN_HEIGHT}
-          gutters={layout.gutters}
+          others={grid.handles}
           snap={(share, least) => snapShortened(tree, leaf.id, share, least)}
           onShorten={(share) => { apply((tr) => shortenIsland(tr, leaf.id, placeholder, share)); }}
         />,
@@ -2114,129 +2104,6 @@ function StackPicker({
         )}
       </DropdownMenu>
     </div>
-  );
-}
-
-/** Keyboard steps of a gutter, as fractions of the split (§11). */
-const KEY_STEP = 0.02;
-const KEY_STEP_LARGE = 0.1;
-/** Under it a press is not a drag yet: the magnet would move the edge on a mere click. */
-const DRAG_START_PX = 3;
-
-/**
- * The gap between two siblings, and the handle that moves their boundary.
- * Nothing at rest; under the pointer or while dragging, a centred grip and a
- * primary line that dissolves at both ends — never a permanent line (rule 16).
- * A height sticks to the known shares and to the other columns' boundaries
- * (`lib/island-snap.ts`); Alt or Shift drags it freely.
- */
-function IslandGutter({
-  gutter,
-  split,
-  gap,
-  minOf,
-  apply,
-  gutters,
-  levels,
-}: {
-  gutter: GutterRect;
-  split: IslandSplit;
-  gap: number;
-  minOf: (leaf: IslandLeaf) => MinSize;
-  apply: (op: (tree: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
-  gutters: readonly GutterRect[];
-  /** Where the other columns' boundaries fall along this split. */
-  levels: () => number[];
-}): ReactElement {
-  const row = gutter.dir === 'row';
-  // The split's shares at pointer-down: every move resizes from them, so deltas
-  // do not accumulate rounding, and the release replays from them too.
-  const drag = useRef<{ start: number; ratios: readonly number[]; free: number; mins: number[]; levels: number[]; delta: number | null } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const mins = () => minFractions(split, gutter.size, gap, minOf);
-  // Shares are counted over the split plus one gap (`childLength`).
-  const free = Math.max(1, gutter.size + gap);
-
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { start: row ? e.clientX : e.clientY, ratios: split.ratios, free, mins: mins(), levels: row ? [] : levels(), delta: null };
-    setDragging(true);
-  };
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const { ratios, mins: m } = d;
-    const px = (row ? e.clientX : e.clientY) - d.start;
-    if (d.delta === null && Math.abs(px) < DRAG_START_PX) return;
-    const moved = px / d.free;
-    const delta = row || ignoresMagnet(e) ? moved : snapBoundary(ratios, gutter.index, moved, m, d.levels);
-    if (!apply((tree) => resizeAt(setSplitRatios(tree, split.id, ratios), split.id, gutter.index, delta, m), false).refused) d.delta = delta;
-  };
-  const end = () => {
-    const d = drag.current;
-    drag.current = null;
-    setDragging(false);
-    // One write per gesture, at release.
-    if (d && d.delta !== null) {
-      const { ratios, mins: m, delta } = d;
-      apply((tree) => resizeAt(setSplitRatios(tree, split.id, ratios), split.id, gutter.index, delta, m), true, true);
-    }
-  };
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = e.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
-    const back = row ? 'ArrowLeft' : 'ArrowUp';
-    const forth = row ? 'ArrowRight' : 'ArrowDown';
-    let delta: number | null = null;
-    if (e.key === back) delta = -step;
-    else if (e.key === forth) delta = step;
-    else if (e.key === 'Home') delta = -1;
-    else if (e.key === 'End') delta = 1;
-    if (delta === null) return;
-    e.preventDefault();
-    const m = mins();
-    apply((tree) => resizeAt(tree, split.id, gutter.index, delta, m));
-  };
-  const percent = Math.round((split.ratios[gutter.index] ?? 0) * 100);
-  return (
-    <>
-    {dragging && !row && <IslandLevelGuide edge={gutter.rect} gutters={gutters} />}
-    <div
-      role="separator"
-      aria-orientation={row ? 'vertical' : 'horizontal'}
-      aria-label={t('islands.resize')}
-      aria-valuenow={percent}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      tabIndex={0}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onDoubleClick={() => apply((tree) => equalizeAt(tree, split.id, gutter.index))}
-      onKeyDown={onKeyDown}
-      className={cn('group absolute z-10 touch-none outline-none', row ? 'cursor-col-resize' : 'cursor-row-resize')}
-      style={rectStyle(gutter.rect)}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'absolute rounded-full bg-primary/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-          row ? 'timon-fade-ends-y inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'timon-fade-ends-x inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
-          dragging && 'opacity-100',
-        )}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-          row ? 'h-10 w-1.5' : 'h-1.5 w-10',
-          dragging && 'opacity-100',
-        )}
-      />
-    </div>
-    </>
   );
 }
 

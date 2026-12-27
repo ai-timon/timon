@@ -24,6 +24,7 @@
     "closeTab": "Cerrar {title}",
     "detach": "Abrir en una ventana",
     "resize": "Redimensionar",
+    "resizeLine": "Arrastra para mover toda la línea",
     "unavailable": "Contenido no disponible — {plugin}",
     "refused": {
       "maxIslands": "8 islas como máximo",

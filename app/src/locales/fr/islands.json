@@ -24,6 +24,7 @@
     "closeTab": "Fermer {title}",
     "detach": "Ouvrir dans une fenêtre",
     "resize": "Redimensionner",
+    "resizeLine": "Tirer pour déplacer toute la ligne",
     "unavailable": "Contenu indisponible — {plugin}",
     "refused": {
       "maxIslands": "8 îlots au plus",

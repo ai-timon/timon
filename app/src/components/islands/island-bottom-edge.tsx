@@ -3,7 +3,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { t } from '@/lib/i18n';
 import { ignoresMagnet } from '@/lib/island-snap';
-import type { GutterRect, Rect } from '@/lib/island-tree';
+import type { BoundaryHandle } from '@/lib/island-grid';
+import type { Rect } from '@/lib/island-tree';
 import { cn } from '@/lib/utils';
 import { IslandLevelGuide } from './island-level-guide';
 
@@ -16,12 +17,13 @@ const KEY_STEP = 0.1;
  * would change a height. The island is only reshaped at release: until then
  * the room it leaves is drawn over it.
  */
-export function IslandBottomEdge({ rect, gap, min, gutters, snap, onShorten }: {
+export function IslandBottomEdge({ rect, gap, min, others, snap, onShorten }: {
   rect: Rect;
   gap: number;
   /** The least height left to the island, and to what comes under it. */
   min: number;
-  gutters: readonly GutterRect[];
+  /** The other handles, to show which the edge is level with. */
+  others: readonly BoundaryHandle[];
   /** The magnet: a share of its height, and the least one, to the share it sticks to. */
   snap: (share: number, least: number) => number;
   /** The share of its height the island keeps. */
@@ -58,7 +60,7 @@ export function IslandBottomEdge({ rect, gap, min, gutters, snap, onShorten }: {
           style={{ left: rect.x, top: rect.y + kept + gap, width: rect.width, height: rect.height - kept - gap }}
         />
       )}
-      {kept !== null && <IslandLevelGuide edge={{ x: rect.x, y: rect.y + kept, width: rect.width, height: gap }} gutters={gutters} />}
+      {kept !== null && <IslandLevelGuide dir="column" edge={{ x: rect.x, y: rect.y + kept, width: rect.width, height: gap }} others={others} />}
       <div
         role="separator"
         data-island-bottom-edge=""
