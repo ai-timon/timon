@@ -3063,10 +3063,18 @@ function refine(fn, _params = {}) {
 var describe2 = describe;
 
 // src/work.ts
+import { setImmediate } from "node:timers/promises";
 var key = (part) => part.kind + ":" + part.id;
 var started = (part) => part.kind === "mission" ? part.startedAt : part.createdAt;
 function oldest(a, b) {
   return started(a) - started(b) || a.id.localeCompare(b.id);
+}
+var SLICE_MS = 20;
+var sliceStart = 0;
+async function breathe() {
+  if (performance.now() - sliceStart < SLICE_MS) return;
+  await setImmediate();
+  sliceStart = performance.now();
 }
 async function collect(ctx, seed) {
   if (seed.kind === "task" && (await ctx.kanban.get(seed.id))?.mirror) return;
@@ -3103,6 +3111,7 @@ async function collect(ctx, seed) {
     if (kind === "mission") {
       let after;
       do {
+        await breathe();
         const limit = !after && runners.has(id2) ? 1 : 100;
         const page = await ctx.missions.lineage(id2, { limit, after });
         if (!page) break;
@@ -3130,6 +3139,7 @@ async function collect(ctx, seed) {
     } else {
       let after;
       do {
+        await breathe();
         const page = await ctx.kanban.lineage(id2, { limit: 100, after });
         if (!page) break;
         if (!after) {
@@ -3454,6 +3464,7 @@ function gather(ctx) {
     }
   }
   async function addChain(id2) {
+    await breathe();
     const page = await ctx.kanban.lineage(id2, { limit: LIMIT });
     if (!page) return;
     await addTasks(await everyItem(page.chain, async (chain) => (await ctx.kanban.lineage(id2, { limit: LIMIT, after: { chain } }))?.chain));
@@ -3463,6 +3474,7 @@ function gather(ctx) {
   async function addMission(id2) {
     if (visited.has(id2)) return missions.get(id2);
     visited.add(id2);
+    await breathe();
     const page = await ctx.missions.lineage(id2, { limit: LIMIT });
     if (!page) return;
     missions.set(id2, page.mission);

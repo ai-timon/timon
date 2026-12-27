@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import type {
   PluginContext, PluginLineageMission as Mission, PluginLineageTask as Task,
   PluginLineageSeries, PluginMissionLineageOptions, PluginTaskLineageOptions,
@@ -9,6 +10,19 @@ const started = (part: Mission | Task) => part.kind === 'mission' ? part.started
 
 function oldest(a: Mission | Task, b: Mission | Task) {
   return started(a) - started(b) || a.id.localeCompare(b.id);
+}
+
+const SLICE_MS = 20;
+let sliceStart = 0;
+/**
+ * Called between two reads of a walk. The daemon answers a lineage without ever
+ * leaving its event loop, so hundreds of them in a row would hold every other
+ * request of the page that asked. Shared by all walks: they run on the same loop.
+ */
+export async function breathe(): Promise<void> {
+  if (performance.now() - sliceStart < SLICE_MS) return;
+  await setImmediate();
+  sliceStart = performance.now();
 }
 
 /** Walk only edges returned by the two scoped lineage calls. In particular a
@@ -53,6 +67,7 @@ export async function collect(ctx: PluginContext, seed: Ref) {
     if (kind === 'mission') {
       let after: PluginMissionLineageOptions['after'];
       do {
+        await breathe();
         // A runner usually has no children, but its first page repeats the
         // pilot's series. Probe with one row and follow any remaining pages.
         const limit = !after && runners.has(id) ? 1 : 100;
@@ -82,6 +97,7 @@ export async function collect(ctx: PluginContext, seed: Ref) {
     } else {
       let after: PluginTaskLineageOptions['after'];
       do {
+        await breathe();
         const page = await ctx.kanban.lineage(id, { limit: 100, after });
         if (!page) break;
         if (!after) {
