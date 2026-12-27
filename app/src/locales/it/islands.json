@@ -45,7 +45,8 @@
       "root": "{title} aperto lungo il bordo dell’area di lavoro",
       "closed": "{title} chiuso",
       "float": "{title} aperto come popup",
-      "minimized": "{title} ridotto a icona"
+      "minimized": "{title} ridotto a icona",
+      "between": "{title} inserito tra due isole"
     },
     "openIn": {
       "menu": "Apri in una divisione",
@@ -77,7 +78,11 @@
         "top": "Riga a tutta larghezza, in alto",
         "bottom": "Riga a tutta larghezza, in basso"
       },
-      "float": "Apri come popup (Alt)"
+      "float": "Apri come popup (Alt)",
+      "between": {
+        "column": "Inserisci tra i due, in questa colonna",
+        "row": "Inserisci tra i due, affiancati"
+      }
     },
     "drag": {
       "island": "Trascina per spostare questa isola"

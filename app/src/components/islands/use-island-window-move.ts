@@ -8,12 +8,13 @@
  * while it travels in the page. Near an edge, the place it would take shows,
  * and only then does releasing it dock it: against the screen's border, a band
  * across the whole workspace; a little further in, one column (or one row)
- * only (`windowSnapTargetsAt`). Released anywhere else, it stays a popup where
- * it is.
+ * only; around the gap between two islands, between the two
+ * (`windowSnapTargetsAt`). Released anywhere else, it stays a popup where it
+ * is.
  *
  * An island that cannot be a popup (the route's own, or one popup too many)
- * moves as an outline instead: the same edges dock it, the middle of the page
- * leaves it where it was.
+ * moves as an outline instead: the same places dock it, the middle of an
+ * island leaves it where it was.
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
@@ -44,8 +45,9 @@ const TORN_MAX_HEIGHT = 0.7;
 export type IslandWindowMove = {
   leafId: string;
   /**
-   * Where the window docks on release, drawn: across the whole workspace, or
-   * in one column (or row) of it, from how close the pointer is to the edge.
+   * Where the window docks on release, drawn: across the whole workspace, in
+   * one column (or row) of it, from how close the pointer is to the edge, or
+   * between two islands.
    * `null` = it stays where it is.
    */
   target: IslandDropTarget | null;
@@ -130,7 +132,7 @@ export function useIslandWindowMove({
       // Moved as an outline, the island still holds its place: over it, nothing to dock to.
       if (floats) popups.add(leafId);
       const viewport = { x: -origin.left, y: -origin.top, width: window.innerWidth, height: window.innerHeight };
-      return windowSnapTargetsAt(layout, boxRef.current, x - origin.left, y - origin.top, viewport, popups).find(accepted) ?? null;
+      return windowSnapTargetsAt(layout, boxRef.current, x - origin.left, y - origin.top, viewport, popups, treeRef.current).find(accepted) ?? null;
     };
     const move = (ev: PointerEvent) => {
       if (!started) {

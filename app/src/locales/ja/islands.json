@@ -45,7 +45,8 @@
       "root": "{title} をワークスペースの端に沿って開きました",
       "closed": "{title} を閉じました",
       "float": "{title} をポップアップとして開きました",
-      "minimized": "{title} を最小化しました"
+      "minimized": "{title} を最小化しました",
+      "between": "{title} を 2 つのアイランドの間に挿入しました"
     },
     "openIn": {
       "menu": "分割して開く",
@@ -77,7 +78,11 @@
         "top": "上に全幅の行",
         "bottom": "下に全幅の行"
       },
-      "float": "ポップアップで開く (Alt)"
+      "float": "ポップアップで開く (Alt)",
+      "between": {
+        "column": "この列の 2 つの間に挿入",
+        "row": "2 つの間に横並びで挿入"
+      }
     },
     "drag": {
       "island": "ドラッグしてこのアイランドを移動"

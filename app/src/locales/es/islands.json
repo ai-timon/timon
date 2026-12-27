@@ -45,7 +45,8 @@
       "root": "{title} se abrió en el borde del espacio de trabajo",
       "closed": "{title} cerrado",
       "float": "{title} se abrió como ventana emergente",
-      "minimized": "{title} minimizado"
+      "minimized": "{title} minimizado",
+      "between": "{title} se insertó entre dos islas"
     },
     "openIn": {
       "menu": "Abrir en una división",
@@ -77,7 +78,11 @@
         "top": "Fila a todo el ancho, arriba",
         "bottom": "Fila a todo el ancho, abajo"
       },
-      "float": "Abrir como ventana emergente (Alt)"
+      "float": "Abrir como ventana emergente (Alt)",
+      "between": {
+        "column": "Insertar entre los dos, en esta columna",
+        "row": "Insertar entre los dos, uno al lado del otro"
+      }
     },
     "drag": {
       "island": "Arrastra para mover esta isla"

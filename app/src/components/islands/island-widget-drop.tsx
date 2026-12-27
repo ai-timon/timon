@@ -52,7 +52,7 @@ export function IslandWidgetDrop({ tree, layout, soloId, box, frame, headerPx, r
     const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
     const target: IslandDropTarget | null = !inside ? null
       : layout ? islandDropTargetAt(layout, box, x, y, {
-        headerPx, rootBand: ROOT_DROP_BAND, floatIds: new Set((tree.floats ?? []).map((f) => f.leaf.id)),
+        headerPx, rootBand: ROOT_DROP_BAND, floatIds: new Set((tree.floats ?? []).map((f) => f.leaf.id)), tree,
       })
         : { kind: 'island', islandId: soloId, region: 'center' };
     if (!target) { if (hovered.current) put(null); return; }

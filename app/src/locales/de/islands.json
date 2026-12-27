@@ -45,7 +45,8 @@
       "root": "{title} am Rand des Arbeitsbereichs geöffnet",
       "closed": "{title} geschlossen",
       "float": "{title} als Pop-up geöffnet",
-      "minimized": "{title} minimiert"
+      "minimized": "{title} minimiert",
+      "between": "{title} zwischen zwei Inseln eingefügt"
     },
     "openIn": {
       "menu": "In einer Teilung öffnen",
@@ -77,7 +78,11 @@
         "top": "Neue Zeile oben, volle Breite",
         "bottom": "Neue Zeile unten, volle Breite"
       },
-      "float": "Als Pop-up öffnen (Alt)"
+      "float": "Als Pop-up öffnen (Alt)",
+      "between": {
+        "column": "Dazwischen einfügen, in dieser Spalte",
+        "row": "Dazwischen einfügen, nebeneinander"
+      }
     },
     "drag": {
       "island": "Ziehen, um diese Insel zu verschieben"

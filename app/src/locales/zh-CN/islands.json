@@ -45,7 +45,8 @@
       "root": "已在工作区边缘打开 {title}",
       "closed": "已关闭 {title}",
       "float": "已在浮窗中打开 {title}",
-      "minimized": "已最小化 {title}"
+      "minimized": "已最小化 {title}",
+      "between": "已将 {title} 插入两个面板之间"
     },
     "openIn": {
       "menu": "拆分打开",
@@ -77,7 +78,11 @@
         "top": "顶部整宽的一行",
         "bottom": "底部整宽的一行"
       },
-      "float": "在浮窗中打开（Alt）"
+      "float": "在浮窗中打开（Alt）",
+      "between": {
+        "column": "插入两者之间（本列）",
+        "row": "插入两者之间（并排）"
+      }
     },
     "drag": {
       "island": "拖动以移动此面板"

@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { carriesIslandDrag, dropEffectFor, readIslandDrop, type IslandDrag } from '@/lib/island-drag';
 import {
   ROOT_DROP_BAND,
+  betweenPreviewRect,
   dropLabelKey,
   dropPreviewRect,
   islandDropTargetAt,
@@ -157,6 +158,7 @@ export function IslandDropLayer({
       rootBand: split ? ROOT_DROP_BAND : 0,
       tabIndexAt: (islandId, px) => tabInsertIndex(handlesOf(islandId, origin), px, dragged),
       floatIds: new Set((tree.floats ?? []).map((f) => f.leaf.id)),
+      tree,
     });
     let ghost: Rect | null = null;
     if (target?.kind === 'island' && target.index !== undefined) {
@@ -258,12 +260,13 @@ export function IslandDropPreview({
   part?: 'place' | 'label';
 }): ReactElement {
   const islandRect = target.kind === 'island' ? layout.islands[target.islandId] : undefined;
+  const between = target.kind === 'between' ? betweenPreviewRect(tree, layout, target) : null;
   let preview: Rect | null = null;
   let pillAt: Rect | null;
   let label: string;
   if (refused) {
     label = t(`islands.refused.${refused}`);
-    pillAt = islandRect ?? box;
+    pillAt = islandRect ?? between ?? box;
   } else {
     preview = target.kind === 'root'
       ? rootPreviewRect(tree, box, target.edge)
@@ -274,7 +277,9 @@ export function IslandDropPreview({
           width: target.rect.width * box.width,
           height: target.rect.height * box.height,
         }
-        : islandRect ? dropPreviewRect(islandRect, target.region, headerPx) : null;
+        : target.kind === 'between'
+          ? between
+          : islandRect ? dropPreviewRect(islandRect, target.region, headerPx) : null;
     pillAt = preview;
     label = t(dropLabelKey(target), { target: target.kind === 'island' ? leafTitle(target.islandId) : '' });
   }
@@ -282,7 +287,9 @@ export function IslandDropPreview({
     <>
       {preview && part !== 'label' && (
         <div
-          data-island-drop-preview={target.kind === 'root' ? `root:${target.edge}` : target.kind === 'float' ? 'float' : target.region}
+          data-island-drop-preview={target.kind === 'root' ? `root:${target.edge}`
+            : target.kind === 'between' ? `between:${target.dir}`
+              : target.kind === 'float' ? 'float' : target.region}
           // Frosted, not see-through: what lies under the place stays readable as a shape, not as text.
           className="pointer-events-none absolute rounded-[var(--timon-island-radius)] bg-primary/25 shadow-elev-2 backdrop-blur-md transition-all duration-100"
           style={rectStyle(preview)}

@@ -45,7 +45,8 @@
       "root": "Otwarto {title} wzdłuż krawędzi obszaru roboczego",
       "closed": "Zamknięto {title}",
       "float": "Otwarto {title} jako okno wyskakujące",
-      "minimized": "Zminimalizowano {title}"
+      "minimized": "Zminimalizowano {title}",
+      "between": "Wstawiono {title} między dwie wyspy"
     },
     "openIn": {
       "menu": "Otwórz w podziale",
@@ -77,7 +78,11 @@
         "top": "Wiersz na całą szerokość, u góry",
         "bottom": "Wiersz na całą szerokość, u dołu"
       },
-      "float": "Otwórz jako okno wyskakujące (Alt)"
+      "float": "Otwórz jako okno wyskakujące (Alt)",
+      "between": {
+        "column": "Wstaw pomiędzy, w tej kolumnie",
+        "row": "Wstaw pomiędzy, obok siebie"
+      }
     },
     "drag": {
       "island": "Przeciągnij, aby przenieść tę wyspę"

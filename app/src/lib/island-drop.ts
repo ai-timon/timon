@@ -15,15 +15,20 @@ import {
   floatLeaf,
   floatOf,
   floatTab,
+  findNode,
   insertAt,
   insertAtRoot,
+  insertBetween,
   leafOfTab,
   openFloat,
   mergeLeaf,
   moveLeaf,
+  moveLeafBetween,
   moveLeafToRoot,
   moveTab,
+  moveTabBetween,
   moveTabToRoot,
+  seamOf,
   splitTab,
   type DropRegion,
   type IslandContent,
@@ -32,6 +37,7 @@ import {
   type IslandLayout,
   type IslandNode,
   type IslandRefusal,
+  type IslandSeam,
   type IslandTree,
   type OpenOptions,
   type Rect,
@@ -49,6 +55,8 @@ export type IslandDropTarget =
   | { kind: 'root'; edge: IslandEdge }
   /** A popup of its own, at `rect` (fractions of the workspace): the drop that names no island. */
   | { kind: 'float'; rect: Rect }
+  /** Between two neighbours of a column (`dir` column) or of a row, taking room from both. */
+  | ({ kind: 'between' } & IslandSeam)
   /** `index`: over the tab bar, the place among the tabs (`center` only). */
   | { kind: 'island'; islandId: IslandId; region: DropRegion; index?: number };
 
@@ -97,10 +105,12 @@ export function planIslandDrop(
     if (!resolved) return { tree, refused: 'unknownType' };
     const { content, options } = resolved;
     if (target.kind === 'root') result = insertAtRoot(tree, target.edge, content, options);
+    else if (target.kind === 'between') result = insertBetween(tree, target.splitId, target.index, content, options);
     else if (target.region === 'center') result = addTab(tree, target.islandId, content, target.index, options);
     else result = insertAt(tree, target.islandId, target.region, content, options);
   } else if (source.kind === 'tab') {
     if (target.kind === 'root') result = moveTabToRoot(tree, source.tabId, target.edge);
+    else if (target.kind === 'between') result = moveTabBetween(tree, source.tabId, target.splitId, target.index);
     else if (target.region === 'center') {
       const from = leafOfTab(tree, source.tabId);
       // Dropped on the body of its own island, with no place named: it is already there.
@@ -109,6 +119,7 @@ export function planIslandDrop(
     } else result = splitTab(tree, source.tabId, target.islandId, target.region);
   } else {
     if (target.kind === 'root') result = moveLeafToRoot(tree, source.islandId, target.edge);
+    else if (target.kind === 'between') result = moveLeafBetween(tree, source.islandId, target.splitId, target.index);
     else if (source.islandId === target.islandId) return { tree, refused: 'self' };
     else if (target.region === 'center') result = mergeLeaf(tree, source.islandId, target.islandId);
     else result = moveLeaf(tree, source.islandId, target.islandId, target.region);
@@ -141,19 +152,50 @@ export type DropHitOptions = {
   tabIndexAt?: (islandId: IslandId, x: number) => number;
   /** The islands that are popups: above the tree, and with no sides — only a centre. */
   floatIds?: ReadonlySet<IslandId>;
+  /**
+   * The tree `layout` was made from: the gap between two neighbours, and the
+   * sides they turn to each other, then insert between the two (`between`).
+   * Left out, a gap drops nothing and a side splits its island alone.
+   */
+  tree?: IslandTree;
 };
+
+/** How far past a gap's own few pixels it still answers: over a header, the rest stays the tabs'. */
+export const SEAM_REACH = 8;
+
+/** The gap between two islands under a point, the nearest one where two meet. */
+function seamAt(layout: IslandLayout, x: number, y: number, reach: number): IslandDropTarget | null {
+  let best: { seam: IslandSeam; distance: number } | null = null;
+  for (const { splitId, index, dir, rect } of layout.gutters) {
+    const row = dir === 'row';
+    const along = row ? y : x;
+    const from = row ? rect.y : rect.x;
+    if (along < from || along > from + (row ? rect.height : rect.width)) continue;
+    const across = row ? x : y;
+    const start = row ? rect.x : rect.y;
+    const distance = Math.max(0, start - across, across - start - (row ? rect.width : rect.height));
+    if (distance <= reach && (!best || distance < best.distance)) best = { seam: { splitId, index, dir }, distance };
+  }
+  return best && { kind: 'between', ...best.seam };
+}
+
+/** A side of an island: between it and its neighbour there, or against the island alone when it has none. */
+function sideTarget(tree: IslandTree, islandId: IslandId, edge: IslandEdge): IslandDropTarget {
+  const seam = seamOf(tree, islandId, edge);
+  return seam ? { kind: 'between', ...seam } : { kind: 'island', islandId, region: edge };
+}
 
 /**
  * Where a point of the workspace would drop, in the workspace's own
- * coordinates (those of `layoutRects`). `null` over a gutter or outside: no
- * target there.
+ * coordinates (those of `layoutRects`). `null` outside, or over a gap when no
+ * `tree` is given: no target there.
  */
 export function islandDropTargetAt(
   layout: IslandLayout,
   box: Rect,
   x: number,
   y: number,
-  { headerPx, rootBand, tabIndexAt, floatIds }: DropHitOptions,
+  { headerPx, rootBand, tabIndexAt, floatIds, tree }: DropHitOptions,
 ): IslandDropTarget | null {
   if (x < box.x || y < box.y || x > box.x + box.width || y > box.y + box.height) return null;
   // Popups are above the tree: they answer before the bands and before what is under them.
@@ -177,13 +219,16 @@ export function islandDropTargetAt(
     const near = bands.filter((b) => b.distance < b.band).sort((a, b) => a.distance - b.distance)[0];
     if (near) return { kind: 'root', edge: near.edge };
   }
+  const seam = tree ? seamAt(layout, x, y, SEAM_REACH) : null;
+  if (seam) return seam;
   for (const [islandId, rect] of Object.entries(layout.islands)) {
     if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
     if (headerPx > 0 && y < rect.y + headerPx) {
       // Over the tab bar a drop is always a tab, never an edge (§9).
       return { kind: 'island', islandId, region: 'center', index: tabIndexAt?.(islandId, x) };
     }
-    return { kind: 'island', islandId, region: dropRegionAt(bodyOf(rect, headerPx), x, y) };
+    const region = dropRegionAt(bodyOf(rect, headerPx), x, y);
+    return tree && region !== 'center' ? sideTarget(tree, islandId, region) : { kind: 'island', islandId, region };
   }
   return null;
 }
@@ -232,6 +277,25 @@ export function rootPreviewRect(tree: IslandTree, box: Rect, edge: IslandEdge): 
   };
 }
 
+/**
+ * The place a drop between two neighbours would take, astride their gap: the
+ * third of each it is given (`placeBetween`). `null` once the layout has no
+ * such gap.
+ */
+export function betweenPreviewRect(tree: IslandTree, layout: IslandLayout, seam: IslandSeam): Rect | null {
+  const gutter = layout.gutters.find((g) => g.splitId === seam.splitId && g.index === seam.index);
+  const split = findNode(tree.root, seam.splitId);
+  if (!gutter || split?.kind !== 'split') return null;
+  const row = gutter.dir === 'row';
+  const gap = row ? gutter.rect.width : gutter.rect.height;
+  const free = Math.max(0, gutter.size - gap * (split.children.length - 1));
+  const first = (free * (split.ratios[seam.index] ?? 0)) / 3;
+  const second = (free * (split.ratios[seam.index + 1] ?? 0)) / 3;
+  return row
+    ? { ...gutter.rect, x: gutter.rect.x - first, width: first + gap + second }
+    : { ...gutter.rect, y: gutter.rect.y - first, height: first + gap + second };
+}
+
 /** How close to the screen's edge a window moved by its handle must come to span the whole workspace (§12). */
 export const WINDOW_SNAP_PX = 24;
 
@@ -271,13 +335,23 @@ export function windowSnapEdgesAt(
 export const WINDOW_SNAP_LANE_PX = 72;
 /** That band never takes more than this share of the workspace: a small one keeps a middle. */
 const WINDOW_SNAP_LANE_SHARE = 0.2;
+/**
+ * How deep inside an island, from a side it turns to another one, a moved
+ * window docks there: narrower than a drag's bands, since the middle of an
+ * island is where a popup is left.
+ */
+export const WINDOW_SEAM_PX = 56;
+/** And never more than this share of the island. */
+const WINDOW_SEAM_SHARE = 0.25;
 
 /**
  * What a window being moved may dock to, best first, from how far the pointer
  * is from an edge — never from where it is along it. Pressed against the
  * screen's border: a band across the whole workspace (`root`). A little
  * further in: the island that touches that edge under the pointer, so only its
- * column (or its row). Deeper: nothing.
+ * column (or its row). Deeper, with the `tree` the layout was made from: the
+ * gap between two islands and the sides they turn to each other
+ * (`innerTargetsAt`). Anywhere else: nothing.
  *
  * `x`, `y` and `viewport` (the screen) are in the workspace's coordinates.
  * What lies between the screen's border and the workspace (the top bar, the
@@ -290,6 +364,7 @@ export function windowSnapTargetsAt(
   y: number,
   viewport: Rect,
   exclude: ReadonlySet<IslandId> = new Set(),
+  tree?: IslandTree,
 ): IslandDropTarget[] {
   if (viewport.width <= 0 || viewport.height <= 0) return [];
   const pressed = windowSnapEdgesAt(x - viewport.x, y - viewport.y, viewport);
@@ -302,11 +377,48 @@ export function windowSnapTargetsAt(
     { edge: 'top', inside: y - box.y, margin: box.y - viewport.y, depth: lane(box.height) },
     { edge: 'bottom', inside: box.y + box.height - y, margin: viewport.y + viewport.height - box.y - box.height, depth: lane(box.height) },
   ];
-  return sides
+  const lanes = sides
     .filter((s) => s.inside <= Math.max(0, WINDOW_SNAP_PX - s.margin) + s.depth)
-    .sort((a, b) => a.inside - b.inside)
-    .map((s) => laneTargetAt(layout, box, s.edge, s.edge === 'top' || s.edge === 'bottom' ? x : y, exclude))
+    .map((s) => ({ distance: s.inside, target: laneTargetAt(layout, box, s.edge, s.edge === 'top' || s.edge === 'bottom' ? x : y, exclude) }));
+  return [...lanes, ...(tree ? innerTargetsAt(tree, layout, box, x, y, exclude) : [])]
+    .sort((a, b) => a.distance - b.distance)
+    .map((s) => s.target)
     .filter((target): target is IslandDropTarget => target !== null);
+}
+
+/** Whether an island lies along `edge` of the workspace. */
+function touchesEdge(r: Rect, box: Rect, edge: IslandEdge): boolean {
+  if (edge === 'top') return Math.abs(r.y - box.y) < 1;
+  if (edge === 'bottom') return Math.abs(r.y + r.height - (box.y + box.height)) < 1;
+  if (edge === 'left') return Math.abs(r.x - box.x) < 1;
+  return Math.abs(r.x + r.width - (box.x + box.width)) < 1;
+}
+
+/** Away from the workspace's own edges: the gap under the point, or the near sides of the island there. */
+function innerTargetsAt(
+  tree: IslandTree,
+  layout: IslandLayout,
+  box: Rect,
+  x: number,
+  y: number,
+  exclude: ReadonlySet<IslandId>,
+): { distance: number; target: IslandDropTarget }[] {
+  const seam = seamAt(layout, x, y, 0);
+  if (seam) return [{ distance: 0, target: seam }];
+  const under = Object.entries(layout.islands).find(([id, r]) => !exclude.has(id)
+    && x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
+  if (!under) return [];
+  const [islandId, r] = under;
+  const deep = (length: number) => Math.min(WINDOW_SEAM_PX, length * WINDOW_SEAM_SHARE);
+  const sides: { edge: IslandEdge; distance: number; depth: number }[] = [
+    { edge: 'left', distance: x - r.x, depth: deep(r.width) },
+    { edge: 'right', distance: r.x + r.width - x, depth: deep(r.width) },
+    { edge: 'top', distance: y - r.y, depth: deep(r.height) },
+    { edge: 'bottom', distance: r.y + r.height - y, depth: deep(r.height) },
+  ];
+  return sides
+    .filter((s) => s.distance <= s.depth && !touchesEdge(r, box, s.edge))
+    .map((s) => ({ distance: s.distance, target: sideTarget(tree, islandId, s.edge) }));
 }
 
 /**
@@ -322,14 +434,8 @@ function laneTargetAt(
   exclude: ReadonlySet<IslandId>,
 ): IslandDropTarget | null {
   const horizontal = edge === 'top' || edge === 'bottom';
-  const touches = (r: Rect) => {
-    if (edge === 'top') return Math.abs(r.y - box.y) < 1;
-    if (edge === 'bottom') return Math.abs(r.y + r.height - (box.y + box.height)) < 1;
-    if (edge === 'left') return Math.abs(r.x - box.x) < 1;
-    return Math.abs(r.x + r.width - (box.x + box.width)) < 1;
-  };
   const lane = Object.entries(layout.islands)
-    .filter(([id, r]) => !exclude.has(id) && touches(r))
+    .filter(([id, r]) => !exclude.has(id) && touchesEdge(r, box, edge))
     .map(([islandId, r]) => ({ islandId, from: horizontal ? r.x : r.y, to: horizontal ? r.x + r.width : r.y + r.height }));
   if (lane.length < 2) return null;
   const start = horizontal ? box.x : box.y;
@@ -343,6 +449,7 @@ function laneTargetAt(
 /** The i18n key of the pill: what the drop would do, relative to its target. */
 export function dropLabelKey(target: IslandDropTarget): string {
   if (target.kind === 'float') return 'islands.drop.float';
+  if (target.kind === 'between') return `islands.drop.between.${target.dir}`;
   return target.kind === 'root' ? `islands.drop.root.${target.edge}` : `islands.drop.${target.region}`;
 }
 
@@ -352,6 +459,9 @@ export function sameDropTarget(a: IslandDropTarget | null, b: IslandDropTarget |
   if (a.kind === 'float' || b.kind === 'float') {
     return a.kind === 'float' && b.kind === 'float'
       && Math.abs(a.rect.x - b.rect.x) < 0.002 && Math.abs(a.rect.y - b.rect.y) < 0.002;
+  }
+  if (a.kind === 'between' || b.kind === 'between') {
+    return a.kind === 'between' && b.kind === 'between' && a.splitId === b.splitId && a.index === b.index;
   }
   if (a.kind === 'root' || b.kind === 'root') return a.kind === b.kind && a.kind === 'root' && b.kind === 'root' && a.edge === b.edge;
   return a.islandId === b.islandId && a.region === b.region && a.index === b.index;
