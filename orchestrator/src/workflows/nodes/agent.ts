@@ -4,6 +4,7 @@ import { resolveBrowserProfile } from '../../browser-profiles.js';
 import { resolveBrowserProject } from '../../browser-project.js';
 import { getBackend } from '../../backends/index.js';
 import { activeProfiles } from '../../backends/registry.js';
+import { hiddenPromptPresentation } from '../../prompt-presentation.js';
 import { loadConfig, spawnAgent, type AgentConfig } from '../../agent.js';
 import { agentModelOn } from '../../agent-config.js';
 import type { WorkflowDefinition } from '../schema.js';
@@ -71,6 +72,7 @@ export async function spawnWorkflowAgent(input: { parentMissionId?: string; owne
   const extraMcpServers = [...new Set([...(identity?.mcpServers ?? []), ...(config.mcpServers ?? [])])];
   const extraAllowedTools = [...new Set([...(identity?.allowedTools ?? []), ...(config.allowedTools ?? [])])];
   return spawnAgent(agentName, brief, { channel: 'workflow', meta: { workflow_run_id: input.runId, workflow_node_id: input.nodeId } }, {
+    presentation: hiddenPromptPresentation(brief),
     traceId: input.runId,
     parentMissionId: input.parentMissionId,
     ownerUserId: input.ownerUserId,
