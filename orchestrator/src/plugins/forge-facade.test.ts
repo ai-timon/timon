@@ -237,6 +237,9 @@ test('only a person can write, with separate grants and one attempt per request'
         continue;
       }
       for (const caller of [anonymous, token, guest]) await assert.rejects(as(caller, send));
+      const before = fake.mock.callCount();
+      await assert.rejects(as({ ...token, unattended: true }, send), forgeCode('forbidden'));
+      assert.equal(fake.mock.callCount(), before);
       await assert.rejects(send(), forgeCode('forbidden'));
       assert.equal((await as(person, send)).status, 200);
     }
