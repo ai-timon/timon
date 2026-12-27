@@ -202,7 +202,7 @@ export { sseOn } from '@/lib/sse-stream';
 export { CallSphere } from '@/components/call/call-sphere';
 export { callHost, hangUpCall, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
 export { beginCallQuiet } from '@/lib/voice/quiet';
-export { chooseAccount, chooseEngine, chosenAccount, chosenEngine, type AccountChoice } from '@/lib/voice/choice';
+export { callChime, chooseAccount, chooseEngine, chosenAccount, chosenEngine, setCallChime, type AccountChoice } from '@/lib/voice/choice';
 export { consentRequest, subscribeCallConsent } from '@/lib/voice/consent';
 export { callEngines, subscribeCallEngines } from '@/lib/voice/engines';
 export { registerCallControl, type CallControl, type CallControlEvent, type CallControlView, type CallInterlocutor } from '@/lib/voice/control';

@@ -1,5 +1,6 @@
 import { currentAccount, onAccountSwitch } from '../account-change';
 import type { PlaybackReport } from './call-device';
+import { callChime } from './choice';
 import { callConsentItems, subscribeCallConsent, type CallConsentItem } from './consent';
 import type { CallCommands, CallView, VoiceEngine, VoiceMicrophone, VoiceOutput } from './contract';
 import type { EngineRef } from './declaration';
@@ -316,6 +317,8 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
       if (decision === 'refused') return null;
       if (kept.includes(false)) throw new CallOpenError('unavailable', 'the engine changed while it was being allowed');
     }
+    // Nothing waits for it: it rings while the call connects.
+    const chime = callChime(user) ? output.chime() : null;
     // Not before the answer: a card left open would keep Timon silent.
     const quiet = endQuiet = beginCallQuiet();
     const admitted = await admitEngine(user, 'voice', engine);
@@ -327,6 +330,7 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
     if (!freeBrowser || gone()) return null;
     if (!allowed()) return null;
     const mic = microphone = await openCallMicrophone(output.context, () => { if (held) held.end('microphone-lost'); else attempt.abort(); });
+    if (chime) mic.coverUntil(chime);
     // Said or taken back while the system was asking for the microphone.
     if (gone() || !allowed()) return null;
 
