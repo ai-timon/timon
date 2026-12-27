@@ -54,7 +54,12 @@ export type BoardCards = {
   stacks: ReadonlyMap<ZoneId, readonly (readonly WidgetLayout[])[]>;
   /** The widths the columns had, in percent of their row. */
   shares: CockpitColumns;
-  /** The widget exists on this install right now: one whose plugin is off keeps its place. */
+  /**
+   * The placements can say this card was taken out: its widget exists on this
+   * install right now, and the stored row names it. One whose plugin is off
+   * keeps its place, and so does one whose plugin came back since: no one took
+   * it out, the row just never heard of it.
+   */
   known: (widget: string) => boolean;
   /** The id a widget goes by now: one saved under a former id is the same card, not a second one. */
   current: (widget: string) => string;
@@ -93,19 +98,48 @@ export function widgetOfTab(tab: IslandTab): string | null {
 
 /** Every widget shown as a card, popups included. */
 export function boardWidgets(tree: IslandTree): Set<string> {
-  return new Set(allLeaves(tree).flatMap((leaf) => leaf.tabs).map(widgetOfTab).filter((id): id is string => id !== null));
+  return cardsOf(allLeaves(tree));
+}
+
+/** The view's own islands: a popup kept everywhere belongs to the account, and shows on every project's cockpit. */
+const ownLeaves = (tree: IslandTree): IslandLeaf[] =>
+  [...collectLeaves(tree.root), ...(tree.floats ?? []).filter((float) => !float.pinned).map((float) => float.leaf)];
+
+const cardsOf = (leaves: readonly IslandLeaf[]): Set<string> =>
+  new Set(leaves.flatMap((leaf) => leaf.tabs).map(widgetOfTab).filter((id): id is string => id !== null));
+
+/**
+ * The tree holds the grid's own cards. True without the `pageless` flag for a
+ * named arrangement of the grid, and for a grid an older version rewrote:
+ * neither keeps the flag. False for what a published version stored while the
+ * cockpit was a page of columns.
+ */
+export function holdsGrid(tree: IslandTree): boolean {
+  return tree.pageless === true || ownLeaves(tree).some((leaf) => leaf.tabs.some((tab) => {
+    const widget = widgetOfTab(tab);
+    return widget !== null && tab.id === cardTabId(widget);
+  }));
+}
+
+/**
+ * The cards a gesture closed: neither in the view any more, nor kept
+ * everywhere by that same gesture. Closing a popup kept everywhere closes no
+ * card of the board: the board's own one stays placed.
+ */
+export function closedCards(before: IslandTree, after: IslandTree): string[] {
+  const shown = cardsOf(ownLeaves(after));
+  const tabs = new Set(allLeaves(after).flatMap((leaf) => leaf.tabs.map((tab) => tab.id)));
+  return [...new Set(ownLeaves(before).flatMap((leaf) => leaf.tabs).flatMap((tab) => {
+    const widget = widgetOfTab(tab);
+    return widget === null || shown.has(widget) || tabs.has(tab.id) ? [] : [widget];
+  }))];
 }
 
 type Pending = { zone: ZoneId; leaf: IslandLeaf; weight: number };
 
 export function boardTree(tree: IslandTree, { stacks, shares, known, current }: BoardCards): IslandTree {
   const placed = new Set([...stacks.values()].flat(2).map((card) => card.id));
-  const owned = (tab: IslandTab): boolean => {
-    const widget = widgetOfTab(tab);
-    return widget !== null && tab.id === cardTabId(widget);
-  };
-  // A named arrangement keeps the cards but not the flag: it is a bento all the same.
-  const isBento = tree.pageless === true || allLeaves(tree).some((leaf) => leaf.tabs.some(owned));
+  const isBento = holdsGrid(tree);
   // Only a tree this view wrote says what was taken out since: writing it
   // places every card it shows. A recalled arrangement brings its cards back,
   // and a popup kept everywhere is the account's, not this board's.
@@ -133,7 +167,9 @@ export function boardTree(tree: IslandTree, { stacks, shares, known, current }: 
     return id;
   };
 
-  const shown = boardWidgets(next);
+  // The columns showed a card whether or not a popup kept everywhere did too:
+  // it is in the grid they become. Popped out of a grid, it has left it.
+  const shown = isBento ? boardWidgets(next) : cardsOf(ownLeaves(next));
   const pending: Pending[] = [];
   for (const zone of BOARD_ZONES) {
     for (const cards of stacks.get(zone) ?? []) {

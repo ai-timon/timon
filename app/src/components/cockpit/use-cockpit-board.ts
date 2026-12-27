@@ -57,7 +57,7 @@ export function useCockpitBoard(): { board: IslandBoard; value: CockpitBoardValu
   const current = here && workspace.view === COCKPIT_VIEW && !!workspace.key;
   const columns = useStoredLayout(current ? `${workspace.key}.${COCKPIT_COLUMNS_SUFFIX}` : null);
   const synced = useSyncExternalStore(subscribePluginSync, pluginsSynced, nothingSynced);
-  const { registerZone, widgetsOf, widget, onReplace } = host;
+  const { registerZone, widgetsOf, widget, named, onReplace } = host;
   const { lookup } = useWidgetCatalog();
 
   // No `WidgetZone` paints these zones here, and an unknown zone takes no
@@ -89,7 +89,7 @@ export function useCockpitBoard(): { board: IslandBoard; value: CockpitBoardValu
       settled,
       ready: settled && host.ready,
       read: (tree) => (settled ? boardTree(tree, {
-        stacks, shares, known: (id) => widget(id) !== undefined, current: (id) => lookup(id)?.id ?? id,
+        stacks, shares, known: (id) => widget(id) !== undefined && named(id), current: (id) => lookup(id)?.id ?? id,
       }) : tree),
       removed: (widgets, undo) => {
         for (const id of widgets) if (placed.has(id) && !swapped.current.delete(id)) latest.current.onRemove(id, undo);
@@ -100,7 +100,7 @@ export function useCockpitBoard(): { board: IslandBoard; value: CockpitBoardValu
         }
       },
     };
-  }, [settled, host.ready, widgetsOf, widget, lookup, columns.raw]);
+  }, [settled, host.ready, widgetsOf, widget, named, lookup, columns.raw]);
   const value = useMemo<CockpitBoardValue>(() => ({
     settled,
     replace: (from, to) => { swapped.current = new Set([from, to]); onReplace(from, to); },
