@@ -45,7 +45,8 @@
       "root": "{title} ouvert le long du bord de l'espace",
       "closed": "{title} fermé",
       "float": "{title} ouvert en popup",
-      "minimized": "{title} réduit"
+      "minimized": "{title} réduit",
+      "between": "{title} intercalé entre deux îlots"
     },
     "openIn": {
       "menu": "Ouvrir dans un split",
@@ -77,7 +78,11 @@
         "top": "Rangée sur toute la largeur, en haut",
         "bottom": "Rangée sur toute la largeur, en bas"
       },
-      "float": "Ouvrir en popup (Alt)"
+      "float": "Ouvrir en popup (Alt)",
+      "between": {
+        "column": "Intercaler entre les deux, dans cette colonne",
+        "row": "Intercaler entre les deux, côte à côte"
+      }
     },
     "drag": {
       "island": "Glisser pour déplacer cet îlot"

@@ -778,8 +778,8 @@ export function IslandWorkspaceView({
     const vars = { title: labelOf(d), target: target.kind === 'island' ? leafTitle(target.islandId) : '' };
     setAnnouncement(target.kind === 'root'
       ? t('islands.announce.root', vars)
-      : target.kind === 'float'
-        ? t('islands.announce.float', vars)
+      : target.kind === 'float' || target.kind === 'between'
+        ? t(`islands.announce.${target.kind}`, vars)
         : t(target.region === 'center' ? 'islands.announce.tab' : `islands.announce.${target.region}`, vars));
   }, [resolve, apply, labelOf, leafTitle]);
 
@@ -957,7 +957,7 @@ export function IslandWorkspaceView({
   // No layout any more (narrow, stacked): nothing to move among.
   useEffect(() => { if (!hasLayout && movingRef.current) setMoving(null); }, [hasLayout]);
 
-  // An island moved by its handle, like a window (§12): no drop layer, only the edges dock it.
+  // An island moved by its handle, like a window (§12): no drop layer, the edges and the gaps between islands dock it.
   const windowMove = useIslandWindowMove({
     container,
     treeRef,
@@ -967,7 +967,9 @@ export function IslandWorkspaceView({
     resolve,
     onDocked: (leafId, target) => {
       const vars = { title: leafTitle(leafId), target: target.kind === 'island' ? leafTitle(target.islandId) : '' };
-      setAnnouncement(target.kind === 'island' ? t(`islands.announce.${target.region}`, vars) : t('islands.announce.root', vars));
+      setAnnouncement(target.kind === 'island'
+        ? t(`islands.announce.${target.region}`, vars)
+        : t(target.kind === 'between' ? 'islands.announce.between' : 'islands.announce.root', vars));
     },
   });
 

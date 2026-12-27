@@ -527,6 +527,51 @@ export function placeAgainst(root: IslandNode, targetId: IslandId, edge: IslandE
   return walk(root);
 }
 
+/** The boundary between children `index` and `index + 1` of a split: where a content is inserted between two neighbours. */
+export type IslandSeam = { splitId: IslandId; index: number; dir: 'row' | 'column' };
+
+/**
+ * The boundary `edge` of island `leafId` shares with its neighbour of the same
+ * column (top, bottom) or row (left, right); `null` when it has none there.
+ */
+export function seamOf(tree: IslandTree, leafId: IslandId, edge: IslandEdge): IslandSeam | null {
+  const walk = (node: IslandNode): IslandSeam | null => {
+    if (node.kind === 'leaf') return null;
+    const at = node.children.findIndex((child) => child.id === leafId);
+    if (at === -1) {
+      for (const child of node.children) {
+        const found = walk(child);
+        if (found) return found;
+      }
+      return null;
+    }
+    const index = before(edge) ? at - 1 : at;
+    if (node.dir !== axisOf(edge) || index < 0 || index + 1 >= node.children.length) return null;
+    return { splitId: node.id, index, dir: node.dir };
+  };
+  return walk(tree.root);
+}
+
+/** The split a seam names, or `null` once the tree has no such boundary. */
+function splitOfSeam(tree: IslandTree, splitId: IslandId, index: number): IslandSplit | null {
+  const node = findNode(tree.root, splitId);
+  return node?.kind === 'split' && index >= 0 && index + 1 < node.children.length ? node : null;
+}
+
+/** Puts `incoming` between two neighbours: a third of what they held together, taken from each pro rata. */
+function placeBetween(root: IslandNode, splitId: IslandId, index: number, incoming: IslandNode): IslandNode {
+  return replaceNode(root, splitId, (node) => {
+    if (node.kind !== 'split') return node;
+    const a = node.ratios[index] ?? 0;
+    const b = node.ratios[index + 1] ?? 0;
+    const children = [...node.children];
+    const ratios = [...node.ratios];
+    children.splice(index + 1, 0, incoming);
+    ratios.splice(index, 2, (a * 2) / 3, (a + b) / 3, (b * 2) / 3);
+    return { ...node, children, ratios };
+  });
+}
+
 /** Removes the node `id` from its parent split; the place goes to the siblings pro rata. */
 function detachNode(root: IslandNode, id: IslandId): IslandNode | null {
   if (root.id === id) return null;
@@ -806,6 +851,50 @@ export function moveLeaf(tree: IslandTree, srcId: IslandId, targetId: IslandId, 
   if (!rest) return unchanged(tree);
   const stripped = normalizeIslandTree(rest);
   return commit(tree, { ...stripped, root: placeAgainst(stripped.root, targetId, edge, leaf), focus: srcId });
+}
+
+/** A new island holding `content`, between two neighbours of a column or a row. */
+export function insertBetween(
+  tree: IslandTree,
+  splitId: IslandId,
+  index: number,
+  content: IslandContent,
+  options: OpenOptions = {},
+): IslandResult {
+  if (!splitOfSeam(tree, splitId, index)) return refuse(tree, 'unknownTarget');
+  const open = existingTab(tree, content, options);
+  if (open) return moveTabBetween(tree, open.id, splitId, index);
+  const leaf = newLeaf({ id: newIslandId(), content });
+  return commit(tree, { ...tree, root: placeBetween(tree.root, splitId, index, leaf), focus: leaf.id });
+}
+
+/** A tab out of its island, into one of its own between two neighbours. */
+export function moveTabBetween(tree: IslandTree, tabId: TabId, splitId: IslandId, index: number): IslandResult {
+  const source = leafOfTab(tree, tabId);
+  const tab = tabById(tree, tabId);
+  if (!source || !tab || !splitOfSeam(tree, splitId, index)) return refuse(tree, 'unknownTarget');
+  // Its island's only tab: the island itself moves, and keeps its id.
+  if (source.tabs.length === 1) return moveLeafBetween(tree, source.id, splitId, index);
+  const stripped = stripTab(tree, tabId);
+  const leaf = newLeaf(tab);
+  return commit(tree, { ...stripped, root: placeBetween(stripped.root, splitId, index, leaf), focus: leaf.id });
+}
+
+/** The whole island, docked or a popup, between two neighbours. It keeps its id. */
+export function moveLeafBetween(tree: IslandTree, leafId: IslandId, splitId: IslandId, index: number): IslandResult {
+  const leaf = findLeaf(tree, leafId);
+  const split = splitOfSeam(tree, splitId, index);
+  if (!leaf || !split) return refuse(tree, 'unknownTarget');
+  // One of the two neighbours itself: it is already there.
+  if (split.children[index]!.id === leafId || split.children[index + 1]!.id === leafId) return unchanged(tree);
+  if (floatOf(tree, leafId)) {
+    const floats = tree.floats!.filter((f) => f.leaf.id !== leafId);
+    return commit(tree, { ...tree, floats, root: placeBetween(tree.root, splitId, index, leaf), focus: leafId });
+  }
+  // An emptied stand-in holds its old place until `normalize` drops it: taking
+  // the island out first could shift the seam, or collapse the split it names.
+  const vacated = replaceNode(tree.root, leafId, () => ({ id: newIslandId(), kind: 'leaf', tabs: [], active: '' }));
+  return commit(tree, { ...tree, root: placeBetween(vacated, splitId, index, leaf), focus: leafId });
 }
 
 /** The whole island dropped in the centre of another: its tabs join the target. */

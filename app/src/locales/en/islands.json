@@ -45,7 +45,8 @@
       "root": "{title} opened along the edge of the workspace",
       "closed": "{title} closed",
       "float": "{title} opened as a popup",
-      "minimized": "{title} minimized"
+      "minimized": "{title} minimized",
+      "between": "{title} inserted between two islands"
     },
     "openIn": {
       "menu": "Open in a split",
@@ -77,7 +78,11 @@
         "top": "Full-width row at the top",
         "bottom": "Full-width row at the bottom"
       },
-      "float": "Open as a popup (Alt)"
+      "float": "Open as a popup (Alt)",
+      "between": {
+        "column": "Insert between the two, in this column",
+        "row": "Insert between the two, side by side"
+      }
     },
     "drag": {
       "island": "Drag to move this island"

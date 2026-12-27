@@ -12,9 +12,11 @@ import {
   ISLAND_LIMITS,
   type IslandContent,
   type IslandNode,
+  type IslandSplit,
   type IslandTree,
 } from './island-tree';
 import {
+  betweenPreviewRect,
   dropLabelKey,
   dropPreviewRect,
   islandDropTargetAt,
@@ -153,6 +155,90 @@ test('the target under the pointer: bands first, the tab bar is a tab, the body 
   // One island, no header and no band: the frame itself, by its regions.
   const single = layoutRects(base, box, 8);
   assert.deepEqual(islandDropTargetAt(single, box, 5, 300, { headerPx: 0, rootBand: 0 }), { kind: 'island', islandId: route, region: 'left' });
+});
+
+/** Two columns: `a`, `b`, `c` stacked on the left at equal heights, the route alone on the right. */
+function column() {
+  const base = defaultIslandTree();
+  const route = leafIds(base)[0]!;
+  let tree = ok(insertAt(base, route, 'left', term('a')));
+  const a = leafIds(tree)[0]!;
+  tree = ok(insertAt(tree, a, 'bottom', term('b')));
+  const b = leafIds(tree)[1]!;
+  tree = ok(insertAt(tree, b, 'bottom', term('c')));
+  const root = tree.root as IslandSplit;
+  const stack = { ...(root.children[0] as IslandSplit), ratios: [1 / 3, 1 / 3, 1 / 3] };
+  tree = { ...tree, root: { ...root, children: [stack, root.children[1]!] } };
+  const [, , c] = leafIds(tree) as [string, string, string];
+  return { tree, route, a, b, c, stack: stack.id, row: root.id };
+}
+
+test('between two tiles of a column: the gap, below the upper one and above the lower one name the same place', () => {
+  const { tree, a, b, route, stack, row } = column();
+  // Each column is 500 wide; each of the three tiles 200 high, 8 px apart.
+  const box = { x: 0, y: 0, width: 1008, height: 616 };
+  const layout = layoutRects(tree, box, 8);
+  const at = (x: number, y: number) => islandDropTargetAt(layout, box, x, y, { headerPx: 32, rootBand: 24, tabIndexAt: () => 0, tree });
+  const first = { kind: 'between', splitId: stack, index: 0, dir: 'column' };
+  assert.deepEqual(at(250, 204), first, 'the gap');
+  assert.deepEqual(at(250, 180), first, 'the bottom of the upper tile');
+  assert.deepEqual(at(250, 212), first, 'the top of the lower header');
+  assert.deepEqual(at(250, 250), first, 'under the lower header');
+  assert.deepEqual(at(250, 412), { ...first, index: 1 }, 'the next gap');
+  assert.deepEqual(at(250, 228), { kind: 'island', islandId: b, region: 'center', index: 0 }, 'the tab bar is still a tab');
+  assert.deepEqual(at(250, 320), { kind: 'island', islandId: b, region: 'center' }, 'the middle too');
+  assert.deepEqual(at(250, 36), { kind: 'island', islandId: a, region: 'top' }, 'above the first tile: nothing to insert between');
+  assert.deepEqual(at(504, 300), { kind: 'between', splitId: row, index: 0, dir: 'row' }, 'between the two columns');
+  assert.deepEqual(at(530, 300), { kind: 'between', splitId: row, index: 0, dir: 'row' });
+  assert.deepEqual(at(480, 320), { kind: 'island', islandId: b, region: 'right' }, 'beside one tile of the stack only');
+  assert.deepEqual(at(250, 612), { kind: 'root', edge: 'bottom' }, 'the border still spans the workspace');
+  assert.deepEqual(at(750, 300), { kind: 'island', islandId: route, region: 'center' });
+  const preview = betweenPreviewRect(tree, layout, { splitId: stack, index: 0, dir: 'column' })!;
+  assert.equal(preview.width, 500, 'the width of the column only');
+  assert.ok(Math.abs(preview.y - (200 - 200 / 3)) < 1e-6 && Math.abs(preview.height - (400 / 3 + 8)) < 1e-6, 'astride the gap');
+  assert.equal(betweenPreviewRect(tree, layout, { splitId: 'gone', index: 0, dir: 'column' }), null);
+});
+
+test('a drop between two tiles inserts there, from outside, from the stack, from another column or from a popup', () => {
+  const { tree, a, c, route, stack, row } = column();
+  const seam = (index: number) => ({ kind: 'between', splitId: stack, index, dir: 'column' }) as const;
+  const inserted = ok(planIslandDrop(tree, { kind: 'content', content: term('n') }, seam(0), resolve));
+  assert.equal(shape(inserted.root), 'row(column(a,n,b,c),route)');
+  const ratios = ((inserted.root as IslandSplit).children[0] as IslandSplit).ratios;
+  [2 / 9, 2 / 9, 2 / 9, 1 / 3].forEach((r, i) => assert.ok(Math.abs(ratios[i]! - r) < 1e-9, 'only its two neighbours give room'));
+  const within = ok(planIslandDrop(tree, { kind: 'island', islandId: c }, seam(0), resolve));
+  assert.equal(shape(within.root), 'row(column(a,c,b),route)');
+  assert.ok(leafIds(within).includes(c), 'it keeps its id');
+  assert.equal(shape(ok(planIslandDrop(tree, { kind: 'island', islandId: a }, seam(1), resolve)).root), 'row(column(b,a,c),route)');
+  assert.equal(shape(ok(planIslandDrop(tree, { kind: 'island', islandId: route }, seam(1), resolve)).root), 'column(a,b,route,c)');
+  assert.equal(shape(ok(planIslandDrop(tree, { kind: 'content', content: term('c') }, { kind: 'between', splitId: row, index: 0, dir: 'row' }, resolve)).root), 'row(column(a,b),c,route)');
+  const popup = ok(planIslandDrop(tree, { kind: 'island', islandId: c }, { kind: 'float', rect: floatRectAt(0.5, 0.5) }, resolve));
+  const docked = ok(planIslandDrop(popup, { kind: 'island', islandId: c }, seam(0), resolve));
+  assert.equal(shape(docked.root), 'row(column(a,c,b),route)');
+  assert.equal(docked.floats, undefined);
+  const tabbed = ok(addTab(tree, c, term('t')));
+  const t = collectLeaves(tabbed.root).find((leaf) => leaf.id === c)!.tabs[1]!.id;
+  assert.equal(shape(ok(planIslandDrop(tabbed, { kind: 'tab', tabId: t }, seam(0), resolve)).root), 'row(column(a,t,b,c),route)');
+  // Beside its own place, or in a split that is gone.
+  assert.equal(planIslandDrop(tree, { kind: 'island', islandId: a }, seam(0), resolve).refused, 'self');
+  assert.equal(planIslandDrop(tree, { kind: 'content', content: term('n') }, { ...seam(0), splitId: 'gone' }, resolve).refused, 'unknownTarget');
+});
+
+test('a moved window docks around the gap between two tiles, and stays a popup in their middle', () => {
+  const { tree, a, b, stack, row } = column();
+  const box = { x: 0, y: 0, width: 1008, height: 616 };
+  const viewport = { x: -60, y: -48, width: 1100, height: 700 };
+  const layout = layoutRects(tree, box, 8);
+  const at = (x: number, y: number) => windowSnapTargetsAt(layout, box, x, y, viewport, new Set(), tree);
+  const first = { kind: 'between', splitId: stack, index: 0, dir: 'column' };
+  assert.deepEqual(at(250, 204), [first]);
+  assert.deepEqual(at(250, 170), [first], 'the bottom of the upper tile');
+  assert.deepEqual(at(250, 240), [first], 'the top of the lower one');
+  assert.deepEqual(at(250, 308), [], 'the middle of a tile: a popup');
+  assert.deepEqual(at(250, 20), [{ kind: 'island', islandId: a, region: 'top' }], 'above the first tile');
+  assert.deepEqual(at(504, 308), [{ kind: 'between', splitId: row, index: 0, dir: 'row' }]);
+  assert.deepEqual(at(480, 308), [{ kind: 'island', islandId: b, region: 'right' }]);
+  assert.deepEqual(at(250, 645), [{ kind: 'root', edge: 'bottom' }], 'the border still spans the workspace');
 });
 
 test('a tab lands after the tabs whose middle is left of the pointer, the dragged one left out', () => {
