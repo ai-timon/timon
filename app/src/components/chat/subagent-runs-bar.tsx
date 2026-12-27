@@ -89,7 +89,7 @@ export function SubagentRunsBar({
       role="group"
       aria-label={t('subagentRuns.group')}
       data-subagent-runs=""
-      className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1')}
+      className={cn(composerTrayClass(), 'flex min-w-0 flex-col justify-center gap-0.5 px-3 py-1.5')}
     >
       {shown.map((run) => {
         const running = run.status === 'running';
