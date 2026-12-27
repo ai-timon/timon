@@ -1,8 +1,8 @@
 /**
- * What a height dragged in the island workspace sticks to: the known shares
- * of its column, and the boundaries of the other columns. The magnet is the
- * one of the widget columns (`moveEdge`); this file only hands it a column of
- * the tree, whose heights are its ratios.
+ * What an edge dragged in the island workspace sticks to: the known shares of
+ * its column or row, and the boundaries of the others. The magnet is the one
+ * of the widget columns (`moveEdge`); this file only hands it a split of the
+ * tree, whose heights or widths are its ratios.
  */
 
 import { moveEdge } from '@/components/widget-host/widget-layout';
@@ -11,14 +11,14 @@ import { findNode, neighbourLevels, type IslandId, type IslandNode, type IslandS
 /** Held during a drag, the edge follows the pointer freely. Shift does the same on the widget columns. */
 export const ignoresMagnet = (e: { altKey: boolean; shiftKey: boolean }): boolean => e.altKey || e.shiftKey;
 
-/** `delta` (a fraction of the column) as the magnet lets boundary `index` take it. */
+/** `delta` (a fraction of the split) as the minimums, and the magnet when `snap`, let boundary `index` take it. */
 export function snapBoundary(
-  ratios: readonly number[], index: number, delta: number, mins: readonly number[], levels: readonly number[],
+  ratios: readonly number[], index: number, delta: number, mins: readonly number[], levels: readonly number[], snap = true,
 ): number {
   const own = ratios[index] ?? 0;
   // `resizeAt`'s own floor, in a pair too small for both minimums.
   const half = (own + (ratios[index + 1] ?? 0)) / 2;
-  return moveEdge(ratios, mins.map((min) => Math.min(min, half)), index, delta, true, levels)[index]! - own;
+  return moveEdge(ratios, mins.map((min) => Math.min(min, half)), index, delta, snap, levels)[index]! - own;
 }
 
 /**

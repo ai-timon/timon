@@ -24,6 +24,7 @@
     "closeTab": "{title} 닫기",
     "detach": "창에서 열기",
     "resize": "크기 조정",
+    "resizeLine": "드래그하여 선 전체 이동",
     "unavailable": "콘텐츠를 사용할 수 없음 — {plugin}",
     "refused": {
       "maxIslands": "아일랜드는 최대 8개",

@@ -24,6 +24,7 @@
     "closeTab": "关闭 {title}",
     "detach": "在独立窗口中打开",
     "resize": "调整大小",
+    "resizeLine": "拖动以移动整条线",
     "unavailable": "内容不可用 — {plugin}",
     "refused": {
       "maxIslands": "最多 8 个面板",
