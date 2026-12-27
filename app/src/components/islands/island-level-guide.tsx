@@ -22,7 +22,7 @@ export function IslandLevelGuide({ edge, gutters }: { edge: Rect; gutters: reado
     <span
       aria-hidden
       data-island-level-guide=""
-      className="timon-fade-ends-x pointer-events-none absolute z-10 h-px -translate-y-1/2 bg-primary/70"
+      className="timon-fade-ends-x pointer-events-none absolute z-10 h-0.5 -translate-y-1/2 bg-primary/40"
       style={{ left, top: edge.y + edge.height / 2, width: right - left }}
     />
   );
