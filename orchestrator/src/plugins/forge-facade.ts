@@ -83,6 +83,7 @@ export type ScopedForge = {
 
 /** Forge calls one plugin may have running at once: each is a `gh` process. */
 export const FORGE_CALLS_PER_PLUGIN = 4;
+const FORGE_REQUESTS_PER_PLUGIN = 4;
 /** Proposals of one plugin that may wait for a person at once: each raises a card. */
 export const FORGE_OPEN_PROPOSALS_PER_PLUGIN = 20;
 /** Most characters of a plugin's proposal key; the stored key names the plugin too. */
@@ -262,7 +263,7 @@ export function forgeFor(scope: ForgeCallerScope, deps: ForgeFacadeDeps = {}): S
       const { repo, configDir } = where(slugOf(project));
       const { method, url, headers } = readOptions(repo, input);
       const running = requests.get(pluginId) ?? 0;
-      if (running >= 4) throw new PluginForgeError('busy');
+      if (running >= FORGE_REQUESTS_PER_PLUGIN) throw new PluginForgeError('busy');
       requests.set(pluginId, running + 1);
       try {
         return await githubRead(configDir, url, method, headers);

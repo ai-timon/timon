@@ -67,7 +67,20 @@ export async function githubRead(configDir: string | null, url: URL, method: 'GE
   }
   const raw = Buffer.concat(chunks).toString('utf8');
   // Decode JSON escapes before masking, including in object keys.
-  const data: unknown = raw ? JSON.parse(clean(JSON.stringify(JSON.parse(raw)))) : null;
+  function redact(value: unknown): unknown {
+    if (typeof value === 'string') return clean(value);
+    if (Array.isArray(value)) return value.map(redact);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [clean(key), redact(item)]));
+    }
+    return value;
+  }
+  let data: unknown = null;
+  try {
+    data = redact(JSON.parse(raw));
+  } catch {
+    // Keep the HTTP status for empty responses and non-JSON error pages.
+  }
   return { status, headers: selected, data };
 }
 

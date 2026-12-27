@@ -162,11 +162,11 @@ test('without `forge:*` in the manifest every member refuses', async () => {
 });
 
 test('repository REST reads enforce scope before authentication', async () => {
-  const plugin = await pluginWith(['forge:read'], 'rest-reader', 40);
-  const old = await pluginWith(['forge:read'], 'old-reader', 39);
+  const plugin = await pluginWith(['forge:read'], 'rest-reader', 43);
+  const old = await pluginWith(['forge:read'], 'old-reader', 42);
   const read = (path: string) => plugin.forge.request('acme', { method: 'GET', path });
   await assert.rejects(as(anonymous, () => read('')), PluginCallerError);
-  await assert.rejects(old.forge.request('acme', { method: 'GET', path: '' }), /API 40/);
+  await assert.rejects(old.forge.request('acme', { method: 'GET', path: '' }), /API 43/);
   await assert.rejects(plugin.forge.request('local', { method: 'HEAD', path: '' }), forgeCode('not_configured'));
   for (const path of ['/issues', 'https://evil.test', '//evil.test', 'issues/../keys', 'issues%2f1', 'issues%5C1',
     'issues?x=%252e', 'issues?x=%2e', 'issues\\1', 'issues#x', 'issues\n', 'contents', 'git/refs', 'hooks',
@@ -189,7 +189,10 @@ test('REST preserves HTTP status and masks credentials even on failure', async (
     assert.equal(init.redirect, 'manual');
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer ' + TOKEN);
     if (!status) throw new Error(TOKEN);
-    return new Response(status === 304 ? null : JSON.stringify({ title: TOKEN }), {
+    if (status === 403) return new Response('<html>Forbidden</html>', { status, headers: { etag: 'abc' } });
+    return new Response(status === 304 ? null : JSON.stringify({
+      homepage: 'https://example.com', email: 'dev@example.com', note: TOKEN, nested: [{ [TOKEN]: TOKEN }],
+    }), {
       status, headers: { etag: 'abc', location: 'https://evil.test', 'set-cookie': TOKEN },
     });
   });
@@ -199,6 +202,11 @@ test('REST preserves HTTP status and masks credentials even on failure', async (
     assert.equal(result.status, status);
     assert.deepEqual(result.headers, { etag: 'abc' });
     assert.ok(!JSON.stringify(result).includes(TOKEN));
+    if (status === 403) assert.equal(result.data, null);
+    if (status === 200) assert.deepEqual(result.data, {
+      homepage: 'https://example.com', email: 'dev@example.com', note: '[redacted]',
+      nested: [{ '[redacted]': '[redacted]' }],
+    });
   }
   status = 302;
   await assert.rejects(read(), forgeCode('unavailable'));

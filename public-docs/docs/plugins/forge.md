@@ -46,7 +46,7 @@ const checks = await ctx.forge.pulls.checks('acme', 51) // state, mergeability, 
 
 ## Reading GitHub REST endpoints
 
-With `apiVersion` 40 or later and `forge:read`, call
+With `apiVersion` 43 or later and `forge:read`, call
 `await ctx.forge.request('acme', { method: 'GET', path: 'issues?per_page=30' })`.
 Use an empty path for the repository. GET and HEAD support issues and their comments,
 labels, events and timeline, milestones, pulls and their files, reviews, comments and

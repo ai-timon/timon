@@ -1,4 +1,6 @@
-/** Repository-relative REST read (API 40). */
+/** Public plugin types of `ctx.forge` (API 19), the forge of a Timon project. */
+
+/** Repository-relative REST read (API 43). */
 export interface PluginForgeRequest {
   method: 'GET' | 'HEAD';
   path: string;
@@ -11,8 +13,6 @@ export interface PluginForgeResponse {
   headers: Record<string, string>;
   data: unknown;
 }
-
-/** Public plugin types of `ctx.forge` (API 19), the forge of a Timon project. */
 
 /**
  * The GitHub repository of a project whose integration opens pull requests.
