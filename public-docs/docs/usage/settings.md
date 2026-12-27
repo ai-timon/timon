@@ -353,7 +353,7 @@ Like every placement, this one is saved per page: moving the bell on the cockpit
 On the cockpit every widget is a tile of one grid, the same as the islands of the chat page. All tiles are flat, without a border.
 
 - **Resize**: drag the gap between two tiles, sideways for the width, up or down for the height; a double-click on the gap makes both equal. The bottom edge of a tile at the foot of the page can be dragged up too: a **Your widget here** tile takes the room it leaves. From the keyboard, focus the gap with **Tab**, then use the arrow keys (Shift for bigger steps).
-- **Move**: drag a tile by its title. Dropped on an edge it docks there, elsewhere it stays a popup above the grid. The arrow in its title offers the same choices.
+- **Move**: drag a tile by its title. Pushed right against the top or bottom border of the window, it takes the whole width; a little further in, near the top or bottom of a column, it takes the width of that column only. The left and right sides work the same way, with the whole height or the height of one tile. A highlighted area and a label show which of the two applies before you release. Elsewhere it stays a popup above the grid. The arrow in its title offers the same choices.
 - **Add**: open the widget window and drag a widget onto the side of a tile, onto its middle to stack both as tabs, or onto **Your widget here** to take its place.
 - **Remove**: the cross of the tile. **Undo**, offered for a few seconds, puts it back where it was.
 

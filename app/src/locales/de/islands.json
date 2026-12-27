@@ -72,10 +72,10 @@
       "bottom": "Unter {target} stapeln",
       "center": "Tab zu {target} hinzufügen",
       "root": {
-        "left": "Neue Spalte links",
-        "right": "Neue Spalte rechts",
-        "top": "Neue Zeile oben",
-        "bottom": "Neue Zeile unten"
+        "left": "Neue Spalte links, volle Höhe",
+        "right": "Neue Spalte rechts, volle Höhe",
+        "top": "Neue Zeile oben, volle Breite",
+        "bottom": "Neue Zeile unten, volle Breite"
       },
       "float": "Als Pop-up öffnen (Alt)"
     },

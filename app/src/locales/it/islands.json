@@ -72,10 +72,10 @@
       "bottom": "Impila sotto {target}",
       "center": "Aggiungi una scheda a {target}",
       "root": {
-        "left": "Nuova colonna a sinistra",
-        "right": "Nuova colonna a destra",
-        "top": "Nuova riga in alto",
-        "bottom": "Nuova riga in basso"
+        "left": "Colonna a tutta altezza, a sinistra",
+        "right": "Colonna a tutta altezza, a destra",
+        "top": "Riga a tutta larghezza, in alto",
+        "bottom": "Riga a tutta larghezza, in basso"
       },
       "float": "Apri come popup (Alt)"
     },

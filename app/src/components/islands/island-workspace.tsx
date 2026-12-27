@@ -957,7 +957,7 @@ export function IslandWorkspaceView({
   // No layout any more (narrow, stacked): nothing to move among.
   useEffect(() => { if (!hasLayout && movingRef.current) setMoving(null); }, [hasLayout]);
 
-  // An island moved by its handle, like a window (§12): no drop layer, only the screen's edges dock it.
+  // An island moved by its handle, like a window (§12): no drop layer, only the edges dock it.
   const windowMove = useIslandWindowMove({
     container,
     treeRef,
@@ -997,8 +997,13 @@ export function IslandWorkspaceView({
     hold(document.documentElement);
     return () => { for (const [el, previous] of held) el.style.overflow = previous; };
   }, [carrying]);
-  const shiftStyle = (leafId: string): CSSProperties => (moved?.shift && moved.leafId === leafId
-    ? { transform: `translate(${moved.shift.x}px, ${moved.shift.y}px)` }
+  // Over a place it would take, the popup lets it show through: near the top it
+  // hangs from the pointer and would hide a single column entirely.
+  const shiftStyle = (leafId: string): CSSProperties => (moved && moved.leafId === leafId
+    ? {
+      ...(moved.shift ? { transform: `translate(${moved.shift.x}px, ${moved.shift.y}px)` } : {}),
+      ...(moved.target && !moved.outline ? { opacity: 0.55 } : {}),
+    }
     : {});
 
   // ------------------------------------------------------------- folding
@@ -1309,7 +1314,7 @@ export function IslandWorkspaceView({
         );
       })()}
       {windowMove.state && layout && (windowMove.state.target || windowMove.state.outline) && (
-        // Under the moved popup, above everything else: the window stays sharp over the place it would take.
+        // Under the moved popup, above everything else: the window passes over the place it would take.
         <div
           data-island-window-snap=""
           className="pointer-events-none absolute inset-0"
@@ -1318,7 +1323,7 @@ export function IslandWorkspaceView({
           {windowMove.state.outline && (
             <div
               data-island-window-outline=""
-              className="absolute rounded-[var(--timon-island-radius)] bg-primary/10 ring-2 ring-inset ring-primary/60 backdrop-blur-md"
+              className="absolute rounded-[var(--timon-island-radius)] bg-primary/20 backdrop-blur-md"
               style={rectStyle(windowMove.state.outline)}
             />
           )}
@@ -1331,8 +1336,28 @@ export function IslandWorkspaceView({
               box={box}
               headerPx={HEADER_PX}
               leafTitle={leafTitle}
+              part="place"
             />
           )}
+        </div>
+      )}
+      {windowMove.state?.target && layout && (
+        // The whole width or one column: said above the popup, which would cover it.
+        <div
+          data-island-window-snap-label=""
+          className="pointer-events-none absolute inset-0"
+          style={{ zIndex: (floatZ.get(windowMove.state.leafId) ?? 41) + 2 }}
+        >
+          <IslandDropPreview
+            tree={tree}
+            target={windowMove.state.target}
+            refused={null}
+            layout={layout}
+            box={box}
+            headerPx={HEADER_PX}
+            leafTitle={leafTitle}
+            part="label"
+          />
         </div>
       )}
       {windowMove.state && typeof document !== 'undefined' && createPortal(
@@ -2081,9 +2106,8 @@ const KEY_STEP_LARGE = 0.1;
 
 /**
  * The gap between two siblings, and the handle that moves their boundary.
- * Nothing at rest, a primary line
- * and a centred grip under the pointer or while dragging — never a permanent
- * line (rule 16).
+ * Nothing at rest; under the pointer or while dragging, a centred grip and a
+ * primary line that dissolves at both ends — never a permanent line (rule 16).
  */
 function IslandGutter({
   gutter,
@@ -2167,7 +2191,7 @@ function IslandGutter({
         aria-hidden
         className={cn(
           'absolute rounded-full bg-primary/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-          row ? 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
+          row ? 'timon-fade-ends-y inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'timon-fade-ends-x inset-x-0 top-1/2 h-0.5 -translate-y-1/2',
           dragging && 'opacity-100',
         )}
       />

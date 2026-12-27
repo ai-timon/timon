@@ -72,10 +72,10 @@
       "bottom": "Stack below {target}",
       "center": "Add a tab to {target}",
       "root": {
-        "left": "New column on the left",
-        "right": "New column on the right",
-        "top": "New row at the top",
-        "bottom": "New row at the bottom"
+        "left": "Full-height column on the left",
+        "right": "Full-height column on the right",
+        "top": "Full-width row at the top",
+        "bottom": "Full-width row at the bottom"
       },
       "float": "Open as a popup (Alt)"
     },

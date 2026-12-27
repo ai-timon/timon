@@ -232,12 +232,11 @@ export function rootPreviewRect(tree: IslandTree, box: Rect, edge: IslandEdge): 
   };
 }
 
-/** How close to the screen's edge a window moved by its handle must come to dock there (§12). */
+/** How close to the screen's edge a window moved by its handle must come to span the whole workspace (§12). */
 export const WINDOW_SNAP_PX = 24;
 
 /**
- * The edge of the screen a window being moved would dock to, if any: only a
- * pointer pressed against the viewport's border, never the middle of the page
+ * The edge of the screen a window being moved is pressed against, if any
  * (§12). The nearest edge wins in a corner.
  */
 export function windowSnapEdgeAt(
@@ -266,22 +265,62 @@ export function windowSnapEdgesAt(
 }
 
 /**
- * What a window pressed against the screen's `edge` docks to, from where the
- * pointer is along that edge (`along`, in the workspace's coordinates: `x`
- * for the top and bottom, `y` for the sides). Around the middle of the edge,
- * the whole workspace (`root`); elsewhere, the island of the tree that touches
- * this edge under the pointer — stacking under one column, or beside one row
- * — and so in a corner. With one island along the edge, the two are the same
- * gesture: always the whole workspace. Popups (`exclude`) never count.
+ * How much deeper than the screen's edge the second band goes: there, a window
+ * docks to one column (or one row) instead of the whole workspace.
  */
-export function windowSnapTargetAt(
+export const WINDOW_SNAP_LANE_PX = 72;
+/** That band never takes more than this share of the workspace: a small one keeps a middle. */
+const WINDOW_SNAP_LANE_SHARE = 0.2;
+
+/**
+ * What a window being moved may dock to, best first, from how far the pointer
+ * is from an edge — never from where it is along it. Pressed against the
+ * screen's border: a band across the whole workspace (`root`). A little
+ * further in: the island that touches that edge under the pointer, so only its
+ * column (or its row). Deeper: nothing.
+ *
+ * `x`, `y` and `viewport` (the screen) are in the workspace's coordinates.
+ * What lies between the screen's border and the workspace (the top bar, the
+ * nav rail) belongs to the second band. Popups (`exclude`) never count.
+ */
+export function windowSnapTargetsAt(
+  layout: IslandLayout,
+  box: Rect,
+  x: number,
+  y: number,
+  viewport: Rect,
+  exclude: ReadonlySet<IslandId> = new Set(),
+): IslandDropTarget[] {
+  if (viewport.width <= 0 || viewport.height <= 0) return [];
+  const pressed = windowSnapEdgesAt(x - viewport.x, y - viewport.y, viewport);
+  if (pressed.length > 0) return pressed.map((edge) => ({ kind: 'root', edge }));
+  const lane = (length: number) => Math.min(WINDOW_SNAP_LANE_PX, length * WINDOW_SNAP_LANE_SHARE);
+  // `inside`: how far past the workspace's edge; `margin`: from the screen's border to that edge.
+  const sides: { edge: IslandEdge; inside: number; margin: number; depth: number }[] = [
+    { edge: 'left', inside: x - box.x, margin: box.x - viewport.x, depth: lane(box.width) },
+    { edge: 'right', inside: box.x + box.width - x, margin: viewport.x + viewport.width - box.x - box.width, depth: lane(box.width) },
+    { edge: 'top', inside: y - box.y, margin: box.y - viewport.y, depth: lane(box.height) },
+    { edge: 'bottom', inside: box.y + box.height - y, margin: viewport.y + viewport.height - box.y - box.height, depth: lane(box.height) },
+  ];
+  return sides
+    .filter((s) => s.inside <= Math.max(0, WINDOW_SNAP_PX - s.margin) + s.depth)
+    .sort((a, b) => a.inside - b.inside)
+    .map((s) => laneTargetAt(layout, box, s.edge, s.edge === 'top' || s.edge === 'bottom' ? x : y, exclude))
+    .filter((target): target is IslandDropTarget => target !== null);
+}
+
+/**
+ * The island that touches `edge` of the workspace at `along`. `null` with a
+ * single island there: its column is the whole workspace, which the screen's
+ * border already gives.
+ */
+function laneTargetAt(
   layout: IslandLayout,
   box: Rect,
   edge: IslandEdge,
   along: number,
-  exclude: ReadonlySet<IslandId> = new Set(),
-): IslandDropTarget {
-  const root: IslandDropTarget = { kind: 'root', edge };
+  exclude: ReadonlySet<IslandId>,
+): IslandDropTarget | null {
   const horizontal = edge === 'top' || edge === 'bottom';
   const touches = (r: Rect) => {
     if (edge === 'top') return Math.abs(r.y - box.y) < 1;
@@ -292,19 +331,14 @@ export function windowSnapTargetAt(
   const lane = Object.entries(layout.islands)
     .filter(([id, r]) => !exclude.has(id) && touches(r))
     .map(([islandId, r]) => ({ islandId, from: horizontal ? r.x : r.y, to: horizontal ? r.x + r.width : r.y + r.height }));
-  if (lane.length < 2) return root;
+  if (lane.length < 2) return null;
   const start = horizontal ? box.x : box.y;
   const length = horizontal ? box.width : box.height;
-  const middle = start + length / 2;
-  if (Math.abs(along - middle) <= Math.max(WINDOW_SNAP_MIDDLE_PX, length * 0.1)) return root;
   const at = Math.min(start + length, Math.max(start, along));
   const under = lane.find((s) => at >= s.from && at <= s.to)
     ?? lane.reduce((best, s) => (Math.min(Math.abs(at - s.from), Math.abs(at - s.to)) < Math.min(Math.abs(at - best.from), Math.abs(at - best.to)) ? s : best));
   return { kind: 'island', islandId: under.islandId, region: edge };
 }
-
-/** Half the stretch, around the middle of a screen edge, that docks to the whole workspace. */
-const WINDOW_SNAP_MIDDLE_PX = 60;
 
 /** The i18n key of the pill: what the drop would do, relative to its target. */
 export function dropLabelKey(target: IslandDropTarget): string {

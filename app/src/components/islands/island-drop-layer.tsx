@@ -232,7 +232,8 @@ export function IslandDropLayer({
  * What a drop would do, drawn over the workspace: the place the content would
  * take, the ghost tab in the bar, the pill that says it (or why not). Shared
  * by the pointer's layer and the keyboard's "Move…" mode (§11): the same
- * target draws the same preview.
+ * target draws the same preview. `part` draws only one of the two, for a
+ * window being moved: it passes between the place and what is said of it.
  */
 export function IslandDropPreview({
   tree,
@@ -243,6 +244,7 @@ export function IslandDropPreview({
   box,
   headerPx,
   leafTitle,
+  part,
 }: {
   tree: IslandTree;
   target: IslandDropTarget;
@@ -253,6 +255,7 @@ export function IslandDropPreview({
   /** 0 while the workspace is one frame: no header to leave out. */
   headerPx: number;
   leafTitle: (leafId: string) => string;
+  part?: 'place' | 'label';
 }): ReactElement {
   const islandRect = target.kind === 'island' ? layout.islands[target.islandId] : undefined;
   let preview: Rect | null = null;
@@ -277,24 +280,24 @@ export function IslandDropPreview({
   }
   return (
     <>
-      {preview && (
+      {preview && part !== 'label' && (
         <div
           data-island-drop-preview={target.kind === 'root' ? `root:${target.edge}` : target.kind === 'float' ? 'float' : target.region}
           // Frosted, not see-through: what lies under the place stays readable as a shape, not as text.
-          className="pointer-events-none absolute rounded-[var(--timon-island-radius)] bg-primary/15 shadow-elev-2 ring-2 ring-inset ring-primary/70 backdrop-blur-md transition-all duration-100"
+          className="pointer-events-none absolute rounded-[var(--timon-island-radius)] bg-primary/25 shadow-elev-2 backdrop-blur-md transition-all duration-100"
           style={rectStyle(preview)}
         />
       )}
       {ghost && !refused && (
-        <div className="pointer-events-none absolute rounded-md bg-primary/25 ring-1 ring-inset ring-primary" style={rectStyle(ghost)} />
+        <div className="pointer-events-none absolute rounded-md bg-primary/50" style={rectStyle(ghost)} />
       )}
-      {pillAt && label && (
+      {pillAt && label && part !== 'place' && (
         <div className="pointer-events-none absolute grid place-items-center" style={rectStyle(pillAt)}>
           <span
             data-island-drop-label=""
             className={cn(
               'max-w-[80%] truncate rounded-full bg-popover/95 px-3 py-1 text-xs font-medium shadow-elev-2 backdrop-blur-sm',
-              refused ? 'text-muted-foreground' : 'text-primary ring-1 ring-primary/40',
+              refused ? 'text-muted-foreground' : 'text-primary',
             )}
           >
             {label}
