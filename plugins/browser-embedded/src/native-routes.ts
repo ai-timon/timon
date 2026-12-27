@@ -141,13 +141,17 @@ function withOwner(profile: BrowserProfile, viewer: DbViewer | null): BrowserPro
   return { ...profile, owner: browserProfileOwner(profile, viewer) };
 }
 
-/** The viewer's own profile for an agent (its project, or the one asked), as the agent's next mission gets it. */
+/**
+ * The viewer's own profile for an agent, as the agent's next mission gets it. The project the person
+ * is looking at only counts when no agent is named: an agent without a project keeps the profile its
+ * missions run on, never the one of the project on screen.
+ */
 function agentProfile(req: Request, agentQuery: string | undefined): BrowserProfile | null {
   const agentName = agentQuery !== undefined ? timon.agents.normalizeAgentName(agentQuery) : undefined;
   if (agentName && !timon.agents.isValidAgentName(agentName)) throw refused(timon.kit.apiError('browser_agent_invalid', 'Invalid agent.'));
   const cfg = agentName ? timon.agents.loadConfig(agentName) : undefined;
   const project = timon.browser.resolveBrowserProject({ agentProject: cfg?.project, agentCwd: cfg?.cwd,
-    requested: typeof req.query.project === 'string' ? req.query.project : null });
+    requested: !agentName && typeof req.query.project === 'string' ? req.query.project : null });
   return timon.browser.resolveBrowserProfile({ ownerUserId: timon.identity.viewerFromRequest(req)?.id ?? null, agentName, project });
 }
 
@@ -591,7 +595,14 @@ export function registerNativeBrowserRoutes(app: Router, deps: {
   app.get('/api/native-browser/profiles', handle((req) => {
     if (req.auth?.kind === 'api-token') return { profiles: [missionProfile(req)] };
     const viewer = timon.identity.viewerFromRequest(req);
-    return { profiles: timon.browser.listBrowserProfiles(viewer).map((profile) => withOwner(profile, viewer)) };
+    const owner = viewer?.id ?? null;
+    let profiles = timon.browser.listBrowserProfiles(viewer);
+    // A person finds the profile of their agents without a project in the list before one of them first browses.
+    if (timon.identity.isPersonAuth(req.auth) && !profiles.some((profile) => profile.scope_kind === 'general' && profile.owner_user_id === owner)) {
+      timon.browser.resolveBrowserProfile({ ownerUserId: owner });
+      profiles = timon.browser.listBrowserProfiles(viewer);
+    }
+    return { profiles: profiles.map((profile) => withOwner(profile, viewer)) };
   }));
   app.post('/api/native-browser/profiles', handle((req) => {
     operatorOnly(req);

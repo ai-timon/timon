@@ -218,10 +218,20 @@ test('a task mission in its worktree takes the task project, and the panel shows
   assert.equal(mission?.scope_kind, 'project');
   assert.equal(mission?.scope_ref, 'task-owned');
   assert.equal((await panel(`mission=${missionId}`))?.id, mission?.id);
-  assert.equal((await panel(`agent=${agent}&project=task-owned`))?.id, mission?.id);
 });
 
-test('?project= is the last resort: a project the agent already has wins over it', async () => {
+test('an agent without a project has one general profile, in the panel and in its missions, whatever project is on screen', async () => {
+  const [first, second] = [`loose-a-${randomUUID().slice(0, 8)}`, `loose-b-${randomUUID().slice(0, 8)}`];
+  agentAt(first, tmpdir());
+  agentAt(second, tmpdir());
+  const { profile: mission } = await spawnMission(first);
+  assert.equal(mission?.scope_kind, 'general');
+  assert.equal((await panel(`agent=${first}`))?.id, mission?.id);
+  assert.equal((await panel(`agent=${first}&project=on-screen`))?.id, mission?.id, 'the project on screen never lends its sign-ins');
+  assert.equal((await panel(`agent=${second}&project=on-screen`))?.id, mission?.id, 'shared by the owner\'s agents without a project');
+});
+
+test('?project= only counts without an agent', async () => {
   const agent = `pinned-agent-${randomUUID().slice(0, 8)}`;
   agentAt(agent, tmpdir(), 'pinned');
   const shown = await panel(`agent=${agent}&project=something-else`);

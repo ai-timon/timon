@@ -80,7 +80,11 @@ test('native HTTP requires identity, scopes profile ownership and ignores caller
   assert.equal((await call('capabilities', undefined, 'anonymous')).status, 401);
   assert.equal((await call('capabilities')).cache, 'no-store');
   const list = await call('profiles');
-  assert.deepEqual(list.json.profiles.map((p: { id: string }) => p.id), [profile.id]);
+  const listed = list.json.profiles as { id: string; scope_kind: string; owner_user_id: string }[];
+  assert.deepEqual(listed.filter((p) => p.scope_kind !== 'general').map((p) => p.id), [profile.id]);
+  // The profile of the agents without a project is there before one of them browses, and it is the viewer's.
+  assert.deepEqual(listed.filter((p) => p.scope_kind === 'general').map((p) => p.owner_user_id), [alice.id]);
+  assert.deepEqual((await call('profiles')).json.profiles.length, listed.length, 'read twice, created once');
   assert.equal((await call(`${other.id}/command`, { action: 'start' })).status, 404);
   const created = await call('profiles', { name: 'Empty new profile', owner_user_id: bob.id });
   assert.equal(created.status, 200);
