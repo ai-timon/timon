@@ -1,7 +1,7 @@
 'use client';
 
 import { t } from '@/lib/i18n';
-import { ISLAND_ICON_WIDGET_CARD, ISLAND_ICON_WIDGET_ZONE } from '@/lib/island-tab-icons';
+import { ISLAND_ICON_WIDGET_ZONE } from '@/lib/island-tab-icons';
 import {
   parseWidgetCardParams,
   WIDGET_CARD_KEY,
@@ -24,7 +24,6 @@ export const widgetCardIslandClient: BundledClientPlugin = {
       key: WIDGET_CARD_KEY,
       island: {
         title: t('islands.widgetCard.title'),
-        icon: ISLAND_ICON_WIDGET_CARD,
         parseParams: parseWidgetCardParams,
         params: {
           widget: {

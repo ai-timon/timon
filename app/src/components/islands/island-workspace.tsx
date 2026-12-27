@@ -108,7 +108,7 @@ import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
 import { IslandWidgetDrop } from './island-widget-drop';
 import { IslandBottomEdge } from './island-bottom-edge';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
-import { boardWidgets, freePlaceholder, shortenIsland, widgetOfTab } from '@/components/cockpit/cockpit-bento';
+import { boardWidgets, freePlaceholder, shortenIsland, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
 import { beginIslandDrag, setIslandWindowMoving, useIslandDrag, type IslandDrag } from '@/lib/island-drag';
 import { exclusiveOwner, type ExclusiveCandidate } from '@/lib/island-exclusive';
@@ -1896,6 +1896,9 @@ function TabGlyph({ tab, types, routeAgent }: { tab: IslandTab; types: ReadonlyM
   // The page's island is told by what it cannot do (no close, no fold), not by a picto;
   // only an agent's chat page wears that agent's avatar.
   if (tab.content.type === HOST_ROUTE) return routeAgent ? <ChatTabIcon params={{ agent: routeAgent }} className={cls} /> : null;
+  // A widget is told by its title: one drawing shared by every card says nothing,
+  // and reads as a second handle beside the grip.
+  if (tab.content.type === WIDGET_CARD_TYPE) return null;
   const options = types.get(tab.content.type)?.options;
   if (options?.tabIcon) {
     const Icon = options.tabIcon;
