@@ -226,6 +226,11 @@ test('an edge between two cards trades height between them only, and sticks to t
   assert.deepEqual(moveEdge(h, mins, 0, 145, true), [450, 150, 300]);
   // A third of the column for the second card is a snap too (the complement side).
   assert.deepEqual(moveEdge([450, 150, 300], mins, 0, -148, true), [300, 300, 300]);
+  // A neighbouring column's boundary at 458px: the half (450), too close to it, gives way…
+  assert.deepEqual(moveEdge(h, mins, 0, 150, true, [458]), [458, 142, 300]);
+  assert.deepEqual(moveEdge(h, mins, 0, 150, false, [458]), [450, 150, 300], 'not when the magnet is off');
+  // …and is measured from the top of the column, not of the card.
+  assert.deepEqual(moveEdge(h, mins, 1, 55, true, [660]), [300, 360, 240]);
   // Floors hold.
   assert.deepEqual(moveEdge(h, mins, 0, 1000, false), [500, 100, 300]);
   // Shares in percent sum to 100 and land on the layout as `fill` cards.

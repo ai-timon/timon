@@ -2,8 +2,10 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { t } from '@/lib/i18n';
-import type { Rect } from '@/lib/island-tree';
+import { ignoresMagnet } from '@/lib/island-snap';
+import type { GutterRect, Rect } from '@/lib/island-tree';
 import { cn } from '@/lib/utils';
+import { IslandLevelGuide } from './island-level-guide';
 
 /** One arrow key, as a share of the island's height. */
 const KEY_STEP = 0.1;
@@ -14,29 +16,36 @@ const KEY_STEP = 0.1;
  * would change a height. The island is only reshaped at release: until then
  * the room it leaves is drawn over it.
  */
-export function IslandBottomEdge({ rect, gap, min, onShorten }: {
+export function IslandBottomEdge({ rect, gap, min, gutters, snap, onShorten }: {
   rect: Rect;
   gap: number;
   /** The least height left to the island, and to what comes under it. */
   min: number;
+  gutters: readonly GutterRect[];
+  /** The magnet: a share of its height, and the least one, to the share it sticks to. */
+  snap: (share: number, least: number) => number;
   /** The share of its height the island keeps. */
   onShorten: (share: number) => void;
 }): ReactElement | null {
-  const start = useRef<number | null>(null);
+  const drag = useRef<{ start: number; height: number | null } | null>(null);
   const [kept, setKept] = useState<number | null>(null);
   const most = rect.height - min - gap;
   if (most < min) return null;
 
-  const heightAt = (e: PointerEvent): number | null => {
-    if (start.current === null) return null;
-    const wanted = rect.height + e.clientY - start.current;
+  // A share counts the tile with its gap (`childLength`).
+  const whole = rect.height + gap;
+  const heightAt = (e: PointerEvent, start: number): number | null => {
+    const wanted = rect.height + e.clientY - start;
     // Barely moved: a press on the edge is not a gesture.
-    return wanted > rect.height - 12 ? null : Math.min(most, Math.max(min, wanted));
+    if (wanted > rect.height - 12) return null;
+    const height = Math.min(most, Math.max(min, wanted));
+    return ignoresMagnet(e) ? height : snap((height + gap) / whole, (min + gap) / whole) * whole - gap;
   };
-  const shorten = (height: number) => onShorten((height + gap / 2) / rect.height);
-  const end = (e: PointerEvent, apply: boolean) => {
-    const height = heightAt(e);
-    start.current = null;
+  const shorten = (height: number) => onShorten((height + gap) / whole);
+  const end = (apply: boolean) => {
+    // The place shown, not the pointer's: a key let go with the button must not move it.
+    const height = drag.current?.height ?? null;
+    drag.current = null;
     setKept(null);
     if (apply && height !== null) shorten(height);
   };
@@ -49,6 +58,7 @@ export function IslandBottomEdge({ rect, gap, min, onShorten }: {
           style={{ left: rect.x, top: rect.y + kept + gap, width: rect.width, height: rect.height - kept - gap }}
         />
       )}
+      {kept !== null && <IslandLevelGuide edge={{ x: rect.x, y: rect.y + kept, width: rect.width, height: gap }} gutters={gutters} />}
       <div
         role="separator"
         data-island-bottom-edge=""
@@ -64,11 +74,15 @@ export function IslandBottomEdge({ rect, gap, min, onShorten }: {
           if (e.button !== 0) return;
           e.preventDefault();
           e.currentTarget.setPointerCapture?.(e.pointerId);
-          start.current = e.clientY;
+          drag.current = { start: e.clientY, height: null };
         }}
-        onPointerMove={(e) => { if (start.current !== null) setKept(heightAt(e)); }}
-        onPointerUp={(e) => end(e, true)}
-        onPointerCancel={(e) => end(e, false)}
+        onPointerMove={(e) => {
+          if (!drag.current) return;
+          drag.current.height = heightAt(e, drag.current.start);
+          setKept(drag.current.height);
+        }}
+        onPointerUp={() => end(true)}
+        onPointerCancel={() => end(false)}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key !== 'ArrowUp') return;
           e.preventDefault();

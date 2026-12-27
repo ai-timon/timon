@@ -71,6 +71,8 @@ import {
   layoutRects,
   leafOfTab,
   minFractions,
+  neighbourLevels,
+  onPixelGrid,
   readIslandTree,
   resizeAt,
   setSplitRatios,
@@ -107,6 +109,8 @@ import { mayCloseTabs } from '@/lib/island-close';
 import { IslandDropLayer, IslandDropPreview } from './island-drop-layer';
 import { IslandWidgetDrop } from './island-widget-drop';
 import { IslandBottomEdge } from './island-bottom-edge';
+import { IslandLevelGuide } from './island-level-guide';
+import { ignoresMagnet, snapBoundary, snapShortened } from '@/lib/island-snap';
 import { isAddWidgetPlaceholder } from '@/components/widget-host/add-widget';
 import { boardWidgets, freePlaceholder, shortenIsland, WIDGET_CARD_TYPE, widgetOfTab } from '@/components/cockpit/cockpit-bento';
 import { useCockpitBoardValue, type IslandBoard } from '@/components/cockpit/use-cockpit-board';
@@ -647,7 +651,11 @@ export function IslandWorkspaceView({
   const stacked = painted && (narrow || (box.measured && !fitsMinimums(tree, box, box.gap, minOf)));
   const layout = useMemo(() => {
     if (!painted || stacked) return null;
-    const placed = layoutRects(tree, { x: box.x, y: box.y, width: box.width, height: box.height }, box.gap);
+    const exact = layoutRects(tree, { x: box.x, y: box.y, width: box.width, height: box.height }, box.gap);
+    const placed = {
+      islands: Object.fromEntries(Object.entries(exact.islands).map(([id, rect]) => [id, onPixelGrid(rect)])),
+      gutters: exact.gutters.map((gutter) => ({ ...gutter, rect: onPixelGrid(gutter.rect) })),
+    };
     if (!shown.floats?.length) return placed;
     // A popup's place is a fraction of the box, above whatever the tree lays out.
     const islands = { ...placed.islands };
@@ -1258,6 +1266,8 @@ export function IslandWorkspaceView({
         gap={box.gap}
         minOf={minOf}
         apply={apply}
+        gutters={layout.gutters}
+        levels={() => neighbourLevels(tree, split.id)}
       />
     );
   }).filter((g): g is ReactElement => g !== null) : [];
@@ -1274,6 +1284,8 @@ export function IslandWorkspaceView({
           rect={rect}
           gap={box.gap}
           min={ISLAND_MIN_HEIGHT}
+          gutters={layout.gutters}
+          snap={(share, least) => snapShortened(tree, leaf.id, share, least)}
           onShorten={(share) => { apply((tr) => shortenIsland(tr, leaf.id, placeholder, share)); }}
         />,
       );
@@ -2108,11 +2120,15 @@ function StackPicker({
 /** Keyboard steps of a gutter, as fractions of the split (§11). */
 const KEY_STEP = 0.02;
 const KEY_STEP_LARGE = 0.1;
+/** Under it a press is not a drag yet: the magnet would move the edge on a mere click. */
+const DRAG_START_PX = 3;
 
 /**
  * The gap between two siblings, and the handle that moves their boundary.
  * Nothing at rest; under the pointer or while dragging, a centred grip and a
  * primary line that dissolves at both ends — never a permanent line (rule 16).
+ * A height sticks to the known shares and to the other columns' boundaries
+ * (`lib/island-snap.ts`); Alt or Shift drags it freely.
  */
 function IslandGutter({
   gutter,
@@ -2120,33 +2136,42 @@ function IslandGutter({
   gap,
   minOf,
   apply,
+  gutters,
+  levels,
 }: {
   gutter: GutterRect;
   split: IslandSplit;
   gap: number;
   minOf: (leaf: IslandLeaf) => MinSize;
   apply: (op: (tree: IslandTree) => IslandResult, persist?: boolean, force?: boolean) => IslandResult;
+  gutters: readonly GutterRect[];
+  /** Where the other columns' boundaries fall along this split. */
+  levels: () => number[];
 }): ReactElement {
   const row = gutter.dir === 'row';
   // The split's shares at pointer-down: every move resizes from them, so deltas
   // do not accumulate rounding, and the release replays from them too.
-  const drag = useRef<{ start: number; ratios: readonly number[]; free: number; mins: number[]; delta: number | null } | null>(null);
+  const drag = useRef<{ start: number; ratios: readonly number[]; free: number; mins: number[]; levels: number[]; delta: number | null } | null>(null);
   const [dragging, setDragging] = useState(false);
   const mins = () => minFractions(split, gutter.size, gap, minOf);
-  const free = Math.max(1, gutter.size - gap * (split.children.length - 1));
+  // Shares are counted over the split plus one gap (`childLength`).
+  const free = Math.max(1, gutter.size + gap);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { start: row ? e.clientX : e.clientY, ratios: split.ratios, free, mins: mins(), delta: null };
+    drag.current = { start: row ? e.clientX : e.clientY, ratios: split.ratios, free, mins: mins(), levels: row ? [] : levels(), delta: null };
     setDragging(true);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    const delta = ((row ? e.clientX : e.clientY) - d.start) / d.free;
     const { ratios, mins: m } = d;
+    const px = (row ? e.clientX : e.clientY) - d.start;
+    if (d.delta === null && Math.abs(px) < DRAG_START_PX) return;
+    const moved = px / d.free;
+    const delta = row || ignoresMagnet(e) ? moved : snapBoundary(ratios, gutter.index, moved, m, d.levels);
     if (!apply((tree) => resizeAt(setSplitRatios(tree, split.id, ratios), split.id, gutter.index, delta, m), false).refused) d.delta = delta;
   };
   const end = () => {
@@ -2175,6 +2200,8 @@ function IslandGutter({
   };
   const percent = Math.round((split.ratios[gutter.index] ?? 0) * 100);
   return (
+    <>
+    {dragging && !row && <IslandLevelGuide edge={gutter.rect} gutters={gutters} />}
     <div
       role="separator"
       aria-orientation={row ? 'vertical' : 'horizontal'}
@@ -2209,6 +2236,7 @@ function IslandGutter({
         )}
       />
     </div>
+    </>
   );
 }
 

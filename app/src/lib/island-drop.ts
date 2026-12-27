@@ -11,6 +11,7 @@
 
 import {
   addTab,
+  childLength,
   dropRegionAt,
   floatLeaf,
   floatOf,
@@ -288,9 +289,8 @@ export function betweenPreviewRect(tree: IslandTree, layout: IslandLayout, seam:
   if (!gutter || split?.kind !== 'split') return null;
   const row = gutter.dir === 'row';
   const gap = row ? gutter.rect.width : gutter.rect.height;
-  const free = Math.max(0, gutter.size - gap * (split.children.length - 1));
-  const first = (free * (split.ratios[seam.index] ?? 0)) / 3;
-  const second = (free * (split.ratios[seam.index + 1] ?? 0)) / 3;
+  const first = childLength(split.ratios[seam.index] ?? 0, gutter.size, gap) / 3;
+  const second = childLength(split.ratios[seam.index + 1] ?? 0, gutter.size, gap) / 3;
   return row
     ? { ...gutter.rect, x: gutter.rect.x - first, width: first + gap + second }
     : { ...gutter.rect, y: gutter.rect.y - first, height: first + gap + second };

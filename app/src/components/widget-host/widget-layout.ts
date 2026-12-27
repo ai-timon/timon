@@ -493,9 +493,13 @@ export const HEIGHT_SNAP_TOLERANCE = 0.025;
  * the column stays exactly full. Each keeps its floor (`mins`). With `snap`,
  * the edge sticks when either card comes within `HEIGHT_SNAP_TOLERANCE` of a
  * known share of the whole column (`HEIGHT_SNAPS`) — the nearest one wins.
+ *
+ * `levels` are the boundaries of the neighbouring columns, measured from the
+ * top of this one: the edge sticks to them too. A share too close to one of
+ * them gives way: nobody could tell the two apart, and level is what shows.
  */
 export function moveEdge(
-  heights: readonly number[], mins: readonly number[], index: number, delta: number, snap = true,
+  heights: readonly number[], mins: readonly number[], index: number, delta: number, snap = true, levels: readonly number[] = [],
 ): number[] {
   const a = index;
   const b = index + 1;
@@ -507,14 +511,15 @@ export function moveEdge(
   let heightA = clamp(heights[a]! + delta);
   if (snap) {
     const column = heights.reduce((sum, h) => sum + h, 0);
+    const tolerance = HEIGHT_SNAP_TOLERANCE * column;
+    const above = heights.slice(0, a).reduce((sum, h) => sum + h, 0);
+    const level = levels.map((y) => y - above).filter((v) => v >= minA && v <= maxA);
+    const shares = HEIGHT_SNAPS.flatMap((part) => [part * column, total - part * column])
+      .filter((v) => v >= minA && v <= maxA && !level.some((l) => Math.abs(l - v) < tolerance / 2));
     let best: { value: number; gap: number } | null = null;
-    for (const part of HEIGHT_SNAPS) {
-      const target = part * column;
-      for (const candidate of [target, total - target]) {
-        if (candidate < minA || candidate > maxA) continue;
-        const gap = Math.abs(candidate - heightA);
-        if (gap <= HEIGHT_SNAP_TOLERANCE * column && (!best || gap < best.gap)) best = { value: candidate, gap };
-      }
+    for (const candidate of [...level, ...shares]) {
+      const gap = Math.abs(candidate - heightA);
+      if (gap <= tolerance && (!best || gap < best.gap)) best = { value: candidate, gap };
     }
     if (best) heightA = best.value;
   }
