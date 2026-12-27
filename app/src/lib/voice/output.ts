@@ -1,8 +1,9 @@
 import { t } from '../i18n';
-import { newVoicePlayer, openCallDevice, type CallNavigator, type PlaybackReport, type StatsReport } from './call-device';
+import { inboundAudio, newVoicePlayer, openCallDevice, type CallNavigator, type PlaybackReport, type StatsReport } from './call-device';
 import type { VoiceOutput } from './contract';
 import { CallOpenError } from './errors';
 import { meter, sphereEar, type Meter } from './meter';
+import { traceReplies } from './reply-sound';
 
 /**
  * The sound of a call. Every engine plays through it, so Timon can cut the
@@ -28,6 +29,8 @@ export type CallOutput = {
 
 /** How often the player is checked: a phone may pause it without an event. */
 const LOOK_MS = 1_000;
+/** How often the voice is listened to for its first replies: the start of one is what is looked for. */
+const TRACE_MS = 100;
 /** Lead of a first block, so that the next one lands before it ends. */
 const LEAD_S = 0.03;
 
@@ -116,6 +119,20 @@ export function openCallOutput(opts: {
     void (async () => stats())().catch(() => null).then((report) => { if (remote?.stream === stream) device.look(report, muted()); });
   };
   const timer = setInterval(() => { look(); tell(); }, LOOK_MS);
+  /** The engine wrote words of the voice since the last tick. */
+  let words = false;
+  const replies = traceReplies({
+    now() {
+      const spoke = words;
+      words = false;
+      return { level: remote?.meter.read() ?? 0, spoke, clock: element.currentTime, context: context.state };
+    },
+    async energy() {
+      try { return inboundAudio(await remote!.stats!()).energy; } catch { return null; }
+    },
+    tell: device.replied,
+  });
+  const tracer = setInterval(() => { if (remote?.stats) replies.tick(); }, TRACE_MS);
 
   return {
     context,
@@ -152,7 +169,11 @@ export function openCallOutput(opts: {
     ear,
     listening: (track) => device.listening(track.label, track),
     // Of blocks of sound, or of a link that says nothing of itself, the player knows nothing: no fault to find.
-    spoke() { if (!piped && !blind) device.voiceSpoke(); },
+    spoke() {
+      if (piped || blind) return;
+      words = true;
+      device.voiceSpoke();
+    },
     level: () => (closed ? 0 : Math.max(pcm.read(), remote?.meter.read() ?? 0)),
     hear() {
       device.resume();
@@ -162,6 +183,7 @@ export function openCallOutput(opts: {
       if (closed) return;
       closed = true;
       clearInterval(timer);
+      clearInterval(tracer);
       document.removeEventListener('visibilitychange', onVisibility);
       // The sound before anything told outside: no listener may keep the voice going.
       device.close(() => {
