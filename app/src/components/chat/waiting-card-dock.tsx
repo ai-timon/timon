@@ -12,7 +12,7 @@
  */
 import { useRef, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { composerTrayClass } from '@/components/chat/composer-stack';
+import { COMPOSER_TRAY_WARM, composerTrayClass } from '@/components/chat/composer-stack';
 import { DockedCardProvider } from '@/components/chat/docked-card';
 import { PermissionCountdown } from '@/components/chat/permission-countdown';
 import { askQuestionAnswered, type AskUserQuestion } from '@/lib/ask-user-answers';
@@ -69,8 +69,9 @@ export function WaitingCardDock({ card, oldest, agent, highlighted = false, chil
       aria-label={heading}
       className={cn(
         composerTrayClass(),
-        'flex flex-col [--tray-fill:var(--card)] [--tray-foot:0rem] [--tray-tone:var(--warning)] dark:[--tray-fill:var(--surface-2)]',
-        highlighted ? '[--tray-strength:3.5]' : '[--tray-strength:1.5]',
+        COMPOSER_TRAY_WARM,
+        'flex flex-col [--tray-foot:0rem]',
+        highlighted && '[--tray-strength:3] dark:[--tray-strength:3]',
       )}
     >
       <button

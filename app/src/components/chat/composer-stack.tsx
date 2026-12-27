@@ -46,5 +46,12 @@ export function ComposerStack({ compact, wide, children }: { compact: boolean; w
  * fill, which a floor tints with `--tray-tone`.
  */
 export function composerTrayClass(): string {
-  return 'composer-tray [--tray-foot:0.25rem]';
+  return 'composer-tray [--tray-foot:0.375rem]';
 }
+
+/**
+ * A floor that waits or runs, in the warning's hue. The strength makes up for a
+ * tone nearer the page than the text colour, so that the floor keeps its rank
+ * in the stack's scale: more in light, where the gap is wider.
+ */
+export const COMPOSER_TRAY_WARM = '[--tray-tone:var(--warning)] [--tray-strength:1.5] dark:[--tray-strength:1.3]';

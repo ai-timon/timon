@@ -1179,8 +1179,10 @@ function ComposerHeader({
               // As wide as the card, and 1rem under it: past the card's rounded
               // corners, which would open on the thread otherwise. The tint is
               // an image, so the stack can put an opaque colour behind it. Never
-              // outlined: `showInputBorder` is the field's own border.
-              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.05),hsl(var(--foreground)/0.05))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px]',
+              // outlined: `showInputBorder` is the field's own border. The
+              // strongest tint of the stack, which fades from here up: the
+              // caption grey would be too pale on it in light.
+              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.165),hsl(var(--foreground)/0.165))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px] text-foreground/70',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">
