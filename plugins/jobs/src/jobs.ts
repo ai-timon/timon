@@ -9,7 +9,7 @@ type Action = {
 };
 type Outcome = { source: string; title: string; outcome: string; reason: string | null; at: number };
 
-function summarize({ root, parts, series, handovers, children }: Work, questions: PluginQuestion[], approvals: PluginApproval[]) {
+export function summarize({ root, parts, series, handovers, children }: Work, questions: PluginQuestion[], approvals: PluginApproval[]) {
   const actions: Action[] = [];
   const blockers: Outcome[] = [];
   const projects = new Set<string>();
@@ -62,7 +62,7 @@ function summarize({ root, parts, series, handovers, children }: Work, questions
       if (outcome === 'no_conclusion') stopped = true;
     }
   }
-  const state = actions.length ? 'waiting' : blockers.length ? 'blocked' : working ? 'working'
+  const state: 'waiting' | 'blocked' | 'working' | 'no_conclusion' | 'done' = actions.length ? 'waiting' : blockers.length ? 'blocked' : working ? 'working'
     : stopped || !lastOutcome ? 'no_conclusion' : 'done';
   return {
     id: key(root), title: root.title || parts.find(p => p.title)?.title || root.agent,
@@ -83,7 +83,13 @@ export async function readJobs(ctx: PluginContext, ref?: Ref, includeParts = fal
     const work = await collect(ctx, ref);
     return work && { ...summarize(work, questions, approvals), ...(includeParts && { parts: work.parts }) };
   }
+  return { jobs: await recentJobs(ctx, questions, approvals) };
+}
 
+/** Up to 20 recent jobs. Work that `keep` refuses takes no place among them. */
+export async function recentJobs(
+  ctx: PluginContext, questions: PluginQuestion[], approvals: PluginApproval[], keep: (work: Work) => boolean = () => true,
+) {
   // The SDK lists recent missions and priority-ordered tasks without cursors.
   // Limit discovery only. Each selected job includes every page of its work.
   const seeds: Ref[] = [];
@@ -114,8 +120,9 @@ export async function readJobs(ctx: PluginContext, ref?: Ref, includeParts = fal
     const work = await collect(ctx, seed);
     if (!work) continue;
     for (const part of work.parts) seen.add(key(part));
+    if (!keep(work)) continue;
     jobs.push(summarize(work, questions, approvals));
     if (jobs.length === 20) break;
   }
-  return { jobs };
+  return jobs;
 }

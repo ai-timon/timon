@@ -82,11 +82,16 @@ export type WaitingItem = {
   title: string;
   kind: 'decision' | 'person' | 'step' | 'publish' | 'question' | 'series_plan';
   id?: string;
+  /** Since when it waits. Lists of these come oldest first. */
+  at: number;
 };
 
 export type Blocker = { source: string; title: string; reason: string | null; at: number };
 
-/** `unknown`: gone, out of the account's view, or a pull request. */
+/**
+ * `unknown`: nothing tells. Gone, out of the account's view, a pull request, an
+ * idea nobody works on, or a conversation left without a conclusion.
+ */
 export type WorkState = 'waiting' | 'blocked' | 'working' | 'done' | 'unknown';
 
 /** A link with what its work tells right now. */
