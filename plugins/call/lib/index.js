@@ -607,6 +607,7 @@ function createCalls(deps) {
     call.page = null;
     call.conversation = conversation2;
     call.heard = heardUntil;
+    deps.voice.follow(call.id, conversation2.missionId);
   }
   function join(userId, callId2, conversation2) {
     const call = liveCall(userId, callId2);
