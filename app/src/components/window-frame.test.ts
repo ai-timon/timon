@@ -157,6 +157,9 @@ test('the top bar keeps the room the stylesheet gives the frame, and drags the w
   ]) {
     assert.ok(noDrag.includes(layer), `${layer} never moves the window`);
   }
+  // The shell ignores scrolling and clipping: agent tabs scrolled out of the
+  // strip covered the machine's name, and nothing was left to grab.
+  assert.match(css, /html\[data-timon-drag\] \.timon-topbar-bar \.widget-frame \*:not\([^{]*\[data-island-tab\][^{]*\{[^}]*app-region: initial;/);
 });
 
 test('a side sheet starts below the drawn buttons, so its own close button is not under the window\'s', async (t) => {

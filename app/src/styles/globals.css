@@ -1329,6 +1329,29 @@ html[data-timon-drag] :is(
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
+/* The shell takes a cut-out at its full box, whatever scrolls or clips it. The
+ * agent tabs scrolled out of the strip then lay, unseen, over the machine's
+ * name and the gaps of the bar, and the buttons a page scrolled away over the
+ * rest of it: in a narrow window nothing was left to grab. So a widget of the
+ * bar cuts itself out alone, its content does not (`*`, the property is
+ * inherited), and neither does what lies under the bar. A layer (a menu, a
+ * dialog) keeps its cut-out wherever it is painted from. */
+html[data-timon-drag] .timon-topbar-bar .widget-frame *:not(
+  [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
+  [data-radix-popper-content-wrapper], .timon-window-layer
+),
+html[data-timon-drag] :is([data-island-tab], .timon-nav-rail, .timon-island, [data-standalone-bar] ~ *) :is(
+  a, button, input, select, textarea, label, summary, iframe,
+  [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='combobox'], [role='switch'], [role='checkbox'], [role='slider'], [role='option'],
+  [tabindex]:not([tabindex='-1']), [contenteditable]:not([contenteditable='false']), .widget-frame
+):not(
+  [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'], [aria-modal='true'],
+  [data-radix-popper-content-wrapper], .timon-window-layer
+) {
+  /* Not `none`: Chromium reads it as "like the parent", cut out here. */
+  -webkit-app-region: initial;
+  app-region: initial;
+}
 /* The drawn buttons stay on top of everything, so a layer that reaches the
  * top right corner (a side sheet, a full-screen view, each with its own
  * close button there) starts below their band instead of under them. Its

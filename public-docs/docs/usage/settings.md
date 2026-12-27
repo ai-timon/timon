@@ -348,6 +348,8 @@ The bell opens the recent notifications: mark one or all as read, or open the fu
 
 Like every placement, this one is saved per page: moving the bell on the cockpit leaves it in the top bar of the chat.
 
+The cockpit's columns are resized by dragging the gap between two of them; a thin line shows under the pointer. The edge stops at a quarter, a third, a half, two thirds and three quarters of the width (hold **Shift** to drag freely), and a double-click restores the default width. From the keyboard, focus the gap with **Tab**, then use the left and right arrow keys (Shift for bigger steps). A column without any widget gives its room to the others, and comes back while you drag a widget or while the widget window is open, so you can drop one there. The widths are saved with the page's layout.
+
 The chat's side columns are resized by dragging their inner edge, and each side can get a second column from the right-click menu of its tab line; see [Column width and a second column](missions.md#column-width-and-a-second-column).
 
 The desktop app remembers its windows: each reopens at the size and position you left it, maximized or full screen if it was, and on the machine it showed; leaving either state gives back the size you had chosen before. If the screen a window was on is no longer connected, it opens inside a remaining screen, shrunk to fit if needed. See [Several windows in the desktop app](machines.md#several-windows-in-the-desktop-app). On Linux under Wayland, the compositor places the window itself: only its size is kept.
